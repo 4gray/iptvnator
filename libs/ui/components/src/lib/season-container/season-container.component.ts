@@ -61,6 +61,7 @@ import {
     buildWatchedEpisodePosition,
     resolveEpisodeInfo,
 } from './season-watch-toggle.util';
+import { pickRandomEpisode } from './pick-random-episode.util';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
@@ -402,6 +403,13 @@ export class SeasonContainerComponent implements OnInit {
 
     selectEpisode(episode: XtreamSerieEpisode) {
         this.episodeClicked.emit(episode);
+    }
+
+    playRandomEpisode() {
+        const episode = pickRandomEpisode(this.seasons());
+        if (episode) {
+            this.selectEpisode(episode);
+        }
     }
 
     restartEpisode(episode: XtreamSerieEpisode) {
