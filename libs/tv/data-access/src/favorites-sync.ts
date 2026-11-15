@@ -9,6 +9,7 @@ import {
     type FavoriteAddress,
     type FavoriteList,
     type FavoriteResult,
+    type FavoriteSnapshot,
     type FavoriteSourceContext,
     type FavoriteState,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -28,7 +29,7 @@ import { activeFavoriteEntries, sameFavorite } from './favorites-projection';
 import { FavoritesError } from './favorites-error';
 import type { ProviderTransport } from './transport';
 
-const latestBase = (entry: SharedFavoriteEntry) =>
+export const latestFavoriteBase = (entry: SharedFavoriteEntry) =>
     entry.record.conflict &&
     entry.record.conflict.revision > entry.record.base.revision
         ? entry.record.conflict
@@ -38,7 +39,7 @@ const latestBase = (entry: SharedFavoriteEntry) =>
 export function queueFavorite(
     data: UserData,
     source: Source,
-    item: Media,
+    item: Media | FavoriteSnapshot | undefined,
     member: boolean,
     context: FavoriteSourceContext,
     content: FavoriteAddress['content'],
@@ -48,6 +49,11 @@ export function queueFavorite(
 ): { data: UserData; entry: SharedFavoriteEntry } {
     if (!data.library)
         throw new FavoritesError('The server library is not connected.');
+    if (
+        source.libraryId !== context.sourceId ||
+        source.provider !== content.provider
+    )
+        throw new FavoritesError('Shared favorite source mismatch.');
     const address: FavoriteAddress = {
         instanceId: data.library.instanceId,
         scope: 'shared',
@@ -57,17 +63,29 @@ export function queueFavorite(
     };
     const key = favoriteAddressKey(address);
     const current = data.sharedFavorites[key];
-    const base = current ? latestBase(current) : emptyFavoriteState();
+    const base = current ? latestFavoriteBase(current) : emptyFavoriteState();
     const pending = (current?.record.pending ?? []).filter(
         (intent) => intent.consentGeneration === consent
     );
     const state = projectPending(base, pending);
+    if (
+        member &&
+        content.provider === 'xtream' &&
+        base.member &&
+        base.snapshot?.identityConflict
+    )
+        throw new FavoritesError(
+            'Remove the unavailable favorite in Library & sync before saving its replacement.',
+            'identity_conflict'
+        );
     const operation = parseFavoriteOperation({
         operationId: createRandomId(),
         deviceId,
         expectedRevision: state.revision,
         member,
-        snapshot: mediaFavoriteSnapshot(item, content),
+        snapshot:
+            item &&
+            ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item),
     });
     const entry: SharedFavoriteEntry = {
         ...current,
@@ -88,7 +106,7 @@ export function queueFavorite(
             local: undefined,
             localOnly: false,
         },
-        media: item,
+        media: item && 'sourceId' in item ? item : current?.media,
         importOperations: importing
             ? [...(current?.importOperations ?? []), operation.operationId]
             : current?.importOperations,
@@ -133,9 +151,9 @@ export function commitFavoriteResult(
     )
         return data;
     const base =
-        result.state.revision >= latestBase(entry).revision
+        result.state.revision >= latestFavoriteBase(entry).revision
             ? result.state
-            : latestBase(entry);
+            : latestFavoriteBase(entry);
     const conflict =
         result.status === 'conflict' &&
         !entry.importOperations?.includes(operationId) &&
@@ -190,7 +208,7 @@ export async function resolveFavoriteEntries(
 ): Promise<Map<string, Media>> {
     const media = new Map<string, Media>();
     const m3uIndex =
-        source.provider === 'm3u' && entries.length
+        source.provider === 'm3u' && entries.some(({ state }) => state.member)
             ? await catalogs.index(source, transport, signal, refresh)
             : undefined;
     for (const entry of entries) {
@@ -198,7 +216,7 @@ export async function resolveFavoriteEntries(
             const address = parseFavoriteAddress(entry.address);
             const item =
                 resolveFavoriteMedia(source, address, entry.state.snapshot) ??
-                (m3uIndex
+                (m3uIndex && entry.state.member
                     ? resolveM3uFavoriteMedia(source, address, m3uIndex)
                     : null);
             if (item) media.set(favoriteAddressKey(address), item);
@@ -236,7 +254,10 @@ export function mergeFavoriteSource(
             throw new FavoritesError('Shared favorite scope mismatch.');
         const key = favoriteAddressKey(address);
         const current = sharedFavorites[key];
-        if (current && latestBase(current).revision > entry.state.revision)
+        if (
+            current &&
+            latestFavoriteBase(current).revision > entry.state.revision
+        )
             continue;
         const base = entry.state;
         sharedFavorites[key] = {
@@ -308,50 +329,6 @@ export function restoreLocalFavoriteEdits(data: UserData): UserData {
     return { ...data, favorites: [...favorites.values()] };
 }
 
-export function resolveFavoriteConflict(
-    data: UserData,
-    key: string,
-    keepLocal: boolean
-): UserData {
-    const entry = data.sharedFavorites[key];
-    if (
-        !entry?.record.conflict ||
-        !activeFavoriteEntries(data).some(([active]) => active === key)
-    )
-        return data;
-    const base = latestBase(entry);
-    const media = entry.media;
-    const cleared = {
-        ...data,
-        sharedFavorites: {
-            ...data.sharedFavorites,
-            [key]: { ...entry, record: { base, state: base, pending: [] } },
-        },
-    };
-    const context = data.sharedFavoriteContexts[entry.address.sourceId];
-    const source = data.sources.find(
-        (candidate) => candidate.libraryId === context?.sourceId
-    );
-    if (
-        !keepLocal ||
-        !media ||
-        !context ||
-        !source ||
-        base.member === entry.record.state.member
-    )
-        return cleared;
-    return queueFavorite(
-        cleared,
-        source,
-        media,
-        entry.record.state.member,
-        context,
-        entry.address.content,
-        data.favoritesConsent,
-        data.favoritesDeviceId
-    ).data;
-}
-
 export function discardFavoriteIntents(data: UserData): UserData {
     const sharedFavorites = { ...data.sharedFavorites };
     for (const [key, entry] of Object.entries(sharedFavorites)) {
@@ -364,7 +341,7 @@ export function discardFavoriteIntents(data: UserData): UserData {
             !(entry.record.conflict && !data.favoritesConsent)
         )
             continue;
-        const base = latestBase(entry);
+        const base = latestFavoriteBase(entry);
         sharedFavorites[key] = {
             ...entry,
             importOperations: entry.importOperations?.filter((id) =>

@@ -297,31 +297,6 @@ test('a downloaded M3U playlist retires cached media after an exact URL disappea
     assert.equal(sharedFavoriteMedia(updated).length, 0);
 });
 
-test('Xtream shared favorites refuse a catalog row with contradictory metadata', async () => {
-    const movie = resolveFavoriteMedia(
-        source,
-        {
-            ...address,
-            content: { provider: 'xtream', kind: 'movie', id: '42' },
-        },
-        { title: 'Synthetic movie', tmdbId: '123', releaseYear: '2021' }
-    );
-    assert(movie);
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => {
-        assert.equal(params.action, 'get_vod_info');
-        return {
-            info: { tmdb_id: 456, releasedate: '2022-01-01' },
-            movie_data: { stream_id: 42, container_extension: 'mp4' },
-        };
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    await assert.rejects(
-        provider.resolve(movie, new AbortController().signal),
-        /no longer matches/
-    );
-});
-
 test('an unresolved Xtream identity conflict does not project a playable favorite', async () => {
     const entry = {
         address,

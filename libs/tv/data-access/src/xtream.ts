@@ -124,14 +124,23 @@ export class XtreamProvider implements ProviderClient {
         const tmdbId = text(row.tmdb_id ?? row.tmdb).match(
             /^[1-9][0-9]*$/
         )?.[0];
-        const year = text(row.year ?? row.releasedate ?? row.releaseDate).match(
-            /^\d{4}/
-        )?.[0];
+        const year = text(
+            row.year ?? row.release_year ?? row.releasedate ?? row.releaseDate
+        ).match(/^\d{4}/)?.[0];
         if (
             (hint.tmdbId && tmdbId && hint.tmdbId !== tmdbId) ||
             (hint.releaseYear && year && hint.releaseYear !== year)
         )
             throw new Error('Favorite no longer matches the provider catalog.');
+    }
+
+    private checkSharedDetails(item: Media, details: Record<string, unknown>) {
+        this.checkSharedIdentity(item, item.raw);
+        for (const key of ['info', 'movie_data']) {
+            const row = details[key];
+            if (row && typeof row === 'object')
+                this.checkSharedIdentity(item, row as Record<string, unknown>);
+        }
     }
 
     async details(item: Media, signal: AbortSignal): Promise<Media> {
@@ -145,12 +154,7 @@ export class XtreamProvider implements ProviderClient {
             signal
         )) as Record<string, unknown>;
         const info = (result.info ?? {}) as Record<string, unknown>;
-        this.checkSharedIdentity(item, info);
-        if (result.movie_data && typeof result.movie_data === 'object')
-            this.checkSharedIdentity(
-                item,
-                result.movie_data as Record<string, unknown>
-            );
+        this.checkSharedDetails(item, result);
         return {
             ...item,
             raw: { ...item.raw, details: result },
@@ -168,6 +172,10 @@ export class XtreamProvider implements ProviderClient {
         const detail = item.raw.details
             ? item
             : await this.details(item, signal);
+        this.checkSharedDetails(
+            detail,
+            detail.raw.details as Record<string, unknown>
+        );
         const data = detail.raw.details as {
             episodes?: Record<string, unknown>;
         };
@@ -256,6 +264,11 @@ export class XtreamProvider implements ProviderClient {
             };
         if (item.raw.sharedFavoriteHints && !item.raw.details)
             item = await this.details(item, signal);
+        if (item.raw.details)
+            this.checkSharedDetails(
+                item,
+                item.raw.details as Record<string, unknown>
+            );
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails

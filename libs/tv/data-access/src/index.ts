@@ -37,4 +37,5 @@ export * from './library-sources';
 export * from './favorites-projection';
 export * from './favorites-refs';
 export * from './favorites-sync';
+export * from './favorites-conflicts';
 export * from './server-favorites';

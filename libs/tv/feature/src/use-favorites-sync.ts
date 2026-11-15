@@ -4,7 +4,7 @@ import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync'
 import {
     FavoritesError,
     FavoriteM3uCatalogs,
-    activeFavoriteEntries,
+    favoriteDecisions,
     resolveFavoriteConflict,
     mediaFavoriteReference,
     queueFavorite,
@@ -25,23 +25,14 @@ import {
     serverFor,
 } from './favorites-network';
 import { LatestRequest, type Media, type UserData } from '@iptvnator/tv/util';
+import type { useUserData } from './user-data';
 
 export function useFavoritesSync(
     data: UserData,
     ready: boolean,
     playing: boolean,
     repo: UserDataRepository,
-    local: {
-        favorite: (item: Media, member?: false) => Promise<void>;
-        favoriteNotice: {
-            setError: (
-                message: string,
-                retry?: () => void,
-                label?: string
-            ) => void;
-            clearError: (label: string) => void;
-        };
-    }
+    local: Pick<ReturnType<typeof useUserData>, 'favorite' | 'favoriteNotice'>
 ) {
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
@@ -220,7 +211,17 @@ export function useFavoritesSync(
                     savedContext?.sourceIncarnation,
                     signal
                 ).catch(() => undefined);
-            if (ownsLibrary(repo.data, start) && ownsSource(repo.data, source))
+            if (
+                !ownsLibrary(repo.data, start) ||
+                !ownsSource(repo.data, source)
+            )
+                return true;
+            if (
+                failure instanceof FavoritesError &&
+                failure.code === 'identity_conflict'
+            )
+                local.favoriteNotice.setError(failure.message);
+            else
                 local.favoriteNotice.setError(
                     'The shared favorite could not be changed.',
                     () => void toggle(item, start, member),
@@ -377,13 +378,11 @@ export function useFavoritesSync(
                 )
         ).length,
         counts: sharedFavoriteCounts(data),
-        conflicts: activeFavoriteEntries(data)
-            .filter(([, { record, media }]) => record.conflict && media)
-            .map(([key, { media }]) => ({ key, title: media?.title })),
-        resolveConflict: async (key: string, keepLocal: boolean) => {
+        conflicts: favoriteDecisions(data),
+        resolveConflict: async (key: string, choice: boolean | 'remove') => {
             try {
                 await repo.update((current) =>
-                    resolveFavoriteConflict(current, key, keepLocal)
+                    resolveFavoriteConflict(current, key, choice)
                 );
                 void run();
             } catch {

@@ -286,8 +286,12 @@ recorded server choices are preserved. Episodes and favorites on unlinked source
 stay local. M3U URL sources use the provider parser to match exact URL hashes. Background
 refreshes reuse the URL index for five minutes. A manual refresh reloads the
 playlist.
-Shared Stalker snapshots carry no playback commands; the TV resolves the matching
-provider row when opening or playing an item.
+Shared Stalker snapshots carry no playback commands. The TV confirms one
+unambiguous provider row before playback or episode lookup. An incomplete
+scan after 20 pages leaves the favorite unavailable. Radio and TV memberships
+stay separate. Settings shows unresolved conflicts by their saved title or
+typed reference. Remove a shared Xtream favorite that the provider no longer
+identifies before saving a replacement under its ID.
 
 Copy to server is an explicit per-source action. It re-reads the library, keeps an
 existing provider account unchanged and creates missing records with stable IDs and

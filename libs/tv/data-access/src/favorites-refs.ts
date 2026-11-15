@@ -122,7 +122,8 @@ export function mediaFavoriteSnapshot(
 /** The requested catalog kind encoded in a Stalker media identity. */
 function stalkerCatalogKind(
     reference: Extract<FavoriteReference, { provider: 'stalker' }>
-): Kind {
+): Kind | 'radio' {
+    if (reference.kind === 'radio') return 'radio';
     if (reference.kind === 'series')
         return reference.mode === 'regular' ? 'series' : 'movie';
     return reference.kind === 'movie' ? 'movie' : 'live';

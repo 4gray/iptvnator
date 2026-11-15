@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    commitFavoriteResult,
+    favoriteDecisions,
+    favoriteItems,
+    mergeFavoriteSource,
+    pendingFavorites,
+    ProviderTransport,
+    queueFavorite,
+    resolveFavoriteConflict,
+    resolveFavoriteEntries,
+} from '@iptvnator/tv/data-access';
+import {
+    identity,
+    initialData,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
+import {
+    favoriteAddressKey,
+    m3uFavoriteReference,
+    type FavoriteReference,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+
+function fixture(content: FavoriteReference) {
+    const source: Source = {
+        id: 'tv-source',
+        libraryId: 'server-source',
+        name: 'Synthetic source',
+        provider: content.provider,
+        url: 'https://provider.example',
+    };
+    const context = {
+        sourceId: 'server-source',
+        sourceIncarnation: 'generation',
+        provider: source.provider,
+    };
+    const address = {
+        scope: 'shared' as const,
+        instanceId: 'server',
+        sourceId: context.sourceId,
+        sourceIncarnation: context.sourceIncarnation,
+        content,
+    };
+    const key = favoriteAddressKey(address);
+    const data = {
+        ...initialData(),
+        sources: [source],
+        favoritesMode: 'shared' as const,
+        favoritesConsent: 'consent',
+        favoritesDeviceId: 'tv-device',
+        sharedFavoriteContexts: { [context.sourceId]: context },
+        library: {
+            url: 'https://library.example',
+            token: '',
+            instanceId: address.instanceId,
+            lastSync: 0,
+            originals: {},
+        },
+    };
+    return { source, context, address, key, data };
+}
+
+test('saving a reused Xtream ID requires removing the unavailable favorite first', async () => {
+    const { source, context, address, data, key } = fixture({
+        provider: 'xtream',
+        kind: 'movie',
+        id: '42',
+    });
+    const entries = [
+        {
+            address,
+            state: {
+                revision: 1,
+                member: true,
+                snapshot: {
+                    title: 'Synthetic original',
+                    identityConflict: true,
+                },
+            },
+        },
+    ];
+    const state = mergeFavoriteSource(
+        data,
+        source,
+        context,
+        entries,
+        await resolveFavoriteEntries(source, entries)
+    );
+    const replacement: Media = {
+        id: identity(source, 'movie', '42'),
+        sourceId: source.id,
+        providerId: '42',
+        kind: 'movie',
+        title: 'Synthetic replacement',
+        raw: {},
+    };
+    const save = (current: typeof state) =>
+        queueFavorite(
+            current,
+            source,
+            replacement,
+            true,
+            context,
+            address.content,
+            data.favoritesConsent,
+            data.favoritesDeviceId
+        );
+    assert.throws(() => save(state), /Remove the unavailable favorite/);
+    assert.equal(favoriteDecisions(state)[0].title, 'Synthetic original');
+    const removed = resolveFavoriteConflict(state, key, 'remove');
+    const [{ entry }] = pendingFavorites(removed);
+    const [pending] = entry.record.pending;
+    assert.equal(pending.operation.member, false);
+    assert.throws(() => save(removed), /Remove the unavailable favorite/);
+    const applied = commitFavoriteResult(
+        removed,
+        key,
+        pending.operation.operationId,
+        {
+            status: 'applied',
+            state: { revision: 2, member: false },
+        }
+    );
+    assert.equal(
+        save(applied).entry.record.state.snapshot?.title,
+        'Synthetic replacement'
+    );
+});
+
+test('a missing M3U stream can keep the TV conflict choice using its saved snapshot', async () => {
+    const content = await m3uFavoriteReference('https://media.example/removed');
+    const { key, data, address, source, context } = fixture(content);
+    const old = [{ address, state: { revision: 4, member: false } }];
+    const baseline = mergeFavoriteSource(data, source, context, old, new Map());
+    const operation = queueFavorite(
+        baseline,
+        source,
+        { title: 'Synthetic channel' },
+        true,
+        context,
+        content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const state = commitFavoriteResult(
+        operation.data,
+        key,
+        operation.entry.record.pending[0].operation.operationId,
+        {
+            status: 'conflict',
+            state: { revision: 5, member: false },
+        }
+    );
+    assert.equal(state.sharedFavorites[key].media, undefined);
+    assert.equal(favoriteDecisions(state)[0].title, 'Synthetic channel');
+    const [retried] = pendingFavorites(
+        resolveFavoriteConflict(state, key, true)
+    );
+    assert.equal(retried.entry.record.pending[0].operation.expectedRevision, 5);
+    assert.equal(
+        retried.entry.record.pending[0].operation.snapshot?.title,
+        'Synthetic channel'
+    );
+    assert.deepEqual(
+        favoriteDecisions(resolveFavoriteConflict(state, key, false)),
+        []
+    );
+});
+
+test('a removal-only M3U list skips the provider catalog and removes both local variants of its URL', async () => {
+    const url = 'https://media.example/item.mp4';
+    const { data, address, source, context, key } = fixture(
+        await m3uFavoriteReference(url)
+    );
+    const movie: Media = {
+        id: identity(source, 'movie', url),
+        sourceId: source.id,
+        providerId: url,
+        title: 'Synthetic film',
+        kind: 'movie',
+        raw: { url },
+    };
+    const station: Media = {
+        ...movie,
+        id: identity(source, 'live', url),
+        kind: 'live',
+    };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async () =>
+        assert.fail('A tombstone fetched the M3U catalog');
+    const entries = [{ address, state: { revision: 2, member: false } }];
+    const resolved = await resolveFavoriteEntries(source, entries, transport);
+    const merged = mergeFavoriteSource(
+        { ...data, favorites: [movie, station] },
+        source,
+        context,
+        entries,
+        resolved,
+        new Map([[key, movie]])
+    );
+    assert.deepEqual(favoriteItems(merged), []);
+    assert.deepEqual(merged.favorites, [movie, station]);
+});

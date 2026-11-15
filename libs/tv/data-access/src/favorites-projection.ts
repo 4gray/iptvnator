@@ -36,10 +36,22 @@ export function isSharedFavorite(data: UserData, item: Media): boolean {
 /** Shared state takes precedence for items it knows; local copies remain intact. */
 export function favoriteItems(data: UserData): Media[] {
     if (data.favoritesMode !== 'shared') return data.favorites;
-    const visible = new Map(data.favorites.map((item) => [item.id, item]));
+    const visible = new Map<string, Media>();
     const localStalker = new Map<string, Media>();
-    for (const item of data.favorites) {
-        const reference = stalkerMediaReference(item);
+    const localM3u = new Map<string, Media[]>();
+    const sources = new Map(data.sources.map((source) => [source.id, source]));
+    for (let item of data.favorites) {
+        const source = sources.get(item.sourceId);
+        const reference =
+            source?.provider === 'stalker' && item.kind !== 'episode'
+                ? stalkerMediaReference(item)
+                : undefined;
+        if (source && reference?.kind === 'radio')
+            item = {
+                ...item,
+                id: identity(source, 'live', `radio:${item.providerId}`),
+            };
+        visible.set(item.id, item);
         if (reference)
             localStalker.set(
                 JSON.stringify([
@@ -48,6 +60,12 @@ export function favoriteItems(data: UserData): Media[] {
                 ]),
                 item
             );
+        if (source?.provider === 'm3u') {
+            const key = JSON.stringify([item.sourceId, item.providerId]);
+            const matches = localM3u.get(key) ?? [];
+            matches.push(item);
+            localM3u.set(key, matches);
+        }
     }
     for (const [, { address, record, media }] of activeFavoriteEntries(data)) {
         if (
@@ -63,6 +81,20 @@ export function favoriteItems(data: UserData): Media[] {
                 );
         }
         if (!media) continue;
+        if (address.content.provider === 'm3u') {
+            if (
+                !record.state.member &&
+                !record.base.revision &&
+                !record.pending.length
+            )
+                continue;
+            const matches = localM3u.get(
+                JSON.stringify([media.sourceId, media.providerId])
+            );
+            for (const item of matches ?? []) visible.delete(item.id);
+            if (record.state.member) visible.set(media.id, media);
+            continue;
+        }
         const local =
             address.content.provider === 'stalker'
                 ? localStalker.get(
@@ -85,7 +117,10 @@ export function favoriteItems(data: UserData): Media[] {
                               }
                             : {}),
                         ...(address.content.provider === 'stalker'
-                            ? { sharedReference: address.content }
+                            ? {
+                                  sharedReference: address.content,
+                                  sharedFavoriteResolved: false,
+                              }
                             : {}),
                     },
                 });
@@ -112,14 +147,19 @@ export function sharedFavoriteCounts(data: UserData) {
 }
 
 export function sameFavorite(first: Media, second: Media): boolean {
-    if (first.id === second.id) return true;
-    if (first.sourceId !== second.sourceId || first.kind !== second.kind)
-        return false;
+    if (first.sourceId !== second.sourceId) return false;
     const left = stalkerMediaReference(first);
     const right = stalkerMediaReference(second);
+    if (left && right)
+        return (
+            first.kind === second.kind &&
+            favoriteReferenceKey(left) === favoriteReferenceKey(right)
+        );
     return (
-        !!left &&
-        !!right &&
-        favoriteReferenceKey(left) === favoriteReferenceKey(right)
+        first.id === second.id ||
+        (!!first.providerId &&
+            first.raw.url === first.providerId &&
+            second.raw.url === first.providerId &&
+            second.providerId === first.providerId)
     );
 }

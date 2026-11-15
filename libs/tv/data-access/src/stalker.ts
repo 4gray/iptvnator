@@ -7,6 +7,7 @@ import {
 } from '@iptvnator/portal/stalker/client';
 import {
     isStalkerSeriesItem,
+    isStalkerRadioItem,
     isStalkerStreamCredentialSafe,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -65,8 +66,13 @@ export class StalkerProvider implements ProviderClient {
         );
         const actualKind =
             kind === 'movie' && isStalkerSeriesItem(raw) ? 'series' : kind;
+        const radio = kind === 'live' && isStalkerRadioItem(raw);
         return {
-            id: identity(this.source, actualKind, `${kind}:${id}`),
+            id: identity(
+                this.source,
+                actualKind,
+                `${radio ? 'radio' : kind}:${id}`
+            ),
             sourceId: this.source.id,
             providerId: text(id),
             kind: actualKind,
@@ -87,6 +93,7 @@ export class StalkerProvider implements ProviderClient {
             categoryName,
             raw: {
                 ...raw,
+                ...(radio ? { radio: 'true' } : {}),
                 origin:
                     kind === 'movie'
                         ? 'vod'
@@ -153,7 +160,7 @@ export class StalkerProvider implements ProviderClient {
     }
 
     async details(item: Media, signal = new AbortController().signal) {
-        if (item.kind === 'movie' || Array.isArray(item.raw.series))
+        if (item.kind === 'movie' || item.kind === 'series')
             item = await this.hydrateShared(item, signal);
         return {
             ...item,
@@ -169,12 +176,11 @@ export class StalkerProvider implements ProviderClient {
         };
     }
     async episodes(item: Media, signal: AbortSignal) {
-        const parent = Array.isArray(item.raw.series)
-            ? await this.hydrateShared(item, signal)
-            : item;
+        const parent = await this.hydrateShared(item, signal);
         return stalkerEpisodes(this.session, this.source, parent, signal);
     }
     async epg(item: Media, signal: AbortSignal) {
+        if (stalkerMediaReference(item)?.kind === 'radio') return [];
         let bulk: Record<string, unknown> = {};
         try {
             bulk = await this.bulk.get(signal);
