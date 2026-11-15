@@ -19,12 +19,11 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { FavoritesError } from './favorites-error';
 import {
-    xtreamFavoriteHints,
-    xtreamFavoriteIdentityConflicts,
-    xtreamMediaFavoriteHints,
-} from './favorites-refs';
+    checkXtreamFavoriteRow,
+    validateXtreamFavoriteDetails,
+    xtreamFavoriteCatalogSource,
+} from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -34,6 +33,7 @@ export class XtreamProvider implements ProviderClient {
         epg: true,
     };
     private client: XtreamClient;
+    private verifiedMovieDetails = new WeakSet<object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
     constructor(
         private source: Source,
@@ -123,26 +123,6 @@ export class XtreamProvider implements ProviderClient {
             categories,
         };
     }
-    private checkSharedIdentity(item: Media, row: Record<string, unknown>) {
-        const hint = item.raw.sharedFavoriteHints as
-            { tmdbId?: string; releaseYear?: string } | undefined;
-        if (!hint) return;
-        if (xtreamFavoriteIdentityConflicts(hint, xtreamFavoriteHints(row)))
-            throw new FavoritesError(
-                'Favorite no longer matches the provider catalog.',
-                'identity_conflict'
-            );
-    }
-
-    private checkSharedDetails(item: Media, details: Record<string, unknown>) {
-        this.checkSharedIdentity(item, item.raw);
-        for (const key of ['info', 'movie_data']) {
-            const row = details[key];
-            if (row && typeof row === 'object')
-                this.checkSharedIdentity(item, row as Record<string, unknown>);
-        }
-    }
-
     private async loadDetails(item: Media, signal: AbortSignal) {
         return (await this.client.request(
             item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
@@ -157,17 +137,10 @@ export class XtreamProvider implements ProviderClient {
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
-        const movie = result.movie_data as
-            { stream_id?: number | string } | undefined;
-        if (
-            item.kind === 'movie' &&
-            item.raw.sharedFavoriteHints &&
-            Number(movie?.stream_id ?? result.stream_id ?? item.providerId) !==
-                Number(item.providerId)
-        )
-            return item;
+        if (!validateXtreamFavoriteDetails(item, result)) return item;
+        if (item.kind === 'movie' && item.raw.sharedFavoriteHints)
+            this.verifiedMovieDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
-        this.checkSharedDetails(item, result);
         return {
             ...item,
             title: text(info.name ?? info.title) || item.title,
@@ -186,7 +159,7 @@ export class XtreamProvider implements ProviderClient {
         const detail = item.raw.details
             ? item
             : await this.details(item, signal);
-        this.checkSharedDetails(
+        validateXtreamFavoriteDetails(
             detail,
             detail.raw.details as Record<string, unknown>
         );
@@ -237,71 +210,57 @@ export class XtreamProvider implements ProviderClient {
     }
 
     private async sharedMovieSource(item: Media, signal: AbortSignal) {
-        const expectedId = Number(item.providerId);
-        try {
-            const detail = await this.loadDetails(item, signal);
-            const source = resolveXtreamVodPlaybackSource(
-                detail as XtreamVodDetails
-            );
-            if (!source || source.streamId === expectedId)
-                this.checkSharedDetails(item, detail);
-            if (source?.streamId === expectedId) return source;
-        } catch (error) {
-            if (signal.aborted || error instanceof FavoritesError) throw error;
-        }
-        const catalog = rows(
-            await this.client.request('get_vod_streams', {}, signal)
-        );
-        const expected = xtreamMediaFavoriteHints(item);
-        let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
-        let conflict = false;
-        for (const row of catalog) {
-            const source = resolveXtreamVodPlaybackSource({
-                movie_data: row,
-            } as unknown as XtreamVodDetails);
-            if (source?.streamId !== expectedId) continue;
-            const actual = xtreamFavoriteHints(row);
-            if (xtreamFavoriteIdentityConflicts(expected, actual)) {
-                conflict = true;
-                continue;
+        const details = await this.loadDetails(item, signal).catch(
+            (failure: unknown) => {
+                if (signal.aborted) throw failure;
+                return undefined;
             }
-            if (
-                (!expected.tmdbId || actual.tmdbId === expected.tmdbId) &&
-                (!expected.releaseYear ||
-                    actual.releaseYear === expected.releaseYear)
-            )
-                return source;
-            fallback ??= source;
-        }
-        if (conflict)
-            throw new FavoritesError(
-                'Favorite no longer matches the provider catalog.',
-                'identity_conflict'
+        );
+        if (details && validateXtreamFavoriteDetails(item, details)) {
+            const fresh = resolveXtreamVodPlaybackSource(
+                details as XtreamVodDetails
             );
-        return fallback;
+            if (fresh) return fresh;
+        }
+
+        const cached = rows([item.raw.details])[0];
+        const loaded =
+            cached &&
+            this.verifiedMovieDetails.has(cached) &&
+            validateXtreamFavoriteDetails(item, cached)
+                ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
+                : null;
+        const catalog = await this.client
+            .request('get_vod_streams', {}, signal)
+            .catch((failure: unknown) => {
+                if (signal.aborted || !loaded) throw failure;
+                return [];
+            });
+        return xtreamFavoriteCatalogSource(item, rows(catalog)) ?? loaded;
     }
 
     async resolve(item: Media, signal: AbortSignal) {
         if (item.kind === 'live') {
             if (item.raw.sharedFavoriteHints) {
-                const streams =
-                    this.catalogs.get('live') ??
-                    rows(
+                const matches = (stream: Record<string, unknown>) =>
+                    text(stream.stream_id ?? stream.id) === item.providerId;
+                let row = this.catalogs.get('live')?.find(matches);
+                if (!row) {
+                    const streams = rows(
                         await this.client.request(
                             'get_live_streams',
                             {},
                             signal
                         )
                     );
-                const row = streams.find(
-                    (stream) =>
-                        text(stream.stream_id ?? stream.id) === item.providerId
-                );
+                    this.catalogs.set('live', streams);
+                    row = streams.find(matches);
+                }
                 if (!row)
                     throw new Error(
                         'Favorite is unavailable from its provider.'
                     );
-                this.checkSharedIdentity(item, row);
+                checkXtreamFavoriteRow(item, row);
             }
             return {
                 url: this.client.stream(

@@ -229,7 +229,12 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         entriesAfterRemoval,
         await resolveFavoriteEntries(source, entriesAfterRemoval)
     );
-    assert.deepEqual(favoriteItems(refreshed), [replacement]);
+    const [visible] = favoriteItems(refreshed);
+    assert.equal(visible?.title, replacement.title);
+    assert.deepEqual(visible?.raw.sharedFavoriteHints, {
+        tmdbId: '200',
+        releaseYear: undefined,
+    });
     assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [
         replacement,
     ]);

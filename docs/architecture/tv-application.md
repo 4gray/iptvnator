@@ -296,7 +296,8 @@ display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
-unambiguous provider row before playback or episode lookup. TV and web write the
+unambiguous provider row before playback or episode lookup, including for edits
+just acknowledged by the server. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 uses the catalog row ID so both views share episode progress. Favorite cards
@@ -305,10 +306,12 @@ lookup can confirm an exact movie or series ID. Matches by stream alias require
 a complete unfiltered scan within 20 pages. A partial or repeated bulk result
 requires a fresh ordered lookup. Radio and TV memberships stay separate. After
 a shared channel fails to open, it can be removed directly from the error message.
-Settings shows unresolved
-conflicts by their saved title or typed reference. Shared Xtream playback checks
-the provider ID and known metadata, and can use a compatible catalog row when
-details are unavailable. Remove a shared favorite that the provider no longer
+Embedded series stay local if they have no valid episode numbers or more than
+2,000. Settings shows unresolved conflicts by their saved title or typed
+reference. Shared Xtream playback checks provider IDs and identity metadata
+before selecting a playable row. Details verified during the current provider
+session can cover a temporary lookup failure if fresh data shows no identity
+conflict. Remove a shared favorite that the provider no longer
 identifies before saving a replacement under its ID.
 
 Copy to server is an explicit per-source action. It re-reads the library, keeps an

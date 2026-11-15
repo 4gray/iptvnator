@@ -30,10 +30,37 @@ export async function mediaFavoriteReference(
     if (item.kind === 'episode' || !source.libraryId) return null;
     try {
         const reference = await rawReference(item, source);
+        if (
+            isEmbeddedStalkerFavorite(reference) &&
+            !item.raw.sharedReference &&
+            !favoriteEpisodeNumbers(item)
+        )
+            return null;
         return reference ? parseFavoriteReference(reference) : null;
     } catch {
         return null;
     }
+}
+
+export function isEmbeddedStalkerFavorite(
+    reference?: FavoriteReference | null
+) {
+    return (
+        reference?.provider === 'stalker' &&
+        reference.kind === 'series' &&
+        reference.mode === 'embedded'
+    );
+}
+
+function favoriteEpisodeNumbers(item: Media): number[] | undefined {
+    if (!Array.isArray(item.raw.series)) return undefined;
+    const episodes = item.raw.series
+        .filter(
+            (value) => typeof value === 'string' || typeof value === 'number'
+        )
+        .map(Number)
+        .filter((value) => Number.isSafeInteger(value) && value > 0);
+    return episodes.length && episodes.length <= 2000 ? episodes : undefined;
 }
 
 async function rawReference(
@@ -93,21 +120,9 @@ export function mediaFavoriteSnapshot(
                   tmdbId: text(item.metadata?.tmdbId) || undefined,
                   releaseYear: item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
               };
-    const episodes =
-        reference?.provider === 'stalker' &&
-        reference.kind === 'series' &&
-        reference.mode === 'embedded' &&
-        Array.isArray(item.raw.series)
-            ? item.raw.series
-                  .filter(
-                      (value) =>
-                          typeof value === 'number' ||
-                          (typeof value === 'string' &&
-                              /^\d+$/.test(value.trim()))
-                  )
-                  .map(Number)
-                  .filter((value) => Number.isSafeInteger(value) && value >= 0)
-            : undefined;
+    const episodes = isEmbeddedStalkerFavorite(reference)
+        ? favoriteEpisodeNumbers(item)
+        : undefined;
     try {
         return parseFavoriteSnapshot({
             title:
@@ -122,8 +137,7 @@ export function mediaFavoriteSnapshot(
             ...(episodes ? { episodes } : {}),
         });
     } catch {
-        /* Out-of-contract titles still share; they only lose metadata. */
-        return {};
+        return episodes ? { episodes } : {};
     }
 }
 
@@ -133,9 +147,12 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
     const details = rows([item.raw.details])[0];
     const shared = item.raw.sharedFavoriteHints as
         XtreamFavoriteIdentity | undefined;
-    const provider = rows([details?.info, details?.movie_data, item.raw]).map(
-        xtreamFavoriteHints
-    );
+    const provider = rows([
+        details?.info,
+        details?.movie_data,
+        details,
+        item.raw,
+    ]).map(xtreamFavoriteHints);
     return {
         tmdbId: shared?.tmdbId ?? provider.find((hint) => hint.tmdbId)?.tmdbId,
         releaseYear:

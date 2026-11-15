@@ -20,6 +20,27 @@ export function favoriteMedia(entry: SharedFavoriteEntry): Media | undefined {
     return entry.media;
 }
 
+function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
+    const content = entry.address.content;
+    if (content.provider === 'stalker')
+        return {
+            ...media,
+            raw: {
+                ...media.raw,
+                sharedReference: content,
+                sharedFavoriteResolved: false,
+            },
+        };
+    if (content.provider === 'xtream') {
+        const { tmdbId, releaseYear } = entry.record.state.snapshot ?? {};
+        return {
+            ...media,
+            raw: { ...media.raw, sharedFavoriteHints: { tmdbId, releaseYear } },
+        };
+    }
+    return media;
+}
+
 export function activeFavoriteEntries(data: UserData) {
     if (data.favoritesMode !== 'shared' || !data.library) return [];
     const sources = new Map(
@@ -40,14 +61,14 @@ export function activeFavoriteEntries(data: UserData) {
 }
 
 export function sharedFavoriteMedia(data: UserData): Media[] {
-    return activeFavoriteEntries(data)
-        .map(([, entry]) =>
+    return activeFavoriteEntries(data).flatMap(([, entry]) => {
+        const media = favoriteMedia(entry);
+        return media &&
             entry.record.state.member &&
             !entry.record.state.snapshot?.identityConflict
-                ? favoriteMedia(entry)
-                : undefined
-        )
-        .filter((media): media is Media => !!media);
+            ? [sharedPlaybackMedia(media, entry)]
+            : [];
+    });
 }
 
 export function isSharedFavorite(data: UserData, item: Media): boolean {
@@ -145,26 +166,10 @@ export function favoriteItems(data: UserData): Media[] {
         const matches =
             local && sameFavorite(local, media, address.content.provider);
         if (record.state.member) {
-            if (matches) {
-                visible.set(key, {
-                    ...local,
-                    raw: {
-                        ...local.raw,
-                        ...(address.content.provider === 'xtream'
-                            ? {
-                                  sharedFavoriteHints:
-                                      media.raw.sharedFavoriteHints,
-                              }
-                            : {}),
-                        ...(address.content.provider === 'stalker'
-                            ? {
-                                  sharedReference: address.content,
-                                  sharedFavoriteResolved: false,
-                              }
-                            : {}),
-                    },
-                });
-            } else visible.set(key, media);
+            visible.set(
+                key,
+                sharedPlaybackMedia(matches ? local : media, entry)
+            );
         } else if (
             (!local || matches) &&
             (record.base.revision || record.pending.length)

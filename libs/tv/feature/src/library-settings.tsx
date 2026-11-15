@@ -194,6 +194,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                                             identity.
                                         </p>
                                         <button
+                                            data-focus={`favorites:conflict:${key}:remove`}
                                             onClick={() =>
                                                 void sync.resolveConflict(
                                                     key,
@@ -214,6 +215,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                                             it.
                                         </p>
                                         <button
+                                            data-focus={`favorites:conflict:${key}:server`}
                                             onClick={() =>
                                                 void sync.resolveConflict(
                                                     key,
@@ -224,6 +226,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                                             Keep server choice
                                         </button>
                                         <button
+                                            data-focus={`favorites:conflict:${key}:tv`}
                                             onClick={() =>
                                                 void sync.resolveConflict(
                                                     key,

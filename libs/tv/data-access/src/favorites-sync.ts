@@ -22,6 +22,7 @@ import type {
 import {
     FavoriteM3uCatalogs,
     mediaFavoriteSnapshot,
+    isEmbeddedStalkerFavorite,
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
     xtreamFavoriteIdentityConflicts,
@@ -72,6 +73,12 @@ export function queueFavorite(
     const snapshot =
         item &&
         ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item);
+    if (
+        member &&
+        isEmbeddedStalkerFavorite(content) &&
+        !snapshot?.episodes?.some((episode) => episode > 0)
+    )
+        throw new FavoritesError('This series has no shareable episode list.');
     if (
         content.provider === 'xtream' &&
         ((member && base.member && base.snapshot?.identityConflict) ||
