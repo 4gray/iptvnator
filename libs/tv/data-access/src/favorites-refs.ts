@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     identity,
+    rows,
     text,
     type Kind,
     type Media,
@@ -80,6 +81,20 @@ export function mediaFavoriteSnapshot(
     item: Media,
     reference?: FavoriteReference
 ): FavoriteSnapshot {
+    const details = rows([item.raw.details])[0];
+    const providerHints =
+        reference?.provider === 'xtream'
+            ? rows([details?.info, details?.movie_data, item.raw]).map(
+                  xtreamFavoriteHints
+              )
+            : [];
+    const tmdbId =
+        reference?.provider === 'xtream'
+            ? providerHints.find((hint) => hint.tmdbId)?.tmdbId
+            : text(item.metadata?.tmdbId) || undefined;
+    const releaseYear =
+        providerHints.find((hint) => hint.releaseYear)?.releaseYear ??
+        item.year?.match(/^\d{4}(?=$|[-/])/)?.[0];
     const episodes =
         reference?.provider === 'stalker' &&
         reference.kind === 'series' &&
@@ -105,18 +120,29 @@ export function mediaFavoriteSnapshot(
                     .trim()
                     .slice(0, 512) || undefined,
             ...(item.category ? { categoryId: item.category } : {}),
-            ...(item.metadata?.tmdbId
-                ? { tmdbId: String(item.metadata.tmdbId) }
-                : {}),
-            ...(item.year && /^[0-9]+$/.test(item.year)
-                ? { releaseYear: item.year }
-                : {}),
+            tmdbId,
+            releaseYear,
             ...(episodes ? { episodes } : {}),
         });
     } catch {
         /* Out-of-contract titles still share; they only lose metadata. */
         return {};
     }
+}
+
+export function xtreamFavoriteHints(row: Record<string, unknown>) {
+    const tmdbId = text(row.tmdb_id ?? row.tmdb).trim();
+    return {
+        tmdbId:
+            /^[1-9]\d*$/.test(tmdbId) && Number.isSafeInteger(Number(tmdbId))
+                ? tmdbId
+                : undefined,
+        releaseYear: text(
+            row.year ?? row.release_year ?? row.releasedate ?? row.releaseDate
+        )
+            .trim()
+            .match(/^\d{4}(?=$|[-/])/)?.[0],
+    };
 }
 
 /** The requested catalog kind encoded in a Stalker media identity. */

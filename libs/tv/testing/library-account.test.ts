@@ -93,13 +93,27 @@ test('ordinary rename/password refresh and stored-file M3U updates preserve medi
         url: '',
         m3uItems: [{ name: 'First', url: 'https://media.invalid/1.ts' }],
     };
-    const refreshed = mergeLibrary(saved(file), settings, [
+    const context = {
+        sourceId: 'row',
+        sourceIncarnation: 'generation',
+        provider: 'm3u' as const,
+    };
+    const previous = {
+        ...saved(file),
+        sharedFavoriteContexts: { row: context },
+    };
+    const renamedFile = mergeLibrary(previous, settings, [
+        { ...file, name: 'Renamed' },
+    ]);
+    assert.equal(renamedFile.sharedFavoriteContexts.row, context);
+    const refreshed = mergeLibrary(previous, settings, [
         {
             ...file,
             m3uItems: [{ name: 'Second', url: 'https://media.invalid/2.ts' }],
         },
     ]);
     assert.equal(refreshed.activeId, file.id);
+    assert.equal(refreshed.sharedFavoriteContexts.row, undefined);
 });
 
 test('changing a Stalker MAC isolates the account while retaining old saved state', () => {

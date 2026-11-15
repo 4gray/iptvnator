@@ -280,6 +280,10 @@ the TV choice sends a fresh operation against the received server revision. Disc
 the old scope. Turning sharing off restores the TV's local favorites archive
 and applies unsent manual edits by favorite identity. Removing a TV-only
 favorite requires no server connection, including on a linked source.
+Replacing a stored M3U payload retires its favorite context in the same update.
+Offline edits require a previously verified context. An access refusal disables
+offline edits until the app verifies the instance and gets a valid authenticated
+source context again.
 
 Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Episodes and favorites on unlinked sources
@@ -287,7 +291,8 @@ stay local. M3U URL sources use the provider parser to match exact URL hashes. B
 refreshes reuse the URL index for five minutes. A manual refresh reloads the
 playlist.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
-unambiguous provider row before playback or episode lookup. An incomplete
+unambiguous provider row before playback or episode lookup. Playback uses the
+catalog row ID so both views share episode progress. An incomplete
 scan after 20 pages leaves the favorite unavailable. Radio and TV memberships
 stay separate. Settings shows unresolved conflicts by their saved title or
 typed reference. Remove a shared Xtream favorite that the provider no longer

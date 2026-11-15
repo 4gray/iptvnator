@@ -14,12 +14,16 @@ import {
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Media, Source, UserData } from '@iptvnator/tv/util';
 
-export function serverFor(data: UserData) {
+export function serverFor(
+    data: UserData,
+    cache: { current?: ServerFavorites }
+) {
     const library = data.library;
-    return (
-        library &&
-        new ServerFavorites(library.url, library.token, library.instanceId)
-    );
+    if (!library) return undefined;
+    const { url, token, instanceId } = library;
+    if (!cache.current?.matches(url, token, instanceId))
+        cache.current = new ServerFavorites(url, token, instanceId);
+    return cache.current;
 }
 
 export function ownsLibrary(current: UserData, start: UserData) {
@@ -47,9 +51,11 @@ export async function contextFor(
     server: ServerFavorites,
     data: UserData,
     source: Source,
-    signal: AbortSignal
+    signal: AbortSignal,
+    verified?: FavoriteSourceContext
 ) {
-    const context = await server.context(source.libraryId!, signal);
+    const context =
+        verified ?? (await server.context(source.libraryId!, signal));
     if (context.provider !== source.provider)
         throw new FavoritesError(
             'Refresh the server sources to continue.',
@@ -61,6 +67,32 @@ export async function contextFor(
     )
         await server.verifySource(source, signal);
     return context;
+}
+
+export async function contextForEdit(
+    server: ServerFavorites,
+    data: UserData,
+    source: Source,
+    cached: FavoriteSourceContext | undefined,
+    signal: AbortSignal
+) {
+    let context: FavoriteSourceContext;
+    try {
+        await server.verify(signal);
+        context = await server.context(source.libraryId!, signal);
+    } catch (failure) {
+        if (
+            cached &&
+            server.canQueueOffline &&
+            (!(failure instanceof FavoritesError) || failure.retryable)
+        )
+            return { context: cached, offline: true };
+        throw failure;
+    }
+    return {
+        context: await contextFor(server, data, source, signal, context),
+        offline: false,
+    };
 }
 
 export async function retireContext(

@@ -19,6 +19,7 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import { xtreamFavoriteHints } from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -121,15 +122,12 @@ export class XtreamProvider implements ProviderClient {
         const hint = item.raw.sharedFavoriteHints as
             { tmdbId?: string; releaseYear?: string } | undefined;
         if (!hint) return;
-        const tmdbId = text(row.tmdb_id ?? row.tmdb).match(
-            /^[1-9][0-9]*$/
-        )?.[0];
-        const year = text(
-            row.year ?? row.release_year ?? row.releasedate ?? row.releaseDate
-        ).match(/^\d{4}/)?.[0];
+        const { tmdbId, releaseYear } = xtreamFavoriteHints(row);
         if (
             (hint.tmdbId && tmdbId && hint.tmdbId !== tmdbId) ||
-            (hint.releaseYear && year && hint.releaseYear !== year)
+            (hint.releaseYear &&
+                releaseYear &&
+                hint.releaseYear !== releaseYear)
         )
             throw new Error('Favorite no longer matches the provider catalog.');
     }

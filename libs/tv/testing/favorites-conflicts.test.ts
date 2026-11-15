@@ -10,6 +10,7 @@ import {
     queueFavorite,
     resolveFavoriteConflict,
     resolveFavoriteEntries,
+    restoreLocalFavoriteEdits,
 } from '@iptvnator/tv/data-access';
 import {
     identity,
@@ -167,6 +168,45 @@ test('a missing M3U stream can keep the TV conflict choice using its saved snaps
         favoriteDecisions(resolveFavoriteConflict(state, key, false)),
         []
     );
+});
+
+test('a refresh preserves a conflicted M3U edit for the local archive', async () => {
+    const url = 'https://media.example/channel';
+    const content = await m3uFavoriteReference(url);
+    const { address, data, source, context, key } = fixture(content);
+    const channel: Media = {
+        id: identity(source, 'live', url),
+        sourceId: source.id,
+        providerId: url,
+        kind: 'live',
+        title: 'Synthetic channel',
+        raw: { url },
+    };
+    const queued = queueFavorite(
+        data,
+        source,
+        channel,
+        true,
+        context,
+        content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const state = { revision: 1, member: false };
+    const conflict = commitFavoriteResult(
+        queued.data,
+        key,
+        queued.entry.record.pending[0].operation.operationId,
+        { status: 'conflict', state }
+    );
+    const refreshed = mergeFavoriteSource(
+        conflict,
+        source,
+        context,
+        [{ address, state }],
+        new Map()
+    );
+    assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [channel]);
 });
 
 test('a removal-only M3U list skips the provider catalog and removes both local variants of its URL', async () => {

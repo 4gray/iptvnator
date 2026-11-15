@@ -17,6 +17,7 @@ import {
 } from '@iptvnator/tv/data-access';
 import {
     contextFor,
+    contextForEdit,
     deliver,
     ownsLibrary,
     ownsSource,
@@ -44,10 +45,11 @@ export function useFavoritesSync(
     const m3u = (catalogs.current ??= new FavoriteM3uCatalogs());
     const running = useRef<AbortController>();
     const sendAgain = useRef(false);
+    const connection = useRef<ReturnType<typeof serverFor>>();
 
     async function run(upload = false, manual = false) {
         const start = repo.data;
-        const server = serverFor(start);
+        const server = serverFor(start, connection);
         if (start.favoritesMode !== 'shared' || !server) return;
         if (running.current) return;
         if (isPlaying.current) {
@@ -113,7 +115,7 @@ export function useFavoritesSync(
         const source = start.sources.find(
             (candidate) => candidate.id === item.sourceId
         );
-        const server = serverFor(start);
+        const server = serverFor(start, connection);
         if (
             start.favoritesMode !== 'shared' ||
             !server ||
@@ -156,24 +158,21 @@ export function useFavoritesSync(
         }
         const signal = new AbortController().signal;
         try {
-            const context = await server
-                .verify(signal)
-                .then(() => contextFor(server, current, source, signal))
-                .catch((failure: unknown) => {
-                    if (
-                        savedContext &&
-                        (!(failure instanceof FavoritesError) ||
-                            failure.retryable)
-                    )
-                        return savedContext;
-                    throw failure;
-                });
+            const { context, offline } = await contextForEdit(
+                server,
+                current,
+                source,
+                savedContext,
+                signal
+            );
             await repo.update((current) => {
                 if (
                     !ownsLibrary(current, start) ||
                     !ownsSource(current, source)
                 )
                     return current;
+                if (offline && !server.canQueueOffline)
+                    throw new FavoritesError('The library refused access.');
                 const cached = current.sharedFavoriteContexts[sourceId];
                 if (
                     cached?.sourceIncarnation !==
@@ -291,7 +290,7 @@ export function useFavoritesSync(
 
     async function setShared(shared: boolean, upload = false) {
         const start = repo.data;
-        const server = serverFor(start);
+        const server = serverFor(start, connection);
         if (!server || (start.favoritesMode === 'shared') === shared) return;
         const job = lane.current.start();
         running.current = job;

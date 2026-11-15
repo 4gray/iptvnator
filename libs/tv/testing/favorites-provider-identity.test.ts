@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
     createProvider,
     favoriteItems,
+    mediaFavoriteReference,
+    mediaFavoriteSnapshot,
     mergeFavoriteSource,
     ProviderTransport,
     resolveFavoriteEntries,
@@ -95,6 +97,37 @@ for (const mode of ['regular', 'lazy'] as const) {
     });
 }
 
+test('Stalker episodes keep their catalog playback identity when opened from shared favorites', async () => {
+    const row = {
+        id: '1042',
+        stream_id: '42',
+        name: 'Synthetic series',
+        series: [1, 2],
+        cmd: 'https://media.example/series',
+    };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js: params.action === 'get_categories' ? [] : { data: [row] },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    const catalog = await provider.catalog('movie', '', 0, '', signal);
+    const parent = catalog.items[0];
+    const content = await mediaFavoriteReference(parent, source);
+    assert(content);
+    const shared = resolveFavoriteMedia(source, { ...address, content });
+    assert(shared);
+    const episodes = await provider.episodes(parent, signal);
+    assert.equal(episodes.length, 2);
+    assert.deepEqual(
+        (await provider.episodes(shared, signal)).map(({ id, parentId }) => [
+            id,
+            parentId,
+        ]),
+        episodes.map(({ id, parentId }) => [id, parentId])
+    );
+});
+
 test('shared Stalker radio and TV with the same ID remain separate and radio skips EPG', async () => {
     const radio = {
         ...address,
@@ -146,14 +179,26 @@ test('Xtream shared favorites refuse contradictory fresh and cached metadata', a
         url: 'https://portal.example',
         name: 'Synthetic portal',
     };
-    const movie = resolveFavoriteMedia(
-        source,
+    const movieAddress: FavoriteAddress = {
+        ...address,
+        content: { provider: 'xtream', kind: 'movie', id: '42' },
+    };
+    const local = resolveFavoriteMedia(source, movieAddress);
+    assert(local);
+    const snapshot = mediaFavoriteSnapshot(
         {
-            ...address,
-            content: { provider: 'xtream', kind: 'movie', id: '42' },
+            ...local,
+            title: 'Synthetic movie',
+            raw: { tmdb_id: 123, releaseDate: '2021-03-01' },
         },
-        { title: 'Synthetic movie', tmdbId: '123', releaseYear: '2021' }
+        movieAddress.content
     );
+    assert.deepEqual(snapshot, {
+        title: 'Synthetic movie',
+        tmdbId: '123',
+        releaseYear: '2021',
+    });
+    const movie = resolveFavoriteMedia(source, movieAddress, snapshot);
     assert(movie);
     const details = {
         info: { tmdb_id: 456, releasedate: '2022-01-01' },

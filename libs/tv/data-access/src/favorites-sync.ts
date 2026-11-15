@@ -267,7 +267,7 @@ export function mergeFavoriteSource(
                 : media
                   ? (media.get(key) ??
                     (!entry.state.member ? localMatches.get(key) : undefined) ??
-                    (current?.record.pending.length
+                    (current?.record.conflict || current?.record.pending.length
                         ? current.media
                         : undefined))
                   : (current?.media ??

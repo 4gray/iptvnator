@@ -176,7 +176,27 @@ test('TV shared favorites receive and write membership, then disconnect to the l
         .filter({ hasText: 'Synthetic Shared Movie' });
     await expect(shared).toBeVisible();
     await shared.click();
-    await page.getByRole('button', { name: '♥ Saved', exact: true }).click();
+    const saved = page.getByRole('button', { name: '♥ Saved', exact: true });
+    const contextUrl = `**/v1/favorites/sources/${sourceId}`;
+    await page.route(contextUrl, (route) =>
+        route.fulfill({ status: 401, body: '{}' })
+    );
+    await saved.click();
+    const retry = page.getByRole('button', {
+        name: 'Retry saving shared favorite',
+    });
+    await expect(retry).toBeVisible();
+    await page.unroute(contextUrl);
+    await page.route(contextUrl, (route) => route.abort());
+    await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await saved.click();
+    await expect(retry).toBeVisible();
+    await expect(saved).toBeVisible();
+    expect(
+        Object.values((await snapshot(page)).sharedFavorites)[0]?.record.pending
+    ).toEqual([]);
+    await page.unroute(contextUrl);
+    await saved.click();
     await expect
         .poll(async () => {
             const list = await request.get(

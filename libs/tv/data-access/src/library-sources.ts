@@ -188,9 +188,27 @@ export function mergeLibrary(
             delete originals[old.id];
         }
     }
+    const previous = new Map(data.sources.map((source) => [source.id, source]));
+    const sharedFavoriteContexts: UserData['sharedFavoriteContexts'] = {};
+    if (data.library?.instanceId === settings.instanceId) {
+        for (const source of sources) {
+            const old = previous.get(source.id);
+            const id = source.libraryId;
+            if (
+                !id ||
+                !old ||
+                old.libraryId !== id ||
+                old.m3uItems !== source.m3uItems
+            )
+                continue;
+            const context = data.sharedFavoriteContexts[id];
+            if (context) sharedFavoriteContexts[id] = context;
+        }
+    }
     return {
         ...data,
         sources,
+        sharedFavoriteContexts,
         library: { ...settings, originals, lastSync: Date.now() },
         activeId: sources.some((s) => s.id === activeId)
             ? activeId

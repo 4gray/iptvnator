@@ -68,7 +68,6 @@ export async function hydrateSharedStalker(
         return {
             ...item,
             ...media,
-            id: item.id,
             raw: {
                 ...media.raw,
                 favoriteContentType: type,
