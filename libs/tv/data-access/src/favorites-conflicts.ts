@@ -1,16 +1,30 @@
-import type { UserData } from '@iptvnator/tv/util';
+import type { SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
 import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
 import { latestFavoriteBase } from './favorites-archive';
 import { queueFavorite } from './favorites-sync';
+
+function unavailableReason(entry: SharedFavoriteEntry) {
+    const { address, record } = entry;
+    if (!record.state.member) return undefined;
+    if (
+        address.content.provider === 'xtream' &&
+        record.state.snapshot?.identityConflict
+    )
+        return 'The provider changed this favorite’s identity.';
+    if (
+        address.content.provider === 'm3u' &&
+        !record.conflict &&
+        !favoriteMedia(entry)
+    )
+        return 'This favorite is unavailable from its playlist.';
+    return undefined;
+}
 
 export function favoriteDecisions(data: UserData) {
     return activeFavoriteEntries(data)
         .map(([key, entry]) => {
             const { address, record } = entry;
-            const unavailable =
-                record.state.member &&
-                address.content.provider === 'xtream' &&
-                !!record.state.snapshot?.identityConflict;
+            const unavailable = unavailableReason(entry);
             if (!record.conflict && !unavailable) return undefined;
             const content = address.content;
             const identity =
@@ -48,12 +62,7 @@ export function resolveFavoriteConflict(
         return data;
     const { address, record } = entry;
     if (choice === 'remove') {
-        if (
-            address.content.provider !== 'xtream' ||
-            !record.state.member ||
-            !record.state.snapshot?.identityConflict
-        )
-            return data;
+        if (!unavailableReason(entry)) return data;
     } else if (!record.conflict) return data;
     const base = latestFavoriteBase(entry);
     const cleared = {

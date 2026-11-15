@@ -268,7 +268,7 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
     };
 }
 
-function migrateStalkerRadioProgress(data: UserData): UserData {
+function migrateStalkerRadioIdentity(data: UserData): UserData {
     const sources = new Map(
         data.sources
             .filter((source) => source.provider === 'stalker')
@@ -276,8 +276,7 @@ function migrateStalkerRadioProgress(data: UserData): UserData {
     );
     if (!sources.size) return data;
     const migrated = new Set<string>();
-    const rekey = (progress: Progress): Progress => {
-        const { item } = progress;
+    const rekeyMedia = (item: Media): Media => {
         const source = sources.get(item.sourceId);
         if (
             !source ||
@@ -285,10 +284,14 @@ function migrateStalkerRadioProgress(data: UserData): UserData {
             !isStalkerRadioItem(item.raw) ||
             item.id !== identity(source, 'live', `live:${item.providerId}`)
         )
-            return progress;
+            return item;
         const id = identity(source, 'live', `radio:${item.providerId}`);
         migrated.add(id);
-        return { ...progress, item: { ...item, id } };
+        return { ...item, id };
+    };
+    const rekey = (progress: Progress): Progress => {
+        const item = rekeyMedia(progress.item);
+        return item === progress.item ? progress : { ...progress, item };
     };
     const positions = { ...data.positions };
     for (const [key, progress] of Object.entries(data.positions)) {
@@ -300,17 +303,23 @@ function migrateStalkerRadioProgress(data: UserData): UserData {
             positions[upgraded.item.id] = upgraded;
     }
     const history = data.history.map(rekey);
+    const favorites = data.favorites.map(rekeyMedia);
     if (!migrated.size) return data;
-    const seen = new Set<string>();
-    return {
-        ...data,
-        positions,
-        history: history.filter(({ item }) => {
+    const unique = () => {
+        const seen = new Set<string>();
+        return (item: Media) => {
             if (!migrated.has(item.id)) return true;
             if (seen.has(item.id)) return false;
             seen.add(item.id);
             return true;
-        }),
+        };
+    };
+    const uniqueHistory = unique();
+    return {
+        ...data,
+        positions,
+        history: history.filter(({ item }) => uniqueHistory(item)),
+        favorites: favorites.filter(unique()),
     };
 }
 export function hydrateUserData(saved: Partial<UserData>): UserData {
@@ -345,7 +354,7 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
             data.positions[progress.item.id] = progress;
         });
     }
-    return migrateStalkerRadioProgress(data);
+    return migrateStalkerRadioIdentity(data);
 }
 export function removeSourceData(data: UserData, sourceId: string): UserData {
     const positions = { ...data.positions };

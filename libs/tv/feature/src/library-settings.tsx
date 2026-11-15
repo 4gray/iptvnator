@@ -189,10 +189,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                                 {source && <p>{source}</p>}
                                 {unavailable ? (
                                     <>
-                                        <p>
-                                            The provider changed this favorite’s
-                                            identity.
-                                        </p>
+                                        <p>{unavailable}</p>
                                         <button
                                             data-focus={`favorites:conflict:${key}:remove`}
                                             onClick={() =>

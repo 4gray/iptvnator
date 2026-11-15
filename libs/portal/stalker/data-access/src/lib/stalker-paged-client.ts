@@ -5,6 +5,42 @@ export interface StalkerWirePage {
     totalKnown: boolean;
     pageSize: number;
 }
+
+/** Undefined means the response cannot prove coverage of the requested range. */
+export function stalkerFavoritePageComplete(
+    result: StalkerWirePage,
+    page: number,
+    knownTotal: number | undefined
+): boolean | undefined {
+    const offset = page * result.pageSize;
+    const total = result.totalKnown ? result.total : knownTotal;
+    if (total === undefined) {
+        if (!result.data.length) return true;
+        return result.data.length === result.pageSize ? false : undefined;
+    }
+    if (
+        (knownTotal !== undefined && knownTotal !== total) ||
+        result.data.length !== Math.min(result.pageSize, total - offset)
+    )
+        return undefined;
+    return offset + result.data.length === total;
+}
+
+export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
+    const js = (response as { js?: unknown } | undefined)?.js;
+    const envelope = js as { data?: unknown; total_items?: unknown };
+    const data = Array.isArray(js) ? js : envelope?.data;
+    if (
+        !Array.isArray(data) ||
+        (envelope?.total_items != null &&
+            Number(envelope.total_items) !== data.length) ||
+        !data.every(
+            (row) => row && typeof row === 'object' && !Array.isArray(row)
+        )
+    )
+        return [];
+    return data;
+}
 type Sender = (
     params: Record<string, string | number>,
     signal: AbortSignal

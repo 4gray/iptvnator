@@ -301,6 +301,7 @@ test('a shared embedded Stalker series needs a provider command to open', async 
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => ({
         js: {
+            total_items: 1,
             data: [
                 {
                     id: '42',

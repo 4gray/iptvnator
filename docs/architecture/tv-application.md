@@ -287,6 +287,8 @@ applies unsent manual edits by favorite identity. Removing a TV-only
 favorite requires no server connection, including on a linked source.
 Replacing a stored M3U payload retires its favorite context and applies its
 unsent manual edits to the local archive in the same update.
+A selection owned by a retired source incarnation cannot edit a replacement
+source, even when the account configuration matches.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
@@ -299,6 +301,7 @@ Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
+Library & sync can remove a missing M3U favorite by its saved URL hash.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
@@ -309,7 +312,8 @@ uses the catalog row ID so both views share episode progress. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
 lookup can confirm an exact ID. Matches by stream alias require
 a complete unfiltered scan within 20 pages. A partial or repeated bulk result
-requires a fresh ordered lookup. Radio and TV memberships stay separate. After
+requires a fresh ordered lookup. Radio and TV memberships stay separate. Older
+saved radio items use the same radio identity in Favorites and History. After
 a shared channel fails to open, it can be removed directly from the error message.
 Embedded series stay local if they have no valid episode numbers or more than
 2,000. Settings shows unresolved conflicts by their saved title or typed
@@ -317,7 +321,9 @@ reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
 catalog when opened. Sparse movie details also check the catalog for conflicting
 identity metadata. TV-only and shared movies with contradictory identity hints
-remain distinct in Favorites even if they share a numeric provider ID. Details verified during the current provider
+remain distinct in Favorites even if they share a numeric provider ID. An
+archived TV favorite keeps its saved detail and can be removed when Xtream
+reuses that ID. Details verified during the current provider
 session can cover a temporary lookup failure if fresh data shows no identity
 conflict. Remove a shared favorite that the provider no longer
 identifies before saving a replacement under its ID.

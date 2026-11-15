@@ -195,6 +195,20 @@ describe('receiving-device Stalker favorite playback', () => {
             })
         ).rejects.toThrow('nothing_to_play');
     });
+    it('rejects a partial bulk result and an ordered scan missing the advertised last row', async () => {
+        const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };
+        send.mockImplementation(async (_event, { params }) => ({
+            js: {
+                data: Number(params.p) === 2 ? [] : [row],
+                total_items: 2,
+                max_page_items: 1,
+            },
+        }));
+        await expect(
+            resolver.resolve(playlist, { id: '42', favoriteContentType: 'itv' })
+        ).rejects.toThrow('nothing_to_play');
+        expect(send).toHaveBeenCalledTimes(3);
+    });
     it('keeps a legacy-only alias unavailable when the unfiltered lookup reaches its page bound', async () => {
         const legacy = {
             id: '84',

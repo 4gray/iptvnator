@@ -38,7 +38,7 @@ test('source/type identities never collide, even with separators', () => {
     );
 });
 
-test('legacy Stalker radio progress moves to the radio ID without rekeying TV channels', () => {
+test('legacy Stalker radio progress and favorites move to the radio ID without rekeying TV channels', () => {
     const portal: Source = { ...source, provider: 'stalker' };
     const oldId = identity(portal, 'live', 'live:42');
     const radioId = identity(portal, 'live', 'radio:42');
@@ -51,22 +51,28 @@ test('legacy Stalker radio progress moves to the radio ID without rekeying TV ch
         raw: { radio: 'true' },
     };
     const legacy = { item: station, seconds: 0, duration: 0, updated: 1 };
+    const tv = {
+        ...legacy,
+        item: { ...station, title: 'Synthetic channel', raw: {} },
+    };
     const data = hydrateUserData({
         sources: [portal],
         history: [legacy],
+        favorites: [station, { ...station, id: radioId }, tv.item],
         positions: { [oldId]: legacy },
     });
     assert.equal(data.history[0].item.id, radioId);
     assert.equal(data.positions[radioId].item.id, radioId);
     assert.equal(data.positions[oldId], undefined);
-    const tv = {
-        ...legacy,
-        item: { ...station, title: 'Synthetic channel', raw: {} },
-    };
+    assert.deepEqual(
+        data.favorites.map(({ id }) => id),
+        [radioId, oldId]
+    );
+    assert.deepEqual(hydrateUserData(data).favorites, data.favorites);
     const played = recordProgress(data, tv);
     const replayed = recordProgress(played, {
         ...legacy,
-        item: { ...station, id: radioId },
+        item: data.favorites[0],
         updated: 2,
     });
     assert.deepEqual(

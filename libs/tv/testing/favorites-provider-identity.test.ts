@@ -32,33 +32,37 @@ const address: FavoriteAddress = {
     content: { provider: 'stalker', kind: 'live', id: '42' },
 };
 
-test('Stalker rejects an ID that matches a different catalog row on another page', async () => {
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => {
-        if (params.action === 'get_all_channels') return { js: [] };
-        assert.equal(params.action, 'get_ordered_list');
-        return {
-            js: {
-                total_items: 2,
-                max_page_items: 1,
-                data: [
-                    {
-                        id: params.p === 1 ? '1042' : '42',
-                        stream_id: params.p === 1 ? '42' : '76',
-                        cmd: 'https://media.example/channel',
-                    },
-                ],
-            },
+for (const total of [2, undefined])
+    test(`Stalker rejects an ID that matches a different row on another page (total ${total})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            return {
+                js: {
+                    total_items: total,
+                    max_page_items: 1,
+                    data: [
+                        {
+                            id: params.p === 1 ? '1042' : '42',
+                            stream_id: params.p === 1 ? '42' : '76',
+                            cmd: 'https://media.example/channel',
+                        },
+                    ],
+                },
+            };
         };
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    const item = resolveFavoriteMedia(source, address);
-    assert(item);
-    await assert.rejects(
-        provider.resolve(item, new AbortController().signal),
-        /ambiguous/
-    );
-});
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = resolveFavoriteMedia(source, address);
+        assert(item);
+        await assert.rejects(
+            provider.resolve(item, new AbortController().signal),
+            /ambiguous/
+        );
+    });
 
 for (const lastPage of ['missing', 'repeated'] as const)
     test(`Stalker rejects a stream alias when the last advertised row is ${lastPage}`, async () => {
@@ -107,17 +111,20 @@ for (const mode of ['regular', 'lazy'] as const) {
             }
             return {
                 js: {
-                    data: [
-                        {
-                            ...(mode === 'lazy'
-                                ? {
-                                      id: '1042',
-                                      stream_id: '42',
-                                      is_series: true,
-                                  }
-                                : { series_id: '1042' }),
-                        },
-                    ],
+                    data:
+                        Number(params.p) === 1
+                            ? [
+                                  {
+                                      ...(mode === 'lazy'
+                                          ? {
+                                                id: '1042',
+                                                stream_id: '42',
+                                                is_series: true,
+                                            }
+                                          : { series_id: '1042' }),
+                                  },
+                              ]
+                            : [],
                 },
             };
         };
@@ -200,7 +207,10 @@ test('Stalker episodes keep their catalog playback identity when opened from sha
     };
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => ({
-        js: params.action === 'get_categories' ? [] : { data: [row] },
+        js:
+            params.action === 'get_categories'
+                ? []
+                : { data: [row], total_items: 1 },
     });
     const provider = createProvider(source, transport, async () => undefined);
     const signal = new AbortController().signal;

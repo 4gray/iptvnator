@@ -143,10 +143,14 @@ export function mediaFavoriteSnapshot(
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 
+export function savedXtreamFavoriteHints(item: Media) {
+    return (item.raw.localFavoriteHints ?? item.raw.sharedFavoriteHints) as
+        XtreamFavoriteIdentity | undefined;
+}
+
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
     const details = rows([item.raw.details])[0];
-    const shared = item.raw.sharedFavoriteHints as
-        XtreamFavoriteIdentity | undefined;
+    const saved = savedXtreamFavoriteHints(item);
     const provider = rows([
         details?.info,
         details?.movie_data,
@@ -154,9 +158,9 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
         item.raw,
     ]).map(xtreamFavoriteHints);
     return {
-        tmdbId: shared?.tmdbId ?? provider.find((hint) => hint.tmdbId)?.tmdbId,
+        tmdbId: saved?.tmdbId ?? provider.find((hint) => hint.tmdbId)?.tmdbId,
         releaseYear:
-            shared?.releaseYear ??
+            saved?.releaseYear ??
             provider.find((hint) => hint.releaseYear)?.releaseYear ??
             item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
     };

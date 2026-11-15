@@ -90,6 +90,7 @@ for (const reused of [false, true])
                 password: 'pass1',
             });
             await start(page);
+            let replaced = false;
             if (reused) {
                 await page.route('**/xtream?*', (route) => {
                     const action = new URL(
@@ -112,10 +113,15 @@ for (const reused of [false, true])
                         return route.fulfill({
                             json: {
                                 payload: {
-                                    info: {
-                                        name: 'Synthetic local film',
-                                        tmdb_id: 100,
-                                    },
+                                    info: replaced
+                                        ? {
+                                              name: 'Synthetic server film',
+                                              tmdb_id: 200,
+                                          }
+                                        : {
+                                              name: 'Synthetic local film',
+                                              tmdb_id: 100,
+                                          },
                                     movie_data: { stream_id: 42 },
                                 },
                             },
@@ -198,11 +204,25 @@ for (const reused of [false, true])
                 await expect(
                     cards.filter({ hasText: 'Synthetic server film' })
                 ).toBeVisible();
+            replaced = true;
+            const detail = reused
+                ? page.waitForResponse(
+                      (response) =>
+                          new URL(response.url()).searchParams.get('action') ===
+                          'get_vod_info'
+                  )
+                : undefined;
             await (
                 reused
                     ? cards.filter({ hasText: 'Synthetic local film' })
                     : cards.first()
             ).click();
+            if (detail) {
+                await detail;
+                await expect(
+                    page.getByRole('heading', { name: 'Synthetic local film' })
+                ).toBeVisible();
+            }
             let requests = 0;
             await page.route(`${server}/v1/favorites/**`, (route) => {
                 requests++;
@@ -438,80 +458,128 @@ test('TV shared favorites receive and write membership, then disconnect to the l
     await nav(page, 'Favorites');
     await expect(shared).toHaveCount(0);
 });
-test('an unavailable shared channel can be removed without starting playback', async ({
-    page,
-    request,
-}) => {
-    const sourceId = 'stalker-unavailable';
-    await put(request, sourceId, {
-        portalUrl: `${stalker}/server/load.php`,
-        macAddress: '00:1a:79:00:00:03',
-    });
-    const { instanceId } = await (
-        await request.get(`${server}/v1/instance`)
-    ).json();
-    const favoriteHeaders = {
-        ...headers,
-        'x-iptvnator-instance-id': instanceId,
-    };
-    const context = await (
-        await request.get(`${server}/v1/favorites/sources/${sourceId}`, {
-            headers: favoriteHeaders,
-        })
-    ).json();
-    const seeded = await request.post(`${server}/v1/favorites/operations`, {
-        headers: favoriteHeaders,
-        data: {
-            address: {
-                instanceId,
-                scope: 'shared',
-                sourceId,
-                sourceIncarnation: context.sourceIncarnation,
-                content: { provider: 'stalker', kind: 'live', id: '37199999' },
-            },
-            operation: {
-                operationId: 'synthetic-missing',
-                deviceId: 'synthetic-web-device',
-                expectedRevision: 0,
-                member: true,
-                snapshot: { title: 'Synthetic unavailable channel' },
-            },
-        },
-    });
-    expect(seeded.ok()).toBe(true);
-    await start(page);
-    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
-    await page.getByRole('button', { name: 'Check and connect' }).click();
-    const pane = await connect(page);
-    await chooseTv(page, 'Favorites', 'shared');
-    await expect(
-        pane
-            .getByRole('region', { name: 'Shared favorites' })
-            .getByRole('status')
-    ).toHaveText('Synced');
-    await nav(page, 'Favorites');
-    await page
-        .getByRole('group', { name: 'Favorite type' })
-        .getByRole('button', { name: /^TV/ })
-        .click();
-    const card = page.getByRole('button', {
-        name: /Synthetic unavailable channel/,
-    });
-    await card.click();
-    await page
-        .getByRole('button', { name: 'Remove from favorites', exact: true })
-        .click();
-    await expect(card).toHaveCount(0);
-    await expect
-        .poll(async () => {
-            const list = await request.get(
-                `${server}/v1/favorites/sources/${sourceId}/items`,
-                { headers: favoriteHeaders }
+for (const recreate of [false, true])
+    test(
+        recreate
+            ? 'an old shared channel selection cannot change a recreated source'
+            : 'an unavailable shared channel can be removed without starting playback',
+        async ({ page, request }) => {
+            const sourceId = 'stalker-unavailable';
+            const source = {
+                portalUrl: `${stalker}/server/load.php`,
+                macAddress: '00:1a:79:00:00:03',
+            };
+            await put(request, sourceId, source);
+            const { instanceId } = await (
+                await request.get(`${server}/v1/instance`)
+            ).json();
+            const favoriteHeaders = {
+                ...headers,
+                'x-iptvnator-instance-id': instanceId,
+            };
+            const context = await (
+                await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}`,
+                    {
+                        headers: favoriteHeaders,
+                    }
+                )
+            ).json();
+            const seeded = await request.post(
+                `${server}/v1/favorites/operations`,
+                {
+                    headers: favoriteHeaders,
+                    data: {
+                        address: {
+                            instanceId,
+                            scope: 'shared',
+                            sourceId,
+                            sourceIncarnation: context.sourceIncarnation,
+                            content: {
+                                provider: 'stalker',
+                                kind: 'live',
+                                id: '37199999',
+                            },
+                        },
+                        operation: {
+                            operationId: `synthetic-missing-${recreate}`,
+                            deviceId: 'synthetic-web-device',
+                            expectedRevision: 0,
+                            member: true,
+                            snapshot: {
+                                title: 'Synthetic unavailable channel',
+                            },
+                        },
+                    },
+                }
             );
-            return (await list.json()).entries[0]?.state.member;
-        })
-        .toBe(false);
-});
+            expect(seeded.ok()).toBe(true);
+            await start(page);
+            await fillTvField(
+                page.getByLabel('IPTVnator backend URL'),
+                backend
+            );
+            await page
+                .getByRole('button', { name: 'Check and connect' })
+                .click();
+            const pane = await connect(page);
+            await chooseTv(page, 'Favorites', 'shared');
+            await expect(
+                pane
+                    .getByRole('region', { name: 'Shared favorites' })
+                    .getByRole('status')
+            ).toHaveText('Synced');
+            await nav(page, 'Favorites');
+            await page
+                .getByRole('group', { name: 'Favorite type' })
+                .getByRole('button', { name: /^TV/ })
+                .click();
+            const card = page.getByRole('button', {
+                name: /Synthetic unavailable channel/,
+            });
+            await card.click();
+            const remove = page.getByRole('button', {
+                name: 'Remove from favorites',
+                exact: true,
+            });
+            await expect(remove).toBeVisible();
+            if (recreate) {
+                expect(
+                    (
+                        await request.delete(
+                            `${server}/v1/playlists/${sourceId}`,
+                            { headers }
+                        )
+                    ).ok()
+                ).toBe(true);
+                await put(request, sourceId, source);
+            }
+            await remove.click();
+            if (recreate) {
+                await expect(
+                    page.getByText(
+                        'The server source changed. Refresh favorites and select the item again.'
+                    )
+                ).toBeVisible();
+                const list = await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}/items`,
+                    { headers: favoriteHeaders }
+                );
+                expect((await list.json()).entries).toEqual([]);
+                return;
+            }
+            await expect(card).toHaveCount(0);
+            await expect
+                .poll(async () => {
+                    const list = await request.get(
+                        `${server}/v1/favorites/sources/${sourceId}/items`,
+                        { headers: favoriteHeaders }
+                    );
+                    return (await list.json()).entries[0]?.state.member;
+                })
+                .toBe(false);
+        }
+    );
 
 test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
     page,
@@ -562,6 +630,7 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
                 deviceId: 'synthetic-web-device',
                 expectedRevision: 0,
                 member: true,
+                snapshot: { title: 'Synthetic missing playlist channel' },
             },
         },
     });
@@ -605,6 +674,24 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
     } finally {
         resume();
     }
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(sharing.getByRole('status')).toContainText(
+        '1 server favorites unavailable'
+    );
+    await sharing
+        .getByRole('group', { name: 'Synthetic missing playlist channel' })
+        .getByRole('button', { name: 'Remove unavailable favorite' })
+        .click();
+    await expect
+        .poll(async () => {
+            const response = await request.get(
+                `${server}/v1/favorites/sources/${m3uId}/items`,
+                { headers: favoriteHeaders }
+            );
+            return (await response.json()).entries[0]?.state;
+        })
+        .toMatchObject({ member: false, revision: 2 });
 });
 test('source replacement leaves stale details and keeps new playback under the replacement identity', async ({
     page,

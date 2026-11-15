@@ -59,6 +59,12 @@ export function ownsLibrary(current: UserData, start: UserData) {
     );
 }
 
+export const staleFavoriteEdit = () =>
+    new FavoritesError(
+        'The server source changed. Refresh favorites and select the item again.',
+        'stale_edit'
+    );
+
 export async function applyFavoriteChoice(
     repo: UserDataRepository,
     server: ServerFavorites | undefined,

@@ -1,9 +1,12 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
-import { rows, text, type Kind, type Media } from '@iptvnator/tv/util';
+import {
+    completeStalkerBulkRows,
+    stalkerFavoritePageComplete,
+    StalkerPagedCatalog,
+} from '@iptvnator/portal/stalker/client';
+import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import type { StalkerSession } from './stalker-session';
-import { unwrap } from './stalker-series';
 
 export async function hydrateSharedStalker(
     item: Media,
@@ -75,6 +78,7 @@ export async function hydrateSharedStalker(
             raw: {
                 ...media.raw,
                 favoriteContentType: type,
+                sharedFavoriteIncarnation: item.raw.sharedFavoriteIncarnation,
                 sharedReference: ref,
             },
         };
@@ -86,14 +90,8 @@ export async function hydrateSharedStalker(
                 if (signal.aborted) throw error;
                 return undefined;
             });
-        const channels = rows(unwrap(response));
-        const total = (response as { js?: { total_items?: unknown } })?.js
-            ?.total_items;
-        if (
-            channels.length &&
-            channels.length === Number(total ?? channels.length) &&
-            collect(channels, new Set())
-        ) {
+        const channels = completeStalkerBulkRows(response);
+        if (collect(channels, new Set())) {
             const media = resolved();
             if (media) return media;
         }
@@ -108,7 +106,6 @@ export async function hydrateSharedStalker(
     for (const search of hint ? [hint, ''] : ['']) {
         match = undefined;
         let total: number | undefined;
-        let received = 0;
         const seen = new Set<string>();
         for (let page = 0; page < 20; page++) {
             const result = await pages
@@ -126,18 +123,12 @@ export async function hydrateSharedStalker(
                     if (!search || signal.aborted) throw failure;
                     return undefined;
                 });
-            if (
-                !result ||
-                !Number.isSafeInteger(result.total) ||
-                (total !== undefined && total !== result.total) ||
-                result.data.length !==
-                    Math.min(result.pageSize, result.total - received)
-            )
-                break;
-            total = result.total;
+            if (!result) break;
+            const complete = stalkerFavoritePageComplete(result, page, total);
+            if (complete === undefined) break;
+            if (result.totalKnown) total = result.total;
             if (!collect(result.data, seen)) break;
-            received += result.data.length;
-            if (received === total) {
+            if (complete) {
                 const media = resolved(!!search);
                 if (media) return media;
                 break;

@@ -22,11 +22,15 @@ export function favoriteMedia(entry: SharedFavoriteEntry): Media | undefined {
 
 function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
     const content = entry.address.content;
+    const raw = {
+        ...media.raw,
+        sharedFavoriteIncarnation: entry.address.sourceIncarnation,
+    };
     if (content.provider === 'stalker')
         return {
             ...media,
             raw: {
-                ...media.raw,
+                ...raw,
                 sharedReference: content,
             },
         };
@@ -34,10 +38,14 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
         const { tmdbId, releaseYear } = entry.record.state.snapshot ?? {};
         return {
             ...media,
-            raw: { ...media.raw, sharedFavoriteHints: { tmdbId, releaseYear } },
+            raw: {
+                ...raw,
+                localFavoriteHints: undefined,
+                sharedFavoriteHints: { tmdbId, releaseYear },
+            },
         };
     }
-    return media;
+    return { ...media, raw };
 }
 
 export function activeFavoriteEntries(data: UserData) {
@@ -102,22 +110,35 @@ export function favoriteDisplayKey(
 
 /** Shared state takes precedence for items it knows; local copies remain intact. */
 export function favoriteItems(data: UserData): Media[] {
-    if (data.favoritesMode !== 'shared') return data.favorites;
+    const sources = new Map(data.sources.map((source) => [source.id, source]));
+    const localItems = data.favorites.map((item) => {
+        const source = sources.get(item.sourceId);
+        if (item.raw.sharedFavoriteIncarnation) {
+            const { sharedFavoriteIncarnation: _incarnation, ...raw } =
+                item.raw;
+            item = { ...item, raw };
+        }
+        if (
+            source?.provider === 'xtream' &&
+            (item.kind === 'movie' || item.kind === 'series')
+        ) {
+            const hints = xtreamMediaFavoriteHints(item);
+            if (hints.tmdbId || hints.releaseYear) {
+                const { details: _details, ...raw } = item.raw;
+                item = {
+                    ...item,
+                    raw: { ...raw, localFavoriteHints: hints },
+                };
+            }
+        }
+        return item;
+    });
+    if (data.favoritesMode !== 'shared') return localItems;
     const visible = new Map<string, Media>();
     const localM3u = new Map<string, Media[]>();
     const localXtream = new Map<string, Media[]>();
-    const sources = new Map(data.sources.map((source) => [source.id, source]));
-    for (let item of data.favorites) {
+    for (const item of localItems) {
         const source = sources.get(item.sourceId);
-        const reference =
-            source?.provider === 'stalker' && item.kind !== 'episode'
-                ? stalkerMediaReference(item)
-                : undefined;
-        if (source && reference?.kind === 'radio')
-            item = {
-                ...item,
-                id: identity(source, 'live', `radio:${item.providerId}`),
-            };
         visible.set(favoriteDisplayKey(item, source?.provider), item);
         if (source?.provider === 'm3u' || source?.provider === 'xtream') {
             const m3u = source.provider === 'm3u';
@@ -170,7 +191,8 @@ export function favoriteItems(data: UserData): Media[] {
                 JSON.stringify([media.sourceId, media.providerId])
             );
             for (const item of matches ?? []) visible.delete(item.id);
-            if (record.state.member) visible.set(media.id, media);
+            if (record.state.member)
+                visible.set(media.id, sharedPlaybackMedia(media, entry));
             continue;
         }
         const provider = address.content.provider;

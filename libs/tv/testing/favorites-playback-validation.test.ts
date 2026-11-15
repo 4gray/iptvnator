@@ -46,6 +46,26 @@ const portal: Source = {
     full: false,
 };
 
+test('a local Xtream favorite keeps its identity when a provider reuses its ID', async () => {
+    const original = {
+        ...xtreamMovie(),
+        raw: { details: { info: { tmdb_id: 100 } } },
+    };
+    const [saved] = favoriteItems({
+        ...initialData(),
+        sources: [movieSource],
+        favorites: [original],
+    });
+    const provider = xtreamProvider(async () => ({
+        info: { name: 'Synthetic replacement', tmdb_id: 200 },
+        movie_data: { stream_id: 42, container_extension: 'mp4' },
+    }));
+    const signal = new AbortController().signal;
+    assert.equal(await provider.details(saved, signal), saved);
+    assert.equal(saved.raw.details, undefined);
+    await assert.rejects(provider.resolve(saved, signal), /no longer matches/);
+});
+
 test('a conflicting receipt retires superseded edits when the server matches the final choice', () => {
     const context = {
         sourceId: scope.sourceId,

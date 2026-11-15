@@ -9,7 +9,6 @@ import {
     queueFavorite,
     discardFavoriteIntents,
     restoreLocalFavoriteEdits,
-    retireFavoriteContexts,
     sharedFavoriteCounts,
     type UserDataRepository,
     favoriteItems,
@@ -26,6 +25,7 @@ import {
     ownsSource,
     retireContext,
     serverFor,
+    staleFavoriteEdit,
 } from './favorites-network';
 import { refreshSources } from './favorites-refresh';
 import { LatestRequest, type Media, type UserData } from '@iptvnator/tv/util';
@@ -144,7 +144,8 @@ export function useFavoritesSync(
         const current = repo.data;
         if (!ownsLibrary(current, start) || !ownsSource(current, source))
             return true;
-        const savedContext = current.sharedFavoriteContexts[sourceId];
+        const savedContext = start.sharedFavoriteContexts[sourceId];
+        const incarnation = savedContext?.sourceIncarnation;
         const existing =
             savedContext &&
             current.sharedFavorites[
@@ -162,21 +163,28 @@ export function useFavoritesSync(
                 existing?.state.snapshot ?? existing?.base.snapshot,
                 xtreamMediaFavoriteHints(item)
             );
-        if (
-            !member &&
-            (differentSharedFavorite ||
-                (!existing?.state.member &&
-                    !existing?.base.revision &&
-                    !existing?.pending.length)) &&
-            current.favorites.some((favorite) =>
-                sameFavorite(favorite, item, source.provider)
-            )
-        ) {
-            await local.favorite(item, false);
-            return true;
-        }
         const signal = new AbortController().signal;
         try {
+            const selectedIncarnation = item.raw.sharedFavoriteIncarnation;
+            if (
+                (selectedIncarnation && selectedIncarnation !== incarnation) ||
+                current.sharedFavoriteContexts[sourceId]?.sourceIncarnation !==
+                    incarnation
+            )
+                throw staleFavoriteEdit();
+            if (
+                !member &&
+                (differentSharedFavorite ||
+                    (!existing?.state.member &&
+                        !existing?.base.revision &&
+                        !existing?.pending.length)) &&
+                current.favorites.some((favorite) =>
+                    sameFavorite(favorite, item, source.provider)
+                )
+            ) {
+                await local.favorite(item, false);
+                return true;
+            }
             const { context, offline } = await contextForEdit(
                 server,
                 current,
@@ -184,6 +192,10 @@ export function useFavoritesSync(
                 savedContext,
                 signal
             );
+            if (incarnation && incarnation !== context.sourceIncarnation) {
+                await retireContext(repo, start, sourceId, incarnation, signal);
+                throw staleFavoriteEdit();
+            }
             await repo.update((current) => {
                 if (
                     !ownsLibrary(current, start) ||
@@ -192,22 +204,17 @@ export function useFavoritesSync(
                     return current;
                 if (offline && !server.canQueueOffline)
                     throw new FavoritesError('The library refused access.');
-                const cached = current.sharedFavoriteContexts[sourceId];
+                const cached =
+                    current.sharedFavoriteContexts[sourceId]?.sourceIncarnation;
                 if (
-                    cached?.sourceIncarnation !==
-                        savedContext?.sourceIncarnation &&
-                    cached?.sourceIncarnation !== context.sourceIncarnation
+                    cached !== incarnation &&
+                    (incarnation || cached !== context.sourceIncarnation)
                 )
-                    return current;
-                const scoped =
-                    cached &&
-                    cached.sourceIncarnation !== context.sourceIncarnation
-                        ? retireFavoriteContexts(current, [sourceId])
-                        : current;
+                    throw staleFavoriteEdit();
                 const next = {
-                    ...scoped,
+                    ...current,
                     sharedFavoriteContexts: {
-                        ...scoped.sharedFavoriteContexts,
+                        ...current.sharedFavoriteContexts,
                         [sourceId]: context,
                     },
                 };
@@ -231,7 +238,7 @@ export function useFavoritesSync(
                     repo,
                     start,
                     sourceId,
-                    savedContext?.sourceIncarnation,
+                    incarnation,
                     signal
                 ).catch(() => undefined);
             if (
@@ -240,6 +247,13 @@ export function useFavoritesSync(
             )
                 return true;
             if (
+                failure instanceof FavoritesError &&
+                (failure.code === 'stale_edit' || failure.sourceRetired)
+            ) {
+                local.favoriteNotice.setError(staleFavoriteEdit().message);
+                if (running.current) sendAgain.current = true;
+                else void run();
+            } else if (
                 failure instanceof FavoritesError &&
                 failure.code === 'identity_conflict'
             )

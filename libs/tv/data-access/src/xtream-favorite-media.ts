@@ -3,6 +3,7 @@ import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { rows, type Media } from '@iptvnator/tv/util';
 import { FavoritesError } from './favorites-error';
 import {
+    savedXtreamFavoriteHints,
     xtreamFavoriteHints,
     xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
@@ -19,8 +20,7 @@ export function checkXtreamFavoriteRow(
     item: Media,
     row: Record<string, unknown>
 ) {
-    const expected = item.raw.sharedFavoriteHints as
-        ReturnType<typeof xtreamFavoriteHints> | undefined;
+    const expected = savedXtreamFavoriteHints(item);
     if (xtreamFavoriteIdentityConflicts(expected, xtreamFavoriteHints(row)))
         throw identityConflict();
 }
@@ -29,7 +29,7 @@ export function validateXtreamFavoriteDetails(
     item: Media,
     details: Record<string, unknown>
 ): boolean {
-    if (!item.raw.sharedFavoriteHints) return true;
+    if (!savedXtreamFavoriteHints(item)) return true;
     const candidates = rows([details, details.movie_data, details.info]);
     const idField = item.kind === 'series' ? 'series_id' : 'stream_id';
     if (

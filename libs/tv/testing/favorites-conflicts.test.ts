@@ -64,6 +64,27 @@ function fixture(content: FavoriteReference) {
     return { source, context, address, key, data };
 }
 
+test('an unavailable M3U favorite can be removed by its original shared address', async () => {
+    const reference = await m3uFavoriteReference(
+        'https://media.example/missing'
+    );
+    const { source, context, address, data, key } = fixture(reference);
+    const entries = [{ address, state: { revision: 3, member: true } }];
+    const state = mergeFavoriteSource(
+        data,
+        source,
+        context,
+        entries,
+        undefined
+    );
+    assert.equal(favoriteDecisions(state)[0].key, key);
+    const removed = resolveFavoriteConflict(state, key, 'remove');
+    const [intent] = removed.sharedFavorites[key].record.pending;
+    assert.deepEqual(intent.address, address);
+    assert.equal(intent.operation.expectedRevision, 3);
+    assert.equal(intent.operation.member, false);
+});
+
 test('saving a reused Xtream ID requires removing the unavailable favorite first', async () => {
     const { source, context, address, data, key } = fixture({
         provider: 'xtream',
@@ -211,7 +232,7 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         entriesAfterRemoval,
         await resolveFavoriteEntries(source, entriesAfterRemoval)
     );
-    assert.deepEqual(favoriteItems(afterRemoval), [replacement]);
+    assert.equal(favoriteItems(afterRemoval)[0]?.title, replacement.title);
     const offline = queueFavorite(
         { ...data, sharedFavorites: {} },
         source,

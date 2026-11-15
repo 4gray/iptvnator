@@ -9,7 +9,11 @@ import { StalkerSessionService } from './stalker-session.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { executeStalkerRequest } from './stores/utils/stalker-request.utils';
 import { firstNonBlankStalkerId } from './stalker-vod.utils';
-import { StalkerPagedCatalog } from './stalker-paged-client';
+import {
+    completeStalkerBulkRows,
+    stalkerFavoritePageComplete,
+    StalkerPagedCatalog,
+} from './stalker-paged-client';
 
 /** Resolve commands on the receiving device; commands never enter sync snapshots. */
 @Injectable({ providedIn: 'root' })
@@ -137,14 +141,7 @@ export class StalkerFavoritePlaybackResolver {
                 playlist,
                 { type, action: 'get_all_channels' }
             ).catch(() => undefined);
-            const rows = Array.isArray(result?.js)
-                ? result.js
-                : (result?.js as { data?: unknown[] })?.data;
-            for (const row of rows ?? []) {
-                if (row && typeof row === 'object') {
-                    collect(row as Record<string, unknown>);
-                }
-            }
+            for (const row of completeStalkerBulkRows(result)) collect(row);
         }
         const bulk = selected();
         if (bulk) return bulk;
@@ -157,6 +154,7 @@ export class StalkerFavoritePlaybackResolver {
         ).trim();
         for (const search of title ? [title, ''] : ['']) {
             let complete = false;
+            let total: number | undefined;
             for (let page = 0; page < 20; page++) {
                 const result = await catalog.load(
                     {
@@ -169,16 +167,13 @@ export class StalkerFavoritePlaybackResolver {
                     page,
                     signal
                 );
-                for (const row of result.data) {
-                    collect(row);
-                }
+                const end = stalkerFavoritePageComplete(result, page, total);
+                if (end === undefined) break;
+                if (result.totalKnown) total = result.total;
+                for (const row of result.data) collect(row);
                 const direct = plainFound ? selected() : undefined;
                 if (direct) return direct;
-                if (
-                    !result.data.length ||
-                    (result.totalKnown &&
-                        (page + 1) * result.pageSize >= result.total)
-                ) {
+                if (end) {
                     complete = true;
                     break;
                 }

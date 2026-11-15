@@ -19,6 +19,8 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import { FavoritesError } from './favorites-error';
+import { savedXtreamFavoriteHints } from './favorites-refs';
 import {
     checkXtreamFavoriteRow,
     confirmXtreamFavoriteDetails,
@@ -138,8 +140,18 @@ export class XtreamProvider implements ProviderClient {
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
-        if (!validateXtreamFavoriteDetails(item, result)) return item;
-        if (item.kind === 'movie' && item.raw.sharedFavoriteHints)
+        try {
+            if (!validateXtreamFavoriteDetails(item, result)) return item;
+        } catch (failure) {
+            if (
+                item.raw.localFavoriteHints &&
+                failure instanceof FavoritesError &&
+                failure.code === 'identity_conflict'
+            )
+                return item;
+            throw failure;
+        }
+        if (item.kind === 'movie' && savedXtreamFavoriteHints(item))
             this.verifiedMovieDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
         return {
@@ -209,7 +221,7 @@ export class XtreamProvider implements ProviderClient {
         }));
     }
 
-    private async sharedMovieSource(item: Media, signal: AbortSignal) {
+    private async savedMovieSource(item: Media, signal: AbortSignal) {
         const details = await this.loadDetails(item, signal).catch(
             (failure: unknown) => {
                 if (signal.aborted) throw failure;
@@ -282,16 +294,16 @@ export class XtreamProvider implements ProviderClient {
                     text(item.raw.container_extension)
                 ),
             };
-        const shared = !!item.raw.sharedFavoriteHints;
-        let source = shared
-            ? await this.sharedMovieSource(item, signal)
+        const saved = savedXtreamFavoriteHints(item);
+        let source = saved
+            ? await this.savedMovieSource(item, signal)
             : (resolveXtreamVodPlaybackSource(
                   item.raw.details as XtreamVodDetails
               ) ??
               resolveXtreamVodPlaybackSource({
                   movie_data: item.raw,
               } as unknown as XtreamVodDetails));
-        if (!source && !shared) {
+        if (!source && !saved) {
             const detail = await this.details(item, signal);
             source = resolveXtreamVodPlaybackSource(
                 detail.raw.details as XtreamVodDetails
