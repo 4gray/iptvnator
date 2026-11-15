@@ -139,6 +139,7 @@ export interface LibrarySettings {
     token: string;
     instanceId: string;
     lastSync: number;
+    favoritesAccessRefused?: boolean;
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
 }

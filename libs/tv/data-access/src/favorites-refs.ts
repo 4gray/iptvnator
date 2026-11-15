@@ -51,7 +51,7 @@ async function rawReference(
     return null;
 }
 
-export function stalkerMediaReference(item: Media, streamFirst = true) {
+export function stalkerMediaReference(item: Media, streamFirst = false) {
     const raw = item.raw as StalkerPortalItem;
     const origin = item.raw.origin;
     const type =
@@ -81,20 +81,13 @@ export function mediaFavoriteSnapshot(
     item: Media,
     reference?: FavoriteReference
 ): FavoriteSnapshot {
-    const details = rows([item.raw.details])[0];
-    const providerHints =
+    const hints =
         reference?.provider === 'xtream'
-            ? rows([details?.info, details?.movie_data, item.raw]).map(
-                  xtreamFavoriteHints
-              )
-            : [];
-    const tmdbId =
-        reference?.provider === 'xtream'
-            ? providerHints.find((hint) => hint.tmdbId)?.tmdbId
-            : text(item.metadata?.tmdbId) || undefined;
-    const releaseYear =
-        providerHints.find((hint) => hint.releaseYear)?.releaseYear ??
-        item.year?.match(/^\d{4}(?=$|[-/])/)?.[0];
+            ? xtreamMediaFavoriteHints(item)
+            : {
+                  tmdbId: text(item.metadata?.tmdbId) || undefined,
+                  releaseYear: item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
+              };
     const episodes =
         reference?.provider === 'stalker' &&
         reference.kind === 'series' &&
@@ -120,14 +113,41 @@ export function mediaFavoriteSnapshot(
                     .trim()
                     .slice(0, 512) || undefined,
             ...(item.category ? { categoryId: item.category } : {}),
-            tmdbId,
-            releaseYear,
+            ...hints,
             ...(episodes ? { episodes } : {}),
         });
     } catch {
         /* Out-of-contract titles still share; they only lose metadata. */
         return {};
     }
+}
+
+type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
+
+export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
+    const details = rows([item.raw.details])[0];
+    const shared = item.raw.sharedFavoriteHints as
+        XtreamFavoriteIdentity | undefined;
+    const provider = rows([details?.info, details?.movie_data, item.raw]).map(
+        xtreamFavoriteHints
+    );
+    return {
+        tmdbId: shared?.tmdbId ?? provider.find((hint) => hint.tmdbId)?.tmdbId,
+        releaseYear:
+            shared?.releaseYear ??
+            provider.find((hint) => hint.releaseYear)?.releaseYear ??
+            item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
+    };
+}
+
+export function xtreamFavoriteIdentityConflicts(
+    first?: XtreamFavoriteIdentity,
+    second?: XtreamFavoriteIdentity
+) {
+    return (['tmdbId', 'releaseYear'] as const).some(
+        (field) =>
+            first?.[field] && second?.[field] && first[field] !== second[field]
+    );
 }
 
 export function xtreamFavoriteHints(row: Record<string, unknown>) {

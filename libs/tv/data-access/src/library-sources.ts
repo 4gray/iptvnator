@@ -209,7 +209,16 @@ export function mergeLibrary(
         ...data,
         sources,
         sharedFavoriteContexts,
-        library: { ...settings, originals, lastSync: Date.now() },
+        library: {
+            ...settings,
+            originals,
+            lastSync: Date.now(),
+            favoritesAccessRefused:
+                data.library?.url === settings.url &&
+                data.library.instanceId === settings.instanceId &&
+                data.library.token === settings.token &&
+                data.library.favoritesAccessRefused === true,
+        },
         activeId: sources.some((s) => s.id === activeId)
             ? activeId
             : (sources[0]?.id ?? ''),

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
     disconnectLibrary,
     favoriteItems,
+    mediaFavoriteReference,
     mergeFavoriteSource,
     queueFavorite,
     resolveFavoriteEntries,
     restoreLocalFavoriteEdits,
+    sameFavorite,
 } from '@iptvnator/tv/data-access';
 import type {
     FavoriteAddress,
@@ -18,6 +20,7 @@ import {
     type Media,
     type Source,
 } from '@iptvnator/tv/util';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 
 test('a refreshed Stalker removal survives switching back to local favorites', async () => {
     const source: Source = {
@@ -69,6 +72,37 @@ test('a refreshed Stalker removal survives switching back to local favorites', a
             originals: {},
         },
     };
+    const webReference = stalkerFavoriteReference({
+        id: '1042',
+        stream_id: '42',
+        favoriteContentType: 'itv',
+    });
+    assert(webReference);
+    assert.deepEqual(
+        await mediaFavoriteReference(channel, source),
+        webReference
+    );
+    const webEntries = [
+        {
+            address: { ...address, content: webReference },
+            state: { revision: 2, member: true },
+        },
+    ];
+    const fromWeb = mergeFavoriteSource(
+        data,
+        source,
+        context,
+        webEntries,
+        await resolveFavoriteEntries(source, webEntries)
+    );
+    const saved = favoriteItems(fromWeb).filter((item) =>
+        sameFavorite(item, channel, 'stalker')
+    );
+    assert.equal(saved.length, 1);
+    assert.deepEqual(
+        await mediaFavoriteReference(saved[0], source),
+        webReference
+    );
     const pending = queueFavorite(
         data,
         source,
@@ -89,7 +123,8 @@ test('a refreshed Stalker removal survives switching back to local favorites', a
         media
     );
 
-    assert.notEqual(
+    assert.notEqual([...media.values()][0].id, channel.id);
+    assert.equal(
         Object.values(refreshed.sharedFavorites)[0].media?.id,
         channel.id
     );

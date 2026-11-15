@@ -60,6 +60,36 @@ test('Stalker rejects an ID that matches a different catalog row on another page
     );
 });
 
+test('Stalker rejects a stream alias when the last advertised catalog row is missing', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js:
+            params.action === 'get_all_channels'
+                ? []
+                : {
+                      total_items: 2,
+                      max_page_items: 1,
+                      data:
+                          params.p === 1
+                              ? [
+                                    {
+                                        id: '1042',
+                                        stream_id: '42',
+                                        cmd: 'https://media.example/channel',
+                                    },
+                                ]
+                              : [],
+                  },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const media = resolveFavoriteMedia(source, address);
+    assert(media);
+    await assert.rejects(
+        provider.resolve(media, new AbortController().signal),
+        /unavailable/
+    );
+});
+
 for (const mode of ['regular', 'lazy'] as const) {
     test(`shared Stalker ${mode} series requests seasons under its catalog row ID`, async () => {
         const transport = new ProviderTransport('https://backend.example');
@@ -115,17 +145,26 @@ test('Stalker episodes keep their catalog playback identity when opened from sha
     const parent = catalog.items[0];
     const content = await mediaFavoriteReference(parent, source);
     assert(content);
-    const shared = resolveFavoriteMedia(source, { ...address, content });
-    assert(shared);
     const episodes = await provider.episodes(parent, signal);
     assert.equal(episodes.length, 2);
-    assert.deepEqual(
-        (await provider.episodes(shared, signal)).map(({ id, parentId }) => [
-            id,
-            parentId,
-        ]),
-        episodes.map(({ id, parentId }) => [id, parentId])
-    );
+    for (const reference of [content, { ...content, id: '42' }]) {
+        const shared = resolveFavoriteMedia(source, {
+            ...address,
+            content: reference,
+        });
+        assert(shared);
+        const detailed = await provider.details(shared, signal);
+        assert.deepEqual(
+            await mediaFavoriteReference(detailed, source),
+            reference
+        );
+        assert.deepEqual(
+            (await provider.episodes(detailed, signal)).map(
+                ({ id, parentId }) => [id, parentId]
+            ),
+            episodes.map(({ id, parentId }) => [id, parentId])
+        );
+    }
 });
 
 test('shared Stalker radio and TV with the same ID remain separate and radio skips EPG', async () => {
@@ -160,7 +199,7 @@ test('shared Stalker radio and TV with the same ID remain separate and radio ski
         mergeFavoriteSource(data, source, context, entries, resolved)
     );
     assert.equal(items.length, 2);
-    assert.equal(sameFavorite(items[0], items[1]), false);
+    assert.equal(sameFavorite(items[0], items[1], 'stalker'), false);
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async () =>
         assert.fail('Radio queried the provider guide');
@@ -204,14 +243,15 @@ test('Xtream shared favorites refuse contradictory fresh and cached metadata', a
         info: { tmdb_id: 456, releasedate: '2022-01-01' },
         movie_data: { stream_id: 42, container_extension: 'mp4' },
     };
+    const replacement = { ...local, raw: details.info };
+    assert.equal(sameFavorite(movie, replacement, 'xtream'), false);
+    const previousDetails = {
+        ...details,
+        info: { tmdb_id: 123, releasedate: '2021-03-01' },
+    };
     for (const cached of [false, true]) {
         const transport = new ProviderTransport('https://backend.example');
         transport.request = async (_source, _route, params) => {
-            assert.equal(
-                cached,
-                false,
-                'Cached details should be checked first'
-            );
             assert.equal(params.action, 'get_vod_info');
             return details;
         };
@@ -221,7 +261,7 @@ test('Xtream shared favorites refuse contradictory fresh and cached metadata', a
             async () => undefined
         );
         const item = cached
-            ? { ...movie, raw: { ...movie.raw, details } }
+            ? { ...movie, raw: { ...movie.raw, details: previousDetails } }
             : movie;
         await assert.rejects(
             provider.resolve(item, new AbortController().signal),

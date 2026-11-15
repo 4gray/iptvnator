@@ -121,6 +121,61 @@ test('a TV-only favorite on a linked source can be removed when server access is
     expect(saved.sharedFavorites).toEqual({});
     expect(requests).toBe(0);
 });
+test('upload skips a TV-only favorite removed while the server list is loading', async ({
+    page,
+    request,
+}) => {
+    const source = 'upload-fixture';
+    await put(request, source, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).favorites.length)
+        .toBe(1);
+
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await page
+        .getByRole('button', { name: 'Enable without uploading' })
+        .click();
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    const listUrl = `**/v1/favorites/sources/${source}/items`;
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+        resume = resolve;
+    });
+    await page.route(listUrl, async (route) => {
+        await paused;
+        await route.continue();
+    });
+    try {
+        const requested = page.waitForRequest(listUrl);
+        await sharing
+            .getByRole('button', { name: 'Upload TV favorites' })
+            .click();
+        await requested;
+        await nav(page, 'Favorites');
+        await page.locator('.poster-card').first().click();
+        await page.getByRole('button', { name: '♥ Saved' }).click();
+        await expect
+            .poll(async () => (await snapshot(page)).favorites.length)
+            .toBe(0);
+    } finally {
+        resume();
+    }
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    expect((await snapshot(page)).sharedFavorites).toEqual({});
+});
 test('TV shared favorites receive and write membership, then disconnect to the local archive', async ({
     page,
     request,
@@ -186,9 +241,12 @@ test('TV shared favorites receive and write membership, then disconnect to the l
         name: 'Retry saving shared favorite',
     });
     await expect(retry).toBeVisible();
+    expect((await snapshot(page)).library?.favoritesAccessRefused).toBe(true);
     await page.unroute(contextUrl);
     await page.route(contextUrl, (route) => route.abort());
-    await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await page.reload();
+    await nav(page, 'Favorites');
+    await shared.click();
     await saved.click();
     await expect(retry).toBeVisible();
     await expect(saved).toBeVisible();
@@ -209,6 +267,7 @@ test('TV shared favorites receive and write membership, then disconnect to the l
         })
         .toMatchObject({ member: false, revision: 2 });
     expect((await snapshot(page)).favorites).toEqual([]);
+    expect((await snapshot(page)).library?.favoritesAccessRefused).toBe(false);
 
     const addedAgain = await request.post(`${server}/v1/favorites/operations`, {
         headers: favoriteHeaders,

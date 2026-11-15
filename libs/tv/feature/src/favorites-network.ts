@@ -6,7 +6,10 @@ import {
     mediaFavoriteReference,
     pendingFavorites,
     ProviderTransport,
+    queueFavorite,
+    resolveFavoriteConflict,
     resolveFavoriteEntries,
+    sameFavorite,
     ServerFavorites,
     type FavoriteSourceContext,
     type UserDataRepository,
@@ -16,25 +19,87 @@ import type { Media, Source, UserData } from '@iptvnator/tv/util';
 
 export function serverFor(
     data: UserData,
-    cache: { current?: ServerFavorites }
+    cache: { current?: ServerFavorites },
+    repo: UserDataRepository
 ) {
     const library = data.library;
     if (!library) return undefined;
     const { url, token, instanceId } = library;
     if (!cache.current?.matches(url, token, instanceId))
-        cache.current = new ServerFavorites(url, token, instanceId);
+        cache.current = new ServerFavorites(url, token, instanceId, {
+            refused: library.favoritesAccessRefused === true,
+            save: (refused) =>
+                repo.update((current) =>
+                    sameConnection(current, data) &&
+                    current.library?.favoritesAccessRefused !== refused
+                        ? {
+                              ...current,
+                              library: {
+                                  ...current.library!,
+                                  favoritesAccessRefused: refused,
+                              },
+                          }
+                        : current
+                ),
+        });
     return cache.current;
 }
 
-export function ownsLibrary(current: UserData, start: UserData) {
+function sameConnection(current: UserData, start: UserData) {
     return (
         !!current.library &&
         current.library.instanceId === start.library?.instanceId &&
         current.library.url === start.library.url &&
-        current.library.token === start.library.token &&
+        current.library.token === start.library.token
+    );
+}
+
+export function ownsLibrary(current: UserData, start: UserData) {
+    return (
+        sameConnection(current, start) &&
         current.favoritesConsent === start.favoritesConsent &&
         current.favoritesMode === start.favoritesMode
     );
+}
+
+export async function applyFavoriteChoice(
+    repo: UserDataRepository,
+    server: ServerFavorites | undefined,
+    start: UserData,
+    key: string,
+    choice: boolean | 'remove'
+) {
+    const entry = start.sharedFavorites[key];
+    if (!entry) return;
+    if (choice !== false) {
+        const source = start.sources.find(
+            (item) => item.libraryId === entry.address.sourceId
+        );
+        const cached = start.sharedFavoriteContexts[entry.address.sourceId];
+        if (!server || !source || !cached) return;
+        const { context } = await contextForEdit(
+            server,
+            start,
+            source,
+            cached,
+            new AbortController().signal
+        );
+        if (context.sourceIncarnation !== entry.address.sourceIncarnation)
+            throw new FavoritesError(
+                'Refresh the server sources to continue.',
+                'source_changed'
+            );
+    }
+    await repo.update((current) => {
+        if (
+            !ownsLibrary(current, start) ||
+            current.sharedFavorites[key] !== entry
+        )
+            return current;
+        if (choice !== false && !server?.canQueueOffline)
+            throw new FavoritesError('The library refused access.');
+        return resolveFavoriteConflict(current, key, choice);
+    });
 }
 
 export function ownsSource(data: UserData, source: Source) {
@@ -209,6 +274,72 @@ export async function refreshSources(
         );
     }
     return unresolved;
+}
+
+export async function uploadLocalFavorites(
+    repo: UserDataRepository,
+    server: ServerFavorites,
+    start: UserData,
+    signal: AbortSignal
+) {
+    let skipped = 0;
+    for (const item of start.favorites) {
+        if (signal.aborted || !ownsLibrary(repo.data, start)) break;
+        const source = start.sources.find(
+            (candidate) => candidate.id === item.sourceId
+        );
+        const context =
+            source?.libraryId &&
+            repo.data.sharedFavoriteContexts[source.libraryId];
+        const content =
+            source && context && (await mediaFavoriteReference(item, source));
+        if (!source || !context || !content) {
+            skipped++;
+            continue;
+        }
+        await repo.update((current) => {
+            if (
+                signal.aborted ||
+                !ownsLibrary(current, start) ||
+                !ownsSource(current, source) ||
+                !current.favorites.some((saved) =>
+                    sameFavorite(saved, item, source.provider)
+                ) ||
+                current.sharedFavoriteContexts[context.sourceId]
+                    ?.sourceIncarnation !== context.sourceIncarnation
+            )
+                return current;
+            if (!server.canQueueOffline)
+                throw new FavoritesError('The library refused access.');
+            const record =
+                current.sharedFavorites[
+                    favoriteAddressKey({
+                        instanceId: start.library!.instanceId,
+                        scope: 'shared',
+                        sourceId: context.sourceId,
+                        sourceIncarnation: context.sourceIncarnation,
+                        content,
+                    })
+                ]?.record;
+            if (record?.state.member) return current;
+            if (record?.base.revision || record?.pending.length) {
+                skipped++;
+                return current;
+            }
+            return queueFavorite(
+                current,
+                source,
+                item,
+                true,
+                context,
+                content,
+                start.favoritesConsent,
+                current.favoritesDeviceId,
+                true
+            ).data;
+        });
+    }
+    return skipped;
 }
 
 export async function deliver(

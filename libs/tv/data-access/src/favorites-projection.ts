@@ -1,6 +1,15 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import { stalkerMediaReference } from './favorites-refs';
-import { identity, type Media, type UserData } from '@iptvnator/tv/util';
+import {
+    stalkerMediaReference,
+    xtreamFavoriteIdentityConflicts,
+    xtreamMediaFavoriteHints,
+} from './favorites-refs';
+import {
+    identity,
+    type Media,
+    type Source,
+    type UserData,
+} from '@iptvnator/tv/util';
 
 export function activeFavoriteEntries(data: UserData) {
     if (data.favoritesMode !== 'shared' || !data.library) return [];
@@ -30,7 +39,12 @@ export function sharedFavoriteMedia(data: UserData): Media[] {
 }
 
 export function isSharedFavorite(data: UserData, item: Media): boolean {
-    return sharedFavoriteMedia(data).some((media) => media.id === item.id);
+    const provider = data.sources.find(
+        (source) => source.id === item.sourceId
+    )?.provider;
+    return sharedFavoriteMedia(data).some((media) =>
+        sameFavorite(media, item, provider)
+    );
 }
 
 /** Shared state takes precedence for items it knows; local copies remain intact. */
@@ -105,7 +119,7 @@ export function favoriteItems(data: UserData): Media[] {
                   )
                 : visible.get(media.id);
         if (record.state.member) {
-            if (local) {
+            if (local && sameFavorite(local, media, address.content.provider)) {
                 visible.set(local.id, {
                     ...local,
                     raw: {
@@ -146,18 +160,33 @@ export function sharedFavoriteCounts(data: UserData) {
     return { members, pending, conflicts };
 }
 
-export function sameFavorite(first: Media, second: Media): boolean {
+export function sameFavorite(
+    first: Media,
+    second: Media,
+    provider: Source['provider'] | undefined
+): boolean {
     if (first.sourceId !== second.sourceId) return false;
-    const left = stalkerMediaReference(first);
-    const right = stalkerMediaReference(second);
-    if (left && right)
+    if (provider === 'xtream')
         return (
-            first.kind === second.kind &&
-            favoriteReferenceKey(left) === favoriteReferenceKey(right)
+            first.id === second.id &&
+            !xtreamFavoriteIdentityConflicts(
+                xtreamMediaFavoriteHints(first),
+                xtreamMediaFavoriteHints(second)
+            )
         );
+    if (provider === 'stalker') {
+        const left = stalkerMediaReference(first);
+        const right = stalkerMediaReference(second);
+        if (left && right)
+            return (
+                first.kind === second.kind &&
+                favoriteReferenceKey(left) === favoriteReferenceKey(right)
+            );
+    }
     return (
         first.id === second.id ||
-        (!!first.providerId &&
+        (provider === 'm3u' &&
+            !!first.providerId &&
             first.raw.url === first.providerId &&
             second.raw.url === first.providerId &&
             second.providerId === first.providerId)

@@ -11,6 +11,7 @@ import {
     resolveFavoriteConflict,
     resolveFavoriteEntries,
     restoreLocalFavoriteEdits,
+    sameFavorite,
 } from '@iptvnator/tv/data-access';
 import {
     identity,
@@ -130,6 +131,53 @@ test('saving a reused Xtream ID requires removing the unavailable favorite first
     );
 });
 
+test('a replacement Xtream row cannot toggle the original shared favorite', async () => {
+    const { source, context, address, data } = fixture({
+        provider: 'xtream',
+        kind: 'movie',
+        id: '42',
+    });
+    const entries = [
+        {
+            address,
+            state: {
+                revision: 1,
+                member: true,
+                snapshot: { title: 'Synthetic original', tmdbId: '100' },
+            },
+        },
+    ];
+    const state = mergeFavoriteSource(
+        data,
+        source,
+        context,
+        entries,
+        await resolveFavoriteEntries(source, entries)
+    );
+    const [original] = favoriteItems(state);
+    const replacement = { ...original, raw: { tmdb_id: 200 } };
+    const toggle = (item: Media, member: boolean) =>
+        queueFavorite(
+            state,
+            source,
+            item,
+            member,
+            context,
+            address.content,
+            data.favoritesConsent,
+            data.favoritesDeviceId
+        );
+    assert.throws(
+        () => toggle(replacement, false),
+        /Remove the unavailable favorite/
+    );
+    assert.throws(
+        () => toggle(replacement, true),
+        /Remove the unavailable favorite/
+    );
+    assert.equal(toggle(original, false).entry.record.state.member, false);
+});
+
 test('a missing M3U stream can keep the TV conflict choice using its saved snapshot', async () => {
     const content = await m3uFavoriteReference('https://media.example/removed');
     const { key, data, address, source, context } = fixture(content);
@@ -226,7 +274,20 @@ test('a removal-only M3U list skips the provider catalog and removes both local 
         ...movie,
         id: identity(source, 'live', url),
         kind: 'live',
+        raw: { url, radio: 'true', id: 'station' },
     };
+    assert.equal(
+        sameFavorite(
+            station,
+            {
+                ...station,
+                id: 'new-row',
+                raw: { ...station.raw, id: 'different-parser-row' },
+            },
+            'm3u'
+        ),
+        true
+    );
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async () =>
         assert.fail('A tombstone fetched the M3U catalog');

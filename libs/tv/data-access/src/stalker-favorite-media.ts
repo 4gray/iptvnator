@@ -39,7 +39,7 @@ export async function hydrateSharedStalker(
                 kind
             );
             const canonical = stalkerMediaReference(candidate);
-            const legacy = stalkerMediaReference(candidate, false);
+            const legacy = stalkerMediaReference(candidate, true);
             if (!canonical) continue;
             const canonicalKey = favoriteReferenceKey(canonical);
             if (
@@ -94,6 +94,8 @@ export async function hydrateSharedStalker(
         }
     }
     // shortcut: aliases need a complete scan within 20 pages; use an exact lookup when providers expose one.
+    let total: number | undefined;
+    let received = 0;
     for (let page = 0; page < 20; page++) {
         const result = await pages.load(
             {
@@ -105,13 +107,21 @@ export async function hydrateSharedStalker(
             page,
             signal
         );
+        if (
+            !Number.isSafeInteger(result.total) ||
+            (total !== undefined && total !== result.total) ||
+            result.data.length !==
+                Math.min(result.pageSize, result.total - received)
+        )
+            break;
+        total = result.total;
         collect(result.data);
-        if ((page + 1) * result.pageSize >= result.total) {
+        received += result.data.length;
+        if (received === total) {
             const media = resolved();
             if (media) return media;
             break;
         }
-        if (!result.data.length) break;
     }
     throw new Error('Favorite is unavailable from its provider.');
 }

@@ -24,6 +24,7 @@ import {
     mediaFavoriteSnapshot,
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
+    xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
 import { activeFavoriteEntries, sameFavorite } from './favorites-projection';
 import { FavoritesError } from './favorites-error';
@@ -49,6 +50,8 @@ export function queueFavorite(
 ): { data: UserData; entry: SharedFavoriteEntry } {
     if (!data.library)
         throw new FavoritesError('The server library is not connected.');
+    if (data.library.favoritesAccessRefused)
+        throw new FavoritesError('The library refused access.');
     if (
         source.libraryId !== context.sourceId ||
         source.provider !== content.provider
@@ -68,14 +71,17 @@ export function queueFavorite(
         (intent) => intent.consentGeneration === consent
     );
     const state = projectPending(base, pending);
+    const snapshot =
+        item &&
+        ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item);
     if (
-        member &&
         content.provider === 'xtream' &&
-        base.member &&
-        base.snapshot?.identityConflict
+        ((member && base.member && base.snapshot?.identityConflict) ||
+            (state.member &&
+                xtreamFavoriteIdentityConflicts(state.snapshot, snapshot)))
     )
         throw new FavoritesError(
-            'Remove the unavailable favorite in Library & sync before saving its replacement.',
+            'Remove the unavailable favorite before saving its replacement.',
             'identity_conflict'
         );
     const operation = parseFavoriteOperation({
@@ -83,9 +89,7 @@ export function queueFavorite(
         deviceId,
         expectedRevision: state.revision,
         member,
-        snapshot:
-            item &&
-            ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item),
+        snapshot,
     });
     const entry: SharedFavoriteEntry = {
         ...current,
@@ -260,18 +264,26 @@ export function mergeFavoriteSource(
         )
             continue;
         const base = entry.state;
+        const localEdit =
+            current?.record.conflict || current?.record.pending.length
+                ? current.media
+                : undefined;
         sharedFavorites[key] = {
             address,
             media: entry.state.snapshot?.identityConflict
                 ? undefined
-                : media
-                  ? (media.get(key) ??
-                    (!entry.state.member ? localMatches.get(key) : undefined) ??
-                    (current?.record.conflict || current?.record.pending.length
-                        ? current.media
-                        : undefined))
-                  : (current?.media ??
-                    (!entry.state.member ? localMatches.get(key) : undefined)),
+                : address.content.provider === 'stalker' && localEdit
+                  ? localEdit
+                  : media
+                    ? (media.get(key) ??
+                      (!entry.state.member
+                          ? localMatches.get(key)
+                          : undefined) ??
+                      localEdit)
+                    : (current?.media ??
+                      (!entry.state.member
+                          ? localMatches.get(key)
+                          : undefined)),
             importOperations: current?.importOperations,
             record:
                 current?.record.conflict || current?.record.pending.length
@@ -318,7 +330,7 @@ export function restoreLocalFavoriteEdits(data: UserData): UserData {
         const media = entry.media;
         if ((!intent && !entry.record.conflict) || !media) continue;
         const matches = [...favorites.values()].filter((item) =>
-            sameFavorite(item, media)
+            sameFavorite(item, media, entry.address.content.provider)
         );
         if (intent ? intent.operation.member : entry.record.state.member) {
             if (!matches.length) favorites.set(media.id, media);

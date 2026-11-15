@@ -18,14 +18,19 @@ export { FavoritesError };
 /** `/v1/favorites` client; transport errors stay retryable, record writes stay local. */
 export class ServerFavorites {
     readonly url: string;
-    private instanceRefused = false;
-    private accessRefused = false;
+    private instanceVerified = false;
+    private refused: boolean;
     constructor(
         url: string,
         private token: string,
-        readonly instanceId: string
+        readonly instanceId: string,
+        private readonly access?: {
+            refused: boolean;
+            save: (refused: boolean) => Promise<void>;
+        }
     ) {
         this.url = backendUrl(url);
+        this.refused = access?.refused ?? false;
     }
 
     matches(url: string, token: string, instanceId: string) {
@@ -37,8 +42,15 @@ export class ServerFavorites {
     }
 
     get canQueueOffline() {
-        return !this.instanceRefused && !this.accessRefused;
+        return !this.refused;
     }
+
+    private async refuseAccess() {
+        this.instanceVerified = false;
+        this.refused = true;
+        await this.access?.save(true);
+    }
+
     private async request(
         path: string,
         signal: AbortSignal,
@@ -66,13 +78,14 @@ export class ServerFavorites {
                 },
             });
             if (!response.ok) {
-                if (path === '/instance' && response.status < 500)
-                    this.instanceRefused = true;
-                else if (response.status === 401 || response.status === 403)
-                    this.accessRefused = true;
+                const denied =
+                    (path === '/instance' && response.status < 500) ||
+                    response.status === 401 ||
+                    response.status === 403;
+                if (denied) await this.refuseAccess();
                 const body = await response.json().catch(() => null);
-                if (body?.code === 'instance_changed')
-                    this.instanceRefused = true;
+                if (!denied && body?.code === 'instance_changed')
+                    await this.refuseAccess();
                 throw new FavoritesError(
                     response.status === 401
                         ? 'Server access denied. Check the library access token.'
@@ -81,8 +94,8 @@ export class ServerFavorites {
                     response.status >= 500
                 );
             }
-            return await response.json().catch(() => {
-                if (path === '/instance') this.instanceRefused = true;
+            return await response.json().catch(async () => {
+                if (path === '/instance') await this.refuseAccess();
                 throw new FavoritesError('Invalid shared favorites response.');
             });
         } finally {
@@ -93,22 +106,25 @@ export class ServerFavorites {
 
     async verify(signal: AbortSignal) {
         const info = await this.request('/instance', signal);
-        this.instanceRefused = true;
         if (
             info?.service !== 'iptvnator' ||
             info.apiVersion !== 1 ||
             info.storage !== 'server' ||
             info.instanceId !== this.instanceId
-        )
+        ) {
+            await this.refuseAccess();
             throw new FavoritesError(
                 'The server library has changed. Reconnect to continue.'
             );
+        }
         if (
             !Array.isArray(info.capabilities) ||
             !info.capabilities.includes(FAVORITES_SYNC_CAPABILITY)
-        )
+        ) {
+            await this.refuseAccess();
             throw new FavoritesError('Update the server to share favorites.');
-        this.instanceRefused = false;
+        }
+        this.instanceVerified = true;
     }
 
     async context(sourceId: string, signal: AbortSignal) {
@@ -123,7 +139,10 @@ export class ServerFavorites {
             !['m3u', 'xtream', 'stalker'].includes(context.provider)
         )
             throw new FavoritesError('Invalid shared favorite source.');
-        this.accessRefused = false;
+        if (this.instanceVerified && this.refused) {
+            await this.access?.save(false);
+            if (this.instanceVerified) this.refused = false;
+        }
         return context;
     }
     async verifySource(source: Source, signal: AbortSignal) {

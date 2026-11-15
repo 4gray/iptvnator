@@ -78,7 +78,11 @@ export function useUserData(
     async function favorite(item: Media, member?: false) {
         try {
             await update((d) => {
-                const matches = (saved: Media) => sameFavorite(saved, item);
+                const provider = d.sources.find(
+                    (source) => source.id === item.sourceId
+                )?.provider;
+                const matches = (saved: Media) =>
+                    sameFavorite(saved, item, provider);
                 return {
                     ...d,
                     favorites:

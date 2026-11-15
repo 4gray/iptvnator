@@ -5,7 +5,6 @@ import {
     FavoritesError,
     FavoriteM3uCatalogs,
     favoriteDecisions,
-    resolveFavoriteConflict,
     mediaFavoriteReference,
     queueFavorite,
     discardFavoriteIntents,
@@ -16,8 +15,9 @@ import {
     sameFavorite,
 } from '@iptvnator/tv/data-access';
 import {
-    contextFor,
     contextForEdit,
+    applyFavoriteChoice,
+    uploadLocalFavorites,
     deliver,
     ownsLibrary,
     ownsSource,
@@ -49,7 +49,7 @@ export function useFavoritesSync(
 
     async function run(upload = false, manual = false) {
         const start = repo.data;
-        const server = serverFor(start, connection);
+        const server = serverFor(start, connection, repo);
         if (start.favoritesMode !== 'shared' || !server) return;
         if (running.current) return;
         if (isPlaying.current) {
@@ -71,7 +71,9 @@ export function useFavoritesSync(
                 m3u,
                 manual
             );
-            const skipped = upload ? await uploadLocal(start, job.signal) : 0;
+            const skipped = upload
+                ? await uploadLocalFavorites(repo, server, start, job.signal)
+                : 0;
             await deliver(repo, server, start, job.signal);
             if (lane.current.owns(job) && ownsLibrary(repo.data, start))
                 setStatus(
@@ -115,7 +117,7 @@ export function useFavoritesSync(
         const source = start.sources.find(
             (candidate) => candidate.id === item.sourceId
         );
-        const server = serverFor(start, connection);
+        const server = serverFor(start, connection, repo);
         if (
             start.favoritesMode !== 'shared' ||
             !server ||
@@ -126,7 +128,7 @@ export function useFavoritesSync(
         const member =
             desired ??
             !favoriteItems(start).some((favorite) =>
-                sameFavorite(favorite, item)
+                sameFavorite(favorite, item, source.provider)
             );
         const content = await mediaFavoriteReference(item, source);
         if (!content) return false;
@@ -151,7 +153,9 @@ export function useFavoritesSync(
             !existing?.state.member &&
             !existing?.base.revision &&
             !existing?.pending.length &&
-            current.favorites.some((favorite) => sameFavorite(favorite, item))
+            current.favorites.some((favorite) =>
+                sameFavorite(favorite, item, source.provider)
+            )
         ) {
             await local.favorite(item, false);
             return true;
@@ -230,67 +234,9 @@ export function useFavoritesSync(
         return true;
     }
 
-    async function uploadLocal(start: UserData, signal: AbortSignal) {
-        let skipped = 0;
-        for (const item of start.favorites) {
-            if (signal.aborted || !ownsLibrary(repo.data, start)) break;
-            const source = start.sources.find(
-                (candidate) => candidate.id === item.sourceId
-            );
-            const context =
-                source?.libraryId &&
-                repo.data.sharedFavoriteContexts[source.libraryId];
-            const content =
-                source &&
-                context &&
-                (await mediaFavoriteReference(item, source));
-            if (!source || !context || !content) {
-                skipped++;
-                continue;
-            }
-            await repo.update((current) => {
-                if (
-                    signal.aborted ||
-                    !ownsLibrary(current, start) ||
-                    !ownsSource(current, source) ||
-                    current.sharedFavoriteContexts[context.sourceId]
-                        ?.sourceIncarnation !== context.sourceIncarnation
-                )
-                    return current;
-                const record =
-                    current.sharedFavorites[
-                        favoriteAddressKey({
-                            instanceId: start.library!.instanceId,
-                            scope: 'shared',
-                            sourceId: context.sourceId,
-                            sourceIncarnation: context.sourceIncarnation,
-                            content,
-                        })
-                    ]?.record;
-                if (record?.state.member) return current;
-                if (record?.base.revision || record?.pending.length) {
-                    skipped++;
-                    return current;
-                }
-                return queueFavorite(
-                    current,
-                    source,
-                    item,
-                    true,
-                    context,
-                    content,
-                    start.favoritesConsent,
-                    current.favoritesDeviceId,
-                    true
-                ).data;
-            });
-        }
-        return skipped;
-    }
-
     async function setShared(shared: boolean, upload = false) {
         const start = repo.data;
-        const server = serverFor(start, connection);
+        const server = serverFor(start, connection, repo);
         if (!server || (start.favoritesMode === 'shared') === shared) return;
         const job = lane.current.start();
         running.current = job;
@@ -380,9 +326,9 @@ export function useFavoritesSync(
         conflicts: favoriteDecisions(data),
         resolveConflict: async (key: string, choice: boolean | 'remove') => {
             try {
-                await repo.update((current) =>
-                    resolveFavoriteConflict(current, key, choice)
-                );
+                const start = repo.data;
+                const server = serverFor(start, connection, repo);
+                await applyFavoriteChoice(repo, server, start, key, choice);
                 void run();
             } catch {
                 setError('The favorite choice could not be saved.');
@@ -397,8 +343,14 @@ export function useFavoritesSync(
         favorite: async (item: Media) => {
             if (!(await toggle(item))) await local.favorite(item);
         },
-        isFavorite: (item: Media) =>
-            visible.some((favorite) => sameFavorite(favorite, item)),
+        isFavorite: (item: Media) => {
+            const provider = data.sources.find(
+                (source) => source.id === item.sourceId
+            )?.provider;
+            return visible.some((favorite) =>
+                sameFavorite(favorite, item, provider)
+            );
+        },
         favoriteItems: () => visible,
     };
 }

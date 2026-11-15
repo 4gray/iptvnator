@@ -19,7 +19,10 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { xtreamFavoriteHints } from './favorites-refs';
+import {
+    xtreamFavoriteHints,
+    xtreamFavoriteIdentityConflicts,
+} from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -122,13 +125,7 @@ export class XtreamProvider implements ProviderClient {
         const hint = item.raw.sharedFavoriteHints as
             { tmdbId?: string; releaseYear?: string } | undefined;
         if (!hint) return;
-        const { tmdbId, releaseYear } = xtreamFavoriteHints(row);
-        if (
-            (hint.tmdbId && tmdbId && hint.tmdbId !== tmdbId) ||
-            (hint.releaseYear &&
-                releaseYear &&
-                hint.releaseYear !== releaseYear)
-        )
+        if (xtreamFavoriteIdentityConflicts(hint, xtreamFavoriteHints(row)))
             throw new Error('Favorite no longer matches the provider catalog.');
     }
 
@@ -260,13 +257,8 @@ export class XtreamProvider implements ProviderClient {
                     text(item.raw.container_extension)
                 ),
             };
-        if (item.raw.sharedFavoriteHints && !item.raw.details)
+        if (item.raw.sharedFavoriteHints)
             item = await this.details(item, signal);
-        if (item.raw.details)
-            this.checkSharedDetails(
-                item,
-                item.raw.details as Record<string, unknown>
-            );
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails
