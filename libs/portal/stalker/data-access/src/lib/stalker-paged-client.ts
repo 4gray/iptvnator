@@ -32,7 +32,7 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     const data = Array.isArray(js) ? js : envelope?.data;
     if (
         !Array.isArray(data) ||
-        (envelope?.total_items != null &&
+        (envelope.total_items != null &&
             Number(envelope.total_items) !== data.length) ||
         !data.every(
             (row) => row && typeof row === 'object' && !Array.isArray(row)
