@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
@@ -9,6 +9,7 @@ import {
     queueFavorite,
     discardFavoriteIntents,
     restoreLocalFavoriteEdits,
+    retireFavoriteContexts,
     sharedFavoriteCounts,
     type UserDataRepository,
     favoriteItems,
@@ -189,10 +190,15 @@ export function useFavoritesSync(
                     cached?.sourceIncarnation !== context.sourceIncarnation
                 )
                     return current;
+                const scoped =
+                    cached &&
+                    cached.sourceIncarnation !== context.sourceIncarnation
+                        ? retireFavoriteContexts(current, [sourceId])
+                        : current;
                 const next = {
-                    ...current,
+                    ...scoped,
                     sharedFavoriteContexts: {
-                        ...current.sharedFavoriteContexts,
+                        ...scoped.sharedFavoriteContexts,
                         [sourceId]: context,
                     },
                 };
@@ -314,7 +320,7 @@ export function useFavoritesSync(
     }, [data.library?.instanceId]);
     useEffect(() => () => lane.current.cancel(), []);
 
-    const visible = favoriteItems(data);
+    const visible = useMemo(() => favoriteItems(data), [data]);
     const favoritesSync = {
         busy,
         status,
@@ -351,6 +357,10 @@ export function useFavoritesSync(
         favoritesSync,
         favorite: async (item: Media) => {
             if (!(await toggle(item))) await local.favorite(item);
+        },
+        removeFavorite: async (item: Media) => {
+            if (!(await toggle(item, repo.data, false)))
+                await local.favorite(item, false);
         },
         isFavorite: (item: Media) => {
             const provider = data.sources.find(

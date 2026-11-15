@@ -94,7 +94,12 @@ export class ServerFavorites {
                     response.status >= 500
                 );
             }
-            return await response.json().catch(async () => {
+            return await response.json().catch(async (failure: unknown) => {
+                if (
+                    controller.signal.aborted ||
+                    !(failure instanceof SyntaxError)
+                )
+                    throw failure;
                 if (path === '/instance') await this.refuseAccess();
                 throw new FavoritesError('Invalid shared favorites response.');
             });

@@ -122,6 +122,36 @@ test('a TV-only favorite on a linked source can be removed when server access is
     expect(saved.sharedFavorites).toEqual({});
     expect(requests).toBe(0);
 });
+test('Home opens after a local favorite is uploaded', async ({
+    page,
+    request,
+}) => {
+    await put(request, 'home-upload', {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).favorites.length)
+        .toBe(1);
+    const title = (await snapshot(page)).favorites[0].title;
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await page.getByRole('button', { name: 'Upload TV favorites' }).click();
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    await nav(page, 'Home');
+    await expect(page.locator('.hero')).toContainText(title);
+    await expect(
+        page.getByRole('heading', { name: 'Saved films' })
+    ).toBeVisible();
+});
+
 test('upload skips a TV-only favorite removed while the server list is loading', async ({
     page,
     request,
@@ -303,6 +333,81 @@ test('TV shared favorites receive and write membership, then disconnect to the l
     await nav(page, 'Favorites');
     await expect(shared).toHaveCount(0);
 });
+test('an unavailable shared channel can be removed without starting playback', async ({
+    page,
+    request,
+}) => {
+    const sourceId = 'stalker-unavailable';
+    await put(request, sourceId, {
+        portalUrl: `${stalker}/server/load.php`,
+        macAddress: '00:1a:79:00:00:03',
+    });
+    const { instanceId } = await (
+        await request.get(`${server}/v1/instance`)
+    ).json();
+    const favoriteHeaders = {
+        ...headers,
+        'x-iptvnator-instance-id': instanceId,
+    };
+    const context = await (
+        await request.get(`${server}/v1/favorites/sources/${sourceId}`, {
+            headers: favoriteHeaders,
+        })
+    ).json();
+    const seeded = await request.post(`${server}/v1/favorites/operations`, {
+        headers: favoriteHeaders,
+        data: {
+            address: {
+                instanceId,
+                scope: 'shared',
+                sourceId,
+                sourceIncarnation: context.sourceIncarnation,
+                content: { provider: 'stalker', kind: 'live', id: '37199999' },
+            },
+            operation: {
+                operationId: 'synthetic-missing',
+                deviceId: 'synthetic-web-device',
+                expectedRevision: 0,
+                member: true,
+                snapshot: { title: 'Synthetic unavailable channel' },
+            },
+        },
+    });
+    expect(seeded.ok()).toBe(true);
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await expect(
+        pane
+            .getByRole('region', { name: 'Shared favorites' })
+            .getByRole('status')
+    ).toHaveText('Synced');
+    await nav(page, 'Favorites');
+    await page
+        .getByRole('group', { name: 'Favorite type' })
+        .getByRole('button', { name: /^TV/ })
+        .click();
+    const card = page.getByRole('button', {
+        name: /Synthetic unavailable channel/,
+    });
+    await card.click();
+    await page
+        .getByRole('button', { name: 'Remove from favorites', exact: true })
+        .click();
+    await expect(card).toHaveCount(0);
+    await expect
+        .poll(async () => {
+            const list = await request.get(
+                `${server}/v1/favorites/sources/${sourceId}/items`,
+                { headers: favoriteHeaders }
+            );
+            return (await list.json()).entries[0]?.state.member;
+        })
+        .toBe(false);
+});
+
 test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
     page,
     request,

@@ -353,7 +353,18 @@ export function useSourceActions(
         )
             tv.setError('');
     }, [tv.route.view, tv.errorRetryLabel]);
+    const failed = playback.current?.job.item;
+    const unavailableFavorite =
+        !pending &&
+        tv.errorRetryLabel === 'Retry playback' &&
+        isSavedView(tv.route.view) &&
+        failed?.kind === 'live' &&
+        tv.data.favoritesMode === 'shared' &&
+        tv.isFavorite(failed)
+            ? failed
+            : undefined;
     return {
+        unavailableFavorite,
         open: (item: Media, origin?: NavigationOrigin) =>
             start(item, 'open', origin),
         play: (item: Media, origin?: NavigationOrigin) =>

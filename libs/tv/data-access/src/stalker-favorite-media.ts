@@ -64,7 +64,8 @@ export async function hydrateSharedStalker(
         }
         return true;
     }
-    const resolved = () => {
+    const resolved = (exact = false) => {
+        if (exact && match?.key !== key) return;
         const media = match?.media;
         if (!media || (media.kind !== 'series' && !media.raw.cmd)) return;
         return {
@@ -99,38 +100,53 @@ export async function hydrateSharedStalker(
         }
         match = undefined;
     }
-    // shortcut: aliases need a complete scan within 20 pages; use an exact lookup when providers expose one.
     const pages = new StalkerPagedCatalog((params, signal) =>
         session.request(params, signal)
     );
-    let total: number | undefined;
-    let received = 0;
-    const seen = new Set<string>();
-    for (let page = 0; page < 20; page++) {
-        const result = await pages.load(
-            {
-                type,
-                category: '*',
-                genre: type === 'itv' ? '0' : '*',
-                search: '',
-            },
-            page,
-            signal
-        );
-        if (
-            !Number.isSafeInteger(result.total) ||
-            (total !== undefined && total !== result.total) ||
-            result.data.length !==
-                Math.min(result.pageSize, result.total - received)
-        )
-            break;
-        total = result.total;
-        if (!collect(result.data, seen)) break;
-        received += result.data.length;
-        if (received === total) {
-            const media = resolved();
-            if (media) return media;
-            break;
+    const title = item.title.trim();
+    const hint =
+        (kind === 'movie' || kind === 'series') &&
+        title !== `${ref.kind} ${ref.id}`
+            ? title
+            : '';
+    // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
+    for (const search of hint ? [hint, ''] : ['']) {
+        match = undefined;
+        let total: number | undefined;
+        let received = 0;
+        const seen = new Set<string>();
+        for (let page = 0; page < 20; page++) {
+            const result = await pages
+                .load(
+                    {
+                        type,
+                        category: '*',
+                        genre: type === 'itv' ? '0' : '*',
+                        search,
+                    },
+                    page,
+                    signal
+                )
+                .catch((failure: unknown) => {
+                    if (!search || signal.aborted) throw failure;
+                    return undefined;
+                });
+            if (
+                !result ||
+                !Number.isSafeInteger(result.total) ||
+                (total !== undefined && total !== result.total) ||
+                result.data.length !==
+                    Math.min(result.pageSize, result.total - received)
+            )
+                break;
+            total = result.total;
+            if (!collect(result.data, seen)) break;
+            received += result.data.length;
+            if (received === total) {
+                const media = resolved(!!search);
+                if (media) return media;
+                break;
+            }
         }
     }
     throw new Error('Favorite is unavailable from its provider.');

@@ -300,10 +300,12 @@ unambiguous provider row before playback or episode lookup. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 uses the catalog row ID so both views share episode progress. Favorite cards
-use the typed reference, including the series mode. A partial or
-repeated bulk result requires a fresh ordered scan. Missing or repeated rows
-in the ordered scan leave the favorite unavailable, as does an incomplete scan
-after 20 pages. Radio and TV memberships stay separate. Settings shows unresolved
+use the typed reference, including the series mode. A complete title-filtered
+lookup can confirm an exact movie or series ID. Matches by stream alias require
+a complete unfiltered scan within 20 pages. A partial or repeated bulk result
+requires a fresh ordered lookup. Radio and TV memberships stay separate. After
+a shared channel fails to open, it can be removed directly from the error message.
+Settings shows unresolved
 conflicts by their saved title or typed reference. Shared Xtream playback checks
 the provider ID and known metadata, and can use a compatible catalog row when
 details are unavailable. Remove a shared favorite that the provider no longer

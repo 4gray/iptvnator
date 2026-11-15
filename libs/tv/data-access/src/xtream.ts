@@ -273,7 +273,7 @@ export class XtreamProvider implements ProviderClient {
                 return source;
             fallback ??= source;
         }
-        if (conflict && !fallback)
+        if (conflict)
             throw new FavoritesError(
                 'Favorite no longer matches the provider catalog.',
                 'identity_conflict'
