@@ -3,6 +3,7 @@ import { useNotice, connectionNotice } from './use-notice';
 import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
 import { useFavoritesSync } from './use-favorites-sync';
+import { scopeFavoriteSelection } from '@iptvnator/tv/data-access';
 import { useBackend } from './use-backend';
 import { firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
@@ -12,12 +13,8 @@ import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
-import {
-    LatestRequest,
-    Media,
-    Source,
-    resumeSeconds,
-} from '@iptvnator/tv/util';
+import { LatestRequest, resumeSeconds } from '@iptvnator/tv/util';
+import type { Media, Source } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
 export function useTv(video: { current: HTMLVideoElement | null }) {
     const [route, setRoute] = useState(firstRoute);
@@ -150,6 +147,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     }
     function open(item: Media, origin?: NavigationOrigin) {
         if (item.sourceId !== data.activeId) return;
+        item = scopeFavoriteSelection(item, repo.current?.data ?? data);
         cancelPlayback();
         if (item.kind === 'live') {
             if (route.view !== 'live') {
@@ -189,6 +187,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     ) {
         if (!ready || item.sourceId !== data.activeId || signal?.aborted)
             return false;
+        item = scopeFavoriteSelection(item, repo.current?.data ?? data);
         const originAtStart =
             typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
         cancelPlayback();
@@ -323,11 +322,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         selected: () => {
             if (route.view === 'sources') navigate('home');
             else if (route.view === 'detail' || route.view === 'person') {
-                navigate(
-                    (route.item?.kind ?? route.kind) === 'movie'
-                        ? 'movies'
-                        : 'series'
-                );
+                const kind = route.item?.kind ?? route.kind;
+                navigate(kind === 'movie' ? 'movies' : 'series');
                 restoreFocus('source-picker');
             }
         },
@@ -380,7 +376,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         ...content,
         busy: busy || content.busy,
         selected,
-        setSelected,
+        setSelected: (item: Media) =>
+            setSelected(
+                scopeFavoriteSelection(item, repo.current?.data ?? data)
+            ),
         playing,
         playingCategory: playingCategory.current,
         fullscreen,

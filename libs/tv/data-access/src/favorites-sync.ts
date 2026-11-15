@@ -191,10 +191,15 @@ export function commitFavoriteResult(
     );
     const appliedHere =
         result.status === 'applied' && base === result.state && !pending.length;
+    const agreeingM3uSave =
+        result.status === 'conflict' &&
+        !conflict &&
+        base.member &&
+        entry.address.content.provider === 'm3u';
     const media =
         base.snapshot?.identityConflict || !source
             ? undefined
-            : appliedHere
+            : appliedHere || agreeingM3uSave
               ? (favoriteMedia(entry) ?? entry.media)
               : (resolveFavoriteMedia(source, entry.address, base.snapshot) ??
                 entry.media);

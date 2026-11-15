@@ -1,10 +1,4 @@
-import { tvOrigins } from '../ports';
-import {
-    test,
-    expect,
-    type Page,
-    type APIRequestContext,
-} from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import {
     fillTvField,
     chooseTv,
@@ -15,64 +9,16 @@ import {
     start,
     xtream,
 } from './helpers';
-import type { UserData } from '@iptvnator/tv/util';
 import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
-const server = tvOrigins.library;
-const headers = { Authorization: 'Bearer tv-library-test' };
-const libraryDocument = (id: string, fields: Record<string, unknown> = {}) => ({
-    _id: id,
-    title: `Shared ${id}`,
-    importDate: '',
-    lastUsage: '',
-    autoRefresh: false,
-    count: 0,
-    ...fields,
-});
-async function put(
-    request: APIRequestContext,
-    id: string,
-    fields: Record<string, unknown>
-) {
-    const response = await request.put(`${server}/v1/playlists/${id}`, {
-        headers,
-        data: libraryDocument(id, fields),
-    });
-    expect(response.ok()).toBeTruthy();
-}
-async function connect(page: Page) {
-    await nav(page, 'Settings');
-    await page
-        .getByRole('tab', { name: 'Library & sync', exact: false })
-        .click();
-    const pane = page.getByRole('region', { name: 'Server library' });
-    await fillTvField(pane.getByLabel('Library server URL'), server);
-    await fillTvField(
-        pane.getByLabel('Library access token (if required)'),
-        'tv-library-test'
-    );
-    await pane
-        .getByRole('button', { name: 'Connect library', exact: true })
-        .click();
-    await expect(pane.getByRole('status')).toContainText('Connected');
-    return pane;
-}
-async function snapshot(page: Page) {
-    return page.evaluate(
-        async () =>
-            new Promise<UserData>((resolve) => {
-                const req = indexedDB.open('iptvnator-tv-user-data');
-                req.onsuccess = () => {
-                    const db = req.result;
-                    const tx = db.transaction('state');
-                    const item = tx.objectStore('state').get('user');
-                    tx.oncomplete = () => {
-                        resolve(item.result?.data);
-                        db.close();
-                    };
-                };
-            })
-    );
-}
+import {
+    connect,
+    headers,
+    libraryDocument,
+    put,
+    server,
+    snapshot,
+} from './library-fixtures';
+
 test.beforeEach(async ({ request }) => {
     expect(
         (await request.delete(`${server}/v1/playlists`, { headers })).ok()
@@ -458,12 +404,13 @@ test('TV shared favorites receive and write membership, then disconnect to the l
     await nav(page, 'Favorites');
     await expect(shared).toHaveCount(0);
 });
-for (const recreate of [false, true])
+for (const flow of ['favorites', 'home', 'recreated'] as const)
     test(
-        recreate
+        flow === 'recreated'
             ? 'an old shared channel selection cannot change a recreated source'
-            : 'an unavailable shared channel can be removed without starting playback',
+            : `an unavailable shared channel can be removed from ${flow} without starting playback`,
         async ({ page, request }) => {
+            const recreate = flow === 'recreated';
             const sourceId = 'stalker-unavailable';
             const source = {
                 portalUrl: `${stalker}/server/load.php`,
@@ -502,7 +449,7 @@ for (const recreate of [false, true])
                             },
                         },
                         operation: {
-                            operationId: `synthetic-missing-${recreate}`,
+                            operationId: `synthetic-missing-${flow}`,
                             deviceId: 'synthetic-web-device',
                             expectedRevision: 0,
                             member: true,
@@ -529,11 +476,14 @@ for (const recreate of [false, true])
                     .getByRole('region', { name: 'Shared favorites' })
                     .getByRole('status')
             ).toHaveText('Synced');
-            await nav(page, 'Favorites');
-            await page
-                .getByRole('group', { name: 'Favorite type' })
-                .getByRole('button', { name: /^TV/ })
-                .click();
+            if (flow === 'home') await nav(page, 'Home');
+            else {
+                await nav(page, 'Favorites');
+                await page
+                    .getByRole('group', { name: 'Favorite type' })
+                    .getByRole('button', { name: /^TV/ })
+                    .click();
+            }
             const card = page.getByRole('button', {
                 name: /Synthetic unavailable channel/,
             });
@@ -580,6 +530,58 @@ for (const recreate of [false, true])
                 .toBe(false);
         }
     );
+
+test('a catalog detail opened before source recreation cannot save in the new source', async ({
+    page,
+    request,
+}) => {
+    const sourceId = 'recreated-catalog';
+    const source = { serverUrl: xtream, username: 'user1', password: 'pass1' };
+    await put(request, sourceId, source);
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await expect(
+        pane
+            .getByRole('region', { name: 'Shared favorites' })
+            .getByRole('status')
+    ).toHaveText('Synced');
+    const generation = async () =>
+        (await snapshot(page)).sharedFavoriteContexts[sourceId]
+            ?.sourceIncarnation;
+    const previous = await generation();
+    expect(previous).toBeTruthy();
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    const save = page.getByRole('button', { name: '♡ Add to favorites' });
+    await expect(save).toBeVisible();
+    expect(
+        (
+            await request.delete(`${server}/v1/playlists/${sourceId}`, {
+                headers,
+            })
+        ).ok()
+    ).toBe(true);
+    await put(request, sourceId, source);
+    await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange'))
+    );
+    await expect
+        .poll(async () => {
+            const current = await generation();
+            return !!current && current !== previous;
+        })
+        .toBe(true);
+    await save.click();
+    await expect(
+        page.getByText(
+            'The server source changed. Refresh favorites and select the item again.'
+        )
+    ).toBeVisible();
+    expect((await snapshot(page)).sharedFavorites).toEqual({});
+});
 
 test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
     page,

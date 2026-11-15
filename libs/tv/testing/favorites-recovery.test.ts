@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
     applyFavoriteOperation,
     favoriteAddressKey,
+    m3uFavoriteReference,
     type FavoriteAddress,
     type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -172,5 +173,95 @@ test('different Xtream favorites with the same provider ID require an explicit c
     assert.equal(
         retry.entry.record.pending[0].operation.snapshot?.tmdbId,
         local.tmdbId
+    );
+});
+
+test('an agreeing receipt retains the locally resolved M3U card', async () => {
+    const playlist = { ...source, provider: 'm3u' as const };
+    const linked = { ...context, provider: 'm3u' as const };
+    const data = {
+        ...sharedData(),
+        sources: [playlist],
+        sharedFavoriteContexts: { [linked.sourceId]: linked },
+    };
+    const url = 'https://media.example/live';
+    const content = await m3uFavoriteReference(url);
+    const item = {
+        id: 'synthetic-live',
+        providerId: url,
+        sourceId: playlist.id,
+        kind: 'live' as const,
+        title: 'Synthetic channel',
+        raw: { url },
+    };
+    const queued = queueFavorite(
+        data,
+        playlist,
+        item,
+        true,
+        linked,
+        content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const result = commitFavoriteResult(
+        queued.data,
+        favoriteAddressKey(queued.entry.address),
+        queued.entry.record.pending[0].operation.operationId,
+        {
+            status: 'conflict',
+            state: { revision: 1, member: true },
+        }
+    );
+    assert.equal(pendingFavorites(result).length, 0);
+    assert.equal(favoriteItems(result)[0].providerId, url);
+});
+
+test('an unavailable Xtream catalog cannot authorize playback from unverified details', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info')
+            return {
+                movie_data: { stream_id: 42, container_extension: 'mp4' },
+            };
+        throw new Error('Catalog unavailable');
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const favorite = resolveFavoriteMedia(source, address, { tmdbId: '100' });
+    assert(favorite);
+    await assert.rejects(
+        provider.resolve(favorite, new AbortController().signal),
+        /Catalog unavailable/
+    );
+});
+
+test('a TV-only Xtream favorite retains its saved playback fields after a sparse refresh', async () => {
+    const favorite = resolveFavoriteMedia(source, address);
+    assert(favorite);
+    favorite.raw = {
+        details: {
+            info: { tmdb_id: 100 },
+            movie_data: {
+                stream_id: 42,
+                direct_source: 'https://media.example/original',
+            },
+        },
+    };
+    const [saved] = favoriteItems({
+        ...initialData(),
+        sources: [source],
+        favorites: [favorite],
+    });
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_vod_info'
+            ? { info: { tmdb_id: 100 } }
+            : [{ stream_id: 42, tmdb_id: 100 }];
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    const detail = await provider.details(saved, signal);
+    assert.equal(
+        (await provider.resolve(detail, signal)).url,
+        'https://media.example/original'
     );
 });

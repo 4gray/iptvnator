@@ -209,19 +209,29 @@ describe('receiving-device Stalker favorite playback', () => {
         ).rejects.toThrow('nothing_to_play');
         expect(send).toHaveBeenCalledTimes(3);
     });
-    it('checks after a short page before accepting an alias when the total is absent', async () => {
-        const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };
-        send.mockImplementation(async (_event, { params }) => ({
-            js: {
-                data: Number(params.p) === 1 ? [row] : [],
-                max_page_items: 2,
-            },
-        }));
-        await expect(
-            resolver.resolve(playlist, { id: '42', favoriteContentType: 'vod' })
-        ).resolves.toMatchObject({ id: '42', cmd: row.cmd });
-        expect(send).toHaveBeenCalledTimes(2);
-    });
+    it.each([true, false])(
+        'checks after a short page before accepting an alias when the total is absent (valid end %s)',
+        async (valid) => {
+            const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };
+            send.mockImplementation(async (_event, { params }) => ({
+                js: {
+                    data: Number(params.p) === 1 ? [row] : valid ? [] : [null],
+                    max_page_items: 2,
+                },
+            }));
+            const playback = resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'vod',
+            });
+            if (valid)
+                await expect(playback).resolves.toMatchObject({
+                    id: '42',
+                    cmd: row.cmd,
+                });
+            else await expect(playback).rejects.toThrow('nothing_to_play');
+            expect(send).toHaveBeenCalledTimes(2);
+        }
+    );
     it('keeps a legacy-only alias unavailable when the unfiltered lookup reaches its page bound', async () => {
         const legacy = {
             id: '84',

@@ -175,7 +175,11 @@ export class XtreamProvider implements ProviderClient {
                 return item;
             throw failure;
         }
-        if (saved && (item.kind === 'movie' || item.kind === 'series'))
+        if (
+            saved &&
+            (item.kind === 'series' ||
+                confirmXtreamFavoriteDetails(item, result))
+        )
             this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
         return {
@@ -272,17 +276,36 @@ export class XtreamProvider implements ProviderClient {
             validateXtreamFavoriteDetails(item, cached)
                 ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
                 : null;
+        const archived =
+            currentMatches && item.raw.localFavoriteHints
+                ? [
+                      resolveXtreamVodPlaybackSource(
+                          item.raw.localFavoriteDetails as XtreamVodDetails
+                      ),
+                      resolveXtreamVodPlaybackSource({
+                          movie_data: item.raw,
+                      } as unknown as XtreamVodDetails),
+                  ].find(
+                      (candidate) =>
+                          candidate?.streamId === Number(item.providerId)
+                  )
+                : undefined;
         const catalog = await this.client
             .request('get_vod_streams', {}, signal)
             .catch((failure: unknown) => {
-                if (signal.aborted || (!loaded && !fresh)) throw failure;
-                return [];
+                if (signal.aborted || (!loaded && !archived)) throw failure;
+                return undefined;
             });
         const selected = xtreamFavoriteCatalogSource(item, rows(catalog));
         if (selected?.confirmed) return selected.source;
-        if (selected || fresh || loaded)
+        if (selected || fresh || loaded || archived)
             xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
-        return fresh ?? loaded ?? selected?.source;
+        return (
+            (catalog !== undefined ? fresh : null) ??
+            loaded ??
+            selected?.source ??
+            archived
+        );
     }
 
     async resolve(item: Media, signal: AbortSignal) {

@@ -48,6 +48,25 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
     return { ...media, raw };
 }
 
+export function scopeFavoriteSelection(item: Media, data: UserData): Media {
+    if (
+        data.favoritesMode !== 'shared' ||
+        item.raw.sharedFavoriteIncarnation !== undefined
+    )
+        return item;
+    const source = data.sources.find((source) => source.id === item.sourceId);
+    if (!source?.libraryId) return item;
+    return {
+        ...item,
+        raw: {
+            ...item.raw,
+            sharedFavoriteIncarnation:
+                data.sharedFavoriteContexts[source.libraryId]
+                    ?.sourceIncarnation ?? null,
+        },
+    };
+}
+
 export function activeFavoriteEntries(data: UserData) {
     if (data.favoritesMode !== 'shared' || !data.library) return [];
     const sources = new Map(
@@ -113,7 +132,7 @@ export function favoriteItems(data: UserData): Media[] {
     const sources = new Map(data.sources.map((source) => [source.id, source]));
     const localItems = data.favorites.map((item) => {
         const source = sources.get(item.sourceId);
-        if (item.raw.sharedFavoriteIncarnation) {
+        if (item.raw.sharedFavoriteIncarnation !== undefined) {
             const { sharedFavoriteIncarnation: _incarnation, ...raw } =
                 item.raw;
             item = { ...item, raw };
@@ -123,13 +142,18 @@ export function favoriteItems(data: UserData): Media[] {
             (item.kind === 'movie' || item.kind === 'series')
         ) {
             const hints = xtreamMediaFavoriteHints(item);
-            if (hints.tmdbId || hints.releaseYear) {
-                const { details: _details, ...raw } = item.raw;
+            if (hints.tmdbId || hints.releaseYear)
                 item = {
                     ...item,
-                    raw: { ...raw, localFavoriteHints: hints },
+                    raw: {
+                        ...item.raw,
+                        localFavoriteHints: hints,
+                        ...(item.kind === 'movie' &&
+                        item.raw.localFavoriteDetails === undefined
+                            ? { localFavoriteDetails: item.raw.details ?? null }
+                            : {}),
+                    },
                 };
-            }
         }
         return item;
     });

@@ -2,6 +2,10 @@ import { isCollectionView, isSavedView } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
 import { isBackKey, type Media, type Source } from '@iptvnator/tv/util';
+import {
+    isSharedFavorite,
+    scopeFavoriteSelection,
+} from '@iptvnator/tv/data-access';
 import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
 
@@ -108,7 +112,8 @@ export function useSourceActions(
         if (
             job.intent !== 'open' ||
             (job.item.kind === 'live' &&
-                isCollectionView(current.tv.route.view))
+                (isCollectionView(current.tv.route.view) ||
+                    isSharedFavorite(current.tv.data, job.item)))
         ) {
             const owned = { job, controller: new AbortController() };
             playback.current = owned;
@@ -188,7 +193,7 @@ export function useSourceActions(
         }
         current.setError('');
         const job: SourceRequest = {
-            item,
+            item: scopeFavoriteSelection(item, current.data),
             intent,
             origin,
             source: connection(source),

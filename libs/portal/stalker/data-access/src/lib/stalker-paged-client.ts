@@ -4,6 +4,7 @@ export interface StalkerWirePage {
     total: number;
     totalKnown: boolean;
     pageSize: number;
+    malformed?: boolean;
 }
 
 /** Undefined means the response cannot prove coverage of the requested range. */
@@ -12,6 +13,7 @@ export function stalkerFavoritePageComplete(
     received: number,
     knownTotal: number | undefined
 ): boolean | undefined {
+    if (result.malformed) return undefined;
     const total = result.totalKnown ? result.total : knownTotal;
     if (total === undefined) return result.data.length === 0;
     if (
@@ -22,6 +24,10 @@ export function stalkerFavoritePageComplete(
     return received + result.data.length === total;
 }
 
+function isWireRow(row: unknown): row is StalkerWireRow {
+    return !!row && typeof row === 'object' && !Array.isArray(row);
+}
+
 export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     const js = (response as { js?: unknown } | undefined)?.js;
     const envelope = js as { data?: unknown; total_items?: unknown };
@@ -30,9 +36,7 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
         !Array.isArray(data) ||
         (envelope.total_items != null &&
             Number(envelope.total_items) !== data.length) ||
-        !data.every(
-            (row) => row && typeof row === 'object' && !Array.isArray(row)
-        )
+        !data.every(isWireRow)
     )
         return [];
     return data;
@@ -70,9 +74,7 @@ export class StalkerPagedCatalog {
         const data = Array.isArray(js) ? js : js?.data;
         if (!Array.isArray(data))
             throw new Error('Invalid Stalker catalog response.');
-        const rows = data.filter(
-            (r) => r && typeof r === 'object'
-        ) as StalkerWireRow[];
+        const rows = data.filter(isWireRow);
         const envelope = js as {
             total_items?: unknown;
             max_page_items?: unknown;
@@ -89,6 +91,7 @@ export class StalkerPagedCatalog {
             total: totalKnown ? parsedTotal : rows.length,
             totalKnown,
             pageSize: Number(envelope?.max_page_items) || rows.length || 1,
+            malformed: rows.length !== data.length,
         };
         if (!signal.aborted) {
             this.pages.set(key, result);

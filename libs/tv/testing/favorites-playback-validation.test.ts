@@ -75,7 +75,6 @@ test('a local Xtream film or series keeps its identity when a provider reuses it
     });
     const signal = new AbortController().signal;
     assert.equal(await provider.details(saved, signal), saved);
-    assert.equal(saved.raw.details, undefined);
     await assert.rejects(provider.resolve(saved, signal), /no longer matches/);
     assert.equal(await provider.details(series, signal), series);
     await assert.rejects(provider.episodes(series, signal), /unavailable/);

@@ -288,8 +288,9 @@ applies unsent manual edits by favorite identity. Removing a TV-only
 favorite requires no server connection, including on a linked source.
 Replacing a stored M3U payload retires its favorite context and applies its
 unsent manual edits to the local archive in the same update.
-A selection owned by a retired source incarnation cannot edit a replacement
-source, even when the account configuration matches.
+Catalog and favorite selections keep the source incarnation from when they
+were opened. An old selection cannot edit a replacement source, even when the
+account configuration matches.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
@@ -316,7 +317,8 @@ lookup can confirm an exact ID. Matches by stream alias require
 a complete unfiltered scan within 20 pages. A partial or repeated bulk result
 requires a fresh ordered lookup. Radio and TV memberships stay separate. Older
 saved radio items use the same radio identity in Favorites and History. After
-a shared channel fails to open, it can be removed directly from the error message.
+a shared channel fails to open from Home or Favorites, it can be removed
+directly from the error message.
 Embedded series stay local if they have no valid episode numbers or more than
 2,000. Settings shows unresolved conflicts by their saved title or typed
 reference. Shared Xtream playback checks provider IDs and identity metadata
@@ -325,9 +327,10 @@ catalog when opened. Sparse movie and series details also check the catalog for 
 identity metadata. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 archived TV favorite keeps its saved detail and can be removed when Xtream
-reuses that ID. Details verified during the current provider
-session can cover a temporary lookup failure if fresh data shows no identity
-conflict. When browsing a reused ID, remove the unavailable shared favorite
+reuses that ID. Details verified during the current provider session can cover a
+temporary lookup failure if fresh data shows no identity conflict. TV-only
+copies can also use complete saved playback fields. When browsing a reused ID,
+remove the unavailable shared favorite
 before adding the replacement.
 
 Copy to server is an explicit per-source action. It re-reads the library, keeps an

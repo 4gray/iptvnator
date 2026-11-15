@@ -167,7 +167,8 @@ export function useFavoritesSync(
         try {
             const selectedIncarnation = item.raw.sharedFavoriteIncarnation;
             if (
-                (selectedIncarnation && selectedIncarnation !== incarnation) ||
+                (selectedIncarnation !== undefined &&
+                    selectedIncarnation !== (incarnation ?? null)) ||
                 current.sharedFavoriteContexts[sourceId]?.sourceIncarnation !==
                     incarnation
             )
