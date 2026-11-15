@@ -2158,8 +2158,8 @@ An ID matching only a legacy row alias cannot be accepted from a title-filtered
 result: its unfiltered scan must finish within the existing 20-page bound. An
 incomplete scan or a conflicting canonical stream identity remains unavailable.
 TV and the renderer both verify the advertised row count before treating a
-bulk or ordered result as complete. With no ordered count, a full page leads
-to another request and an empty page confirms the end of the scan.
+bulk or ordered result as complete. Without an ordered count, an empty page
+confirms the end of the scan, including after a short page.
 Resolved commands remain local and never enter a shared snapshot. The global
 collection detail host reuses an open detail for the same item during polling,
 so background membership updates cannot cancel an in-flight playback request.

@@ -36,7 +36,7 @@ export class XtreamProvider implements ProviderClient {
         epg: true,
     };
     private client: XtreamClient;
-    private verifiedMovieDetails = new WeakSet<object>();
+    private verifiedFavoriteDetails = new WeakSet<object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
     constructor(
         private source: Source,
@@ -137,11 +137,35 @@ export class XtreamProvider implements ProviderClient {
         )) as Record<string, unknown>;
     }
 
+    private async validateSavedSeries(
+        item: Media,
+        details: Record<string, unknown>,
+        signal: AbortSignal
+    ) {
+        if (confirmXtreamFavoriteDetails(item, details)) return;
+        const catalog = rows(
+            await this.client.request('get_series', {}, signal)
+        );
+        const matches = (row: Record<string, unknown>) =>
+            text(row.series_id ?? row.id) === item.providerId;
+        const series = catalog.filter(matches);
+        if (!series.length)
+            throw new Error('Favorite is unavailable from its provider.');
+        for (const row of series) checkXtreamFavoriteRow(item, row);
+        if (series.some((row) => confirmXtreamFavoriteDetails(item, row)))
+            return;
+        for (const row of (this.catalogs.get('series') ?? []).filter(matches))
+            checkXtreamFavoriteRow(item, row);
+    }
+
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
+        const saved = savedXtreamFavoriteHints(item);
         try {
             if (!validateXtreamFavoriteDetails(item, result)) return item;
+            if (saved && item.kind === 'series')
+                await this.validateSavedSeries(item, result, signal);
         } catch (failure) {
             if (
                 item.raw.localFavoriteHints &&
@@ -151,8 +175,8 @@ export class XtreamProvider implements ProviderClient {
                 return item;
             throw failure;
         }
-        if (item.kind === 'movie' && savedXtreamFavoriteHints(item))
-            this.verifiedMovieDetails.add(result);
+        if (saved && (item.kind === 'movie' || item.kind === 'series'))
+            this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
         return {
             ...item,
@@ -169,11 +193,14 @@ export class XtreamProvider implements ProviderClient {
         };
     }
     async episodes(item: Media, signal: AbortSignal): Promise<Media[]> {
-        const detail = item.raw.details
-            ? item
-            : await this.details(item, signal);
+        const original = rows([item.raw.details])[0];
+        const saved = savedXtreamFavoriteHints(item);
+        const detail =
+            original && (!saved || this.verifiedFavoriteDetails.has(original))
+                ? item
+                : await this.details(item, signal);
         const reply = rows([detail.raw.details])[0];
-        if (!reply || !validateXtreamFavoriteDetails(detail, reply))
+        if (!reply || (saved && !this.verifiedFavoriteDetails.has(reply)))
             throw new Error('Favorite is unavailable from its provider.');
         const data = reply as {
             episodes?: Record<string, unknown>;
@@ -241,7 +268,7 @@ export class XtreamProvider implements ProviderClient {
         const loaded =
             currentMatches &&
             cached &&
-            this.verifiedMovieDetails.has(cached) &&
+            this.verifiedFavoriteDetails.has(cached) &&
             validateXtreamFavoriteDetails(item, cached)
                 ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
                 : null;

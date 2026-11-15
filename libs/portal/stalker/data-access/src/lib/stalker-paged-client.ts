@@ -9,21 +9,17 @@ export interface StalkerWirePage {
 /** Undefined means the response cannot prove coverage of the requested range. */
 export function stalkerFavoritePageComplete(
     result: StalkerWirePage,
-    page: number,
+    received: number,
     knownTotal: number | undefined
 ): boolean | undefined {
-    const offset = page * result.pageSize;
     const total = result.totalKnown ? result.total : knownTotal;
-    if (total === undefined) {
-        if (!result.data.length) return true;
-        return result.data.length === result.pageSize ? false : undefined;
-    }
+    if (total === undefined) return result.data.length === 0;
     if (
         (knownTotal !== undefined && knownTotal !== total) ||
-        result.data.length !== Math.min(result.pageSize, total - offset)
+        result.data.length !== Math.min(result.pageSize, total - received)
     )
         return undefined;
-    return offset + result.data.length === total;
+    return received + result.data.length === total;
 }
 
 export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
@@ -142,6 +138,15 @@ export class StalkerPagedCatalog {
             totalKnown,
             pageSize,
         };
+    }
+
+    // Favorites scan wire pages so a short page without a total can be followed by the next page.
+    loadFavoritePage(
+        params: Record<string, string | number>,
+        page: number,
+        signal: AbortSignal
+    ): Promise<StalkerWirePage> {
+        return this.serverPage(params, page + 1, signal);
     }
     clear() {
         this.pages.clear();

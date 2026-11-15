@@ -177,6 +177,8 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                             title,
                             source,
                             unavailable,
+                            differentIdentity,
+                            serverTitle,
                             localMember,
                             serverMember,
                         }) => (
@@ -204,13 +206,26 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                                     </>
                                 ) : (
                                     <>
-                                        <p>
-                                            This TV{' '}
-                                            {localMember ? 'keeps' : 'removes'}{' '}
-                                            the favorite. The server{' '}
-                                            {serverMember ? 'keeps' : 'removes'}{' '}
-                                            it.
-                                        </p>
+                                        {differentIdentity ? (
+                                            <p>
+                                                The server saved{' '}
+                                                {serverTitle ||
+                                                    'a different item'}{' '}
+                                                under the same provider ID.
+                                            </p>
+                                        ) : (
+                                            <p>
+                                                This TV{' '}
+                                                {localMember
+                                                    ? 'keeps'
+                                                    : 'removes'}{' '}
+                                                the favorite. The server{' '}
+                                                {serverMember
+                                                    ? 'keeps'
+                                                    : 'removes'}{' '}
+                                                it.
+                                            </p>
+                                        )}
                                         <button
                                             data-focus={`favorites:conflict:${key}:server`}
                                             onClick={() =>

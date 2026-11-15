@@ -45,7 +45,7 @@ export function queueFavorite(
     content: FavoriteAddress['content'],
     consent: string,
     deviceId: string,
-    importing = false
+    { importing = false, replaceConflictingIdentity = false } = {}
 ): { data: UserData; entry: SharedFavoriteEntry } {
     if (!data.library)
         throw new FavoritesError('The server library is not connected.');
@@ -82,6 +82,7 @@ export function queueFavorite(
         throw new FavoritesError('This series has no shareable episode list.');
     if (
         content.provider === 'xtream' &&
+        !replaceConflictingIdentity &&
         ((member && base.member && base.snapshot?.identityConflict) ||
             (state.member &&
                 xtreamFavoriteIdentityConflicts(state.snapshot, snapshot)))
@@ -170,10 +171,18 @@ export function commitFavoriteResult(
             ? result.state
             : latestFavoriteBase(entry);
     const last = entry.record.pending[entry.record.pending.length - 1];
+    const differentIdentity =
+        entry.address.content.provider === 'xtream' &&
+        base.member &&
+        last.operation.member &&
+        xtreamFavoriteIdentityConflicts(
+            last.operation.snapshot ?? entry.record.state.snapshot,
+            base.snapshot
+        );
     const conflict =
         result.status === 'conflict' &&
         !entry.importOperations?.includes(last.operation.operationId) &&
-        entry.record.state.member !== base.member;
+        (last.operation.member !== base.member || differentIdentity);
     const pending =
         result.status === 'conflict' ? [] : entry.record.pending.slice(1);
     const state = conflict ? entry.record.state : projectPending(base, pending);

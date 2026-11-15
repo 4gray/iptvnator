@@ -106,10 +106,11 @@ export async function hydrateSharedStalker(
     for (const search of hint ? [hint, ''] : ['']) {
         match = undefined;
         let total: number | undefined;
+        let received = 0;
         const seen = new Set<string>();
         for (let page = 0; page < 20; page++) {
             const result = await pages
-                .load(
+                .loadFavoritePage(
                     {
                         type,
                         category: '*',
@@ -124,10 +125,15 @@ export async function hydrateSharedStalker(
                     return undefined;
                 });
             if (!result) break;
-            const complete = stalkerFavoritePageComplete(result, page, total);
+            const complete = stalkerFavoritePageComplete(
+                result,
+                received,
+                total
+            );
             if (complete === undefined) break;
             if (result.totalKnown) total = result.total;
             if (!collect(result.data, seen)) break;
+            received += result.data.length;
             if (complete) {
                 const media = resolved(!!search);
                 if (media) return media;

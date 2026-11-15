@@ -1,7 +1,43 @@
-import type { SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
+import type { FavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+import type {
+    Media,
+    SharedFavoriteEntry,
+    Source,
+    UserData,
+} from '@iptvnator/tv/util';
 import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
 import { latestFavoriteBase } from './favorites-archive';
 import { queueFavorite } from './favorites-sync';
+import {
+    mediaFavoriteReference,
+    xtreamFavoriteIdentityConflicts,
+} from './favorites-refs';
+
+export async function findLocalM3uFavorite(
+    favorites: Media[],
+    source: Source,
+    content: Extract<FavoriteReference, { provider: 'm3u' }>
+) {
+    for (const item of favorites) {
+        if (item.sourceId !== source.id) continue;
+        const local = await mediaFavoriteReference(item, source);
+        if (local?.provider === 'm3u' && local.urlHash === content.urlHash)
+            return item;
+    }
+    return undefined;
+}
+
+function conflictingIdentity(entry: SharedFavoriteEntry) {
+    return (
+        entry.address.content.provider === 'xtream' &&
+        entry.record.state.member &&
+        entry.record.conflict?.member &&
+        xtreamFavoriteIdentityConflicts(
+            entry.record.state.snapshot,
+            entry.record.conflict.snapshot
+        )
+    );
+}
 
 function unavailableReason(entry: SharedFavoriteEntry) {
     const { address, record } = entry;
@@ -34,6 +70,8 @@ export function favoriteDecisions(data: UserData) {
             return {
                 key,
                 unavailable,
+                differentIdentity: conflictingIdentity(entry),
+                serverTitle: record.conflict?.snapshot?.title,
                 title:
                     record.state.snapshot?.title ||
                     record.base.snapshot?.title ||
@@ -52,7 +90,8 @@ export function favoriteDecisions(data: UserData) {
 export function resolveFavoriteConflict(
     data: UserData,
     key: string,
-    choice: boolean | 'remove'
+    choice: boolean | 'remove',
+    localMatch?: Media
 ): UserData {
     const entry = data.sharedFavorites[key];
     if (
@@ -82,16 +121,23 @@ export function resolveFavoriteConflict(
         (candidate) => candidate.libraryId === address.sourceId
     );
     const member = choice === true && record.state.member;
-    if (choice === false || !context || !source || base.member === member)
+    const replaceConflictingIdentity = member && !!conflictingIdentity(entry);
+    if (
+        choice === false ||
+        !context ||
+        !source ||
+        (base.member === member && !replaceConflictingIdentity)
+    )
         return cleared;
     return queueFavorite(
         cleared,
         source,
-        favoriteMedia(entry) ?? record.state.snapshot,
+        favoriteMedia(entry) ?? localMatch ?? record.state.snapshot,
         member,
         context,
         address.content,
         data.favoritesConsent,
-        data.favoritesDeviceId
+        data.favoritesDeviceId,
+        { replaceConflictingIdentity }
     ).data;
 }

@@ -1,6 +1,7 @@
 import {
     commitFavoriteResult,
     FavoritesError,
+    findLocalM3uFavorite,
     mediaFavoriteReference,
     pendingFavorites,
     queueFavorite,
@@ -12,7 +13,7 @@ import {
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { Source, UserData } from '@iptvnator/tv/util';
+import type { Media, Source, UserData } from '@iptvnator/tv/util';
 
 export function serverFor(
     data: UserData,
@@ -74,10 +75,11 @@ export async function applyFavoriteChoice(
 ) {
     const entry = start.sharedFavorites[key];
     if (!entry) return;
+    const source = start.sources.find(
+        (item) => item.libraryId === entry.address.sourceId
+    );
+    let localMatch: Media | undefined;
     if (choice !== false) {
-        const source = start.sources.find(
-            (item) => item.libraryId === entry.address.sourceId
-        );
         const cached = start.sharedFavoriteContexts[entry.address.sourceId];
         if (!server || !source || !cached) return;
         const { context } = await contextForEdit(
@@ -92,9 +94,20 @@ export async function applyFavoriteChoice(
                 'Refresh the server sources to continue.',
                 'source_changed'
             );
+        const { content } = entry.address;
+        if (choice === 'remove' && content.provider === 'm3u')
+            localMatch = await findLocalM3uFavorite(
+                start.favorites,
+                source,
+                content
+            );
     }
     await repo.update((current) => {
-        if (!ownsLibrary(current, start)) return current;
+        if (
+            !ownsLibrary(current, start) ||
+            (source && !ownsSource(current, source))
+        )
+            return current;
         const record = current.sharedFavorites[key]?.record;
         const expected = entry.record;
         if (
@@ -117,7 +130,7 @@ export async function applyFavoriteChoice(
             );
         if (choice !== false && !server?.canQueueOffline)
             throw new FavoritesError('The library refused access.');
-        return resolveFavoriteConflict(current, key, choice);
+        return resolveFavoriteConflict(current, key, choice, localMatch);
     });
 }
 
@@ -257,7 +270,7 @@ export async function uploadLocalFavorites(
                 content,
                 start.favoritesConsent,
                 current.favoritesDeviceId,
-                true
+                { importing: true }
             ).data;
         });
     }

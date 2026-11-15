@@ -155,8 +155,9 @@ export class StalkerFavoritePlaybackResolver {
         for (const search of title ? [title, ''] : ['']) {
             let complete = false;
             let total: number | undefined;
+            let received = 0;
             for (let page = 0; page < 20; page++) {
-                const result = await catalog.load(
+                const result = await catalog.loadFavoritePage(
                     {
                         type,
                         category: '*',
@@ -167,9 +168,14 @@ export class StalkerFavoritePlaybackResolver {
                     page,
                     signal
                 );
-                const end = stalkerFavoritePageComplete(result, page, total);
+                const end = stalkerFavoritePageComplete(
+                    result,
+                    received,
+                    total
+                );
                 if (end === undefined) break;
                 if (result.totalKnown) total = result.total;
+                received += result.data.length;
                 for (const row of result.data) collect(row);
                 const direct = plainFound ? selected() : undefined;
                 if (direct) return direct;

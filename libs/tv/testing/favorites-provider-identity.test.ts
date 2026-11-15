@@ -40,7 +40,7 @@ for (const total of [2, undefined])
             return {
                 js: {
                     total_items: total,
-                    max_page_items: 1,
+                    max_page_items: total === undefined ? 2 : 1,
                     data: [
                         {
                             id: params.p === 1 ? '1042' : '42',

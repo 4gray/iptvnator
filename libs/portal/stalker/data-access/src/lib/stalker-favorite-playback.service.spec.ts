@@ -209,12 +209,12 @@ describe('receiving-device Stalker favorite playback', () => {
         ).rejects.toThrow('nothing_to_play');
         expect(send).toHaveBeenCalledTimes(3);
     });
-    it('checks the next page before accepting an alias when the total is absent', async () => {
+    it('checks after a short page before accepting an alias when the total is absent', async () => {
         const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };
         send.mockImplementation(async (_event, { params }) => ({
             js: {
                 data: Number(params.p) === 1 ? [row] : [],
-                max_page_items: 1,
+                max_page_items: 2,
             },
         }));
         await expect(

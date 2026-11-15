@@ -11,7 +11,7 @@ describe('Stalker favorite catalog coverage', () => {
         ).toBe(true);
         expect(
             stalkerFavoritePageComplete({ ...page, pageSize: 2 }, 0, undefined)
-        ).toBeUndefined();
+        ).toBe(false);
     });
 
     it('keeps the last verified total when a later page omits it', () => {

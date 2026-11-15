@@ -46,24 +46,39 @@ const portal: Source = {
     full: false,
 };
 
-test('a local Xtream favorite keeps its identity when a provider reuses its ID', async () => {
+test('a local Xtream film or series keeps its identity when a provider reuses its ID', async () => {
     const original = {
         ...xtreamMovie(),
         raw: { details: { info: { tmdb_id: 100 } } },
     };
-    const [saved] = favoriteItems({
+    const [saved, series] = favoriteItems({
         ...initialData(),
         sources: [movieSource],
-        favorites: [original],
+        favorites: [
+            original,
+            {
+                ...original,
+                id: identity(movieSource, 'series', '42'),
+                kind: 'series',
+            },
+        ],
     });
-    const provider = xtreamProvider(async () => ({
-        info: { name: 'Synthetic replacement', tmdb_id: 200 },
-        movie_data: { stream_id: 42, container_extension: 'mp4' },
-    }));
+    const provider = xtreamProvider(async (_source, _route, params) => {
+        if (params.action === 'get_series')
+            return [{ series_id: 42, tmdb_id: 200 }];
+        if (params.action === 'get_series_info')
+            return { episodes: { 1: [{ id: '12' }] } };
+        return {
+            info: { name: 'Synthetic replacement', tmdb_id: 200 },
+            movie_data: { stream_id: 42, container_extension: 'mp4' },
+        };
+    });
     const signal = new AbortController().signal;
     assert.equal(await provider.details(saved, signal), saved);
     assert.equal(saved.raw.details, undefined);
     await assert.rejects(provider.resolve(saved, signal), /no longer matches/);
+    assert.equal(await provider.details(series, signal), series);
+    await assert.rejects(provider.episodes(series, signal), /unavailable/);
 });
 
 test('a conflicting receipt retires superseded edits when the server matches the final choice', () => {

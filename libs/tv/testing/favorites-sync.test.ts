@@ -189,7 +189,7 @@ test('an import add preserves a newer server removal', () => {
         address.content,
         data.favoritesConsent,
         data.favoritesDeviceId,
-        true
+        { importing: true }
     );
     const operation = entry.record.pending[0].operation;
     const key = favoriteAddressKey(address);

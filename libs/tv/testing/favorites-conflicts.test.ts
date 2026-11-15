@@ -4,6 +4,7 @@ import {
     commitFavoriteResult,
     favoriteDecisions,
     favoriteItems,
+    findLocalM3uFavorite,
     mergeFavoriteSource,
     pendingFavorites,
     ProviderTransport,
@@ -63,27 +64,6 @@ function fixture(content: FavoriteReference) {
     };
     return { source, context, address, key, data };
 }
-
-test('an unavailable M3U favorite can be removed by its original shared address', async () => {
-    const reference = await m3uFavoriteReference(
-        'https://media.example/missing'
-    );
-    const { source, context, address, data, key } = fixture(reference);
-    const entries = [{ address, state: { revision: 3, member: true } }];
-    const state = mergeFavoriteSource(
-        data,
-        source,
-        context,
-        entries,
-        undefined
-    );
-    assert.equal(favoriteDecisions(state)[0].key, key);
-    const removed = resolveFavoriteConflict(state, key, 'remove');
-    const [intent] = removed.sharedFavorites[key].record.pending;
-    assert.deepEqual(intent.address, address);
-    assert.equal(intent.operation.expectedRevision, 3);
-    assert.equal(intent.operation.member, false);
-});
 
 test('saving a reused Xtream ID requires removing the unavailable favorite first', async () => {
     const { source, context, address, data, key } = fixture({
@@ -353,11 +333,10 @@ test('a refresh preserves a conflicted M3U edit for the local archive', async ()
     assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [channel]);
 });
 
-test('a removal-only M3U list skips the provider catalog and removes both local variants of its URL', async () => {
+test('M3U removals use the saved URL hash for both local variants without a provider catalog', async () => {
     const url = 'https://media.example/item.mp4';
-    const { data, address, source, context, key } = fixture(
-        await m3uFavoriteReference(url)
-    );
+    const reference = await m3uFavoriteReference(url);
+    const { data, address, source, context, key } = fixture(reference);
     const movie: Media = {
         id: identity(source, 'movie', url),
         sourceId: source.id,
@@ -387,10 +366,31 @@ test('a removal-only M3U list skips the provider catalog and removes both local 
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async () =>
         assert.fail('A tombstone fetched the M3U catalog');
+    const local = { ...data, favorites: [movie, station] };
+    const missing = [{ address, state: { revision: 1, member: true } }];
+    const state = mergeFavoriteSource(
+        local,
+        source,
+        context,
+        missing,
+        new Map()
+    );
+    const match = await findLocalM3uFavorite(
+        local.favorites,
+        source,
+        reference
+    );
+    const removed = resolveFavoriteConflict(state, key, 'remove', match);
+    const [intent] = removed.sharedFavorites[key].record.pending;
+    assert.deepEqual(intent.address, address);
+    assert.equal(intent.operation.expectedRevision, 1);
+    assert.equal(intent.operation.member, false);
+    assert.deepEqual(favoriteItems(removed), []);
+    assert.deepEqual(restoreLocalFavoriteEdits(removed).favorites, []);
     const entries = [{ address, state: { revision: 2, member: false } }];
     const resolved = await resolveFavoriteEntries(source, entries, transport);
     const merged = mergeFavoriteSource(
-        { ...data, favorites: [movie, station] },
+        local,
         source,
         context,
         entries,
