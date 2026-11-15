@@ -155,7 +155,11 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         await resolveFavoriteEntries(source, entries)
     );
     const [original] = favoriteItems(state);
-    const replacement = { ...original, raw: { tmdb_id: 200 } };
+    const replacement = {
+        ...original,
+        title: 'Synthetic replacement',
+        raw: { tmdb_id: 200 },
+    };
     const toggle = (item: Media, member: boolean) =>
         queueFavorite(
             state,
@@ -208,6 +212,27 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         await resolveFavoriteEntries(source, entriesAfterRemoval)
     );
     assert.deepEqual(favoriteItems(afterRemoval), [replacement]);
+    const offline = queueFavorite(
+        { ...data, sharedFavorites: {} },
+        source,
+        replacement,
+        true,
+        context,
+        address.content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const refreshed = mergeFavoriteSource(
+        offline.data,
+        source,
+        context,
+        entriesAfterRemoval,
+        await resolveFavoriteEntries(source, entriesAfterRemoval)
+    );
+    assert.deepEqual(favoriteItems(refreshed), [replacement]);
+    assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [
+        replacement,
+    ]);
 
     const queued = toggle(original, true);
     const receipt = commitFavoriteResult(

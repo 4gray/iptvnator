@@ -26,15 +26,13 @@ import {
     resolveM3uFavoriteMedia,
     xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
-import { activeFavoriteEntries, sameFavorite } from './favorites-projection';
+import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
 import { FavoritesError } from './favorites-error';
+import {
+    latestFavoriteBase,
+    retireFavoriteContexts,
+} from './favorites-archive';
 import type { ProviderTransport } from './transport';
-
-export const latestFavoriteBase = (entry: SharedFavoriteEntry) =>
-    entry.record.conflict &&
-    entry.record.conflict.revision > entry.record.base.revision
-        ? entry.record.conflict
-        : entry.record.base;
 
 /** Queues an optimistic member edit. Returns the pending intent for delivery. */
 export function queueFavorite(
@@ -110,7 +108,10 @@ export function queueFavorite(
             local: undefined,
             localOnly: false,
         },
-        media: item && 'sourceId' in item ? item : current?.media,
+        editMedia:
+            item && 'sourceId' in item
+                ? item
+                : ((current && favoriteMedia(current)) ?? null),
         importOperations: importing
             ? [...(current?.importOperations ?? []), operation.operationId]
             : current?.importOperations,
@@ -164,12 +165,25 @@ export function commitFavoriteResult(
         entry.record.state.member !== base.member;
     const pending = entry.record.pending.slice(1);
     const state = conflict ? entry.record.state : projectPending(base, pending);
+    const source = data.sources.find(
+        (source) => source.libraryId === entry.address.sourceId
+    );
+    const appliedHere =
+        result.status === 'applied' && base === result.state && !pending.length;
+    const media =
+        base.snapshot?.identityConflict || !source
+            ? undefined
+            : appliedHere
+              ? (favoriteMedia(entry) ?? entry.media)
+              : (resolveFavoriteMedia(source, entry.address, base.snapshot) ??
+                entry.media);
     const applied: SharedFavoriteEntry = {
         ...entry,
-        media:
-            state.snapshot?.identityConflict && !pending.length
-                ? undefined
-                : entry.media,
+        media,
+        editMedia:
+            conflict || pending.length
+                ? (favoriteMedia(entry) ?? null)
+                : undefined,
         importOperations: entry.importOperations?.filter(
             (id) => id !== operationId
         ),
@@ -248,6 +262,9 @@ export function mergeFavoriteSource(
         source.provider !== context.provider
     )
         throw new FavoritesError('Shared favorite source mismatch.');
+    const previous = data.sharedFavoriteContexts[context.sourceId];
+    if (previous && previous.sourceIncarnation !== context.sourceIncarnation)
+        data = retireFavoriteContexts(data, [context.sourceId]);
     const sharedFavorites = { ...data.sharedFavorites };
     for (const entry of entries) {
         const address = parseFavoriteAddress(entry.address);
@@ -267,26 +284,18 @@ export function mergeFavoriteSource(
         )
             continue;
         const base = entry.state;
-        const localEdit =
-            current?.record.conflict || current?.record.pending.length
-                ? current.media
-                : undefined;
+        const hasEdit =
+            current?.record.conflict || current?.record.pending.length;
         sharedFavorites[key] = {
             address,
+            editMedia:
+                hasEdit && current
+                    ? (favoriteMedia(current) ?? null)
+                    : undefined,
             media: entry.state.snapshot?.identityConflict
-                ? localEdit
-                : address.content.provider === 'stalker' && localEdit
-                  ? localEdit
-                  : media
-                    ? (media.get(key) ??
-                      (!entry.state.member
-                          ? localMatches.get(key)
-                          : undefined) ??
-                      localEdit)
-                    : (current?.media ??
-                      (!entry.state.member
-                          ? localMatches.get(key)
-                          : undefined)),
+                ? undefined
+                : ((media ? media.get(key) : current?.media) ??
+                  (!entry.state.member ? localMatches.get(key) : undefined)),
             importOperations: current?.importOperations,
             record:
                 current?.record.conflict || current?.record.pending.length
@@ -319,30 +328,6 @@ export function mergeFavoriteSource(
     });
 }
 
-/** Preserve unsent manual changes locally without granting future delivery. */
-export function restoreLocalFavoriteEdits(data: UserData): UserData {
-    let favorites = data.favorites;
-    for (const [, entry] of activeFavoriteEntries(data)) {
-        const intent = entry.record.pending
-            .filter(
-                ({ consentGeneration, operation }) =>
-                    consentGeneration === data.favoritesConsent &&
-                    !entry.importOperations?.includes(operation.operationId)
-            )
-            .pop();
-        const media = entry.media;
-        if ((!intent && !entry.record.conflict) || !media) continue;
-        const matches = (item: Media) =>
-            sameFavorite(item, media, entry.address.content.provider);
-        if (intent ? intent.operation.member : entry.record.state.member) {
-            if (!favorites.some(matches)) favorites = [...favorites, media];
-        } else {
-            favorites = favorites.filter((item) => !matches(item));
-        }
-    }
-    return { ...data, favorites };
-}
-
 export function discardFavoriteIntents(data: UserData): UserData {
     const sharedFavorites = { ...data.sharedFavorites };
     for (const [key, entry] of Object.entries(sharedFavorites)) {
@@ -358,6 +343,7 @@ export function discardFavoriteIntents(data: UserData): UserData {
         const base = latestFavoriteBase(entry);
         sharedFavorites[key] = {
             ...entry,
+            editMedia: live.length ? (favoriteMedia(entry) ?? null) : undefined,
             importOperations: entry.importOperations?.filter((id) =>
                 live.some(({ operation }) => operation.operationId === id)
             ),

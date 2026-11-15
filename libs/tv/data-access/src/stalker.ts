@@ -150,12 +150,8 @@ export class StalkerProvider implements ProviderClient {
         };
     }
     private hydrateShared(item: Media, signal: AbortSignal) {
-        return hydrateSharedStalker(
-            item,
-            signal,
-            this.session,
-            this.pages,
-            (raw, kind) => this.media(raw, kind)
+        return hydrateSharedStalker(item, signal, this.session, (raw, kind) =>
+            this.media(raw, kind)
         );
     }
 

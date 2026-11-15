@@ -143,6 +143,7 @@ for (const mode of ['regular', 'lazy'] as const) {
 
 test('a partial Stalker bulk catalog cannot supply a match missing from the ordered catalog', async () => {
     const transport = new ProviderTransport('https://backend.example');
+    let listed = true;
     transport.request = async (_source, _route, params) => ({
         js:
             params.action === 'get_all_channels'
@@ -158,13 +159,31 @@ test('a partial Stalker bulk catalog cannot supply a match missing from the orde
                   }
                 : {
                       total_items: 1,
-                      data: [{ id: '92', cmd: 'https://media.example/other' }],
+                      data: [
+                          listed
+                              ? {
+                                    id: '1042',
+                                    stream_id: '42',
+                                    cmd: 'https://media.example/current',
+                                    use_http_tmp_link: 0,
+                                    wowza_tmp_link: 0,
+                                }
+                              : {
+                                    id: '92',
+                                    cmd: 'https://media.example/other',
+                                },
+                      ],
                   },
     });
     const provider = createProvider(source, transport, async () => undefined);
     const media = resolveFavoriteMedia(source, address);
     assert(media);
     assert.equal(media.title, 'live 42');
+    assert.equal(
+        (await provider.resolve(media, new AbortController().signal)).url,
+        'https://media.example/current'
+    );
+    listed = false;
     await assert.rejects(
         provider.resolve(media, new AbortController().signal),
         /unavailable/
@@ -286,6 +305,10 @@ for (const details of ['unavailable', 'wrong stream'] as const)
                 if (details === 'unavailable')
                     throw new Error('Details unavailable');
                 return {
+                    info: {
+                        name: 'Synthetic wrong movie',
+                        cover: 'https://media.example/wrong.jpg',
+                    },
                     movie_data: { stream_id: 88, container_extension: 'mp4' },
                 };
             }
@@ -304,6 +327,11 @@ for (const details of ['unavailable', 'wrong stream'] as const)
             transport,
             async () => undefined
         );
+        if (details === 'wrong stream')
+            assert.equal(
+                await provider.details(media, new AbortController().signal),
+                media
+            );
         assert.match(
             (await provider.resolve(media, new AbortController().signal)).url,
             /\/42\.mp4$/

@@ -277,10 +277,12 @@ Library & sync offers a separate opt-in for favorites when the server advertises
 receives current memberships, and then sends queued edits. Operations and their
 optimistic projection commit together in IndexedDB. Divergent edits pause for an explicit choice in Library & sync. Confirming
 the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
-the old scope. Turning sharing off restores the TV's local favorites archive
-and applies unsent manual edits by favorite identity. Removing a TV-only
+the old scope. The TV retains the selected item for an unsent edit independently
+of the server's projection. Turning sharing off restores the local archive and
+applies unsent manual edits by favorite identity. Removing a TV-only
 favorite requires no server connection, including on a linked source.
-Replacing a stored M3U payload retires its favorite context in the same update.
+Replacing a stored M3U payload retires its favorite context and applies its
+unsent manual edits to the local archive in the same update.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
@@ -290,13 +292,15 @@ recorded server choices are preserved. Import skips any favorite removed from th
 TV while the server list is loading. Episodes and favorites on unlinked sources
 stay local. M3U URL sources use the provider parser to match exact URL hashes.
 Membership refresh and delivery finish before loading provider playlists for
-display. Background refreshes reuse the URL index for five minutes. A manual
+display. A new edit can start delivery during that load. Background refreshes
+reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row before playback or episode lookup. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
-uses the catalog row ID so both views share episode progress. A partial or
+uses the catalog row ID so both views share episode progress. Favorite cards
+use the typed reference, including the series mode. A partial or
 repeated bulk result requires a fresh ordered scan. Missing or repeated rows
 in the ordered scan leave the favorite unavailable, as does an incomplete scan
 after 20 pages. Radio and TV memberships stay separate. Settings shows unresolved

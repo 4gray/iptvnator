@@ -1,10 +1,12 @@
 import type { UserData } from '@iptvnator/tv/util';
-import { activeFavoriteEntries } from './favorites-projection';
-import { latestFavoriteBase, queueFavorite } from './favorites-sync';
+import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
+import { latestFavoriteBase } from './favorites-archive';
+import { queueFavorite } from './favorites-sync';
 
 export function favoriteDecisions(data: UserData) {
     return activeFavoriteEntries(data)
-        .map(([key, { address, record, media }]) => {
+        .map(([key, entry]) => {
+            const { address, record } = entry;
             const unavailable =
                 record.state.member &&
                 address.content.provider === 'xtream' &&
@@ -21,7 +23,7 @@ export function favoriteDecisions(data: UserData) {
                 title:
                     record.state.snapshot?.title ||
                     record.base.snapshot?.title ||
-                    media?.title ||
+                    favoriteMedia(entry)?.title ||
                     identity,
                 source: data.sources.find(
                     (source) => source.libraryId === address.sourceId
@@ -60,6 +62,7 @@ export function resolveFavoriteConflict(
             ...data.sharedFavorites,
             [key]: {
                 ...entry,
+                editMedia: undefined,
                 importOperations: undefined,
                 record: { base, state: base, pending: [] },
             },
@@ -75,7 +78,7 @@ export function resolveFavoriteConflict(
     return queueFavorite(
         cleared,
         source,
-        record.state.snapshot,
+        favoriteMedia(entry) ?? record.state.snapshot,
         member,
         context,
         address.content,

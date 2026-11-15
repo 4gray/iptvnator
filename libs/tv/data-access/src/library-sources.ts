@@ -1,7 +1,8 @@
+import { discardFavoriteIntents } from './favorites-sync';
 import {
-    discardFavoriteIntents,
     restoreLocalFavoriteEdits,
-} from './favorites-sync';
+    retireFavoriteContexts,
+} from './favorites-archive';
 import { sourceIdentity, type Playlist } from '@iptvnator/shared/interfaces';
 import {
     httpUrl,
@@ -206,7 +207,12 @@ export function mergeLibrary(
         }
     }
     return {
-        ...data,
+        ...retireFavoriteContexts(
+            data,
+            Object.keys(data.sharedFavoriteContexts).filter(
+                (id) => !sharedFavoriteContexts[id]
+            )
+        ),
         sources,
         sharedFavoriteContexts,
         library: {

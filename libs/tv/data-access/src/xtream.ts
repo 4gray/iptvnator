@@ -157,6 +157,15 @@ export class XtreamProvider implements ProviderClient {
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
+        const movie = result.movie_data as
+            { stream_id?: number | string } | undefined;
+        if (
+            item.kind === 'movie' &&
+            item.raw.sharedFavoriteHints &&
+            Number(movie?.stream_id ?? result.stream_id ?? item.providerId) !==
+                Number(item.providerId)
+        )
+            return item;
         const info = (result.info ?? {}) as Record<string, unknown>;
         this.checkSharedDetails(item, result);
         return {

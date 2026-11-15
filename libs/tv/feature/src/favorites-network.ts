@@ -5,6 +5,7 @@ import {
     pendingFavorites,
     queueFavorite,
     resolveFavoriteConflict,
+    retireFavoriteContexts,
     sameFavorite,
     ServerFavorites,
     type FavoriteSourceContext,
@@ -187,11 +188,7 @@ export async function retireContext(
                 incarnation
         )
             return current;
-        const sharedFavoriteContexts = {
-            ...current.sharedFavoriteContexts,
-        };
-        delete sharedFavoriteContexts[sourceId];
-        return { ...current, sharedFavoriteContexts };
+        return retireFavoriteContexts(current, [sourceId]);
     });
 }
 

@@ -363,8 +363,6 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
         .getByRole('button')
         .first()
         .click();
-    await nav(page, 'Movies');
-    await page.locator('.poster-card').first().click();
     let resume!: () => void;
     const paused = new Promise<void>((resolve) => {
         resume = resolve;
@@ -372,12 +370,19 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
     const parseUrl = '**/parse?*';
     await page.route(parseUrl, async (route) => {
         await paused;
-        await route.continue();
+        await route.continue().catch(() => undefined);
     });
     try {
         const loading = page.waitForRequest(parseUrl);
-        await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+        await nav(page, 'Settings');
+        await page.getByRole('tab', { name: 'Library & sync' }).click();
+        await sharing
+            .getByRole('button', { name: 'Refresh favorites now' })
+            .click();
         await loading;
+        await nav(page, 'Movies');
+        await page.locator('.poster-card').first().click();
+        await page.getByRole('button', { name: '♡ Add to favorites' }).click();
         await expect
             .poll(async () => {
                 const list = await request.get(

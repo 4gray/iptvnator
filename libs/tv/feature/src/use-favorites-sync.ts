@@ -47,6 +47,16 @@ export function useFavoritesSync(
     const sendAgain = useRef(false);
     const connection = useRef<ReturnType<typeof serverFor>>();
 
+    function releaseSync(job: AbortController) {
+        if (running.current !== job) return;
+        running.current = undefined;
+        setBusy(false);
+        if (sendAgain.current) {
+            sendAgain.current = false;
+            void run();
+        }
+    }
+
     async function run(upload = false, manual = false) {
         const start = repo.data;
         const server = serverFor(start, connection, repo);
@@ -75,6 +85,7 @@ export function useFavoritesSync(
                 ? await uploadLocalFavorites(repo, server, start, job.signal)
                 : 0;
             await deliver(repo, server, start, job.signal);
+            releaseSync(job);
             const unresolved = await resolveMedia();
             if (lane.current.owns(job) && ownsLibrary(repo.data, start))
                 setStatus(
@@ -98,14 +109,7 @@ export function useFavoritesSync(
                 );
             }
         } finally {
-            if (running.current === job) {
-                running.current = undefined;
-                setBusy(false);
-                if (sendAgain.current) {
-                    sendAgain.current = false;
-                    void run();
-                }
-            }
+            releaseSync(job);
         }
     }
 
@@ -306,7 +310,7 @@ export function useFavoritesSync(
         if (playing) lane.current.cancel();
     }, [playing]);
     useEffect(() => {
-        if (running.current && !repo.data.library) lane.current.cancel();
+        if (!repo.data.library) lane.current.cancel();
     }, [data.library?.instanceId]);
     useEffect(() => () => lane.current.cancel(), []);
 

@@ -1,5 +1,5 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
+import { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
 import { rows, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import type { StalkerSession } from './stalker-session';
@@ -9,7 +9,6 @@ export async function hydrateSharedStalker(
     item: Media,
     signal: AbortSignal,
     session: StalkerSession,
-    pages: StalkerPagedCatalog,
     toMedia: (raw: Record<string, unknown>, kind: Kind) => Media
 ) {
     if (!item.raw.sharedReference || item.raw.sharedFavoriteResolved)
@@ -101,6 +100,9 @@ export async function hydrateSharedStalker(
         match = undefined;
     }
     // shortcut: aliases need a complete scan within 20 pages; use an exact lookup when providers expose one.
+    const pages = new StalkerPagedCatalog((params, signal) =>
+        session.request(params, signal)
+    );
     let total: number | undefined;
     let received = 0;
     const seen = new Set<string>();

@@ -6,7 +6,12 @@ import {
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
-import { mergeLibrary } from '@iptvnator/tv/data-access';
+import {
+    mergeLibrary,
+    pendingFavorites,
+    queueFavorite,
+} from '@iptvnator/tv/data-access';
+import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 const settings = {
     url: 'https://library.invalid',
     token: '',
@@ -82,7 +87,7 @@ test('a changed server account restores the original linked local source without
     assert.equal(next.library?.originals[local.id], undefined);
     assert.deepEqual(next.favorites, data.favorites);
 });
-test('ordinary rename/password refresh and stored-file M3U updates preserve media identity', () => {
+test('ordinary rename/password refresh and stored-file M3U updates preserve media identity and local edits', async () => {
     const renamed = mergeLibrary(saved(source), settings, [
         { ...source, name: 'Renamed', password: 'new-password' },
     ]);
@@ -98,10 +103,30 @@ test('ordinary rename/password refresh and stored-file M3U updates preserve medi
         sourceIncarnation: 'generation',
         provider: 'm3u' as const,
     };
-    const previous = {
+    const local = {
         ...saved(file),
+        favoritesMode: 'shared' as const,
+        favoritesConsent: 'consent',
         sharedFavoriteContexts: { row: context },
     };
+    const url = 'https://media.invalid/1.ts';
+    const item = {
+        ...local.favorites[0],
+        id: identity(file, 'live', url),
+        providerId: url,
+        kind: 'live' as const,
+        raw: { url },
+    };
+    const previous = queueFavorite(
+        { ...local, favorites: [item] },
+        file,
+        item,
+        false,
+        context,
+        await m3uFavoriteReference(url),
+        local.favoritesConsent,
+        'tv-device'
+    ).data;
     const renamedFile = mergeLibrary(previous, settings, [
         { ...file, name: 'Renamed' },
     ]);
@@ -109,11 +134,20 @@ test('ordinary rename/password refresh and stored-file M3U updates preserve medi
     const refreshed = mergeLibrary(previous, settings, [
         {
             ...file,
-            m3uItems: [{ name: 'Second', url: 'https://media.invalid/2.ts' }],
+            m3uItems: [
+                ...file.m3uItems!,
+                { name: 'Second', url: 'https://media.invalid/2.ts' },
+            ],
         },
     ]);
     assert.equal(refreshed.activeId, file.id);
     assert.equal(refreshed.sharedFavoriteContexts.row, undefined);
+    assert.deepEqual(refreshed.favorites, []);
+    assert.deepEqual(pendingFavorites(refreshed), []);
+    assert.equal(
+        Object.values(refreshed.sharedFavorites)[0].record.pending.length,
+        0
+    );
 });
 
 test('changing a Stalker MAC isolates the account while retaining old saved state', () => {
