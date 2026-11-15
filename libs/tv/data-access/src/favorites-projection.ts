@@ -33,7 +33,9 @@ export function activeFavoriteEntries(data: UserData) {
 export function sharedFavoriteMedia(data: UserData): Media[] {
     return activeFavoriteEntries(data)
         .map(([, { record, media }]) =>
-            record.state.member ? media : undefined
+            record.state.member && !record.state.snapshot?.identityConflict
+                ? media
+                : undefined
         )
         .filter((media): media is Media => !!media);
 }

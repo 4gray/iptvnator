@@ -87,11 +87,27 @@ export async function applyFavoriteChoice(
             );
     }
     await repo.update((current) => {
+        if (!ownsLibrary(current, start)) return current;
+        const record = current.sharedFavorites[key]?.record;
+        const expected = entry.record;
         if (
-            !ownsLibrary(current, start) ||
-            current.sharedFavorites[key] !== entry
+            !record ||
+            record.base.revision !== expected.base.revision ||
+            record.conflict?.revision !== expected.conflict?.revision ||
+            record.state.revision !== expected.state.revision ||
+            record.state.member !== expected.state.member ||
+            record.pending.length !== expected.pending.length ||
+            record.pending.some(
+                (intent, index) =>
+                    intent.operation.operationId !==
+                    expected.pending[index].operation.operationId
+            ) ||
+            current.sharedFavoriteContexts[entry.address.sourceId]
+                ?.sourceIncarnation !== entry.address.sourceIncarnation
         )
-            return current;
+            throw new FavoritesError(
+                'The favorite changed during synchronization. Review the current choice.'
+            );
         if (choice !== false && !server?.canQueueOffline)
             throw new FavoritesError('The library refused access.');
         return resolveFavoriteConflict(current, key, choice);

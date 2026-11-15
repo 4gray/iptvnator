@@ -23,6 +23,7 @@ import { FavoritesError } from './favorites-error';
 import {
     xtreamFavoriteHints,
     xtreamFavoriteIdentityConflicts,
+    xtreamMediaFavoriteHints,
 } from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
@@ -142,9 +143,8 @@ export class XtreamProvider implements ProviderClient {
         }
     }
 
-    async details(item: Media, signal: AbortSignal): Promise<Media> {
-        if (item.kind === 'episode') return item;
-        const result = (await this.client.request(
+    private async loadDetails(item: Media, signal: AbortSignal) {
+        return (await this.client.request(
             item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
             {
                 [item.kind === 'series' ? 'series_id' : 'vod_id']:
@@ -152,10 +152,16 @@ export class XtreamProvider implements ProviderClient {
             },
             signal
         )) as Record<string, unknown>;
+    }
+
+    async details(item: Media, signal: AbortSignal): Promise<Media> {
+        if (item.kind === 'episode') return item;
+        const result = await this.loadDetails(item, signal);
         const info = (result.info ?? {}) as Record<string, unknown>;
         this.checkSharedDetails(item, result);
         return {
             ...item,
+            title: text(info.name ?? info.title) || item.title,
             raw: { ...item.raw, details: result },
             description: text(info.plot ?? info.description),
             year: text(info.releasedate ?? info.releaseDate),
@@ -222,26 +228,48 @@ export class XtreamProvider implements ProviderClient {
     }
 
     private async sharedMovieSource(item: Media, signal: AbortSignal) {
+        const expectedId = Number(item.providerId);
         try {
-            const detail = await this.details(item, signal);
+            const detail = await this.loadDetails(item, signal);
             const source = resolveXtreamVodPlaybackSource(
-                detail.raw.details as XtreamVodDetails
+                detail as XtreamVodDetails
             );
-            if (source) return source;
+            if (!source || source.streamId === expectedId)
+                this.checkSharedDetails(item, detail);
+            if (source?.streamId === expectedId) return source;
         } catch (error) {
             if (signal.aborted || error instanceof FavoritesError) throw error;
         }
         const catalog = rows(
             await this.client.request('get_vod_streams', {}, signal)
         );
+        const expected = xtreamMediaFavoriteHints(item);
+        let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+        let conflict = false;
         for (const row of catalog) {
-            if (text(row.stream_id ?? row.id) !== item.providerId) continue;
-            this.checkSharedIdentity(item, row);
             const source = resolveXtreamVodPlaybackSource({
                 movie_data: row,
             } as unknown as XtreamVodDetails);
-            if (source) return source;
+            if (source?.streamId !== expectedId) continue;
+            const actual = xtreamFavoriteHints(row);
+            if (xtreamFavoriteIdentityConflicts(expected, actual)) {
+                conflict = true;
+                continue;
+            }
+            if (
+                (!expected.tmdbId || actual.tmdbId === expected.tmdbId) &&
+                (!expected.releaseYear ||
+                    actual.releaseYear === expected.releaseYear)
+            )
+                return source;
+            fallback ??= source;
         }
+        if (conflict && !fallback)
+            throw new FavoritesError(
+                'Favorite no longer matches the provider catalog.',
+                'identity_conflict'
+            );
+        return fallback;
     }
 
     async resolve(item: Media, signal: AbortSignal) {

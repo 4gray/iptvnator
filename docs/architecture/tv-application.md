@@ -296,10 +296,13 @@ Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row before playback or episode lookup. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
-uses the catalog row ID so both views share episode progress. Missing or repeated
-rows and an incomplete scan after 20 pages leave the favorite unavailable. Radio and TV memberships
-stay separate. Settings shows unresolved conflicts by their saved title or
-typed reference. Remove a shared Xtream favorite that the provider no longer
+uses the catalog row ID so both views share episode progress. A partial or
+repeated bulk result requires a fresh ordered scan. Missing or repeated rows
+in the ordered scan leave the favorite unavailable, as does an incomplete scan
+after 20 pages. Radio and TV memberships stay separate. Settings shows unresolved
+conflicts by their saved title or typed reference. Shared Xtream playback checks
+the provider ID and known metadata, and can use a compatible catalog row when
+details are unavailable. Remove a shared favorite that the provider no longer
 identifies before saving a replacement under its ID.
 
 Copy to server is an explicit per-source action. It re-reads the library, keeps an

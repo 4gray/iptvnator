@@ -182,6 +182,21 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         original,
         replacement,
     ]);
+    const conflictState = {
+        revision: 2,
+        member: true,
+        snapshot: { ...entries[0].state.snapshot, identityConflict: true },
+    };
+    const pendingRemoval = mergeFavoriteSource(
+        { ...removed.data, favorites: [original, replacement] },
+        source,
+        context,
+        [{ address, state: conflictState }],
+        new Map()
+    );
+    assert.deepEqual(restoreLocalFavoriteEdits(pendingRemoval).favorites, [
+        replacement,
+    ]);
     const entriesAfterRemoval = [
         { address, state: { ...entries[0].state, member: false, revision: 2 } },
     ];
@@ -201,14 +216,7 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         queued.entry.record.pending[0].operation.operationId,
         {
             status: 'conflict',
-            state: {
-                ...entries[0].state,
-                revision: 2,
-                snapshot: {
-                    ...entries[0].state.snapshot,
-                    identityConflict: true,
-                },
-            },
+            state: conflictState,
         }
     );
     assert.deepEqual(favoriteItems(receipt), []);

@@ -232,7 +232,9 @@ export function resolveFavoriteMedia(
     snapshot?: FavoriteSnapshot
 ): Media | null {
     const reference = address.content;
-    const title = snapshot?.title ?? '';
+    const title =
+        snapshot?.title ||
+        ('id' in reference ? `${reference.kind} ${reference.id}` : '');
     if (snapshot?.identityConflict) return null;
     if (reference.provider === 'xtream')
         return {

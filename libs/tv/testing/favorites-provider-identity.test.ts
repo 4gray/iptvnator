@@ -141,6 +141,36 @@ for (const mode of ['regular', 'lazy'] as const) {
     });
 }
 
+test('a partial Stalker bulk catalog cannot supply a match missing from the ordered catalog', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js:
+            params.action === 'get_all_channels'
+                ? {
+                      total_items: 2,
+                      data: [
+                          {
+                              id: '1042',
+                              stream_id: '42',
+                              cmd: 'https://media.example/stale',
+                          },
+                      ],
+                  }
+                : {
+                      total_items: 1,
+                      data: [{ id: '92', cmd: 'https://media.example/other' }],
+                  },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const media = resolveFavoriteMedia(source, address);
+    assert(media);
+    assert.equal(media.title, 'live 42');
+    await assert.rejects(
+        provider.resolve(media, new AbortController().signal),
+        /unavailable/
+    );
+});
+
 test('Stalker episodes keep their catalog playback identity when opened from shared favorites', async () => {
     const row = {
         id: '1042',
@@ -232,32 +262,53 @@ test('shared Stalker radio and TV with the same ID remain separate and radio ski
     );
 });
 
-test('a shared Xtream favorite plays its catalog stream when details fail', async () => {
-    const source: Source = {
-        id: 'tv-source',
-        libraryId: 'server-source',
-        provider: 'xtream',
-        name: 'Synthetic portal',
-        url: 'https://portal.example',
-    };
-    const media = resolveFavoriteMedia(source, {
-        ...address,
-        content: { provider: 'xtream', kind: 'movie', id: '42' },
+for (const details of ['unavailable', 'wrong stream'] as const)
+    test(`a shared Xtream favorite plays its exact catalog stream when details are ${details}`, async () => {
+        const source: Source = {
+            id: 'tv-source',
+            libraryId: 'server-source',
+            provider: 'xtream',
+            name: 'Synthetic portal',
+            url: 'https://portal.example',
+        };
+        const media = resolveFavoriteMedia(
+            source,
+            {
+                ...address,
+                content: { provider: 'xtream', kind: 'movie', id: '42' },
+            },
+            { tmdbId: '100' }
+        );
+        assert(media);
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_vod_info') {
+                if (details === 'unavailable')
+                    throw new Error('Details unavailable');
+                return {
+                    movie_data: { stream_id: 88, container_extension: 'mp4' },
+                };
+            }
+            assert.equal(params.action, 'get_vod_streams');
+            return [
+                {
+                    stream_id: 42,
+                    tmdb_id: 200,
+                    direct_source: 'https://media.example/wrong',
+                },
+                { stream_id: 42, tmdb_id: 100, container_extension: 'mp4' },
+            ];
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        assert.match(
+            (await provider.resolve(media, new AbortController().signal)).url,
+            /\/42\.mp4$/
+        );
     });
-    assert(media);
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => {
-        if (params.action === 'get_vod_info')
-            throw new Error('Details unavailable');
-        assert.equal(params.action, 'get_vod_streams');
-        return [{ stream_id: 42, container_extension: 'mp4' }];
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    assert.match(
-        (await provider.resolve(media, new AbortController().signal)).url,
-        /\/42\.mp4$/
-    );
-});
 
 test('Xtream shared favorites refuse contradictory fresh and cached metadata', async () => {
     const source: Source = {

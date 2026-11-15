@@ -42,10 +42,7 @@ export async function hydrateSharedStalker(
             const legacy = stalkerMediaReference(candidate, true);
             if (!canonical) continue;
             const canonicalKey = favoriteReferenceKey(canonical);
-            if (seen?.has(canonicalKey))
-                throw new Error(
-                    'Favorite is unavailable: the provider repeated catalog rows.'
-                );
+            if (seen?.has(canonicalKey)) return false;
             seen?.add(canonicalKey);
             if (
                 canonicalKey !== key &&
@@ -66,6 +63,7 @@ export async function hydrateSharedStalker(
             if (!match || candidate.raw.cmd)
                 match = { key: canonicalKey, media: candidate };
         }
+        return true;
     }
     const resolved = () => {
         const media = match?.media;
@@ -73,6 +71,7 @@ export async function hydrateSharedStalker(
         return {
             ...item,
             ...media,
+            title: media.title || item.title,
             raw: {
                 ...media.raw,
                 favoriteContentType: type,
@@ -89,14 +88,17 @@ export async function hydrateSharedStalker(
                 return undefined;
             });
         const channels = rows(unwrap(response));
-        if (channels.length) {
-            collect(channels);
-            const total = (response as { js?: { total_items?: unknown } })?.js
-                ?.total_items;
+        const total = (response as { js?: { total_items?: unknown } })?.js
+            ?.total_items;
+        if (
+            channels.length &&
+            channels.length === Number(total ?? channels.length) &&
+            collect(channels, new Set())
+        ) {
             const media = resolved();
-            if (media && channels.length >= Number(total ?? channels.length))
-                return media;
+            if (media) return media;
         }
+        match = undefined;
     }
     // shortcut: aliases need a complete scan within 20 pages; use an exact lookup when providers expose one.
     let total: number | undefined;
@@ -121,7 +123,7 @@ export async function hydrateSharedStalker(
         )
             break;
         total = result.total;
-        collect(result.data, seen);
+        if (!collect(result.data, seen)) break;
         received += result.data.length;
         if (received === total) {
             const media = resolved();

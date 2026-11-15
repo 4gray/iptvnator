@@ -331,8 +331,12 @@ export function useFavoritesSync(
                 const server = serverFor(start, connection, repo);
                 await applyFavoriteChoice(repo, server, start, key, choice);
                 void run();
-            } catch {
-                setError('The favorite choice could not be saved.');
+            } catch (failure) {
+                setError(
+                    failure instanceof FavoritesError
+                        ? failure.message
+                        : 'The favorite choice could not be saved.'
+                );
             }
         },
         setShared,

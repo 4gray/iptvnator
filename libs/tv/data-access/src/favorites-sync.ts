@@ -166,7 +166,10 @@ export function commitFavoriteResult(
     const state = conflict ? entry.record.state : projectPending(base, pending);
     const applied: SharedFavoriteEntry = {
         ...entry,
-        media: state.snapshot?.identityConflict ? undefined : entry.media,
+        media:
+            state.snapshot?.identityConflict && !pending.length
+                ? undefined
+                : entry.media,
         importOperations: entry.importOperations?.filter(
             (id) => id !== operationId
         ),
@@ -271,7 +274,7 @@ export function mergeFavoriteSource(
         sharedFavorites[key] = {
             address,
             media: entry.state.snapshot?.identityConflict
-                ? undefined
+                ? localEdit
                 : address.content.provider === 'stalker' && localEdit
                   ? localEdit
                   : media
