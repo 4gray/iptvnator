@@ -32,7 +32,7 @@ export function useFavoritesSync(
     playing: boolean,
     repo: UserDataRepository,
     local: {
-        favorite: (item: Media) => Promise<void>;
+        favorite: (item: Media, member?: false) => Promise<void>;
         favoriteNotice: {
             setError: (
                 message: string,
@@ -138,13 +138,36 @@ export function useFavoritesSync(
         const content = await mediaFavoriteReference(item, source);
         if (!content) return false;
         const sourceId = source.libraryId;
-        const savedContext = start.sharedFavoriteContexts[sourceId];
+        const current = repo.data;
+        if (!ownsLibrary(current, start) || !ownsSource(current, source))
+            return true;
+        const savedContext = current.sharedFavoriteContexts[sourceId];
+        const existing =
+            savedContext &&
+            current.sharedFavorites[
+                favoriteAddressKey({
+                    instanceId: server.instanceId,
+                    scope: 'shared',
+                    sourceId,
+                    sourceIncarnation: savedContext.sourceIncarnation,
+                    content,
+                })
+            ]?.record;
+        if (
+            !member &&
+            !existing?.state.member &&
+            !existing?.base.revision &&
+            !existing?.pending.length &&
+            current.favorites.some((favorite) => sameFavorite(favorite, item))
+        ) {
+            await local.favorite(item, false);
+            return true;
+        }
         const signal = new AbortController().signal;
-        let handled = true;
         try {
             const context = await server
                 .verify(signal)
-                .then(() => contextFor(server, start, source, signal))
+                .then(() => contextFor(server, current, source, signal))
                 .catch((failure: unknown) => {
                     if (
                         savedContext &&
@@ -167,25 +190,6 @@ export function useFavoritesSync(
                     cached?.sourceIncarnation !== context.sourceIncarnation
                 )
                     return current;
-                const key = favoriteAddressKey({
-                    instanceId: server.instanceId,
-                    scope: 'shared',
-                    sourceId,
-                    sourceIncarnation: context.sourceIncarnation,
-                    content,
-                });
-                const existing = current.sharedFavorites[key]?.record;
-                if (
-                    !existing?.state.member &&
-                    !existing?.base.revision &&
-                    !existing?.pending.length &&
-                    current.favorites.some(
-                        (favorite) => favorite.id === item.id
-                    )
-                ) {
-                    handled = false;
-                    return current;
-                }
                 const next = {
                     ...current,
                     sharedFavoriteContexts: {
@@ -204,11 +208,9 @@ export function useFavoritesSync(
                     current.favoritesDeviceId
                 ).data;
             });
-            if (handled) {
-                local.favoriteNotice.clearError('Retry saving shared favorite');
-                if (running.current) sendAgain.current = true;
-                else void run();
-            }
+            local.favoriteNotice.clearError('Retry saving shared favorite');
+            if (running.current) sendAgain.current = true;
+            else void run();
         } catch (failure) {
             if (failure instanceof FavoritesError && failure.sourceRetired)
                 await retireContext(
@@ -225,7 +227,7 @@ export function useFavoritesSync(
                     'Retry saving shared favorite'
                 );
         }
-        return handled;
+        return true;
     }
 
     async function uploadLocal(start: UserData, signal: AbortSignal) {

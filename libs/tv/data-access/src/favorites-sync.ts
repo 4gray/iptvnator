@@ -24,7 +24,7 @@ import {
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
 } from './favorites-refs';
-import { activeFavoriteEntries } from './favorites-projection';
+import { activeFavoriteEntries, sameFavorite } from './favorites-projection';
 import { FavoritesError } from './favorites-error';
 import type { ProviderTransport } from './transport';
 
@@ -294,10 +294,16 @@ export function restoreLocalFavoriteEdits(data: UserData): UserData {
                     !entry.importOperations?.includes(operation.operationId)
             )
             .pop();
-        if ((!intent && !entry.record.conflict) || !entry.media) continue;
-        if (intent ? intent.operation.member : entry.record.state.member)
-            favorites.set(entry.media.id, entry.media);
-        else favorites.delete(entry.media.id);
+        const media = entry.media;
+        if ((!intent && !entry.record.conflict) || !media) continue;
+        const matches = [...favorites.values()].filter((item) =>
+            sameFavorite(item, media)
+        );
+        if (intent ? intent.operation.member : entry.record.state.member) {
+            if (!matches.length) favorites.set(media.id, media);
+        } else {
+            for (const item of matches) favorites.delete(item.id);
+        }
     }
     return { ...data, favorites: [...favorites.values()] };
 }

@@ -51,21 +51,29 @@ async function rawReference(
 }
 
 export function stalkerMediaReference(item: Media, streamFirst = true) {
-    if (item.raw.sharedReference)
-        return item.raw.sharedReference as ReturnType<
-            typeof stalkerFavoriteReference
-        >;
     const raw = item.raw as StalkerPortalItem;
     const origin = item.raw.origin;
     const type =
         origin === 'itv' || origin === 'series' || origin === 'vod'
             ? origin
             : undefined;
-    return stalkerFavoriteReference({
-        ...raw,
-        id: streamFirst && text(raw.stream_id).trim() ? raw.stream_id : raw.id,
-        favoriteContentType: raw.favoriteContentType ?? type,
-    });
+    const candidate =
+        item.raw.sharedReference ??
+        stalkerFavoriteReference({
+            ...raw,
+            id:
+                streamFirst && text(raw.stream_id).trim()
+                    ? raw.stream_id
+                    : raw.id,
+            favoriteContentType: raw.favoriteContentType ?? type,
+        });
+    if (!candidate) return null;
+    try {
+        const reference = parseFavoriteReference(candidate);
+        return reference.provider === 'stalker' ? reference : null;
+    } catch {
+        return null;
+    }
 }
 
 export function mediaFavoriteSnapshot(

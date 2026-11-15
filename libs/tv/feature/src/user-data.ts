@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
 import {
     NativePlayer,
+    sameFavorite,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
@@ -74,19 +75,26 @@ export function useUserData(
             storage.current.close();
         };
     }, []);
-    async function favorite(item: Media) {
+    async function favorite(item: Media, member?: false) {
         try {
-            await update((d) => ({
-                ...d,
-                favorites: d.favorites.some((m) => m.id === item.id)
-                    ? d.favorites.filter((m) => m.id !== item.id)
-                    : [...d.favorites, item],
-            }));
+            await update((d) => {
+                const matches = (saved: Media) =>
+                    member === false
+                        ? sameFavorite(saved, item)
+                        : saved.id === item.id;
+                return {
+                    ...d,
+                    favorites:
+                        member === false || d.favorites.some(matches)
+                            ? d.favorites.filter((saved) => !matches(saved))
+                            : [...d.favorites, item],
+                };
+            });
             favoriteNotice.clearError('Retry saving favorite');
         } catch {
             favoriteNotice.setError(
                 'Favorite was not saved. Free TV storage and retry.',
-                () => void favorite(item),
+                () => void favorite(item, member),
                 'Retry saving favorite'
             );
         }

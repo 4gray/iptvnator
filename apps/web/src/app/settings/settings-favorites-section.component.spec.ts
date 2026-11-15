@@ -73,6 +73,21 @@ describe('independent favorite settings consent', () => {
         expect(f.component.preview()).toEqual(preview);
         expect(f.runtime.importFavorites).not.toHaveBeenCalled();
     });
+    it('closes the automatic preview when there are no local favorites to import', async () => {
+        const f = fixture();
+        f.runtime.setEnabled.mockImplementation(async (enabled: boolean) => {
+            f.runtime.enabled.set(enabled);
+        });
+        f.runtime.previewImport.mockResolvedValueOnce({
+            ...f.preview,
+            sources: [],
+            unresolved: 0,
+        });
+        await f.component.toggle({ checked: true, source: { checked: true } });
+        expect(f.runtime.previewImport).toHaveBeenCalledTimes(1);
+        expect(f.component.preview()).toBeNull();
+        expect(f.component.failed()).toBe(false);
+    });
     it('keeps the opt-out error and skips preview when disabling fails', async () => {
         const f = fixture();
         f.runtime.enabled.set(true);

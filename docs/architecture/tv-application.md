@@ -278,7 +278,8 @@ receives current memberships, and then sends queued edits. Operations and their
 optimistic projection commit together in IndexedDB. Divergent edits pause for an explicit choice in Library & sync. Confirming
 the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. Turning sharing off restores the TV's local favorites archive
-and keeps unsent manual edits on the TV.
+and applies unsent manual edits by favorite identity. Removing a TV-only
+favorite requires no server connection, including on a linked source.
 
 Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Episodes and favorites on unlinked sources
