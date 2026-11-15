@@ -1,6 +1,6 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import { StalkerPagedCatalog } from '@iptvnator/portal/stalker/client';
-import { rows, type Kind, type Media } from '@iptvnator/tv/util';
+import { rows, text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import type { StalkerSession } from './stalker-session';
 import { unwrap } from './stalker-series';
@@ -11,8 +11,7 @@ export async function hydrateSharedStalker(
     session: StalkerSession,
     toMedia: (raw: Record<string, unknown>, kind: Kind) => Media
 ) {
-    if (!item.raw.sharedReference || item.raw.sharedFavoriteResolved)
-        return item;
+    if (!item.raw.sharedReference) return item;
     const ref = stalkerMediaReference(item);
     if (!ref) return item;
     const key = favoriteReferenceKey(ref);
@@ -67,7 +66,8 @@ export async function hydrateSharedStalker(
     const resolved = (exact = false) => {
         if (exact && match?.key !== key) return;
         const media = match?.media;
-        if (!media || (media.kind !== 'series' && !media.raw.cmd)) return;
+        const needsCommand = ref.kind !== 'series' || ref.mode === 'embedded';
+        if (!media || (needsCommand && !text(media.raw.cmd).trim())) return;
         return {
             ...item,
             ...media,
@@ -76,7 +76,6 @@ export async function hydrateSharedStalker(
                 ...media.raw,
                 favoriteContentType: type,
                 sharedReference: ref,
-                sharedFavoriteResolved: true,
             },
         };
     };
@@ -104,11 +103,7 @@ export async function hydrateSharedStalker(
         session.request(params, signal)
     );
     const title = item.title.trim();
-    const hint =
-        (kind === 'movie' || kind === 'series') &&
-        title !== `${ref.kind} ${ref.id}`
-            ? title
-            : '';
+    const hint = title === `${ref.kind} ${ref.id}` ? '' : title;
     // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
     for (const search of hint ? [hint, ''] : ['']) {
         match = undefined;

@@ -42,6 +42,7 @@ export class StalkerProvider implements ProviderClient {
     private session: StalkerSession;
     private pages: StalkerPagedCatalog;
     private bulk: StalkerEpgBulk;
+    private verifiedFavorites = new WeakSet<object>();
     constructor(
         private source: Source,
         transport: ProviderTransport,
@@ -149,10 +150,16 @@ export class StalkerProvider implements ProviderClient {
             categories,
         };
     }
-    private hydrateShared(item: Media, signal: AbortSignal) {
-        return hydrateSharedStalker(item, signal, this.session, (raw, kind) =>
-            this.media(raw, kind)
+    private async hydrateShared(item: Media, signal: AbortSignal) {
+        if (this.verifiedFavorites.has(item.raw)) return item;
+        const hydrated = await hydrateSharedStalker(
+            item,
+            signal,
+            this.session,
+            (raw, kind) => this.media(raw, kind)
         );
+        if (hydrated !== item) this.verifiedFavorites.add(hydrated.raw);
+        return hydrated;
     }
 
     async details(item: Media, signal = new AbortController().signal) {

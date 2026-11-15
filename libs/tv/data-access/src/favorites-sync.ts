@@ -166,11 +166,13 @@ export function commitFavoriteResult(
         result.state.revision >= latestFavoriteBase(entry).revision
             ? result.state
             : latestFavoriteBase(entry);
+    const last = entry.record.pending[entry.record.pending.length - 1];
     const conflict =
         result.status === 'conflict' &&
-        !entry.importOperations?.includes(operationId) &&
+        !entry.importOperations?.includes(last.operation.operationId) &&
         entry.record.state.member !== base.member;
-    const pending = entry.record.pending.slice(1);
+    const pending =
+        result.status === 'conflict' ? [] : entry.record.pending.slice(1);
     const state = conflict ? entry.record.state : projectPending(base, pending);
     const source = data.sources.find(
         (source) => source.libraryId === entry.address.sourceId
@@ -191,8 +193,8 @@ export function commitFavoriteResult(
             conflict || pending.length
                 ? (favoriteMedia(entry) ?? null)
                 : undefined,
-        importOperations: entry.importOperations?.filter(
-            (id) => id !== operationId
+        importOperations: entry.importOperations?.filter((id) =>
+            pending.some(({ operation }) => operation.operationId === id)
         ),
         record: {
             ...entry.record,

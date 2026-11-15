@@ -159,11 +159,10 @@ export class XtreamProvider implements ProviderClient {
         const detail = item.raw.details
             ? item
             : await this.details(item, signal);
-        validateXtreamFavoriteDetails(
-            detail,
-            detail.raw.details as Record<string, unknown>
-        );
-        const data = detail.raw.details as {
+        const reply = rows([detail.raw.details])[0];
+        if (!reply || !validateXtreamFavoriteDetails(detail, reply))
+            throw new Error('Favorite is unavailable from its provider.');
+        const data = reply as {
             episodes?: Record<string, unknown>;
         };
         const result: Media[] = [];
@@ -216,7 +215,9 @@ export class XtreamProvider implements ProviderClient {
                 return undefined;
             }
         );
-        if (details && validateXtreamFavoriteDetails(item, details)) {
+        const currentMatches =
+            !details || validateXtreamFavoriteDetails(item, details);
+        if (details && currentMatches) {
             const fresh = resolveXtreamVodPlaybackSource(
                 details as XtreamVodDetails
             );
@@ -225,6 +226,7 @@ export class XtreamProvider implements ProviderClient {
 
         const cached = rows([item.raw.details])[0];
         const loaded =
+            currentMatches &&
             cached &&
             this.verifiedMovieDetails.has(cached) &&
             validateXtreamFavoriteDetails(item, cached)
@@ -242,20 +244,14 @@ export class XtreamProvider implements ProviderClient {
     async resolve(item: Media, signal: AbortSignal) {
         if (item.kind === 'live') {
             if (item.raw.sharedFavoriteHints) {
-                const matches = (stream: Record<string, unknown>) =>
-                    text(stream.stream_id ?? stream.id) === item.providerId;
-                let row = this.catalogs.get('live')?.find(matches);
-                if (!row) {
-                    const streams = rows(
-                        await this.client.request(
-                            'get_live_streams',
-                            {},
-                            signal
-                        )
-                    );
-                    this.catalogs.set('live', streams);
-                    row = streams.find(matches);
-                }
+                const streams = rows(
+                    await this.client.request('get_live_streams', {}, signal)
+                );
+                this.catalogs.set('live', streams);
+                const row = streams.find(
+                    (stream) =>
+                        text(stream.stream_id ?? stream.id) === item.providerId
+                );
                 if (!row)
                     throw new Error(
                         'Favorite is unavailable from its provider.'

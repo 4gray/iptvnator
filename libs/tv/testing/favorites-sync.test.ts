@@ -201,7 +201,7 @@ test('an import add preserves a newer server removal', () => {
     assert.deepEqual(favoriteItems(result), []);
 });
 
-test('a conflict receipt lets the next queued edit reach the server', () => {
+test('a conflict receipt skips the queued removal when the server already removed the favorite', () => {
     const key = favoriteAddressKey(address);
     const data = sharedData();
     const queue = (current: UserData, member: boolean) =>
@@ -216,7 +216,7 @@ test('a conflict receipt lets the next queued edit reach the server', () => {
             data.favoritesDeviceId
         ).data;
     const queued = queue(queue(data, true), false);
-    const [add, remove] = queued.sharedFavorites[key].record.pending;
+    const [add] = queued.sharedFavorites[key].record.pending;
     const server = { revision: 1, member: false };
     const result = commitFavoriteResult(
         queued,
@@ -225,15 +225,9 @@ test('a conflict receipt lets the next queued edit reach the server', () => {
         applyFavoriteOperation(server, add.operation)
     );
     const row = result.sharedFavorites[key].record;
-    assert.equal(
-        row.pending[0].operation.operationId,
-        remove.operation.operationId
-    );
-    assert.equal(row.state.member, false);
-    assert.equal(
-        applyFavoriteOperation(server, row.pending[0].operation).status,
-        'applied'
-    );
+    assert.deepEqual(row.pending, []);
+    assert.deepEqual(row.state, server);
+    assert.deepEqual(pendingFavorites(result), []);
 });
 
 test('shared membership overrides the local copy and becomes inert when the source is unlinked', () => {

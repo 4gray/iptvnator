@@ -78,50 +78,141 @@ test.beforeEach(async ({ request }) => {
         (await request.delete(`${server}/v1/playlists`, { headers })).ok()
     ).toBeTruthy();
 });
-test('a TV-only favorite on a linked source can be removed when server access is denied', async ({
-    page,
-    request,
-}) => {
-    await put(request, 'local-favorites', {
-        serverUrl: xtream,
-        username: 'user1',
-        password: 'pass1',
-    });
-    await start(page);
-    await addSource(page, 'xtream');
-    await nav(page, 'Movies');
-    await page.locator('.poster-card').first().click();
-    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
-    await expect
-        .poll(async () => (await snapshot(page)).favorites.length)
-        .toBe(1);
+for (const reused of [false, true])
+    test(
+        reused
+            ? 'a TV-only Xtream favorite remains removable when the server keeps a different title'
+            : 'a TV-only favorite on a linked source can be removed when server access is denied',
+        async ({ page, request }) => {
+            await put(request, 'local-favorites', {
+                serverUrl: xtream,
+                username: 'user1',
+                password: 'pass1',
+            });
+            if (reused) {
+                await page.route('**/xtream?*', (route) => {
+                    const action = new URL(
+                        route.request().url()
+                    ).searchParams.get('action');
+                    if (action === 'get_vod_streams')
+                        return route.fulfill({
+                            json: {
+                                payload: [
+                                    {
+                                        stream_id: 42,
+                                        name: 'Synthetic local film',
+                                        tmdb_id: 100,
+                                        container_extension: 'mp4',
+                                    },
+                                ],
+                            },
+                        });
+                    if (action === 'get_vod_info')
+                        return route.fulfill({
+                            json: {
+                                payload: {
+                                    info: {
+                                        name: 'Synthetic local film',
+                                        tmdb_id: 100,
+                                    },
+                                    movie_data: { stream_id: 42 },
+                                },
+                            },
+                        });
+                    return route.continue();
+                });
+                const { instanceId } = await (
+                    await request.get(`${server}/v1/instance`)
+                ).json();
+                const favoriteHeaders = {
+                    ...headers,
+                    'x-iptvnator-instance-id': instanceId,
+                };
+                const context = await (
+                    await request.get(
+                        `${server}/v1/favorites/sources/local-favorites`,
+                        { headers: favoriteHeaders }
+                    )
+                ).json();
+                const seeded = await request.post(
+                    `${server}/v1/favorites/operations`,
+                    {
+                        headers: favoriteHeaders,
+                        data: {
+                            address: {
+                                instanceId,
+                                scope: 'shared',
+                                sourceId: 'local-favorites',
+                                sourceIncarnation: context.sourceIncarnation,
+                                content: {
+                                    provider: 'xtream',
+                                    kind: 'movie',
+                                    id: '42',
+                                },
+                            },
+                            operation: {
+                                operationId: 'synthetic-unavailable',
+                                deviceId: 'synthetic-web-device',
+                                expectedRevision: 0,
+                                member: true,
+                                snapshot: {
+                                    title: 'Synthetic server film',
+                                    tmdbId: '200',
+                                    identityConflict: true,
+                                },
+                            },
+                        },
+                    }
+                );
+                expect(seeded.ok()).toBeTruthy();
+            }
+            await start(page);
+            await addSource(page, 'xtream');
+            await nav(page, 'Movies');
+            await page.locator('.poster-card').first().click();
+            await page
+                .getByRole('button', { name: '♡ Add to favorites' })
+                .click();
+            await expect
+                .poll(async () => (await snapshot(page)).favorites.length)
+                .toBe(1);
 
-    const pane = await connect(page);
-    await chooseTv(page, 'Favorites', 'shared');
-    await page
-        .getByRole('button', { name: 'Enable without uploading' })
-        .click();
-    await expect(
-        pane
-            .getByRole('region', { name: 'Shared favorites' })
-            .getByRole('status')
-    ).toHaveText('Synced');
-    await nav(page, 'Favorites');
-    await page.locator('.poster-card').first().click();
-    let requests = 0;
-    await page.route(`${server}/v1/favorites/**`, (route) => {
-        requests++;
-        return route.fulfill({ status: 401, json: { code: 'access_denied' } });
-    });
-    await page.getByRole('button', { name: '♥ Saved' }).click();
-    await expect(
-        page.getByRole('button', { name: '♡ Add to favorites' })
-    ).toBeVisible();
-    const saved = await snapshot(page);
-    expect(saved.favorites).toEqual([]);
-    expect(saved.sharedFavorites).toEqual({});
-    expect(requests).toBe(0);
-});
+            const pane = await connect(page);
+            await chooseTv(page, 'Favorites', 'shared');
+            await page
+                .getByRole('button', { name: 'Enable without uploading' })
+                .click();
+            await expect(
+                pane
+                    .getByRole('region', { name: 'Shared favorites' })
+                    .getByRole('status')
+            ).toContainText('Synced');
+            await nav(page, 'Favorites');
+            await page.locator('.poster-card').first().click();
+            let requests = 0;
+            await page.route(`${server}/v1/favorites/**`, (route) => {
+                requests++;
+                return route.fulfill({
+                    status: 401,
+                    json: { code: 'access_denied' },
+                });
+            });
+            await page.getByRole('button', { name: '♥ Saved' }).click();
+            await expect(
+                page.getByRole('button', { name: '♡ Add to favorites' })
+            ).toBeVisible();
+            const saved = await snapshot(page);
+            expect(saved.favorites).toEqual([]);
+            const records = Object.values(saved.sharedFavorites);
+            expect(records.map(({ record }) => record.state.member)).toEqual(
+                reused ? [true] : []
+            );
+            expect(records.every(({ record }) => !record.pending.length)).toBe(
+                true
+            );
+            expect(requests).toBe(0);
+        }
+    );
 test('Home opens after a local favorite is uploaded', async ({
     page,
     request,

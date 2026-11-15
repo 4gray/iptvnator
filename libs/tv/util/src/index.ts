@@ -3,6 +3,7 @@ import type {
     FavoriteLocalRecord,
     FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import {
     CatalogSort,
     CatalogSortPreferences,
@@ -266,6 +267,52 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
         positions: { ...data.positions, [progress.item.id]: progress },
     };
 }
+
+function migrateStalkerRadioProgress(data: UserData): UserData {
+    const sources = new Map(
+        data.sources
+            .filter((source) => source.provider === 'stalker')
+            .map((source) => [source.id, source])
+    );
+    if (!sources.size) return data;
+    const migrated = new Set<string>();
+    const rekey = (progress: Progress): Progress => {
+        const { item } = progress;
+        const source = sources.get(item.sourceId);
+        if (
+            !source ||
+            item.kind !== 'live' ||
+            !isStalkerRadioItem(item.raw) ||
+            item.id !== identity(source, 'live', `live:${item.providerId}`)
+        )
+            return progress;
+        const id = identity(source, 'live', `radio:${item.providerId}`);
+        migrated.add(id);
+        return { ...progress, item: { ...item, id } };
+    };
+    const positions = { ...data.positions };
+    for (const [key, progress] of Object.entries(data.positions)) {
+        const upgraded = rekey(progress);
+        if (upgraded === progress) continue;
+        delete positions[key];
+        const current = positions[upgraded.item.id];
+        if (!current || current.updated < upgraded.updated)
+            positions[upgraded.item.id] = upgraded;
+    }
+    const history = data.history.map(rekey);
+    if (!migrated.size) return data;
+    const seen = new Set<string>();
+    return {
+        ...data,
+        positions,
+        history: history.filter(({ item }) => {
+            if (!migrated.has(item.id)) return true;
+            if (seen.has(item.id)) return false;
+            seen.add(item.id);
+            return true;
+        }),
+    };
+}
 export function hydrateUserData(saved: Partial<UserData>): UserData {
     const data = { ...initialData(), ...saved };
     data.favoriteScope = saved.favoriteScope === 'current' ? 'current' : 'all';
@@ -298,7 +345,7 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
             data.positions[progress.item.id] = progress;
         });
     }
-    return data;
+    return migrateStalkerRadioProgress(data);
 }
 export function removeSourceData(data: UserData, sourceId: string): UserData {
     const positions = { ...data.positions };

@@ -10,6 +10,7 @@ import {
     favoriteItems,
     mediaFavoriteReference,
     mediaFavoriteSnapshot,
+    pendingFavorites,
     ProviderTransport,
     queueFavorite,
     resolveFavoriteMedia,
@@ -19,6 +20,7 @@ import {
     initialData,
     type Media,
     type Source,
+    type UserData,
 } from '@iptvnator/tv/util';
 
 const movieSource: Source = {
@@ -43,6 +45,61 @@ const portal: Source = {
     provider: 'stalker',
     full: false,
 };
+
+test('a conflicting receipt retires superseded edits when the server matches the final choice', () => {
+    const context = {
+        sourceId: scope.sourceId,
+        sourceIncarnation: scope.sourceIncarnation,
+        provider: 'xtream',
+    } as const;
+    const data = {
+        ...initialData(),
+        sources: [movieSource],
+        favoritesMode: 'shared' as const,
+        favoritesConsent: 'consent',
+        sharedFavoriteContexts: { [context.sourceId]: context },
+        library: {
+            instanceId: scope.instanceId,
+            url: 'https://library.example',
+            token: '',
+            lastSync: 0,
+            originals: {},
+        },
+    };
+    const movie = xtreamMovie();
+    const queued = [true, false, true].reduce<UserData>(
+        (current, member) =>
+            queueFavorite(
+                current,
+                movieSource,
+                movie,
+                member,
+                context,
+                movieAddress.content,
+                data.favoritesConsent,
+                'tv-device'
+            ).data,
+        data
+    );
+    const key = favoriteAddressKey(movieAddress);
+    const [first] = queued.sharedFavorites[key].record.pending;
+    assert.equal(queued.sharedFavorites[key].record.pending.length, 3);
+    const result = commitFavoriteResult(
+        queued,
+        key,
+        first.operation.operationId,
+        {
+            status: 'conflict',
+            state: { revision: 1, member: true },
+        }
+    );
+    assert.deepEqual(pendingFavorites(result), []);
+    assert.equal(result.sharedFavorites[key].record.conflict, undefined);
+    assert.deepEqual(result.sharedFavorites[key].record.state, {
+        revision: 1,
+        member: true,
+    });
+});
 
 function xtreamMovie() {
     const item = resolveFavoriteMedia(movieSource, movieAddress, {
@@ -112,11 +169,12 @@ test('an unplayable conflicting Xtream catalog row still blocks a sparse duplica
 });
 
 test('validated Xtream details cover a temporary provider failure without masking a fresh conflict', async () => {
-    let detailsAvailable = true;
+    let response: 'current' | 'offline' | 'wrong' = 'current';
     let reused = false;
     const provider = xtreamProvider(async (_source, _route, params) => {
         if (params.action === 'get_vod_info') {
-            if (!detailsAvailable) throw new Error('Details unavailable');
+            if (response === 'offline') throw new Error('Details unavailable');
+            if (response === 'wrong') return { movie_data: { stream_id: 88 } };
             return {
                 info: { tmdb_id: 100 },
                 movie_data: {
@@ -132,7 +190,7 @@ test('validated Xtream details cover a temporary provider failure without maskin
     });
     const signal = new AbortController().signal;
     const loaded = await provider.details(xtreamMovie(), signal);
-    detailsAvailable = false;
+    response = 'offline';
     assert.equal(
         (await provider.resolve(loaded, signal)).url,
         'https://media.example/verified'
@@ -141,8 +199,29 @@ test('validated Xtream details cover a temporary provider failure without maskin
         provider.resolve(structuredClone(loaded), signal),
         /no complete stream ID/
     );
+    response = 'wrong';
+    await assert.rejects(
+        provider.resolve(loaded, signal),
+        /no complete stream ID/
+    );
     reused = true;
     await assert.rejects(provider.resolve(loaded, signal), /no longer matches/);
+});
+
+test('an explicit wrong series ID cannot publish Xtream episodes', async () => {
+    const provider = xtreamProvider(async (_source, _route, params) => {
+        assert.equal(params.action, 'get_series_info');
+        return { info: { series_id: 88 }, episodes: { '1': [{ id: 101 }] } };
+    });
+    const series = resolveFavoriteMedia(movieSource, {
+        ...scope,
+        content: { provider: 'xtream', kind: 'series', id: '42' },
+    });
+    assert(series);
+    await assert.rejects(
+        provider.episodes(series, new AbortController().signal),
+        /unavailable/
+    );
 });
 
 test('a shared Xtream live favorite refreshes the catalog on a cache miss', async () => {
@@ -151,17 +230,24 @@ test('a shared Xtream live favorite refreshes the catalog on a cache miss', asyn
         if (params.action === 'get_live_categories') return [];
         assert.equal(params.action, 'get_live_streams');
         requests++;
-        return requests === 1 ? [{ stream_id: 1 }] : [{ stream_id: 42 }];
+        if (requests === 1) return [{ stream_id: 1 }];
+        return [{ stream_id: 42, tmdb_id: requests === 2 ? 100 : 200 }];
     });
     const signal = new AbortController().signal;
     await provider.catalog('live', '', 0, '', signal);
-    const live = resolveFavoriteMedia(movieSource, {
-        ...scope,
-        content: { provider: 'xtream', kind: 'live', id: '42' },
-    });
+    const live = resolveFavoriteMedia(
+        movieSource,
+        {
+            ...scope,
+            content: { provider: 'xtream', kind: 'live', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
     assert(live);
     assert.match((await provider.resolve(live, signal)).url, /\/42\.m3u8$/);
     assert.equal(requests, 2);
+    await assert.rejects(provider.resolve(live, signal), /no longer matches/);
+    assert.equal(requests, 3);
 });
 
 test('a newly acknowledged Stalker favorite rechecks the provider before playing', async () => {
@@ -231,6 +317,14 @@ test('a newly acknowledged Stalker favorite rechecks the provider before playing
     const provider = createProvider(portal, transport, async () => undefined);
     await assert.rejects(
         provider.resolve(saved, new AbortController().signal),
+        /unavailable/
+    );
+    const resumed = {
+        ...saved,
+        raw: { ...saved.raw, sharedFavoriteResolved: true },
+    };
+    await assert.rejects(
+        provider.resolve(resumed, new AbortController().signal),
         /unavailable/
     );
 });

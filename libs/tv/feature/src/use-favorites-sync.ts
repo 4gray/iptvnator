@@ -14,6 +14,8 @@ import {
     type UserDataRepository,
     favoriteItems,
     sameFavorite,
+    xtreamFavoriteIdentityConflicts,
+    xtreamMediaFavoriteHints,
 } from '@iptvnator/tv/data-access';
 import {
     contextForEdit,
@@ -154,11 +156,18 @@ export function useFavoritesSync(
                     content,
                 })
             ]?.record;
+        const differentSharedFavorite =
+            content.provider === 'xtream' &&
+            xtreamFavoriteIdentityConflicts(
+                existing?.state.snapshot ?? existing?.base.snapshot,
+                xtreamMediaFavoriteHints(item)
+            );
         if (
             !member &&
-            !existing?.state.member &&
-            !existing?.base.revision &&
-            !existing?.pending.length &&
+            (differentSharedFavorite ||
+                (!existing?.state.member &&
+                    !existing?.base.revision &&
+                    !existing?.pending.length)) &&
             current.favorites.some((favorite) =>
                 sameFavorite(favorite, item, source.provider)
             )

@@ -275,8 +275,10 @@ provider headers, and this change does not add Xtream header handling.
 Library & sync offers a separate opt-in for favorites when the server advertises
 `favorites-v1`. The TV verifies the server instance and source incarnation,
 receives current memberships, and then sends queued edits. Operations and their
-optimistic projection commit together in IndexedDB. Divergent edits pause for an explicit choice in Library & sync. Confirming
-the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
+optimistic projection commit together in IndexedDB. A conflicting receipt
+retires the queued sequence if the server already matches the TV's final choice.
+Divergent edits pause for an explicit choice in Library & sync. Confirming the
+TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. The TV retains the selected item for an unsent edit independently
 of the server's projection. Turning sharing off restores the local archive and
 applies unsent manual edits by favorite identity. Removing a TV-only
@@ -296,20 +298,22 @@ display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
-unambiguous provider row before playback or episode lookup, including for edits
-just acknowledged by the server. TV and web write the
+unambiguous provider row in the current provider session before playback or
+episode lookup, including for edits just acknowledged by the server and saved
+items resumed after restart. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 uses the catalog row ID so both views share episode progress. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
-lookup can confirm an exact movie or series ID. Matches by stream alias require
+lookup can confirm an exact ID. Matches by stream alias require
 a complete unfiltered scan within 20 pages. A partial or repeated bulk result
 requires a fresh ordered lookup. Radio and TV memberships stay separate. After
 a shared channel fails to open, it can be removed directly from the error message.
 Embedded series stay local if they have no valid episode numbers or more than
 2,000. Settings shows unresolved conflicts by their saved title or typed
 reference. Shared Xtream playback checks provider IDs and identity metadata
-before selecting a playable row. Details verified during the current provider
+before selecting a playable row. A shared live favorite checks the current
+catalog when opened. Details verified during the current provider
 session can cover a temporary lookup failure if fresh data shows no identity
 conflict. Remove a shared favorite that the provider no longer
 identifies before saving a replacement under its ID.

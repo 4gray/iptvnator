@@ -30,13 +30,14 @@ export function validateXtreamFavoriteDetails(
     details: Record<string, unknown>
 ): boolean {
     if (!item.raw.sharedFavoriteHints) return true;
-    const candidates = rows([details, details.movie_data]);
+    const candidates = rows([details, details.movie_data, details.info]);
+    const idField = item.kind === 'series' ? 'series_id' : 'stream_id';
     if (
-        item.kind === 'movie' &&
+        (item.kind === 'movie' || item.kind === 'series') &&
         candidates.some(
             (row) =>
-                row.stream_id != null &&
-                Number(row.stream_id) !== Number(item.providerId)
+                row[idField] != null &&
+                Number(row[idField]) !== Number(item.providerId)
         )
     )
         return false;

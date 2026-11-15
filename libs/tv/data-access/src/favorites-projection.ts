@@ -28,7 +28,6 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
             raw: {
                 ...media.raw,
                 sharedReference: content,
-                sharedFavoriteResolved: false,
             },
         };
     if (content.provider === 'xtream') {
@@ -61,14 +60,17 @@ export function activeFavoriteEntries(data: UserData) {
 }
 
 export function sharedFavoriteMedia(data: UserData): Media[] {
-    return activeFavoriteEntries(data).flatMap(([, entry]) => {
+    const result: Media[] = [];
+    for (const [, entry] of activeFavoriteEntries(data)) {
         const media = favoriteMedia(entry);
-        return media &&
+        if (
+            media &&
             entry.record.state.member &&
             !entry.record.state.snapshot?.identityConflict
-            ? [sharedPlaybackMedia(media, entry)]
-            : [];
-    });
+        )
+            result.push(sharedPlaybackMedia(media, entry));
+    }
+    return result;
 }
 
 export function isSharedFavorite(data: UserData, item: Media): boolean {

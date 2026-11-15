@@ -234,6 +234,7 @@ test('Stalker uses a complete title search to verify a typed favorite in a large
     assert(media);
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_all_channels') return { js: [] };
         assert.equal(params.action, 'get_ordered_list');
         assert.equal(params.search, title);
         return {
@@ -245,6 +246,8 @@ test('Stalker uses a complete title search to verify a typed favorite in a large
                         stream_id: '700',
                         name: title,
                         cmd: 'https://media.example/current',
+                        use_http_tmp_link: 0,
+                        wowza_tmp_link: 0,
                     },
                 ],
             },
@@ -253,6 +256,66 @@ test('Stalker uses a complete title search to verify a typed favorite in a large
     const provider = createProvider(source, transport, async () => undefined);
     const detail = await provider.details(media, new AbortController().signal);
     assert.equal(detail.providerId, '42');
+    const live = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'stalker', kind: 'live', id: '42' },
+        },
+        { title }
+    );
+    assert(live);
+    assert.equal(
+        (await provider.resolve(live, new AbortController().signal)).url,
+        'https://media.example/current'
+    );
+});
+
+test('a shared embedded Stalker series needs a provider command to open', async () => {
+    const source: Source = {
+        id: 'tv',
+        libraryId: 'server-source',
+        provider: 'stalker',
+        name: 'Synthetic portal',
+        url: 'https://portal.example',
+        full: false,
+    };
+    const title = 'Synthetic series';
+    const address: FavoriteAddress = {
+        instanceId: 'server',
+        scope: 'shared',
+        sourceId: 'server-source',
+        sourceIncarnation: 'generation',
+        content: {
+            provider: 'stalker',
+            kind: 'series',
+            mode: 'embedded',
+            id: '42',
+        },
+    };
+    const media = resolveFavoriteMedia(source, address, {
+        title,
+        episodes: [1],
+    });
+    assert(media);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js: {
+            data: [
+                {
+                    id: '42',
+                    name: title,
+                    series: [1],
+                    ...(!params.search
+                        ? { cmd: 'https://media.example/current' }
+                        : {}),
+                },
+            ],
+        },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = await provider.details(media, new AbortController().signal);
+    assert.equal(item.raw.cmd, 'https://media.example/current');
 });
 
 test('cancelling a discovery response body does not persist an access refusal', async (t) => {
