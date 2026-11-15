@@ -16,6 +16,7 @@ import {
     xtream,
 } from './helpers';
 import type { UserData } from '@iptvnator/tv/util';
+import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 const server = tvOrigins.library;
 const headers = { Authorization: 'Bearer tv-library-test' };
 const libraryDocument = (id: string, fields: Record<string, unknown> = {}) => ({
@@ -301,6 +302,94 @@ test('TV shared favorites receive and write membership, then disconnect to the l
     expect((await snapshot(page)).favoritesMode).toBe('local');
     await nav(page, 'Favorites');
     await expect(shared).toHaveCount(0);
+});
+test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
+    page,
+    request,
+}) => {
+    const sourceId = 'xtream-queue';
+    const m3uId = 'stalled-m3u';
+    await put(request, sourceId, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await put(request, m3uId, { url: `${xtream}/playlist.m3u` });
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+
+    const { instanceId } = await (
+        await request.get(`${server}/v1/instance`)
+    ).json();
+    const favoriteHeaders = {
+        ...headers,
+        'x-iptvnator-instance-id': instanceId,
+    };
+    const m3uContext = await (
+        await request.get(`${server}/v1/favorites/sources/${m3uId}`, {
+            headers: favoriteHeaders,
+        })
+    ).json();
+    const seeded = await request.post(`${server}/v1/favorites/operations`, {
+        headers: favoriteHeaders,
+        data: {
+            address: {
+                instanceId,
+                scope: 'shared',
+                sourceId: m3uId,
+                sourceIncarnation: m3uContext.sourceIncarnation,
+                content: await m3uFavoriteReference(
+                    'https://media.example/stalled'
+                ),
+            },
+            operation: {
+                operationId: 'synthetic-m3u',
+                deviceId: 'synthetic-web-device',
+                expectedRevision: 0,
+                member: true,
+            },
+        },
+    });
+    expect(seeded.ok()).toBe(true);
+    await nav(page, 'Sources');
+    await page
+        .locator('.source-row')
+        .filter({ hasText: `Shared ${sourceId}` })
+        .getByRole('button')
+        .first()
+        .click();
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+        resume = resolve;
+    });
+    const parseUrl = '**/parse?*';
+    await page.route(parseUrl, async (route) => {
+        await paused;
+        await route.continue();
+    });
+    try {
+        const loading = page.waitForRequest(parseUrl);
+        await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+        await loading;
+        await expect
+            .poll(async () => {
+                const list = await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}/items`,
+                    { headers: favoriteHeaders }
+                );
+                return (await list.json()).entries[0]?.state.member;
+            })
+            .toBe(true);
+    } finally {
+        resume();
+    }
 });
 test('source replacement leaves stale details and keeps new playback under the replacement identity', async ({
     page,

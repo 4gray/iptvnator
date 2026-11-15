@@ -60,35 +60,40 @@ test('Stalker rejects an ID that matches a different catalog row on another page
     );
 });
 
-test('Stalker rejects a stream alias when the last advertised catalog row is missing', async () => {
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => ({
-        js:
-            params.action === 'get_all_channels'
-                ? []
-                : {
-                      total_items: 2,
-                      max_page_items: 1,
-                      data:
-                          params.p === 1
-                              ? [
-                                    {
-                                        id: '1042',
-                                        stream_id: '42',
-                                        cmd: 'https://media.example/channel',
-                                    },
-                                ]
-                              : [],
-                  },
+for (const lastPage of ['missing', 'repeated'] as const)
+    test(`Stalker rejects a stream alias when the last advertised row is ${lastPage}`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => ({
+            js:
+                params.action === 'get_all_channels'
+                    ? []
+                    : {
+                          total_items: 2,
+                          max_page_items: 1,
+                          data:
+                              params.p === 1 || lastPage === 'repeated'
+                                  ? [
+                                        {
+                                            id: '1042',
+                                            stream_id: '42',
+                                            cmd: 'https://media.example/channel',
+                                        },
+                                    ]
+                                  : [],
+                      },
+        });
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const media = resolveFavoriteMedia(source, address);
+        assert(media);
+        await assert.rejects(
+            provider.resolve(media, new AbortController().signal),
+            /unavailable/
+        );
     });
-    const provider = createProvider(source, transport, async () => undefined);
-    const media = resolveFavoriteMedia(source, address);
-    assert(media);
-    await assert.rejects(
-        provider.resolve(media, new AbortController().signal),
-        /unavailable/
-    );
-});
 
 for (const mode of ['regular', 'lazy'] as const) {
     test(`shared Stalker ${mode} series requests seasons under its catalog row ID`, async () => {
@@ -104,9 +109,13 @@ for (const mode of ['regular', 'lazy'] as const) {
                 js: {
                     data: [
                         {
-                            id: '1042',
-                            stream_id: '42',
-                            ...(mode === 'lazy' ? { is_series: true } : {}),
+                            ...(mode === 'lazy'
+                                ? {
+                                      id: '1042',
+                                      stream_id: '42',
+                                      is_series: true,
+                                  }
+                                : { series_id: '1042' }),
                         },
                     ],
                 },
@@ -119,7 +128,12 @@ for (const mode of ['regular', 'lazy'] as const) {
         );
         const item = resolveFavoriteMedia(source, {
             ...address,
-            content: { provider: 'stalker', kind: 'series', id: '42', mode },
+            content: {
+                provider: 'stalker',
+                kind: 'series',
+                id: mode === 'lazy' ? '42' : '1042',
+                mode,
+            },
         });
         assert(item);
         await provider.episodes(item, new AbortController().signal);
@@ -200,6 +214,14 @@ test('shared Stalker radio and TV with the same ID remain separate and radio ski
     );
     assert.equal(items.length, 2);
     assert.equal(sameFavorite(items[0], items[1], 'stalker'), false);
+    const legacyRadio = {
+        ...items[0],
+        raw: { id: '42', origin: 'itv', category_id: 'radio' },
+    };
+    assert.deepEqual(
+        await mediaFavoriteReference(legacyRadio, source),
+        radio.content
+    );
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async () =>
         assert.fail('Radio queried the provider guide');
@@ -207,6 +229,33 @@ test('shared Stalker radio and TV with the same ID remain separate and radio ski
     assert.deepEqual(
         await provider.epg(items[0], new AbortController().signal),
         []
+    );
+});
+
+test('a shared Xtream favorite plays its catalog stream when details fail', async () => {
+    const source: Source = {
+        id: 'tv-source',
+        libraryId: 'server-source',
+        provider: 'xtream',
+        name: 'Synthetic portal',
+        url: 'https://portal.example',
+    };
+    const media = resolveFavoriteMedia(source, {
+        ...address,
+        content: { provider: 'xtream', kind: 'movie', id: '42' },
+    });
+    assert(media);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info')
+            throw new Error('Details unavailable');
+        assert.equal(params.action, 'get_vod_streams');
+        return [{ stream_id: 42, container_extension: 'mp4' }];
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    assert.match(
+        (await provider.resolve(media, new AbortController().signal)).url,
+        /\/42\.mp4$/
     );
 });
 

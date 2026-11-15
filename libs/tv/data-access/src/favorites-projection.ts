@@ -89,10 +89,23 @@ export function favoriteItems(data: UserData): Media[] {
             const source = data.sources.find(
                 (candidate) => candidate.libraryId === address.sourceId
             );
-            if (source)
-                visible.delete(
-                    identity(source, address.content.kind, address.content.id)
+            if (source) {
+                const id = identity(
+                    source,
+                    address.content.kind,
+                    address.content.id
                 );
+                const local = visible.get(id);
+                if (
+                    local &&
+                    !xtreamFavoriteIdentityConflicts(
+                        xtreamMediaFavoriteHints(local),
+                        record.state.snapshot
+                    )
+                )
+                    visible.delete(id);
+            }
+            continue;
         }
         if (!media) continue;
         if (address.content.provider === 'm3u') {
@@ -118,8 +131,10 @@ export function favoriteItems(data: UserData): Media[] {
                       ])
                   )
                 : visible.get(media.id);
+        const matches =
+            local && sameFavorite(local, media, address.content.provider);
         if (record.state.member) {
-            if (local && sameFavorite(local, media, address.content.provider)) {
+            if (matches) {
                 visible.set(local.id, {
                     ...local,
                     raw: {
@@ -139,7 +154,10 @@ export function favoriteItems(data: UserData): Media[] {
                     },
                 });
             } else visible.set(media.id, media);
-        } else if (record.base.revision || record.pending.length) {
+        } else if (
+            (!local || matches) &&
+            (record.base.revision || record.pending.length)
+        ) {
             visible.delete(local?.id ?? media.id);
         }
     }

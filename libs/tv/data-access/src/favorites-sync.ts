@@ -163,8 +163,10 @@ export function commitFavoriteResult(
         !entry.importOperations?.includes(operationId) &&
         entry.record.state.member !== base.member;
     const pending = entry.record.pending.slice(1);
+    const state = conflict ? entry.record.state : projectPending(base, pending);
     const applied: SharedFavoriteEntry = {
         ...entry,
+        media: state.snapshot?.identityConflict ? undefined : entry.media,
         importOperations: entry.importOperations?.filter(
             (id) => id !== operationId
         ),
@@ -172,9 +174,7 @@ export function commitFavoriteResult(
             ...entry.record,
             base,
             pending,
-            state: conflict
-                ? entry.record.state
-                : projectPending(base, pending),
+            state,
             conflict: conflict ? base : undefined,
         },
     };
@@ -318,7 +318,7 @@ export function mergeFavoriteSource(
 
 /** Preserve unsent manual changes locally without granting future delivery. */
 export function restoreLocalFavoriteEdits(data: UserData): UserData {
-    const favorites = new Map(data.favorites.map((item) => [item.id, item]));
+    let favorites = data.favorites;
     for (const [, entry] of activeFavoriteEntries(data)) {
         const intent = entry.record.pending
             .filter(
@@ -329,16 +329,15 @@ export function restoreLocalFavoriteEdits(data: UserData): UserData {
             .pop();
         const media = entry.media;
         if ((!intent && !entry.record.conflict) || !media) continue;
-        const matches = [...favorites.values()].filter((item) =>
-            sameFavorite(item, media, entry.address.content.provider)
-        );
+        const matches = (item: Media) =>
+            sameFavorite(item, media, entry.address.content.provider);
         if (intent ? intent.operation.member : entry.record.state.member) {
-            if (!matches.length) favorites.set(media.id, media);
+            if (!favorites.some(matches)) favorites = [...favorites, media];
         } else {
-            for (const item of matches) favorites.delete(item.id);
+            favorites = favorites.filter((item) => !matches(item));
         }
     }
-    return { ...data, favorites: [...favorites.values()] };
+    return { ...data, favorites };
 }
 
 export function discardFavoriteIntents(data: UserData): UserData {

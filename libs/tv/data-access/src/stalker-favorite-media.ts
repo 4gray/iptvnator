@@ -32,7 +32,7 @@ export async function hydrateSharedStalker(
               ? 'series'
               : 'movie';
     let match: { key: string; media: Media } | undefined;
-    function collect(data: Record<string, unknown>[]) {
+    function collect(data: Record<string, unknown>[], seen?: Set<string>) {
         for (const raw of data) {
             const candidate = toMedia(
                 type === 'radio' ? { ...raw, radio: 'true' } : raw,
@@ -42,6 +42,11 @@ export async function hydrateSharedStalker(
             const legacy = stalkerMediaReference(candidate, true);
             if (!canonical) continue;
             const canonicalKey = favoriteReferenceKey(canonical);
+            if (seen?.has(canonicalKey))
+                throw new Error(
+                    'Favorite is unavailable: the provider repeated catalog rows.'
+                );
+            seen?.add(canonicalKey);
             if (
                 canonicalKey !== key &&
                 (!legacy || favoriteReferenceKey(legacy) !== key)
@@ -96,6 +101,7 @@ export async function hydrateSharedStalker(
     // shortcut: aliases need a complete scan within 20 pages; use an exact lookup when providers expose one.
     let total: number | undefined;
     let received = 0;
+    const seen = new Set<string>();
     for (let page = 0; page < 20; page++) {
         const result = await pages.load(
             {
@@ -115,7 +121,7 @@ export async function hydrateSharedStalker(
         )
             break;
         total = result.total;
-        collect(result.data);
+        collect(result.data, seen);
         received += result.data.length;
         if (received === total) {
             const media = resolved();

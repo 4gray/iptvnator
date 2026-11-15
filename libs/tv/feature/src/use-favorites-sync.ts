@@ -21,10 +21,10 @@ import {
     deliver,
     ownsLibrary,
     ownsSource,
-    refreshSources,
     retireContext,
     serverFor,
 } from './favorites-network';
+import { refreshSources } from './favorites-refresh';
 import { LatestRequest, type Media, type UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 
@@ -63,7 +63,7 @@ export function useFavoritesSync(
         setError('');
         try {
             await server.verify(job.signal);
-            const unresolved = await refreshSources(
+            const resolveMedia = await refreshSources(
                 repo,
                 server,
                 start,
@@ -75,6 +75,7 @@ export function useFavoritesSync(
                 ? await uploadLocalFavorites(repo, server, start, job.signal)
                 : 0;
             await deliver(repo, server, start, job.signal);
+            const unresolved = await resolveMedia();
             if (lane.current.owns(job) && ownsLibrary(repo.data, start))
                 setStatus(
                     [

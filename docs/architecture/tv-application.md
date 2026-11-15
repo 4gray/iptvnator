@@ -288,15 +288,16 @@ verifies the instance and gets a valid authenticated source context again.
 Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Import skips any favorite removed from the
 TV while the server list is loading. Episodes and favorites on unlinked sources
-stay local. M3U URL sources use the provider parser to match exact URL hashes. Background
-refreshes reuse the URL index for five minutes. A manual refresh reloads the
-playlist.
+stay local. M3U URL sources use the provider parser to match exact URL hashes.
+Membership refresh and delivery finish before loading provider playlists for
+display. Background refreshes reuse the URL index for five minutes. A manual
+refresh reloads the playlist.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row before playback or episode lookup. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
-uses the catalog row ID so both views share episode progress. Missing rows or an
-incomplete scan after 20 pages leave the favorite unavailable. Radio and TV memberships
+uses the catalog row ID so both views share episode progress. Missing or repeated
+rows and an incomplete scan after 20 pages leave the favorite unavailable. Radio and TV memberships
 stay separate. Settings shows unresolved conflicts by their saved title or
 typed reference. Remove a shared Xtream favorite that the provider no longer
 identifies before saving a replacement under its ID.

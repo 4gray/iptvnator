@@ -61,7 +61,7 @@ export class StalkerProvider implements ProviderClient {
         kind: Kind,
         categoryName?: string
     ): Media {
-        const id = [raw.id, raw.stream_id, raw.movie_id].find(
+        const id = [raw.id, raw.stream_id, raw.series_id, raw.movie_id].find(
             (v) => v != null && String(v).trim()
         );
         const actualKind =

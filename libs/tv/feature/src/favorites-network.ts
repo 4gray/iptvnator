@@ -1,21 +1,17 @@
 import {
     commitFavoriteResult,
     FavoritesError,
-    type FavoriteM3uCatalogs,
-    mergeFavoriteSource,
     mediaFavoriteReference,
     pendingFavorites,
-    ProviderTransport,
     queueFavorite,
     resolveFavoriteConflict,
-    resolveFavoriteEntries,
     sameFavorite,
     ServerFavorites,
     type FavoriteSourceContext,
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { Media, Source, UserData } from '@iptvnator/tv/util';
+import type { Source, UserData } from '@iptvnator/tv/util';
 
 export function serverFor(
     data: UserData,
@@ -181,99 +177,6 @@ export async function retireContext(
         delete sharedFavoriteContexts[sourceId];
         return { ...current, sharedFavoriteContexts };
     });
-}
-
-export async function refreshSources(
-    repo: UserDataRepository,
-    server: ServerFavorites,
-    start: UserData,
-    signal: AbortSignal,
-    catalogs: FavoriteM3uCatalogs,
-    refresh: boolean
-) {
-    const transport = start.backend
-        ? new ProviderTransport(start.backend, start.backendToken)
-        : undefined;
-    let unresolved = 0;
-    for (const source of start.sources) {
-        if (signal.aborted || !ownsLibrary(repo.data, start)) break;
-        if (!source.libraryId || !ownsSource(repo.data, source)) continue;
-
-        const sourceId = source.libraryId;
-        const previous =
-            repo.data.sharedFavoriteContexts[sourceId]?.sourceIncarnation;
-        let context: FavoriteSourceContext;
-        let entries: Awaited<ReturnType<ServerFavorites['listAll']>>;
-        try {
-            context = await contextFor(server, repo.data, source, signal);
-            entries = await server.listAll(sourceId, signal);
-            const latest = await server.context(sourceId, signal);
-            if (latest.sourceIncarnation !== context.sourceIncarnation) {
-                await retireContext(repo, start, sourceId, previous, signal);
-                continue;
-            }
-        } catch (failure) {
-            if (!(failure instanceof FavoritesError && failure.sourceRetired))
-                throw failure;
-            await retireContext(repo, start, sourceId, previous, signal);
-            continue;
-        }
-
-        const media = await resolveFavoriteEntries(
-            source,
-            entries,
-            transport,
-            signal,
-            catalogs,
-            refresh
-        ).catch((failure: unknown) => {
-            if (source.provider !== 'm3u' || signal.aborted) throw failure;
-            return undefined;
-        });
-        const localMatches = new Map<string, Media>();
-        if (
-            source.provider === 'm3u' &&
-            entries.some(({ state }) => !state.member)
-        ) {
-            for (const item of repo.data.favorites) {
-                if (item.sourceId !== source.id || signal.aborted) continue;
-                const content = await mediaFavoriteReference(item, source);
-                if (!content) continue;
-                localMatches.set(
-                    favoriteAddressKey({
-                        instanceId: server.instanceId,
-                        scope: 'shared',
-                        sourceId,
-                        sourceIncarnation: context.sourceIncarnation,
-                        content,
-                    }),
-                    item
-                );
-            }
-        }
-        unresolved += entries.filter(
-            ({ address, state }) =>
-                state.member && !media?.has(favoriteAddressKey(address))
-        ).length;
-        await repo.update((current) =>
-            !signal.aborted &&
-            ownsLibrary(current, start) &&
-            ownsSource(current, source) &&
-            [previous, context.sourceIncarnation].includes(
-                current.sharedFavoriteContexts[sourceId]?.sourceIncarnation
-            )
-                ? mergeFavoriteSource(
-                      current,
-                      source,
-                      context,
-                      entries,
-                      media,
-                      localMatches
-                  )
-                : current
-        );
-    }
-    return unresolved;
 }
 
 export async function uploadLocalFavorites(

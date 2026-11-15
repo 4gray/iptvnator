@@ -132,7 +132,7 @@ test('saving a reused Xtream ID requires removing the unavailable favorite first
 });
 
 test('a replacement Xtream row cannot toggle the original shared favorite', async () => {
-    const { source, context, address, data } = fixture({
+    const { source, context, address, data, key } = fixture({
         provider: 'xtream',
         kind: 'movie',
         id: '42',
@@ -175,7 +175,44 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         () => toggle(replacement, true),
         /Remove the unavailable favorite/
     );
-    assert.equal(toggle(original, false).entry.record.state.member, false);
+    const removed = toggle(original, false);
+    assert.equal(removed.entry.record.state.member, false);
+    const local = { ...state, favorites: [original, replacement] };
+    assert.deepEqual(restoreLocalFavoriteEdits(local).favorites, [
+        original,
+        replacement,
+    ]);
+    const entriesAfterRemoval = [
+        { address, state: { ...entries[0].state, member: false, revision: 2 } },
+    ];
+    const afterRemoval = mergeFavoriteSource(
+        { ...local, favorites: [replacement] },
+        source,
+        context,
+        entriesAfterRemoval,
+        await resolveFavoriteEntries(source, entriesAfterRemoval)
+    );
+    assert.deepEqual(favoriteItems(afterRemoval), [replacement]);
+
+    const queued = toggle(original, true);
+    const receipt = commitFavoriteResult(
+        queued.data,
+        key,
+        queued.entry.record.pending[0].operation.operationId,
+        {
+            status: 'conflict',
+            state: {
+                ...entries[0].state,
+                revision: 2,
+                snapshot: {
+                    ...entries[0].state.snapshot,
+                    identityConflict: true,
+                },
+            },
+        }
+    );
+    assert.deepEqual(favoriteItems(receipt), []);
+    assert.equal(receipt.sharedFavorites[key].media, undefined);
 });
 
 test('a missing M3U stream can keep the TV conflict choice using its saved snapshot', async () => {

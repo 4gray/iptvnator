@@ -1,4 +1,7 @@
-import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import {
+    isStalkerRadioItem,
+    type StalkerPortalItem,
+} from '@iptvnator/shared/interfaces';
 import { loadM3uItems, m3uMedia } from './m3u';
 import type { ProviderTransport } from './transport';
 import {
@@ -66,7 +69,9 @@ export function stalkerMediaReference(item: Media, streamFirst = false) {
                 streamFirst && text(raw.stream_id).trim()
                     ? raw.stream_id
                     : raw.id,
-            favoriteContentType: raw.favoriteContentType ?? type,
+            favoriteContentType:
+                raw.favoriteContentType ??
+                (isStalkerRadioItem(raw) ? 'radio' : type),
         });
     if (!candidate) return null;
     try {
