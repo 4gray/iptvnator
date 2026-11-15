@@ -76,9 +76,24 @@ export function xtreamFavoriteCatalogSource(
             (!expected.releaseYear ||
                 expected.releaseYear === actual.releaseYear)
         )
-            return source;
+            return { source, confirmed: true };
         fallback ??= source;
     }
     if (conflict) throw identityConflict();
-    return fallback;
+    return fallback ? { source: fallback, confirmed: false } : undefined;
+}
+
+export function confirmXtreamFavoriteDetails(
+    item: Media,
+    details: Record<string, unknown>
+): boolean {
+    const expected = xtreamMediaFavoriteHints(item);
+    const observed = rows([details, details.movie_data, details.info]).map(
+        xtreamFavoriteHints
+    );
+    return (['tmdbId', 'releaseYear'] as const).every(
+        (field) =>
+            !expected[field] ||
+            observed.some((row) => row[field] === expected[field])
+    );
 }

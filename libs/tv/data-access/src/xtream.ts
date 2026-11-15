@@ -21,6 +21,7 @@ import {
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import {
     checkXtreamFavoriteRow,
+    confirmXtreamFavoriteDetails,
     validateXtreamFavoriteDetails,
     xtreamFavoriteCatalogSource,
 } from './xtream-favorite-media';
@@ -217,12 +218,12 @@ export class XtreamProvider implements ProviderClient {
         );
         const currentMatches =
             !details || validateXtreamFavoriteDetails(item, details);
-        if (details && currentMatches) {
-            const fresh = resolveXtreamVodPlaybackSource(
-                details as XtreamVodDetails
-            );
-            if (fresh) return fresh;
-        }
+        const fresh =
+            details && currentMatches
+                ? resolveXtreamVodPlaybackSource(details as XtreamVodDetails)
+                : null;
+        if (fresh && details && confirmXtreamFavoriteDetails(item, details))
+            return fresh;
 
         const cached = rows([item.raw.details])[0];
         const loaded =
@@ -235,10 +236,14 @@ export class XtreamProvider implements ProviderClient {
         const catalog = await this.client
             .request('get_vod_streams', {}, signal)
             .catch((failure: unknown) => {
-                if (signal.aborted || !loaded) throw failure;
+                if (signal.aborted || (!loaded && !fresh)) throw failure;
                 return [];
             });
-        return xtreamFavoriteCatalogSource(item, rows(catalog)) ?? loaded;
+        const selected = xtreamFavoriteCatalogSource(item, rows(catalog));
+        if (selected?.confirmed) return selected.source;
+        if (selected || fresh || loaded)
+            xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
+        return fresh ?? loaded ?? selected?.source;
     }
 
     async resolve(item: Media, signal: AbortSignal) {

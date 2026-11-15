@@ -86,6 +86,11 @@ export function favoriteDisplayKey(
     item: Media,
     provider: Source['provider'] | undefined
 ): string {
+    if (provider === 'xtream') {
+        const { tmdbId, releaseYear } = xtreamMediaFavoriteHints(item);
+        if (tmdbId || releaseYear)
+            return JSON.stringify([item.id, tmdbId, releaseYear]);
+    }
     const reference =
         provider === 'stalker' &&
         item.kind !== 'episode' &&
@@ -100,6 +105,7 @@ export function favoriteItems(data: UserData): Media[] {
     if (data.favoritesMode !== 'shared') return data.favorites;
     const visible = new Map<string, Media>();
     const localM3u = new Map<string, Media[]>();
+    const localXtream = new Map<string, Media[]>();
     const sources = new Map(data.sources.map((source) => [source.id, source]));
     for (let item of data.favorites) {
         const source = sources.get(item.sourceId);
@@ -113,11 +119,15 @@ export function favoriteItems(data: UserData): Media[] {
                 id: identity(source, 'live', `radio:${item.providerId}`),
             };
         visible.set(favoriteDisplayKey(item, source?.provider), item);
-        if (source?.provider === 'm3u') {
-            const key = JSON.stringify([item.sourceId, item.providerId]);
-            const matches = localM3u.get(key) ?? [];
+        if (source?.provider === 'm3u' || source?.provider === 'xtream') {
+            const m3u = source.provider === 'm3u';
+            const index = m3u ? localM3u : localXtream;
+            const key = m3u
+                ? JSON.stringify([item.sourceId, item.providerId])
+                : item.id;
+            const matches = index.get(key) ?? [];
             matches.push(item);
-            localM3u.set(key, matches);
+            index.set(key, matches);
         }
     }
     for (const [, entry] of activeFavoriteEntries(data)) {
@@ -136,15 +146,15 @@ export function favoriteItems(data: UserData): Media[] {
                     address.content.kind,
                     address.content.id
                 );
-                const local = visible.get(id);
-                if (
-                    local &&
-                    !xtreamFavoriteIdentityConflicts(
-                        xtreamMediaFavoriteHints(local),
-                        record.state.snapshot
+                for (const local of localXtream.get(id) ?? []) {
+                    if (
+                        !xtreamFavoriteIdentityConflicts(
+                            xtreamMediaFavoriteHints(local),
+                            record.state.snapshot
+                        )
                     )
-                )
-                    visible.delete(id);
+                        visible.delete(favoriteDisplayKey(local, 'xtream'));
+                }
             }
             continue;
         }
@@ -163,20 +173,32 @@ export function favoriteItems(data: UserData): Media[] {
             if (record.state.member) visible.set(media.id, media);
             continue;
         }
-        const key = favoriteDisplayKey(media, address.content.provider);
-        const local = visible.get(key);
-        const matches =
-            local && sameFavorite(local, media, address.content.provider);
+        const provider = address.content.provider;
+        const key = favoriteDisplayKey(media, provider);
+        const candidates =
+            provider === 'xtream'
+                ? (localXtream.get(media.id) ?? [])
+                : [visible.get(key)];
+        const matches = candidates.filter(
+            (local): local is Media =>
+                !!local && sameFavorite(local, media, provider)
+        );
         if (record.state.member) {
-            visible.set(
-                key,
-                sharedPlaybackMedia(matches ? local : media, entry)
-            );
-        } else if (
-            (!local || matches) &&
-            (record.base.revision || record.pending.length)
-        ) {
-            visible.delete(key);
+            const local =
+                matches.find(
+                    (candidate) =>
+                        favoriteDisplayKey(candidate, provider) === key
+                ) ?? matches[0];
+            const projected = sharedPlaybackMedia(local ?? media, entry);
+            const projectedKey = favoriteDisplayKey(projected, provider);
+            for (const match of matches) {
+                const previousKey = favoriteDisplayKey(match, provider);
+                if (previousKey !== projectedKey) visible.delete(previousKey);
+            }
+            visible.set(projectedKey, projected);
+        } else if (record.base.revision || record.pending.length) {
+            for (const match of matches)
+                visible.delete(favoriteDisplayKey(match, provider));
         }
     }
     return [...visible.values()];

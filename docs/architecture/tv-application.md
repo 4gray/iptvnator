@@ -277,6 +277,8 @@ Library & sync offers a separate opt-in for favorites when the server advertises
 receives current memberships, and then sends queued edits. Operations and their
 optimistic projection commit together in IndexedDB. A conflicting receipt
 retires the queued sequence if the server already matches the TV's final choice.
+Each queued edit uses the preceding operation's revision while its receipt is
+pending, including when a refresh has already seen the server apply it.
 Divergent edits pause for an explicit choice in Library & sync. Confirming the
 TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. The TV retains the selected item for an unsent edit independently
@@ -313,7 +315,9 @@ Embedded series stay local if they have no valid episode numbers or more than
 2,000. Settings shows unresolved conflicts by their saved title or typed
 reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
-catalog when opened. Details verified during the current provider
+catalog when opened. Sparse movie details also check the catalog for conflicting
+identity metadata. TV-only and shared movies with contradictory identity hints
+remain distinct in Favorites even if they share a numeric provider ID. Details verified during the current provider
 session can cover a temporary lookup failure if fresh data shows no identity
 conflict. Remove a shared favorite that the provider no longer
 identifies before saving a replacement under its ID.

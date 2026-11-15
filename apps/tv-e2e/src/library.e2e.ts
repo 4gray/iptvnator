@@ -89,6 +89,7 @@ for (const reused of [false, true])
                 username: 'user1',
                 password: 'pass1',
             });
+            await start(page);
             if (reused) {
                 await page.route('**/xtream?*', (route) => {
                     const action = new URL(
@@ -158,7 +159,6 @@ for (const reused of [false, true])
                                 snapshot: {
                                     title: 'Synthetic server film',
                                     tmdbId: '200',
-                                    identityConflict: true,
                                 },
                             },
                         },
@@ -166,7 +166,6 @@ for (const reused of [false, true])
                 );
                 expect(seeded.ok()).toBeTruthy();
             }
-            await start(page);
             await addSource(page, 'xtream');
             await nav(page, 'Movies');
             await page.locator('.poster-card').first().click();
@@ -176,6 +175,12 @@ for (const reused of [false, true])
             await expect
                 .poll(async () => (await snapshot(page)).favorites.length)
                 .toBe(1);
+            if (reused)
+                expect((await snapshot(page)).favorites[0]).toMatchObject({
+                    providerId: '42',
+                    title: 'Synthetic local film',
+                    raw: { tmdb_id: 100 },
+                });
 
             const pane = await connect(page);
             await chooseTv(page, 'Favorites', 'shared');
@@ -188,7 +193,16 @@ for (const reused of [false, true])
                     .getByRole('status')
             ).toContainText('Synced');
             await nav(page, 'Favorites');
-            await page.locator('.poster-card').first().click();
+            const cards = page.locator('.poster-card');
+            if (reused)
+                await expect(
+                    cards.filter({ hasText: 'Synthetic server film' })
+                ).toBeVisible();
+            await (
+                reused
+                    ? cards.filter({ hasText: 'Synthetic local film' })
+                    : cards.first()
+            ).click();
             let requests = 0;
             await page.route(`${server}/v1/favorites/**`, (route) => {
                 requests++;
@@ -1045,8 +1059,8 @@ test('repointing a server row separates old favorites and resume from the new ac
     const savedFavorite = (await snapshot(page)).favorites[0];
     await put(request, 'account', {
         serverUrl: xtream,
-        username: 'large',
-        password: 'large',
+        username: 'minimal',
+        password: 'minimal',
     });
     await page.evaluate(() =>
         document.dispatchEvent(new Event('visibilitychange'))

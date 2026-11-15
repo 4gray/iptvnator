@@ -70,6 +70,7 @@ export function queueFavorite(
         (intent) => intent.consentGeneration === consent
     );
     const state = projectPending(base, pending);
+    const preceding = pending[pending.length - 1];
     const snapshot =
         item &&
         ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item);
@@ -92,7 +93,9 @@ export function queueFavorite(
     const operation = parseFavoriteOperation({
         operationId: createRandomId(),
         deviceId,
-        expectedRevision: state.revision,
+        expectedRevision: preceding
+            ? preceding.operation.expectedRevision + 1
+            : base.revision,
         member,
         snapshot,
     });
