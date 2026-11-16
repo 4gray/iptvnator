@@ -29,4 +29,13 @@ describe('Stalker favorite catalog coverage', () => {
             []
         );
     });
+
+    it.each(['', '  '])(
+        'accepts bulk rows when the count is blank (%j)',
+        (total_items) => {
+            expect(
+                completeStalkerBulkRows({ js: { data: [row], total_items } })
+            ).toEqual([row]);
+        }
+    );
 });

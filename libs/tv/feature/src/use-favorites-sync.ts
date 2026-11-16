@@ -76,7 +76,7 @@ export function useFavoritesSync(
         setError('');
         try {
             await server.verify(job.signal);
-            const resolveMedia = await refreshSources(
+            const refresh = await refreshSources(
                 repo,
                 server,
                 start,
@@ -85,23 +85,19 @@ export function useFavoritesSync(
                 manual
             );
             const skipped = upload
-                ? await uploadLocalFavorites(repo, server, start, job.signal)
+                ? await uploadLocalFavorites(
+                      repo,
+                      server,
+                      start,
+                      job.signal,
+                      refresh.verified
+                  )
                 : 0;
-            await deliver(repo, server, start, job.signal);
+            await deliver(repo, server, start, job.signal, refresh.verified);
             releaseSync(job);
-            const unresolved = await resolveMedia();
+            const result = await refresh.status(skipped);
             if (lane.current.owns(job) && ownsLibrary(repo.data, start))
-                setStatus(
-                    [
-                        'Synced',
-                        unresolved
-                            ? `${unresolved} server favorites unavailable`
-                            : '',
-                        skipped ? `${skipped} TV favorites kept local` : '',
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')
-                );
+                setStatus(result);
         } catch (failure) {
             if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
                 setStatus('Not synchronized');

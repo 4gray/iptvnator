@@ -2,7 +2,8 @@ export class FavoritesError extends Error {
     constructor(
         message: string,
         readonly code?: string,
-        readonly retryable = false
+        readonly retryable = false,
+        readonly accessDenied = false
     ) {
         super(message);
     }

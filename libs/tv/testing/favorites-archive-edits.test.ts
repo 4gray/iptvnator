@@ -6,11 +6,14 @@ import {
     type FavoriteAddress,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    commitFavoriteResult,
     favoriteDecisions,
     mergeFavoriteSource,
     queueFavorite,
+    pendingFavorites,
     resolveFavoriteMedia,
     restoreLocalFavoriteEdits,
+    ServerFavorites,
 } from '@iptvnator/tv/data-access';
 import { initialData, type Media, type Source } from '@iptvnator/tv/util';
 
@@ -100,6 +103,21 @@ test('leaving shared mode applies each queued Xtream edit to its original movie'
         other,
         replacement,
     ]);
+    const { operation } = queued.sharedFavorites[key].record.pending[0];
+    const conflicted = commitFavoriteResult(
+        queued,
+        key,
+        operation.operationId,
+        {
+            status: 'conflict',
+            state: { member: true, revision: 2, snapshot: oldSnapshot },
+        }
+    );
+    assert.deepEqual(pendingFavorites(conflicted), []);
+    assert.deepEqual(restoreLocalFavoriteEdits(conflicted).favorites, [
+        other,
+        replacement,
+    ]);
     // Older snapshots have operation hints and a single final edit item.
     for (const intent of queued.sharedFavorites[key].record.pending)
         delete intent.media;
@@ -154,4 +172,57 @@ test('a membership-only M3U refresh preserves the last successful playlist resul
         new Map([[key, item]])
     );
     assert.deepEqual(favoriteDecisions(recovered), []);
+});
+
+test('URL-valued M3U display fields stay local even when replaying an older queued edit', async (t) => {
+    const url = 'https://media.example/channel?access_token=synthetic';
+    const content = await m3uFavoriteReference(url);
+    const { source, context, address, data } = fixture(content);
+    const item: Media = {
+        id: 'synthetic channel',
+        sourceId: source.id,
+        providerId: url,
+        kind: 'live',
+        title: url,
+        category: `Group ${url}`,
+        raw: { url },
+    };
+    const queued = queueFavorite(
+        data,
+        source,
+        item,
+        true,
+        context,
+        content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const { operation } = queued.entry.record.pending[0];
+    assert.deepEqual(operation.snapshot, {});
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (_input: unknown, init: RequestInit) => {
+            const body = JSON.parse(String(init.body));
+            assert.deepEqual(body.operation.snapshot, {});
+            assert.equal(body.address.content.urlHash, content.urlHash);
+            return Response.json({
+                status: 'applied',
+                state: { member: true, revision: 1 },
+            });
+        }
+    );
+    const server = new ServerFavorites(
+        data.library.url,
+        '',
+        address.instanceId
+    );
+    await server.apply(
+        address,
+        {
+            ...operation,
+            snapshot: { title: item.title, categoryId: item.category },
+        },
+        new AbortController().signal
+    );
 });

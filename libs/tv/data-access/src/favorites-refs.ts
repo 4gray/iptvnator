@@ -109,6 +109,18 @@ export function stalkerMediaReference(item: Media, streamFirst = false) {
     }
 }
 
+export function favoriteSnapshotWithoutUrls(
+    snapshot: FavoriteSnapshot
+): FavoriteSnapshot {
+    const { title, categoryId, ...metadata } = snapshot;
+    const url = /(?:[a-z][a-z\d+.-]*:)?\/\/[^\s/]/i;
+    return {
+        ...metadata,
+        ...(title && !url.test(title) ? { title } : {}),
+        ...(categoryId && !url.test(categoryId) ? { categoryId } : {}),
+    };
+}
+
 export function mediaFavoriteSnapshot(
     item: Media,
     reference?: FavoriteReference
@@ -128,18 +140,20 @@ export function mediaFavoriteSnapshot(
             ? text(item.raw.tv_genre_id).trim()
             : '') || item.category;
     try {
-        return parseFavoriteSnapshot({
-            title:
-                Array.from(item.title, (character) =>
-                    character.charCodeAt(0) < 32 ? ' ' : character
-                )
-                    .join('')
-                    .trim()
-                    .slice(0, 512) || undefined,
-            ...(categoryId ? { categoryId } : {}),
-            ...hints,
-            ...(episodes ? { episodes } : {}),
-        });
+        return parseFavoriteSnapshot(
+            favoriteSnapshotWithoutUrls({
+                title:
+                    Array.from(item.title, (character) =>
+                        character.charCodeAt(0) < 32 ? ' ' : character
+                    )
+                        .join('')
+                        .trim()
+                        .slice(0, 512) || undefined,
+                ...(categoryId ? { categoryId } : {}),
+                ...hints,
+                ...(episodes ? { episodes } : {}),
+            })
+        );
     } catch {
         return episodes ? { episodes } : {};
     }

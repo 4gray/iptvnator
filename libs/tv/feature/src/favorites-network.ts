@@ -215,7 +215,8 @@ export async function uploadLocalFavorites(
     repo: UserDataRepository,
     server: ServerFavorites,
     start: UserData,
-    signal: AbortSignal
+    signal: AbortSignal,
+    verified: ReadonlyMap<string, string>
 ) {
     let skipped = 0;
     for (const item of start.favorites) {
@@ -228,7 +229,12 @@ export async function uploadLocalFavorites(
             repo.data.sharedFavoriteContexts[source.libraryId];
         const content =
             source && context && (await mediaFavoriteReference(item, source));
-        if (!source || !context || !content) {
+        if (
+            !source ||
+            !context ||
+            !content ||
+            verified.get(context.sourceId) !== context.sourceIncarnation
+        ) {
             skipped++;
             continue;
         }
@@ -281,10 +287,14 @@ export async function deliver(
     repo: UserDataRepository,
     server: ServerFavorites,
     start: UserData,
-    signal: AbortSignal
+    signal: AbortSignal,
+    verified: ReadonlyMap<string, string>
 ) {
     while (!signal.aborted && ownsLibrary(repo.data, start)) {
-        const next = pendingFavorites(repo.data)[0];
+        const next = pendingFavorites(repo.data).find(
+            ({ entry: { address } }) =>
+                verified.get(address.sourceId) === address.sourceIncarnation
+        );
         if (!next) return;
         const head = next.entry.record.pending[0];
         try {

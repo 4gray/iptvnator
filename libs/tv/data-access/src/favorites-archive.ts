@@ -35,7 +35,7 @@ export function restoreLocalFavoriteEdits(
                 !entry.importOperations?.includes(operation.operationId)
         );
         const last = manual[manual.length - 1];
-        if (provider !== 'xtream' || entry.record.conflict) {
+        if (provider !== 'xtream' || !manual.length) {
             if (last || entry.record.conflict)
                 apply(
                     favoriteMedia(entry),

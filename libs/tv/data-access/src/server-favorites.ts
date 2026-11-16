@@ -4,6 +4,7 @@ import { librarySource, sameLibrarySource } from './library-sources';
 import {
     assertFavoriteState,
     FAVORITES_SYNC_CAPABILITY,
+    parseFavoriteAddress,
     type FavoriteAddress,
     type FavoriteList,
     type FavoriteOperation,
@@ -13,6 +14,7 @@ import {
 import { backendUrl } from './backend';
 
 import { FavoritesError } from './favorites-error';
+import { favoriteSnapshotWithoutUrls } from './favorites-refs';
 export { FavoritesError };
 
 /** `/v1/favorites` client; transport errors stay retryable, record writes stay local. */
@@ -91,7 +93,8 @@ export class ServerFavorites {
                         ? 'Server access denied. Check the library access token.'
                         : 'The shared favorites request failed.',
                     typeof body?.code === 'string' ? body.code : undefined,
-                    response.status >= 500
+                    response.status >= 500,
+                    denied || body?.code === 'instance_changed'
                 );
             }
             return await response.json().catch(async (failure: unknown) => {
@@ -183,6 +186,15 @@ export class ServerFavorites {
                     page.cursor === cursor))
         )
             throw new FavoritesError('Invalid shared favorite list.');
+        for (const entry of page.entries) {
+            const address = parseFavoriteAddress(entry.address);
+            assertFavoriteState(entry.state);
+            if (
+                address.instanceId !== this.instanceId ||
+                address.sourceId !== sourceId
+            )
+                throw new FavoritesError('Shared favorite scope mismatch.');
+        }
         return page;
     }
     async listAll(sourceId: string, signal: AbortSignal) {
@@ -205,10 +217,16 @@ export class ServerFavorites {
         operation: FavoriteOperation,
         signal: AbortSignal
     ) {
+        const snapshot =
+            operation.snapshot &&
+            favoriteSnapshotWithoutUrls(operation.snapshot);
         const result = (await this.request(`/favorites/operations`, signal, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address, operation }),
+            body: JSON.stringify({
+                address,
+                operation: { ...operation, snapshot },
+            }),
         })) as FavoriteResult;
         assertFavoriteState(result.state);
         if (!['applied', 'conflict'].includes(result.status))

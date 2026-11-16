@@ -30,6 +30,8 @@ export async function refreshSources(
         ? new ProviderTransport(start.backend, start.backendToken)
         : undefined;
     let unresolved = 0;
+    let failed = 0;
+    const verified = new Map<string, string>();
     const deferred: (() => Promise<number>)[] = [];
     for (const source of start.sources) {
         if (signal.aborted || !ownsLibrary(repo.data, start)) break;
@@ -48,10 +50,24 @@ export async function refreshSources(
                 await retireContext(repo, start, sourceId, previous, signal);
                 continue;
             }
+            if (
+                entries.some(
+                    ({ address }) =>
+                        address.sourceIncarnation !==
+                            context.sourceIncarnation ||
+                        address.content.provider !== context.provider
+                )
+            )
+                throw new FavoritesError('Shared favorite scope mismatch.');
         } catch (failure) {
-            if (!(failure instanceof FavoritesError && failure.sourceRetired))
+            if (
+                signal.aborted ||
+                (failure instanceof FavoritesError && failure.accessDenied)
+            )
                 throw failure;
-            await retireContext(repo, start, sourceId, previous, signal);
+            if (failure instanceof FavoritesError && failure.sourceRetired)
+                await retireContext(repo, start, sourceId, previous, signal);
+            else failed++;
             continue;
         }
 
@@ -131,11 +147,32 @@ export async function refreshSources(
             await merge(media, [previous, context.sourceIncarnation]);
             unresolved += unresolvedCount(media);
         }
+        verified.set(sourceId, context.sourceIncarnation);
     }
-    return async () => {
-        const remaining = await Promise.all(
-            deferred.map((resolve) => resolve())
-        );
-        return remaining.reduce((count, value) => count + value, unresolved);
+    return {
+        verified,
+        async status(skipped: number) {
+            const remaining = await Promise.all(
+                deferred.map((resolve) => resolve())
+            );
+            const unavailable = remaining.reduce(
+                (count, value) => count + value,
+                unresolved
+            );
+            return [
+                failed
+                    ? verified.size
+                        ? 'Partially synchronized'
+                        : 'Not synchronized'
+                    : 'Synced',
+                failed ? `${failed} sources could not be refreshed` : '',
+                unavailable
+                    ? `${unavailable} server favorites unavailable`
+                    : '',
+                skipped ? `${skipped} TV favorites kept local` : '',
+            ]
+                .filter(Boolean)
+                .join(' · ');
+        },
     };
 }

@@ -274,12 +274,15 @@ provider headers, and this change does not add Xtream header handling.
 
 Library & sync offers a separate opt-in for favorites when the server advertises
 `favorites-v1`. The TV verifies the server instance and source incarnation,
-receives current memberships, and then sends queued edits. Operations and their
+receives current memberships, and then sends queued edits for verified sources.
+A source that fails to refresh keeps its own edits queued while healthy sources
+can synchronize. An instance change or rejected access stops refresh. Operations and their
 optimistic projection commit together in IndexedDB. A conflicting receipt
 retires the queued sequence if the server already matches the TV's final choice.
 Each queued edit uses the preceding operation's revision while its receipt is
 pending, including when a refresh has already seen the server apply it.
-Divergent edits pause for an explicit choice in Library & sync. This includes
+Divergent edits pause for an explicit choice in Library & sync, retaining
+the unsent Xtream sequence for local replay. This includes
 two Xtream saves with contradictory identity hints at the same provider ID.
 Confirming the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. The TV retains the selected item for an unsent edit independently
@@ -300,6 +303,7 @@ Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Import skips any favorite removed from the
 TV while the server list is loading. Episodes and favorites on unlinked sources
 stay local. M3U URL sources use the provider parser to match exact URL hashes.
+URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual

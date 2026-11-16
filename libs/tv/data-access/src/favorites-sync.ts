@@ -20,6 +20,7 @@ import type {
     UserData,
 } from '@iptvnator/tv/util';
 import {
+    favoriteSnapshotWithoutUrls,
     mediaFavoriteSnapshot,
     isEmbeddedStalkerFavorite,
     resolveFavoriteMedia,
@@ -62,6 +63,11 @@ export function queueFavorite(
     };
     const key = favoriteAddressKey(address);
     const current = data.sharedFavorites[key];
+    if (current?.record.conflict)
+        throw new FavoritesError(
+            'Resolve the favorite conflict in Library & sync.',
+            'identity_conflict'
+        );
     const base = current ? latestFavoriteBase(current) : emptyFavoriteState();
     const pending = (current?.record.pending ?? []).filter(
         (intent) => intent.consentGeneration === consent
@@ -70,7 +76,9 @@ export function queueFavorite(
     const preceding = pending[pending.length - 1];
     const snapshot =
         item &&
-        ('sourceId' in item ? mediaFavoriteSnapshot(item, content) : item);
+        ('sourceId' in item
+            ? mediaFavoriteSnapshot(item, content)
+            : favoriteSnapshotWithoutUrls(item));
     if (
         member &&
         isEmbeddedStalkerFavorite(content) &&
@@ -190,7 +198,11 @@ export function commitFavoriteResult(
         !entry.importOperations?.includes(last.operation.operationId) &&
         (last.operation.member !== base.member || differentIdentity);
     const pending =
-        result.status === 'conflict' ? [] : entry.record.pending.slice(1);
+        result.status === 'applied'
+            ? entry.record.pending.slice(1)
+            : conflict && entry.address.content.provider === 'xtream'
+              ? entry.record.pending
+              : [];
     const state = conflict ? entry.record.state : projectPending(base, pending);
     const source = data.sources.find(
         (source) => source.libraryId === entry.address.sourceId

@@ -28,13 +28,17 @@ function isWireRow(row: unknown): row is StalkerWireRow {
     return !!row && typeof row === 'object' && !Array.isArray(row);
 }
 
+function hasTotal(value: unknown) {
+    return value != null && (typeof value !== 'string' || value.trim() !== '');
+}
+
 export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     const js = (response as { js?: unknown } | undefined)?.js;
     const envelope = js as { data?: unknown; total_items?: unknown };
     const data = Array.isArray(js) ? js : envelope?.data;
     if (
         !Array.isArray(data) ||
-        (envelope.total_items != null &&
+        (hasTotal(envelope.total_items) &&
             Number(envelope.total_items) !== data.length) ||
         !data.every(isWireRow)
     )
@@ -82,8 +86,7 @@ export class StalkerPagedCatalog {
         const rawTotal = envelope?.total_items;
         const parsedTotal = Number(rawTotal);
         const totalKnown =
-            rawTotal != null &&
-            rawTotal !== '' &&
+            hasTotal(rawTotal) &&
             Number.isSafeInteger(parsedTotal) &&
             parsedTotal >= 0;
         const result = {
