@@ -284,7 +284,8 @@ two Xtream saves with contradictory identity hints at the same provider ID.
 Confirming the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. The TV retains the selected item for an unsent edit independently
 of the server's projection. Turning sharing off restores the local archive and
-applies unsent manual edits by favorite identity. Removing a TV-only
+applies unsent Xtream edits in order, even when successive edits use the same
+provider ID for different titles. Removing a TV-only
 favorite requires no server connection, including on a linked source.
 Replacing a stored M3U payload retires its favorite context and applies its
 unsent manual edits to the local archive in the same update.
@@ -304,7 +305,8 @@ display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
 Library & sync offers removal after a successful playlist read confirms the
-favorite URL hash is missing. A queued removal also applies to an archived
+favorite URL hash is missing. The last successful lookup stays in effect
+through a failed playlist refresh. A queued removal also applies to an archived
 copy if the TV switches back to local mode before delivery.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
@@ -312,12 +314,13 @@ episode lookup, including for edits just acknowledged by the server and saved
 items resumed after restart. TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
-uses the catalog row ID so both views share episode progress. Favorite cards
+and the programme guide use the catalog row ID. This also keeps series episode
+progress consistent between Favorites and the catalog. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
-lookup can confirm an exact ID. Matches by stream alias require
-a complete unfiltered scan within 20 pages. A partial or repeated bulk result
-requires a fresh ordered lookup. A saved channel genre provides a fallback
-when the portal omits that genre from its global listings. Radio and TV
+lookup can confirm an exact ID. Matches by stream alias require a complete
+global unfiltered scan within 20 pages. Bulk and saved-genre lookups can
+confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
+Radio and TV
 memberships stay separate. Older
 saved radio items use the same radio identity in Favorites and History. After
 a shared channel fails to open from Home or Favorites, it can be removed

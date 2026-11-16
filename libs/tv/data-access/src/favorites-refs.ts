@@ -123,6 +123,10 @@ export function mediaFavoriteSnapshot(
     const episodes = isEmbeddedStalkerFavorite(reference)
         ? favoriteEpisodeNumbers(item)
         : undefined;
+    const categoryId =
+        (reference?.provider === 'stalker' && item.kind === 'live'
+            ? text(item.raw.tv_genre_id).trim()
+            : '') || item.category;
     try {
         return parseFavoriteSnapshot({
             title:
@@ -132,7 +136,7 @@ export function mediaFavoriteSnapshot(
                     .join('')
                     .trim()
                     .slice(0, 512) || undefined,
-            ...(item.category ? { categoryId: item.category } : {}),
+            ...(categoryId ? { categoryId } : {}),
             ...hints,
             ...(episodes ? { episodes } : {}),
         });

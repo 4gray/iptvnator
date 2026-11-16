@@ -43,6 +43,7 @@ export class StalkerProvider implements ProviderClient {
     private pages: StalkerPagedCatalog;
     private bulk: StalkerEpgBulk;
     private verifiedFavorites = new WeakSet<object>();
+    private verifiedChannelIds = new WeakMap<object, string>();
     constructor(
         private source: Source,
         transport: ProviderTransport,
@@ -57,11 +58,7 @@ export class StalkerProvider implements ProviderClient {
     connect(signal: AbortSignal) {
         return this.session.discover(signal);
     }
-    private media(
-        raw: Record<string, unknown>,
-        kind: Kind,
-        categoryName?: string
-    ): Media {
+    private media(raw: Record<string, unknown>, kind: Kind): Media {
         const id = [raw.id, raw.stream_id, raw.series_id, raw.movie_id].find(
             (v) => v != null && String(v).trim()
         );
@@ -90,8 +87,9 @@ export class StalkerProvider implements ProviderClient {
             ),
             description: text(raw.description),
             year: text(raw.year),
-            category: text(raw.category_id),
-            categoryName,
+            category:
+                (kind === 'live' ? text(raw.tv_genre_id).trim() : '') ||
+                text(raw.category_id),
             raw: {
                 ...raw,
                 ...(radio ? { radio: 'true' } : {}),
@@ -141,9 +139,13 @@ export class StalkerProvider implements ProviderClient {
         );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
-            items: response.data.map((r) =>
-                this.media(r, kind, categoryNames.get(text(r.category_id)))
-            ),
+            items: response.data.map((row) => {
+                const item = this.media(row, kind);
+                return {
+                    ...item,
+                    categoryName: categoryNames.get(item.category ?? ''),
+                };
+            }),
             page,
             pageSize: response.pageSize,
             total: response.total,
@@ -151,14 +153,20 @@ export class StalkerProvider implements ProviderClient {
         };
     }
     private async hydrateShared(item: Media, signal: AbortSignal) {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (this.verifiedFavorites.has(item.raw)) return item;
+        this.verifiedChannelIds.delete(item.raw);
         const hydrated = await hydrateSharedStalker(
             item,
             signal,
             this.session,
             (raw, kind) => this.media(raw, kind)
         );
-        if (hydrated !== item) this.verifiedFavorites.add(hydrated.raw);
+        if (hydrated !== item && !signal.aborted) {
+            this.verifiedFavorites.add(hydrated.raw);
+            if (hydrated.kind === 'live')
+                this.verifiedChannelIds.set(item.raw, hydrated.providerId);
+        }
         return hydrated;
     }
 
@@ -184,6 +192,9 @@ export class StalkerProvider implements ProviderClient {
     }
     async epg(item: Media, signal: AbortSignal) {
         if (stalkerMediaReference(item)?.kind === 'radio') return [];
+        const channelId =
+            this.verifiedChannelIds.get(item.raw) ??
+            (await this.hydrateShared(item, signal)).providerId;
         let bulk: Record<string, unknown> = {};
         try {
             bulk = await this.bulk.get(signal);
@@ -192,7 +203,7 @@ export class StalkerProvider implements ProviderClient {
                 throw new DOMException('Aborted', 'AbortError');
         }
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        const primary = normalizePrograms(rows(bulk[item.providerId]));
+        const primary = normalizePrograms(rows(bulk[channelId]));
         const now = Date.now();
         if (primary.some((p) => p.start <= now && p.end > now)) return primary;
         try {
@@ -203,7 +214,7 @@ export class StalkerProvider implements ProviderClient {
                             {
                                 type: 'itv',
                                 action: 'get_short_epg',
-                                ch_id: item.providerId,
+                                ch_id: channelId,
                                 size: 12,
                             },
                             signal

@@ -92,7 +92,8 @@ export async function hydrateSharedStalker(
             });
         const channels = completeStalkerBulkRows(response);
         if (collect(channels, new Set())) {
-            const media = resolved();
+            // Bulk listings may omit entire genres.
+            const media = resolved(true);
             if (media) return media;
         }
         match = undefined;
@@ -149,7 +150,7 @@ export async function hydrateSharedStalker(
                 if (!collect(result.data, seen)) break;
                 received += result.data.length;
                 if (complete) {
-                    const media = resolved(!!search);
+                    const media = resolved(!!search || genre !== globalGenre);
                     if (media) return media;
                     break;
                 }

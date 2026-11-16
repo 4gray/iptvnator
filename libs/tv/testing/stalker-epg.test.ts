@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    mediaFavoriteReference,
+    ProviderTransport,
+} from '@iptvnator/tv/data-access';
 import { Media, Source } from '@iptvnator/tv/util';
 
 const source: Source = {
@@ -62,6 +66,75 @@ class Transport extends ProviderTransport {
 const provider = (transport: Transport) =>
     createProvider({ ...source }, transport, async () => undefined);
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+for (const liveBulk of [true, false])
+    test(`legacy favorites use the catalog channel for ${liveBulk ? 'bulk' : 'short'} EPG`, async () => {
+        const reference = {
+            provider: 'stalker',
+            kind: 'live',
+            id: '42',
+        } as const;
+        const favorite = {
+            ...channel('42'),
+            title: 'live 42',
+            raw: { sharedReference: reference },
+        };
+        const transport = new Transport((params) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            if (params.action === 'get_ordered_list')
+                return {
+                    js: {
+                        total_items: 1,
+                        data: [
+                            {
+                                id: '1042',
+                                stream_id: '42',
+                                cmd: 'https://media.example/live',
+                                use_http_tmp_link: 0,
+                                wowza_tmp_link: 0,
+                            },
+                        ],
+                    },
+                };
+            if (params.action === 'get_epg_info')
+                return {
+                    js: {
+                        data: {
+                            '42': [programme('Other programme')],
+                            ...(liveBulk
+                                ? { '1042': [programme('Synthetic programme')] }
+                                : {}),
+                        },
+                    },
+                };
+            assert.equal(params.action, 'get_short_epg');
+            assert.equal(params.ch_id, '1042');
+            return { js: [programme('Synthetic programme')] };
+        });
+        const client = provider(transport);
+        assert.equal(
+            (await client.resolve(favorite, signal())).url,
+            'https://media.example/live'
+        );
+        assert.equal(
+            (await client.epg(favorite, signal()))[0].title,
+            'Synthetic programme'
+        );
+        assert.equal(
+            transport.calls.filter(
+                ({ action }) => action === 'get_ordered_list'
+            ).length,
+            1
+        );
+        assert.deepEqual(
+            await mediaFavoriteReference(favorite, {
+                ...source,
+                libraryId: 'source',
+            }),
+            reference
+        );
+        client.dispose();
+    });
 
 test('concurrent grid and preview share bulk; cancelling preview keeps grid request alive', async () => {
     const pending = deferred();

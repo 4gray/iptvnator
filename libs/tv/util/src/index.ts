@@ -1,6 +1,7 @@
 import type {
     FavoriteAddress,
     FavoriteLocalRecord,
+    FavoritePending,
     FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
@@ -147,7 +148,9 @@ export interface LibrarySettings {
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
     address: FavoriteAddress;
-    record: FavoriteLocalRecord;
+    record: Omit<FavoriteLocalRecord, 'pending'> & {
+        pending: (FavoritePending & { media?: Media })[];
+    };
     /** Resolved TV item for display/playback; absent until resolvable. */
     media?: Media;
     /** A successful playlist read found no row for the favorite URL hash. */

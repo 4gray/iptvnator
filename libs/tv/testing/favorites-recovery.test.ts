@@ -12,6 +12,8 @@ import {
     createProvider,
     favoriteDecisions,
     favoriteItems,
+    mediaFavoriteReference,
+    mediaFavoriteSnapshot,
     mergeFavoriteSource,
     pendingFavorites,
     ProviderTransport,
@@ -308,17 +310,8 @@ test('Xtream shared projection keeps local identity and preserves metadata when 
     );
 });
 
-test('Stalker falls back to the saved genre when bulk and global lists omit it', async () => {
+test('Stalker saves the live genre and uses it as an exact-ID fallback', async () => {
     const portal = { ...source, provider: 'stalker' as const, full: false };
-    const favorite = resolveFavoriteMedia(
-        portal,
-        {
-            ...address,
-            content: { provider: 'stalker', kind: 'live', id: '42' },
-        },
-        { categoryId: '51' }
-    );
-    assert(favorite);
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => ({
         js:
@@ -328,6 +321,7 @@ test('Stalker falls back to the saved genre when bulk and global lists omit it',
                       data: [
                           {
                               id: '42',
+                              tv_genre_id: '51',
                               cmd: 'https://media.example/live',
                               use_http_tmp_link: 0,
                               wowza_tmp_link: 0,
@@ -337,8 +331,69 @@ test('Stalker falls back to the saved genre when bulk and global lists omit it',
                 : [],
     });
     const provider = createProvider(portal, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    const [channel] = (await provider.catalog('live', '51', 0, '', signal))
+        .items;
+    assert.equal(channel.category, '51');
+    const content = await mediaFavoriteReference(channel, portal);
+    assert(content);
+    const snapshot = mediaFavoriteSnapshot(
+        { ...channel, category: undefined },
+        content
+    );
+    assert.equal(snapshot.categoryId, '51');
+    const favorite = resolveFavoriteMedia(
+        portal,
+        { ...address, content },
+        snapshot
+    );
+    assert(favorite);
     assert.equal(
-        (await provider.resolve(favorite, new AbortController().signal)).url,
+        (await provider.resolve(favorite, signal)).url,
         'https://media.example/live'
+    );
+});
+
+test('Stalker declines a bulk or genre alias when the global scan cannot finish', async () => {
+    const portal = { ...source, provider: 'stalker' as const, full: false };
+    const command = {
+        cmd: 'https://media.example/channel',
+        use_http_tmp_link: 0,
+        wowza_tmp_link: 0,
+    };
+    const alias = { ...command, id: '1042', stream_id: '42' };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_all_channels' || params.genre === '51')
+            return { js: { data: [alias], total_items: 1 } };
+        return {
+            js: {
+                total_items: 21,
+                max_page_items: 1,
+                data: [
+                    Number(params.p) < 21
+                        ? {
+                              ...command,
+                              id: String(params.p),
+                              stream_id: String(params.p),
+                          }
+                        : { ...command, id: '42' },
+                ],
+            },
+        };
+    };
+    const provider = createProvider(portal, transport, async () => undefined);
+    const favorite = resolveFavoriteMedia(
+        portal,
+        {
+            ...address,
+            content: { provider: 'stalker', kind: 'live', id: '42' },
+        },
+        { categoryId: '51' }
+    );
+    assert(favorite);
+    await assert.rejects(
+        provider.resolve(favorite, new AbortController().signal),
+        /unavailable/
     );
 });

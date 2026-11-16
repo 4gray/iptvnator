@@ -339,7 +339,7 @@ test('round-trips regular and embedded Stalker series references', async () => {
     }
 });
 
-test('shared Stalker playback resolves the exact provider row before using its command', async () => {
+test('shared Stalker playback confirms a legacy alias in the global ordered catalog', async () => {
     const portal: Source = {
         ...source,
         provider: 'stalker',
@@ -350,7 +350,16 @@ test('shared Stalker playback resolves the exact provider row before using its c
     const transport = new ProviderTransport('https://backend.example');
     const command = 'ffmpeg https://media.example/live';
     transport.request = async (_source, _route, params) => {
-        assert.equal(params.action, 'get_all_channels');
+        assert.equal(
+            params.action === 'get_ordered_list' ||
+                params.action === 'get_all_channels',
+            true
+        );
+        if (
+            params.action === 'get_ordered_list' &&
+            (params.search || params.p !== 1)
+        )
+            return { js: [] };
         return {
             js: [
                 {

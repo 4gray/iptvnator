@@ -684,6 +684,13 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
     await expect(sharing.getByRole('status')).toContainText(
         '1 server favorites unavailable'
     );
+    await page.unroute(parseUrl);
+    await page.route(parseUrl, (route) => route.fulfill({ status: 503 }));
+    const failed = page.waitForResponse(parseUrl);
+    await sharing
+        .getByRole('button', { name: 'Refresh favorites now' })
+        .click();
+    expect((await failed).status()).toBe(503);
     await sharing
         .getByRole('group', { name: 'Synthetic missing playlist channel' })
         .getByRole('button', { name: 'Remove unavailable favorite' })

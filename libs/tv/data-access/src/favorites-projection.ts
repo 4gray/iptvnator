@@ -1,5 +1,13 @@
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    favoriteAddressKey,
+    favoriteReferenceKey,
+    parseFavoriteAddress,
+    type FavoriteList,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    FavoriteM3uCatalogs,
+    resolveFavoriteMedia,
+    resolveM3uFavoriteMedia,
     stalkerMediaReference,
     xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
@@ -11,6 +19,40 @@ import {
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
+import type { ProviderTransport } from './transport';
+
+/**
+ * Async phase of a refresh: resolves a TV item for every member entry that a
+ * sync merge may create or update. Runs outside the persistence update.
+ */
+export async function resolveFavoriteEntries(
+    source: Source,
+    entries: FavoriteList['entries'],
+    transport?: ProviderTransport,
+    signal = new AbortController().signal,
+    catalogs = new FavoriteM3uCatalogs(),
+    refresh = false
+): Promise<Map<string, Media>> {
+    const media = new Map<string, Media>();
+    const m3uIndex =
+        source.provider === 'm3u' && entries.some(({ state }) => state.member)
+            ? await catalogs.index(source, transport, signal, refresh)
+            : undefined;
+    for (const entry of entries) {
+        try {
+            const address = parseFavoriteAddress(entry.address);
+            const item =
+                resolveFavoriteMedia(source, address, entry.state.snapshot) ??
+                (m3uIndex && entry.state.member
+                    ? resolveM3uFavoriteMedia(source, address, m3uIndex)
+                    : null);
+            if (item) media.set(favoriteAddressKey(address), item);
+        } catch {
+            /* Rows outside the contract are rejected by the merge. */
+        }
+    }
+    return media;
+}
 
 export function favoriteMedia(entry: SharedFavoriteEntry): Media | undefined {
     if (entry.record.conflict || entry.record.pending.length)

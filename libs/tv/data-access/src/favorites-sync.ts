@@ -20,11 +20,9 @@ import type {
     UserData,
 } from '@iptvnator/tv/util';
 import {
-    FavoriteM3uCatalogs,
     mediaFavoriteSnapshot,
     isEmbeddedStalkerFavorite,
     resolveFavoriteMedia,
-    resolveM3uFavoriteMedia,
     xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
 import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
@@ -33,7 +31,6 @@ import {
     latestFavoriteBase,
     retireFavoriteContexts,
 } from './favorites-archive';
-import type { ProviderTransport } from './transport';
 
 /** Queues an optimistic member edit. Returns the pending intent for delivery. */
 export function queueFavorite(
@@ -113,7 +110,16 @@ export function queueFavorite(
             },
             pending: [
                 ...pending,
-                { address, consentGeneration: consent, operation },
+                {
+                    address,
+                    consentGeneration: consent,
+                    operation,
+                    ...(content.provider === 'xtream' &&
+                    item &&
+                    'sourceId' in item
+                        ? { media: item }
+                        : {}),
+                },
             ],
             conflict: undefined,
             local: undefined,
@@ -241,39 +247,6 @@ function projectPending(
     );
 }
 
-/**
- * Async phase of a refresh: resolves a TV item for every member entry that a
- * sync merge may create or update. Runs outside the persistence update.
- */
-export async function resolveFavoriteEntries(
-    source: Source,
-    entries: FavoriteList['entries'],
-    transport?: ProviderTransport,
-    signal = new AbortController().signal,
-    catalogs = new FavoriteM3uCatalogs(),
-    refresh = false
-): Promise<Map<string, Media>> {
-    const media = new Map<string, Media>();
-    const m3uIndex =
-        source.provider === 'm3u' && entries.some(({ state }) => state.member)
-            ? await catalogs.index(source, transport, signal, refresh)
-            : undefined;
-    for (const entry of entries) {
-        try {
-            const address = parseFavoriteAddress(entry.address);
-            const item =
-                resolveFavoriteMedia(source, address, entry.state.snapshot) ??
-                (m3uIndex && entry.state.member
-                    ? resolveM3uFavoriteMedia(source, address, m3uIndex)
-                    : null);
-            if (item) media.set(favoriteAddressKey(address), item);
-        } catch {
-            /* Rows outside the contract are rejected by the merge. */
-        }
-    }
-    return media;
-}
-
 /** Merges one source's server page state; must run inside `update()`. */
 export function mergeFavoriteSource(
     data: UserData,
@@ -317,8 +290,9 @@ export function mergeFavoriteSource(
             m3uMissing:
                 address.content.provider === 'm3u' &&
                 base.member &&
-                !!media &&
-                !media.has(key),
+                (media
+                    ? !media.has(key)
+                    : !!current?.record.base.member && !!current.m3uMissing),
             editMedia:
                 hasEdit && current
                     ? (favoriteMedia(current) ?? null)
