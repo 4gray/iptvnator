@@ -102,44 +102,58 @@ export async function hydrateSharedStalker(
     );
     const title = item.title.trim();
     const hint = title === `${ref.kind} ${ref.id}` ? '' : title;
+    const globalGenre = type === 'itv' ? '0' : '*';
+    const savedGenre = item.kind === 'live' ? item.category?.trim() : undefined;
+    const genres =
+        savedGenre &&
+        savedGenre !== globalGenre &&
+        savedGenre !== '*' &&
+        savedGenre !== '0'
+            ? [globalGenre, savedGenre]
+            : [globalGenre];
     // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
-    for (const search of hint ? [hint, ''] : ['']) {
-        match = undefined;
-        let total: number | undefined;
-        let received = 0;
-        const seen = new Set<string>();
-        for (let page = 0; page < 20; page++) {
-            const result = await pages
-                .loadFavoritePage(
-                    {
-                        type,
-                        category: '*',
-                        genre: type === 'itv' ? '0' : '*',
-                        search,
-                    },
-                    page,
-                    signal
-                )
-                .catch((failure: unknown) => {
-                    if (!search || signal.aborted) throw failure;
-                    return undefined;
-                });
-            if (!result) break;
-            const complete = stalkerFavoritePageComplete(
-                result,
-                received,
-                total
-            );
-            if (complete === undefined) break;
-            if (result.totalKnown) total = result.total;
-            if (!collect(result.data, seen)) break;
-            received += result.data.length;
-            if (complete) {
-                const media = resolved(!!search);
-                if (media) return media;
-                break;
+    for (const genre of genres)
+        for (const search of hint ? [hint, ''] : ['']) {
+            match = undefined;
+            let total: number | undefined;
+            let received = 0;
+            const seen = new Set<string>();
+            for (let page = 0; page < 20; page++) {
+                const result = await pages
+                    .loadFavoritePage(
+                        {
+                            type,
+                            category: genre === globalGenre ? '*' : genre,
+                            genre,
+                            search,
+                        },
+                        page,
+                        signal
+                    )
+                    .catch((failure: unknown) => {
+                        if (
+                            signal.aborted ||
+                            (!search && genre === genres[genres.length - 1])
+                        )
+                            throw failure;
+                        return undefined;
+                    });
+                if (!result) break;
+                const complete = stalkerFavoritePageComplete(
+                    result,
+                    received,
+                    total
+                );
+                if (complete === undefined) break;
+                if (result.totalKnown) total = result.total;
+                if (!collect(result.data, seen)) break;
+                received += result.data.length;
+                if (complete) {
+                    const media = resolved(!!search);
+                    if (media) return media;
+                    break;
+                }
             }
         }
-    }
     throw new Error('Favorite is unavailable from its provider.');
 }

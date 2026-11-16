@@ -150,6 +150,8 @@ export interface SharedFavoriteEntry {
     record: FavoriteLocalRecord;
     /** Resolved TV item for display/playback; absent until resolvable. */
     media?: Media;
+    /** A successful playlist read found no row for the favorite URL hash. */
+    m3uMissing?: boolean;
     /** The TV item selected for an optimistic edit, independently of the server snapshot. */
     editMedia?: Media | null;
     /** Import adds accept a conflict receipt without replacing server choices. */

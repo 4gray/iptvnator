@@ -17,6 +17,7 @@ import {
     ProviderTransport,
     queueFavorite,
     resolveFavoriteConflict,
+    resolveFavoriteEntries,
     resolveFavoriteMedia,
 } from '@iptvnator/tv/data-access';
 import { initialData, type Source, type UserData } from '@iptvnator/tv/util';
@@ -263,5 +264,81 @@ test('a TV-only Xtream favorite retains its saved playback fields after a sparse
     assert.equal(
         (await provider.resolve(detail, signal)).url,
         'https://media.example/original'
+    );
+});
+
+test('Xtream shared projection keeps local identity and preserves metadata when details disagree with the catalog', async () => {
+    const local = resolveFavoriteMedia(source, address, {
+        title: 'Synthetic original',
+        tmdbId: '100',
+    });
+    assert(local);
+    const entries = [
+        {
+            address,
+            state: {
+                member: true,
+                revision: 1,
+                snapshot: { title: local.title },
+            },
+        },
+    ];
+    const data = mergeFavoriteSource(
+        { ...sharedData(), favorites: [local] },
+        source,
+        context,
+        entries,
+        await resolveFavoriteEntries(source, entries)
+    );
+    const [favorite] = favoriteItems(data);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_vod_info'
+            ? {
+                  info: { name: 'Synthetic replacement' },
+                  movie_data: { stream_id: 42 },
+              }
+            : [{ stream_id: 42, tmdb_id: 200 }];
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    assert.equal(await provider.details(favorite, signal), favorite);
+    await assert.rejects(
+        provider.resolve(favorite, signal),
+        /no longer matches/
+    );
+});
+
+test('Stalker falls back to the saved genre when bulk and global lists omit it', async () => {
+    const portal = { ...source, provider: 'stalker' as const, full: false };
+    const favorite = resolveFavoriteMedia(
+        portal,
+        {
+            ...address,
+            content: { provider: 'stalker', kind: 'live', id: '42' },
+        },
+        { categoryId: '51' }
+    );
+    assert(favorite);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js:
+            params.genre === '51'
+                ? {
+                      total_items: 1,
+                      data: [
+                          {
+                              id: '42',
+                              cmd: 'https://media.example/live',
+                              use_http_tmp_link: 0,
+                              wowza_tmp_link: 0,
+                          },
+                      ],
+                  }
+                : [],
+    });
+    const provider = createProvider(portal, transport, async () => undefined);
+    assert.equal(
+        (await provider.resolve(favorite, new AbortController().signal)).url,
+        'https://media.example/live'
     );
 });

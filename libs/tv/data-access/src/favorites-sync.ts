@@ -314,6 +314,11 @@ export function mergeFavoriteSource(
             current?.record.conflict || current?.record.pending.length;
         sharedFavorites[key] = {
             address,
+            m3uMissing:
+                address.content.provider === 'm3u' &&
+                base.member &&
+                !!media &&
+                !media.has(key),
             editMedia:
                 hasEdit && current
                     ? (favoriteMedia(current) ?? null)

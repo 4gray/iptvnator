@@ -303,8 +303,9 @@ Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
-Library & sync can remove a missing M3U favorite by its saved URL hash, including
-an archived copy when the TV switches back to local mode before delivery.
+Library & sync offers removal after a successful playlist read confirms the
+favorite URL hash is missing. A queued removal also applies to an archived
+copy if the TV switches back to local mode before delivery.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
@@ -315,7 +316,9 @@ uses the catalog row ID so both views share episode progress. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
 lookup can confirm an exact ID. Matches by stream alias require
 a complete unfiltered scan within 20 pages. A partial or repeated bulk result
-requires a fresh ordered lookup. Radio and TV memberships stay separate. Older
+requires a fresh ordered lookup. A saved channel genre provides a fallback
+when the portal omits that genre from its global listings. Radio and TV
+memberships stay separate. Older
 saved radio items use the same radio identity in Favorites and History. After
 a shared channel fails to open from Home or Favorites, it can be removed
 directly from the error message.

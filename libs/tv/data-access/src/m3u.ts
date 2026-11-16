@@ -87,7 +87,12 @@ export async function loadM3uItems(
     const result = (await transport.request(source, 'parse', {}, signal)) as {
         playlist?: { items?: unknown };
     };
-    return rows(result.playlist?.items);
+    const items = result?.playlist?.items;
+    if (!Array.isArray(items)) throw new Error('Invalid playlist response.');
+    const parsed = rows(items);
+    if (parsed.length !== items.length)
+        throw new Error('Invalid playlist response.');
+    return parsed;
 }
 
 export function m3uMedia(source: Source, raw: Record<string, unknown>): Media {

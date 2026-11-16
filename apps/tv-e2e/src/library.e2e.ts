@@ -661,6 +661,9 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
             .getByRole('button', { name: 'Refresh favorites now' })
             .click();
         await loading;
+        await expect(
+            sharing.getByRole('button', { name: 'Remove unavailable favorite' })
+        ).toHaveCount(0);
         await nav(page, 'Movies');
         await page.locator('.poster-card').first().click();
         await page.getByRole('button', { name: '♡ Add to favorites' }).click();

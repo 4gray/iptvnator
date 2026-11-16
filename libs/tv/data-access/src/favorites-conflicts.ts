@@ -49,6 +49,7 @@ function unavailableReason(entry: SharedFavoriteEntry) {
         return 'The provider changed this favorite’s identity.';
     if (
         address.content.provider === 'm3u' &&
+        entry.m3uMissing &&
         !record.conflict &&
         !favoriteMedia(entry)
     )

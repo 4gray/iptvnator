@@ -36,12 +36,16 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
         };
     if (content.provider === 'xtream') {
         const { tmdbId, releaseYear } = entry.record.state.snapshot ?? {};
+        const saved = xtreamMediaFavoriteHints(media);
         return {
             ...media,
             raw: {
                 ...raw,
                 localFavoriteHints: undefined,
-                sharedFavoriteHints: { tmdbId, releaseYear },
+                sharedFavoriteHints: {
+                    tmdbId: tmdbId ?? saved.tmdbId,
+                    releaseYear: releaseYear ?? saved.releaseYear,
+                },
             },
         };
     }

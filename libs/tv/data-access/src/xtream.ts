@@ -137,25 +137,31 @@ export class XtreamProvider implements ProviderClient {
         )) as Record<string, unknown>;
     }
 
-    private async validateSavedSeries(
+    private async matchesSavedCatalog(
         item: Media,
         details: Record<string, unknown>,
         signal: AbortSignal
     ) {
-        if (confirmXtreamFavoriteDetails(item, details)) return;
-        const catalog = rows(
-            await this.client.request('get_series', {}, signal)
-        );
+        if (confirmXtreamFavoriteDetails(item, details)) return true;
+        const series = item.kind === 'series';
+        const response = await this.client
+            .request(series ? 'get_series' : 'get_vod_streams', {}, signal)
+            .catch((failure: unknown) => {
+                if (signal.aborted) throw failure;
+                return undefined;
+            });
         const matches = (row: Record<string, unknown>) =>
-            text(row.series_id ?? row.id) === item.providerId;
-        const series = catalog.filter(matches);
-        if (!series.length)
-            throw new Error('Favorite is unavailable from its provider.');
-        for (const row of series) checkXtreamFavoriteRow(item, row);
-        if (series.some((row) => confirmXtreamFavoriteDetails(item, row)))
-            return;
-        for (const row of (this.catalogs.get('series') ?? []).filter(matches))
+            text((series ? row.series_id : row.stream_id) ?? row.id) ===
+            item.providerId;
+        const catalog = rows(response).filter(matches);
+        for (const row of catalog) checkXtreamFavoriteRow(item, row);
+        if (catalog.some((row) => confirmXtreamFavoriteDetails(item, row)))
+            return true;
+        for (const row of (
+            this.catalogs.get(series ? 'series' : 'vod') ?? []
+        ).filter(matches))
             checkXtreamFavoriteRow(item, row);
+        return catalog.length > 0;
     }
 
     async details(item: Media, signal: AbortSignal): Promise<Media> {
@@ -164,11 +170,14 @@ export class XtreamProvider implements ProviderClient {
         const saved = savedXtreamFavoriteHints(item);
         try {
             if (!validateXtreamFavoriteDetails(item, result)) return item;
-            if (saved && item.kind === 'series')
-                await this.validateSavedSeries(item, result, signal);
+            if (
+                saved &&
+                !(await this.matchesSavedCatalog(item, result, signal))
+            )
+                return item;
         } catch (failure) {
             if (
-                item.raw.localFavoriteHints &&
+                saved &&
                 failure instanceof FavoritesError &&
                 failure.code === 'identity_conflict'
             )
@@ -182,9 +191,13 @@ export class XtreamProvider implements ProviderClient {
         )
             this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
+        const seriesTitle =
+            item.kind === 'series' && item.title !== `series ${item.providerId}`
+                ? item.title
+                : '';
         return {
             ...item,
-            title: text(info.name ?? info.title) || item.title,
+            title: seriesTitle || text(info.name ?? info.title) || item.title,
             raw: { ...item.raw, details: result },
             description: text(info.plot ?? info.description),
             year: text(info.releasedate ?? info.releaseDate),
