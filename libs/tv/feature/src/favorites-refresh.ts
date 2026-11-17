@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import {
     FavoritesError,
     type FavoriteM3uCatalogs,
@@ -38,8 +39,10 @@ export async function refreshSources(
         if (!source.libraryId || !ownsSource(repo.data, source)) continue;
 
         const sourceId = source.libraryId;
-        const previous =
-            repo.data.sharedFavoriteContexts[sourceId]?.sourceIncarnation;
+        const previous = favoriteSourceContext(
+            repo.data,
+            sourceId
+        )?.sourceIncarnation;
         let context: FavoriteSourceContext;
         let entries: Awaited<ReturnType<ServerFavorites['listAll']>>;
         try {
@@ -110,7 +113,7 @@ export async function refreshSources(
                 ownsLibrary(current, start) &&
                 ownsSource(current, source) &&
                 incarnations.includes(
-                    current.sharedFavoriteContexts[sourceId]?.sourceIncarnation
+                    favoriteSourceContext(current, sourceId)?.sourceIncarnation
                 )
                     ? mergeFavoriteSource(
                           current,

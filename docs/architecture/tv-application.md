@@ -310,19 +310,23 @@ reuse the URL index for five minutes. A manual
 refresh reloads the playlist.
 Library & sync offers removal after a successful playlist read confirms the
 favorite URL hash is missing. The last successful lookup stays in effect
-through a failed playlist refresh. A queued removal also applies to an archived
+through a failed or truncated playlist refresh. A row without a stream URL
+invalidates the new favorite index. A queued removal also applies to an archived
 copy if the TV switches back to local mode before delivery.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
-items resumed after restart. TV and web write the
+items resumed after restart. Resuming a shared series episode verifies the
+parent and matches the episode against the current provider response.
+TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 and the programme guide use the catalog row ID. This also keeps series episode
 progress consistent between Favorites and the catalog. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
 lookup can confirm an exact ID. Matches by stream alias require a complete
-global unfiltered scan within 20 pages. Bulk and saved-genre lookups can
+global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
+Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
 memberships stay separate. Older

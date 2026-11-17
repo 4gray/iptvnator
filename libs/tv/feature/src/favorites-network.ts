@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import {
     commitFavoriteResult,
     FavoritesError,
@@ -80,7 +81,7 @@ export async function applyFavoriteChoice(
     );
     let localMatch: Media | undefined;
     if (choice !== false) {
-        const cached = start.sharedFavoriteContexts[entry.address.sourceId];
+        const cached = favoriteSourceContext(start, entry.address.sourceId);
         if (!server || !source || !cached) return;
         const { context } = await contextForEdit(
             server,
@@ -122,7 +123,7 @@ export async function applyFavoriteChoice(
                     intent.operation.operationId !==
                     expected.pending[index].operation.operationId
             ) ||
-            current.sharedFavoriteContexts[entry.address.sourceId]
+            favoriteSourceContext(current, entry.address.sourceId)
                 ?.sourceIncarnation !== entry.address.sourceIncarnation
         )
             throw new FavoritesError(
@@ -160,7 +161,7 @@ export async function contextFor(
         );
     if (
         context.sourceIncarnation !==
-        data.sharedFavoriteContexts[context.sourceId]?.sourceIncarnation
+        favoriteSourceContext(data, context.sourceId)?.sourceIncarnation
     )
         await server.verifySource(source, signal);
     return context;
@@ -203,7 +204,7 @@ export async function retireContext(
         if (
             signal.aborted ||
             !ownsLibrary(current, start) ||
-            current.sharedFavoriteContexts[sourceId]?.sourceIncarnation !==
+            favoriteSourceContext(current, sourceId)?.sourceIncarnation !==
                 incarnation
         )
             return current;
@@ -226,7 +227,7 @@ export async function uploadLocalFavorites(
         );
         const context =
             source?.libraryId &&
-            repo.data.sharedFavoriteContexts[source.libraryId];
+            favoriteSourceContext(repo.data, source.libraryId);
         const content =
             source && context && (await mediaFavoriteReference(item, source));
         if (
@@ -246,7 +247,7 @@ export async function uploadLocalFavorites(
                 !current.favorites.some((saved) =>
                     sameFavorite(saved, item, source.provider)
                 ) ||
-                current.sharedFavoriteContexts[context.sourceId]
+                favoriteSourceContext(current, context.sourceId)
                     ?.sourceIncarnation !== context.sourceIncarnation
             )
                 return current;

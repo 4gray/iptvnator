@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import {
     favoriteAddressKey,
     favoriteReferenceKey,
@@ -107,7 +108,7 @@ export function scopeFavoriteSelection(item: Media, data: UserData): Media {
         raw: {
             ...item.raw,
             sharedFavoriteIncarnation:
-                data.sharedFavoriteContexts[source.libraryId]
+                favoriteSourceContext(data, source.libraryId)
                     ?.sourceIncarnation ?? null,
         },
     };
@@ -122,7 +123,7 @@ export function activeFavoriteEntries(data: UserData) {
         const { address } = entry;
         const media = favoriteMedia(entry);
         const source = sources.get(address.sourceId);
-        const context = data.sharedFavoriteContexts[address.sourceId];
+        const context = favoriteSourceContext(data, address.sourceId);
         return (
             address.instanceId === data.library?.instanceId &&
             address.sourceIncarnation === context?.sourceIncarnation &&
@@ -147,12 +148,18 @@ export function sharedFavoriteMedia(data: UserData): Media[] {
 }
 
 export function isSharedFavorite(data: UserData, item: Media): boolean {
-    const provider = data.sources.find(
+    return isFavoriteIn(sharedFavoriteMedia(data), item, data.sources);
+}
+
+export function isFavoriteIn(
+    items: Media[],
+    item: Media,
+    sources: Source[]
+): boolean {
+    const provider = sources.find(
         (source) => source.id === item.sourceId
     )?.provider;
-    return sharedFavoriteMedia(data).some((media) =>
-        sameFavorite(media, item, provider)
-    );
+    return items.some((media) => sameFavorite(media, item, provider));
 }
 
 export function favoriteDisplayKey(

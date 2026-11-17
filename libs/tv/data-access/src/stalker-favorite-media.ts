@@ -103,15 +103,15 @@ export async function hydrateSharedStalker(
     );
     const title = item.title.trim();
     const hint = title === `${ref.kind} ${ref.id}` ? '' : title;
-    const globalGenre = type === 'itv' ? '0' : '*';
+    const globalGenre = '*';
     const savedGenre = item.kind === 'live' ? item.category?.trim() : undefined;
-    const genres =
-        savedGenre &&
-        savedGenre !== globalGenre &&
-        savedGenre !== '*' &&
-        savedGenre !== '0'
-            ? [globalGenre, savedGenre]
-            : [globalGenre];
+    const genres = [
+        ...new Set([
+            globalGenre,
+            ...(type === 'itv' ? ['0'] : []),
+            ...(savedGenre ? [savedGenre] : []),
+        ]),
+    ];
     // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
     for (const genre of genres)
         for (const search of hint ? [hint, ''] : ['']) {

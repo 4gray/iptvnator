@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import type { FavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
     Media,
@@ -117,7 +118,7 @@ export function resolveFavoriteConflict(
             },
         },
     };
-    const context = data.sharedFavoriteContexts[address.sourceId];
+    const context = favoriteSourceContext(data, address.sourceId);
     const source = data.sources.find(
         (candidate) => candidate.libraryId === address.sourceId
     );

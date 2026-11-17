@@ -160,6 +160,15 @@ export interface SharedFavoriteEntry {
     /** Import adds accept a conflict receipt without replacing server choices. */
     importOperations?: string[];
 }
+export function favoriteSourceContext(data: UserData, sourceId: string) {
+    return Object.prototype.hasOwnProperty.call(
+        data.sharedFavoriteContexts,
+        sourceId
+    )
+        ? data.sharedFavoriteContexts[sourceId]
+        : undefined;
+}
+
 export interface UserData {
     library?: LibrarySettings;
     sources: Source[];

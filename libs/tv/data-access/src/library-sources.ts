@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import { discardFavoriteIntents } from './favorites-sync';
 import {
     restoreLocalFavoriteEdits,
@@ -190,7 +191,8 @@ export function mergeLibrary(
         }
     }
     const previous = new Map(data.sources.map((source) => [source.id, source]));
-    const sharedFavoriteContexts: UserData['sharedFavoriteContexts'] = {};
+    const sharedFavoriteContexts: UserData['sharedFavoriteContexts'] =
+        Object.create(null);
     if (data.library?.instanceId === settings.instanceId) {
         for (const source of sources) {
             const old = previous.get(source.id);
@@ -202,7 +204,7 @@ export function mergeLibrary(
                 old.m3uItems !== source.m3uItems
             )
                 continue;
-            const context = data.sharedFavoriteContexts[id];
+            const context = favoriteSourceContext(data, id);
             if (context) sharedFavoriteContexts[id] = context;
         }
     }

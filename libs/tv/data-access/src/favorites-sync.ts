@@ -1,3 +1,4 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     applyFavoriteOperation,
@@ -273,7 +274,7 @@ export function mergeFavoriteSource(
         source.provider !== context.provider
     )
         throw new FavoritesError('Shared favorite source mismatch.');
-    const previous = data.sharedFavoriteContexts[context.sourceId];
+    const previous = favoriteSourceContext(data, context.sourceId);
     if (previous && previous.sourceIncarnation !== context.sourceIncarnation)
         data = retireFavoriteContexts(data, [context.sourceId]);
     const sharedFavorites = { ...data.sharedFavorites };

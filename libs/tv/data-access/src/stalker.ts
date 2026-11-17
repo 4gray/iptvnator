@@ -20,6 +20,7 @@ import {
     rows,
     text,
     identity,
+    seriesForEpisode,
 } from '@iptvnator/tv/util';
 import { StalkerSession } from './stalker-session';
 import { StalkerEpgBulk } from './stalker-epg-bulk';
@@ -155,6 +156,22 @@ export class StalkerProvider implements ProviderClient {
     private async hydrateShared(item: Media, signal: AbortSignal) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (this.verifiedFavorites.has(item.raw)) return item;
+        const parent = seriesForEpisode(item);
+        if (parent?.raw.sharedReference) {
+            const episodes = await this.episodes(parent, signal);
+            const matches = episodes.filter(
+                (candidate) =>
+                    (!item.raw.lazyEpisode ||
+                        candidate.providerId === item.providerId) &&
+                    candidate.season === item.season &&
+                    candidate.episode === item.episode
+            );
+            if (matches.length !== 1)
+                throw new Error(
+                    'Saved episode is no longer supplied by this series.'
+                );
+            return { ...matches[0], id: item.id };
+        }
         this.verifiedChannelIds.delete(item.raw);
         const hydrated = await hydrateSharedStalker(
             item,
@@ -188,7 +205,16 @@ export class StalkerProvider implements ProviderClient {
     }
     async episodes(item: Media, signal: AbortSignal) {
         const parent = await this.hydrateShared(item, signal);
-        return stalkerEpisodes(this.session, this.source, parent, signal);
+        const episodes = await stalkerEpisodes(
+            this.session,
+            this.source,
+            parent,
+            signal
+        );
+        if (parent.raw.sharedReference)
+            for (const episode of episodes)
+                this.verifiedFavorites.add(episode.raw);
+        return episodes;
     }
     async epg(item: Media, signal: AbortSignal) {
         if (stalkerMediaReference(item)?.kind === 'radio') return [];
