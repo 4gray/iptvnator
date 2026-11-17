@@ -26,6 +26,8 @@ import {
     confirmXtreamFavoriteDetails,
     validateXtreamFavoriteDetails,
     xtreamFavoriteCatalogSource,
+    verifyXtreamFavoriteCatalog,
+    hydrateXtreamFavoriteEpisode,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
@@ -37,6 +39,7 @@ export class XtreamProvider implements ProviderClient {
     };
     private client: XtreamClient;
     private verifiedFavoriteDetails = new WeakSet<object>();
+    private verifiedEpisodes = new WeakSet<object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
     constructor(
         private source: Source,
@@ -137,44 +140,24 @@ export class XtreamProvider implements ProviderClient {
         )) as Record<string, unknown>;
     }
 
-    private async matchesSavedCatalog(
-        item: Media,
-        details: Record<string, unknown>,
-        signal: AbortSignal
-    ) {
-        if (confirmXtreamFavoriteDetails(item, details)) return true;
-        const series = item.kind === 'series';
-        const response = await this.client
-            .request(series ? 'get_series' : 'get_vod_streams', {}, signal)
-            .catch((failure: unknown) => {
-                if (signal.aborted) throw failure;
-                return undefined;
-            });
-        const matches = (row: Record<string, unknown>) =>
-            text((series ? row.series_id : row.stream_id) ?? row.id) ===
-            item.providerId;
-        const catalog = rows(response).filter(matches);
-        for (const row of catalog) checkXtreamFavoriteRow(item, row);
-        if (catalog.some((row) => confirmXtreamFavoriteDetails(item, row)))
-            return true;
-        for (const row of (
-            this.catalogs.get(series ? 'series' : 'vod') ?? []
-        ).filter(matches))
-            checkXtreamFavoriteRow(item, row);
-        return catalog.length > 0;
-    }
-
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
         const saved = savedXtreamFavoriteHints(item);
+        let confirmed = !saved;
         try {
             if (!validateXtreamFavoriteDetails(item, result)) return item;
-            if (
-                saved &&
-                !(await this.matchesSavedCatalog(item, result, signal))
-            )
-                return item;
+            if (saved) {
+                const proof = await verifyXtreamFavoriteCatalog(
+                    item,
+                    result,
+                    signal,
+                    this.client,
+                    this.catalogs
+                );
+                if (!proof.matched) return item;
+                confirmed = proof.confirmed;
+            }
         } catch (failure) {
             if (
                 saved &&
@@ -184,11 +167,7 @@ export class XtreamProvider implements ProviderClient {
                 return item;
             throw failure;
         }
-        if (
-            saved &&
-            (item.kind === 'series' ||
-                confirmXtreamFavoriteDetails(item, result))
-        )
+        if (saved && (item.kind === 'series' || confirmed))
             this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
         const seriesTitle =
@@ -254,6 +233,7 @@ export class XtreamProvider implements ProviderClient {
                 );
             })
         );
+        for (const episode of result) this.verifiedEpisodes.add(episode.raw);
         return result;
     }
     async epg(item: Media, signal: AbortSignal) {
@@ -346,7 +326,13 @@ export class XtreamProvider implements ProviderClient {
                 ),
             };
         }
-        if (item.kind === 'episode')
+        if (item.kind === 'episode') {
+            item = await hydrateXtreamFavoriteEpisode(
+                item,
+                signal,
+                this.verifiedEpisodes,
+                (parent, signal) => this.episodes(parent, signal)
+            );
             return {
                 url: this.client.stream(
                     'series',
@@ -354,6 +340,7 @@ export class XtreamProvider implements ProviderClient {
                     text(item.raw.container_extension)
                 ),
             };
+        }
         const saved = savedXtreamFavoriteHints(item);
         let source = saved
             ? await this.savedMovieSource(item, signal)

@@ -14,13 +14,13 @@ import {
     xtreamMediaFavoriteHints,
 } from './favorites-refs';
 import {
-    identity,
     type Media,
     type SharedFavoriteEntry,
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
 import type { ProviderTransport } from './transport';
+import { scopeFavoriteViewing, xtreamFavoriteKey } from './favorites-viewing';
 
 /**
  * Async phase of a refresh: resolves a TV item for every member entry that a
@@ -96,6 +96,7 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
 }
 
 export function scopeFavoriteSelection(item: Media, data: UserData): Media {
+    item = scopeFavoriteViewing(item, data);
     if (
         data.favoritesMode !== 'shared' ||
         item.raw.sharedFavoriteIncarnation !== undefined
@@ -166,10 +167,9 @@ export function favoriteDisplayKey(
     item: Media,
     provider: Source['provider'] | undefined
 ): string {
-    if (provider === 'xtream') {
+    if (provider === 'xtream' && item.kind !== 'episode') {
         const { tmdbId, releaseYear } = xtreamMediaFavoriteHints(item);
-        if (tmdbId || releaseYear)
-            return JSON.stringify([item.id, tmdbId, releaseYear]);
+        return JSON.stringify([xtreamFavoriteKey(item), tmdbId, releaseYear]);
     }
     const reference =
         provider === 'stalker' &&
@@ -208,7 +208,7 @@ export function favoriteItems(data: UserData): Media[] {
                     },
                 };
         }
-        return item;
+        return scopeFavoriteViewing(item, data);
     });
     if (data.favoritesMode !== 'shared') return localItems;
     const visible = new Map<string, Media>();
@@ -222,7 +222,7 @@ export function favoriteItems(data: UserData): Media[] {
             const index = m3u ? localM3u : localXtream;
             const key = m3u
                 ? JSON.stringify([item.sourceId, item.providerId])
-                : item.id;
+                : xtreamFavoriteKey(item);
             const matches = index.get(key) ?? [];
             matches.push(item);
             index.set(key, matches);
@@ -244,12 +244,12 @@ export function favoriteItems(data: UserData): Media[] {
                 (candidate) => candidate.libraryId === address.sourceId
             );
             if (source) {
-                const id = identity(
-                    source,
-                    address.content.kind,
-                    address.content.id
-                );
-                for (const local of localXtream.get(id) ?? []) {
+                const key = xtreamFavoriteKey({
+                    sourceId: source.id,
+                    kind: address.content.kind,
+                    providerId: address.content.id,
+                });
+                for (const local of localXtream.get(key) ?? []) {
                     if (
                         !xtreamFavoriteIdentityConflicts(
                             xtreamMediaFavoriteHints(local),
@@ -281,7 +281,7 @@ export function favoriteItems(data: UserData): Media[] {
         const key = favoriteDisplayKey(media, provider);
         const candidates =
             provider === 'xtream'
-                ? (localXtream.get(media.id) ?? [])
+                ? (localXtream.get(xtreamFavoriteKey(media)) ?? [])
                 : [visible.get(key)];
         const matches = candidates.filter(
             (local): local is Media =>
@@ -305,7 +305,9 @@ export function favoriteItems(data: UserData): Media[] {
                 visible.delete(favoriteDisplayKey(match, provider));
         }
     }
-    return [...visible.values()];
+    return [...visible.values()].map((item) =>
+        scopeFavoriteViewing(item, data)
+    );
 }
 
 export function sharedFavoriteCounts(data: UserData) {
@@ -337,7 +339,9 @@ export function sameFavorite(
     if (first.sourceId !== second.sourceId) return false;
     if (provider === 'xtream')
         return (
-            first.id === second.id &&
+            (first.kind === 'episode' || second.kind === 'episode'
+                ? first.id === second.id
+                : xtreamFavoriteKey(first) === xtreamFavoriteKey(second)) &&
             !xtreamFavoriteIdentityConflicts(
                 xtreamMediaFavoriteHints(first),
                 xtreamMediaFavoriteHints(second)

@@ -1,25 +1,59 @@
 import type { Media, UserData } from './index';
 import {
     favoriteReferenceKey,
+    stalkerFavoriteReference,
     type FavoriteReference,
+    type FavoriteSnapshot,
 } from '@iptvnator/shared/interfaces/favorites-sync';
+import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
+
+function parentReference(parent: Media | undefined) {
+    if (!parent) return undefined;
+    if (parent.raw.sharedReference)
+        return parent.raw.sharedReference as FavoriteReference;
+    if (
+        !['vod', 'series'].includes(
+            String(parent.raw.origin ?? parent.raw.favoriteContentType)
+        )
+    )
+        return undefined;
+    return stalkerFavoriteReference({
+        ...parent.raw,
+        id: parent.raw.id ?? parent.providerId,
+        favoriteContentType:
+            parent.raw.favoriteContentType ?? parent.raw.origin,
+    } as StalkerPortalItem);
+}
 
 function sameParentScope(saved: Media | undefined, parent: Media) {
     const expected = saved?.raw;
     const actual = parent.raw;
+    const oldHints = (expected?.localFavoriteHints ??
+        expected?.sharedFavoriteHints) as FavoriteSnapshot | undefined;
+    const newHints = (actual.localFavoriteHints ??
+        actual.sharedFavoriteHints) as FavoriteSnapshot | undefined;
+    if (
+        (['tmdbId', 'releaseYear'] as const).some(
+            (field) =>
+                oldHints?.[field] &&
+                newHints?.[field] &&
+                oldHints[field] !== newHints[field]
+        )
+    )
+        return false;
     if (
         expected?.sharedFavoriteIncarnation !== undefined &&
         actual.sharedFavoriteIncarnation !== undefined &&
         expected.sharedFavoriteIncarnation !== actual.sharedFavoriteIncarnation
     )
         return false;
-    if (!expected?.sharedReference || !actual.sharedReference) return true;
+    const expectedReference = parentReference(saved);
+    const actualReference = parentReference(parent);
+    if (!expectedReference || !actualReference) return true;
     try {
         return (
-            favoriteReferenceKey(
-                expected.sharedReference as FavoriteReference
-            ) ===
-            favoriteReferenceKey(actual.sharedReference as FavoriteReference)
+            favoriteReferenceKey(expectedReference) ===
+            favoriteReferenceKey(actualReference)
         );
     } catch {
         return false;

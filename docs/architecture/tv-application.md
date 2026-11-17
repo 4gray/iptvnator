@@ -324,7 +324,8 @@ episode lookup, including for edits just acknowledged by the server and saved
 items resumed after restart. Resuming a shared series episode verifies the
 parent and matches the episode against the current provider response. Repairs
 to parent presentation match and preserve this typed reference and source
-incarnation, including colliding embedded and lazy series IDs. A repaired provider
+incarnation, including colliding embedded and lazy series IDs. Legacy local
+parents retain the mode encoded in their provider row. A repaired provider
 session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
 Playback allows one session repair, then reports another rejection. Lookups
@@ -357,9 +358,15 @@ supplying its own playback fields. A playable catalog candidate carries its own
 identity confirmation; sparse duplicates cannot bypass another row's conflict.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
-archived TV favorite keeps its saved detail and can be removed when Xtream
+identity conflict also gives the replacement its own viewing key while retaining
+the original movie's progress. Provider IDs and shared membership keys stay stable.
+Resumed shared Xtream episodes verify the parent and match current episode
+coordinates before using the provider's current stream ID.
+An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
-temporary lookup failure if fresh data shows no identity conflict. TV-only
+temporary lookup failure if fresh data shows no identity conflict.
+Positive catalog identity metadata can verify complete movie details for that
+cache; a same-ID row without identity metadata cannot. TV-only
 copies can also use complete saved playback fields. When browsing a reused ID,
 remove the unavailable shared favorite
 before adding the replacement.

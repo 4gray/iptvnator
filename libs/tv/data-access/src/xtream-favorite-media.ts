@@ -1,6 +1,7 @@
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { rows, type Media } from '@iptvnator/tv/util';
+import { rows, text, seriesForEpisode, type Media } from '@iptvnator/tv/util';
+import type { XtreamClient } from '@iptvnator/portal/xtream/client';
 import { FavoritesError } from './favorites-error';
 import {
     savedXtreamFavoriteHints,
@@ -96,4 +97,52 @@ export function confirmXtreamFavoriteDetails(
             !expected[field] ||
             observed.some((row) => row[field] === expected[field])
     );
+}
+
+export async function verifyXtreamFavoriteCatalog(
+    item: Media,
+    details: Record<string, unknown>,
+    signal: AbortSignal,
+    client: XtreamClient,
+    catalogs: ReadonlyMap<string, Record<string, unknown>[]>
+) {
+    if (confirmXtreamFavoriteDetails(item, details))
+        return { matched: true, confirmed: true };
+    const series = item.kind === 'series';
+    const type = series ? 'series' : 'vod';
+    const response = await client
+        .request(series ? 'get_series' : 'get_vod_streams', {}, signal)
+        .catch((failure: unknown) => {
+            if (signal.aborted) throw failure;
+            return undefined;
+        });
+    const matches = (row: Record<string, unknown>) =>
+        text((series ? row.series_id : row.stream_id) ?? row.id) ===
+        item.providerId;
+    const catalog = rows(response).filter(matches);
+    for (const row of catalog) checkXtreamFavoriteRow(item, row);
+    if (catalog.some((row) => confirmXtreamFavoriteDetails(item, row)))
+        return { matched: true, confirmed: true };
+    for (const row of (catalogs.get(type) ?? []).filter(matches))
+        checkXtreamFavoriteRow(item, row);
+    return { matched: catalog.length > 0, confirmed: false };
+}
+
+export async function hydrateXtreamFavoriteEpisode(
+    item: Media,
+    signal: AbortSignal,
+    verified: WeakSet<object>,
+    episodes: (parent: Media, signal: AbortSignal) => Promise<Media[]>
+): Promise<Media> {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const parent = seriesForEpisode(item);
+    if (!parent || !savedXtreamFavoriteHints(parent) || verified.has(item.raw))
+        return item;
+    const matches = (await episodes(parent, signal)).filter(
+        (episode) =>
+            episode.season === item.season && episode.episode === item.episode
+    );
+    if (matches.length !== 1)
+        throw new Error('Saved episode is no longer supplied by this series.');
+    return { ...matches[0], id: item.id };
 }
