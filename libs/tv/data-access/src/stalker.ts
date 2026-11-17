@@ -1,5 +1,4 @@
 import {
-    resolveStalkerStaticPlaybackUrl,
     resolveStalkerPlaybackUrl,
     shouldResolveMovieFileId,
     StalkerPagedCatalog,
@@ -23,13 +22,16 @@ import {
     seriesForEpisode,
 } from '@iptvnator/tv/util';
 import { StalkerSession } from './stalker-session';
-import { StalkerEpgBulk } from './stalker-epg-bulk';
+import { normalizePrograms, StalkerEpgBulk } from './stalker-epg-bulk';
 import {
     stalkerEpisodeCommand,
     stalkerEpisodes,
     unwrap,
 } from './stalker-series';
-import { hydrateSharedStalker } from './stalker-favorite-media';
+import {
+    hydrateSharedStalker,
+    stalkerStaticPlaybackUrl,
+} from './stalker-favorite-media';
 import { stalkerMediaReference } from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class StalkerProvider implements ProviderClient {
@@ -156,7 +158,11 @@ export class StalkerProvider implements ProviderClient {
             categories,
         };
     }
-    private async hydrateShared(item: Media, signal: AbortSignal) {
+    private async hydrateShared(
+        item: Media,
+        signal: AbortSignal,
+        retry = true
+    ): Promise<Media> {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (this.verifiedFavorites.get(item.raw) === this.session.generation)
             return item;
@@ -177,12 +183,17 @@ export class StalkerProvider implements ProviderClient {
             return { ...matches[0], id: item.id };
         }
         this.verifiedChannelIds.delete(item.raw);
+        const generation = this.session.generation;
         const hydrated = await hydrateSharedStalker(
             item,
             signal,
             this.session,
             (raw, kind) => this.media(raw, kind)
         );
+        if (generation !== this.session.generation) {
+            if (retry) return this.hydrateShared(item, signal, false);
+            throw new Error('Stalker session changed during favorite lookup.');
+        }
         if (hydrated !== item && !signal.aborted) {
             this.verifiedFavorites.set(hydrated.raw, this.session.generation);
             if (hydrated.kind === 'live')
@@ -210,20 +221,29 @@ export class StalkerProvider implements ProviderClient {
                 ),
         };
     }
-    async episodes(item: Media, signal: AbortSignal) {
+    async episodes(
+        item: Media,
+        signal: AbortSignal,
+        retry = true
+    ): Promise<Media[]> {
         const parent = await this.hydrateShared(item, signal);
+        const generation = this.session.generation;
         const episodes = await stalkerEpisodes(
             this.session,
             this.source,
             parent,
             signal
         );
+        if (
+            parent.raw.sharedReference &&
+            generation !== this.session.generation
+        ) {
+            if (retry) return this.episodes(item, signal, false);
+            throw new Error('Stalker session changed during episode lookup.');
+        }
         if (parent.raw.sharedReference)
             for (const episode of episodes)
-                this.verifiedFavorites.set(
-                    episode.raw,
-                    this.session.generation
-                );
+                this.verifiedFavorites.set(episode.raw, generation);
         return episodes;
     }
     async epg(item: Media, signal: AbortSignal) {
@@ -279,14 +299,24 @@ export class StalkerProvider implements ProviderClient {
 
     async resolve(
         item: Media,
-        signal: AbortSignal
+        signal: AbortSignal,
+        retry = true
     ): Promise<import('@iptvnator/tv/util').Playback> {
         const original = item;
         const shared = !!(
             item.raw.sharedReference ||
             seriesForEpisode(item)?.raw.sharedReference
         );
+        const started = this.session.generation;
         item = await this.hydrateShared(item, signal);
+        retry &&= started === this.session.generation;
+        const restart = () => {
+            if (!retry)
+                throw new Error(
+                    'Stalker rejected the repaired playback session.'
+                );
+            return this.resolve(original, signal, false);
+        };
         const generation = this.session.generation;
         let cmd =
             item.kind === 'episode'
@@ -315,11 +345,10 @@ export class StalkerProvider implements ProviderClient {
             if (!files[0]?.id) throw new Error('Movie has no playable file.');
             cmd = `/media/file_${files[0].id}.mpg`;
         }
-        if (shared && generation !== this.session.generation)
-            return this.resolve(original, signal);
+        if (shared && generation !== this.session.generation) return restart();
         let url =
             item.kind !== 'episode'
-                ? resolveStalkerStaticPlaybackUrl(item.raw, cmd)
+                ? stalkerStaticPlaybackUrl(item, cmd)
                 : undefined;
         if (!url) {
             const result = (await this.session.request(
@@ -344,10 +373,11 @@ export class StalkerProvider implements ProviderClient {
                 shared
                     ? async () => ({
                           js: {
-                              cmd: (await this.resolve(original, signal)).url,
+                              cmd: (await restart()).url,
                           },
                       })
-                    : undefined
+                    : undefined,
+                !shared || retry
             )) as { js?: { cmd?: string } };
             url = resolveStalkerPlaybackUrl(
                 this.source.endpoint ?? this.source.url,
@@ -370,25 +400,4 @@ export class StalkerProvider implements ProviderClient {
         this.session.dispose();
         this.pages.clear();
     }
-}
-
-/** TV view-model timestamps; normalize before deciding whether bulk answers now. */
-function normalizePrograms(data: Record<string, unknown>[]) {
-    return data
-        .map((p) => ({
-            title: text(p.name ?? p.title),
-            description: text(p.descr),
-            start:
-                Number(p.start_timestamp) * 1000 ||
-                Date.parse(text(p.time).replace(' ', 'T')),
-            end:
-                Number(p.stop_timestamp) * 1000 ||
-                Date.parse(text(p.time_to).replace(' ', 'T')),
-        }))
-        .filter(
-            (p) =>
-                Number.isFinite(p.start) &&
-                Number.isFinite(p.end) &&
-                p.end > p.start
-        );
 }

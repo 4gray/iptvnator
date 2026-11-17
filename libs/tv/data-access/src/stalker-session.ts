@@ -194,7 +194,8 @@ export class StalkerSession {
     async request(
         params: Record<string, string | number>,
         signal: AbortSignal,
-        afterRepair?: () => Promise<unknown>
+        afterRepair?: () => Promise<unknown>,
+        allowRepair = true
     ): Promise<unknown> {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
@@ -217,6 +218,10 @@ export class StalkerSession {
             else throw error;
         }
         if (isStalkerAuthFailureResponse(result)) {
+            if (!allowRepair)
+                throw new Error(
+                    'Stalker rejected the repaired playback session.'
+                );
             if (this.source.token && this.source.token !== failedToken)
                 return afterRepair
                     ? afterRepair()

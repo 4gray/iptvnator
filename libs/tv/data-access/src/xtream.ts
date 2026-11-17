@@ -325,15 +325,15 @@ export class XtreamProvider implements ProviderClient {
                     await this.client.request('get_live_streams', {}, signal)
                 );
                 this.catalogs.set('live', streams);
-                const row = streams.find(
+                const matching = streams.filter(
                     (stream) =>
                         text(stream.stream_id ?? stream.id) === item.providerId
                 );
-                if (!row)
+                if (!matching.length)
                     throw new Error(
                         'Favorite is unavailable from its provider.'
                     );
-                checkXtreamFavoriteRow(item, row);
+                for (const row of matching) checkXtreamFavoriteRow(item, row);
             }
             return {
                 url: this.client.stream(

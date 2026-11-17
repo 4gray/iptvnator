@@ -1,3 +1,4 @@
+import { text } from '@iptvnator/tv/util';
 import { unwrap } from './stalker-series';
 import { StalkerSession } from './stalker-session';
 
@@ -89,4 +90,25 @@ export class StalkerEpgBulk {
             this.finish(flight, abortError());
         }
     }
+}
+
+/** Normalize before deciding whether the bulk guide answers now. */
+export function normalizePrograms(data: Record<string, unknown>[]) {
+    return data
+        .map((p) => ({
+            title: text(p.name ?? p.title),
+            description: text(p.descr),
+            start:
+                Number(p.start_timestamp) * 1000 ||
+                Date.parse(text(p.time).replace(' ', 'T')),
+            end:
+                Number(p.stop_timestamp) * 1000 ||
+                Date.parse(text(p.time_to).replace(' ', 'T')),
+        }))
+        .filter(
+            (p) =>
+                Number.isFinite(p.start) &&
+                Number.isFinite(p.end) &&
+                p.end > p.start
+        );
 }

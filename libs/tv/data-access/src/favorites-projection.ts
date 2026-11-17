@@ -230,7 +230,9 @@ export function favoriteItems(data: UserData): Media[] {
     }
     for (const [, entry] of activeFavoriteEntries(data)) {
         const { address, record } = entry;
-        const media = favoriteMedia(entry);
+        const playable = favoriteMedia(entry);
+        const media =
+            playable ?? (entry.m3uMissing ? entry.archiveMedia : undefined);
         if (
             address.content.provider === 'xtream' &&
             record.state.snapshot?.identityConflict
@@ -268,7 +270,7 @@ export function favoriteItems(data: UserData): Media[] {
                 JSON.stringify([media.sourceId, media.providerId])
             );
             for (const item of matches ?? []) visible.delete(item.id);
-            if (record.state.member)
+            if (record.state.member && playable)
                 visible.set(media.id, sharedPlaybackMedia(media, entry));
             continue;
         }

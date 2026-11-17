@@ -155,6 +155,8 @@ export interface SharedFavoriteEntry {
     media?: Media;
     /** A successful playlist read found no row for the favorite URL hash. */
     m3uMissing?: boolean;
+    /** Exact URL-hash match in the archive, used only to hide a missing shared card. */
+    archiveMedia?: Media;
     /** The TV item selected for an optimistic edit, independently of the server snapshot. */
     editMedia?: Media | null;
     /** Import adds accept a conflict receipt without replacing server choices. */

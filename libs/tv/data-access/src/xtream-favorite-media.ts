@@ -61,7 +61,6 @@ export function xtreamFavoriteCatalogSource(
     let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
     let conflict = false;
     let matched = false;
-    let confirmed = false;
     for (const row of catalog) {
         if (Number(row.stream_id ?? row.id) !== expectedId) continue;
         matched = true;
@@ -70,20 +69,18 @@ export function xtreamFavoriteCatalogSource(
             conflict = true;
             continue;
         }
-        if (
+        const confirmed =
             (!expected.tmdbId || expected.tmdbId === actual.tmdbId) &&
             (!expected.releaseYear ||
-                expected.releaseYear === actual.releaseYear)
-        )
-            confirmed = true;
+                expected.releaseYear === actual.releaseYear);
         const source = resolveXtreamVodPlaybackSource({
             movie_data: row,
         } as unknown as XtreamVodDetails);
         if (confirmed && source) return { source, confirmed: true };
         fallback ??= source;
     }
-    if (conflict && !confirmed) throw identityConflict();
-    return matched ? { source: fallback, confirmed } : undefined;
+    if (conflict) throw identityConflict();
+    return matched ? { source: fallback, confirmed: false } : undefined;
 }
 
 export function confirmXtreamFavoriteDetails(

@@ -314,6 +314,8 @@ favorite URL hash is missing. The last successful lookup stays in effect
 through a failed or truncated playlist refresh. A row without a stream URL
 invalidates the new favorite index. A queued removal also applies to an archived
 copy if the TV switches back to local mode before delivery.
+A confirmed missing hash hides exact archived URL copies while shared mode is
+active; the archive remains available after switching back to TV-only mode.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
@@ -322,6 +324,8 @@ parent and matches the episode against the current provider response. Repairs
 to parent presentation preserve this shared reference. A repaired provider
 session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
+Playback allows one session repair, then reports another rejection. Lookups
+discard pages and episodes collected across a repair before caching commands.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
@@ -343,7 +347,9 @@ reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
 catalog when opened. Sparse movie and series details also check the catalog for conflicting
 identity metadata. Catalog identity can confirm complete details without
-supplying its own playback fields. TV-only and shared movies with contradictory identity hints
+supplying its own playback fields. A playable catalog candidate carries its own
+identity confirmation; sparse duplicates cannot bypass another row's conflict.
+Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
