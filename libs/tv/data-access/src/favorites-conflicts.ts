@@ -51,8 +51,7 @@ function unavailableReason(entry: SharedFavoriteEntry) {
     if (
         address.content.provider === 'm3u' &&
         entry.m3uMissing &&
-        !record.conflict &&
-        !favoriteMedia(entry)
+        !record.conflict
     )
         return 'This favorite is unavailable from its playlist.';
     return undefined;

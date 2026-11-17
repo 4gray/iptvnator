@@ -3,6 +3,71 @@ import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-syn
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
+test('a failed source write does not strand another source behind its queued head', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    for (const id of ['write-fails', 'write-succeeds'])
+        await put(request, id, {
+            serverUrl: xtream,
+            username: 'user1',
+            password: 'pass1',
+        });
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await page.route(`${server}/v1/favorites/operations`, (route) =>
+        route.request().postDataJSON().address.sourceId === 'write-fails'
+            ? route.fulfill({ status: 503 })
+            : route.continue()
+    );
+    for (const id of ['write-fails', 'write-succeeds']) {
+        await nav(page, 'Sources');
+        await page
+            .locator('.source-row')
+            .filter({ hasText: `Shared ${id}` })
+            .getByRole('button')
+            .first()
+            .click();
+        await nav(page, 'Movies');
+        await page.locator('.poster-card').first().click();
+        await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+        await expect(
+            page.getByRole('button', { name: '♥ Saved' })
+        ).toBeVisible();
+    }
+    const { instanceId } = await (
+        await request.get(`${server}/v1/instance`)
+    ).json();
+    await expect
+        .poll(async () => {
+            const response = await request.get(
+                `${server}/v1/favorites/sources/write-succeeds/items`,
+                {
+                    headers: {
+                        ...headers,
+                        'x-iptvnator-instance-id': instanceId,
+                    },
+                }
+            );
+            return (await response.json()).entries[0]?.state.member;
+        })
+        .toBe(true);
+    await expect
+        .poll(
+            async () =>
+                Object.values((await snapshot(page)).sharedFavorites).filter(
+                    (entry) => entry.address.sourceId === 'write-fails'
+                )[0]?.record.pending.length
+        )
+        .toBe(1);
+});
+
 test('a failed source refresh leaves other sources able to deliver shared favorites', async ({
     page,
     request,

@@ -9,7 +9,7 @@ import {
 import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
-import type { StalkerSession } from './stalker-session';
+import type { StalkerRequests } from './stalker-session';
 
 export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
     const flags =
@@ -22,7 +22,7 @@ export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
 export async function hydrateSharedStalker(
     item: Media,
     signal: AbortSignal,
-    session: StalkerSession,
+    session: StalkerRequests,
     toMedia: (raw: Record<string, unknown>, kind: Kind) => Media
 ) {
     if (!item.raw.sharedReference) return item;
@@ -165,7 +165,12 @@ export async function hydrateSharedStalker(
                 if (!collect(result.data, seen)) break;
                 received += result.data.length;
                 const exact = resolved(true);
-                if (exact) return exact;
+                if (
+                    exact &&
+                    result.totalKnown &&
+                    result.total > result.pageSize * 20
+                )
+                    return exact;
                 if (complete) {
                     const media = resolved(!!search || genre !== globalGenre);
                     if (media) return media;

@@ -328,6 +328,17 @@ test('a confirmed-missing shared M3U favorite hides every exact archived URL cop
         favoriteItems(retry).map((row) => row.id),
         ['synthetic-other']
     );
+    const optimistic = {
+        ...missing,
+        sharedFavorites: {
+            ...missing.sharedFavorites,
+            [key]: { ...missing.sharedFavorites[key], media: item },
+        },
+    };
+    assert.deepEqual(
+        favoriteItems(optimistic).map((row) => row.id),
+        ['synthetic-other']
+    );
     const recovered = mergeFavoriteSource(
         retry,
         source,

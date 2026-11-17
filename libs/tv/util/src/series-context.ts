@@ -1,4 +1,30 @@
 import type { Media, UserData } from './index';
+import {
+    favoriteReferenceKey,
+    type FavoriteReference,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+
+function sameParentScope(saved: Media | undefined, parent: Media) {
+    const expected = saved?.raw;
+    const actual = parent.raw;
+    if (
+        expected?.sharedFavoriteIncarnation !== undefined &&
+        actual.sharedFavoriteIncarnation !== undefined &&
+        expected.sharedFavoriteIncarnation !== actual.sharedFavoriteIncarnation
+    )
+        return false;
+    if (!expected?.sharedReference || !actual.sharedReference) return true;
+    try {
+        return (
+            favoriteReferenceKey(
+                expected.sharedReference as FavoriteReference
+            ) ===
+            favoriteReferenceKey(actual.sharedReference as FavoriteReference)
+        );
+    } catch {
+        return false;
+    }
+}
 
 export const mediaTitle = (item: Media) =>
     item.kind === 'episode' ? item.seriesTitle || item.title : item.title;
@@ -8,8 +34,14 @@ export function seriesForEpisode(item: Media, parents: Media[] = []) {
     const matches = (parent?: Media) =>
         parent?.kind === 'series' &&
         parent.id === item.parentId &&
-        parent.sourceId === item.sourceId;
+        parent.sourceId === item.sourceId &&
+        sameParentScope(item.parentSeries, parent);
     return (
+        (item.parentSeries?.raw.sharedReference
+            ? parents.find(
+                  (parent) => parent.raw.sharedReference && matches(parent)
+              )
+            : undefined) ??
         parents.find(matches) ??
         (matches(item.parentSeries) ? item.parentSeries : undefined)
     );
@@ -19,10 +51,8 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
     if (
         episode.kind !== 'episode' ||
         !parent ||
-        parent.kind !== 'series' ||
         !parent.title.trim() ||
-        episode.parentId !== parent.id ||
-        episode.sourceId !== parent.sourceId
+        seriesForEpisode(episode, [parent]) !== parent
     )
         return episode;
     const saved = seriesForEpisode(episode);
@@ -75,14 +105,20 @@ export function recoverSeriesContext(
     data: UserData,
     parents: (Media | undefined)[]
 ): UserData {
-    const known = new Map(
-        parents
-            .filter((m): m is Media => m?.kind === 'series')
-            .map((m) => [m.id, m])
-    );
+    const known = new Map<string, Media[]>();
+    for (const parent of parents) {
+        if (parent?.kind !== 'series') continue;
+        const matches = known.get(parent.id) ?? [];
+        matches.push(parent);
+        known.set(parent.id, matches);
+    }
     let changed = false;
     const item = (value: Media) => {
-        const next = withSeriesContext(value, known.get(value.parentId ?? ''));
+        const candidates = known.get(value.parentId ?? '') ?? [];
+        const next = withSeriesContext(
+            value,
+            seriesForEpisode(value, candidates)
+        );
         if (next !== value) changed = true;
         return next;
     };

@@ -230,9 +230,12 @@ export function favoriteItems(data: UserData): Media[] {
     }
     for (const [, entry] of activeFavoriteEntries(data)) {
         const { address, record } = entry;
-        const playable = favoriteMedia(entry);
+        const selected = favoriteMedia(entry);
+        const unavailable =
+            address.content.provider === 'm3u' && entry.m3uMissing;
+        const playable = unavailable ? undefined : selected;
         const media =
-            playable ?? (entry.m3uMissing ? entry.archiveMedia : undefined);
+            selected ?? (unavailable ? entry.archiveMedia : undefined);
         if (
             address.content.provider === 'xtream' &&
             record.state.snapshot?.identityConflict

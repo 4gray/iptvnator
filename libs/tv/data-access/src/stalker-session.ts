@@ -10,6 +10,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { Source } from '@iptvnator/tv/util';
 import { ProviderRequestError, ProviderTransport } from './transport';
+export type StalkerRequests = Pick<StalkerSession, 'request'>;
 /** One source, one serialized repair. Credentials never leave this configured backend. */
 export class StalkerSession {
     generation = 0;
@@ -141,12 +142,16 @@ export class StalkerSession {
         this.watchdog = undefined;
         this.liveInitialized = false;
     }
-    private async prepareLive(signal: AbortSignal): Promise<void> {
+    private async prepareLive(
+        signal: AbortSignal,
+        allowRepair = true
+    ): Promise<void> {
         if (!this.source.full) return;
         if (!this.livePreparation) {
             this.livePreparation = this.pingLive(
                 this.liveInitialized ? '0' : '1',
-                this.lifetime.signal
+                this.lifetime.signal,
+                allowRepair
             )
                 .then((ok) => {
                     if (!ok || this.lifetime.signal.aborted) return;
@@ -168,7 +173,8 @@ export class StalkerSession {
     }
     private async pingLive(
         init: '0' | '1',
-        signal: AbortSignal
+        signal: AbortSignal,
+        allowRepair = true
     ): Promise<boolean> {
         const token = this.source.token;
         try {
@@ -180,10 +186,12 @@ export class StalkerSession {
                     cur_play_type: '0',
                     init,
                 },
-                signal
+                signal,
+                undefined,
+                allowRepair
             );
             if (init === '0' && token !== this.source.token)
-                return this.pingLive('1', signal);
+                return this.pingLive('1', signal, false);
             return true;
         } catch {
             // Compatible portals may not implement watchdog; playback remains authoritative.
@@ -202,7 +210,8 @@ export class StalkerSession {
         const liveLink =
             params.type === 'itv' && params.action === 'create_link';
         const generation = this.generation;
-        if (liveLink) await this.prepareLive(signal);
+        if (liveLink) await this.prepareLive(signal, allowRepair);
+        allowRepair &&= generation === this.generation;
         if (afterRepair && generation !== this.generation) return afterRepair();
         const failedToken = this.source.token;
         let result;
@@ -225,7 +234,7 @@ export class StalkerSession {
             if (this.source.token && this.source.token !== failedToken)
                 return afterRepair
                     ? afterRepair()
-                    : this.request(params, signal);
+                    : this.request(params, signal, undefined, false);
             if (!this.repair)
                 this.repair = (async () => {
                     this.source.token = undefined;
@@ -237,7 +246,7 @@ export class StalkerSession {
             await this.repair;
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             if (afterRepair) return afterRepair();
-            if (liveLink) await this.prepareLive(signal);
+            if (liveLink) await this.prepareLive(signal, false);
             result = await this.raw(params, signal);
             if (isStalkerAuthFailureResponse(result))
                 throw new Error(
@@ -248,6 +257,18 @@ export class StalkerSession {
         if (js && typeof js === 'object' && js.error)
             throw new Error('Stalker could not complete this request.');
         return result;
+    }
+    playbackRequests(): StalkerRequests {
+        const generation = this.generation;
+        return {
+            request: (params, signal, afterRepair) =>
+                this.request(
+                    params,
+                    signal,
+                    afterRepair,
+                    this.generation === generation
+                ),
+        };
     }
     dispose() {
         this.lifetime.abort();

@@ -304,6 +304,8 @@ Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Import skips any favorite removed from the
 TV while the server list is loading. Episodes and favorites on unlinked sources
 stay local. M3U URL sources use the provider parser to match exact URL hashes.
+Delivery leaves a failed source queued and continues with other verified sources;
+access refusal, instance replacement and cancellation stop the whole pass.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
@@ -321,18 +323,22 @@ unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
 items resumed after restart. Resuming a shared series episode verifies the
 parent and matches the episode against the current provider response. Repairs
-to parent presentation preserve this shared reference. A repaired provider
+to parent presentation match and preserve this typed reference and source
+incarnation, including colliding embedded and lazy series IDs. A repaired provider
 session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
 Playback allows one session repair, then reports another rejection. Lookups
 discard pages and episodes collected across a repair before caching commands.
+The repair budget covers catalog, episode, file, watchdog and link requests for
+the whole playback attempt.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 and the programme guide use the catalog row ID. This also keeps series episode
 progress consistent between Favorites and the catalog. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
-lookup can confirm an exact ID. Matches by stream alias require a complete
+lookup can confirm an exact ID after checking for legacy collisions when the
+catalog fits within the scan limit. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.

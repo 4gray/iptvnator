@@ -291,12 +291,18 @@ export async function deliver(
     signal: AbortSignal,
     verified: ReadonlyMap<string, string>
 ) {
+    const failedSources = new Set<string>();
+    const failures: unknown[] = [];
     while (!signal.aborted && ownsLibrary(repo.data, start)) {
         const next = pendingFavorites(repo.data).find(
             ({ entry: { address } }) =>
-                verified.get(address.sourceId) === address.sourceIncarnation
+                verified.get(address.sourceId) === address.sourceIncarnation &&
+                !failedSources.has(address.sourceId)
         );
-        if (!next) return;
+        if (!next) {
+            if (failures.length) throw failures[0];
+            return;
+        }
         const head = next.entry.record.pending[0];
         try {
             const result = await server.apply(
@@ -315,15 +321,24 @@ export async function deliver(
                     : current
             );
         } catch (failure) {
-            if (!(failure instanceof FavoritesError && failure.sourceRetired))
+            if (
+                signal.aborted ||
+                !server.canQueueOffline ||
+                (failure instanceof FavoritesError && failure.accessDenied)
+            )
                 throw failure;
-            await retireContext(
-                repo,
-                start,
-                head.address.sourceId,
-                head.address.sourceIncarnation,
-                signal
-            );
+            if (failure instanceof FavoritesError && failure.sourceRetired)
+                await retireContext(
+                    repo,
+                    start,
+                    head.address.sourceId,
+                    head.address.sourceIncarnation,
+                    signal
+                );
+            else {
+                failedSources.add(head.address.sourceId);
+                failures.push(failure);
+            }
         }
     }
 }

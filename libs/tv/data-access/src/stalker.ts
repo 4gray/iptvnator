@@ -1,13 +1,10 @@
 import {
-    resolveStalkerPlaybackUrl,
-    shouldResolveMovieFileId,
     StalkerPagedCatalog,
     resolveStalkerArtwork,
 } from '@iptvnator/portal/stalker/client';
 import {
     isStalkerSeriesItem,
     isStalkerRadioItem,
-    isStalkerStreamCredentialSafe,
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
@@ -21,17 +18,11 @@ import {
     identity,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
-import { StalkerSession } from './stalker-session';
+import { StalkerSession, type StalkerRequests } from './stalker-session';
+import { resolveStalkerMedia } from './stalker-playback';
 import { normalizePrograms, StalkerEpgBulk } from './stalker-epg-bulk';
-import {
-    stalkerEpisodeCommand,
-    stalkerEpisodes,
-    unwrap,
-} from './stalker-series';
-import {
-    hydrateSharedStalker,
-    stalkerStaticPlaybackUrl,
-} from './stalker-favorite-media';
+import { stalkerEpisodes, unwrap } from './stalker-series';
+import { hydrateSharedStalker } from './stalker-favorite-media';
 import { stalkerMediaReference } from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class StalkerProvider implements ProviderClient {
@@ -161,14 +152,20 @@ export class StalkerProvider implements ProviderClient {
     private async hydrateShared(
         item: Media,
         signal: AbortSignal,
-        retry = true
+        retry = true,
+        requests: StalkerRequests = this.session
     ): Promise<Media> {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (this.verifiedFavorites.get(item.raw) === this.session.generation)
             return item;
         const parent = seriesForEpisode(item);
         if (parent?.raw.sharedReference) {
-            const episodes = await this.episodes(parent, signal);
+            const episodes = await this.episodes(
+                parent,
+                signal,
+                true,
+                requests
+            );
             const matches = episodes.filter(
                 (candidate) =>
                     (!item.raw.lazyEpisode ||
@@ -187,11 +184,11 @@ export class StalkerProvider implements ProviderClient {
         const hydrated = await hydrateSharedStalker(
             item,
             signal,
-            this.session,
+            requests,
             (raw, kind) => this.media(raw, kind)
         );
         if (generation !== this.session.generation) {
-            if (retry) return this.hydrateShared(item, signal, false);
+            if (retry) return this.hydrateShared(item, signal, false, requests);
             throw new Error('Stalker session changed during favorite lookup.');
         }
         if (hydrated !== item && !signal.aborted) {
@@ -224,12 +221,13 @@ export class StalkerProvider implements ProviderClient {
     async episodes(
         item: Media,
         signal: AbortSignal,
-        retry = true
+        retry = true,
+        requests: StalkerRequests = this.session
     ): Promise<Media[]> {
-        const parent = await this.hydrateShared(item, signal);
+        const parent = await this.hydrateShared(item, signal, true, requests);
         const generation = this.session.generation;
         const episodes = await stalkerEpisodes(
-            this.session,
+            requests,
             this.source,
             parent,
             signal
@@ -238,7 +236,7 @@ export class StalkerProvider implements ProviderClient {
             parent.raw.sharedReference &&
             generation !== this.session.generation
         ) {
-            if (retry) return this.episodes(item, signal, false);
+            if (retry) return this.episodes(item, signal, false, requests);
             throw new Error('Stalker session changed during episode lookup.');
         }
         if (parent.raw.sharedReference)
@@ -297,103 +295,15 @@ export class StalkerProvider implements ProviderClient {
         }
     }
 
-    async resolve(
-        item: Media,
-        signal: AbortSignal,
-        retry = true
-    ): Promise<import('@iptvnator/tv/util').Playback> {
-        const original = item;
-        const shared = !!(
-            item.raw.sharedReference ||
-            seriesForEpisode(item)?.raw.sharedReference
+    resolve(item: Media, signal: AbortSignal) {
+        return resolveStalkerMedia(
+            this.source,
+            this.session,
+            item,
+            signal,
+            (item, signal, requests) =>
+                this.hydrateShared(item, signal, true, requests)
         );
-        const started = this.session.generation;
-        item = await this.hydrateShared(item, signal);
-        retry &&= started === this.session.generation;
-        const restart = () => {
-            if (!retry)
-                throw new Error(
-                    'Stalker rejected the repaired playback session.'
-                );
-            return this.resolve(original, signal, false);
-        };
-        const generation = this.session.generation;
-        let cmd =
-            item.kind === 'episode'
-                ? await stalkerEpisodeCommand(
-                      this.session,
-                      this.source,
-                      item,
-                      signal
-                  )
-                : text(item.raw.cmd);
-        if (!cmd) throw new Error('Provider supplied no playback command.');
-        if (shouldResolveMovieFileId(item.raw, cmd)) {
-            const files = rows(
-                unwrap(
-                    await this.session.request(
-                        {
-                            type: 'vod',
-                            action: 'get_ordered_list',
-                            movie_id: item.providerId,
-                            p: 1,
-                        },
-                        signal
-                    )
-                )
-            );
-            if (!files[0]?.id) throw new Error('Movie has no playable file.');
-            cmd = `/media/file_${files[0].id}.mpg`;
-        }
-        if (shared && generation !== this.session.generation) return restart();
-        let url =
-            item.kind !== 'episode'
-                ? stalkerStaticPlaybackUrl(item, cmd)
-                : undefined;
-        if (!url) {
-            const result = (await this.session.request(
-                {
-                    type:
-                        item.kind === 'live'
-                            ? stalkerMediaReference(item)?.kind === 'radio'
-                                ? 'radio'
-                                : 'itv'
-                            : item.raw.origin === 'series'
-                              ? 'series'
-                              : 'vod',
-                    action: 'create_link',
-                    cmd,
-                    disable_ad: '0',
-                    download: '0',
-                    ...(item.raw.series && item.kind === 'episode'
-                        ? { type: 'vod', series: Number(item.raw.series) }
-                        : {}),
-                },
-                signal,
-                shared
-                    ? async () => ({
-                          js: {
-                              cmd: (await restart()).url,
-                          },
-                      })
-                    : undefined,
-                !shared || retry
-            )) as { js?: { cmd?: string } };
-            url = resolveStalkerPlaybackUrl(
-                this.source.endpoint ?? this.source.url,
-                cmd,
-                result?.js?.cmd ?? ''
-            );
-        }
-        if (!url || !/^https?:\/\//i.test(url))
-            throw new Error('No playable HTTP stream was returned.');
-        return {
-            url,
-            requiresHeaders: isStalkerStreamCredentialSafe(
-                this.source.endpoint ?? this.source.url,
-                url
-            ),
-        };
     }
     dispose() {
         this.bulk.dispose();
