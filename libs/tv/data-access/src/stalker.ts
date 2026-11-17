@@ -277,8 +277,17 @@ export class StalkerProvider implements ProviderClient {
         }
     }
 
-    async resolve(item: Media, signal: AbortSignal) {
+    async resolve(
+        item: Media,
+        signal: AbortSignal
+    ): Promise<import('@iptvnator/tv/util').Playback> {
+        const original = item;
+        const shared = !!(
+            item.raw.sharedReference ||
+            seriesForEpisode(item)?.raw.sharedReference
+        );
         item = await this.hydrateShared(item, signal);
+        const generation = this.session.generation;
         let cmd =
             item.kind === 'episode'
                 ? await stalkerEpisodeCommand(
@@ -306,6 +315,8 @@ export class StalkerProvider implements ProviderClient {
             if (!files[0]?.id) throw new Error('Movie has no playable file.');
             cmd = `/media/file_${files[0].id}.mpg`;
         }
+        if (shared && generation !== this.session.generation)
+            return this.resolve(original, signal);
         let url =
             item.kind !== 'episode'
                 ? resolveStalkerStaticPlaybackUrl(item.raw, cmd)
@@ -329,7 +340,14 @@ export class StalkerProvider implements ProviderClient {
                         ? { type: 'vod', series: Number(item.raw.series) }
                         : {}),
                 },
-                signal
+                signal,
+                shared
+                    ? async () => ({
+                          js: {
+                              cmd: (await this.resolve(original, signal)).url,
+                          },
+                      })
+                    : undefined
             )) as { js?: { cmd?: string } };
             url = resolveStalkerPlaybackUrl(
                 this.source.endpoint ?? this.source.url,

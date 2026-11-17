@@ -157,59 +157,131 @@ test('Stalker exact bulk matches tolerate unrelated duplicate channels', async (
     );
 });
 
-test('Stalker session repair retires commands verified with the previous token', async () => {
-    let expired = false;
-    let handshake = 0;
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => {
-        if (params.action === 'handshake')
+for (const trigger of ['catalog', 'link'])
+    test(`Stalker ${trigger} session repair retires commands verified with the previous token`, async () => {
+        let expired = false;
+        let handshake = 0;
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'handshake')
+                return {
+                    js: {
+                        token: ++handshake === 1 ? 'persisted' : 'renewed',
+                        random: 'synthetic',
+                    },
+                };
+            if (expired && params.token !== 'renewed')
+                return 'Authorization failed.';
+            if (params.action === 'create_link')
+                assert.fail(
+                    'An expired favorite command cannot be retried after repair.'
+                );
+            if (params.action === 'get_profile')
+                return { js: { id: 1, status: 0 } };
+            if (params.action !== 'get_ordered_list') return { js: [] };
             return {
                 js: {
-                    token: ++handshake === 1 ? 'persisted' : 'renewed',
-                    random: 'synthetic',
+                    total_items: expired ? 0 : 1,
+                    data: expired
+                        ? []
+                        : [
+                              {
+                                  id: '1042',
+                                  series: [1],
+                                  cmd: 'https://media.example/previous',
+                              },
+                          ],
                 },
             };
-        if (expired && params.token !== 'renewed')
-            return 'Authorization failed.';
-        if (params.action === 'get_profile')
-            return { js: { id: 1, status: 0 } };
-        if (params.action !== 'get_ordered_list') return { js: [] };
+        };
+        const source = {
+            ...portal,
+            endpoint: 'https://portal.example/server/load.php',
+            full: true,
+            token: 'persisted',
+            macAddress: '00:00:00:00:00:01',
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const signal = new AbortController().signal;
+        try {
+            await provider.connect(signal);
+            const parent = resolveFavoriteMedia(source, address);
+            assert(parent);
+            const loaded = await provider.details(parent, signal);
+            expired = true;
+            if (trigger === 'catalog')
+                await provider.catalog('live', '', 0, '', signal);
+            await assert.rejects(
+                provider.resolve(loaded, signal),
+                /unavailable/
+            );
+            assert.equal(handshake, 2);
+        } finally {
+            provider.dispose();
+        }
+    });
+
+test('Xtream catalog identity confirms a complete detail stream even without catalog playback fields', async () => {
+    const source = { ...portal, provider: 'xtream' as const };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_vod_info'
+            ? {
+                  movie_data: {
+                      stream_id: 42,
+                      direct_source: 'https://media.example/current',
+                  },
+              }
+            : [{ stream_id: 42, tmdb_id: 100 }];
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
+    assert(item);
+    assert.equal(
+        (await provider.resolve(item, new AbortController().signal)).url,
+        'https://media.example/current'
+    );
+});
+
+test('an exact Stalker favorite can open before a large catalog ends', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        assert.equal(params.p, 1);
         return {
             js: {
-                total_items: expired ? 0 : 1,
-                data: expired
-                    ? []
-                    : [
-                          {
-                              id: '1042',
-                              series: [1],
-                              cmd: 'https://media.example/previous',
-                          },
-                      ],
+                total_items: 10000,
+                max_page_items: 1,
+                data: [
+                    {
+                        id: '42',
+                        cmd: 'https://media.example/current',
+                        use_http_tmp_link: 0,
+                        wowza_tmp_link: 0,
+                    },
+                ],
             },
         };
     };
-    const source = {
-        ...portal,
-        endpoint: 'https://portal.example/server/load.php',
-        full: true,
-        token: 'persisted',
-        macAddress: '00:00:00:00:00:01',
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    const signal = new AbortController().signal;
-    try {
-        await provider.connect(signal);
-        const parent = resolveFavoriteMedia(source, address);
-        assert(parent);
-        const loaded = await provider.details(parent, signal);
-        expired = true;
-        await provider.catalog('live', '', 0, '', signal);
-        assert.equal(handshake, 2);
-        await assert.rejects(provider.resolve(loaded, signal), /unavailable/);
-    } finally {
-        provider.dispose();
-    }
+    const provider = createProvider(portal, transport, async () => undefined);
+    const item = resolveFavoriteMedia(portal, {
+        ...address,
+        content: { provider: 'stalker', kind: 'movie', id: '42' },
+    });
+    assert(item);
+    assert.equal(
+        (await provider.resolve(item, new AbortController().signal)).url,
+        'https://media.example/current'
+    );
 });
 
 for (const catalog of [

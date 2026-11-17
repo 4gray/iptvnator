@@ -320,7 +320,8 @@ episode lookup, including for edits just acknowledged by the server and saved
 items resumed after restart. Resuming a shared series episode verifies the
 parent and matches the episode against the current provider response. Repairs
 to parent presentation preserve this shared reference. A repaired provider
-session retires commands verified with its earlier token.
+session retires commands verified with its earlier token. A repair triggered by
+link creation restarts the shared lookup before retrying the command.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
@@ -341,7 +342,8 @@ Embedded series stay local if they have no valid episode numbers or more than
 reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
 catalog when opened. Sparse movie and series details also check the catalog for conflicting
-identity metadata. TV-only and shared movies with contradictory identity hints
+identity metadata. Catalog identity can confirm complete details without
+supplying its own playback fields. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a

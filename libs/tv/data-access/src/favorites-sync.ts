@@ -32,6 +32,7 @@ import { FavoritesError } from './favorites-error';
 import {
     latestFavoriteBase,
     retireFavoriteContexts,
+    restoreLocalFavoriteEdits,
 } from './favorites-archive';
 
 /** Queues an optimistic member edit. Returns the pending intent for delivery. */
@@ -379,6 +380,19 @@ export function discardFavoriteIntents(data: UserData): UserData {
         };
     }
     return { ...data, sharedFavorites };
+}
+
+export function setFavoriteConsent(
+    data: UserData,
+    shared: boolean,
+    consent: string
+): UserData {
+    return discardFavoriteIntents({
+        ...(shared ? data : restoreLocalFavoriteEdits(data)),
+        favoritesMode: shared ? 'shared' : 'local',
+        favoritesConsent: consent,
+        favoritesDeviceId: data.favoritesDeviceId || createRandomId(),
+    });
 }
 
 export type { FavoriteSourceContext };

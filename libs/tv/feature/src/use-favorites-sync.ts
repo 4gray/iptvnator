@@ -8,8 +8,7 @@ import {
     favoriteDecisions,
     mediaFavoriteReference,
     queueFavorite,
-    discardFavoriteIntents,
-    restoreLocalFavoriteEdits,
+    setFavoriteConsent,
     sharedFavoriteCounts,
     type UserDataRepository,
     favoriteItems,
@@ -95,11 +94,22 @@ export function useFavoritesSync(
                       refresh.verified
                   )
                 : 0;
-            await deliver(repo, server, start, job.signal, refresh.verified);
-            releaseSync(job);
-            const result = await refresh.status(skipped);
-            if (lane.current.owns(job) && ownsLibrary(repo.data, start))
-                setStatus(result);
+            try {
+                await deliver(
+                    repo,
+                    server,
+                    start,
+                    job.signal,
+                    refresh.verified
+                );
+            } finally {
+                releaseSync(job);
+                if (server.canQueueOffline) {
+                    const result = await refresh.status(skipped);
+                    if (lane.current.owns(job) && ownsLibrary(repo.data, start))
+                        setStatus(result);
+                }
+            }
         } catch (failure) {
             if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
                 setStatus('Not synchronized');
@@ -185,7 +195,7 @@ export function useFavoritesSync(
                     sameFavorite(favorite, item, source.provider)
                 )
             ) {
-                await local.favorite(item, false);
+                await local.favorite(item, desired === false ? false : undefined);
                 return true;
             }
             const { context, offline } = await contextForEdit(
@@ -302,15 +312,7 @@ export function useFavoritesSync(
             if (shared) await server.verify(job.signal);
             await repo.update((current) =>
                 lane.current.owns(job) && ownsLibrary(current, start)
-                    ? discardFavoriteIntents({
-                          ...(shared
-                              ? current
-                              : restoreLocalFavoriteEdits(current)),
-                          favoritesMode: shared ? 'shared' : 'local',
-                          favoritesConsent: consent,
-                          favoritesDeviceId:
-                              current.favoritesDeviceId || createRandomId(),
-                      })
+                    ? setFavoriteConsent(current, shared, consent)
                     : current
             );
         } catch (failure) {
@@ -356,11 +358,8 @@ export function useFavoritesSync(
         data.library?.token,
     ]);
     useEffect(() => {
-        if (playing) lane.current.cancel();
-    }, [playing]);
-    useEffect(() => {
-        if (!repo.data.library) lane.current.cancel();
-    }, [data.library?.instanceId]);
+        if (playing || !data.library) lane.current.cancel();
+    }, [playing, data.library?.instanceId]);
     useEffect(() => () => lane.current.cancel(), []);
 
     const visible = useMemo(() => favoriteItems(data), [data]);

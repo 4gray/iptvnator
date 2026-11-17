@@ -310,7 +310,7 @@ export class XtreamProvider implements ProviderClient {
                 return undefined;
             });
         const selected = xtreamFavoriteCatalogSource(item, rows(catalog));
-        if (selected?.confirmed) return selected.source;
+        if (selected?.confirmed && selected.source) return selected.source;
         if (selected || fresh || loaded || archived)
             xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
         return (

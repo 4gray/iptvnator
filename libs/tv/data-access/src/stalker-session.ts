@@ -193,13 +193,16 @@ export class StalkerSession {
 
     async request(
         params: Record<string, string | number>,
-        signal: AbortSignal
+        signal: AbortSignal,
+        afterRepair?: () => Promise<unknown>
     ): Promise<unknown> {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
         const liveLink =
             params.type === 'itv' && params.action === 'create_link';
+        const generation = this.generation;
         if (liveLink) await this.prepareLive(signal);
+        if (afterRepair && generation !== this.generation) return afterRepair();
         const failedToken = this.source.token;
         let result;
         try {
@@ -215,7 +218,9 @@ export class StalkerSession {
         }
         if (isStalkerAuthFailureResponse(result)) {
             if (this.source.token && this.source.token !== failedToken)
-                return this.request(params, signal);
+                return afterRepair
+                    ? afterRepair()
+                    : this.request(params, signal);
             if (!this.repair)
                 this.repair = (async () => {
                     this.source.token = undefined;
@@ -226,6 +231,7 @@ export class StalkerSession {
                 });
             await this.repair;
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            if (afterRepair) return afterRepair();
             if (liveLink) await this.prepareLive(signal);
             result = await this.raw(params, signal);
             if (isStalkerAuthFailureResponse(result))

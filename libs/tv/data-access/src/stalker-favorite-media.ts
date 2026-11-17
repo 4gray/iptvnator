@@ -153,6 +153,8 @@ export async function hydrateSharedStalker(
                 if (result.totalKnown) total = result.total;
                 if (!collect(result.data, seen)) break;
                 received += result.data.length;
+                const exact = resolved(true);
+                if (exact) return exact;
                 if (complete) {
                     const media = resolved(!!search || genre !== globalGenre);
                     if (media) return media;

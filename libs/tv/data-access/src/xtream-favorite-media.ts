@@ -60,27 +60,30 @@ export function xtreamFavoriteCatalogSource(
     const expected = xtreamMediaFavoriteHints(item);
     let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
     let conflict = false;
+    let matched = false;
+    let confirmed = false;
     for (const row of catalog) {
         if (Number(row.stream_id ?? row.id) !== expectedId) continue;
+        matched = true;
         const actual = xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(expected, actual)) {
             conflict = true;
             continue;
         }
-        const source = resolveXtreamVodPlaybackSource({
-            movie_data: row,
-        } as unknown as XtreamVodDetails);
-        if (!source) continue;
         if (
             (!expected.tmdbId || expected.tmdbId === actual.tmdbId) &&
             (!expected.releaseYear ||
                 expected.releaseYear === actual.releaseYear)
         )
-            return { source, confirmed: true };
+            confirmed = true;
+        const source = resolveXtreamVodPlaybackSource({
+            movie_data: row,
+        } as unknown as XtreamVodDetails);
+        if (confirmed && source) return { source, confirmed: true };
         fallback ??= source;
     }
-    if (conflict) throw identityConflict();
-    return fallback ? { source: fallback, confirmed: false } : undefined;
+    if (conflict && !confirmed) throw identityConflict();
+    return matched ? { source: fallback, confirmed } : undefined;
 }
 
 export function confirmXtreamFavoriteDetails(
