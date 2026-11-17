@@ -13,6 +13,7 @@ import {
     pendingFavorites,
     resolveFavoriteMedia,
     restoreLocalFavoriteEdits,
+    resolveFavoriteConflict,
     ServerFavorites,
 } from '@iptvnator/tv/data-access';
 import { initialData, type Media, type Source } from '@iptvnator/tv/util';
@@ -114,6 +115,12 @@ test('leaving shared mode applies each queued Xtream edit to its original movie'
         }
     );
     assert.deepEqual(pendingFavorites(conflicted), []);
+    const chosen = resolveFavoriteConflict(conflicted, key, true);
+    assert.deepEqual(restoreLocalFavoriteEdits(chosen).favorites, [
+        other,
+        replacement,
+    ]);
+    assert.equal(pendingFavorites(chosen)[0].entry.record.pending.length, 1);
     assert.deepEqual(restoreLocalFavoriteEdits(conflicted).favorites, [
         other,
         replacement,

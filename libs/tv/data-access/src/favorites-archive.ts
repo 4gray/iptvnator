@@ -28,7 +28,7 @@ export function restoreLocalFavoriteEdits(
             else if (!favorites.some(matches))
                 favorites = [...favorites, media];
         };
-        const pending = entry.record.pending;
+        const pending = [...(entry.localEdits ?? []), ...entry.record.pending];
         const manual = pending.filter(
             ({ consentGeneration, operation }) =>
                 consentGeneration === data.favoritesConsent &&
@@ -86,6 +86,7 @@ export function retireFavoriteContexts(
             ...entry,
             editMedia: undefined,
             importOperations: undefined,
+            localEdits: undefined,
             record: {
                 ...entry.record,
                 state: base,

@@ -314,10 +314,7 @@ export class XtreamProvider implements ProviderClient {
         if (selected || fresh || loaded || archived)
             xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
         return (
-            (catalog !== undefined ? fresh : null) ??
-            loaded ??
-            selected?.source ??
-            archived
+            (selected ? fresh : null) ?? loaded ?? selected?.source ?? archived
         );
     }
 

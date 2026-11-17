@@ -114,6 +114,18 @@ export function resolveFavoriteConflict(
                 ...entry,
                 editMedia: undefined,
                 importOperations: undefined,
+                localEdits:
+                    choice === true && address.content.provider === 'xtream'
+                        ? [
+                              ...(entry.localEdits ?? []),
+                              ...record.pending.filter(
+                                  ({ operation }) =>
+                                      !entry.importOperations?.includes(
+                                          operation.operationId
+                                      )
+                              ),
+                          ]
+                        : undefined,
                 record: { base, state: base, pending: [] },
             },
         },

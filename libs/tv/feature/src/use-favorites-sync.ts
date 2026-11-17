@@ -131,11 +131,8 @@ export function useFavoritesSync(
             item.kind === 'episode'
         )
             return false;
-        const member =
-            desired ??
-            !favoriteItems(start).some((favorite) =>
-                sameFavorite(favorite, item, source.provider)
-            );
+        let member =
+            desired ?? !isFavoriteIn(favoriteItems(start), item, start.sources);
         const content = await mediaFavoriteReference(item, source);
         if (!content) return false;
         const sourceId = source.libraryId;
@@ -226,6 +223,13 @@ export function useFavoritesSync(
                         [sourceId]: context,
                     },
                 };
+                member =
+                    desired ??
+                    !isFavoriteIn(
+                        favoriteItems(current),
+                        item,
+                        current.sources
+                    );
                 return queueFavorite(
                     next,
                     source,
@@ -360,19 +364,14 @@ export function useFavoritesSync(
     useEffect(() => () => lane.current.cancel(), []);
 
     const visible = useMemo(() => favoriteItems(data), [data]);
+    const counts = sharedFavoriteCounts(data);
     const favoritesSync = {
         busy,
         status,
         error,
         mode: data.favoritesMode,
-        shareableCount: data.favorites.filter(
-            (item) =>
-                item.kind !== 'episode' &&
-                data.sources.some(
-                    (source) => source.id === item.sourceId && source.libraryId
-                )
-        ).length,
-        counts: sharedFavoriteCounts(data),
+        shareableCount: counts.shareable,
+        counts,
         conflicts: favoriteDecisions(data),
         resolveConflict: async (key: string, choice: boolean | 'remove') => {
             try {

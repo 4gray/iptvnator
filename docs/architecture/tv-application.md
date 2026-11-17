@@ -282,7 +282,8 @@ retires the queued sequence if the server already matches the TV's final choice.
 Each queued edit uses the preceding operation's revision while its receipt is
 pending, including when a refresh has already seen the server apply it.
 Divergent edits pause for an explicit choice in Library & sync, retaining
-the unsent Xtream sequence for local replay. This includes
+the unsent Xtream sequence for local replay. Confirming the TV choice retains
+that sequence locally until the fresh operation settles. This includes
 two Xtream saves with contradictory identity hints at the same provider ID.
 Confirming the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
 the old scope. The TV retains the selected item for an unsent edit independently
@@ -317,7 +318,9 @@ Shared Stalker snapshots carry no playback commands. The TV confirms one
 unambiguous provider row in the current provider session before playback or
 episode lookup, including for edits just acknowledged by the server and saved
 items resumed after restart. Resuming a shared series episode verifies the
-parent and matches the episode against the current provider response.
+parent and matches the episode against the current provider response. Repairs
+to parent presentation preserve this shared reference. A repaired provider
+session retires commands verified with its earlier token.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback

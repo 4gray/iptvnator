@@ -27,6 +27,13 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
         return episode;
     const saved = seriesForEpisode(episode);
     const raw = { ...parent.raw };
+    if (saved?.raw.sharedReference && !raw.sharedReference)
+        raw.sharedReference = saved.raw.sharedReference;
+    if (
+        saved?.raw.sharedFavoriteIncarnation !== undefined &&
+        raw.sharedFavoriteIncarnation === undefined
+    )
+        raw.sharedFavoriteIncarnation = saved.raw.sharedFavoriteIncarnation;
     delete raw.details;
     const snapshot: Media = {
         id: parent.id,

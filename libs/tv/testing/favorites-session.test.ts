@@ -10,6 +10,7 @@ import {
 import {
     favoriteSourceContext,
     initialData,
+    recoverSeriesContext,
     type Source,
 } from '@iptvnator/tv/util';
 
@@ -68,7 +69,21 @@ test('a resumed shared Stalker episode verifies its parent and refreshes its com
     const signal = new AbortController().signal;
     const [episode] = await first.episodes(parent, signal);
     assert(episode?.parentSeries?.raw.sharedReference);
-    const saved = structuredClone(episode);
+    const untagged = {
+        ...episode.parentSeries,
+        raw: { ...episode.parentSeries.raw, sharedReference: undefined },
+    };
+    const repaired = recoverSeriesContext(
+        {
+            ...initialData(),
+            history: [
+                { item: episode, seconds: 15, duration: 100, updated: 1 },
+            ],
+        },
+        [untagged]
+    );
+    const saved = structuredClone(repaired.history[0].item);
+    assert.deepEqual(saved.parentSeries?.raw.sharedReference, address.content);
     first.dispose();
     command = 'https://media.example/current';
     const second = createProvider(portal, transport, async () => undefined);
@@ -111,6 +126,122 @@ test('Stalker favorite lookup uses the same all-items wildcard as Live', async (
         'https://media.example/live'
     );
 });
+
+test('Stalker exact bulk matches tolerate unrelated duplicate channels', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        assert.equal(params.action, 'get_all_channels');
+        const other = { id: '10', cmd: 'https://media.example/other' };
+        return {
+            js: [
+                other,
+                other,
+                {
+                    id: '42',
+                    cmd: 'https://media.example/live',
+                    use_http_tmp_link: 0,
+                    wowza_tmp_link: 0,
+                },
+            ],
+        };
+    };
+    const provider = createProvider(portal, transport, async () => undefined);
+    const item = resolveFavoriteMedia(portal, {
+        ...address,
+        content: { provider: 'stalker', kind: 'live', id: '42' },
+    });
+    assert(item);
+    assert.equal(
+        (await provider.resolve(item, new AbortController().signal)).url,
+        'https://media.example/live'
+    );
+});
+
+test('Stalker session repair retires commands verified with the previous token', async () => {
+    let expired = false;
+    let handshake = 0;
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'handshake')
+            return {
+                js: {
+                    token: ++handshake === 1 ? 'persisted' : 'renewed',
+                    random: 'synthetic',
+                },
+            };
+        if (expired && params.token !== 'renewed')
+            return 'Authorization failed.';
+        if (params.action === 'get_profile')
+            return { js: { id: 1, status: 0 } };
+        if (params.action !== 'get_ordered_list') return { js: [] };
+        return {
+            js: {
+                total_items: expired ? 0 : 1,
+                data: expired
+                    ? []
+                    : [
+                          {
+                              id: '1042',
+                              series: [1],
+                              cmd: 'https://media.example/previous',
+                          },
+                      ],
+            },
+        };
+    };
+    const source = {
+        ...portal,
+        endpoint: 'https://portal.example/server/load.php',
+        full: true,
+        token: 'persisted',
+        macAddress: '00:00:00:00:00:01',
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    try {
+        await provider.connect(signal);
+        const parent = resolveFavoriteMedia(source, address);
+        assert(parent);
+        const loaded = await provider.details(parent, signal);
+        expired = true;
+        await provider.catalog('live', '', 0, '', signal);
+        assert.equal(handshake, 2);
+        await assert.rejects(provider.resolve(loaded, signal), /unavailable/);
+    } finally {
+        provider.dispose();
+    }
+});
+
+for (const catalog of [
+    [],
+    [{ stream_id: 99, tmdb_id: 100, container_extension: 'mp4' }],
+])
+    test(`sparse Xtream playback requires its own catalog row (${catalog.length} rows)`, async () => {
+        const source = { ...portal, provider: 'xtream' as const };
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_vod_info'
+                ? { movie_data: { stream_id: 42, container_extension: 'mp4' } }
+                : catalog;
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = resolveFavoriteMedia(
+            source,
+            {
+                ...address,
+                content: { provider: 'xtream', kind: 'movie', id: '42' },
+            },
+            { tmdbId: '100' }
+        );
+        assert(item);
+        await assert.rejects(
+            provider.resolve(item, new AbortController().signal),
+            /no complete/
+        );
+    });
 
 test('an incomplete M3U row cannot replace a successfully indexed playlist', async () => {
     const source: Source = {

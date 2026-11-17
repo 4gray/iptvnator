@@ -28,6 +28,9 @@ describe('Stalker favorite catalog coverage', () => {
         expect(completeStalkerBulkRows({ js: { data: [row, null] } })).toEqual(
             []
         );
+        expect(
+            completeStalkerBulkRows({ js: { data: [row, {}], total_items: 2 } })
+        ).toEqual([]);
     });
 
     it.each(['', '  '])(

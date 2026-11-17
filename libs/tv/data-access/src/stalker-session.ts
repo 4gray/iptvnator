@@ -12,6 +12,7 @@ import { Source } from '@iptvnator/tv/util';
 import { ProviderRequestError, ProviderTransport } from './transport';
 /** One source, one serialized repair. Credentials never leave this configured backend. */
 export class StalkerSession {
+    generation = 0;
     private repair?: Promise<void>;
     private watchdog?: ReturnType<typeof setInterval>;
     private livePreparation?: Promise<void>;
@@ -134,6 +135,7 @@ export class StalkerSession {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
         this.source.token = result.token;
+        this.generation++;
         await this.save({ ...this.source });
         if (this.watchdog) clearInterval(this.watchdog);
         this.watchdog = undefined;

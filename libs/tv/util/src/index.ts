@@ -159,6 +159,8 @@ export interface SharedFavoriteEntry {
     editMedia?: Media | null;
     /** Import adds accept a conflict receipt without replacing server choices. */
     importOperations?: string[];
+    /** Paused manual edits retained for local replay while a fresh choice is delivered. */
+    localEdits?: SharedFavoriteEntry['record']['pending'];
 }
 export function favoriteSourceContext(data: UserData, sourceId: string) {
     return Object.prototype.hasOwnProperty.call(

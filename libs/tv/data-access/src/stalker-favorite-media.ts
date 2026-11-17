@@ -33,6 +33,7 @@ export async function hydrateSharedStalker(
               ? 'series'
               : 'movie';
     let match: { key: string; media: Media } | undefined;
+    let duplicate = false;
     function collect(data: Record<string, unknown>[], seen?: Set<string>) {
         for (const raw of data) {
             const candidate = toMedia(
@@ -43,7 +44,7 @@ export async function hydrateSharedStalker(
             const legacy = stalkerMediaReference(candidate, true);
             if (!canonical) continue;
             const canonicalKey = favoriteReferenceKey(canonical);
-            if (seen?.has(canonicalKey)) return false;
+            if (seen?.has(canonicalKey)) duplicate = true;
             seen?.add(canonicalKey);
             if (
                 canonicalKey !== key &&
@@ -67,6 +68,7 @@ export async function hydrateSharedStalker(
         return true;
     }
     const resolved = (exact = false) => {
+        if (duplicate && match?.key !== key) return;
         if (exact && match?.key !== key) return;
         const media = match?.media;
         const needsCommand = ref.kind !== 'series' || ref.mode === 'embedded';
@@ -97,6 +99,7 @@ export async function hydrateSharedStalker(
             if (media) return media;
         }
         match = undefined;
+        duplicate = false;
     }
     const pages = new StalkerPagedCatalog((params, signal) =>
         session.request(params, signal)
@@ -116,6 +119,7 @@ export async function hydrateSharedStalker(
     for (const genre of genres)
         for (const search of hint ? [hint, ''] : ['']) {
             match = undefined;
+            duplicate = false;
             let total: number | undefined;
             let received = 0;
             const seen = new Set<string>();

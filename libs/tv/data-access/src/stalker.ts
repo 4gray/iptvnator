@@ -43,8 +43,11 @@ export class StalkerProvider implements ProviderClient {
     private session: StalkerSession;
     private pages: StalkerPagedCatalog;
     private bulk: StalkerEpgBulk;
-    private verifiedFavorites = new WeakSet<object>();
-    private verifiedChannelIds = new WeakMap<object, string>();
+    private verifiedFavorites = new WeakMap<object, number>();
+    private verifiedChannelIds = new WeakMap<
+        object,
+        { id: string; generation: number }
+    >();
     constructor(
         private source: Source,
         transport: ProviderTransport,
@@ -155,7 +158,8 @@ export class StalkerProvider implements ProviderClient {
     }
     private async hydrateShared(item: Media, signal: AbortSignal) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        if (this.verifiedFavorites.has(item.raw)) return item;
+        if (this.verifiedFavorites.get(item.raw) === this.session.generation)
+            return item;
         const parent = seriesForEpisode(item);
         if (parent?.raw.sharedReference) {
             const episodes = await this.episodes(parent, signal);
@@ -180,9 +184,12 @@ export class StalkerProvider implements ProviderClient {
             (raw, kind) => this.media(raw, kind)
         );
         if (hydrated !== item && !signal.aborted) {
-            this.verifiedFavorites.add(hydrated.raw);
+            this.verifiedFavorites.set(hydrated.raw, this.session.generation);
             if (hydrated.kind === 'live')
-                this.verifiedChannelIds.set(item.raw, hydrated.providerId);
+                this.verifiedChannelIds.set(item.raw, {
+                    id: hydrated.providerId,
+                    generation: this.session.generation,
+                });
         }
         return hydrated;
     }
@@ -213,14 +220,19 @@ export class StalkerProvider implements ProviderClient {
         );
         if (parent.raw.sharedReference)
             for (const episode of episodes)
-                this.verifiedFavorites.add(episode.raw);
+                this.verifiedFavorites.set(
+                    episode.raw,
+                    this.session.generation
+                );
         return episodes;
     }
     async epg(item: Media, signal: AbortSignal) {
         if (stalkerMediaReference(item)?.kind === 'radio') return [];
+        const verified = this.verifiedChannelIds.get(item.raw);
         const channelId =
-            this.verifiedChannelIds.get(item.raw) ??
-            (await this.hydrateShared(item, signal)).providerId;
+            verified?.generation === this.session.generation
+                ? verified.id
+                : (await this.hydrateShared(item, signal)).providerId;
         let bulk: Record<string, unknown> = {};
         try {
             bulk = await this.bulk.get(signal);

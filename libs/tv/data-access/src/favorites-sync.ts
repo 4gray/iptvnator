@@ -232,6 +232,7 @@ export function commitFavoriteResult(
         importOperations: entry.importOperations?.filter((id) =>
             pending.some(({ operation }) => operation.operationId === id)
         ),
+        localEdits: pending.length || conflict ? entry.localEdits : undefined,
         record: {
             ...entry.record,
             base,
@@ -315,6 +316,7 @@ export function mergeFavoriteSource(
                 : ((media ? media.get(key) : current?.media) ??
                   (!entry.state.member ? localMatches.get(key) : undefined)),
             importOperations: current?.importOperations,
+            localEdits: current?.localEdits,
             record:
                 current?.record.conflict || current?.record.pending.length
                     ? {
@@ -355,6 +357,7 @@ export function discardFavoriteIntents(data: UserData): UserData {
         );
         if (
             live.length === pending.length &&
+            !(entry.localEdits?.length && !data.favoritesConsent) &&
             !(entry.record.conflict && !data.favoritesConsent)
         )
             continue;
@@ -362,6 +365,7 @@ export function discardFavoriteIntents(data: UserData): UserData {
         sharedFavorites[key] = {
             ...entry,
             editMedia: live.length ? (favoriteMedia(entry) ?? null) : undefined,
+            localEdits: data.favoritesConsent ? entry.localEdits : undefined,
             importOperations: entry.importOperations?.filter((id) =>
                 live.some(({ operation }) => operation.operationId === id)
             ),

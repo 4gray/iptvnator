@@ -25,7 +25,13 @@ export function stalkerFavoritePageComplete(
 }
 
 function isWireRow(row: unknown): row is StalkerWireRow {
-    return !!row && typeof row === 'object' && !Array.isArray(row);
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+    const value = row as StalkerWireRow;
+    return [value.id, value.stream_id, value.series_id, value.movie_id].some(
+        (id) =>
+            (typeof id === 'string' && !!id.trim()) ||
+            (typeof id === 'number' && Number.isFinite(id))
+    );
 }
 
 function hasTotal(value: unknown) {

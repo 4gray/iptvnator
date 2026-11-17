@@ -61,7 +61,7 @@ test('a failed source refresh leaves other sources able to deliver shared favori
         .toBe(true);
 });
 
-test('the first verified favorite save leaves its open detail editable', async ({
+test('a first verified favorite supports overlapping toggles and further edits', async ({
     page,
     request,
 }) => {
@@ -82,12 +82,20 @@ test('the first verified favorite save leaves its open detail editable', async (
         release = resolve;
     });
     let first = true;
+    let verificationRequests = 0;
+    let releaseEdits!: () => void;
+    const editsPaused = new Promise<void>((resolve) => {
+        releaseEdits = resolve;
+    });
     await page.route(
         `${server}/v1/favorites/sources/first-save`,
         async (route) => {
             if (first) {
                 first = false;
                 await paused;
+            } else if (verificationRequests < 2) {
+                verificationRequests++;
+                await editsPaused;
             }
             await route.continue().catch(() => undefined);
         }
@@ -96,6 +104,25 @@ test('the first verified favorite save leaves its open detail editable', async (
         await chooseTv(page, 'Favorites', 'shared');
         await nav(page, 'Movies');
         await page.locator('.poster-card').first().click();
+        await page
+            .getByRole('button', { name: '♡ Add to favorites' })
+            .evaluate((button) => {
+                (button as HTMLButtonElement).click();
+                (button as HTMLButtonElement).click();
+            });
+        await expect.poll(() => verificationRequests).toBe(2);
+        releaseEdits();
+        await expect
+            .poll(
+                async () =>
+                    Object.values((await snapshot(page)).sharedFavorites)[0]
+                        ?.record.pending.length
+            )
+            .toBe(2);
+        expect(
+            Object.values((await snapshot(page)).sharedFavorites)[0].record
+                .state.member
+        ).toBe(false);
         await page.getByRole('button', { name: '♡ Add to favorites' }).click();
         await expect(
             page.getByRole('button', { name: '♥ Saved' })
@@ -109,6 +136,7 @@ test('the first verified favorite save leaves its open detail editable', async (
                 .state.member
         ).toBe(false);
     } finally {
+        releaseEdits();
         release();
     }
 });
