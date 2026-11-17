@@ -188,6 +188,19 @@
     opacity: 0.84;
 }
 
+.channel-status {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.channel-status-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    vertical-align: middle;
+    margin-inline-end: 2px;
+}
+
 .epg-timeline {
     min-width: 0;
     display: grid;
@@ -399,7 +412,7 @@
 }
 
 /* Reserved slot: keeps the column geometry stable while the row has no
-   programme yet (or none at all), so the star never jumps. */
+   programme yet (or none at all), so the favourite heart never jumps. */
 .program-info-button.slot-empty {
     visibility: hidden;
     pointer-events: none;
