@@ -66,6 +66,10 @@ Connected is a backend health/auth check, not proof that the portal has
 reconnected. See the architecture contract for retry and playback ownership.
 
 `tv-e2e` owns isolated ports 4311, 3433, 3434, 3420 and 3421.
+Each run uses a UUID-scoped backend data directory so recycled process IDs
+cannot reopen an older test store. Scope repeated fixture operation IDs by source incarnation.
+Historical IndexedDB fixtures retire the app before replacing saved history,
+then reload it; live background saves must not race fixture preparation.
 Concurrent worktrees can set `TV_E2E_PORT_OFFSET=10000` to move these servers
 and the shared test helpers together without stopping an existing run. It starts the built TV
 client, actual web backend, and existing Stalker/Xtream mocks. Its explicit Nx

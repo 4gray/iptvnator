@@ -310,7 +310,7 @@ test('TV shared favorites receive and write membership, then disconnect to the l
         data: {
             address,
             operation: {
-                operationId: 'synthetic-add',
+                operationId: `synthetic-add-${address.sourceIncarnation}`,
                 deviceId: 'synthetic-web-device',
                 expectedRevision: 0,
                 member: true,
@@ -376,7 +376,7 @@ test('TV shared favorites receive and write membership, then disconnect to the l
         data: {
             address,
             operation: {
-                operationId: 'synthetic-add-again',
+                operationId: `synthetic-add-again-${address.sourceIncarnation}`,
                 deviceId: 'synthetic-web-device',
                 expectedRevision: 2,
                 member: true,
