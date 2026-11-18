@@ -108,10 +108,13 @@ export async function refreshSources(
         const merge = (
             media: Map<string, Media> | undefined,
             incarnations: (string | undefined)[],
-            jobSignal = signal
+            jobSignal = signal,
+            generation?: number
         ) =>
             repo.update((current) =>
                 !jobSignal.aborted &&
+                (generation === undefined ||
+                    generation === catalogs.generation(source)) &&
                 ownsLibrary(current, start) &&
                 ownsSource(current, source) &&
                 incarnations.includes(
@@ -142,10 +145,12 @@ export async function refreshSources(
                         ?.sourceIncarnation !== context.sourceIncarnation
                 )
                     return;
+                const generation = catalogs.generation(source);
                 const media = await resolve(hydrationSignal, force).catch(
                     (failure: unknown) => {
                         if (hydrationSignal.aborted) throw failure;
-                        failures.set(sourceId, context.sourceIncarnation);
+                        if (generation === catalogs.generation(source))
+                            failures.set(sourceId, context.sourceIncarnation);
                         return undefined;
                     }
                 );
@@ -153,7 +158,8 @@ export async function refreshSources(
                     await merge(
                         media,
                         [context.sourceIncarnation],
-                        hydrationSignal
+                        hydrationSignal,
+                        generation
                     );
             });
         } else {

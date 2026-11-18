@@ -7,6 +7,8 @@ import {
     findEpisode,
     recoverSeriesContext,
     seriesForEpisode,
+    seriesListKey,
+    xtreamMediaFavoriteHints,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -47,7 +49,8 @@ export function useVodSequence(tv: TvModel) {
         if (tv.selected) parents.push(tv.selected);
         const result = new Map<string, { episode: Media; parent?: Media }>();
         for (const episode of candidates) {
-            const id = episode.parentId;
+            const parent = seriesForEpisode(episode, parents);
+            const id = seriesListKey(episode, parent);
             if (
                 episode.kind !== 'episode' ||
                 episode.sourceId !== tv.data.activeId ||
@@ -57,7 +60,7 @@ export function useVodSequence(tv: TvModel) {
                 continue;
             result.set(id, {
                 episode,
-                parent: seriesForEpisode(episode, parents),
+                parent,
             });
             if (result.size === 3) break;
         }
@@ -73,6 +76,7 @@ export function useVodSequence(tv: TvModel) {
         tv.data.favoritesMode,
         tv.selected,
     ]);
+    const currentKey = current ? targets.keys().next().value : undefined;
     // A delayed catalog can make an exact parent available without changing the episode.
     const key = JSON.stringify(
         Array.from(targets, ([id, { episode, parent }]) => [
@@ -80,6 +84,8 @@ export function useVodSequence(tv: TvModel) {
             episode.id,
             episode.seriesTitle,
             parent?.id,
+            parent?.raw.sharedFavoriteIncarnation,
+            parent && xtreamMediaFavoriteHints(parent),
         ])
     );
     useLayoutEffect(() => {
@@ -97,8 +103,8 @@ export function useVodSequence(tv: TvModel) {
             setBusy(false);
             if (current) setFailed(true);
         }, 15000);
-        if (current && findEpisode(current, tv.episodes)) {
-            cache.current.lists.set(current.parentId!, tv.episodes);
+        if (current && currentKey && findEpisode(current, tv.episodes)) {
+            cache.current.lists.set(currentKey, tv.episodes);
             if (cache.current.lists.size > 12)
                 cache.current.lists.delete(
                     cache.current.lists.keys().next().value!
@@ -187,7 +193,7 @@ export function useVodSequence(tv: TvModel) {
     const supplied =
         current && findEpisode(current, tv.episodes)
             ? tv.episodes
-            : (lists.get(current?.parentId ?? '') ?? []);
+            : (lists.get(currentKey ?? '') ?? []);
     const next = current && nextEpisode(current, supplied);
     return {
         lists,

@@ -103,19 +103,10 @@ export function useFavoritesSync(
                       refresh.verified
                   )
                 : 0;
-            try {
-                await deliver(
-                    repo,
-                    server,
-                    start,
-                    job.signal,
-                    refresh.verified
-                );
-            } finally {
-                releaseSync(job);
-                if (server.canQueueOffline && lane.current.owns(job))
-                    await hydration.hydrate(start, refresh, skipped, manual);
-            }
+            await deliver(repo, server, start, job.signal, refresh.verified);
+            releaseSync(job);
+            if (server.canQueueOffline && lane.current.owns(job))
+                await hydration.hydrate(start, refresh, skipped, manual);
         } catch (failure) {
             if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
                 setStatus('Not synchronized');
@@ -217,6 +208,7 @@ export function useFavoritesSync(
                 await retireContext(repo, start, sourceId, incarnation, signal);
                 throw staleFavoriteEdit();
             }
+            if (source.provider === 'm3u' && member) m3u.invalidate(source);
             await repo.update((current) => {
                 if (
                     !ownsLibrary(current, start) ||
@@ -258,7 +250,6 @@ export function useFavoritesSync(
                     favoriteEditScope(start, context.sourceIncarnation)
                 );
             local.favoriteNotice.clearError('Retry saving shared favorite');
-            if (source.provider === 'm3u' && member) m3u.invalidate(source);
             if (running.current) sendAgain.current = true;
             else void run();
         } catch (failure) {

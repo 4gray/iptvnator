@@ -291,6 +291,7 @@ export async function m3uFavoriteIndex(
 }
 
 export class FavoriteM3uCatalogs {
+    private generations = new Map<string, number>();
     private inline = new WeakMap<
         Record<string, unknown>[],
         Map<string, Record<string, unknown>>
@@ -305,9 +306,13 @@ export class FavoriteM3uCatalogs {
     >();
 
     invalidate(source: Source) {
+        this.generations.set(source.id, this.generation(source) + 1);
         if (source.m3uItems) this.inline.delete(source.m3uItems);
         for (const cached of this.urls.values())
             if (cached.sourceId === source.id) cached.expires = 0;
+    }
+    generation(source: Source) {
+        return this.generations.get(source.id) ?? 0;
     }
     async index(
         source: Source,
@@ -315,10 +320,19 @@ export class FavoriteM3uCatalogs {
         signal: AbortSignal,
         refresh: boolean
     ) {
+        const generation = this.generation(source);
+        const current = () => {
+            if (signal.aborted || generation !== this.generation(source))
+                throw new DOMException(
+                    'Playlist lookup was superseded.',
+                    'AbortError'
+                );
+        };
         if (source.m3uItems) {
             const cached = this.inline.get(source.m3uItems);
             if (cached) return cached;
             const index = await m3uFavoriteIndex(source.m3uItems, signal);
+            current();
             this.inline.set(source.m3uItems, index);
             return index;
         }
@@ -337,6 +351,7 @@ export class FavoriteM3uCatalogs {
             await loadM3uItems(source, transport, signal),
             signal
         );
+        current();
         if (this.urls.size >= 8) {
             const oldest = this.urls.keys().next().value;
             if (oldest !== undefined) this.urls.delete(oldest);

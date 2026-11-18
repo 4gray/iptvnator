@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as tv from '@iptvnator/tv/util';
+
+test('Home never borrows another typed Stalker series list and retains each mode independently', () => {
+    const source: tv.Source = {
+        id: 'synthetic-source',
+        provider: 'stalker',
+        name: 'Synthetic portal',
+        url: 'https://portal.example',
+    };
+    const episodes = (mode: 'embedded' | 'lazy' | 'regular') => {
+        const parent: tv.Media = {
+            id: 'synthetic-parent',
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'series',
+            title: `Synthetic ${mode} series`,
+            raw: {
+                id: '42',
+                origin: mode === 'regular' ? 'series' : 'vod',
+                is_series: true,
+                sharedReference: {
+                    provider: 'stalker',
+                    kind: 'series',
+                    mode,
+                    id: '42',
+                },
+            },
+        };
+        return [1, 2].map((number) =>
+            tv.withSeriesContext(
+                {
+                    id: `synthetic-${mode}-${number}`,
+                    sourceId: source.id,
+                    providerId: String(70 + number),
+                    kind: 'episode',
+                    parentId: parent.id,
+                    title: `Synthetic episode ${number}`,
+                    season: 1,
+                    episode: number,
+                    raw: {},
+                },
+                parent
+            )
+        );
+    };
+    const embedded = episodes('embedded'),
+        lazy = episodes('lazy'),
+        regular = episodes('regular');
+    const malformed = {
+        ...tv.seriesForEpisode(lazy[0])!,
+        raw: {
+            sharedReference: {
+                provider: 'stalker',
+                kind: 'series',
+                mode: 'invalid',
+                id: '42',
+            },
+        },
+    };
+    assert.equal(tv.seriesListKey(malformed), undefined);
+    const save = (data: tv.UserData, item: tv.Media, updated: number) =>
+        tv.recordProgress(data, { item, seconds: 95, duration: 100, updated });
+    let data = save({ ...tv.initialData(), sources: [source] }, lazy[0], 1);
+    assert.deepEqual(
+        tv.continueWatching(data, 8, new Map([[lazy[0].parentId!, embedded]])),
+        []
+    );
+    assert.equal(
+        tv.seriesAction(tv.seriesForEpisode(lazy[0])!, embedded, data),
+        undefined
+    );
+    assert.deepEqual(
+        tv
+            .orderedEpisodes(tv.seriesForEpisode(lazy[0])!, [
+                ...embedded,
+                ...lazy,
+            ])
+            .map((episode) => episode.id),
+        lazy.map((episode) => episode.id)
+    );
+    assert.equal(
+        tv.nextEpisode({ ...lazy[0], parentSeries: undefined }, lazy)?.id,
+        lazy[1].id
+    );
+    const key = (episode: tv.Media) => tv.seriesListKey(episode)!;
+    assert.equal(
+        new Set([embedded, lazy, regular].map((list) => key(list[0]))).size,
+        3
+    );
+    assert.deepEqual(
+        tv.continueWatching(data, 8, new Map([[key(lazy[0]), embedded]])),
+        []
+    );
+    data = save(data, embedded[0], 2);
+    data = save(data, regular[0], 3);
+    const lists = new Map(
+        [embedded, lazy, regular].map((list) => [key(list[0]), list])
+    );
+    assert.deepEqual(
+        tv.continueWatching(data, 8, lists).map((progress) => progress.item.id),
+        [regular[1].id, embedded[1].id, lazy[1].id]
+    );
+});

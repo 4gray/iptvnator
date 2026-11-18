@@ -1,18 +1,43 @@
 import type { Media, Progress, UserData } from './index';
 import { watchState } from './watch-state';
-import { seriesForEpisode, sameSeriesIdentity } from './series-context';
+import {
+    seriesForEpisode,
+    sameSeriesIdentity,
+    stalkerSeriesIdentity,
+} from './series-context';
+import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import { savedXtreamFavoriteHints } from './xtream-identity';
+
+export function seriesListKey(item: Media, parent = seriesForEpisode(item)) {
+    const id = item.kind === 'episode' ? item.parentId : item.id;
+    if (!id) return undefined;
+    const reference = stalkerSeriesIdentity(
+        parent ?? (item.kind === 'series' ? item : undefined)
+    );
+    if (!reference) return id;
+    try {
+        return JSON.stringify([
+            item.sourceId,
+            id,
+            favoriteReferenceKey(reference),
+        ]);
+    } catch {
+        return undefined;
+    }
+}
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */
 export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
     const seen = new Set<string>();
     const all = episodes
         .filter((e) => {
+            const candidate = seriesForEpisode(e);
             if (
                 e.kind !== 'episode' ||
                 e.sourceId !== parent.sourceId ||
-                (e.parentId !== parent.id &&
-                    !sameSeriesIdentity(seriesForEpisode(e), parent)) ||
+                (candidate
+                    ? !sameSeriesIdentity(candidate, parent)
+                    : e.parentId !== parent.id) ||
                 seen.has(e.id)
             )
                 return false;
@@ -80,11 +105,12 @@ export function nextEpisode(
 ): Media | undefined {
     if (current.kind !== 'episode' || !current.parentId) return;
     const run = orderedEpisodes(
-        seriesForEpisode(current) ?? {
-            ...current,
-            id: current.parentId,
-            kind: 'series',
-        },
+        seriesForEpisode(current) ??
+            seriesForEpisode(findEpisode(current, episodes) ?? current) ?? {
+                ...current,
+                id: current.parentId,
+                kind: 'series',
+            },
         episodes
     );
     const found = findEpisode(current, run);

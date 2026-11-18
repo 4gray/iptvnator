@@ -332,10 +332,13 @@ Playback and disconnection cancel pending work. Consent and connection changes
 retire the hydration scope; retired results cannot merge into a replacement.
 Completed availability updates use the latest successful membership summary,
 so slow batches cannot leave status blank or overwrite a newer sync failure.
+Delivery errors publish immediately even while an older playlist batch is pending.
 Unknown M3U availability displays “Loading favorites” until a lookup completes.
 Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel
-save reloads the playlist. A successful deferred lookup can update availability
+save reloads the playlist and retires in-flight cache and availability writes
+before queueing its intent. A deferred lookup can update availability only in
+the generation it started in. A successful lookup can still update availability
 after a newer membership ACK without reverting that ACK or resurrecting a removal.
 That lookup updates availability only for hashes its original member list checked;
 an older tombstone cannot hide a save acknowledged during the lookup.
@@ -375,6 +378,8 @@ the shared source scope from its parent, keeping verification session-bound.
 Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
+Both the initial request and its single repaired retry classify HTTP 401/403;
+a second rejection stops the lookup without another catalog fallback.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
@@ -875,7 +880,11 @@ source/parent identity can open; title similarity never synthesizes a parent.
 Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
-route/source/provider changes cancel the lane. Named historical entries can use
+route/source/provider changes cancel the lane.
+Typed Stalker series key both the cache and Home grouping by source, parent and
+regular/embedded/lazy identity. Home validates the saved episode against a supplied
+sequence before suggesting a successor; malformed saved references cannot borrow
+another series' cache. Named historical entries can use
 exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure

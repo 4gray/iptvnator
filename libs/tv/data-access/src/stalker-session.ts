@@ -269,12 +269,7 @@ export class StalkerSession {
             }
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             if (afterRepair) return afterRepair();
-            if (liveLink) await this.prepareLive(signal, false);
-            result = await this.raw(params, signal);
-            if (isStalkerAuthFailureResponse(result))
-                throw new StalkerSessionError(
-                    'Stalker rejected the session. Check account access and device identity.'
-                );
+            return this.request(params, signal, undefined, false);
         }
         const js = (result as { js?: { error?: unknown } })?.js;
         if (js && typeof js === 'object' && js.error)

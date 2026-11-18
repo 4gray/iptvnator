@@ -1,6 +1,7 @@
 import type { Progress, UserData, Media } from './index';
 import { watchState } from './watch-state';
-import { seriesAction } from './series-continuity';
+import { seriesAction, findEpisode, seriesListKey } from './series-continuity';
+import { seriesForEpisode } from './series-context';
 
 /** A series contributes its latest episode only, even if older episodes are unfinished. */
 export function continueWatching(
@@ -28,7 +29,7 @@ export function continueWatching(
                 p.item.sourceId,
                 p.item.kind,
                 p.item.kind === 'episode'
-                    ? p.item.parentId || p.item.id
+                    ? seriesListKey(p.item) || p.item.id
                     : p.item.id,
             ]);
             if (seen.has(key)) return false;
@@ -37,16 +38,24 @@ export function continueWatching(
                 watchState(p) === 'in-progress' ||
                 (p.item.kind === 'episode' &&
                     data.sources.some((s) => s.id === p.item.sourceId) &&
-                    lists.has(p.item.parentId ?? ''))
+                    lists.has(seriesListKey(p.item) ?? ''))
             );
         })
         .map(({ progress: p }) => {
             const episodes = data.sources.some((s) => s.id === p.item.sourceId)
-                ? lists.get(p.item.parentId ?? '')
+                ? lists.get(seriesListKey(p.item) ?? '')
                 : undefined;
             if (p.item.kind !== 'episode' || !episodes) return p;
+            const current = findEpisode(p.item, episodes);
+            if (!current)
+                return watchState(p) === 'in-progress' ? p : undefined;
             const action = seriesAction(
-                { ...p.item, id: p.item.parentId!, kind: 'series' },
+                seriesForEpisode(p.item) ??
+                    seriesForEpisode(current) ?? {
+                        ...p.item,
+                        id: p.item.parentId!,
+                        kind: 'series',
+                    },
                 episodes,
                 data
             );
