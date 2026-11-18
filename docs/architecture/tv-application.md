@@ -308,7 +308,7 @@ unsent manual edits to the local archive in the same update.
 Catalog and favorite selections keep the source incarnation from when they
 were opened. An old selection cannot edit a replacement source, even when the
 account configuration matches.
-Replacing a verified source incarnation recreates its provider and invalidates
+Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
 Archived viewing aliases capture that edit scope separately from their original

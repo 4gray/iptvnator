@@ -37,7 +37,7 @@ export function useProvider(
     const scope = useRef({ sourceId: active?.id, incarnation, revision: 0 });
     if (scope.current.sourceId !== active?.id)
         scope.current = { ...scope.current, sourceId: active?.id, incarnation };
-    if (incarnation && scope.current.incarnation !== incarnation) {
+    if (scope.current.incarnation !== incarnation) {
         // First verification keeps current playback; replacement retires cached rows.
         if (scope.current.incarnation) scope.current.revision++;
         scope.current.incarnation = incarnation;
