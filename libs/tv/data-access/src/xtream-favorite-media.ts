@@ -213,7 +213,8 @@ export function xtreamFavoriteCatalogSource(
         }
         fallback ??= source;
     }
-    if (selected) return { source: selected, confirmed: true };
+    if (selected)
+        return { source: selectedObserved ? selected : null, confirmed: true };
     if (conflict) throw identityConflict();
     return matched
         ? { source: confirmed ? null : fallback, confirmed }

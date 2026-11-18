@@ -63,7 +63,7 @@ export function xtreamFavoriteIdentityConflicts(
 export function xtreamFavoriteHints(row: Record<string, unknown>) {
     return {
         tmdbId: [row.tmdb_id, row.tmdb]
-            .map((value) => text(value).trim())
+            .map((value) => text(value).trim().replace(/^0+/, ''))
             .find(
                 (value) =>
                     /^[1-9]\d*$/.test(value) &&

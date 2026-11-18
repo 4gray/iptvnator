@@ -181,13 +181,18 @@ export async function refreshSources(
         return failures;
     };
     const summary = (skipped: number, failures = new Map<string, string>()) => {
+        const retiredSources = [...verified].filter(
+            ([id, incarnation]) =>
+                favoriteSourceContext(repo.data, id)?.sourceIncarnation !==
+                incarnation
+        ).length;
         const providerFailures = [...failures].filter(
             ([id, incarnation]) =>
                 verified.get(id) === incarnation &&
                 favoriteSourceContext(repo.data, id)?.sourceIncarnation ===
                     incarnation
         ).length;
-        const failedSources = failed + providerFailures;
+        const failedSources = failed + providerFailures + retiredSources;
         const active = Object.values(repo.data.sharedFavorites).filter(
             (entry) =>
                 entry.record.state.member &&
@@ -211,14 +216,16 @@ export async function refreshSources(
         );
         return [
             failedSources
-                ? verified.size
+                ? verified.size > retiredSources
                     ? 'Partially synchronized'
                     : 'Not synchronized'
                 : 'Synced',
             failedSources
                 ? `${failedSources} sources could not be refreshed`
                 : '',
-            requiresLibraryRefresh ? 'Refresh library sources' : '',
+            requiresLibraryRefresh || retiredSources
+                ? 'Refresh library sources'
+                : '',
             unavailable ? `${unavailable} server favorites unavailable` : '',
             skipped ? `${skipped} TV favorites kept local` : '',
             loading ? 'Loading favorites' : '',

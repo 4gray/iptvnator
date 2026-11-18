@@ -327,7 +327,7 @@ TV while the server list is loading. Episodes and favorites on unlinked sources
 stay local. M3U URL sources use the provider parser to match exact URL hashes.
 Delivery leaves a failed source queued and continues with other verified sources;
 access refusal, instance replacement and cancellation stop the whole pass.
-Sources retired before membership lookup count as unrefreshed; status asks for
+Sources retired before membership lookup or during delivery count as unrefreshed; status asks for
 a library-source refresh instead of reporting a successful synchronization.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
@@ -434,7 +434,8 @@ reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
 catalog when opened. Sparse movie and series details also check the catalog for conflicting
 identity metadata. Catalog identity can confirm complete details without
-supplying its own playback fields. A playable catalog candidate carries its own
+supplying its own playback fields. Complete verified details take priority over
+a sparse playable row that cannot confirm their identity. A playable catalog candidate carries its own
 identity confirmation; sparse duplicates cannot bypass another row's conflict.
 When saved hints match several playable rows, contradictory candidate identities
 remain ambiguous rather than choosing by catalog order.
@@ -469,7 +470,8 @@ An unverified `null` incarnation stays unknown for viewing matches, so first
 verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
 Playback, watch and reset reject a captured retired source before resolution and
-recheck it after asynchronous work. A checkpoint's known incarnation also fences
+recheck it after asynchronous work, including inside serialized watch/reset writes.
+A checkpoint's known incarnation also fences
 an unverified selection borrowing its key. New playback uses a separate key across
 Stalker, M3U and Xtream replacements; compatible writes retain known provenance.
 Episode parent repair preserves a known incarnation when the candidate is still
@@ -487,7 +489,8 @@ Cached ordinary movie details receive the same validation before playback.
 Identity hints choose the first valid provider alias; an empty or zero placeholder
 cannot hide a valid TMDB ID or release date supplied in another alias.
 Saved shared hints use the same normalization: zero IDs and zero years are missing
-metadata rather than confirmed identity.
+metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
+to their decimal representation before identity comparisons.
 Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.

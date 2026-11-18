@@ -5,7 +5,11 @@ import {
     ProviderTransport,
     resolveFavoriteMedia,
 } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import {
+    xtreamFavoriteHints,
+    xtreamFavoriteIdentityConflicts,
+    type Source,
+} from '@iptvnator/tv/util';
 
 const source: Source = {
     id: 'synthetic-source',
@@ -111,6 +115,93 @@ test('Xtream playback prefers catalog confirmation of fresh details over sparse 
             provider.dispose();
         }
     }
+});
+
+for (const fresh of [false, true])
+    test(`a sparse catalog URL cannot borrow another row's confirmation of fresh Xtream identity (${fresh})`, async () => {
+        for (const reverse of [false, true]) {
+            const transport = new ProviderTransport('https://backend.example');
+            const catalog = [
+                {
+                    stream_id: 42,
+                    year: '2020',
+                    direct_source: 'https://media.example/unverified',
+                },
+                { stream_id: 42, tmdb_id: 100, year: '2020' },
+            ];
+            transport.request = async (_source, _route, params) =>
+                params.action === 'get_vod_info'
+                    ? {
+                          info: { tmdb_id: 100, year: '2020' },
+                          movie_data: {
+                              stream_id: 42,
+                              ...(fresh
+                                  ? {
+                                        direct_source:
+                                            'https://media.example/verified',
+                                    }
+                                  : {}),
+                          },
+                      }
+                    : reverse
+                      ? [...catalog].reverse()
+                      : catalog;
+            const item = resolveFavoriteMedia(
+                source,
+                {
+                    ...address,
+                    content: { provider: 'xtream', kind: 'movie', id: '42' },
+                },
+                { releaseYear: '2020' }
+            );
+            assert(item);
+            const provider = createProvider(
+                source,
+                transport,
+                async () => undefined
+            );
+            try {
+                const result = provider.resolve(
+                    item,
+                    new AbortController().signal
+                );
+                if (fresh)
+                    assert.equal(
+                        (await result).url,
+                        'https://media.example/verified'
+                    );
+                else
+                    await assert.rejects(
+                        result,
+                        /no complete stream|unavailable|nothing_to_play/i
+                    );
+            } finally {
+                provider.dispose();
+            }
+        }
+    });
+
+test('positive zero-padded Xtream hints retain identity while zero placeholders use the next alias', () => {
+    for (const tmdb_id of ['000100', '00100', '100', 100]) {
+        const hints = xtreamFavoriteHints({ tmdb_id });
+        assert.equal(hints.tmdbId, '100');
+        assert.equal(
+            xtreamFavoriteIdentityConflicts(
+                { tmdbId: '000100' },
+                { tmdbId: '200' }
+            ),
+            true
+        );
+        assert.equal(
+            xtreamFavoriteIdentityConflicts(hints, { tmdbId: '000100' }),
+            false
+        );
+    }
+    for (const tmdb_id of ['0', '0000', '', '9007199254740992'])
+        assert.equal(
+            xtreamFavoriteHints({ tmdb_id, tmdb: '000200' }).tmdbId,
+            '200'
+        );
 });
 
 for (const later of ['empty', 'same', 'conflicting'] as const)

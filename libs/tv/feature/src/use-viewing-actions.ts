@@ -3,6 +3,7 @@ import {
     scopeFavoriteSelection,
     requiresMovieViewingIdentity,
     hasRetiredViewingSource,
+    FavoritesError,
 } from '@iptvnator/tv/data-access';
 import type {
     LatestRequest,
@@ -85,7 +86,9 @@ export function useViewingActions(
                 user.favoriteNotice.clearError('Retry viewing status');
                 user.favoriteNotice.clearError('Retry start over');
                 return true;
-            } catch {
+            } catch (failure) {
+                resolving ||=
+                    failure instanceof FavoritesError && failure.sourceRetired;
                 user.favoriteNotice.setError(
                     resolving
                         ? 'Viewing status could not be resolved. Check the source and retry.'
@@ -121,7 +124,10 @@ export function useViewingActions(
                     resolving = false;
                     await user.saveWatch(item, 'reset');
                     return true;
-                } catch {
+                } catch (failure) {
+                    resolving ||=
+                        failure instanceof FavoritesError &&
+                        failure.sourceRetired;
                     if (lane.owns(job))
                         user.favoriteNotice.setError(
                             resolving

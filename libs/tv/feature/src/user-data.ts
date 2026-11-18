@@ -3,6 +3,8 @@ import { installTvScreensaver } from '@iptvnator/tv/ui';
 import {
     NativePlayer,
     editLocalFavorite,
+    FavoritesError,
+    hasRetiredViewingSource,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
@@ -41,7 +43,14 @@ export function useUserData(
     const update = (change: (d: UserData) => UserData) =>
         repo.current!.update(change);
     const saveWatch = (item: Media, action: WatchAction) =>
-        update((d) => setWatchState(d, item, action));
+        update((d) => {
+            if (hasRetiredViewingSource(item, d))
+                throw new FavoritesError(
+                    'The saved source is no longer current.',
+                    'source_changed'
+                );
+            return setWatchState(d, item, action);
+        });
     async function retryStorage() {
         if (loading.current || storageReady) return;
         loading.current = true;
