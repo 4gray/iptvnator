@@ -41,7 +41,12 @@ export async function refreshSources(
     ) => Promise<void>)[] = [];
     for (const source of start.sources) {
         if (signal.aborted || !ownsLibrary(repo.data, start)) break;
-        if (!source.libraryId || !ownsSource(repo.data, source)) continue;
+        if (!source.libraryId) continue;
+        if (!ownsSource(repo.data, source)) {
+            failed++;
+            requiresLibraryRefresh = true;
+            continue;
+        }
 
         const sourceId = source.libraryId;
         const previous = favoriteSourceContext(

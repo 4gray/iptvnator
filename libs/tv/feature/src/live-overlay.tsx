@@ -14,15 +14,22 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
     const [panel, setPanel] = useState<Panel>();
     const origin = useRef('');
     const close = () => {
+        const focused = document.activeElement;
         if (panel === 'channels') browse.remember();
         setPanel(undefined);
         restoreFocus(
             origin.current,
-            tv.fullscreen ? 'player-channels' : 'live-expand-guide'
+            tv.fullscreen ? 'player-channels' : 'live-expand-guide',
+            undefined,
+            () =>
+                !latest.current.panel &&
+                (document.activeElement === focused ||
+                    document.activeElement === document.body)
         );
     };
     const open = (next: Exclude<Panel, undefined>) => {
         if (tv.route.view !== 'live') return;
+        const focused = document.activeElement;
         if (panel === 'channels') browse.remember();
         if (!panel) origin.current = focusKey();
         if (next === 'channels') browse.showPlaying();
@@ -36,7 +43,11 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                   : (tv.playing?.id ?? ''),
             'channels-close',
             undefined,
-            next === 'channels' ? canRestoreChannelFocus : undefined
+            () =>
+                latest.current.panel === next &&
+                (document.activeElement === focused ||
+                    document.activeElement === document.body) &&
+                (next !== 'channels' || canRestoreChannelFocus())
         );
     };
     const latest = useRef({ tv, panel, close, open });

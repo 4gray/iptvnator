@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fillTvField, addSource, backend, nav, start } from './helpers';
 import { playLive, prepareLiveMedia } from './live-media';
+import { holdAnimationFrames } from './focus-frames';
 
 const recents = (page: Page) =>
     page.getByRole('region', { name: 'Recent channels', exact: true });
@@ -184,6 +185,54 @@ test('TV Live comfort previous toggles confirmed channels and preserves drawer, 
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
 });
+
+for (const channels of [false, true])
+    test(`closing a ${channels ? 'channel browser' : 'guide'} before its focus frame preserves a later Previous selection`, async ({
+        page,
+    }) => {
+        await start(page);
+        await addSource(page, 'xtream');
+        await playLive(page);
+        const a = await switchInDrawer(page, 0);
+        await switchInDrawer(page, 1);
+        const release = await holdAnimationFrames(page);
+        try {
+            const guide = page.getByRole('dialog', {
+                name: channels
+                    ? 'Channel browser'
+                    : 'Multi-channel programme guide',
+            });
+            await page
+                .getByRole('button', {
+                    name: channels ? 'Channels' : 'TV Guide',
+                    exact: true,
+                })
+                .evaluate((button) => (button as HTMLButtonElement).click());
+            await expect(guide).toBeVisible();
+            if (channels)
+                await guide
+                    .getByRole('button', { name: 'Back to categories' })
+                    .evaluate((button) =>
+                        (button as HTMLButtonElement).click()
+                    );
+            await page.keyboard.press('Escape');
+            await expect(guide).toBeHidden();
+            await previous(page).focus();
+            await release();
+            await page.evaluate(async () => {
+                for (let frame = 0; frame < 3; frame++)
+                    await new Promise<void>((resolve) =>
+                        requestAnimationFrame(() => resolve())
+                    );
+            });
+            await expect(previous(page)).toBeFocused();
+            await page.keyboard.press('Enter');
+            await confirmed(page, a.id);
+            await expect(guide).toBeHidden();
+        } finally {
+            await release();
+        }
+    });
 
 test('TV Live comfort failed native previous can resolve a fresh link on repeated activation', async ({
     page,

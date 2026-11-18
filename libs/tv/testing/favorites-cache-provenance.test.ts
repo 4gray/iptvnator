@@ -209,6 +209,7 @@ test('radio endpoints can infer omitted or blank optional type hints', async () 
         { radio: '' },
         { stream_type: ' ' },
         { favoriteContentType: '' },
+        { radio: 'true', stream_type: 'live' },
     ]) {
         const transport = new ProviderTransport('https://backend.example');
         const row = {

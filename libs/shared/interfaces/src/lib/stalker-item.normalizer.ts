@@ -140,11 +140,19 @@ export function hasStalkerRadioTypeConflict(raw: Record<string, unknown>) {
     return !!(
         (String(raw['radio'] ?? '').trim() &&
             !isStalkerRadioItem({ radio: raw['radio'] })) ||
-        [raw['stream_type'], raw['favoriteContentType']].some((value) => {
-            const hint = String(value ?? '')
+        ['stream_type', 'favoriteContentType'].some((field) => {
+            const hint = String(raw[field] ?? '')
                 .trim()
                 .toLowerCase();
-            return hint && hint !== 'radio';
+            return (
+                hint &&
+                hint !== 'radio' &&
+                !(
+                    field === 'stream_type' &&
+                    hint === 'live' &&
+                    isStalkerRadioItem(raw)
+                )
+            );
         })
     );
 }

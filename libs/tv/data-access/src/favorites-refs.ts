@@ -16,6 +16,7 @@ import {
 import {
     identity,
     xtreamMediaFavoriteHints,
+    xtreamId,
     text,
     type Kind,
     type Media,
@@ -72,7 +73,7 @@ async function rawReference(
         return {
             provider: 'xtream',
             kind: item.kind as 'live' | 'movie' | 'series',
-            id: item.providerId,
+            id: xtreamId(item.providerId) ?? item.providerId,
         };
     }
     if (source.provider === 'stalker') return stalkerMediaReference(item);

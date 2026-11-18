@@ -3,4 +3,4 @@ type: fix
 area: stalker
 ---
 
-Shared Stalker favorites reject ambiguous commands from incomplete or repeated catalog replies. TV, Electron and PWA keep radio separate from TV channels and reject replies with contradictory type flags.
+Shared Stalker favorites reject ambiguous commands from incomplete or repeated catalog replies. Explicit radio markers work with generic live types; conflicting TV flags remain blocked on TV, Electron and PWA. Playback uses one session repair, including a repair already in progress.

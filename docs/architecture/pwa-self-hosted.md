@@ -1366,8 +1366,10 @@ Clients resolve legacy IDs only through their local
 catalog; title and tvg-id never establish identity. Raw stream URLs stay in local
 catalogs, outside the favorites wire reference. Changed URLs and ambiguous legacy
 IDs remain unresolved rather than matching by title. Xtream references carry the
-provider ID and normalized live/movie/series kind, never a SQLite row ID. Stalker
-also preserves radio and regular/embedded/lazy series origins. Allowlisted display
+provider ID and normalized live/movie/series kind, never a SQLite row ID.
+TV canonicalizes positive decimal Xtream IDs with leading zeros at this boundary
+and during provider lookup; existing local media and checkpoint keys are preserved.
+Stalker also preserves radio and regular/embedded/lazy series origins. Allowlisted display
 snapshots contain title, optional metadata and embedded episode numbers, without
 cmd, media URLs, credentials, session tokens or full provider objects. Display
 snapshots do not bypass known catalog identity conflicts.

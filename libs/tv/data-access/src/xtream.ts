@@ -18,6 +18,7 @@ import {
     identity,
     withSeriesContext,
     seriesForEpisode,
+    xtreamId,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { FavoritesError } from './favorites-error';
@@ -147,7 +148,10 @@ export class XtreamProvider implements ProviderClient {
         const result = await this.loadDetails(item, signal);
         if (item.kind === 'series') {
             const proof = {};
-            this.seriesProofs.set(item.providerId, proof);
+            this.seriesProofs.set(
+                xtreamId(item.providerId) ?? item.providerId,
+                proof
+            );
             this.detailProofs.set(result, proof);
         }
         const cached = rows([item.raw.details])[0];
@@ -202,7 +206,9 @@ export class XtreamProvider implements ProviderClient {
         return (
             !!proof &&
             this.verifiedFavoriteDetails.has(details) &&
-            this.seriesProofs.get(item.providerId) === proof
+            this.seriesProofs.get(
+                xtreamId(item.providerId) ?? item.providerId
+            ) === proof
         );
     }
     async episodes(item: Media, signal: AbortSignal): Promise<Media[]> {
@@ -276,9 +282,11 @@ export class XtreamProvider implements ProviderClient {
                     await this.client.request('get_live_streams', {}, signal)
                 );
                 this.catalogs.set('live', streams);
+                const id = xtreamId(item.providerId);
                 const matching = streams.filter(
                     (stream) =>
-                        text(stream.stream_id ?? stream.id) === item.providerId
+                        id !== undefined &&
+                        xtreamId(stream.stream_id ?? stream.id) === id
                 );
                 if (!matching.length)
                     throw new Error(
@@ -307,7 +315,9 @@ export class XtreamProvider implements ProviderClient {
                     return (
                         !!parent &&
                         !!proof &&
-                        this.seriesProofs.get(parent.providerId) === proof
+                        this.seriesProofs.get(
+                            xtreamId(parent.providerId) ?? parent.providerId
+                        ) === proof
                     );
                 },
                 (parent, signal) => this.episodes(parent, signal)

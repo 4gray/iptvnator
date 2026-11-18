@@ -10,11 +10,18 @@ import {
 import {
     savedXtreamFavoriteHints,
     xtreamMediaFavoriteHints,
+    xtreamId,
 } from './xtream-identity';
 
 const parentIndexes = new WeakMap<UserData, Map<string, Media[]>>();
-const parentScope = (parent: Media) =>
-    JSON.stringify([parent.sourceId, parent.providerId]);
+const parentScope = (parent: Media, data: UserData) =>
+    JSON.stringify([
+        parent.sourceId,
+        data.sources.find((source) => source.id === parent.sourceId)
+            ?.provider === 'xtream'
+            ? (xtreamId(parent.providerId) ?? parent.providerId)
+            : parent.providerId,
+    ]);
 function knownParents(data: UserData) {
     let index = parentIndexes.get(data);
     if (!index) {
@@ -29,7 +36,7 @@ function knownParents(data: UserData) {
             const parent =
                 item.kind === 'series' ? item : seriesForEpisode(item);
             if (!parent) continue;
-            const key = parentScope(parent);
+            const key = parentScope(parent, data);
             const signature = JSON.stringify([
                 key,
                 xtreamMediaFavoriteHints(parent),
@@ -65,7 +72,7 @@ export function seriesListKey(
     )
         return id;
     const known = (
-        data ? (knownParents(data).get(parentScope(parent)) ?? []) : []
+        data ? (knownParents(data).get(parentScope(parent, data)) ?? []) : []
     ).filter((saved) => !key || stalkerSeriesIdentityKey(saved) === key);
     const compatible = [
         parent,
@@ -79,7 +86,7 @@ export function seriesListKey(
         )
     )
         return undefined;
-    const providerKey = key ?? parent.providerId;
+    const providerKey = key ?? xtreamId(parent.providerId) ?? parent.providerId;
     const hints = compatible.map(xtreamMediaFavoriteHints);
     return JSON.stringify([
         item.sourceId,

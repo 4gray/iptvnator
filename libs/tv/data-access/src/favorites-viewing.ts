@@ -7,6 +7,7 @@ import {
     seriesForEpisode,
     favoriteSourceContext,
     stalkerSeriesIdentityKey,
+    xtreamId,
     type Media,
     type UserData,
     type Source,
@@ -58,8 +59,10 @@ export function hasRetiredViewingSource(item: Media, data: UserData) {
 }
 
 function viewingKey(item: Media, data: UserData) {
-    return data.sources.find((source) => source.id === item.sourceId)
-        ?.provider === 'stalker'
+    const provider = data.sources.find(
+        (source) => source.id === item.sourceId
+    )?.provider;
+    return provider === 'stalker'
         ? JSON.stringify([
               item.sourceId,
               stalkerSeriesIdentityKey(item) ??
@@ -69,7 +72,9 @@ function viewingKey(item: Media, data: UserData) {
                       isStalkerRadioItem(item.raw),
                   ],
           ])
-        : xtreamFavoriteKey(item);
+        : provider === 'xtream'
+          ? xtreamFavoriteKey(item)
+          : JSON.stringify([item.sourceId, item.kind, item.providerId]);
 }
 
 export function hasAmbiguousXtreamIdentity(item: Media, data: UserData) {
@@ -242,7 +247,12 @@ export function scopeViewingItems(items: Media[], data: UserData) {
 
 export const xtreamFavoriteKey = (
     item: Pick<Media, 'sourceId' | 'kind' | 'providerId'>
-) => JSON.stringify([item.sourceId, item.kind, item.providerId]);
+) =>
+    JSON.stringify([
+        item.sourceId,
+        item.kind,
+        xtreamId(item.providerId) ?? item.providerId,
+    ]);
 
 export function editLocalFavorite(
     data: UserData,

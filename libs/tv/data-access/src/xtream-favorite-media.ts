@@ -2,10 +2,10 @@ import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client'
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import {
     rows,
-    text,
     seriesForEpisode,
     findEpisode,
     confirmsXtreamFavoriteIdentity,
+    xtreamId,
     type ProviderClient,
     type Media,
 } from '@iptvnator/tv/util';
@@ -257,9 +257,10 @@ export async function verifyXtreamFavoriteCatalog(
             if (signal.aborted) throw failure;
             return undefined;
         });
+    const id = xtreamId(item.providerId);
     const matches = (row: Record<string, unknown>) =>
-        text((series ? row.series_id : row.stream_id) ?? row.id) ===
-        item.providerId;
+        id !== undefined &&
+        xtreamId((series ? row.series_id : row.stream_id) ?? row.id) === id;
     const catalog = rows(response).filter(matches);
     const observed = xtreamDetailHints(details);
     checkXtreamFavoriteRows(item, catalog, observed);

@@ -9,6 +9,7 @@ const a: Source = {
     name: 'Demo North',
     url: 'https://north.example',
 };
+const state = (sources: Source[]) => ({ ...util.initialData(), sources });
 const b: Source = { ...a, id: 'b', name: 'Demo South' };
 const channel = (source: Source, id: string): Media => ({
     id: util.identity(source, 'live', id),
@@ -24,44 +25,44 @@ test('previous channel toggles only distinct confirmed channels and validates so
     const one = channel(a, '1'),
         two = channel(b, '1');
     assert.equal(
-        session.previous([a, b]),
+        session.previous(state([a, b])),
         undefined,
         'startup does not autoplay or invent a current channel'
     );
-    session.confirm(one, [a, b]);
-    assert.equal(session.previous([a, b]), undefined);
+    session.confirm(one, state([a, b]));
+    assert.equal(session.previous(state([a, b])), undefined);
     // Requesting or failing B does not call confirm and cannot change the pair.
-    assert.equal(session.previous([a, b]), undefined);
-    session.confirm(two, [a, b]);
-    assert.deepEqual(session.previous([a, b]), one);
-    session.confirm(two, [a, b]);
+    assert.equal(session.previous(state([a, b])), undefined);
+    session.confirm(two, state([a, b]));
+    assert.deepEqual(session.previous(state([a, b])), one);
+    session.confirm(two, state([a, b]));
     assert.deepEqual(
-        session.previous([a, b]),
+        session.previous(state([a, b])),
         one,
         'repeated playing preserves previous'
     );
-    session.confirm(one, [a, b]);
-    assert.deepEqual(session.previous([a, b]), two);
-    session.confirm(two, [a, b]);
-    assert.deepEqual(session.previous([a, b]), one);
+    session.confirm(one, state([a, b]));
+    assert.deepEqual(session.previous(state([a, b])), two);
+    session.confirm(two, state([a, b]));
+    assert.deepEqual(session.previous(state([a, b])), one);
     assert.equal(
-        session.previous([b]),
+        session.previous(state([b])),
         undefined,
         'removed source is unavailable'
     );
     assert.equal(
-        session.previous([{ ...a, username: 'different-account' }, b]),
+        session.previous(state([{ ...a, username: 'different-account' }, b])),
         undefined
     );
-    session.confirm(channel({ ...a, id: 'removed' }, '2'), [a, b]);
+    session.confirm(channel({ ...a, id: 'removed' }, '2'), state([a, b]));
     assert.deepEqual(
-        session.previous([a, b]),
+        session.previous(state([a, b])),
         one,
         'obsolete confirmation cannot poison the pair'
     );
-    session.confirm({ ...one, kind: 'movie' }, [a, b]);
+    session.confirm({ ...one, kind: 'movie' }, state([a, b]));
     assert.deepEqual(
-        session.previous([a, b]),
+        session.previous(state([a, b])),
         one,
         'VOD activity is independent'
     );
@@ -73,16 +74,16 @@ test('a new confirmation keeps the last valid distinct channel when the newer so
     const three = channel(a, '3');
     for (const sources of [[a], [a, { ...b, username: 'edited-account' }]]) {
         const session = new util.ConfirmedLiveChannels();
-        session.confirm(one, [a, b]);
-        session.confirm(two, [a, b]);
-        session.confirm(three, sources);
-        assert.deepEqual(session.previous(sources), one);
-        session.confirm(one, sources);
-        assert.deepEqual(session.previous(sources), three);
+        session.confirm(one, state([a, b]));
+        session.confirm(two, state([a, b]));
+        session.confirm(three, state(sources));
+        assert.deepEqual(session.previous(state(sources)), one);
+        session.confirm(one, state(sources));
+        assert.deepEqual(session.previous(state(sources)), three);
     }
     const session = new util.ConfirmedLiveChannels();
-    session.confirm(one, [a, b]);
-    session.confirm(two, [a, b]);
-    session.confirm(one, [a]);
-    assert.equal(session.previous([a]), undefined);
+    session.confirm(one, state([a, b]));
+    session.confirm(two, state([a, b]));
+    session.confirm(one, state([a]));
+    assert.equal(session.previous(state([a])), undefined);
 });

@@ -44,6 +44,27 @@ describe('receiving-device Stalker favorite playback', () => {
         });
         resolver = TestBed.inject(StalkerFavoritePlaybackResolver);
     });
+    it('accepts explicit radio with the generic live stream type', async () => {
+        send.mockResolvedValue({
+            js: {
+                data: [
+                    {
+                        id: '42',
+                        radio: 'true',
+                        stream_type: 'live',
+                        cmd: 'synthetic-radio-command',
+                    },
+                ],
+                total_items: 1,
+            },
+        });
+        expect(
+            await resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'radio',
+            } as StalkerPortalItem)
+        ).toMatchObject({ radio: 'true', cmd: 'synthetic-radio-command' });
+    });
     it.each([
         { radio: false },
         { radio: 0 },

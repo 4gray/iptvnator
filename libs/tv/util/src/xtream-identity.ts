@@ -60,15 +60,16 @@ export function xtreamFavoriteIdentityConflicts(
     );
 }
 
+export function xtreamId(value: unknown) {
+    const id = text(value).trim().replace(/^0+/, '');
+    return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))
+        ? id
+        : undefined;
+}
+
 export function xtreamFavoriteHints(row: Record<string, unknown>) {
     return {
-        tmdbId: [row.tmdb_id, row.tmdb]
-            .map((value) => text(value).trim().replace(/^0+/, ''))
-            .find(
-                (value) =>
-                    /^[1-9]\d*$/.test(value) &&
-                    Number.isSafeInteger(Number(value))
-            ),
+        tmdbId: [row.tmdb_id, row.tmdb].map(xtreamId).find(Boolean),
         releaseYear: [
             row.year,
             row.release_year,

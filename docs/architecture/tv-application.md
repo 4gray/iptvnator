@@ -329,6 +329,7 @@ Delivery leaves a failed source queued and continues with other verified sources
 access refusal, instance replacement and cancellation stop the whole pass.
 Sources retired before membership lookup or during delivery count as unrefreshed; status asks for
 a library-source refresh instead of reporting a successful synchronization.
+This includes linked sources replaced while an earlier source lookup is pending.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
@@ -387,7 +388,9 @@ discard pages and episodes collected across a repair before caching commands,
 including when mixed-session rows caused an ambiguity error during the scan.
 The repair budget covers catalog, episode, file, watchdog and link requests for
 the whole playback attempt.
-Failed handshakes also consume that budget. Delayed responses recheck the repair
+Joining an already active repair also consumes that budget, including across
+later lookup or link calls in the same playback. Failed handshakes consume it too.
+Delayed responses recheck the repair
 counter; a completed concurrent repair is
 recognized by session generation even when the portal reuses its token.
 Successful link replies also recheck that generation before playback.
@@ -633,10 +636,17 @@ Back returns to fullscreen, including after category browsing. Modal Back still
 closes its owning overlay or picker first. Back closes the overlay before
 leaving fullscreen; the category header changes groups within the drawer.
 The shared browse state retains loaded pages and scroll positions across surfaces.
+Closing an overlay cancels its queued opening focus. Deferred return focus only
+applies while that overlay is closed and the viewer has not focused another control.
+Channel-list focus belongs to a visible channel pane; other dialogs, fullscreen
+controls and later views keep their focus.
 
 Home's Recent channels rail derives up to twelve unique Live entries from the
 existing confirmed history, newest first, retaining exact source/provider/media
 keys (including Stalker's separate Live and radio prefixes) and excluding unavailable sources.
+Replacement channels validate their catalog identity through `viewingBaseId`
+while retaining their private viewing key. Recents and Previous exclude known
+retired source incarnations even if the account and catalog ID were reused.
 Focus only browses; OK activates the exact saved source and resolves a fresh link.
 Back returns to the opening Home card. Reload restores recents without starting
 video; the history cap, favorites and VOD positions keep their existing storage.

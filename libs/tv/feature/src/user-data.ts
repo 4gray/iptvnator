@@ -75,8 +75,7 @@ export function useUserData(
             (message) => callbacks.current.report(message),
             () => callbacks.current.tick(),
             (message, retry) => callbacks.current.saveFailure(message, retry),
-            (item) =>
-                liveChannels.current.confirm(item, repo.current!.data.sources)
+            (item) => liveChannels.current.confirm(item, repo.current!.data)
         );
         return () => {
             player.current?.dispose();
@@ -112,6 +111,6 @@ export function useUserData(
         favorite,
         favoriteNotice,
         saveWatch,
-        previousChannel: liveChannels.current.previous(data.sources),
+        previousChannel: liveChannels.current.previous(data),
     };
 }

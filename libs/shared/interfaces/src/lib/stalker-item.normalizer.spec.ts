@@ -47,6 +47,11 @@ describe('isStalkerRadioItem', () => {
         [{ favoriteContentType: 'itv' }, true],
         [{ radio: '', stream_type: ' ', favoriteContentType: 'radio' }, false],
         [{ radio: 'true', stream_type: 'radio' }, false],
+        [{ radio: 'true', stream_type: 'live' }, false],
+        [{ favoriteContentType: 'radio', stream_type: 'live' }, false],
+        [{ stream_type: 'live' }, true],
+        [{ radio: 'true', stream_type: 'itv' }, true],
+        [{ radio: 'true', favoriteContentType: 'itv' }, true],
         [{}, false],
     ])('checks raw radio endpoint type information (%j)', (row, conflict) => {
         expect(

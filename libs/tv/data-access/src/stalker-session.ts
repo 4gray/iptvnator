@@ -277,14 +277,15 @@ export class StalkerSession {
         return result;
     }
     playbackRequests(): StalkerRequests {
-        const attempts = this.repairAttempts;
+        const attempts = this.repairAttempts - (this.repair ? 1 : 0);
         return {
             request: (params, signal, afterRepair) =>
                 this.request(
                     params,
                     signal,
                     afterRepair,
-                    this.repairAttempts === attempts
+                    this.repairAttempts === attempts ||
+                        (!!this.repair && this.repairAttempts === attempts + 1)
                 ),
         };
     }

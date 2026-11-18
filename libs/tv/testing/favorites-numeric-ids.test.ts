@@ -1,0 +1,283 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    createProvider,
+    mediaFavoriteReference,
+    ProviderTransport,
+    queueFavorite,
+    resolveFavoriteMedia,
+    scopeFavoriteSelection,
+    sharedFavoriteMedia,
+} from '@iptvnator/tv/data-access';
+import {
+    continueWatching,
+    identity,
+    initialData,
+    recordProgress,
+    seriesListKey,
+    withSeriesContext,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
+
+test('padded Xtream parent aliases share one Home continuation without changing stored episode keys', () => {
+    const parent: Media = {
+        id: identity(source, 'series', '0042'),
+        sourceId: source.id,
+        providerId: '0042',
+        kind: 'series',
+        title: 'Synthetic series',
+        raw: { tmdb_id: 100 },
+    };
+    const alias = {
+        ...parent,
+        id: identity(source, 'series', '42'),
+        providerId: '42',
+    };
+    const episode = (id: string, parent: Media) =>
+        withSeriesContext(
+            {
+                id,
+                sourceId: source.id,
+                providerId: '71',
+                kind: 'episode',
+                parentId: parent.id,
+                title: 'Synthetic episode',
+                season: 1,
+                episode: 1,
+                raw: {},
+            },
+            parent
+        );
+    const first = episode('synthetic-first-episode', parent);
+    const second = episode('synthetic-second-episode', alias);
+    let data = recordProgress(
+        { ...initialData(), sources: [source] },
+        { item: first, seconds: 40, duration: 100, updated: 1 }
+    );
+    data = recordProgress(data, {
+        item: second,
+        seconds: 50,
+        duration: 100,
+        updated: 2,
+    });
+    assert.equal(
+        seriesListKey(parent, parent, data),
+        seriesListKey(alias, alias, data)
+    );
+    assert.equal(continueWatching(data).length, 1);
+    assert.deepEqual(
+        Object.keys(data.positions).sort(),
+        [first.id, second.id].sort()
+    );
+});
+
+const source: Source = {
+    id: 'synthetic-source',
+    libraryId: 'synthetic-library',
+    name: 'Synthetic portal',
+    provider: 'xtream',
+    url: 'https://portal.example',
+    username: 'synthetic-user',
+    password: 'synthetic-password',
+};
+const scope = {
+    instanceId: 'synthetic-instance',
+    scope: 'shared' as const,
+    sourceId: 'synthetic-library',
+    sourceIncarnation: 'first',
+};
+
+test('a conflicting padded series alias revokes verified episode objects for the canonical parent', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let tmdb_id = 100;
+    transport.request = async () => ({
+        info: { tmdb_id },
+        episodes: {
+            1: [
+                {
+                    id: 71,
+                    season: 1,
+                    episode_num: 1,
+                    container_extension: 'mp4',
+                },
+            ],
+        },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = resolveFavoriteMedia(
+        source,
+        { ...scope, content: { provider: 'xtream', kind: 'series', id: '42' } },
+        { tmdbId: '100' }
+    )!;
+    try {
+        const detail = await provider.details(
+            item,
+            new AbortController().signal
+        );
+        const [episode] = await provider.episodes(
+            detail,
+            new AbortController().signal
+        );
+        tmdb_id = 200;
+        await provider.details(
+            {
+                ...item,
+                id: identity(source, 'series', '0042'),
+                providerId: '0042',
+            },
+            new AbortController().signal
+        );
+        await assert.rejects(
+            provider.resolve(episode, new AbortController().signal),
+            /matches|identity|unavailable/i
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+for (const kind of ['live', 'movie', 'series'] as const)
+    test(`zero-padded Xtream ${kind} IDs use portable wire identity and preserve local catalog keys`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        const row = {
+            stream_id: '0042',
+            series_id: '0042',
+            name: 'Synthetic title',
+            tmdb_id: 100,
+            year: '2020',
+        };
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_vod_info')
+                return {
+                    info: row,
+                    movie_data: {
+                        stream_id: '0042',
+                        container_extension: 'mp4',
+                    },
+                };
+            if (params.action === 'get_series_info')
+                return {
+                    info: row,
+                    episodes: {
+                        1: [
+                            {
+                                id: '71',
+                                season: 1,
+                                episode_num: 1,
+                                container_extension: 'mp4',
+                            },
+                        ],
+                    },
+                };
+            if (String(params.action).endsWith('_categories')) return [];
+            return [row];
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            const [local] = (
+                await provider.catalog(
+                    kind,
+                    '',
+                    0,
+                    '',
+                    new AbortController().signal
+                )
+            ).items;
+            assert.equal(local.id, identity(source, kind, '0042'));
+            assert.equal(
+                (await mediaFavoriteReference(local, source))?.provider,
+                'xtream'
+            );
+            assert.deepEqual(await mediaFavoriteReference(local, source), {
+                provider: 'xtream',
+                kind,
+                id: '42',
+            });
+            assert.equal(local.providerId, '0042');
+            const saved = resolveFavoriteMedia(
+                source,
+                { ...scope, content: { provider: 'xtream', kind, id: '42' } },
+                { releaseYear: '2020' }
+            )!;
+            if (kind === 'series')
+                assert.equal(
+                    (
+                        await provider.episodes(
+                            saved,
+                            new AbortController().signal
+                        )
+                    ).length,
+                    1
+                );
+            else
+                assert.match(
+                    (
+                        await provider.resolve(
+                            saved,
+                            new AbortController().signal
+                        )
+                    ).url,
+                    /\/42\.(mp4|m3u8)$/
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
+
+test('canonical Xtream favorites deduplicate padded local saves and retain their checkpoint key', () => {
+    const local: Media = {
+        id: identity(source, 'movie', '0042'),
+        sourceId: source.id,
+        providerId: '0042',
+        kind: 'movie',
+        title: 'Synthetic movie',
+        raw: { tmdb_id: 100, year: '2020', sharedFavoriteIncarnation: 'first' },
+    };
+    const context = {
+        sourceId: 'synthetic-library',
+        sourceIncarnation: 'first',
+        provider: 'xtream' as const,
+    };
+    const saved = resolveFavoriteMedia(
+        source,
+        { ...scope, content: { provider: 'xtream', kind: 'movie', id: '42' } },
+        { tmdbId: '100', releaseYear: '2020' }
+    )!;
+    const data = recordProgress(
+        {
+            ...initialData(),
+            sources: [source],
+            favorites: [local],
+            library: {
+                url: 'https://library.example',
+                instanceId: scope.instanceId,
+                token: '',
+                originals: {},
+                lastSync: 0,
+            },
+            sharedFavoriteContexts: { 'synthetic-library': context },
+        },
+        { item: local, seconds: 75, duration: 300, updated: 1 }
+    );
+    assert.equal(scopeFavoriteSelection(saved, data).id, local.id);
+    const queued = queueFavorite(
+        {
+            ...data,
+            favoritesMode: 'shared',
+            favoritesConsent: 'synthetic-consent',
+        },
+        source,
+        saved,
+        true,
+        context,
+        { provider: 'xtream', kind: 'movie', id: '42' },
+        'synthetic-consent',
+        'synthetic-device'
+    ).data;
+    assert.equal(sharedFavoriteMedia(queued).length, 1);
+    assert.equal(data.positions[local.id].seconds, 75);
+});

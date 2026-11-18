@@ -150,9 +150,9 @@ for (const kind of ['live', 'radio'] as const)
                 [catalog.id]
             );
             const pair = new ConfirmedLiveChannels();
-            pair.confirm(catalog, [source]);
-            pair.confirm(confirmed, [source]);
-            assert.equal(pair.previous([source]), undefined);
+            pair.confirm(catalog, data);
+            pair.confirm(confirmed, data);
+            assert.equal(pair.previous(data), undefined);
         } finally {
             provider.dispose();
         }

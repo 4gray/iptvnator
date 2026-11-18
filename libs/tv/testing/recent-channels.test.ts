@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as util from '@iptvnator/tv/util';
 import type { Media, Source } from '@iptvnator/tv/util';
+import { scopeFavoriteSelection } from '@iptvnator/tv/data-access';
 
 const a: Source = {
     id: 'a',
@@ -18,6 +19,67 @@ const channel = (source: Source, id: string): Media => ({
     title: `Demo channel ${id}`,
     raw: {},
 });
+
+for (const provider of ['xtream', 'stalker', 'm3u'] as const)
+    test(`replacement ${provider} channels retain Recents and Previous without exposing retired channels`, () => {
+        const source = { ...a, provider, libraryId: 'synthetic-library' };
+        const providerId =
+            provider === 'm3u' ? 'https://media.example/channel' : '42';
+        const old: Media = {
+            ...channel(source, providerId),
+            id: util.identity(
+                source,
+                'live',
+                provider === 'stalker' ? 'live:42' : providerId
+            ),
+            raw: { sharedFavoriteIncarnation: 'first' },
+        };
+        let data: util.UserData = {
+            ...util.initialData(),
+            sources: [source],
+            library: {
+                url: 'https://library.example',
+                instanceId: 'synthetic-instance',
+                token: '',
+                originals: {},
+                lastSync: 0,
+            },
+            sharedFavoriteContexts: {
+                'synthetic-library': {
+                    sourceId: 'synthetic-library',
+                    sourceIncarnation: 'second',
+                    provider,
+                },
+            },
+        };
+        data = util.recordProgress(data, progress(old, 1));
+        const current = scopeFavoriteSelection(
+            { ...old, raw: { sharedFavoriteIncarnation: 'second' } },
+            data
+        );
+        assert.notEqual(current.id, old.id);
+        assert.equal(current.viewingBaseId, old.id);
+        const other = {
+            ...channel(
+                source,
+                provider === 'm3u' ? 'https://media.example/other' : '43'
+            ),
+            raw: { sharedFavoriteIncarnation: 'second' },
+        };
+        if (provider === 'stalker')
+            other.id = util.identity(source, 'live', 'live:43');
+        data = util.recordProgress(data, progress(current, 2));
+        data = util.recordProgress(data, progress(other, 3));
+        assert.deepEqual(
+            util.recentChannels(data).map((item) => item.id),
+            [other.id, current.id]
+        );
+        const pair = new util.ConfirmedLiveChannels();
+        pair.confirm(old, data);
+        pair.confirm(current, data);
+        pair.confirm(other, data);
+        assert.equal(pair.previous(data), current);
+    });
 const progress = (item: Media, updated: number) => ({
     item,
     updated,
@@ -92,9 +154,9 @@ test('migrated Stalker radio remains distinct from TV in recents and the previou
     assert.equal(station.id, util.identity(source, 'live', 'radio:42'));
     const television = { ...radio, raw: {} };
     const pair = new util.ConfirmedLiveChannels();
-    pair.confirm(station, [source]);
-    pair.confirm(television, [source]);
-    assert.equal(pair.previous([source]), station);
+    pair.confirm(station, data);
+    pair.confirm(television, data);
+    assert.equal(pair.previous(data), station);
     assert.deepEqual(
         util.recentChannels({
             ...data,

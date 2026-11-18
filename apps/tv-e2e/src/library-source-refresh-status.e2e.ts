@@ -159,3 +159,75 @@ for (const healthy of [false, true])
             expect((await response.json()).entries[0]?.state.member).toBe(true);
         }
     });
+
+test('a replaced queued M3U source is counted as unrefreshed', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    await put(request, 'a-synthetic', {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    const playlist = (url: string) => ({
+        playlist: { items: [{ name: 'Synthetic channel', url }] },
+    });
+    await put(request, 'b-synthetic', playlist('https://media.example/first'));
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    let blocked = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route(
+        `${server}/v1/favorites/sources/a-synthetic/items**`,
+        async (route) => {
+            blocked = true;
+            await gate;
+            await route.continue();
+        }
+    );
+    try {
+        await sharing
+            .getByRole('button', { name: 'Refresh favorites now', exact: true })
+            .click();
+        await expect.poll(() => blocked).toBe(true);
+        await put(
+            request,
+            'b-synthetic',
+            playlist('https://media.example/second')
+        );
+        await pane
+            .getByRole('button', { name: 'Refresh library now', exact: true })
+            .click();
+        await expect
+            .poll(
+                async () =>
+                    (await snapshot(page)).sources.find(
+                        (s) => s.libraryId === 'b-synthetic'
+                    )?.m3uItems?.[0]?.url
+            )
+            .toBe('https://media.example/second');
+        release();
+        await expect(sharing.getByRole('status')).toContainText(
+            'Partially synchronized'
+        );
+        await expect(sharing.getByRole('status')).toContainText(
+            '1 sources could not be refreshed'
+        );
+        await expect(sharing.getByRole('status')).toContainText(
+            'Refresh library sources'
+        );
+    } finally {
+        release();
+    }
+});

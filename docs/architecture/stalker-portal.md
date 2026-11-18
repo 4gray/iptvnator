@@ -1470,6 +1470,8 @@ The Stalker live route and radio route intentionally share
   The shared radio classifier recognizes `favoriteContentType: 'radio'`, keeping
   hydrated radio IDs distinct from TV IDs. Receiving lookups in TV and Electron/PWA
   reject explicit non-radio type information before adding endpoint-inferred flags.
+  An explicit radio marker can coexist with the generic `stream_type: 'live'`;
+  explicit ITV types and negative radio flags still reject the row.
 - Some Stalker portals do not expose radio categories. Radio category loading
   falls back to a synthetic every-item category (`category_id: '*'`,
   `labelKey: 'PORTALS.ALL_RADIO'`) so the station list can still be loaded.
