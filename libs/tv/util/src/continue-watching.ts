@@ -53,7 +53,12 @@ export function continueWatching(
                   )
                 : undefined;
             if (p.item.kind !== 'episode' || !episodes) return p;
-            const current = findEpisode(p.item, episodes);
+            const current = findEpisode(
+                p.item,
+                episodes,
+                data.sources.find((source) => source.id === p.item.sourceId)
+                    ?.provider
+            );
             if (!current)
                 return watchState(p) === 'in-progress' ? p : undefined;
             const action = seriesAction(

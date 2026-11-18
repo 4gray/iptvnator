@@ -93,7 +93,11 @@ export function useVodSequence(tv: TvModel) {
             setBusy(false);
             if (current) setFailed(true);
         }, 15000);
-        if (current && currentKey && findEpisode(current, tv.episodes)) {
+        if (
+            current &&
+            currentKey &&
+            findEpisode(current, tv.episodes, source.provider)
+        ) {
             cache.current.lists.set(currentKey, tv.episodes);
             if (cache.current.lists.size > 12)
                 cache.current.lists.delete(
@@ -102,7 +106,11 @@ export function useVodSequence(tv: TvModel) {
         }
         const missing = Array.from(targets).filter(
             ([id, { episode }]) =>
-                !findEpisode(episode, cache.current.lists.get(id) ?? [])
+                !findEpisode(
+                    episode,
+                    cache.current.lists.get(id) ?? [],
+                    source.provider
+                )
         );
         setBusy(!!missing.length);
         // Sequential loading bounds provider pressure; duplicate parents share one request.
@@ -127,7 +135,7 @@ export function useVodSequence(tv: TvModel) {
                     );
                     if (!lane.current.owns(job)) break;
                     // Require the exact current identity before accepting a successor.
-                    if (!findEpisode(episode, episodes))
+                    if (!findEpisode(episode, episodes, source.provider))
                         throw Error('Episode unavailable');
                     cache.current.lists.set(id, episodes);
                     if (cache.current.lists.size > 12)
@@ -180,11 +188,14 @@ export function useVodSequence(tv: TvModel) {
         cache.current.client === tv.guideClient
             ? cache.current.lists
             : new Map<string, Media[]>();
+    const provider = tv.data.sources.find(
+        (source) => source.id === current?.sourceId
+    )?.provider;
     const supplied =
-        current && findEpisode(current, tv.episodes)
+        current && findEpisode(current, tv.episodes, provider)
             ? tv.episodes
             : (lists.get(currentKey ?? '') ?? []);
-    const next = current && nextEpisode(current, supplied);
+    const next = current && nextEpisode(current, supplied, provider);
     return {
         lists,
         revision,

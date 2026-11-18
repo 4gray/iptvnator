@@ -4,6 +4,7 @@ import {
     findEpisode,
     stalkerSeriesIdentityKey,
     xtreamMediaFavoriteHints,
+    xtreamId,
     type Media,
     type UserData,
     type Provider,
@@ -13,6 +14,7 @@ import {
     resolveViewingIdentity,
     viewingIdentitySignature,
     viewingRecords,
+    compatibleViewingIdentity,
     type Viewed,
 } from './favorites-viewing-identity';
 
@@ -29,7 +31,14 @@ function episodeScope(item: Media, provider: Provider | undefined) {
     const reference =
         provider === 'stalker' ? stalkerSeriesIdentityKey(parent) : undefined;
     if (provider === 'stalker' && !reference) return undefined;
-    const parts = [item.sourceId, provider, reference ?? parent.providerId];
+    const parts = [
+        item.sourceId,
+        provider,
+        reference ??
+            (provider === 'xtream'
+                ? (xtreamId(parent.providerId) ?? parent.providerId)
+                : parent.providerId),
+    ];
     return {
         parent,
         parentKey: JSON.stringify(parts),
@@ -105,15 +114,16 @@ export function scopeEpisodeViewing(
     data: UserData,
     reserveKey = false
 ): Media {
-    const scope = episodeScope(
-        item,
-        data.sources.find((source) => source.id === item.sourceId)?.provider
-    );
+    const provider = data.sources.find(
+        (source) => source.id === item.sourceId
+    )?.provider;
+    const scope = episodeScope(item, provider);
     if (!scope) return item;
     const index = viewedEpisodes(data);
     const identity = resolveViewingIdentity(
         scope.parent,
-        index.parents.get(scope.parentKey) ?? []
+        index.parents.get(scope.parentKey) ?? [],
+        (first, second) => compatibleViewingIdentity(first, second, data)
     );
     const options = new Map(
         [
@@ -173,7 +183,7 @@ export function scopeEpisodeViewing(
     let id = exact?.item.id;
     const original = viewingRecords(data).owners.get(item.id)?.item;
     const originalParent = original && seriesForEpisode(original);
-    const sameOwner = original && findEpisode(original, [item]);
+    const sameOwner = original && findEpisode(original, [item], provider);
     const legacy =
         original &&
         !identity.ambiguous &&

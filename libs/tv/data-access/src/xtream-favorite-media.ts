@@ -295,7 +295,7 @@ export async function hydrateXtreamFavoriteEpisode(
     const parent = seriesForEpisode(item);
     if (!parent || !savedXtreamFavoriteHints(parent) || isVerified(item.raw))
         return item;
-    const current = findEpisode(item, await episodes(parent, signal));
+    const current = findEpisode(item, await episodes(parent, signal), 'xtream');
     if (!current)
         throw new Error('Saved episode is no longer supplied by this series.');
     return { ...current, id: item.id, viewingBaseId: item.viewingBaseId };

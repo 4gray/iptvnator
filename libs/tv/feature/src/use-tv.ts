@@ -199,7 +199,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             !forceRestart &&
             playing?.id === item.id &&
             item.kind === 'live' &&
-            viewing.isCurrent(item)
+            viewing.isCurrent(item, data)
         ) {
             if (!fullscreen) {
                 playerOrigin.remember(originAtStart);
@@ -222,7 +222,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
             item = viewing.scope(resolved.item ?? item);
-            if (!viewing.isCurrent(item))
+            if (!viewing.isCurrent(item, data))
                 throw new Error('The saved source is no longer current.');
             playerOrigin.remember(originAtStart);
             setPlaying(item);

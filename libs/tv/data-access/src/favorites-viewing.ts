@@ -28,6 +28,8 @@ import {
     resolveViewingIdentity,
     viewingIdentitySignature,
     viewingRecords,
+    hasChangedViewingSource,
+    compatibleViewingIdentity,
 } from './favorites-viewing-identity';
 
 type ViewingIndex = {
@@ -35,7 +37,12 @@ type ViewingIndex = {
     owned: { item: Media; updated: number }[];
 };
 
-export function hasRetiredViewingSource(item: Media, data: UserData) {
+export function hasRetiredViewingSource(
+    item: Media,
+    data: UserData,
+    start?: UserData
+) {
+    if (hasChangedViewingSource(item, data, start)) return true;
     if (!data.library) return false;
     const selected = item.kind === 'episode' ? seriesForEpisode(item) : item;
     const owner = viewingRecords(data).owners.get(item.id)?.item;
@@ -131,7 +138,11 @@ function matchingViewingIdentity(item: Media, data: UserData) {
         viewingIndexes.set(data, index);
     }
     const group = index.get(viewingKey(item, data));
-    const identity = resolveViewingIdentity(item, group?.known ?? []);
+    const identity = resolveViewingIdentity(
+        item,
+        group?.known ?? [],
+        (first, second) => compatibleViewingIdentity(first, second, data)
+    );
     const matches = identity.ambiguous
         ? []
         : (group?.owned ?? []).filter(({ item }) => identity.accepts(item));
@@ -320,7 +331,7 @@ export function sameFavorite(
         if (
             firstParent &&
             secondParent &&
-            !sameSeriesIdentity(firstParent, secondParent)
+            !sameSeriesIdentity(firstParent, secondParent, provider)
         )
             return false;
         const left = episodeIdentityKey(first, provider);

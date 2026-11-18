@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    createProvider,
+    disconnectLibrary,
+    hasRetiredViewingSource,
+    mergeLibrary,
+    ProviderTransport,
+    scopeFavoriteSelection,
+} from '@iptvnator/tv/data-access';
+import {
+    identity,
+    initialData,
+    recordProgress,
+    type Media,
+    type UserData,
+    type Source,
+} from '@iptvnator/tv/util';
+
+const url = 'https://media.example/channel';
+const source: Source = {
+    id: 'synthetic-source',
+    libraryId: 'synthetic-library',
+    provider: 'm3u',
+    name: 'Synthetic playlist',
+    url: '',
+    m3uItems: [{ name: 'Synthetic channel', url }],
+};
+const item: Media = {
+    id: identity(source, 'live', url),
+    sourceId: source.id,
+    providerId: url,
+    kind: 'live',
+    title: 'Synthetic channel',
+    raw: { url },
+};
+const seed = (): UserData => ({
+    ...initialData(),
+    sources: [source],
+    favoritesMode: 'shared',
+    library: {
+        url: 'https://library.example',
+        instanceId: 'synthetic-instance',
+        token: '',
+        originals: {},
+        lastSync: 0,
+    },
+    sharedFavoriteContexts: {
+        'synthetic-library': {
+            sourceId: 'synthetic-library',
+            provider: 'm3u',
+            sourceIncarnation: 'first',
+        },
+    },
+});
+
+test('fresh TV-only M3U selections use a separate key after payload refresh retires the shared context', async () => {
+    const start = seed();
+    const played = scopeFavoriteSelection(item, start);
+    const progress = { item: played, seconds: 25, duration: 100, updated: 1 };
+    const saved = recordProgress(start, progress);
+    const next = {
+        ...source,
+        m3uItems: [{ name: 'Synthetic refreshed channel', url }],
+    };
+    const current = mergeLibrary(
+        { ...saved, favoritesMode: 'local' },
+        saved.library!,
+        [next]
+    );
+    assert.equal(
+        current.sharedFavoriteContexts['synthetic-library'],
+        undefined
+    );
+    const selected = scopeFavoriteSelection(
+        { ...item, title: 'Synthetic refreshed channel', raw: { url } },
+        current
+    );
+    assert.notEqual(selected.id, played.id);
+    assert.equal(hasRetiredViewingSource(selected, current), false);
+    assert.equal(hasRetiredViewingSource(played, current), true);
+    const provider = createProvider(
+        next,
+        new ProviderTransport('https://backend.example'),
+        async () => undefined
+    );
+    try {
+        assert.equal(
+            (await provider.resolve(selected, new AbortController().signal))
+                .url,
+            url
+        );
+    } finally {
+        provider.dispose();
+    }
+    const written = recordProgress(current, {
+        ...progress,
+        item: selected,
+        seconds: 5,
+        updated: 2,
+    });
+    assert.deepEqual(written.positions[played.id], progress);
+});
+
+for (const incarnation of ['first', null])
+    for (const change of [
+        'removed',
+        'unlinked',
+        'disconnected',
+        'different-instance',
+        'payload',
+        'provider',
+    ])
+        test(`a captured linked viewing intent rejects ${change} even with ${incarnation} provenance`, () => {
+            const start = seed();
+            const selected = {
+                ...item,
+                raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
+            };
+            const current =
+                change === 'disconnected'
+                    ? disconnectLibrary(start)
+                    : change === 'different-instance'
+                      ? {
+                            ...start,
+                            library: {
+                                ...start.library!,
+                                instanceId: 'synthetic-replacement-instance',
+                            },
+                        }
+                      : {
+                            ...start,
+                            sources:
+                                change === 'removed'
+                                    ? []
+                                    : change === 'payload'
+                                      ? [
+                                            {
+                                                ...source,
+                                                m3uItems: [
+                                                    {
+                                                        name: 'Synthetic changed payload',
+                                                        url,
+                                                    },
+                                                ],
+                                            },
+                                        ]
+                                      : change === 'provider'
+                                        ? [
+                                              {
+                                                  ...source,
+                                                  provider: 'xtream' as const,
+                                              },
+                                          ]
+                                        : [{ ...source, libraryId: undefined }],
+                        };
+            assert.equal(
+                hasRetiredViewingSource(selected, current, start),
+                true
+            );
+        });
+
+test('a new offline archive intent remains valid after an explicit disconnect', () => {
+    const current = disconnectLibrary(seed());
+    assert.equal(
+        hasRetiredViewingSource(
+            { ...item, raw: { sharedFavoriteIncarnation: 'first' } },
+            current,
+            current
+        ),
+        false
+    );
+});

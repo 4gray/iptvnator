@@ -42,9 +42,9 @@ export function useUserData(
         repo.current = new UserDataRepository(storage.current, setData);
     const update = (change: (d: UserData) => UserData) =>
         repo.current!.update(change);
-    const saveWatch = (item: Media, action: WatchAction) =>
+    const saveWatch = (item: Media, action: WatchAction, start: UserData) =>
         update((d) => {
-            if (hasRetiredViewingSource(item, d))
+            if (hasRetiredViewingSource(item, d, start))
                 throw new FavoritesError(
                     'The saved source is no longer current.',
                     'source_changed'

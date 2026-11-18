@@ -1,5 +1,6 @@
 import {
     compatibleMediaIdentity,
+    favoriteSourceContext,
     seriesForEpisode,
     stalkerSeriesIdentityKey,
     xtreamMediaFavoriteHints,
@@ -8,6 +9,42 @@ import {
 } from '@iptvnator/tv/util';
 
 export type Viewed = { item: Media; updated: number };
+
+export function hasChangedViewingSource(
+    item: Media,
+    data: UserData,
+    start?: UserData
+) {
+    const expected = start?.sources.find(
+        (source) => source.id === item.sourceId
+    );
+    if (!expected?.libraryId) return false;
+    const source = data.sources.find((source) => source.id === item.sourceId);
+    return (
+        !source ||
+        source.libraryId !== expected.libraryId ||
+        source.provider !== expected.provider ||
+        source.m3uItems !== expected.m3uItems ||
+        data.library?.instanceId !== start?.library?.instanceId
+    );
+}
+
+export function compatibleViewingIdentity(
+    first: Media,
+    second: Media,
+    data: UserData
+) {
+    if (!compatibleMediaIdentity(first, second)) return false;
+    const source = data.sources.find((source) => source.id === first.sourceId);
+    return (
+        !data.library ||
+        !source?.libraryId ||
+        first.raw.sharedFavoriteIncarnation != null ||
+        typeof second.raw.sharedFavoriteIncarnation !== 'string' ||
+        second.raw.sharedFavoriteIncarnation ===
+            favoriteSourceContext(data, source.libraryId)?.sourceIncarnation
+    );
+}
 const records = new WeakMap<
     UserData,
     { all: Viewed[]; owners: Map<string, Viewed> }

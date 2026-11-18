@@ -1,4 +1,8 @@
-import { favoriteSourceContext } from '@iptvnator/tv/util';
+import {
+    favoriteSourceContext,
+    xtreamFavoriteIdentityConflicts,
+    xtreamMediaFavoriteHints,
+} from '@iptvnator/tv/util';
 import {
     commitFavoriteResult,
     FavoritesError,
@@ -277,7 +281,17 @@ export async function uploadLocalFavorites(
                         content,
                     })
                 ]?.record;
-            if (record?.state.member) return current;
+            if (record?.state.member) {
+                if (
+                    content.provider === 'xtream' &&
+                    xtreamFavoriteIdentityConflicts(
+                        record.state.snapshot,
+                        xtreamMediaFavoriteHints(item)
+                    )
+                )
+                    skipped++;
+                return current;
+            }
             if (record?.base.revision || record?.pending.length) {
                 skipped++;
                 return current;

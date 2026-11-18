@@ -7,6 +7,7 @@ import {
     queueFavorite,
     resolveFavoriteMedia,
     scopeFavoriteSelection,
+    scopeViewingItems,
     sharedFavoriteMedia,
 } from '@iptvnator/tv/data-access';
 import {
@@ -16,6 +17,10 @@ import {
     recordProgress,
     seriesListKey,
     withSeriesContext,
+    findEpisode,
+    nextEpisode,
+    seriesAction,
+    sameSeriesIdentity,
     type Media,
     type Source,
 } from '@iptvnator/tv/util';
@@ -87,6 +92,54 @@ const scope = {
     sourceId: 'synthetic-library',
     sourceIncarnation: 'first',
 };
+
+test('canonical shared parents retain episode progress saved under a padded catalog parent', () => {
+    const parent: Media = {
+        id: identity(source, 'series', '0042'),
+        sourceId: source.id,
+        providerId: '0042',
+        kind: 'series',
+        title: 'Synthetic series',
+        raw: { tmdb_id: 100 },
+    };
+    const shared = resolveFavoriteMedia(
+        source,
+        { ...scope, content: { provider: 'xtream', kind: 'series', id: '42' } },
+        { tmdbId: '100' }
+    )!;
+    const episode = (parent: Media, id: string, number = 1) =>
+        withSeriesContext(
+            {
+                id,
+                sourceId: source.id,
+                providerId: String(70 + number),
+                kind: 'episode',
+                title: 'Synthetic episode',
+                parentId: parent.id,
+                season: 1,
+                episode: number,
+                raw: {},
+            },
+            parent
+        );
+    const old = episode(parent, 'synthetic-original-episode');
+    const data = recordProgress(
+        { ...initialData(), sources: [source] },
+        { item: old, seconds: 75, duration: 300, updated: 1 }
+    );
+    const [fresh] = scopeViewingItems(
+        [episode(shared, 'synthetic-incoming-episode')],
+        data
+    );
+    assert.equal(fresh.id, old.id);
+    assert.equal(findEpisode(old, [fresh], 'xtream'), fresh);
+    assert.equal(seriesAction(shared, [fresh], data)?.kind, 'resume');
+    assert.equal(seriesAction(shared, [fresh], data)?.progress?.seconds, 75);
+    const next = episode(shared, 'synthetic-next-episode', 2);
+    assert.equal(nextEpisode(old, [fresh, next], 'xtream'), next);
+    assert.equal(sameSeriesIdentity(parent, shared, 'stalker'), false);
+    assert.deepEqual(Object.keys(data.positions), [old.id]);
+});
 
 test('a conflicting padded series alias revokes verified episode objects for the canonical parent', async () => {
     const transport = new ProviderTransport('https://backend.example');

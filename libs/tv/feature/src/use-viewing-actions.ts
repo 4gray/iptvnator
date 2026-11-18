@@ -5,11 +5,13 @@ import {
     hasRetiredViewingSource,
     FavoritesError,
 } from '@iptvnator/tv/data-access';
-import type {
-    LatestRequest,
-    Media,
-    ProviderClient,
-    WatchAction,
+import {
+    xtreamId,
+    type LatestRequest,
+    type Media,
+    type ProviderClient,
+    type WatchAction,
+    type UserData,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useRef, useState } from 'preact/hooks';
@@ -24,10 +26,21 @@ export function useViewingActions(
     const [replayRequest, setReplayRequest] = useState<AbortSignal>();
     const scope = (item: Media) =>
         scopeFavoriteSelection(item, user.repo.current?.data ?? user.data);
-    const isCurrent = (item: Media) =>
-        !hasRetiredViewingSource(item, user.repo.current?.data ?? user.data);
+    const isCurrent = (item: Media, start?: UserData) =>
+        !hasRetiredViewingSource(
+            item,
+            user.repo.current?.data ?? user.data,
+            start
+        );
     function ordered(item: Media, write: () => Promise<boolean>) {
-        const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
+        const source = (user.repo.current?.data ?? user.data).sources.find(
+            (source) => source.id === item.sourceId
+        );
+        const id =
+            source?.provider === 'xtream'
+                ? (xtreamId(item.providerId) ?? item.providerId)
+                : item.providerId;
+        const key = JSON.stringify([item.sourceId, item.kind, id]);
         const pending = (writes.current.get(key) ?? Promise.resolve(true)).then(
             write,
             write
@@ -39,11 +52,15 @@ export function useViewingActions(
         void pending.then(clear, clear);
         return pending;
     }
-    async function prepare(item: Media, signal = new AbortController().signal) {
+    async function prepare(
+        item: Media,
+        signal = new AbortController().signal,
+        start = user.repo.current?.data ?? user.data
+    ) {
         const before = item;
         const client = provider.current;
         const data = user.repo.current?.data ?? user.data;
-        if (hasRetiredViewingSource(item, data))
+        if (hasRetiredViewingSource(item, data, start))
             throw new Error('The saved source is no longer current.');
         const required = requiresMovieViewingIdentity(item, data);
         if (required && (!client || item.sourceId !== data.activeId))
@@ -68,7 +85,7 @@ export function useViewingActions(
         const latest = user.repo.current?.data ?? user.data;
         const scoped = scopeFavoriteSelection(item, latest);
         if (
-            hasRetiredViewingSource(scoped, latest) ||
+            hasRetiredViewingSource(scoped, latest, start) ||
             requiresMovieViewingIdentity(scoped, latest)
         )
             throw new Error('Viewing identity could not be confirmed.');
@@ -76,13 +93,18 @@ export function useViewingActions(
             adopt(before, scoped);
         return scoped;
     }
-    function watch(item: Media, action: WatchAction, returnFocus?: string) {
+    function watch(
+        item: Media,
+        action: WatchAction,
+        returnFocus?: string,
+        start = user.repo.current?.data ?? user.data
+    ) {
         return ordered(item, async () => {
             let resolving = true;
             try {
-                const selected = await prepare(item);
+                const selected = await prepare(item, undefined, start);
                 resolving = false;
-                await user.saveWatch(selected, action);
+                await user.saveWatch(selected, action, start);
                 user.favoriteNotice.clearError('Retry viewing status');
                 user.favoriteNotice.clearError('Retry start over');
                 return true;
@@ -94,14 +116,16 @@ export function useViewingActions(
                         ? 'Viewing status could not be resolved. Check the source and retry.'
                         : 'Viewing status was not saved. Free TV storage and retry.',
                     () =>
-                        void watch(item, action, returnFocus).then((saved) => {
-                            if (
-                                saved &&
-                                returnFocus &&
-                                document.activeElement === document.body
-                            )
-                                restoreFocus(returnFocus, 'hero-resume');
-                        }),
+                        void watch(item, action, returnFocus, start).then(
+                            (saved) => {
+                                if (
+                                    saved &&
+                                    returnFocus &&
+                                    document.activeElement === document.body
+                                )
+                                    restoreFocus(returnFocus, 'hero-resume');
+                            }
+                        ),
                     'Retry viewing status'
                 );
                 return false;
@@ -111,7 +135,8 @@ export function useViewingActions(
     async function startOver(
         item: Media,
         lane: LatestRequest,
-        launch: (item: Media) => Promise<boolean>
+        launch: (item: Media) => Promise<boolean>,
+        start = user.repo.current?.data ?? user.data
     ) {
         const job = lane.start();
         setReplayRequest(job.signal);
@@ -119,10 +144,10 @@ export function useViewingActions(
             const saved = await ordered(item, async () => {
                 let resolving = true;
                 try {
-                    item = await prepare(item, job.signal);
+                    item = await prepare(item, job.signal, start);
                     if (!lane.owns(job)) return false;
                     resolving = false;
-                    await user.saveWatch(item, 'reset');
+                    await user.saveWatch(item, 'reset', start);
                     return true;
                 } catch (failure) {
                     resolving ||=
@@ -135,7 +160,7 @@ export function useViewingActions(
                                 : 'Viewing status was not saved. Free TV storage and retry.',
                             () => {
                                 if (lane.owns(job))
-                                    void startOver(item, lane, launch);
+                                    void startOver(item, lane, launch, start);
                             },
                             'Retry start over'
                         );

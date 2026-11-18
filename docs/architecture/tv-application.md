@@ -495,10 +495,15 @@ Saved shared hints use the same normalization: zero IDs and zero years are missi
 metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
 to their decimal representation before identity comparisons.
 Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
+Viewing source provenance is captured for linked sources in both shared and
+TV-only mode. A fresh unverified catalog selection cannot borrow a checkpoint
+from a retired verified source; explicit archive aliases retain their own keys.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
-contradictory local and shared titles at the same provider ID.
+contradictory local and shared titles at the same provider ID. Imports count a
+conflicting local title as kept local even if an earlier item in that import
+already queued membership for the same provider ID.
 An ambiguous TV-only movie save also requires fresh provider proof before any
 archive edit. Unresolved selections leave the existing entries unchanged rather
 than adding another unverified copy. This does not gate unowned first playback.
@@ -753,9 +758,14 @@ cannot overwrite a manual action committed while resolution was pending.
 Start over uses the normal fresh playback resolver after the reset commits.
 Retry start over repeats both steps. Leaving the player or opening another
 title retires that retry. A stale watch action cannot recreate viewing records
-after its source is deleted.
+after its source is deleted. Linked actions capture their source link, provider,
+inline M3U payload and library instance at the initiating click. The serialized
+write checks that scope again, and Retry retains it after removal, disconnect
+or restoration of a local original. A new offline archive action has a new scope.
 Watch and reset intents, including retries, run in order for the same provider
-title even when their metadata lookups finish out of order. A newer action's
+title even when their metadata lookups finish out of order. Positive Xtream
+provider IDs share that queue after decimal normalization; other providers retain
+their opaque IDs. A newer action's
 verified details update the current selection and retire its older pending detail
 request, so the displayed resume action follows the committed identity.
 
@@ -983,6 +993,9 @@ contradict; compatible sparse parents share one list. Parent evidence is indexed
 once per data revision, and ambiguous sparse parents cannot borrow either list.
 Private viewing aliases do not split otherwise compatible parent lists. Callers
 use `seriesListKey` rather than a private parent checkpoint ID for cached sequences.
+Xtream parent comparisons and episode checkpoint scopes normalize positive numeric
+parent IDs, retaining original checkpoint keys. Callers pass the actual provider;
+Stalker parent IDs retain their typed and opaque identity.
 Named historical entries can use
 exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent

@@ -1,4 +1,4 @@
-import type { Media, Progress, UserData } from './index';
+import type { Media, Progress, Provider, UserData } from './index';
 import { watchState } from './watch-state';
 import {
     seriesForEpisode,
@@ -102,7 +102,11 @@ export function seriesListKey(
 }
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */
-export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
+export function orderedEpisodes(
+    parent: Media,
+    episodes: Media[],
+    provider?: Provider
+): Media[] {
     const seen = new Set<string>();
     const all = episodes
         .filter((e) => {
@@ -111,7 +115,7 @@ export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
                 e.kind !== 'episode' ||
                 e.sourceId !== parent.sourceId ||
                 (candidate
-                    ? !sameSeriesIdentity(candidate, parent)
+                    ? !sameSeriesIdentity(candidate, parent, provider)
                     : e.parentId !== parent.id) ||
                 seen.has(e.id)
             )
@@ -141,7 +145,11 @@ export function seriesAction(
     episodes: Media[],
     data: UserData
 ): SeriesAction | undefined {
-    const run = orderedEpisodes(parent, episodes);
+    const run = orderedEpisodes(
+        parent,
+        episodes,
+        data.sources.find((source) => source.id === parent.sourceId)?.provider
+    );
     if (!run.length) return;
     const active = run
         .map((item, order) => ({
@@ -176,26 +184,31 @@ export function seriesAction(
 }
 export function nextEpisode(
     current: Media,
-    episodes: Media[]
+    episodes: Media[],
+    provider?: Provider
 ): Media | undefined {
     if (current.kind !== 'episode' || !current.parentId) return;
     const run = orderedEpisodes(
         seriesForEpisode(current) ??
-            seriesForEpisode(findEpisode(current, episodes) ?? current) ?? {
+            seriesForEpisode(
+                findEpisode(current, episodes, provider) ?? current
+            ) ?? {
                 ...current,
                 id: current.parentId,
                 kind: 'series',
             },
-        episodes
+        episodes,
+        provider
     );
-    const found = findEpisode(current, run);
+    const found = findEpisode(current, run, provider);
     const index = found ? run.indexOf(found) : -1;
     return index < 0 ? undefined : run[index + 1];
 }
 
 export function findEpisode(
     current: Media,
-    episodes: Media[]
+    episodes: Media[],
+    provider?: Provider
 ): Media | undefined {
     if (current.kind !== 'episode') return undefined;
     const parent = seriesForEpisode(current);
@@ -205,7 +218,7 @@ export function findEpisode(
         const candidate = seriesForEpisode(item);
         if (
             parent && candidate
-                ? !sameSeriesIdentity(parent, candidate)
+                ? !sameSeriesIdentity(parent, candidate, provider)
                 : current.parentId !== item.parentId
         )
             return false;

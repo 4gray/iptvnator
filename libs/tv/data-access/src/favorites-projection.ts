@@ -117,11 +117,7 @@ export function scopeFavoriteSelection(item: Media, data: UserData): Media {
         item.viewingBaseId === undefined
             ? 'sharedFavoriteIncarnation'
             : 'sharedFavoriteEditIncarnation';
-    if (
-        data.favoritesMode === 'shared' &&
-        item.kind !== 'episode' &&
-        item.raw[marker] === undefined
-    ) {
+    if (item.kind !== 'episode' && item.raw[marker] === undefined) {
         const source = data.sources.find(
             (source) => source.id === item.sourceId
         );

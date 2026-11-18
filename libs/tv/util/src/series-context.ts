@@ -7,6 +7,7 @@ import {
 import {
     xtreamMediaFavoriteHints,
     xtreamFavoriteIdentityConflicts,
+    xtreamId,
 } from './xtream-identity';
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { findEpisode } from './series-continuity';
@@ -117,8 +118,8 @@ export function preserveViewingIdentity(
         const saved = seriesForEpisode(previous);
         if (
             parent &&
-            sameSeriesIdentity(parent, saved) &&
-            findEpisode(previous, [item])
+            sameSeriesIdentity(parent, saved, provider) &&
+            findEpisode(previous, [item], provider)
         )
             return withSeriesContext(item, preserveParent(parent, saved));
     }
@@ -145,7 +146,8 @@ export function preserveViewingIdentity(
 
 export function sameSeriesIdentity(
     first: Media | undefined,
-    second: Media | undefined
+    second: Media | undefined,
+    provider?: Provider
 ) {
     if (
         !first ||
@@ -156,6 +158,11 @@ export function sameSeriesIdentity(
         !compatibleMediaIdentity(first, second)
     )
         return false;
+    if (provider === 'xtream')
+        return (
+            (xtreamId(first.providerId) ?? first.providerId) ===
+            (xtreamId(second.providerId) ?? second.providerId)
+        );
     const left = parentReference(first);
     const right = parentReference(second);
     return left || right
