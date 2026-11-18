@@ -85,19 +85,22 @@ export function useFavoritesRefresh(
             start: UserData,
             refresh: Refresh,
             skipped: number,
-            manual: boolean
+            manual: boolean,
+            delivered: boolean
         ) => {
             const scope = favoriteRefreshScope(start);
             if (scope !== favoriteRefreshScope(repo.data)) return;
-            summary.current = { scope, refresh, skipped };
-            setStatus(
-                refresh.summary(
-                    skipped,
-                    availability.current?.scope === scope
-                        ? availability.current.failures
-                        : undefined
-                )
-            );
+            if (delivered) {
+                summary.current = { scope, refresh, skipped };
+                setStatus(
+                    refresh.summary(
+                        skipped,
+                        availability.current?.scope === scope
+                            ? availability.current.failures
+                            : undefined
+                    )
+                );
+            }
             await queue.current.run(
                 scope,
                 async (signal, force) => {

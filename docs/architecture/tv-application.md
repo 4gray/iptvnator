@@ -333,6 +333,8 @@ retire the hydration scope; retired results cannot merge into a replacement.
 Completed availability updates use the latest successful membership summary,
 so slow batches cannot leave status blank or overwrite a newer sync failure.
 Delivery errors publish immediately even while an older playlist batch is pending.
+Received memberships still hydrate after an unrelated delivery failure, without
+replacing its error status with a successful availability summary.
 Unknown M3U availability displays “Loading favorites” until a lookup completes.
 Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel

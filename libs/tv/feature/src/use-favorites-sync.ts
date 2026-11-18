@@ -84,6 +84,16 @@ export function useFavoritesSync(
         setBusy(true);
         setError('');
         hydration.begin();
+        const reportFailure = (failure: unknown) => {
+            if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
+                setStatus('Not synchronized');
+                setError(
+                    failure instanceof FavoritesError
+                        ? failure.message
+                        : 'Shared favorites could not be synchronized.'
+                );
+            }
+        };
         try {
             await server.verify(job.signal);
             const refresh = await refreshSources(
@@ -103,19 +113,30 @@ export function useFavoritesSync(
                       refresh.verified
                   )
                 : 0;
-            await deliver(repo, server, start, job.signal, refresh.verified);
+            let delivered = false;
+            try {
+                await deliver(
+                    repo,
+                    server,
+                    start,
+                    job.signal,
+                    refresh.verified
+                );
+                delivered = true;
+            } catch (failure) {
+                reportFailure(failure);
+            }
             releaseSync(job);
             if (server.canQueueOffline && lane.current.owns(job))
-                await hydration.hydrate(start, refresh, skipped, manual);
-        } catch (failure) {
-            if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
-                setStatus('Not synchronized');
-                setError(
-                    failure instanceof FavoritesError
-                        ? failure.message
-                        : 'Shared favorites could not be synchronized.'
+                await hydration.hydrate(
+                    start,
+                    refresh,
+                    skipped,
+                    manual,
+                    delivered
                 );
-            }
+        } catch (failure) {
+            reportFailure(failure);
         } finally {
             releaseSync(job);
         }
