@@ -12,6 +12,7 @@ import {
     initialData,
     findEpisode,
     recordProgress,
+    recoverSeriesContext,
     withSeriesContext,
     xtreamMediaFavoriteHints,
     type Media,
@@ -128,6 +129,17 @@ test('series identity supplied only in details survives episode snapshots and re
         const [scoped] = scopeViewingItems([restored], data);
         assert.notEqual(scoped.id, old.id);
         assert.equal(data.positions[scoped.id], undefined);
+        const repaired = recoverSeriesContext(
+            recordProgress(data, save(scoped)),
+            [{ ...parent, raw: {} }]
+        );
+        assert.equal(
+            xtreamMediaFavoriteHints(
+                repaired.positions[scoped.id].item.parentSeries!
+            ).tmdbId,
+            '200'
+        );
+        assert.equal(scopeViewingItems([restored], repaired)[0].id, scoped.id);
     } finally {
         provider.dispose();
     }
@@ -142,6 +154,17 @@ test('a sparse catalog row cannot claim either of two distinct archived favorite
     );
     assert.equal(isFavoriteIn([first, second], first, [source]), true);
     assert.equal(isFavoriteIn([first], movie(undefined), [source]), true);
+    assert.equal(
+        isFavoriteIn(
+            [first],
+            {
+                ...first,
+                raw: { tmdb: 100, sharedFavoriteIncarnation: null },
+            },
+            [source]
+        ),
+        true
+    );
 });
 
 test('selecting a verified Stalker episode preserves playback during a catalog outage', async () => {

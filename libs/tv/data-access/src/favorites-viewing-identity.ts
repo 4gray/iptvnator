@@ -43,23 +43,21 @@ export function viewingIdentitySignature(item: Media) {
     ]);
 }
 
-export function resolveViewingIdentity(current: Media, known: Media[]) {
-    const compatible = known.filter((item) =>
-        compatibleMediaIdentity(current, item)
-    );
-    const conflicting = known.filter(
-        (item) => !compatibleMediaIdentity(current, item)
-    );
+export function resolveViewingIdentity(
+    current: Media,
+    known: Media[],
+    matches: (first: Media, second: Media) => boolean = compatibleMediaIdentity
+) {
+    const compatible = known.filter((item) => matches(current, item));
+    const conflicting = known.filter((item) => !matches(current, item));
     return {
         ambiguous: compatible.some((item, index) =>
-            compatible
-                .slice(index + 1)
-                .some((other) => !compatibleMediaIdentity(item, other))
+            compatible.slice(index + 1).some((other) => !matches(item, other))
         ),
         conflicting: conflicting.length > 0,
         accepts: (item: Media) =>
-            compatibleMediaIdentity(current, item) &&
-            conflicting.every((other) => !compatibleMediaIdentity(item, other)),
+            matches(current, item) &&
+            conflicting.every((other) => !matches(item, other)),
     };
 }
 

@@ -55,6 +55,29 @@ const episode = (series: Media, number = 1): Media =>
 const save = (data: UserData, item: Media, seconds: number) =>
     recordProgress(data, { item, seconds, duration: 100, updated: seconds });
 
+for (const incarnation of ['first', null])
+    test(`the first checkpoint of a private archive retains its saved incarnation (${incarnation})`, () => {
+        const original: Media = {
+            ...parent(incarnation, '2020'),
+            kind: 'movie',
+        };
+        const data = { ...initial(), favorites: [original] };
+        const [archived] = favoriteItems(data);
+        const resumed = save(data, archived, 20);
+        assert.equal(
+            resumed.positions[archived.id].item.raw.sharedFavoriteIncarnation,
+            incarnation
+        );
+        const current = scopeFavoriteViewing(
+            {
+                ...original,
+                raw: { ...original.raw, sharedFavoriteIncarnation: 'second' },
+            },
+            { ...resumed, favorites: [] }
+        );
+        assert.notEqual(current.id, archived.id);
+    });
+
 test('fresh catalog selections reuse progress within the verified source incarnation', () => {
     const linked = { ...source, libraryId: 'synthetic-library' };
     let data: UserData = {
@@ -189,6 +212,19 @@ test('a local archive retains its original resume while a portable import receiv
             originals: {},
         },
     };
+    const selected = scopeFavoriteSelection(archived, shared);
+    assert.equal(selected.id, original.id);
+    const resumed = save(shared, selected, 25);
+    assert.equal(
+        resumed.positions[original.id].item.raw.sharedFavoriteIncarnation,
+        'first'
+    );
+    const afterRemoval = { ...resumed, favorites: [] };
+    const fresh = scopeFavoriteSelection(
+        { ...original, raw: { tmdb: 90, year: '2020' } },
+        afterRemoval
+    );
+    assert.notEqual(fresh.id, original.id);
     const queued = queueFavorite(
         shared,
         linked,

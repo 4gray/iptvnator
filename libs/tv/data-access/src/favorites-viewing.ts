@@ -167,7 +167,12 @@ export function matchingFavorites(
         item,
         items.filter(
             (saved) => xtreamFavoriteKey(saved) === xtreamFavoriteKey(item)
-        )
+        ),
+        (first, second) =>
+            !xtreamFavoriteIdentityConflicts(
+                xtreamMediaFavoriteHints(first),
+                xtreamMediaFavoriteHints(second)
+            )
     );
     return identity.ambiguous ? [] : matches.filter(identity.accepts);
 }

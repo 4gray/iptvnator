@@ -74,6 +74,21 @@ export function compatibleMediaIdentity(
 export const mediaTitle = (item: Media) =>
     item.kind === 'episode' ? item.seriesTitle || item.title : item.title;
 
+export function preserveViewingIncarnation(
+    item: Media,
+    previous?: Media
+): Media {
+    const incarnation = previous?.raw.sharedFavoriteIncarnation;
+    return item.viewingBaseId !== undefined &&
+        item.raw.sharedFavoriteIncarnation === undefined &&
+        incarnation !== undefined
+        ? {
+              ...item,
+              raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
+          }
+        : item;
+}
+
 export function sameSeriesIdentity(
     first: Media | undefined,
     second: Media | undefined
@@ -114,6 +129,13 @@ function preserveParent(parent: Media, saved?: Media) {
         parent.raw.sharedFavoriteIncarnation === undefined
     )
         write('sharedFavoriteIncarnation', saved.raw.sharedFavoriteIncarnation);
+    if (saved) {
+        const before = xtreamMediaFavoriteHints(saved);
+        const after = xtreamMediaFavoriteHints(parent);
+        if (before.tmdbId && !after.tmdbId) write('tmdb_id', before.tmdbId);
+        if (before.releaseYear && !after.releaseYear)
+            write('year', before.releaseYear);
+    }
     for (const field of ['localFavoriteHints', 'sharedFavoriteHints']) {
         const before = saved?.raw[field] as Record<string, unknown> | undefined;
         const after = parent.raw[field] as Record<string, unknown> | undefined;
@@ -159,8 +181,10 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
     const preserved = preserveParent(parent, saved);
     const raw = { ...preserved.raw };
     const hints = xtreamMediaFavoriteHints(preserved);
-    if (raw.details && (hints.tmdbId || hints.releaseYear))
-        raw.localFavoriteHints = hints;
+    if (raw.details) {
+        if (hints.tmdbId) raw.tmdb_id = hints.tmdbId;
+        if (hints.releaseYear) raw.year = hints.releaseYear;
+    }
     delete raw.details;
     const snapshot: Media = {
         id: parent.id,

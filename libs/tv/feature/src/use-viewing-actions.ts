@@ -26,7 +26,12 @@ export function useViewingActions(
             data.sources.find((source) => source.id === item.sourceId)
                 ?.provider === 'xtream'
         )
-            item = await provider.current.details(item, signal);
+            item = await provider.current
+                .details(item, signal)
+                .catch((failure: unknown) => {
+                    if (signal.aborted) throw failure;
+                    return item;
+                });
         return scopeFavoriteSelection(
             item,
             user.repo.current?.data ?? user.data

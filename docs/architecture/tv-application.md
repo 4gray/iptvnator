@@ -389,10 +389,13 @@ keys include the source incarnation; unresolved keys cannot overwrite a saved
 identity after metadata enrichment. Catalog selections capture the verified
 incarnation before choosing progress keys. Private archive keys stay local;
 portable imports resolve progress again against their receiving incarnation.
+Archive checkpoints preserve their original incarnation after the archive entry is removed.
 Scoped keys recheck enriched identity metadata before selecting or writing
 progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.
 Archive removal also requires an unambiguous identity match.
+Membership compares content hints within the separately verified source scope.
+Unavailable optional details do not block complete archived playback fields.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
@@ -407,6 +410,7 @@ indexes saved episode coordinates once per data revision, preserving the archive
 Historical episodes without parent snapshots keep their key when source, parent,
 provider stream and known coordinates still match; parent repair is additive.
 Parent snapshots retain normalized identity hints before trimming detail payloads.
+Those hints stay provider metadata and do not opt ordinary episodes into shared playback.
 Home memoizes its recovered parent for the current history, catalog and favorite
 selection so metadata completion cannot restart enrichment on every render.
 Empty Home results also keep a stable reference while a new route loads.
