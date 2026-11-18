@@ -4,7 +4,12 @@ import { snapshot } from './library-fixtures';
 import { prepareLiveMedia } from './live-media';
 import type { Media, UserData } from '@iptvnator/tv/util';
 
-for (const lookup of ['failed', 'unconfirmed'])
+for (const lookup of [
+    'failed',
+    'unconfirmed',
+    'wrong-stream',
+    'conflicting-hints',
+])
     for (const action of ['play', 'watched', 'reset', 'start-over'])
         test(`${action} cannot write a borrowed movie key after ${lookup} identity lookup`, async ({
             page,
@@ -42,9 +47,20 @@ for (const lookup of ['failed', 'unconfirmed'])
                 return route.fulfill({
                     json: {
                         payload: {
-                            info: { year: '2020' },
+                            info: {
+                                year: '2020',
+                                ...([
+                                    'wrong-stream',
+                                    'conflicting-hints',
+                                ].includes(lookup)
+                                    ? { tmdb: 100 }
+                                    : {}),
+                            },
                             movie_data: {
-                                stream_id: 42,
+                                stream_id: lookup === 'wrong-stream' ? 99 : 42,
+                                ...(lookup === 'conflicting-hints'
+                                    ? { tmdb_id: 200 }
+                                    : {}),
                                 container_extension: 'mp4',
                             },
                         },

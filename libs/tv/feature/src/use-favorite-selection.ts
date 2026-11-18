@@ -1,14 +1,32 @@
+import { useRef } from 'preact/hooks';
 import {
+    editLocalFavorite,
     favoriteItems,
+    isFavoriteIn,
     matchingFavorites,
     scopeFavoriteSelection,
     verifyXtreamFavoriteSelection,
     xtreamMediaFavoriteHints,
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
-import type { Media, ProviderClient, UserData } from '@iptvnator/tv/util';
+import type {
+    Media,
+    ProviderClient,
+    Source,
+    UserData,
+} from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { ownsLibrary, ownsSource } from './favorites-network';
+
+type IntentScope = { start: UserData; source?: Source; shared: boolean };
+type FavoriteIntent = IntentScope & {
+    item: Media;
+    member: boolean;
+    client?: ProviderClient;
+};
+const ownsIntent = (data: UserData, intent: IntentScope) =>
+    (!intent.shared || ownsLibrary(data, intent.start)) &&
+    (!intent.source || ownsSource(data, intent.source));
 
 export function useFavoriteSelection(
     repo: UserDataRepository,
@@ -17,61 +35,117 @@ export function useFavoriteSelection(
     toggle: (
         item: Media,
         start: UserData,
-        desired?: boolean
+        desired: boolean,
+        selection: Media
     ) => Promise<boolean>
 ) {
-    return async function edit(item: Media, desired?: false) {
+    const queues = useRef(new Map<string, Promise<void>>());
+    const pending = useRef(new Map<string, FavoriteIntent[]>());
+    async function apply(intent: FavoriteIntent) {
+        const { start, source, shared, member, client } = intent;
+        let item = intent.item;
+        if (!ownsIntent(repo.data, intent)) return;
+        if (source?.provider === 'xtream' && item.kind === 'movie') {
+            const known = matchingFavorites(
+                favoriteItems(repo.data),
+                item,
+                'xtream'
+            ).map(xtreamMediaFavoriteHints);
+            if (known.length)
+                item = scopeFavoriteSelection(
+                    await verifyXtreamFavoriteSelection(
+                        item,
+                        {
+                            tmdbId: known.find((hint) => hint.tmdbId)?.tmdbId,
+                            releaseYear: known.find((hint) => hint.releaseYear)
+                                ?.releaseYear,
+                        },
+                        client,
+                        new AbortController().signal
+                    ),
+                    repo.data
+                );
+        }
+        if (!ownsIntent(repo.data, intent)) return;
+        if (!shared || !(await toggle(item, start, member, intent.item)))
+            await local.favorite(item, member);
+        local.favoriteNotice.clearError('Retry favorite identity');
+    }
+    return async function edit(item: Media, desired?: boolean) {
         const start = repo.data;
         const source = start.sources.find(
             (source) => source.id === item.sourceId
         );
-        const shared =
-            start.favoritesMode === 'shared' &&
-            !!start.library &&
-            !!source?.libraryId &&
-            item.kind !== 'episode';
+        const scope = {
+            start,
+            source,
+            shared:
+                start.favoritesMode === 'shared' &&
+                !!start.library &&
+                !!source?.libraryId &&
+                item.kind !== 'episode',
+        };
+        const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
+        let intent: FavoriteIntent | undefined;
+        let job: Promise<void> | undefined;
+        let member = desired;
         try {
-            if (source?.provider === 'xtream' && item.kind === 'movie') {
-                const known = matchingFavorites(
-                    favoriteItems(start),
-                    item,
-                    'xtream'
-                ).map(xtreamMediaFavoriteHints);
-                if (known.length)
-                    item = scopeFavoriteSelection(
-                        await verifyXtreamFavoriteSelection(
-                            item,
-                            {
-                                tmdbId: known.find((hint) => hint.tmdbId)
-                                    ?.tmdbId,
-                                releaseYear: known.find(
-                                    (hint) => hint.releaseYear
-                                )?.releaseYear,
-                            },
-                            start.activeId === source.id
-                                ? provider.current
-                                : undefined,
-                            new AbortController().signal
-                        ),
-                        repo.data
-                    );
-            }
-            if (
-                (shared && !ownsLibrary(repo.data, start)) ||
-                (source && !ownsSource(repo.data, source))
-            )
-                return;
-            if (!shared || !(await toggle(item, start, desired)))
-                await local.favorite(item, desired);
-            local.favoriteNotice.clearError('Retry favorite identity');
+            let projected = { ...start, favorites: favoriteItems(start) };
+            for (const queued of pending.current.get(key) ?? [])
+                if (
+                    queued.start.favoritesMode === start.favoritesMode &&
+                    queued.start.favoritesConsent === start.favoritesConsent &&
+                    ownsIntent(start, queued)
+                )
+                    projected = editLocalFavorite(
+                        projected,
+                        queued.item,
+                        queued.member
+                    ).data;
+            member ??= !isFavoriteIn(projected.favorites, item, start.sources);
+            intent = {
+                ...scope,
+                item,
+                member,
+                client:
+                    start.activeId === item.sourceId
+                        ? provider.current
+                        : undefined,
+            };
+            pending.current.set(key, [
+                ...(pending.current.get(key) ?? []),
+                intent,
+            ]);
+            const run = () => apply(intent!);
+            job = (queues.current.get(key) ?? Promise.resolve()).then(run, run);
+            queues.current.set(key, job);
+            await job;
         } catch (failure) {
+            if (!ownsIntent(repo.data, scope)) return;
             local.favoriteNotice.setError(
                 failure instanceof Error
                     ? failure.message
                     : 'Favorite identity could not be confirmed. Check the source and retry.',
-                () => void edit(item, desired),
+                () => {
+                    if (
+                        repo.data.favoritesMode === start.favoritesMode &&
+                        repo.data.favoritesConsent === start.favoritesConsent &&
+                        ownsIntent(repo.data, scope)
+                    )
+                        void edit(item, member);
+                },
                 'Retry favorite identity'
             );
+        } finally {
+            if (intent) {
+                const remaining = (pending.current.get(key) ?? []).filter(
+                    (queued) => queued !== intent
+                );
+                if (remaining.length) pending.current.set(key, remaining);
+                else pending.current.delete(key);
+            }
+            if (job && queues.current.get(key) === job)
+                queues.current.delete(key);
         }
     };
 }

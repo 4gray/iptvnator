@@ -264,8 +264,12 @@ test('a first verified favorite supports overlapping toggles and further edits',
                 (button as HTMLButtonElement).click();
                 (button as HTMLButtonElement).click();
             });
-        await expect.poll(() => verificationRequests).toBe(2);
+        await expect.poll(() => verificationRequests).toBe(1);
+        // The second click waits for the first identity check, retaining both intents.
+        await page.waitForTimeout(300);
+        expect(verificationRequests).toBe(1);
         releaseEdits();
+        await expect.poll(() => verificationRequests).toBe(2);
         await expect
             .poll(
                 async () =>

@@ -362,6 +362,10 @@ export class XtreamProvider implements ProviderClient {
             throw new Error(
                 'This movie has no complete stream ID and file extension or direct address.'
             );
+        if (source.streamId !== Number(item.providerId))
+            throw new Error(
+                'Movie stream identity does not match the selected title.'
+            );
         return {
             url:
                 source.directSource ??

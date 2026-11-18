@@ -54,8 +54,8 @@ export function compatibleMediaIdentity(
     )
         return false;
     if (
-        expected?.sharedFavoriteIncarnation !== undefined &&
-        actual.sharedFavoriteIncarnation !== undefined &&
+        expected?.sharedFavoriteIncarnation != null &&
+        actual.sharedFavoriteIncarnation != null &&
         expected.sharedFavoriteIncarnation !== actual.sharedFavoriteIncarnation
     )
         return false;

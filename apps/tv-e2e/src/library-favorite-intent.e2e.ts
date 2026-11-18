@@ -1,0 +1,202 @@
+import { expect, test } from '@playwright/test';
+import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
+import { connect, headers, put, server, snapshot } from './library-fixtures';
+
+for (const retry of [false, true])
+    for (const initial of [false, true])
+        test(`${retry ? 'a retry retains click order' : 'a remote agreeing edit retains intent'} (initial ${initial})`, async ({
+            page,
+            request,
+        }) => {
+            expect(
+                (
+                    await request.delete(`${server}/v1/playlists`, { headers })
+                ).ok()
+            ).toBe(true);
+            await put(request, 'synthetic-intent', {
+                serverUrl: xtream,
+                username: 'user1',
+                password: 'pass1',
+            });
+            const { instanceId } = await (
+                await request.get(`${server}/v1/instance`)
+            ).json();
+            const auth = { ...headers, 'x-iptvnator-instance-id': instanceId };
+            const context = await (
+                await request.get(
+                    `${server}/v1/favorites/sources/synthetic-intent`,
+                    { headers: auth }
+                )
+            ).json();
+            const address = {
+                instanceId,
+                scope: 'shared',
+                sourceId: context.sourceId,
+                sourceIncarnation: context.sourceIncarnation,
+                content: { provider: 'xtream', kind: 'movie', id: '42' },
+            };
+            const metadata = { title: 'Synthetic selected movie' };
+            expect(
+                (
+                    await request.post(`${server}/v1/favorites/operations`, {
+                        headers: auth,
+                        data: {
+                            address,
+                            operation: {
+                                operationId: `synthetic-seed-${context.sourceIncarnation}`,
+                                deviceId: 'synthetic-device',
+                                expectedRevision: 0,
+                                member: initial,
+                                snapshot: metadata,
+                            },
+                        },
+                    })
+                ).ok()
+            ).toBe(true);
+            await start(page);
+            await page.route('**/xtream?**', (route) => {
+                const action = new URL(route.request().url()).searchParams.get(
+                    'action'
+                );
+                if (action === 'get_vod_streams')
+                    return route.fulfill({
+                        json: {
+                            payload: [
+                                {
+                                    stream_id: 42,
+                                    name: metadata.title,
+                                    container_extension: 'mp4',
+                                },
+                            ],
+                        },
+                    });
+                if (action === 'get_vod_info')
+                    return route.fulfill({
+                        json: {
+                            payload: {
+                                info: { name: metadata.title },
+                                movie_data: {
+                                    stream_id: 42,
+                                    container_extension: 'mp4',
+                                },
+                            },
+                        },
+                    });
+                return route.fallback();
+            });
+            await fillTvField(
+                page.getByLabel('IPTVnator backend URL'),
+                backend
+            );
+            await page
+                .getByRole('button', { name: 'Check and connect' })
+                .click();
+            const pane = await connect(page);
+            await chooseTv(page, 'Favorites', 'shared');
+            const sharing = pane.getByRole('region', {
+                name: 'Shared favorites',
+            });
+            await expect(sharing.getByRole('status')).toHaveText('Synced');
+            await nav(page, 'Movies');
+            await page.locator('.poster-card').first().click();
+            await expect(
+                page.locator('[data-focus="favorite"]')
+            ).toHaveAttribute('aria-pressed', String(initial));
+            let release!: () => void;
+            const gate = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            let blocked = false;
+            let refuse = retry;
+            await page.route(
+                `${server}/v1/favorites/sources/synthetic-intent`,
+                async (route) => {
+                    if (refuse) {
+                        refuse = false;
+                        return route.fulfill({ status: 403, body: '{}' });
+                    }
+                    if (!blocked) {
+                        blocked = true;
+                        await gate;
+                    }
+                    await route.continue();
+                }
+            );
+            const outgoing: boolean[] = [];
+            await page.route(`${server}/v1/favorites/operations`, (route) => {
+                outgoing.push(route.request().postDataJSON().operation.member);
+                return route.continue();
+            });
+            try {
+                await page.locator('[data-focus="favorite"]').click();
+                if (retry)
+                    await page
+                        .getByRole('button', {
+                            name: 'Retry saving shared favorite',
+                        })
+                        .click();
+                await expect.poll(() => blocked).toBe(true);
+                if (retry) {
+                    await page.locator('[data-focus="favorite"]').click();
+                    release();
+                    await expect
+                        .poll(() => outgoing)
+                        .toEqual([!initial, initial]);
+                    return;
+                }
+                expect(
+                    (
+                        await request.post(
+                            `${server}/v1/favorites/operations`,
+                            {
+                                headers: auth,
+                                data: {
+                                    address,
+                                    operation: {
+                                        operationId: `synthetic-remote-${context.sourceIncarnation}`,
+                                        deviceId: 'synthetic-other-device',
+                                        expectedRevision: 1,
+                                        member: !initial,
+                                        snapshot: metadata,
+                                    },
+                                },
+                            }
+                        )
+                    ).ok()
+                ).toBe(true);
+                await nav(page, 'Settings');
+                await page.getByRole('tab', { name: 'Library & sync' }).click();
+                await sharing
+                    .getByRole('button', {
+                        name: 'Refresh favorites now',
+                        exact: true,
+                    })
+                    .click();
+                await expect
+                    .poll(
+                        async () =>
+                            Object.values(
+                                (await snapshot(page)).sharedFavorites
+                            ).find(
+                                (entry) =>
+                                    entry.address.sourceId === context.sourceId
+                            )?.record.state.member
+                    )
+                    .toBe(!initial);
+                release();
+                await expect.poll(() => outgoing).toEqual([!initial]);
+                await expect
+                    .poll(async () => {
+                        const list = await (
+                            await request.get(
+                                `${server}/v1/favorites/sources/synthetic-intent/items`,
+                                { headers: auth }
+                            )
+                        ).json();
+                        return list.entries[0]?.state.member;
+                    })
+                    .toBe(!initial);
+            } finally {
+                release();
+            }
+        });

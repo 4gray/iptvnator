@@ -87,26 +87,35 @@ export function validateXtreamFavoriteDetails(
     item: Media,
     details: Record<string, unknown>
 ): boolean {
-    if (!savedXtreamFavoriteHints(item)) return true;
     const candidates = rows([details, details.movie_data, details.info]);
     const idField = item.kind === 'series' ? 'series_id' : 'stream_id';
     if (
         (item.kind === 'movie' || item.kind === 'series') &&
         candidates.some(
             (row) =>
-                row[idField] != null &&
-                Number(row[idField]) !== Number(item.providerId)
+                (row[idField] ??
+                    (row === details.movie_data ? row.id : undefined)) !=
+                    null &&
+                Number(row[idField] ?? row.id) !== Number(item.providerId)
         )
     )
         return false;
 
-    for (const row of rows([
-        item.raw,
-        details,
-        details.movie_data,
-        details.info,
-    ]))
-        checkXtreamFavoriteRow(item, row);
+    const source =
+        item.kind === 'movie' &&
+        resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
+    if (source && source.streamId !== Number(item.providerId)) return false;
+    checkXtreamFavoriteRow(item, item.raw);
+    let expected = { ...savedXtreamFavoriteHints(item) };
+    for (const row of candidates) {
+        const actual = xtreamFavoriteHints(row);
+        if (xtreamFavoriteIdentityConflicts(expected, actual))
+            throw identityConflict();
+        expected = {
+            tmdbId: expected.tmdbId ?? actual.tmdbId,
+            releaseYear: expected.releaseYear ?? actual.releaseYear,
+        };
+    }
     return true;
 }
 

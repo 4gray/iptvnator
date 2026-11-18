@@ -281,6 +281,10 @@ optimistic projection commit together in IndexedDB. A conflicting receipt
 retires the queued sequence if the server already matches the TV's final choice.
 Each queued edit uses the preceding operation's revision while its receipt is
 pending, including when a refresh has already seen the server apply it.
+Clicks capture their desired membership from the current projection and earlier
+pending local clicks. Server refreshes cannot invert that intention. Identity
+preparation is ordered per provider address; unrelated addresses remain independent.
+Retries join that order and retain their source and consent guards.
 Divergent edits pause for an explicit choice in Library & sync, retaining
 the unsent Xtream sequence for local replay. Confirming the TV choice retains
 that sequence locally until the fresh operation settles. This includes
@@ -406,6 +410,11 @@ watch and reset actions. Explicit identified archives and unowned first playback
 keep their existing offline and optional-metadata behavior.
 Compatible movie and episode checkpoints retain previously known title or parent
 identity hints when the current catalog is sparse, without adding shared-playback markers.
+An unverified `null` incarnation stays unknown for viewing matches, so first
+verification keeps compatible local resume progress. Captured edit scopes still
+compare `null` strictly; distinct verified incarnations remain isolated.
+Fresh movie details validate provider IDs and all identity evidence even for
+ordinary catalog selections, before a borrowed progress key becomes writable.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between

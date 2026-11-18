@@ -1,4 +1,3 @@
-import { favoriteSourceContext } from '@iptvnator/tv/util';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -30,12 +29,16 @@ import {
 import { refreshSources } from './favorites-refresh';
 import {
     LatestRequest,
+    favoriteSourceContext,
     type Media,
     type UserData,
     type ProviderClient,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useFavoriteSelection } from './use-favorite-selection';
+
+const editScope = (data: UserData, incarnation?: string) =>
+    JSON.stringify([data.favoritesConsent, incarnation]);
 
 export function useFavoritesSync(
     data: UserData,
@@ -132,10 +135,10 @@ export function useFavoritesSync(
 
     async function toggle(
         item: Media,
-        start = repo.data,
-        desired?: boolean
+        start: UserData,
+        member: boolean,
+        selection: Media
     ): Promise<boolean> {
-        if (!ownsLibrary(repo.data, start) && start !== repo.data) return true;
         const source = start.sources.find(
             (candidate) => candidate.id === item.sourceId
         );
@@ -147,15 +150,21 @@ export function useFavoritesSync(
             item.kind === 'episode'
         )
             return false;
-        let member =
-            desired ?? !isFavoriteIn(favoriteItems(start), item, start.sources);
         const content = await mediaFavoriteReference(item, source);
         if (!content) return false;
         const sourceId = source.libraryId;
         const current = repo.data;
         if (!ownsLibrary(current, start) || !ownsSource(current, source))
             return true;
-        const savedContext = favoriteSourceContext(start, sourceId);
+        const currentContext = favoriteSourceContext(current, sourceId);
+        const verified = verifiedSelections.current.get(selection.raw);
+        const currentScope = editScope(
+            start,
+            currentContext?.sourceIncarnation
+        );
+        const savedContext =
+            favoriteSourceContext(start, sourceId) ??
+            (verified === currentScope ? currentContext : undefined);
         const incarnation = savedContext?.sourceIncarnation;
         const existing =
             savedContext &&
@@ -176,9 +185,9 @@ export function useFavoritesSync(
             );
         const signal = new AbortController().signal;
         try {
-            const scope = JSON.stringify([start.favoritesConsent, incarnation]);
+            const scope = editScope(start, incarnation);
             const selectedIncarnation =
-                verifiedSelections.current.get(item.raw) === scope
+                verifiedSelections.current.get(selection.raw) === scope
                     ? incarnation
                     : item.raw.sharedFavoriteIncarnation;
             if (
@@ -196,10 +205,7 @@ export function useFavoritesSync(
                         !existing?.pending.length)) &&
                 isFavoriteIn(current.favorites, item, current.sources)
             ) {
-                await local.favorite(
-                    item,
-                    desired === false ? false : undefined
-                );
+                await local.favorite(item, false);
                 return true;
             }
             const { context, offline } = await contextForEdit(
@@ -237,13 +243,6 @@ export function useFavoritesSync(
                         [sourceId]: context,
                     },
                 };
-                member =
-                    desired ??
-                    !isFavoriteIn(
-                        favoriteItems(current),
-                        item,
-                        current.sources
-                    );
                 return queueFavorite(
                     next,
                     source,
@@ -257,11 +256,8 @@ export function useFavoritesSync(
             });
             if (favoriteSourceContext(repo.data, sourceId) === context)
                 verifiedSelections.current.set(
-                    item.raw,
-                    JSON.stringify([
-                        start.favoritesConsent,
-                        context.sourceIncarnation,
-                    ])
+                    selection.raw,
+                    editScope(start, context.sourceIncarnation)
                 );
             local.favoriteNotice.clearError('Retry saving shared favorite');
             if (source.provider === 'm3u' && member) m3u.invalidate(source);
@@ -296,7 +292,13 @@ export function useFavoritesSync(
             else
                 local.favoriteNotice.setError(
                     'The shared favorite could not be changed.',
-                    () => void toggle(item, start, member),
+                    () => {
+                        if (
+                            ownsLibrary(repo.data, start) &&
+                            ownsSource(repo.data, source)
+                        )
+                            void edit(item, member);
+                    },
                     'Retry saving shared favorite'
                 );
         }

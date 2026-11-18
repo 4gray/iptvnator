@@ -58,6 +58,32 @@ const episode = (series: Media, number = 1): Media =>
 const save = (data: UserData, item: Media, seconds: number) =>
     recordProgress(data, { item, seconds, duration: 100, updated: seconds });
 
+test('first source verification retains compatible local viewing progress', () => {
+    const linked = { ...source, libraryId: 'synthetic-library' };
+    const data = {
+        ...initial(),
+        sources: [linked],
+        favoritesMode: 'shared' as const,
+    };
+    const movie: Media = { ...parent(undefined, '2020'), kind: 'movie' };
+    const selected = scopeFavoriteSelection(movie, data);
+    assert.equal(selected.raw.sharedFavoriteIncarnation, null);
+    const watched = save(data, selected, 20);
+    const verified = {
+        ...watched,
+        sharedFavoriteContexts: {
+            [linked.libraryId]: {
+                sourceId: linked.libraryId,
+                sourceIncarnation: 'first',
+                provider: 'xtream' as const,
+            },
+        },
+    };
+    const current = scopeFavoriteSelection(movie, verified);
+    assert.equal(current.id, selected.id);
+    assert.equal(verified.positions[current.id].seconds, 20);
+});
+
 for (const historical of [false, true])
     test(`distinct episode coordinates sharing a stream retain separate rows and progress (history ${historical})`, () => {
         const series = parent('first', '2020');
@@ -138,7 +164,10 @@ for (const incarnation of ['first', null])
             },
             { ...resumed, favorites: [] }
         );
-        assert.notEqual(current.id, archived.id);
+        if (incarnation === null) {
+            assert.equal(current.id, archived.id);
+            assert.equal(resumed.positions[current.id].seconds, 20);
+        } else assert.notEqual(current.id, archived.id);
     });
 
 test('fresh catalog selections reuse progress within the verified source incarnation', () => {
@@ -227,7 +256,7 @@ for (const kind of ['episode', 'movie', 'series'] as const)
     });
 
 for (const retired of ['first', null])
-    test(`a known retired incarnation prevents an unscoped legacy episode from becoming a new incarnation alias (${retired})`, () => {
+    test(`legacy episode matching distinguishes an unknown context from a retired incarnation (${retired})`, () => {
         const legacy = episode(parent(undefined, '2020'), 2);
         let data = save(initial(), legacy, 20);
         data = save(data, episode(parent(retired, '2020')), 30);
@@ -235,8 +264,13 @@ for (const retired of ['first', null])
             episode(parent('second', '2020'), 2),
             data
         );
-        assert.notEqual(current.id, legacy.id);
-        assert.equal(data.positions[current.id], undefined);
+        if (retired === null) {
+            assert.equal(current.id, legacy.id);
+            assert.equal(data.positions[current.id].seconds, 20);
+        } else {
+            assert.notEqual(current.id, legacy.id);
+            assert.equal(data.positions[current.id], undefined);
+        }
     });
 
 test('a local archive retains its original resume while a portable import receives the new source scope', () => {
