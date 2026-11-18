@@ -327,6 +327,8 @@ TV while the server list is loading. Episodes and favorites on unlinked sources
 stay local. M3U URL sources use the provider parser to match exact URL hashes.
 Delivery leaves a failed source queued and continues with other verified sources;
 access refusal, instance replacement and cancellation stop the whole pass.
+Sources retired before membership lookup count as unrefreshed; status asks for
+a library-source refresh instead of reporting a successful synchronization.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
@@ -338,6 +340,8 @@ Hydration queues before delivery releases its lane, so a follow-up edit cannot
 drop an explicit playlist reload.
 Accepting a manual refresh also retires older in-flight M3U cache and availability
 writes; an obsolete response cannot offer removal before the forced read finishes.
+Each deferred source captures its generation when queued, including sources
+waiting behind the current download, so they cannot adopt the newer generation.
 Playback and disconnection cancel pending work. Consent and connection changes
 retire the hydration scope; retired results cannot merge into a replacement.
 Completed availability updates use the latest successful membership summary,
@@ -410,6 +414,7 @@ global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Repeated or invalid-coverage pages do not end the unfiltered collision check:
 later pages are still inspected within its bound before a bulk match can open.
+An empty final page cannot close an earlier coverage gap for an alias-only match.
 Rows from rejected pages supply collision evidence only; a validated response
 must confirm a row before it becomes a playback candidate.
 Observed collisions survive incomplete scans and genre or title fallbacks.
@@ -536,6 +541,8 @@ Positive catalog identity metadata can verify complete movie details for that
 cache; a same-ID row without identity metadata cannot.
 Fresh conflicting series details revoke the previous
 payload's verification, including for selections that still retain that object.
+Episode proof follows the current parent response, including across different
+selections of that parent. Refreshing an unrelated series retains its own proof.
 Zero or blank detail stream IDs are missing evidence; conflicting positive IDs
 still invalidate the response before any fallback source can play.
 Parent repair uses the same

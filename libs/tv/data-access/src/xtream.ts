@@ -17,18 +17,17 @@ import {
     artwork,
     identity,
     withSeriesContext,
+    seriesForEpisode,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { FavoritesError } from './favorites-error';
 import { savedXtreamFavoriteHints } from './favorites-refs';
 import {
     checkXtreamFavoriteRows,
-    confirmXtreamFavoriteDetails,
     validateXtreamFavoriteDetails,
-    xtreamFavoriteCatalogSource,
     verifyXtreamFavoriteCatalog,
     hydrateXtreamFavoriteEpisode,
-    xtreamDetailHints,
+    savedXtreamMovieSource,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
@@ -40,7 +39,9 @@ export class XtreamProvider implements ProviderClient {
     };
     private client: XtreamClient;
     private verifiedFavoriteDetails = new WeakSet<object>();
-    private verifiedEpisodes = new WeakSet<object>();
+    private verifiedEpisodes = new WeakMap<object, object>();
+    private seriesProofs = new Map<string, object>();
+    private detailProofs = new WeakMap<object, object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
     constructor(
         private source: Source,
@@ -144,6 +145,11 @@ export class XtreamProvider implements ProviderClient {
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
+        if (item.kind === 'series') {
+            const proof = {};
+            this.seriesProofs.set(item.providerId, proof);
+            this.detailProofs.set(result, proof);
+        }
         const cached = rows([item.raw.details])[0];
         if (cached) this.verifiedFavoriteDetails.delete(cached);
         const saved = savedXtreamFavoriteHints(item);
@@ -190,15 +196,24 @@ export class XtreamProvider implements ProviderClient {
             ),
         };
     }
+    private currentSeriesDetails(item: Media, details?: object) {
+        if (!details) return false;
+        const proof = this.detailProofs.get(details);
+        return (
+            !!proof &&
+            this.verifiedFavoriteDetails.has(details) &&
+            this.seriesProofs.get(item.providerId) === proof
+        );
+    }
     async episodes(item: Media, signal: AbortSignal): Promise<Media[]> {
         const original = rows([item.raw.details])[0];
         const saved = savedXtreamFavoriteHints(item);
         const detail =
-            original && (!saved || this.verifiedFavoriteDetails.has(original))
+            original && (!saved || this.currentSeriesDetails(item, original))
                 ? item
                 : await this.details(item, signal);
         const reply = rows([detail.raw.details])[0];
-        if (!reply || (saved && !this.verifiedFavoriteDetails.has(reply)))
+        if (!reply || (saved && !this.currentSeriesDetails(item, reply)))
             throw new Error('Favorite is unavailable from its provider.');
         const data = reply as {
             episodes?: Record<string, unknown>;
@@ -239,7 +254,10 @@ export class XtreamProvider implements ProviderClient {
                 );
             })
         );
-        for (const episode of result) this.verifiedEpisodes.add(episode.raw);
+        const proof = this.detailProofs.get(reply);
+        if (proof)
+            for (const episode of result)
+                this.verifiedEpisodes.set(episode.raw, proof);
         return result;
     }
     async epg(item: Media, signal: AbortSignal) {
@@ -249,67 +267,6 @@ export class XtreamProvider implements ProviderClient {
             start: Date.parse(p.start),
             end: Date.parse(p.stop),
         }));
-    }
-
-    private async savedMovieSource(item: Media, signal: AbortSignal) {
-        const details = await this.loadDetails(item, signal).catch(
-            (failure: unknown) => {
-                if (signal.aborted) throw failure;
-                return undefined;
-            }
-        );
-        const currentMatches =
-            !details || validateXtreamFavoriteDetails(item, details);
-        const fresh =
-            details && currentMatches
-                ? resolveXtreamVodPlaybackSource(details as XtreamVodDetails)
-                : null;
-        if (fresh && details && confirmXtreamFavoriteDetails(item, details))
-            return fresh;
-
-        const cached = rows([item.raw.details])[0];
-        const loaded =
-            currentMatches &&
-            cached &&
-            this.verifiedFavoriteDetails.has(cached) &&
-            validateXtreamFavoriteDetails(item, cached)
-                ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
-                : null;
-        const archived =
-            currentMatches && item.raw.localFavoriteHints
-                ? [
-                      resolveXtreamVodPlaybackSource(
-                          item.raw.localFavoriteDetails as XtreamVodDetails
-                      ),
-                      resolveXtreamVodPlaybackSource({
-                          movie_data: item.raw,
-                      } as unknown as XtreamVodDetails),
-                  ].find(
-                      (candidate) =>
-                          candidate?.streamId === Number(item.providerId)
-                  )
-                : undefined;
-        const catalog = await this.client
-            .request('get_vod_streams', {}, signal)
-            .catch((failure: unknown) => {
-                if (signal.aborted || (!loaded && !archived)) throw failure;
-                return undefined;
-            });
-        const observed =
-            details && currentMatches ? xtreamDetailHints(details) : undefined;
-        const selected = xtreamFavoriteCatalogSource(
-            item,
-            rows(catalog),
-            observed
-        );
-        if (selected?.confirmed && selected.source) return selected.source;
-        if (selected || fresh || loaded || archived)
-            xtreamFavoriteCatalogSource(
-                item,
-                this.catalogs.get('vod') ?? [],
-                observed
-            );
-        return (selected?.confirmed ? fresh : null) ?? loaded ?? archived;
     }
 
     async resolve(item: Media, signal: AbortSignal) {
@@ -344,7 +301,15 @@ export class XtreamProvider implements ProviderClient {
             item = await hydrateXtreamFavoriteEpisode(
                 item,
                 signal,
-                this.verifiedEpisodes,
+                (raw) => {
+                    const parent = seriesForEpisode(item);
+                    const proof = this.verifiedEpisodes.get(raw);
+                    return (
+                        !!parent &&
+                        !!proof &&
+                        this.seriesProofs.get(parent.providerId) === proof
+                    );
+                },
                 (parent, signal) => this.episodes(parent, signal)
             );
             return {
@@ -363,7 +328,14 @@ export class XtreamProvider implements ProviderClient {
                 'Movie stream identity does not match the selected title.'
             );
         let source = saved
-            ? await this.savedMovieSource(item, signal)
+            ? await savedXtreamMovieSource(
+                  item,
+                  signal,
+                  this.client,
+                  this.catalogs,
+                  this.verifiedFavoriteDetails,
+                  () => this.loadDetails(item, signal)
+              )
             : (resolveXtreamVodPlaybackSource(
                   item.raw.details as XtreamVodDetails
               ) ??
@@ -396,5 +368,6 @@ export class XtreamProvider implements ProviderClient {
     }
     dispose() {
         this.catalogs.clear();
+        this.seriesProofs.clear();
     }
 }

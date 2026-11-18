@@ -286,15 +286,72 @@ export async function verifyXtreamFavoriteCatalog(
 export async function hydrateXtreamFavoriteEpisode(
     item: Media,
     signal: AbortSignal,
-    verified: WeakSet<object>,
+    isVerified: (raw: object) => boolean,
     episodes: (parent: Media, signal: AbortSignal) => Promise<Media[]>
 ): Promise<Media> {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const parent = seriesForEpisode(item);
-    if (!parent || !savedXtreamFavoriteHints(parent) || verified.has(item.raw))
+    if (!parent || !savedXtreamFavoriteHints(parent) || isVerified(item.raw))
         return item;
     const current = findEpisode(item, await episodes(parent, signal));
     if (!current)
         throw new Error('Saved episode is no longer supplied by this series.');
     return { ...current, id: item.id, viewingBaseId: item.viewingBaseId };
+}
+
+export async function savedXtreamMovieSource(
+    item: Media,
+    signal: AbortSignal,
+    client: XtreamClient,
+    catalogs: ReadonlyMap<string, Record<string, unknown>[]>,
+    verified: WeakSet<object>,
+    loadDetails: () => Promise<Record<string, unknown>>
+) {
+    const details = await loadDetails().catch((failure: unknown) => {
+        if (signal.aborted) throw failure;
+        return undefined;
+    });
+    const currentMatches =
+        !details || validateXtreamFavoriteDetails(item, details);
+    const fresh =
+        details && currentMatches
+            ? resolveXtreamVodPlaybackSource(details as XtreamVodDetails)
+            : null;
+    if (fresh && details && confirmXtreamFavoriteDetails(item, details))
+        return fresh;
+
+    const cached = rows([item.raw.details])[0];
+    const loaded =
+        currentMatches &&
+        cached &&
+        verified.has(cached) &&
+        validateXtreamFavoriteDetails(item, cached)
+            ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
+            : null;
+    const archived =
+        currentMatches && item.raw.localFavoriteHints
+            ? [
+                  resolveXtreamVodPlaybackSource(
+                      item.raw.localFavoriteDetails as XtreamVodDetails
+                  ),
+                  resolveXtreamVodPlaybackSource({
+                      movie_data: item.raw,
+                  } as unknown as XtreamVodDetails),
+              ].find(
+                  (candidate) => candidate?.streamId === Number(item.providerId)
+              )
+            : undefined;
+    const catalog = await client
+        .request('get_vod_streams', {}, signal)
+        .catch((failure: unknown) => {
+            if (signal.aborted || (!loaded && !archived)) throw failure;
+            return undefined;
+        });
+    const observed =
+        details && currentMatches ? xtreamDetailHints(details) : undefined;
+    const selected = xtreamFavoriteCatalogSource(item, rows(catalog), observed);
+    if (selected?.confirmed && selected.source) return selected.source;
+    if (selected || fresh || loaded || archived)
+        xtreamFavoriteCatalogSource(item, catalogs.get('vod') ?? [], observed);
+    return (selected?.confirmed ? fresh : null) ?? loaded ?? archived;
 }

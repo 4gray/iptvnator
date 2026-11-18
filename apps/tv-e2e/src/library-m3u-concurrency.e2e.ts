@@ -3,11 +3,15 @@ import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-syn
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
-for (const failDelivery of [false, true])
+for (const mode of ['normal', 'delivery', 'manual']) {
+    const failDelivery = mode === 'delivery';
+    const manual = mode === 'manual';
     test(
-        failDelivery
-            ? 'a delivery failure reports before a held M3U batch finishes'
-            : 'cold M3U favorites hydrate one playlist at a time after memberships arrive',
+        manual
+            ? 'manual refresh retires later M3U lookups queued by an older batch'
+            : failDelivery
+              ? 'a delivery failure reports before a held M3U batch finishes'
+              : 'cold M3U favorites hydrate one playlist at a time after memberships arrive',
         async ({ page, request }) => {
             expect(
                 (
@@ -81,8 +85,12 @@ for (const failDelivery of [false, true])
             let peak = 0;
             let completed = 0;
             let unavailable = false;
+            let reads = 0;
+            let allowFresh = false;
+            let releaseManual: () => void = () => undefined;
             await page.route(`${backend}/parse?**`, async (route) => {
                 if (unavailable) return route.abort();
+                const stale = manual && reads++ > 0 && !allowFresh;
                 active++;
                 peak = Math.max(peak, active);
                 try {
@@ -90,10 +98,12 @@ for (const failDelivery of [false, true])
                     await route.fulfill({
                         json: {
                             playlist: {
-                                items: urls.map((url, index) => ({
-                                    url,
-                                    name: `Synthetic channel ${index}`,
-                                })),
+                                items: stale
+                                    ? []
+                                    : urls.map((url, index) => ({
+                                          url,
+                                          name: `Synthetic channel ${index}`,
+                                      })),
                             },
                         },
                     });
@@ -120,6 +130,45 @@ for (const failDelivery of [false, true])
                 // Observe overlap while the first download remains paused.
                 await page.waitForTimeout(500);
                 expect(peak).toBe(1);
+                if (manual) {
+                    let blocked = false;
+                    const manualGate = new Promise<void>((resolve) => {
+                        releaseManual = resolve;
+                    });
+                    await page.route(`${server}/v1/instance`, async (route) => {
+                        blocked = true;
+                        await manualGate;
+                        await route.continue();
+                    });
+                    const sharing = pane.getByRole('region', {
+                        name: 'Shared favorites',
+                    });
+                    await sharing
+                        .getByRole('button', {
+                            name: 'Refresh favorites now',
+                            exact: true,
+                        })
+                        .click();
+                    await expect.poll(() => blocked).toBe(true);
+                    release();
+                    await expect.poll(() => completed).toBeGreaterThan(0);
+                    await page.waitForTimeout(500);
+                    expect(reads).toBe(1);
+                    for (const entry of Object.values(
+                        (await snapshot(page)).sharedFavorites
+                    ))
+                        expect(entry.m3uMissing).not.toBe(true);
+                    await expect(sharing.getByRole('status')).not.toContainText(
+                        'favorites unavailable'
+                    );
+                    allowFresh = true;
+                    releaseManual();
+                    await expect.poll(() => completed).toBe(3);
+                    await expect(sharing.getByRole('status')).toHaveText(
+                        'Synced'
+                    );
+                    return;
+                }
                 if (failDelivery) {
                     await page.route(
                         `${server}/v1/favorites/operations`,
@@ -154,6 +203,7 @@ for (const failDelivery of [false, true])
                 }
             } finally {
                 release();
+                releaseManual();
             }
             await expect.poll(() => completed).toBe(2);
             await expect(
@@ -192,3 +242,4 @@ for (const failDelivery of [false, true])
             }
         }
     );
+}

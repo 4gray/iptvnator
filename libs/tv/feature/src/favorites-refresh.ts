@@ -32,6 +32,7 @@ export async function refreshSources(
         ? new ProviderTransport(start.backend, start.backendToken)
         : undefined;
     let failed = 0;
+    let requiresLibraryRefresh = false;
     const verified = new Map<string, string>();
     const deferred: ((
         signal: AbortSignal,
@@ -55,6 +56,8 @@ export async function refreshSources(
             const latest = await server.context(sourceId, signal);
             if (latest.sourceIncarnation !== context.sourceIncarnation) {
                 await retireContext(repo, start, sourceId, previous, signal);
+                failed++;
+                requiresLibraryRefresh = true;
                 continue;
             }
             if (
@@ -72,9 +75,11 @@ export async function refreshSources(
                 (failure instanceof FavoritesError && failure.accessDenied)
             )
                 throw failure;
-            if (failure instanceof FavoritesError && failure.sourceRetired)
+            failed++;
+            if (failure instanceof FavoritesError && failure.sourceRetired) {
                 await retireContext(repo, start, sourceId, previous, signal);
-            else failed++;
+                requiresLibraryRefresh = true;
+            }
             continue;
         }
 
@@ -136,16 +141,17 @@ export async function refreshSources(
             entries.some(({ state }) => state.member)
         ) {
             await merge(undefined, [previous, context.sourceIncarnation]);
+            const generation = catalogs.generation(source);
             deferred.push(async (hydrationSignal, force, failures) => {
                 if (
                     hydrationSignal.aborted ||
+                    generation !== catalogs.generation(source) ||
                     !ownsLibrary(repo.data, start) ||
                     !ownsSource(repo.data, source) ||
                     favoriteSourceContext(repo.data, sourceId)
                         ?.sourceIncarnation !== context.sourceIncarnation
                 )
                     return;
-                const generation = catalogs.generation(source);
                 const media = await resolve(hydrationSignal, force).catch(
                     (failure: unknown) => {
                         if (hydrationSignal.aborted) throw failure;
@@ -212,6 +218,7 @@ export async function refreshSources(
             failedSources
                 ? `${failedSources} sources could not be refreshed`
                 : '',
+            requiresLibraryRefresh ? 'Refresh library sources' : '',
             unavailable ? `${unavailable} server favorites unavailable` : '',
             skipped ? `${skipped} TV favorites kept local` : '',
             loading ? 'Loading favorites' : '',

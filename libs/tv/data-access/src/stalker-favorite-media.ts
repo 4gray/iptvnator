@@ -55,9 +55,9 @@ export async function hydrateSharedStalker(
         for (const raw of data) {
             const candidate = toMedia(
                 type === 'radio' &&
-                    raw.radio == null &&
-                    raw.stream_type == null &&
-                    raw.favoriteContentType == null
+                    !text(raw.radio).trim() &&
+                    !text(raw.stream_type).trim() &&
+                    !text(raw.favoriteContentType).trim()
                     ? { ...raw, radio: 'true' }
                     : raw,
                 kind
@@ -147,6 +147,7 @@ export async function hydrateSharedStalker(
             duplicate = false;
             let total: number | undefined;
             let received = 0;
+            let incomplete = false;
             const seen = new Set<string>();
             const seenRows = new Set<string>();
             for (let page = 0; page < 20; page++) {
@@ -181,6 +182,7 @@ export async function hydrateSharedStalker(
                 );
                 collect(result.data, seen, complete !== undefined);
                 if (complete === undefined) {
+                    incomplete = true;
                     if (!search && genre === globalGenre) continue;
                     break;
                 }
@@ -190,7 +192,9 @@ export async function hydrateSharedStalker(
                 if (page === 19 && !search && genre === globalGenre && exact)
                     return exact;
                 if (complete) {
-                    const media = resolved(!!search || genre !== globalGenre);
+                    const media = resolved(
+                        incomplete || !!search || genre !== globalGenre
+                    );
                     if (media) return media;
                     if (!search && genre === globalGenre && bulk) return bulk;
                     break;

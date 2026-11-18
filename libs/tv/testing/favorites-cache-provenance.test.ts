@@ -123,7 +123,8 @@ test('fresh conflicting series details revoke previously verified episode payloa
         saved('series', { tmdbId: '100' }),
         signal()
     );
-    assert.equal((await provider.episodes(first, signal())).length, 1);
+    const [episode] = await provider.episodes(first, signal());
+    assert(episode);
     tmdb = 200;
     const reopened = await provider.details(first, signal());
     await assert.rejects(
@@ -134,6 +135,106 @@ test('fresh conflicting series details revoke previously verified episode payloa
         provider.episodes(first, signal()),
         /matches|identity|unavailable/i
     );
+    await assert.rejects(
+        provider.resolve(episode, signal()),
+        /matches|identity|unavailable/i
+    );
+});
+
+test('fresh series verification invalidates prior episode objects even when opened through a different selection', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let tmdb = 100;
+    transport.request = async () => ({
+        info: { tmdb_id: tmdb },
+        episodes: {
+            1: [
+                {
+                    id: 71,
+                    episode_num: 1,
+                    season: 1,
+                    container_extension: 'mp4',
+                },
+            ],
+        },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = saved('series', { tmdbId: '100' });
+    const first = await provider.details(item, signal());
+    const [episode] = await provider.episodes(first, signal());
+    tmdb = 200;
+    await provider.details(item, signal());
+    await assert.rejects(
+        provider.resolve(episode, signal()),
+        /matches|identity|unavailable/i
+    );
+});
+
+test('refreshing a different series preserves verified episode playback during a temporary outage', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let offline = false;
+    transport.request = async (_source, _route, params) => {
+        if (offline) throw new Error('Synthetic outage');
+        return {
+            info: { tmdb_id: 100 },
+            episodes: {
+                1: [
+                    {
+                        id: Number(params.series_id) + 29,
+                        episode_num: 1,
+                        season: 1,
+                        container_extension: 'mp4',
+                    },
+                ],
+            },
+        };
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const first = await provider.details(
+        saved('series', { tmdbId: '100' }),
+        signal()
+    );
+    const [episode] = await provider.episodes(first, signal());
+    const other = saved('series', { tmdbId: '100' });
+    await provider.details(
+        { ...other, id: 'synthetic-other-series', providerId: '43' },
+        signal()
+    );
+    offline = true;
+    assert.match((await provider.resolve(episode, signal())).url, /\/71\.mp4$/);
+});
+
+test('radio endpoints can infer omitted or blank optional type hints', async () => {
+    for (const marker of [
+        {},
+        { radio: '' },
+        { stream_type: ' ' },
+        { favoriteContentType: '' },
+    ]) {
+        const transport = new ProviderTransport('https://backend.example');
+        const row = {
+            id: '42',
+            cmd: 'https://media.example/radio',
+            use_http_tmp_link: 0,
+            ...marker,
+        };
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_all_channels'
+                ? { js: [row] }
+                : { js: { total_items: 1, data: [row] } };
+        const provider = createProvider(
+            { ...source, provider: 'stalker', full: false },
+            transport,
+            async () => undefined
+        );
+        try {
+            assert.equal(
+                (await provider.resolve(saved('radio'), signal())).url,
+                row.cmd
+            );
+        } finally {
+            provider.dispose();
+        }
+    }
 });
 
 test('shared series without optional identity hints can open a current same-ID episode response', async () => {

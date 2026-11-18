@@ -22,6 +22,53 @@ const address = {
     sourceIncarnation: 'first',
 };
 
+test('legacy Stalker aliases require coverage without a skipped malformed page', async () => {
+    for (const gap of [false, true]) {
+        const transport = new ProviderTransport('https://backend.example');
+        const row = {
+            id: '100',
+            stream_id: '42',
+            cmd: 'https://media.example/alias',
+            use_http_tmp_link: 0,
+        };
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            if (params.genre !== '*') return { js: { data: [] } };
+            return {
+                js: {
+                    data:
+                        params.p === 1
+                            ? [row]
+                            : params.p === 2 && gap
+                              ? [null]
+                              : [],
+                },
+            };
+        };
+        const stalker: Source = { ...source, provider: 'stalker', full: false };
+        const item = resolveFavoriteMedia(stalker, {
+            ...address,
+            content: { provider: 'stalker', kind: 'live', id: '42' },
+        });
+        assert(item);
+        const provider = createProvider(
+            stalker,
+            transport,
+            async () => undefined
+        );
+        try {
+            const response = provider.resolve(
+                item,
+                new AbortController().signal
+            );
+            if (gap) await assert.rejects(response, /unavailable/i);
+            else assert.equal((await response).url, row.cmd);
+        } finally {
+            provider.dispose();
+        }
+    }
+});
+
 test('Xtream playback prefers catalog confirmation of fresh details over sparse rows in either order', async () => {
     for (const ids of [
         [undefined, 100],
