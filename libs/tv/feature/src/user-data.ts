@@ -5,6 +5,7 @@ import {
     editLocalFavorite,
     FavoritesError,
     hasRetiredViewingSource,
+    scopeFavoriteSelection,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
@@ -44,7 +45,10 @@ export function useUserData(
         repo.current!.update(change);
     const saveWatch = (item: Media, action: WatchAction, start: UserData) =>
         update((d) => {
-            if (hasRetiredViewingSource(item, d, start))
+            if (
+                hasRetiredViewingSource(item, d, start) ||
+                scopeFavoriteSelection(item, d).id !== item.id
+            )
                 throw new FavoritesError(
                     'The saved source is no longer current.',
                     'source_changed'

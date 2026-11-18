@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/tv/data-access';
 import {
     favoriteSourceContext,
+    xtreamId,
     type Media,
     type ProviderClient,
     type Source,
@@ -106,7 +107,11 @@ export function useFavoriteSelection(
                 !!source?.libraryId &&
                 item.kind !== 'episode',
         };
-        const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
+        const id =
+            source?.provider === 'xtream'
+                ? (xtreamId(item.providerId) ?? item.providerId)
+                : item.providerId;
+        const key = JSON.stringify([item.sourceId, item.kind, id]);
         let intent: FavoriteIntent | undefined;
         let job: Promise<void> | undefined;
         let member = desired;

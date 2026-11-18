@@ -256,7 +256,7 @@ describe('receiving-device Stalker favorite playback', () => {
         await expect(
             resolver.resolve(playlist, { id: '42', favoriteContentType: 'itv' })
         ).rejects.toThrow('nothing_to_play');
-        expect(send).toHaveBeenCalledTimes(3);
+        expect(send).toHaveBeenCalledTimes(21);
     });
     it.each(['bulk', 'ordered'])(
         'retains command collisions observed in an incomplete %s reply',
@@ -311,6 +311,34 @@ describe('receiving-device Stalker favorite playback', () => {
         ).rejects.toThrow('nothing_to_play');
     });
     it.each([true, false])(
+        'validates exact matches after a short page while incomplete aliases stay unavailable (exact %s)',
+        async (exact) => {
+            const row = {
+                id: exact ? '42' : '1042',
+                stream_id: '42',
+                cmd: 'synthetic-command',
+            };
+            send.mockImplementation(async (_event, { params }) => ({
+                js: {
+                    total_items: 3,
+                    max_page_items: 2,
+                    data: Number(params.p) === 1 ? [{ id: '99' }] : [row],
+                },
+            }));
+            const playback = resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'vod',
+            });
+            if (exact)
+                await expect(playback).resolves.toMatchObject({
+                    id: '42',
+                    cmd: row.cmd,
+                });
+            else await expect(playback).rejects.toThrow('nothing_to_play');
+            expect(send).toHaveBeenCalledTimes(2);
+        }
+    );
+    it.each([true, false])(
         'checks after a short page before accepting an alias when the total is absent (valid end %s)',
         async (valid) => {
             const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };
@@ -330,7 +358,7 @@ describe('receiving-device Stalker favorite playback', () => {
                     cmd: row.cmd,
                 });
             else await expect(playback).rejects.toThrow('nothing_to_play');
-            expect(send).toHaveBeenCalledTimes(2);
+            expect(send).toHaveBeenCalledTimes(valid ? 2 : 20);
         }
     );
     it('keeps a legacy-only alias unavailable when the unfiltered lookup reaches its page bound', async () => {

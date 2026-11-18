@@ -190,6 +190,9 @@ export function favoriteDisplayKey(
     provider: Source['provider'] | undefined
 ): string {
     if (provider === 'xtream' && item.kind !== 'episode') {
+        const incarnation = item.raw.sharedFavoriteIncarnation;
+        if (typeof incarnation === 'string')
+            return JSON.stringify([xtreamFavoriteKey(item), incarnation]);
         const { tmdbId, releaseYear } = xtreamMediaFavoriteHints(item);
         return JSON.stringify([xtreamFavoriteKey(item), tmdbId, releaseYear]);
     }

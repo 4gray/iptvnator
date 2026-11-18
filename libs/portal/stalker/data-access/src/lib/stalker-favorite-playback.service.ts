@@ -181,6 +181,7 @@ export class StalkerFavoritePlaybackResolver {
                     page,
                     signal
                 );
+                const observed = seenRows.size;
                 const end = stalkerFavoritePageComplete(
                     result,
                     received,
@@ -190,7 +191,18 @@ export class StalkerFavoritePlaybackResolver {
                 for (const row of result.data) collect(row, end !== undefined);
                 if (end === undefined) {
                     incomplete = true;
-                    break;
+                    // Only a well-formed short page advances its advertised range.
+                    if (
+                        result.totalKnown &&
+                        (total === undefined || total === result.total) &&
+                        result.data.length > 0 &&
+                        result.data.length < result.pageSize &&
+                        seenRows.size > observed
+                    ) {
+                        total = result.total;
+                        received += result.pageSize;
+                    }
+                    continue;
                 }
                 if (result.totalKnown) total = result.total;
                 received += result.data.length;

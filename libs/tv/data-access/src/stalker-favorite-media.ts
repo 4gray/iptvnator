@@ -173,6 +173,7 @@ export async function hydrateSharedStalker(
                         return undefined;
                     });
                 if (!result) break;
+                const observed = seenRows.size;
                 const complete = stalkerFavoritePageComplete(
                     result,
                     received,
@@ -182,6 +183,17 @@ export async function hydrateSharedStalker(
                 collect(result.data, seen, complete !== undefined);
                 if (complete === undefined) {
                     incomplete = true;
+                    // Only a well-formed short page advances its advertised range.
+                    if (
+                        result.totalKnown &&
+                        (total === undefined || total === result.total) &&
+                        result.data.length > 0 &&
+                        result.data.length < result.pageSize &&
+                        seenRows.size > observed
+                    ) {
+                        total = result.total;
+                        received += result.pageSize;
+                    }
                     if (!search && genre === globalGenre) continue;
                     break;
                 }

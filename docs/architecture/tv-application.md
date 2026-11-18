@@ -284,6 +284,7 @@ pending, including when a refresh has already seen the server apply it.
 Clicks capture their desired membership from the current projection and earlier
 pending local clicks. Server refreshes cannot invert that intention. Identity
 preparation is ordered per provider address; unrelated addresses remain independent.
+Xtream IDs with leading zeros share the same pending projection and edit queue.
 Retries join that order and retain their source and consent guards. Pending
 clicks from a retired source incarnation cannot affect a new selection’s desired
 membership.
@@ -481,6 +482,9 @@ Episode parent repair preserves a known incarnation when the candidate is still
 unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
 Compatible movie writes preserve that known incarnation too, including replay to
 the original checkpoint key while its current source is unverified.
+Watch-state writes re-scope the selected key inside the serialized update. A key
+claimed by another identity while the action waited is rejected; Retry resolves
+the replacement key and preserves the original owner's checkpoint.
 Fresh movie details validate provider IDs and all identity evidence even for
 ordinary catalog selections, before a borrowed progress key becomes writable.
 Selected catalog and cached hints remain binding across incoming details. A new
@@ -956,7 +960,10 @@ sources. Its saved-title and favorite-channel rails also combine sources, and
 cards and the featured title show the source name. Each saved-title rail previews
 the twelve most recently saved entries; favorite channels remain capped at eight.
 Home focus keys include the rail identity, so copies of a title in different rails
-restore to the initiating placement. Catalog preview rails remain
+restore to the initiating placement. Shared Xtream cards key by source incarnation
+and canonical provider address, so enriched metadata does not replace a focused
+button. Conflicting local archives retain their hint discriminator.
+Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
 The source picker belongs to catalog/detail/settings screens, while Home displays
 All sources. A series contributes one continuation derived from its latest
