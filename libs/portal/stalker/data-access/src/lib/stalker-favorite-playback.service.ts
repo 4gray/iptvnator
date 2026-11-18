@@ -104,7 +104,7 @@ export class StalkerFavoritePlaybackResolver {
         let plainFound = false;
         const command = (row: StalkerPortalItem) =>
             typeof row.cmd === 'string' ? row.cmd.trim() : '';
-        const collect = (row: Record<string, unknown>, confirmed = true) => {
+        const collect = (row: Record<string, unknown>, confirmed: boolean) => {
             const candidate = match(row);
             if (!candidate) return;
             const canonical = stalkerFavoriteReference({

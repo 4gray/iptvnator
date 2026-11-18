@@ -50,11 +50,11 @@ export function stalkerBulkRows(response: unknown): StalkerWireRow[] {
 
 export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     const data = bulkData(response);
-    const envelope = (response as { js?: { total_items?: unknown } })?.js;
+    const envelope = (response as { js?: { total_items?: unknown } })?.js ?? {};
     if (
         !Array.isArray(data) ||
-        (hasTotal(envelope?.total_items) &&
-            Number(envelope?.total_items) !== data.length) ||
+        (hasTotal(envelope.total_items) &&
+            Number(envelope.total_items) !== data.length) ||
         !data.every(isWireRow)
     )
         return [];
