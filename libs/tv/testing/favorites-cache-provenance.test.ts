@@ -136,6 +136,30 @@ test('fresh conflicting series details revoke previously verified episode payloa
     );
 });
 
+test('shared series without optional identity hints can open a current same-ID episode response', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_series_info'
+            ? {
+                  episodes: {
+                      1: [
+                          {
+                              id: 71,
+                              episode_num: 1,
+                              season: 1,
+                              container_extension: 'mp4',
+                          },
+                      ],
+                  },
+              }
+            : [{ series_id: 42 }];
+    const provider = createProvider(source, transport, async () => undefined);
+    assert.equal(
+        (await provider.episodes(saved('series'), signal())).length,
+        1
+    );
+});
+
 for (const marker of [
     { radio: 'false' },
     { radio: 0 },

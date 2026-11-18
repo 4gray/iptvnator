@@ -266,7 +266,7 @@ export async function verifyXtreamFavoriteCatalog(
         catalog.some((row) => {
             const actual = xtreamFavoriteHints(row);
             return (
-                !!(actual.tmdbId || actual.releaseYear) &&
+                !!(series || actual.tmdbId || actual.releaseYear) &&
                 confirmsXtreamFavoriteIdentity(
                     xtreamMediaFavoriteHints(item),
                     actual
