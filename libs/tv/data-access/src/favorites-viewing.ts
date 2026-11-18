@@ -151,11 +151,15 @@ export function scopeViewingItems(items: Media[], data: UserData) {
             ? JSON.stringify([key, xtreamMediaFavoriteHints(parent)])
             : undefined;
     };
-    const counts = new Map<string, number>();
+    const streamsByEpisode = new Map<string, Set<string>>();
     const coordinates = new Map<string, Set<string>>();
     for (const item of items) {
         const key = group(item);
-        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+        if (key) {
+            const streams = streamsByEpisode.get(key) ?? new Set<string>();
+            streams.add(item.providerId);
+            streamsByEpisode.set(key, streams);
+        }
         const coordinate =
             item.kind === 'episode' && episodeViewingKey(item, data);
         if (coordinate) {
@@ -169,7 +173,7 @@ export function scopeViewingItems(items: Media[], data: UserData) {
     const episodeIndexes = new Map<string, number>();
     for (let item of items) {
         const key = group(item);
-        if (key && (counts.get(key) ?? 0) > 1)
+        if (key && (streamsByEpisode.get(key)?.size ?? 0) > 1)
             item = {
                 ...item,
                 ambiguousEpisodeCoordinates: true,

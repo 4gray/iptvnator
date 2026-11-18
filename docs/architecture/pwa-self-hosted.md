@@ -1526,6 +1526,9 @@ a later polling result; either conflict choice starts from that newest copy.
 Xtream backup projection overlays shared identity and conflict metadata on
 existing typed archive entries too, preserving local order and timestamps.
 The same identity-compatibility helper guards both visible projection and export.
+Zero-valued shared TMDB IDs and years are missing metadata. Projection and backup
+retain valid provider/archive hints, and new snapshots omit these placeholders.
+Explicit identity-conflict flags still block a candidate.
 
 
 ## Recently Viewed synchronization

@@ -28,6 +28,7 @@ import {
     xtreamFavoriteCatalogSource,
     verifyXtreamFavoriteCatalog,
     hydrateXtreamFavoriteEpisode,
+    xtreamDetailHints,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 export class XtreamProvider implements ProviderClient {
@@ -292,10 +293,20 @@ export class XtreamProvider implements ProviderClient {
                 if (signal.aborted || (!loaded && !archived)) throw failure;
                 return undefined;
             });
-        const selected = xtreamFavoriteCatalogSource(item, rows(catalog));
+        const observed =
+            details && currentMatches ? xtreamDetailHints(details) : undefined;
+        const selected = xtreamFavoriteCatalogSource(
+            item,
+            rows(catalog),
+            observed
+        );
         if (selected?.confirmed && selected.source) return selected.source;
         if (selected || fresh || loaded || archived)
-            xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
+            xtreamFavoriteCatalogSource(
+                item,
+                this.catalogs.get('vod') ?? [],
+                observed
+            );
         return (selected?.confirmed ? fresh : null) ?? loaded ?? archived;
     }
 

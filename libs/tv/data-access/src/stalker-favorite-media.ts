@@ -171,7 +171,10 @@ export async function hydrateSharedStalker(
                     total,
                     seenRows
                 );
-                if (complete === undefined) break;
+                if (complete === undefined) {
+                    if (!search && genre === globalGenre) continue;
+                    break;
+                }
                 if (result.totalKnown) total = result.total;
                 received += result.data.length;
                 const exact = resolved(true) ?? bulk;

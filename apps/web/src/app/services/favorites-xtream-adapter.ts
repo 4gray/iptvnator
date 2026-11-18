@@ -187,11 +187,9 @@ export class FavoritesXtreamAdapter {
                     : (candidate?.title ?? snapshot?.title ?? ''),
                 xtream_id: Number(ref.id),
                 type: ref.kind,
-                ...(snapshot?.tmdbId
-                    ? { tmdb_id: Number(snapshot.tmdbId) }
-                    : {}),
-                ...(snapshot?.releaseYear
-                    ? { release_year: Number(snapshot.releaseYear) }
+                ...(identity?.tmdbId ? { tmdb_id: identity.tmdbId } : {}),
+                ...(identity?.releaseYear
+                    ? { release_year: identity.releaseYear }
                     : {}),
                 catalog_status:
                     conflict || !candidate

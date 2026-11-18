@@ -227,6 +227,8 @@ export function findEpisode(
     if (exact.length === 1) return exact[0];
     if (
         !parent ||
+        current.ambiguousEpisodeCoordinates ||
+        compatible.some((item) => item.ambiguousEpisodeCoordinates) ||
         (!parent.raw.sharedReference && !savedXtreamFavoriteHints(parent)) ||
         !Number.isInteger(current.episode) ||
         Number(current.episode) <= 0 ||

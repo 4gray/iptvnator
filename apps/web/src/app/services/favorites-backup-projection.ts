@@ -1,4 +1,5 @@
 import { hasXtreamFavoriteIdentityConflict } from './favorites-reference-adapters';
+import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import type {
     Playlist,
     PlaylistBackupEntry,
@@ -58,6 +59,10 @@ export async function projectFavoriteBackup(
             continue;
         }
         const previous = favorites.get(key);
+        const identity = normalizeContentMetadataPatch({
+            tmdbId: Number(state.snapshot?.tmdbId),
+            releaseYear: Number(state.snapshot?.releaseYear),
+        });
         const conflict = hasXtreamFavoriteIdentityConflict(state.snapshot, {
             tmdb_id: previous?.snapshot?.tmdbId,
             release_year: previous?.snapshot?.releaseYear,
@@ -71,11 +76,9 @@ export async function projectFavoriteBackup(
                 ...previous?.snapshot,
                 title: state.snapshot?.title ?? previous?.snapshot?.title ?? '',
                 catalogStatus: previous?.snapshot?.catalogStatus ?? 'unknown',
-                ...(state.snapshot?.tmdbId
-                    ? { tmdbId: Number(state.snapshot.tmdbId) }
-                    : {}),
-                ...(state.snapshot?.releaseYear
-                    ? { releaseYear: Number(state.snapshot.releaseYear) }
+                ...(identity?.tmdbId ? { tmdbId: identity.tmdbId } : {}),
+                ...(identity?.releaseYear
+                    ? { releaseYear: identity.releaseYear }
                     : {}),
                 ...(conflict
                     ? {

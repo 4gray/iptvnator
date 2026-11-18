@@ -26,6 +26,16 @@ function identityConflict() {
     );
 }
 
+export function xtreamDetailHints(details: Record<string, unknown>) {
+    const hints = rows([details, details.movie_data, details.info]).map(
+        xtreamFavoriteHints
+    );
+    return {
+        tmdbId: hints.find((hint) => hint.tmdbId)?.tmdbId,
+        releaseYear: hints.find((hint) => hint.releaseYear)?.releaseYear,
+    };
+}
+
 export async function verifyXtreamFavoriteSelection(
     item: Media,
     expected: FavoriteSnapshot | undefined,
@@ -87,11 +97,14 @@ export function checkXtreamFavoriteRow(
 
 export function checkXtreamFavoriteRows(
     item: Media,
-    catalog: Record<string, unknown>[]
+    catalog: Record<string, unknown>[],
+    observed?: FavoriteSnapshot
 ) {
     let known = xtreamMediaFavoriteHints(item);
     for (const row of catalog) {
         const actual = xtreamFavoriteHints(row);
+        if (xtreamFavoriteIdentityConflicts(observed, actual))
+            throw identityConflict();
         if (xtreamFavoriteIdentityConflicts(known, actual))
             throw identityConflict();
         known = {
@@ -148,7 +161,8 @@ export function validateXtreamFavoriteDetails(
 
 export function xtreamFavoriteCatalogSource(
     item: Media,
-    catalog: Record<string, unknown>[]
+    catalog: Record<string, unknown>[],
+    observed?: FavoriteSnapshot
 ) {
     const expectedId = Number(item.providerId);
     const expected = xtreamMediaFavoriteHints(item);
@@ -166,6 +180,8 @@ export function xtreamFavoriteCatalogSource(
             conflict = true;
             continue;
         }
+        if (xtreamFavoriteIdentityConflicts(observed, actual))
+            throw identityConflict();
         const matches =
             (!expected.tmdbId || expected.tmdbId === actual.tmdbId) &&
             (!expected.releaseYear ||
@@ -232,7 +248,8 @@ export async function verifyXtreamFavoriteCatalog(
         text((series ? row.series_id : row.stream_id) ?? row.id) ===
         item.providerId;
     const catalog = rows(response).filter(matches);
-    checkXtreamFavoriteRows(item, catalog);
+    const observed = xtreamDetailHints(details);
+    checkXtreamFavoriteRows(item, catalog, observed);
     if (
         catalog.some((row) =>
             confirmsXtreamFavoriteIdentity(
@@ -242,7 +259,11 @@ export async function verifyXtreamFavoriteCatalog(
         )
     )
         return { matched: true, confirmed: true };
-    checkXtreamFavoriteRows(item, (catalogs.get(type) ?? []).filter(matches));
+    checkXtreamFavoriteRows(
+        item,
+        (catalogs.get(type) ?? []).filter(matches),
+        observed
+    );
     return { matched: catalog.length > 0, confirmed: false };
 }
 

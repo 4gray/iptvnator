@@ -405,6 +405,8 @@ lookup can confirm an exact ID after the bounded unfiltered scan checks for
 legacy collisions. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
+Repeated or invalid-coverage pages do not end the unfiltered collision check:
+later pages are still inspected within its bound before a bulk match can open.
 Observed collisions survive incomplete scans and genre or title fallbacks.
 That evidence includes conflicting nonempty commands for the same typed row.
 Valid rows in an incomplete or partly malformed bulk reply still establish
@@ -429,6 +431,8 @@ remain ambiguous rather than choosing by catalog order.
 Live and series catalog checks also compare matching rows with one another.
 Year-only fresh details still check the catalog; a year cannot distinguish two
 contradictory same-ID titles.
+Catalog fallbacks also compare validated fresh detail hints with catalog rows;
+a sparse saved snapshot cannot hide disagreement between those endpoints.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
@@ -499,6 +503,9 @@ Ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 An original progress key cannot override the checkpoint's verified current stream ID.
+Checkpoint ownership also selects the matching stream before its former key.
+Coordinate fallback cannot borrow a different stream if either the saved or
+current coordinates are known to be ambiguous.
 An exact stream can resume with unknown episode numbering; coordinate fallbacks
 require a valid episode number and never guess a different stream from missing data.
 Unknown numbering still checks key ownership and conflicting parent identities.

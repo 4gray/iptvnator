@@ -139,7 +139,10 @@ export function scopeEpisodeViewing(
                       Number.isInteger(saved.season) &&
                       item.season !== saved.season
                   ) &&
-                  (!item.ambiguousEpisodeCoordinates ||
+                  (!(
+                      item.ambiguousEpisodeCoordinates ||
+                      saved.ambiguousEpisodeCoordinates
+                  ) ||
                       saved.providerId === item.providerId)
               );
           });
@@ -157,7 +160,7 @@ export function scopeEpisodeViewing(
         ({ item: saved }) => saved.providerId === item.providerId
     );
     const exact =
-        matches.find(({ item: saved }) => saved.id === item.id) ??
+        streams.find(({ item: saved }) => saved.id === item.id) ??
         (scope.episodeKey
             ? byIdentity(streams)
             : streams.length === 1
