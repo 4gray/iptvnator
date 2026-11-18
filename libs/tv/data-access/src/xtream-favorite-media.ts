@@ -117,6 +117,7 @@ export function xtreamFavoriteCatalogSource(
     const expectedId = Number(item.providerId);
     const expected = xtreamMediaFavoriteHints(item);
     let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+    let confirmed = false;
     let conflict = false;
     let matched = false;
     for (const row of catalog) {
@@ -127,18 +128,23 @@ export function xtreamFavoriteCatalogSource(
             conflict = true;
             continue;
         }
-        const confirmed =
+        const matches =
             (!expected.tmdbId || expected.tmdbId === actual.tmdbId) &&
             (!expected.releaseYear ||
                 expected.releaseYear === actual.releaseYear);
         const source = resolveXtreamVodPlaybackSource({
             movie_data: row,
         } as unknown as XtreamVodDetails);
-        if (confirmed && source) return { source, confirmed: true };
+        if (matches) {
+            confirmed = true;
+            if (source) return { source, confirmed: true };
+        }
         fallback ??= source;
     }
     if (conflict) throw identityConflict();
-    return matched ? { source: fallback, confirmed: false } : undefined;
+    return matched
+        ? { source: confirmed ? null : fallback, confirmed }
+        : undefined;
 }
 
 export function confirmXtreamFavoriteDetails(
@@ -198,5 +204,5 @@ export async function hydrateXtreamFavoriteEpisode(
     const current = findEpisode(item, await episodes(parent, signal));
     if (!current)
         throw new Error('Saved episode is no longer supplied by this series.');
-    return { ...current, id: item.id };
+    return { ...current, id: item.id, viewingBaseId: item.viewingBaseId };
 }

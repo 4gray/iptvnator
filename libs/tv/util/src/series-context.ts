@@ -208,11 +208,13 @@ export function withSeriesContext(
     if (
         episode.kind !== 'episode' ||
         !parent ||
-        !parent.title.trim() ||
         !matchesParent(episode, parent)
     )
         return episode;
     const saved = seriesForEpisode(episode);
+    const title = parent.title.trim()
+        ? parent.title
+        : saved?.title || episode.seriesTitle || '';
     const preserved = preserveParent(parent, saved);
     const raw = { ...preserved.raw };
     const hints = xtreamMediaFavoriteHints(preserved);
@@ -231,7 +233,7 @@ export function withSeriesContext(
         sourceId: parent.sourceId,
         providerId: parent.providerId,
         kind: 'series',
-        title: parent.title,
+        title,
         year: parent.year || saved?.year,
         category: parent.category || saved?.category,
         categoryName:
@@ -249,7 +251,7 @@ export function withSeriesContext(
             JSON.stringify(episode.parentSeries) === JSON.stringify(snapshot)
                 ? episode.parentSeries
                 : snapshot,
-        seriesTitle: parent.title,
+        seriesTitle: title || episode.seriesTitle,
         seriesYear: snapshot.year || episode.seriesYear,
         poster: episode.poster || parent.poster,
         backdrop: episode.backdrop || parent.backdrop,

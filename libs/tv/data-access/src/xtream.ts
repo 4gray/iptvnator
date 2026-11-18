@@ -296,9 +296,7 @@ export class XtreamProvider implements ProviderClient {
         if (selected?.confirmed && selected.source) return selected.source;
         if (selected || fresh || loaded || archived)
             xtreamFavoriteCatalogSource(item, this.catalogs.get('vod') ?? []);
-        return (
-            (selected ? fresh : null) ?? loaded ?? selected?.source ?? archived
-        );
+        return (selected?.confirmed ? fresh : null) ?? loaded ?? archived;
     }
 
     async resolve(item: Media, signal: AbortSignal) {
@@ -337,6 +335,7 @@ export class XtreamProvider implements ProviderClient {
                 (parent, signal) => this.episodes(parent, signal)
             );
             return {
+                item,
                 url: this.client.stream(
                     'series',
                     item.providerId,

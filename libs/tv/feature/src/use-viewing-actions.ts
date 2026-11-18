@@ -1,6 +1,7 @@
 import {
     savedXtreamFavoriteHints,
     scopeFavoriteSelection,
+    requiresMovieViewingIdentity,
 } from '@iptvnator/tv/data-access';
 import type {
     LatestRequest,
@@ -35,29 +36,30 @@ export function useViewingActions(
         const before = item;
         const client = provider.current;
         const data = user.repo.current?.data ?? user.data;
+        const required = requiresMovieViewingIdentity(item, data);
+        if (required && (!client || item.sourceId !== data.activeId))
+            throw new Error('Viewing identity could not be confirmed.');
         if (
-            provider.current &&
+            client &&
             item.sourceId === data.activeId &&
-            item.kind === 'movie' &&
-            (item.viewingBaseId !== undefined ||
-                data.positions[item.id] ||
-                data.history.some(({ item: saved }) => saved.id === item.id) ||
-                data.favorites.some((saved) => saved.id === item.id)) &&
-            !item.raw.details &&
-            !savedXtreamFavoriteHints(item) &&
-            data.sources.find((source) => source.id === item.sourceId)
-                ?.provider === 'xtream'
+            (required ||
+                (item.kind === 'movie' &&
+                    item.viewingBaseId !== undefined &&
+                    !item.raw.details &&
+                    !savedXtreamFavoriteHints(item) &&
+                    data.sources.find((source) => source.id === item.sourceId)
+                        ?.provider === 'xtream'))
         )
-            item = await provider.current
+            item = await client
                 .details(item, signal)
                 .catch((failure: unknown) => {
-                    if (signal.aborted) throw failure;
+                    if (required || signal.aborted) throw failure;
                     return item;
                 });
-        const scoped = scopeFavoriteSelection(
-            item,
-            user.repo.current?.data ?? user.data
-        );
+        const latest = user.repo.current?.data ?? user.data;
+        const scoped = scopeFavoriteSelection(item, latest);
+        if (requiresMovieViewingIdentity(scoped, latest))
+            throw new Error('Viewing identity could not be confirmed.');
         if (item !== before && client === provider.current && !signal.aborted)
             adopt(before, scoped);
         return scoped;

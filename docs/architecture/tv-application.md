@@ -401,6 +401,9 @@ Archive checkpoints preserve their original incarnation after the archive entry 
 Scoped keys recheck enriched identity metadata before selecting or writing
 progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.
+A failed or unconfirmed lookup leaves a borrowed movie key read-only for playback,
+watch and reset actions. Explicit identified archives and unowned first playback
+keep their existing offline and optional-metadata behavior.
 Compatible movie and episode checkpoints retain previously known title or parent
 identity hints when the current catalog is sparse, without adding shared-playback markers.
 Archive removal also requires an unambiguous identity match.
@@ -417,10 +420,13 @@ lookups; the extra identity lookup is reserved for possible saved-key reuse.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Episode lookups
 require confirmation of known parent hints; matching the series
-ID alone does not verify a saved shared episode. Catalog, Home and
+ID alone does not verify a saved shared episode. Checkpoints retain the verified
+current episode stream ID under the original progress key, so subsequent resumes
+can prefer that exact stream when coordinates collide. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
 whose stream ID changes keeps its compatible saved progress key and successor.
-Different episode coordinates sharing one stream ID keep distinct rows and keys.
+Different episode coordinates sharing one stream ID keep distinct rows and keys,
+including when the parent has no display title.
 Typed compatible parent identity survives a changed private parent key, including
 episodes whose coordinates are not yet known.
 Ambiguous coordinates cannot borrow another stream's key. An exact surviving

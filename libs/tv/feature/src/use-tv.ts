@@ -217,6 +217,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             if (!lane.owns(job)) return false;
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
+            item = resolved.item ?? item;
             playerOrigin.remember(originAtStart);
             setPlaying(item);
             if (item.kind === 'live') {

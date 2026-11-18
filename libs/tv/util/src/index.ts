@@ -101,6 +101,7 @@ export interface Program {
 }
 export interface Playback {
     url: string;
+    item?: Media;
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {

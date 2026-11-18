@@ -1,6 +1,7 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     compatibleMediaIdentity,
+    confirmsXtreamFavoriteIdentity,
     sameSeriesIdentity,
     seriesForEpisode,
     type Media,
@@ -26,6 +27,25 @@ import {
 } from './favorites-viewing-identity';
 
 type MovieIndex = { known: Media[]; owned: { item: Media; updated: number }[] };
+
+export function requiresMovieViewingIdentity(item: Media, data: UserData) {
+    if (
+        item.kind !== 'movie' ||
+        data.sources.find((source) => source.id === item.sourceId)?.provider !==
+            'xtream'
+    )
+        return false;
+    const owner = viewingRecords(data).owners.get(item.id)?.item;
+    if (!owner || owner.kind !== item.kind || owner.sourceId !== item.sourceId)
+        return false;
+    const expected = xtreamMediaFavoriteHints(owner);
+    const actual = xtreamMediaFavoriteHints(item);
+    return (
+        !confirmsXtreamFavoriteIdentity(expected, actual) &&
+        !xtreamFavoriteIdentityConflicts(expected, actual)
+    );
+}
+
 const viewingIndexes = new WeakMap<UserData, Map<string, MovieIndex>>();
 function matchingXtreamViewing(item: Media, data: UserData) {
     let index = viewingIndexes.get(data);

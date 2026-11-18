@@ -4,8 +4,9 @@ import {
     createProvider,
     ProviderTransport,
     resolveFavoriteMedia,
+    scopeViewingItems,
 } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import { initialData, type Source, type Media } from '@iptvnator/tv/util';
 import type { FavoriteAddress } from '@iptvnator/shared/interfaces/favorites-sync';
 
 const source: Source = {
@@ -35,6 +36,7 @@ for (const mode of [
 ])
     test(`a resumed shared Xtream episode validates its parent and current coordinates (${mode})`, async () => {
         let restarted = false;
+        let duplicatesLater = false;
         const transport = new ProviderTransport('https://backend.example');
         transport.request = async (_source, _route, params) =>
             params.action === 'get_series'
@@ -56,11 +58,12 @@ for (const mode of [
                                   : Array.from(
                                         {
                                             length:
-                                                restarted &&
-                                                [
-                                                    'ambiguous',
-                                                    'exact-duplicate',
-                                                ].includes(mode)
+                                                (restarted &&
+                                                    [
+                                                        'ambiguous',
+                                                        'exact-duplicate',
+                                                    ].includes(mode)) ||
+                                                duplicatesLater
                                                     ? 2
                                                     : 1,
                                         },
@@ -89,12 +92,30 @@ for (const mode of [
         first.dispose();
         restarted = true;
         const second = createProvider(source, transport, async () => undefined);
-        if (mode === 'changed-episode-id' || mode === 'exact-duplicate')
+        if (mode === 'changed-episode-id' || mode === 'exact-duplicate') {
+            const resolved = await second.resolve(saved, signal);
             assert.match(
-                (await second.resolve(saved, signal)).url,
+                resolved.url,
                 mode === 'exact-duplicate' ? /\/71\.mkv$/ : /\/72\.mkv$/
             );
-        else
+            assert.equal(
+                resolved.item?.providerId,
+                mode === 'exact-duplicate' ? '71' : '72'
+            );
+            assert.equal(resolved.item?.id, saved.id);
+            if (mode === 'changed-episode-id') {
+                duplicatesLater = true;
+                assert.match(
+                    (
+                        await second.resolve(
+                            structuredClone(resolved.item!),
+                            signal
+                        )
+                    ).url,
+                    /\/72\.mkv$/
+                );
+            }
+        } else
             await assert.rejects(
                 second.resolve(saved, signal),
                 /unavailable|no longer supplied/
@@ -133,6 +154,11 @@ for (const confirmed of [false, true])
         );
         assert(item);
         const loaded = await provider.details(item, signal);
+        if (!confirmed)
+            await assert.rejects(
+                provider.resolve(loaded, signal),
+                /complete|unavailable/
+            );
         offline = true;
         if (confirmed)
             assert.equal(
@@ -141,4 +167,83 @@ for (const confirmed of [false, true])
             );
         else await assert.rejects(provider.resolve(loaded, signal), /outage/);
         provider.dispose();
+    });
+
+for (const title of ['', 'Synthetic series'])
+    test(`duplicate episode streams retain distinct coordinates with parent title ${JSON.stringify(title)}`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => ({
+            episodes: {
+                '1': [1, 2].map((number) => ({
+                    id: 71,
+                    season: 1,
+                    episode_num: number,
+                    title: `Synthetic episode ${number}`,
+                    container_extension: 'mp4',
+                })),
+            },
+        });
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const parent: Media = {
+            id: 'synthetic-parent',
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'series',
+            title,
+            raw: { series_id: 42 },
+        };
+        try {
+            const episodes = await provider.episodes(parent, signal);
+            const visible = scopeViewingItems(episodes, {
+                ...initialData(),
+                sources: [source],
+            });
+            assert.deepEqual(
+                visible.map((item) => item.episode),
+                [1, 2]
+            );
+            assert.equal(new Set(visible.map((item) => item.id)).size, 2);
+        } finally {
+            provider.dispose();
+        }
+    });
+
+for (const reversed of [false, true])
+    test(`metadata-only catalog identity cannot confirm another row's playback fields (reversed ${reversed})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        const rows = [
+            { stream_id: 42, tmdb_id: 100 },
+            {
+                stream_id: 42,
+                direct_source: 'https://media.example/unconfirmed',
+            },
+        ];
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_vod_info'
+                ? {}
+                : reversed
+                  ? [...rows].reverse()
+                  : rows;
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = resolveFavoriteMedia(
+            source,
+            {
+                ...address,
+                content: { provider: 'xtream', kind: 'movie', id: '42' },
+            },
+            { tmdbId: '100' }
+        )!;
+        try {
+            await assert.rejects(provider.resolve(item, signal), /complete/);
+        } finally {
+            provider.dispose();
+        }
     });
