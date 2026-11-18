@@ -11,9 +11,11 @@ import {
 import { Source } from '@iptvnator/tv/util';
 import { ProviderRequestError, ProviderTransport } from './transport';
 export type StalkerRequests = Pick<StalkerSession, 'request'>;
+export class StalkerSessionError extends Error {}
 /** One source, one serialized repair. Credentials never leave this configured backend. */
 export class StalkerSession {
     generation = 0;
+    private repairAttempts = 0;
     private repair?: Promise<void>;
     private watchdog?: ReturnType<typeof setInterval>;
     private livePreparation?: Promise<void>;
@@ -210,8 +212,9 @@ export class StalkerSession {
         const liveLink =
             params.type === 'itv' && params.action === 'create_link';
         const generation = this.generation;
+        const attempts = this.repairAttempts;
         if (liveLink) await this.prepareLive(signal, allowRepair);
-        allowRepair &&= generation === this.generation;
+        allowRepair &&= attempts === this.repairAttempts;
         if (afterRepair && generation !== this.generation) return afterRepair();
         const failedToken = this.source.token;
         let result;
@@ -228,7 +231,7 @@ export class StalkerSession {
         }
         if (isStalkerAuthFailureResponse(result)) {
             if (!allowRepair)
-                throw new Error(
+                throw new StalkerSessionError(
                     'Stalker rejected the repaired playback session.'
                 );
             if (this.source.token && this.source.token !== failedToken)
@@ -237,19 +240,32 @@ export class StalkerSession {
                     : this.request(params, signal, undefined, false);
             if (!this.repair)
                 this.repair = (async () => {
+                    this.repairAttempts++;
                     this.source.token = undefined;
                     this.source.full = true;
                     await this.authenticate(this.lifetime.signal);
                 })().finally(() => {
                     this.repair = undefined;
                 });
-            await this.repair;
+            try {
+                await this.repair;
+            } catch (failure) {
+                if (
+                    signal.aborted ||
+                    this.lifetime.signal.aborted ||
+                    (failure as Error)?.name === 'AbortError'
+                )
+                    throw failure;
+                throw new StalkerSessionError(
+                    'Stalker could not repair the session. Check account access and retry.'
+                );
+            }
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             if (afterRepair) return afterRepair();
             if (liveLink) await this.prepareLive(signal, false);
             result = await this.raw(params, signal);
             if (isStalkerAuthFailureResponse(result))
-                throw new Error(
+                throw new StalkerSessionError(
                     'Stalker rejected the session. Check account access and device identity.'
                 );
         }
@@ -259,14 +275,14 @@ export class StalkerSession {
         return result;
     }
     playbackRequests(): StalkerRequests {
-        const generation = this.generation;
+        const attempts = this.repairAttempts;
         return {
             request: (params, signal, afterRepair) =>
                 this.request(
                     params,
                     signal,
                     afterRepair,
-                    this.generation === generation
+                    this.repairAttempts === attempts
                 ),
         };
     }

@@ -332,6 +332,9 @@ Playback allows one session repair, then reports another rejection. Lookups
 discard pages and episodes collected across a repair before caching commands.
 The repair budget covers catalog, episode, file, watchdog and link requests for
 the whole playback attempt.
+Failed handshakes also consume that budget. Authentication failures stop
+catalog fallbacks, while unsupported catalog endpoints may still use a fresh
+bulk exact match after the bounded unfiltered collision check.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback

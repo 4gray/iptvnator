@@ -9,7 +9,7 @@ import {
 import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
-import type { StalkerRequests } from './stalker-session';
+import { StalkerSessionError, type StalkerRequests } from './stalker-session';
 
 export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
     const flags =
@@ -96,18 +96,25 @@ export async function hydrateSharedStalker(
             },
         };
     };
+    let bulk: Media | undefined;
+    const checkBulk = () => {
+        if (bulk && match && match.key !== key)
+            throw new Error(
+                'The provider returned ambiguous playback entries.'
+            );
+    };
     if (type === 'itv' || type === 'radio') {
         const response = await session
             .request({ type, action: 'get_all_channels' }, signal)
             .catch((error: unknown) => {
-                if (signal.aborted) throw error;
+                if (signal.aborted || error instanceof StalkerSessionError)
+                    throw error;
                 return undefined;
             });
         const channels = completeStalkerBulkRows(response);
         if (collect(channels, new Set())) {
             // Bulk listings may omit entire genres.
-            const media = resolved(true);
-            if (media) return media;
+            bulk = resolved(true);
         }
         match = undefined;
         duplicate = false;
@@ -150,7 +157,9 @@ export async function hydrateSharedStalker(
                     .catch((failure: unknown) => {
                         if (
                             signal.aborted ||
-                            (search === searches[searches.length - 1] &&
+                            failure instanceof StalkerSessionError ||
+                            (!bulk &&
+                                search === searches[searches.length - 1] &&
                                 genre === genres[genres.length - 1])
                         )
                             throw failure;
@@ -165,8 +174,9 @@ export async function hydrateSharedStalker(
                 if (complete === undefined) break;
                 if (result.totalKnown) total = result.total;
                 if (!collect(result.data, seen)) break;
+                checkBulk();
                 received += result.data.length;
-                const exact = resolved(true);
+                const exact = resolved(true) ?? bulk;
                 if (
                     exact &&
                     result.totalKnown &&
@@ -176,9 +186,11 @@ export async function hydrateSharedStalker(
                 if (complete) {
                     const media = resolved(!!search || genre !== globalGenre);
                     if (media) return media;
+                    if (!search && genre === globalGenre && bulk) return bulk;
                     break;
                 }
             }
         }
+    if (bulk) return bulk;
     throw new Error('Favorite is unavailable from its provider.');
 }

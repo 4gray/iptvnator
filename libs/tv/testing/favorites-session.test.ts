@@ -128,9 +128,13 @@ test('Stalker favorite lookup uses the same all-items wildcard as Live', async (
 });
 
 test('Stalker exact bulk matches tolerate unrelated duplicate channels', async () => {
+    let ordered = 0;
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => {
-        assert.equal(params.action, 'get_all_channels');
+        if (params.action !== 'get_all_channels') {
+            ordered++;
+            return { js: { total_items: 0, data: [] } };
+        }
         const other = { id: '10', cmd: 'https://media.example/other' };
         return {
             js: [
@@ -155,6 +159,7 @@ test('Stalker exact bulk matches tolerate unrelated duplicate channels', async (
         (await provider.resolve(item, new AbortController().signal)).url,
         'https://media.example/live'
     );
+    assert.equal(ordered, 1);
 });
 
 for (const trigger of ['catalog', 'link'])

@@ -220,3 +220,83 @@ test('a Stalker title-filtered exact hit cannot bypass an unfiltered legacy coll
     );
     provider.dispose();
 });
+
+test('a partial Stalker bulk exact hit is checked against an unfiltered legacy alias', async () => {
+    const portal: Source = { ...source, provider: 'stalker', full: false };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js:
+            params.action === 'get_all_channels'
+                ? [
+                      {
+                          id: '42',
+                          cmd: 'https://media.example/wrong',
+                          use_http_tmp_link: 0,
+                          use_load_balancing: 0,
+                      },
+                  ]
+                : {
+                      total_items: 1,
+                      data: [
+                          {
+                              id: '1042',
+                              stream_id: '42',
+                              cmd: 'https://media.example/original',
+                          },
+                      ],
+                  },
+    });
+    const item = resolveFavoriteMedia(portal, {
+        instanceId: 'synthetic-server',
+        scope: 'shared',
+        sourceId: 'synthetic-shared-source',
+        sourceIncarnation: 'generation',
+        content: { provider: 'stalker', kind: 'live', id: '42' },
+    });
+    assert(item);
+    const provider = createProvider(portal, transport, async () => undefined);
+    await assert.rejects(
+        provider.resolve(item, new AbortController().signal),
+        /ambiguous/
+    );
+    provider.dispose();
+});
+
+test('a failed Stalker handshake stops fallback scans and consumes the attempt budget', async () => {
+    let handshakes = 0;
+    let ordered = 0;
+    const portal: Source = {
+        ...source,
+        provider: 'stalker',
+        full: false,
+        macAddress: '00:00:00:00:00:01',
+    };
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'handshake') {
+            handshakes++;
+            throw new Error('Synthetic handshake failure');
+        }
+        if (params.action === 'get_ordered_list') ordered++;
+        return 'Authorization failed.';
+    };
+    const item = resolveFavoriteMedia(portal, {
+        instanceId: 'synthetic-server',
+        scope: 'shared',
+        sourceId: 'synthetic-shared-source',
+        sourceIncarnation: 'generation',
+        content: { provider: 'stalker', kind: 'live', id: '42' },
+    });
+    assert(item);
+    const provider = createProvider(portal, transport, async () => undefined);
+    try {
+        await assert.rejects(
+            provider.resolve(item, new AbortController().signal),
+            /repair the session/
+        );
+        assert.equal(handshakes, 1);
+        assert.equal(ordered, 0);
+    } finally {
+        provider.dispose();
+    }
+});
