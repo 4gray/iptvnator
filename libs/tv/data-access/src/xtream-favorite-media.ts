@@ -1,6 +1,12 @@
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { rows, text, seriesForEpisode, type Media } from '@iptvnator/tv/util';
+import {
+    rows,
+    text,
+    seriesForEpisode,
+    findEpisode,
+    type Media,
+} from '@iptvnator/tv/util';
 import type { XtreamClient } from '@iptvnator/portal/xtream/client';
 import { FavoritesError } from './favorites-error';
 import {
@@ -138,15 +144,8 @@ export async function hydrateXtreamFavoriteEpisode(
     const parent = seriesForEpisode(item);
     if (!parent || !savedXtreamFavoriteHints(parent) || verified.has(item.raw))
         return item;
-    const matches = (await episodes(parent, signal)).filter(
-        (episode) =>
-            episode.season === item.season && episode.episode === item.episode
-    );
-    const exact = matches.filter(
-        (episode) => episode.providerId === item.providerId
-    );
-    const candidates = exact.length ? exact : matches;
-    if (candidates.length !== 1)
+    const current = findEpisode(item, await episodes(parent, signal));
+    if (!current)
         throw new Error('Saved episode is no longer supplied by this series.');
-    return { ...candidates[0], id: item.id };
+    return { ...current, id: item.id };
 }

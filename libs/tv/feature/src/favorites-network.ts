@@ -8,7 +8,7 @@ import {
     queueFavorite,
     resolveFavoriteConflict,
     retireFavoriteContexts,
-    sameFavorite,
+    isFavoriteIn,
     ServerFavorites,
     type FavoriteSourceContext,
     type UserDataRepository,
@@ -244,9 +244,7 @@ export async function uploadLocalFavorites(
                 signal.aborted ||
                 !ownsLibrary(current, start) ||
                 !ownsSource(current, source) ||
-                !current.favorites.some((saved) =>
-                    sameFavorite(saved, item, source.provider)
-                ) ||
+                !isFavoriteIn(current.favorites, item, current.sources) ||
                 favoriteSourceContext(current, context.sourceId)
                     ?.sourceIncarnation !== context.sourceIncarnation
             )

@@ -205,6 +205,7 @@ export class XtreamProvider implements ProviderClient {
         Object.keys(data.episodes ?? {}).forEach((season) =>
             rows(data.episodes?.[season]).forEach((r) => {
                 const providerId = text(r.id);
+                const number = Number(r.episode_num);
                 const info = (r.info ?? {}) as Record<string, unknown>;
                 result.push(
                     withSeriesContext(
@@ -224,7 +225,10 @@ export class XtreamProvider implements ProviderClient {
                             description: text(info.plot ?? info.description),
                             backdrop: detail.backdrop,
                             season: Number(r.season ?? season),
-                            episode: Number(r.episode_num),
+                            episode:
+                                Number.isInteger(number) && number > 0
+                                    ? number
+                                    : undefined,
                             title: text(r.title) || `Episode ${r.episode_num}`,
                             raw: r,
                         },

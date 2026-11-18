@@ -347,6 +347,8 @@ Failed handshakes also consume that budget. Delayed responses recheck the repair
 counter; a completed concurrent repair is
 recognized by session generation even when the portal reuses its token.
 Successful link replies also recheck that generation before playback.
+Selecting an already verified episode preserves its raw object and inherits
+the shared source scope from its parent, keeping verification session-bound.
 Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
@@ -387,6 +389,10 @@ keys include the source incarnation; unresolved keys cannot overwrite a saved
 identity after metadata enrichment. Catalog selections capture the verified
 incarnation before choosing progress keys. Private archive keys stay local;
 portable imports resolve progress again against their receiving incarnation.
+Scoped keys recheck enriched identity metadata before selecting or writing
+progress. Movie playback, watch and reset actions await missing provider details
+before committing a borrowed key; playback retains the revision captured at intent.
+Archive removal also requires an unambiguous identity match.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
@@ -394,10 +400,13 @@ whose stream ID changes keeps its compatible saved progress key and successor;
 ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
+An exact stream can resume with unknown episode numbering; coordinate fallbacks
+require a valid episode number and never guess a different stream from missing data.
 The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
 Historical episodes without parent snapshots keep their key when source, parent,
 provider stream and known coordinates still match; parent repair is additive.
+Parent snapshots retain normalized identity hints before trimming detail payloads.
 Home memoizes its recovered parent for the current history, catalog and favorite
 selection so metadata completion cannot restart enrichment on every render.
 Empty Home results also keep a stable reference while a new route loads.

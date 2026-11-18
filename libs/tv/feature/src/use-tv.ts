@@ -9,6 +9,7 @@ import { firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 import { useUserData } from './user-data';
+import { useViewingActions } from './use-viewing-actions';
 import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useProvider } from './use-provider';
@@ -83,6 +84,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             },
         }
     );
+    const viewing = useViewingActions(user, provider, setError);
     const content = useContent(
         route,
         provider,
@@ -203,13 +205,15 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         }
         const lane = playback.current;
         const job = lane.start();
-        const revision = repo.current!.data.positions[item.id]?.revision ?? 0;
+        const positionsAtStart = repo.current!.data.positions;
         const cancel = () => {
             if (lane.owns(job)) lane.cancel();
         };
         signal?.addEventListener('abort', cancel);
         setError('');
         try {
+            item = await viewing.prepare(item, job.signal);
+            if (!lane.owns(job)) return false;
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
             playerOrigin.remember(originAtStart);
@@ -232,7 +236,12 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             const position = resumeSeconds(
                 repo.current!.data.positions[item.id]
             );
-            await player.current!.play(item, resolved, position, revision);
+            await player.current!.play(
+                item,
+                resolved,
+                position,
+                positionsAtStart[item.id]?.revision ?? 0
+            );
             return lane.owns(job);
         } catch {
             if (lane.owns(job)) {
@@ -269,26 +278,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                 true
             );
     }
-    async function startOver(
+    function startOver(
         item: Media,
         origin = fullscreen ? playerOrigin.current : playerOrigin.capture()
     ) {
-        const lane = playback.current;
-        const job = lane.start();
-        try {
-            await user.saveWatch(item, 'reset');
-        } catch {
-            if (lane.owns(job))
-                setError(
-                    'Viewing status was not saved. Free TV storage and retry.',
-                    () => {
-                        if (lane.owns(job)) void startOver(item, origin);
-                    },
-                    'Retry start over'
-                );
-            return false;
-        }
-        return lane.owns(job) && play(item, route.category, origin);
+        return viewing.startOver(item, playback.current, (current) =>
+            play(current, route.category, origin)
+        );
     }
     function back() {
         if (fullscreen) {
@@ -355,6 +351,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     }
     return {
         ...user,
+        watch: viewing.watch,
         library,
         ...favorites,
         guideClient: ready ? provider.current : undefined,

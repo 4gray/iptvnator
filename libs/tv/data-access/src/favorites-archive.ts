@@ -7,7 +7,7 @@ import type { Media, SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
 import {
     activeFavoriteEntries,
     favoriteMedia,
-    sameFavorite,
+    matchingFavorites,
 } from './favorites-projection';
 import { resolveFavoriteMedia } from './favorites-refs';
 
@@ -27,11 +27,12 @@ export function restoreLocalFavoriteEdits(
         const provider = entry.address.content.provider;
         const apply = (media: Media | undefined, member: boolean) => {
             if (!media) return;
-            const matches = (item: Media) =>
-                sameFavorite(item, media, provider);
-            if (!member) favorites = favorites.filter((item) => !matches(item));
-            else if (!favorites.some(matches))
-                favorites = [...favorites, media];
+            const matches = new Set(
+                matchingFavorites(favorites, media, provider)
+            );
+            if (!member)
+                favorites = favorites.filter((item) => !matches.has(item));
+            else if (!matches.size) favorites = [...favorites, media];
         };
         const pending = [...(entry.localEdits ?? []), ...entry.record.pending];
         const manual = pending.filter(

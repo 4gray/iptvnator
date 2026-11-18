@@ -15,6 +15,7 @@ import {
     UserData,
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
+import { scopeFavoriteSelection } from '@iptvnator/tv/data-access';
 import type { Route } from './navigation';
 import { useCatalog } from './use-catalog';
 import { useViewingContent } from './use-viewing-content';
@@ -32,6 +33,8 @@ export function useContent(
     sorts: CatalogSortPreferences,
     data: UserData
 ) {
+    const latestData = useRef(data);
+    latestData.current = data;
     const key = JSON.stringify([
         sourceId,
         route.view,
@@ -132,7 +135,10 @@ export function useContent(
                             .catch(() => undefined);
                 }
             } else if (route.view === 'detail' && route.item) {
-                const detail = await client.details(route.item, job.signal);
+                const detail = scopeFavoriteSelection(
+                    await client.details(route.item, job.signal),
+                    latestData.current
+                );
                 if (lane.owns(job)) setSelected(detail);
                 if (detail.kind === 'series') {
                     const items = await client.episodes(detail, job.signal);

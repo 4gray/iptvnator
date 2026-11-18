@@ -26,7 +26,7 @@ import {
     scopeFavoriteViewing,
     scopeViewingItems,
     xtreamFavoriteKey,
-    sameFavorite,
+    matchingFavorites,
 } from './favorites-viewing';
 
 /**
@@ -107,6 +107,7 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
 export function scopeFavoriteSelection(item: Media, data: UserData): Media {
     if (
         data.favoritesMode === 'shared' &&
+        item.kind !== 'episode' &&
         item.raw.sharedFavoriteIncarnation === undefined
     ) {
         const source = data.sources.find(
@@ -171,7 +172,7 @@ export function isFavoriteIn(
     const provider = sources.find(
         (source) => source.id === item.sourceId
     )?.provider;
-    return items.some((media) => sameFavorite(media, item, provider));
+    return matchingFavorites(items, item, provider).length > 0;
 }
 
 export function favoriteDisplayKey(
@@ -307,9 +308,10 @@ export function favoriteItems(data: UserData): Media[] {
             provider === 'xtream'
                 ? (localXtream.get(xtreamFavoriteKey(media)) ?? [])
                 : [visible.get(key)];
-        const matches = candidates.filter(
-            (local): local is Media =>
-                !!local && sameFavorite(local, media, provider)
+        const matches = matchingFavorites(
+            candidates.filter((local): local is Media => !!local),
+            media,
+            provider
         );
         if (record.state.member) {
             const local =
@@ -353,4 +355,4 @@ export function sharedFavoriteCounts(data: UserData) {
     return { members, pending, conflicts, shareable };
 }
 
-export { sameFavorite } from './favorites-viewing';
+export { sameFavorite, matchingFavorites } from './favorites-viewing';

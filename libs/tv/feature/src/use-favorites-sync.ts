@@ -13,7 +13,6 @@ import {
     type UserDataRepository,
     favoriteItems,
     isFavoriteIn,
-    sameFavorite,
     xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
 } from '@iptvnator/tv/data-access';
@@ -188,9 +187,7 @@ export function useFavoritesSync(
                     (!existing?.state.member &&
                         !existing?.base.revision &&
                         !existing?.pending.length)) &&
-                current.favorites.some((favorite) =>
-                    sameFavorite(favorite, item, source.provider)
-                )
+                isFavoriteIn(current.favorites, item, current.sources)
             ) {
                 await local.favorite(
                     item,

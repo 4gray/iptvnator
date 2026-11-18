@@ -1,5 +1,6 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    compatibleMediaIdentity,
     seriesForEpisode,
     type Media,
     type UserData,
@@ -67,7 +68,16 @@ function matchingXtreamViewing(item: Media, data: UserData) {
 
 /** Existing aliases need one compatible identity; occupied keys retain their owner. */
 export function scopeFavoriteViewing(item: Media, data: UserData): Media {
-    if (typeof item.viewingBaseId === 'string') return item;
+    if (typeof item.viewingBaseId === 'string') {
+        const owner = viewingRecords(data).owners.get(item.id)?.item;
+        const context = item.kind === 'episode' ? seriesForEpisode(item) : item;
+        const saved =
+            owner?.kind === 'episode' ? seriesForEpisode(owner) : owner;
+        if (context && saved && compatibleMediaIdentity(context, saved))
+            return item;
+        const { viewingBaseId, ...unscoped } = item;
+        item = { ...unscoped, id: viewingBaseId };
+    }
     if (item.kind === 'episode') return scopeEpisodeViewing(item, data);
     if (
         data.sources.find((source) => source.id === item.sourceId)?.provider !==
@@ -137,6 +147,30 @@ export function scopeViewingItems(items: Media[], data: UserData) {
 export const xtreamFavoriteKey = (
     item: Pick<Media, 'sourceId' | 'kind' | 'providerId'>
 ) => JSON.stringify([item.sourceId, item.kind, item.providerId]);
+
+/** Sparse metadata must not turn one archive action into several identities. */
+export function matchingFavorites(
+    items: Media[],
+    item: Media,
+    provider: Source['provider'] | undefined
+) {
+    const matches = items.filter((saved) =>
+        sameFavorite(saved, item, provider)
+    );
+    if (
+        provider !== 'xtream' ||
+        item.kind === 'episode' ||
+        item.kind === 'live'
+    )
+        return matches;
+    const identity = resolveViewingIdentity(
+        item,
+        items.filter(
+            (saved) => xtreamFavoriteKey(saved) === xtreamFavoriteKey(item)
+        )
+    );
+    return identity.ambiguous ? [] : matches.filter(identity.accepts);
+}
 
 export function sameFavorite(
     first: Media,

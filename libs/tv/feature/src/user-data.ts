@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
 import {
     NativePlayer,
-    sameFavorite,
+    matchingFavorites,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
@@ -81,13 +81,14 @@ export function useUserData(
                 const provider = d.sources.find(
                     (source) => source.id === item.sourceId
                 )?.provider;
-                const matches = (saved: Media) =>
-                    sameFavorite(saved, item, provider);
+                const matches = new Set(
+                    matchingFavorites(d.favorites, item, provider)
+                );
                 return {
                     ...d,
                     favorites:
-                        member === false || d.favorites.some(matches)
-                            ? d.favorites.filter((saved) => !matches(saved))
+                        member === false || matches.size
+                            ? d.favorites.filter((saved) => !matches.has(saved))
                             : [...d.favorites, item],
                 };
             });

@@ -156,7 +156,11 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
     )
         return episode;
     const saved = seriesForEpisode(episode);
-    const raw = { ...preserveParent(parent, saved).raw };
+    const preserved = preserveParent(parent, saved);
+    const raw = { ...preserved.raw };
+    const hints = xtreamMediaFavoriteHints(preserved);
+    if (raw.details && (hints.tmdbId || hints.releaseYear))
+        raw.localFavoriteHints = hints;
     delete raw.details;
     const snapshot: Media = {
         id: parent.id,

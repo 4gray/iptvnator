@@ -110,19 +110,19 @@ export function findEpisode(
             return false;
         return (
             !(
-                current.season !== undefined &&
-                item.season !== undefined &&
+                Number.isInteger(current.season) &&
+                Number.isInteger(item.season) &&
                 current.season !== item.season
             ) &&
             !(
-                current.episode !== undefined &&
-                item.episode !== undefined &&
+                Number.isInteger(current.episode) &&
+                Number.isInteger(item.episode) &&
                 current.episode !== item.episode
             )
         );
     });
-    const direct = compatible.find((item) => item.id === current.id);
-    if (direct) return direct;
+    const direct = compatible.filter((item) => item.id === current.id);
+    if (direct.length === 1) return direct[0];
     const exact = compatible.filter(
         (item) => item.providerId === current.providerId
     );
@@ -131,6 +131,7 @@ export function findEpisode(
         !parent ||
         (!parent.raw.sharedReference && !savedXtreamFavoriteHints(parent)) ||
         !Number.isInteger(current.episode) ||
+        Number(current.episode) <= 0 ||
         !Number.isInteger(current.season ?? 1)
     )
         return undefined;

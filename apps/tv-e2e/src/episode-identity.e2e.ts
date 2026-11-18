@@ -160,7 +160,12 @@ test('episode watch actions for a reused series ID keep the original title progr
             const first = body.payload[0];
             seriesId = String(first.series_id);
             body.payload = [
-                { ...first, name: 'Synthetic replacement series', tmdb: 200 },
+                {
+                    ...first,
+                    name: 'Synthetic replacement series',
+                    tmdb: undefined,
+                    tmdb_id: undefined,
+                },
             ];
         } else {
             body.payload.info = {
