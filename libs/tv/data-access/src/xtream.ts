@@ -144,6 +144,8 @@ export class XtreamProvider implements ProviderClient {
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
         const result = await this.loadDetails(item, signal);
+        const cached = rows([item.raw.details])[0];
+        if (cached) this.verifiedFavoriteDetails.delete(cached);
         const saved = savedXtreamFavoriteHints(item);
         let confirmed = !saved;
         try {

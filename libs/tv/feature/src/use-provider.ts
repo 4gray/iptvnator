@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
-import type { ProviderClient, UserData } from '@iptvnator/tv/util';
+import {
+    favoriteSourceContext,
+    type ProviderClient,
+    type UserData,
+} from '@iptvnator/tv/util';
 
 export function useProvider(
     data: UserData,
@@ -16,12 +20,32 @@ export function useProvider(
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
     const owner = useRef('');
+    const connected = useRef(0);
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
+    const context = active?.libraryId
+        ? favoriteSourceContext(data, active.libraryId)
+        : undefined;
+    const incarnation = context
+        ? JSON.stringify([
+              data.library?.instanceId,
+              context.sourceId,
+              context.sourceIncarnation,
+          ])
+        : undefined;
+    const scope = useRef({ sourceId: active?.id, incarnation, revision: 0 });
+    if (scope.current.sourceId !== active?.id)
+        scope.current = { ...scope.current, sourceId: active?.id, incarnation };
+    if (incarnation && scope.current.incarnation !== incarnation) {
+        // First verification keeps current playback; replacement retires cached rows.
+        if (scope.current.incarnation) scope.current.revision++;
+        scope.current.incarnation = incarnation;
+    }
     const fingerprint = active
         ? JSON.stringify([
               active.id,
+              scope.current.revision,
               active.provider,
               active.url,
               active.username,
@@ -76,7 +100,7 @@ export function useProvider(
             .then(() => {
                 if (!abort.signal.aborted) {
                     callbacks.current.report('');
-                    setReady(retry + 1);
+                    setReady(++connected.current);
                 }
             })
             .catch(() => {

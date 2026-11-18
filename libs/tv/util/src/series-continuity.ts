@@ -229,7 +229,12 @@ export function findEpisode(
         !parent ||
         current.ambiguousEpisodeCoordinates ||
         compatible.some((item) => item.ambiguousEpisodeCoordinates) ||
-        (!parent.raw.sharedReference && !savedXtreamFavoriteHints(parent)) ||
+        (!parent.raw.sharedReference &&
+            !savedXtreamFavoriteHints(parent) &&
+            !compatible.some(
+                (item) =>
+                    item.id === current.id && item.viewingBaseId !== undefined
+            )) ||
         !Number.isInteger(current.episode) ||
         Number(current.episode) <= 0 ||
         !Number.isInteger(current.season ?? 1)

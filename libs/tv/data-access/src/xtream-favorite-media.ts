@@ -133,9 +133,10 @@ export function validateXtreamFavoriteDetails(
         (item.kind === 'movie' || item.kind === 'series') &&
         candidates.some(
             (row) =>
-                (row[idField] ??
-                    (row === details.movie_data ? row.id : undefined)) !=
-                    null &&
+                Number(
+                    row[idField] ??
+                        (row === details.movie_data ? row.id : undefined)
+                ) > 0 &&
                 Number(row[idField] ?? row.id) !== Number(item.providerId)
         )
     )
@@ -262,12 +263,16 @@ export async function verifyXtreamFavoriteCatalog(
     const observed = xtreamDetailHints(details);
     checkXtreamFavoriteRows(item, catalog, observed);
     if (
-        catalog.some((row) =>
-            confirmsXtreamFavoriteIdentity(
-                xtreamMediaFavoriteHints(item),
-                xtreamFavoriteHints(row)
-            )
-        )
+        catalog.some((row) => {
+            const actual = xtreamFavoriteHints(row);
+            return (
+                !!(actual.tmdbId || actual.releaseYear) &&
+                confirmsXtreamFavoriteIdentity(
+                    xtreamMediaFavoriteHints(item),
+                    actual
+                )
+            );
+        })
     )
         return { matched: true, confirmed: true };
     checkXtreamFavoriteRows(

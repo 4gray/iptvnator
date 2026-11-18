@@ -54,7 +54,12 @@ export async function hydrateSharedStalker(
     ) {
         for (const raw of data) {
             const candidate = toMedia(
-                type === 'radio' ? { ...raw, radio: 'true' } : raw,
+                type === 'radio' &&
+                    raw.radio == null &&
+                    raw.stream_type == null &&
+                    raw.favoriteContentType == null
+                    ? { ...raw, radio: 'true' }
+                    : raw,
                 kind
             );
             const canonical = stalkerMediaReference(candidate);

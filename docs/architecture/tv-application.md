@@ -308,6 +308,9 @@ unsent manual edits to the local archive in the same update.
 Catalog and favorite selections keep the source incarnation from when they
 were opened. An old selection cannot edit a replacement source, even when the
 account configuration matches.
+Replacing a verified source incarnation recreates its provider and invalidates
+catalog/Home caches. First verification keeps current playback; each completed
+connection has a new catalog generation so cached rows cannot survive replacement.
 Archived viewing aliases capture that edit scope separately from their original
 checkpoint identity. Reopening a private archive captures the current source;
 an already open selection retains its original scope.
@@ -510,6 +513,8 @@ An original progress key cannot override the checkpoint's verified current strea
 Checkpoint ownership also selects the matching stream before its former key.
 Coordinate fallback cannot borrow a different stream if either the saved or
 current coordinates are known to be ambiguous.
+Ordinary Xtream episodes can also use a viewing-key alias already proven by
+checkpoint scoping, after exact-stream matching and the ambiguity checks.
 An exact stream can resume with unknown episode numbering; coordinate fallbacks
 require a valid episode number and never guess a different stream from missing data.
 Unknown numbering still checks key ownership and conflicting parent identities.
@@ -528,7 +533,12 @@ An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
 temporary lookup failure if fresh data shows no identity conflict.
 Positive catalog identity metadata can verify complete movie details for that
-cache; a same-ID row without identity metadata cannot. Parent repair uses the same
+cache; a same-ID row without identity metadata cannot.
+Fresh conflicting series details revoke the previous
+payload's verification, including for selections that still retain that object.
+Zero or blank detail stream IDs are missing evidence; conflicting positive IDs
+still invalidate the response before any fallback source can play.
+Parent repair uses the same
 pure identity rules for catalog rows and persisted hints, and retains saved hints
 when fresh rows lack them, before requesting series details. TV-only
 copies can also use complete saved playback fields. When browsing a reused ID,

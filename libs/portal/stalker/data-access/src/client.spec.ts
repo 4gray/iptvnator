@@ -8,6 +8,29 @@ import {
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
 
+    it('does not count duplicate rows within one reply as complete coverage', () => {
+        const data = [row, { ...row }];
+        expect(
+            stalkerFavoritePageComplete(
+                { data, total: 2, totalKnown: true, pageSize: 2 },
+                0,
+                undefined,
+                new Set()
+            )
+        ).toBeUndefined();
+        expect(
+            stalkerFavoritePageComplete(
+                { data, total: 2, totalKnown: true, pageSize: 2 },
+                0,
+                undefined
+            )
+        ).toBeUndefined();
+        expect(
+            completeStalkerBulkRows({ js: { total_items: 2, data } })
+        ).toEqual([]);
+        expect(stalkerBulkRows({ js: { total_items: 2, data } })).toEqual(data);
+    });
+
     it('does not count a repeated wire page toward catalog coverage', () => {
         const page = { data: [row], total: 2, totalKnown: true, pageSize: 1 };
         const seen = new Set<string>();

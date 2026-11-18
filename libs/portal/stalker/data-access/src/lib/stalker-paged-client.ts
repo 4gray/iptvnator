@@ -15,11 +15,13 @@ export function stalkerFavoritePageComplete(
     seenRows?: Set<string>
 ): boolean | undefined {
     if (result.malformed) return undefined;
-    if (seenRows) {
-        const keys = result.data.map((row) => JSON.stringify(row));
-        if (keys.some((key) => seenRows.has(key))) return undefined;
-        for (const key of keys) seenRows.add(key);
-    }
+    const keys = result.data.map((row) => JSON.stringify(row));
+    if (
+        new Set(keys).size !== keys.length ||
+        keys.some((key) => seenRows?.has(key))
+    )
+        return undefined;
+    for (const key of keys) seenRows?.add(key);
     const total = result.totalKnown ? result.total : knownTotal;
     if (total === undefined) return result.data.length === 0;
     if (knownTotal !== undefined && knownTotal !== total) return undefined;
@@ -60,7 +62,9 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     if (
         !Array.isArray(data) ||
         (hasTotal(envelope.total_items) &&
-            Number(envelope.total_items) !== data.length) ||
+            (Number(envelope.total_items) !== data.length ||
+                new Set(data.map((row) => JSON.stringify(row))).size !==
+                    data.length)) ||
         !data.every(isWireRow)
     )
         return [];
