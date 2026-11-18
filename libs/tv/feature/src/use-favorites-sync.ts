@@ -126,15 +126,18 @@ export function useFavoritesSync(
             } catch (failure) {
                 reportFailure(failure);
             }
+            const pendingHydration =
+                server.canQueueOffline && lane.current.owns(job)
+                    ? hydration.hydrate(
+                          start,
+                          refresh,
+                          skipped,
+                          manual,
+                          delivered
+                      )
+                    : undefined;
             releaseSync(job);
-            if (server.canQueueOffline && lane.current.owns(job))
-                await hydration.hydrate(
-                    start,
-                    refresh,
-                    skipped,
-                    manual,
-                    delivered
-                );
+            await pendingHydration;
         } catch (failure) {
             reportFailure(failure);
         } finally {

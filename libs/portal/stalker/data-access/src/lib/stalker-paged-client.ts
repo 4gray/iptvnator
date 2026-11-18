@@ -11,9 +11,15 @@ export interface StalkerWirePage {
 export function stalkerFavoritePageComplete(
     result: StalkerWirePage,
     received: number,
-    knownTotal: number | undefined
+    knownTotal: number | undefined,
+    seenRows?: Set<string>
 ): boolean | undefined {
     if (result.malformed) return undefined;
+    if (seenRows) {
+        const keys = result.data.map((row) => JSON.stringify(row));
+        if (keys.some((key) => seenRows.has(key))) return undefined;
+        for (const key of keys) seenRows.add(key);
+    }
     const total = result.totalKnown ? result.total : knownTotal;
     if (total === undefined) return result.data.length === 0;
     if (knownTotal !== undefined && knownTotal !== total) return undefined;

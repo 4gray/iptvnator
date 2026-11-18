@@ -3,6 +3,13 @@ import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 
+function releaseYear(value: unknown) {
+    const year = text(value)
+        .trim()
+        .match(/^\d{4}(?=$|[-/])/)?.[0];
+    return year && Number(year) > 0 ? year : undefined;
+}
+
 export function confirmsXtreamFavoriteIdentity(
     expected?: XtreamFavoriteIdentity,
     actual?: XtreamFavoriteIdentity
@@ -31,7 +38,7 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
         releaseYear:
             saved?.releaseYear ??
             provider.find((hint) => hint.releaseYear)?.releaseYear ??
-            item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
+            releaseYear(item.year),
     };
 }
 
@@ -60,12 +67,7 @@ export function xtreamFavoriteHints(row: Record<string, unknown>) {
             row.releasedate,
             row.releaseDate,
         ]
-            .map(
-                (value) =>
-                    text(value)
-                        .trim()
-                        .match(/^\d{4}(?=$|[-/])/)?.[0]
-            )
+            .map(releaseYear)
             .find(Boolean),
     };
 }

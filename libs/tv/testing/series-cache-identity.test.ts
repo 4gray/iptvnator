@@ -103,3 +103,66 @@ test('Home never borrows another typed Stalker series list and retains each mode
         [regular[1].id, embedded[1].id, lazy[1].id]
     );
 });
+
+test('Home separates reused Xtream parent IDs while compatible sparse snapshots share a list', () => {
+    const source: tv.Source = {
+        id: 'synthetic-xtream',
+        provider: 'xtream',
+        name: 'Synthetic portal',
+        url: 'https://portal.example',
+    };
+    const episode = (id: string, tmdb_id?: string, year?: string): tv.Media =>
+        tv.withSeriesContext(
+            {
+                id,
+                sourceId: source.id,
+                providerId: '71',
+                kind: 'episode',
+                parentId: 'synthetic-parent',
+                title: 'Synthetic episode',
+                season: 1,
+                episode: 1,
+                raw: {},
+            },
+            {
+                id: 'synthetic-parent',
+                sourceId: source.id,
+                providerId: '42',
+                kind: 'series',
+                title: 'Synthetic series',
+                raw: { tmdb_id, year },
+            }
+        );
+    const original = episode('synthetic-original', '100', '2020');
+    const replacement = episode('synthetic-replacement', '200', '2021');
+    const sparse = episode('synthetic-sparse', undefined, '2020');
+    let data = tv.recordProgress(
+        { ...tv.initialData(), sources: [source] },
+        { item: original, seconds: 30, duration: 100, updated: 1 }
+    );
+    data = tv.recordProgress(data, {
+        item: replacement,
+        seconds: 30,
+        duration: 100,
+        updated: 2,
+    });
+    assert.deepEqual(
+        tv.continueWatching(data).map((p) => p.item.id),
+        [replacement.id, original.id]
+    );
+    const key = (item: tv.Media) =>
+        tv.seriesListKey(item, tv.seriesForEpisode(item), data);
+    assert.notEqual(key(original), key(replacement));
+    assert.equal(key(original), key(sparse));
+    assert.equal(key(episode('synthetic-unknown')), undefined);
+    data = tv.recordProgress(data, {
+        item: sparse,
+        seconds: 30,
+        duration: 100,
+        updated: 3,
+    });
+    assert.deepEqual(
+        tv.continueWatching(data).map((p) => p.item.id),
+        [sparse.id, replacement.id]
+    );
+});

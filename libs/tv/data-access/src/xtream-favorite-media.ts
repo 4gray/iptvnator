@@ -131,6 +131,8 @@ export function xtreamFavoriteCatalogSource(
     let confirmed = false;
     let conflict = false;
     let matched = false;
+    let selected: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+    let accepted: FavoriteSnapshot = {};
     for (const row of catalog) {
         if (Number(row.stream_id ?? row.id) !== expectedId) continue;
         matched = true;
@@ -147,11 +149,18 @@ export function xtreamFavoriteCatalogSource(
             movie_data: row,
         } as unknown as XtreamVodDetails);
         if (matches) {
+            if (xtreamFavoriteIdentityConflicts(accepted, actual))
+                throw identityConflict();
+            accepted = {
+                tmdbId: accepted.tmdbId ?? actual.tmdbId,
+                releaseYear: accepted.releaseYear ?? actual.releaseYear,
+            };
             confirmed = true;
-            if (source) return { source, confirmed: true };
+            selected ??= source;
         }
         fallback ??= source;
     }
+    if (selected) return { source: selected, confirmed: true };
     if (conflict) throw identityConflict();
     return matched
         ? { source: confirmed ? null : fallback, confirmed }

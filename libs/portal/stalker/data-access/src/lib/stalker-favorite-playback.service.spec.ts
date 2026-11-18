@@ -292,7 +292,11 @@ describe('receiving-device Stalker favorite playback', () => {
         };
         send.mockImplementation(async (_event, { params }) => ({
             js: {
-                data: [legacy],
+                data: [
+                    params.search || Number(params.p) === 1
+                        ? legacy
+                        : { id: String(1000 + Number(params.p)) },
+                ],
                 total_items: params.search ? 1 : 10000,
                 max_page_items: 1,
             },
@@ -324,6 +328,22 @@ describe('receiving-device Stalker favorite playback', () => {
             })
         ).toMatchObject({ id: '42', cmd: 'synthetic-canonical-command' });
         expect(send).toHaveBeenCalledTimes(1);
+    });
+    it('does not treat repeated pages as complete coverage for a legacy reference', async () => {
+        send.mockResolvedValue({
+            js: {
+                data: [{ id: '42', stream_id: '84', cmd: 'synthetic-command' }],
+                total_items: 2,
+                max_page_items: 1,
+            },
+        });
+        await expect(
+            resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'vod',
+                title: 'Synthetic legacy favorite',
+            })
+        ).rejects.toThrow('nothing_to_play');
     });
     it('uses the normalized movie title to find an exact ID beyond the unfiltered page bound', async () => {
         const selected = buildStalkerSelectedVodItem({

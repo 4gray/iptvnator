@@ -2169,6 +2169,8 @@ bulk or ordered result as complete. A first response containing the full declare
 total remains complete even if the advertised page size is smaller. Without an ordered count, an empty page
 confirms the end of the scan, including after a short page. Malformed rows
 invalidate the page before it can count toward completion.
+Repeated wire rows across pages also leave coverage incomplete, preserving their observed
+rows as collision evidence in both TV and Electron/PWA lookups.
 Valid rows from incomplete or partly malformed replies still establish command
 collision evidence in TV and Electron/PWA. They cannot become playback
 candidates until their response passes completeness validation.

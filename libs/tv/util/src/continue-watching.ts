@@ -29,7 +29,8 @@ export function continueWatching(
                 p.item.sourceId,
                 p.item.kind,
                 p.item.kind === 'episode'
-                    ? seriesListKey(p.item) || p.item.id
+                    ? seriesListKey(p.item, seriesForEpisode(p.item), data) ||
+                      p.item.id
                     : p.item.id,
             ]);
             if (seen.has(key)) return false;
@@ -38,12 +39,18 @@ export function continueWatching(
                 watchState(p) === 'in-progress' ||
                 (p.item.kind === 'episode' &&
                     data.sources.some((s) => s.id === p.item.sourceId) &&
-                    lists.has(seriesListKey(p.item) ?? ''))
+                    lists.has(
+                        seriesListKey(p.item, seriesForEpisode(p.item), data) ??
+                            ''
+                    ))
             );
         })
         .map(({ progress: p }) => {
             const episodes = data.sources.some((s) => s.id === p.item.sourceId)
-                ? lists.get(seriesListKey(p.item) ?? '')
+                ? lists.get(
+                      seriesListKey(p.item, seriesForEpisode(p.item), data) ??
+                          ''
+                  )
                 : undefined;
             if (p.item.kind !== 'episode' || !episodes) return p;
             const current = findEpisode(p.item, episodes);

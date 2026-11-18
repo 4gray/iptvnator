@@ -50,7 +50,7 @@ export function useVodSequence(tv: TvModel) {
         const result = new Map<string, { episode: Media; parent?: Media }>();
         for (const episode of candidates) {
             const parent = seriesForEpisode(episode, parents);
-            const id = seriesListKey(episode, parent);
+            const id = seriesListKey(episode, parent, tv.data);
             if (
                 episode.kind !== 'episode' ||
                 episode.sourceId !== tv.data.activeId ||
@@ -65,17 +65,7 @@ export function useVodSequence(tv: TvModel) {
             if (result.size === 3) break;
         }
         return result;
-    }, [
-        current,
-        home,
-        tv.data.history,
-        tv.data.activeId,
-        tv.home,
-        tv.data.favorites,
-        tv.data.sharedFavorites,
-        tv.data.favoritesMode,
-        tv.selected,
-    ]);
+    }, [current, home, tv.data, tv.home, tv.selected]);
     const currentKey = current ? targets.keys().next().value : undefined;
     // A delayed catalog can make an exact parent available without changing the episode.
     const key = JSON.stringify(

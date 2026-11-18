@@ -161,6 +161,8 @@ export class StalkerFavoritePlaybackResolver {
             let complete = false;
             let total: number | undefined;
             let received = 0;
+            let incomplete = false;
+            const seenRows = new Set<string>();
             for (let page = 0; page < 20; page++) {
                 const result = await catalog.loadFavoritePage(
                     {
@@ -176,10 +178,14 @@ export class StalkerFavoritePlaybackResolver {
                 const end = stalkerFavoritePageComplete(
                     result,
                     received,
-                    total
+                    total,
+                    seenRows
                 );
                 for (const row of result.data) collect(row, end !== undefined);
-                if (end === undefined) break;
+                if (end === undefined) {
+                    incomplete = true;
+                    break;
+                }
                 if (result.totalKnown) total = result.total;
                 received += result.data.length;
                 const direct = plainFound ? selected() : undefined;
@@ -191,7 +197,11 @@ export class StalkerFavoritePlaybackResolver {
             }
             const resolved = selected();
             // shortcut: legacy-only aliases need a complete scan within 20 pages; use a direct ID endpoint when available.
-            if (resolved && (canonicalFound || (!search && complete)))
+            if (
+                resolved &&
+                !incomplete &&
+                (canonicalFound || (!search && complete))
+            )
                 return resolved;
         }
         throw new Error('nothing_to_play');

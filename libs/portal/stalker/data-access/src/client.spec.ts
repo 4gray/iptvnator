@@ -8,6 +8,33 @@ import {
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
 
+    it('does not count a repeated wire page toward catalog coverage', () => {
+        const page = { data: [row], total: 2, totalKnown: true, pageSize: 1 };
+        const seen = new Set<string>();
+        expect(stalkerFavoritePageComplete(page, 0, undefined, seen)).toBe(
+            false
+        );
+        expect(stalkerFavoritePageComplete(page, 1, 2, seen)).toBeUndefined();
+        const overlap = new Set<string>();
+        const first = {
+            ...page,
+            data: [row, { id: '43' }],
+            total: 4,
+            pageSize: 2,
+        };
+        expect(stalkerFavoritePageComplete(first, 0, undefined, overlap)).toBe(
+            false
+        );
+        expect(
+            stalkerFavoritePageComplete(
+                { ...first, data: [{ id: '44' }, row] },
+                2,
+                4,
+                overlap
+            )
+        ).toBeUndefined();
+    });
+
     it('retains valid collision evidence without accepting an incomplete bulk reply', () => {
         const conflicting = { ...row, cmd: 'https://media.example/other' };
         const response = { js: { total_items: 3, data: [row, conflicting] } };

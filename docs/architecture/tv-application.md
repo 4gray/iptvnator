@@ -328,6 +328,8 @@ hydrate cold URL playlists sequentially, bounding in-flight download and hashing
 work without holding membership delivery. Removed or disconnected sources are skipped.
 Membership polls keep an active hydration batch running and coalesce waiting
 batches to the latest one. A waiting manual refresh retains its reload request.
+Hydration queues before delivery releases its lane, so a follow-up edit cannot
+drop an explicit playlist reload.
 Playback and disconnection cancel pending work. Consent and connection changes
 retire the hydration scope; retired results cannot merge into a replacement.
 Completed availability updates use the latest successful membership summary,
@@ -380,6 +382,8 @@ the shared source scope from its parent, keeping verification session-bound.
 Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
+Repeated wire rows across pages do not count toward complete catalog coverage; their valid
+rows still establish collision evidence.
 Both the initial request and its single repaired retry classify HTTP 401/403;
 a second rejection stops the lookup without another catalog fallback.
 TV and web write the
@@ -413,6 +417,8 @@ catalog when opened. Sparse movie and series details also check the catalog for 
 identity metadata. Catalog identity can confirm complete details without
 supplying its own playback fields. A playable catalog candidate carries its own
 identity confirmation; sparse duplicates cannot bypass another row's conflict.
+When saved hints match several playable rows, contradictory candidate identities
+remain ambiguous rather than choosing by catalog order.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
@@ -443,6 +449,7 @@ stale catalog row cannot override a contradictory subsequent detail response.
 Cached ordinary movie details receive the same validation before playback.
 Identity hints choose the first valid provider alias; an empty or zero placeholder
 cannot hide a valid TMDB ID or release date supplied in another alias.
+Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
@@ -886,7 +893,11 @@ route/source/provider changes cancel the lane.
 Typed Stalker series key both the cache and Home grouping by source, parent and
 regular/embedded/lazy identity. Home validates the saved episode against a supplied
 sequence before suggesting a successor; malformed saved references cannot borrow
-another series' cache. Named historical entries can use
+another series' cache.
+Xtream series with reused provider IDs stay separate when saved parent hints
+contradict; compatible sparse parents share one list. Parent evidence is indexed
+once per data revision, and ambiguous sparse parents cannot borrow either list.
+Named historical entries can use
 exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure

@@ -139,6 +139,7 @@ export async function hydrateSharedStalker(
             let total: number | undefined;
             let received = 0;
             const seen = new Set<string>();
+            const seenRows = new Set<string>();
             for (let page = 0; page < 20; page++) {
                 const result = await pages
                     .loadFavoritePage(
@@ -167,7 +168,8 @@ export async function hydrateSharedStalker(
                 const complete = stalkerFavoritePageComplete(
                     result,
                     received,
-                    total
+                    total,
+                    seenRows
                 );
                 if (complete === undefined) break;
                 if (result.totalKnown) total = result.total;

@@ -4,17 +4,94 @@ import {
     seriesForEpisode,
     sameSeriesIdentity,
     stalkerSeriesIdentity,
+    compatibleMediaIdentity,
 } from './series-context';
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import { savedXtreamFavoriteHints } from './xtream-identity';
+import {
+    savedXtreamFavoriteHints,
+    xtreamMediaFavoriteHints,
+} from './xtream-identity';
 
-export function seriesListKey(item: Media, parent = seriesForEpisode(item)) {
+const parentIndexes = new WeakMap<UserData, Map<string, Media[]>>();
+const parentScope = (parent: Media) =>
+    JSON.stringify([parent.sourceId, parent.providerId]);
+function knownParents(data: UserData) {
+    let index = parentIndexes.get(data);
+    if (!index) {
+        index = new Map();
+        const seen = new Set<string>();
+        const items = [
+            ...Object.values(data.positions).map((p) => p.item),
+            ...data.history.map((p) => p.item),
+            ...data.favorites,
+        ];
+        for (const item of items) {
+            const parent =
+                item.kind === 'series' ? item : seriesForEpisode(item);
+            if (!parent) continue;
+            const key = parentScope(parent);
+            const signature = JSON.stringify([
+                key,
+                xtreamMediaFavoriteHints(parent),
+                parent.raw.sharedFavoriteIncarnation,
+            ]);
+            if (seen.has(signature)) continue;
+            seen.add(signature);
+            const group = index.get(key) ?? [];
+            group.push(parent);
+            index.set(key, group);
+        }
+        parentIndexes.set(data, index);
+    }
+    return index;
+}
+
+export function seriesListKey(
+    item: Media,
+    parent = seriesForEpisode(item),
+    data?: UserData
+) {
     const id = item.kind === 'episode' ? item.parentId : item.id;
     if (!id) return undefined;
     const reference = stalkerSeriesIdentity(
         parent ?? (item.kind === 'series' ? item : undefined)
     );
-    if (!reference) return id;
+    if (!reference) {
+        if (
+            !parent ||
+            !data ||
+            data.sources.find((s) => s.id === item.sourceId)?.provider !==
+                'xtream'
+        )
+            return id;
+        const known = knownParents(data).get(parentScope(parent)) ?? [];
+        const compatible = [
+            parent,
+            ...known.filter((saved) => compatibleMediaIdentity(parent, saved)),
+        ];
+        if (
+            compatible.some((candidate, i) =>
+                compatible
+                    .slice(i + 1)
+                    .some((other) => !compatibleMediaIdentity(candidate, other))
+            )
+        )
+            return undefined;
+        if (known.every((saved) => compatibleMediaIdentity(parent, saved)))
+            return id;
+        const hints = compatible.map(xtreamMediaFavoriteHints);
+        return JSON.stringify([
+            item.sourceId,
+            parent.providerId,
+            {
+                tmdbId: hints.find((h) => h.tmdbId)?.tmdbId,
+                releaseYear: hints.find((h) => h.releaseYear)?.releaseYear,
+                incarnation: compatible.find(
+                    (p) => p.raw.sharedFavoriteIncarnation != null
+                )?.raw.sharedFavoriteIncarnation,
+            },
+        ]);
+    }
     try {
         return JSON.stringify([
             item.sourceId,
