@@ -45,6 +45,34 @@ describe('receiving-device Stalker favorite playback', () => {
         resolver = TestBed.inject(StalkerFavoritePlaybackResolver);
     });
     it.each([
+        { radio: false },
+        { radio: 0 },
+        { stream_type: 'itv' },
+        { favoriteContentType: 'itv' },
+    ])(
+        'rejects explicit television type information during radio favorite lookup (%j)',
+        async (shape) => {
+            send.mockResolvedValue({
+                js: {
+                    total_items: 1,
+                    data: [
+                        {
+                            id: '42',
+                            cmd: 'synthetic-provider-command',
+                            ...shape,
+                        },
+                    ],
+                },
+            });
+            await expect(
+                resolver.resolve(playlist, {
+                    id: '42',
+                    favoriteContentType: 'radio',
+                } as StalkerPortalItem)
+            ).rejects.toThrow('nothing_to_play');
+        }
+    );
+    it.each([
         { favoriteContentType: 'vod' },
         { favoriteContentType: 'itv' },
         { favoriteContentType: 'radio' },

@@ -100,7 +100,11 @@ export function preserveViewingIdentity(
 ): Media {
     const incarnation = previous?.raw.sharedFavoriteIncarnation;
     if (
-        item.viewingBaseId !== undefined &&
+        (item.viewingBaseId !== undefined ||
+            (previous?.kind === item.kind &&
+                previous.sourceId === item.sourceId &&
+                previous.providerId === item.providerId &&
+                compatibleMediaIdentity(previous, item))) &&
         item.raw.sharedFavoriteIncarnation == null &&
         incarnation !== undefined
     )
@@ -130,8 +134,6 @@ export function preserveViewingIdentity(
     const before = xtreamMediaFavoriteHints(previous);
     const after = xtreamMediaFavoriteHints(item);
     const raw = { ...item.raw };
-    if (raw.sharedFavoriteIncarnation == null && incarnation !== undefined)
-        raw.sharedFavoriteIncarnation = incarnation;
     if (before.tmdbId && !after.tmdbId) raw.tmdb_id = before.tmdbId;
     if (before.releaseYear && !after.releaseYear) raw.year = before.releaseYear;
     return raw.tmdb_id !== item.raw.tmdb_id ||

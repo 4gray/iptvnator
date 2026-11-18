@@ -127,9 +127,25 @@ export function isStalkerRadioItem(
 
     return (
         radioFlag ||
+        String(raw['favoriteContentType'] ?? '')
+            .trim()
+            .toLowerCase() === 'radio' ||
         categoryId === 'radio' ||
         streamType === 'radio' ||
         cmd.includes('://radio/')
+    );
+}
+
+export function hasStalkerRadioTypeConflict(raw: Record<string, unknown>) {
+    return !!(
+        (String(raw['radio'] ?? '').trim() &&
+            !isStalkerRadioItem({ radio: raw['radio'] })) ||
+        [raw['stream_type'], raw['favoriteContentType']].some((value) => {
+            const hint = String(value ?? '')
+                .trim()
+                .toLowerCase();
+            return hint && hint !== 'radio';
+        })
     );
 }
 

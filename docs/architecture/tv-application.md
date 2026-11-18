@@ -468,6 +468,10 @@ identity hints when the current catalog is sparse, without adding shared-playbac
 An unverified `null` incarnation stays unknown for viewing matches, so first
 verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
+Playback, watch and reset reject a captured retired source before resolution and
+recheck it after asynchronous work. A checkpoint's known incarnation also fences
+an unverified selection borrowing its key. New playback uses a separate key across
+Stalker, M3U and Xtream replacements; compatible writes retain known provenance.
 Episode parent repair preserves a known incarnation when the candidate is still
 unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
 Compatible movie writes preserve that known incarnation too, including replay to
@@ -955,13 +959,15 @@ Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
 route/source/provider changes cancel the lane.
-Typed Stalker series key both the cache and Home grouping by source, parent and
+Typed Stalker series key both the cache and Home grouping by source, provider parent and
 regular/embedded/lazy identity. Home validates the saved episode against a supplied
 sequence before suggesting a successor; malformed saved references cannot borrow
 another series' cache.
 Xtream series with reused provider IDs stay separate when saved parent hints
 contradict; compatible sparse parents share one list. Parent evidence is indexed
 once per data revision, and ambiguous sparse parents cannot borrow either list.
+Private viewing aliases do not split otherwise compatible parent lists. Callers
+use `seriesListKey` rather than a private parent checkpoint ID for cached sequences.
 Named historical entries can use
 exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent

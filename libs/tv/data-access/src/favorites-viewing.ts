@@ -1,9 +1,12 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import {
     compatibleMediaIdentity,
     confirmsXtreamFavoriteIdentity,
     sameSeriesIdentity,
     seriesForEpisode,
+    favoriteSourceContext,
+    stalkerSeriesIdentityKey,
     type Media,
     type UserData,
     type Source,
@@ -26,10 +29,51 @@ import {
     viewingRecords,
 } from './favorites-viewing-identity';
 
-type MovieIndex = { known: Media[]; owned: { item: Media; updated: number }[] };
+type ViewingIndex = {
+    known: Media[];
+    owned: { item: Media; updated: number }[];
+};
+
+export function hasRetiredViewingSource(item: Media, data: UserData) {
+    if (!data.library) return false;
+    const selected = item.kind === 'episode' ? seriesForEpisode(item) : item;
+    const owner = viewingRecords(data).owners.get(item.id)?.item;
+    const previous =
+        owner?.kind === 'episode' ? seriesForEpisode(owner) : owner;
+    const incarnation =
+        selected?.raw.sharedFavoriteIncarnation ??
+        (selected &&
+        previous &&
+        viewingKey(selected, data) === viewingKey(previous, data) &&
+        compatibleMediaIdentity(previous, selected)
+            ? previous.raw.sharedFavoriteIncarnation
+            : undefined);
+    if (typeof incarnation !== 'string') return false;
+    const source = data.sources.find((source) => source.id === item.sourceId);
+    return (
+        !!source?.libraryId &&
+        favoriteSourceContext(data, source.libraryId)?.sourceIncarnation !==
+            incarnation
+    );
+}
+
+function viewingKey(item: Media, data: UserData) {
+    return data.sources.find((source) => source.id === item.sourceId)
+        ?.provider === 'stalker'
+        ? JSON.stringify([
+              item.sourceId,
+              stalkerSeriesIdentityKey(item) ??
+                  stalkerMediaReference(item) ?? [
+                      item.kind,
+                      item.providerId,
+                      isStalkerRadioItem(item.raw),
+                  ],
+          ])
+        : xtreamFavoriteKey(item);
+}
 
 export function hasAmbiguousXtreamIdentity(item: Media, data: UserData) {
-    return matchingXtreamViewing(item, data).ambiguous;
+    return matchingViewingIdentity(item, data).ambiguous;
 }
 
 export function requiresMovieViewingIdentity(item: Media, data: UserData) {
@@ -50,22 +94,22 @@ export function requiresMovieViewingIdentity(item: Media, data: UserData) {
     );
 }
 
-const viewingIndexes = new WeakMap<UserData, Map<string, MovieIndex>>();
-function matchingXtreamViewing(item: Media, data: UserData) {
+const viewingIndexes = new WeakMap<UserData, Map<string, ViewingIndex>>();
+function matchingViewingIdentity(item: Media, data: UserData) {
     let index = viewingIndexes.get(data);
     if (!index) {
         index = new Map();
         const seen = new Set<string>();
         const { all, owners } = viewingRecords(data);
         for (const { item } of all) {
-            if (!['movie', 'series'].includes(item.kind)) continue;
+            if (item.kind === 'episode') continue;
             const signature = JSON.stringify([
                 item.id,
                 viewingIdentitySignature(item),
             ]);
             if (seen.has(signature)) continue;
             seen.add(signature);
-            const key = xtreamFavoriteKey(item);
+            const key = viewingKey(item, data);
             const group = index.get(key) ?? { known: [], owned: [] };
             group.known.push(item);
             index.set(key, group);
@@ -74,14 +118,14 @@ function matchingXtreamViewing(item: Media, data: UserData) {
             const ids = new Set(group.known.map((saved) => saved.id));
             for (const id of ids) {
                 const owned = owners.get(id);
-                if (owned && xtreamFavoriteKey(owned.item) === key)
+                if (owned && viewingKey(owned.item, data) === key)
                     group.owned.push(owned);
             }
             group.owned.sort((a, b) => b.updated - a.updated);
         }
         viewingIndexes.set(data, index);
     }
-    const group = index.get(xtreamFavoriteKey(item));
+    const group = index.get(viewingKey(item, data));
     const identity = resolveViewingIdentity(item, group?.known ?? []);
     const matches = identity.ambiguous
         ? []
@@ -120,14 +164,13 @@ export function scopeFavoriteViewing(
     }
     if (item.kind === 'episode')
         return scopeEpisodeViewing(item, data, reserveEpisodeKey);
-    if (provider !== 'xtream' || item.kind === 'live') return item;
-    const identity = matchingXtreamViewing(item, data);
+    const identity = matchingViewingIdentity(item, data);
     const original = viewingRecords(data).owners.get(item.id)?.item;
     if (
         !identity.key &&
         !identity.ambiguous &&
         (!original ||
-            (xtreamFavoriteKey(original) === xtreamFavoriteKey(item) &&
+            (viewingKey(original, data) === viewingKey(item, data) &&
                 identity.accepts(original)))
     )
         return item;
@@ -136,7 +179,7 @@ export function scopeFavoriteViewing(
         replacementViewingKey(
             item,
             item,
-            xtreamFavoriteKey(item),
+            viewingKey(item, data),
             data,
             identity.ambiguous
         );

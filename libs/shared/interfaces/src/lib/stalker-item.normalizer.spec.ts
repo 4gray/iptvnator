@@ -1,6 +1,7 @@
 import {
     extractStalkerItemType,
     isStalkerRadioItem,
+    hasStalkerRadioTypeConflict,
     normalizeStalkerDate,
 } from './stalker-item.normalizer';
 
@@ -39,6 +40,23 @@ describe('extractStalkerItemType', () => {
 });
 
 describe('isStalkerRadioItem', () => {
+    it.each([
+        [{ radio: false }, true],
+        [{ radio: 0, favoriteContentType: 'radio' }, true],
+        [{ stream_type: 'itv' }, true],
+        [{ favoriteContentType: 'itv' }, true],
+        [{ radio: '', stream_type: ' ', favoriteContentType: 'radio' }, false],
+        [{ radio: 'true', stream_type: 'radio' }, false],
+        [{}, false],
+    ])('checks raw radio endpoint type information (%j)', (row, conflict) => {
+        expect(
+            hasStalkerRadioTypeConflict(row as Record<string, unknown>)
+        ).toBe(conflict);
+    });
+    it('recognizes an explicit radio favorite content type without inferring television rows', () => {
+        expect(isStalkerRadioItem({ favoriteContentType: 'radio' })).toBe(true);
+        expect(isStalkerRadioItem({ favoriteContentType: 'itv' })).toBe(false);
+    });
     it('does not infer radio from a generic HTTP path segment', () => {
         expect(
             isStalkerRadioItem({

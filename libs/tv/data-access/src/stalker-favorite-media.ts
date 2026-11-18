@@ -7,7 +7,10 @@ import {
     hasStalkerLinkFlagEvidence,
     resolveStalkerStaticPlaybackUrl,
 } from '@iptvnator/portal/stalker/client';
-import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
+import {
+    isStalkerRadioItem,
+    hasStalkerRadioTypeConflict,
+} from '@iptvnator/shared/interfaces';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import { StalkerSessionError, type StalkerRequests } from './stalker-session';
@@ -53,13 +56,9 @@ export async function hydrateSharedStalker(
         eligible = true
     ) {
         for (const raw of data) {
+            if (type === 'radio' && hasStalkerRadioTypeConflict(raw)) continue;
             const candidate = toMedia(
-                type === 'radio' &&
-                    !text(raw.radio).trim() &&
-                    !text(raw.stream_type).trim() &&
-                    !text(raw.favoriteContentType).trim()
-                    ? { ...raw, radio: 'true' }
-                    : raw,
+                type === 'radio' ? { ...raw, radio: 'true' } : raw,
                 kind
             );
             const canonical = stalkerMediaReference(candidate);

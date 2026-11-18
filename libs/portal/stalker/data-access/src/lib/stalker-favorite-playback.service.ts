@@ -1,6 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
-import { PlaylistMeta, StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import {
+    PlaylistMeta,
+    StalkerPortalItem,
+    hasStalkerRadioTypeConflict,
+} from '@iptvnator/shared/interfaces';
 import {
     favoriteReferenceKey,
     stalkerFavoriteReference,
@@ -64,6 +68,8 @@ export class StalkerFavoritePlaybackResolver {
                     ? 'series'
                     : 'vod';
         const match = (row: Record<string, unknown>) => {
+            if (type === 'radio' && hasStalkerRadioTypeConflict(row))
+                return null;
             const candidate = {
                 ...row,
                 favoriteContentType: type,

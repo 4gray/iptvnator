@@ -2,6 +2,7 @@ import {
     savedXtreamFavoriteHints,
     scopeFavoriteSelection,
     requiresMovieViewingIdentity,
+    hasRetiredViewingSource,
 } from '@iptvnator/tv/data-access';
 import type {
     LatestRequest,
@@ -20,6 +21,10 @@ export function useViewingActions(
 ) {
     const writes = useRef(new Map<string, Promise<boolean>>());
     const [replayRequest, setReplayRequest] = useState<AbortSignal>();
+    const scope = (item: Media) =>
+        scopeFavoriteSelection(item, user.repo.current?.data ?? user.data);
+    const isCurrent = (item: Media) =>
+        !hasRetiredViewingSource(item, user.repo.current?.data ?? user.data);
     function ordered(item: Media, write: () => Promise<boolean>) {
         const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
         const pending = (writes.current.get(key) ?? Promise.resolve(true)).then(
@@ -37,6 +42,8 @@ export function useViewingActions(
         const before = item;
         const client = provider.current;
         const data = user.repo.current?.data ?? user.data;
+        if (hasRetiredViewingSource(item, data))
+            throw new Error('The saved source is no longer current.');
         const required = requiresMovieViewingIdentity(item, data);
         if (required && (!client || item.sourceId !== data.activeId))
             throw new Error('Viewing identity could not be confirmed.');
@@ -59,7 +66,10 @@ export function useViewingActions(
                 });
         const latest = user.repo.current?.data ?? user.data;
         const scoped = scopeFavoriteSelection(item, latest);
-        if (requiresMovieViewingIdentity(scoped, latest))
+        if (
+            hasRetiredViewingSource(scoped, latest) ||
+            requiresMovieViewingIdentity(scoped, latest)
+        )
             throw new Error('Viewing identity could not be confirmed.');
         if (item !== before && client === provider.current && !signal.aborted)
             adopt(before, scoped);
@@ -134,6 +144,8 @@ export function useViewingActions(
         }
     }
     return {
+        scope,
+        isCurrent,
         prepare,
         watch,
         startOver,

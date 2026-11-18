@@ -53,49 +53,45 @@ export function seriesListKey(
 ) {
     const id = item.kind === 'episode' ? item.parentId : item.id;
     if (!id) return undefined;
-    const reference = stalkerSeriesIdentity(
-        parent ?? (item.kind === 'series' ? item : undefined)
-    );
-    if (!reference) {
-        if (
-            !parent ||
-            !data ||
-            data.sources.find((s) => s.id === item.sourceId)?.provider !==
-                'xtream'
+    parent ??= item.kind === 'series' ? item : undefined;
+    const reference = stalkerSeriesIdentity(parent);
+    const key = reference ? stalkerSeriesIdentityKey(parent) : undefined;
+    if (reference && !key) return undefined;
+    if (
+        !parent ||
+        (!reference &&
+            data?.sources.find((s) => s.id === item.sourceId)?.provider !==
+                'xtream')
+    )
+        return id;
+    const known = (
+        data ? (knownParents(data).get(parentScope(parent)) ?? []) : []
+    ).filter((saved) => !key || stalkerSeriesIdentityKey(saved) === key);
+    const compatible = [
+        parent,
+        ...known.filter((saved) => compatibleMediaIdentity(parent, saved)),
+    ];
+    if (
+        compatible.some((candidate, i) =>
+            compatible
+                .slice(i + 1)
+                .some((other) => !compatibleMediaIdentity(candidate, other))
         )
-            return id;
-        const known = knownParents(data).get(parentScope(parent)) ?? [];
-        const compatible = [
-            parent,
-            ...known.filter((saved) => compatibleMediaIdentity(parent, saved)),
-        ];
-        if (
-            compatible.some((candidate, i) =>
-                compatible
-                    .slice(i + 1)
-                    .some((other) => !compatibleMediaIdentity(candidate, other))
-            )
-        )
-            return undefined;
-        if (known.every((saved) => compatibleMediaIdentity(parent, saved)))
-            return id;
-        const hints = compatible.map(xtreamMediaFavoriteHints);
-        return JSON.stringify([
-            item.sourceId,
-            parent.providerId,
-            {
-                tmdbId: hints.find((h) => h.tmdbId)?.tmdbId,
-                releaseYear: hints.find((h) => h.releaseYear)?.releaseYear,
-                incarnation: compatible.find(
-                    (p) => p.raw.sharedFavoriteIncarnation != null
-                )?.raw.sharedFavoriteIncarnation,
-            },
-        ]);
-    }
-    const key = stalkerSeriesIdentityKey(
-        parent ?? (item.kind === 'series' ? item : undefined)
-    );
-    return key ? JSON.stringify([item.sourceId, id, key]) : undefined;
+    )
+        return undefined;
+    const providerKey = key ?? parent.providerId;
+    const hints = compatible.map(xtreamMediaFavoriteHints);
+    return JSON.stringify([
+        item.sourceId,
+        providerKey,
+        {
+            tmdbId: hints.find((h) => h.tmdbId)?.tmdbId,
+            releaseYear: hints.find((h) => h.releaseYear)?.releaseYear,
+            incarnation: compatible.find(
+                (p) => p.raw.sharedFavoriteIncarnation != null
+            )?.raw.sharedFavoriteIncarnation,
+        },
+    ]);
 }
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */

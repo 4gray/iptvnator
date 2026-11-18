@@ -40,6 +40,7 @@ export {
     scopeViewingItems,
     requiresMovieViewingIdentity,
     hasAmbiguousXtreamIdentity,
+    hasRetiredViewingSource,
 } from './favorites-viewing';
 export * from './favorites-archive';
 export * from './favorites-refs';
