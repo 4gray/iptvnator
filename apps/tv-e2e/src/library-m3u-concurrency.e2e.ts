@@ -64,7 +64,9 @@ test('cold M3U favorites hydrate one playlist at a time after memberships arrive
     let active = 0;
     let peak = 0;
     let completed = 0;
+    let unavailable = false;
     await page.route(`${backend}/parse?**`, async (route) => {
+        if (unavailable) return route.abort();
         active++;
         peak = Math.max(peak, active);
         try {
@@ -106,4 +108,18 @@ test('cold M3U favorites hydrate one playlist at a time after memberships arrive
             .getByRole('status')
     ).toHaveText('Synced');
     expect(peak).toBe(1);
+    unavailable = true;
+    await pane
+        .getByRole('region', { name: 'Shared favorites' })
+        .getByRole('button', { name: 'Refresh favorites now', exact: true })
+        .click();
+    const status = pane
+        .getByRole('region', { name: 'Shared favorites' })
+        .getByRole('status');
+    await expect(status).toContainText('could not be refreshed');
+    await expect(status).not.toContainText('favorites unavailable');
+    for (const entry of Object.values((await snapshot(page)).sharedFavorites)) {
+        expect(entry.m3uMissing).toBe(false);
+        expect(entry.media).toBeDefined();
+    }
 });

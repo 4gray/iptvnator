@@ -39,5 +39,6 @@ export { scopeFavoriteViewing, scopeViewingItems } from './favorites-viewing';
 export * from './favorites-archive';
 export * from './favorites-refs';
 export * from './favorites-sync';
+export { verifyXtreamFavoriteSelection } from './xtream-favorite-media';
 export * from './favorites-conflicts';
 export * from './server-favorites';

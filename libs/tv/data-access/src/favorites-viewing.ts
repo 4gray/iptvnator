@@ -1,6 +1,7 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     compatibleMediaIdentity,
+    sameSeriesIdentity,
     seriesForEpisode,
     type Media,
     type UserData,
@@ -67,24 +68,35 @@ function matchingXtreamViewing(item: Media, data: UserData) {
 }
 
 /** Existing aliases need one compatible identity; occupied keys retain their owner. */
-export function scopeFavoriteViewing(item: Media, data: UserData): Media {
+export function scopeFavoriteViewing(
+    item: Media,
+    data: UserData,
+    reserveEpisodeKey = false
+): Media {
+    const provider = data.sources.find(
+        (source) => source.id === item.sourceId
+    )?.provider;
     if (typeof item.viewingBaseId === 'string') {
         const owner = viewingRecords(data).owners.get(item.id)?.item;
         const context = item.kind === 'episode' ? seriesForEpisode(item) : item;
         const saved =
             owner?.kind === 'episode' ? seriesForEpisode(owner) : owner;
-        if (context && saved && compatibleMediaIdentity(context, saved))
+        if (
+            owner &&
+            context &&
+            saved &&
+            compatibleMediaIdentity(context, saved) &&
+            sameFavorite(item, owner, provider)
+        )
             return item;
         const { viewingBaseId, ...unscoped } = item;
         item = { ...unscoped, id: viewingBaseId };
+        if (item.kind === 'episode')
+            return scopeEpisodeViewing(item, data, true);
     }
-    if (item.kind === 'episode') return scopeEpisodeViewing(item, data);
-    if (
-        data.sources.find((source) => source.id === item.sourceId)?.provider !==
-            'xtream' ||
-        item.kind === 'live'
-    )
-        return item;
+    if (item.kind === 'episode')
+        return scopeEpisodeViewing(item, data, reserveEpisodeKey);
+    if (provider !== 'xtream' || item.kind === 'live') return item;
     const identity = matchingXtreamViewing(item, data);
     const original = viewingRecords(data).owners.get(item.id)?.item;
     if (
@@ -116,9 +128,18 @@ export function scopeViewingItems(items: Media[], data: UserData) {
             : undefined;
     };
     const counts = new Map<string, number>();
+    const coordinates = new Map<string, Set<string>>();
     for (const item of items) {
         const key = group(item);
         if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+        const coordinate =
+            item.kind === 'episode' && episodeViewingKey(item, data);
+        if (coordinate) {
+            const base = item.viewingBaseId ?? item.id;
+            const choices = coordinates.get(base) ?? new Set<string>();
+            choices.add(coordinate);
+            coordinates.set(base, choices);
+        }
     }
     const visible: Media[] = [];
     const episodeIndexes = new Map<string, number>();
@@ -129,7 +150,11 @@ export function scopeViewingItems(items: Media[], data: UserData) {
                 ...item,
                 ambiguousEpisodeCoordinates: true,
             };
-        const scoped = scopeFavoriteViewing(item, data);
+        const scoped = scopeFavoriteViewing(
+            item,
+            data,
+            (coordinates.get(item.viewingBaseId ?? item.id)?.size ?? 0) > 1
+        );
         const previous =
             scoped.kind === 'episode'
                 ? episodeIndexes.get(scoped.id)
@@ -147,6 +172,30 @@ export function scopeViewingItems(items: Media[], data: UserData) {
 export const xtreamFavoriteKey = (
     item: Pick<Media, 'sourceId' | 'kind' | 'providerId'>
 ) => JSON.stringify([item.sourceId, item.kind, item.providerId]);
+
+export function editLocalFavorite(
+    data: UserData,
+    item: Media,
+    member?: boolean
+) {
+    const provider = data.sources.find(
+        (source) => source.id === item.sourceId
+    )?.provider;
+    const matches = new Set(matchingFavorites(data.favorites, item, provider));
+    const desired = member ?? !matches.size;
+    if (!provider && !matches.size) return { data, member: desired };
+    const favorites = desired
+        ? matches.size
+            ? data.favorites
+            : [...data.favorites, item]
+        : matches.size
+          ? data.favorites.filter((saved) => !matches.has(saved))
+          : data.favorites;
+    return {
+        data: favorites === data.favorites ? data : { ...data, favorites },
+        member: desired,
+    };
+}
 
 /** Sparse metadata must not turn one archive action into several identities. */
 export function matchingFavorites(
@@ -185,10 +234,12 @@ export function sameFavorite(
     if (first.sourceId !== second.sourceId) return false;
     if (first.kind === 'episode' || second.kind === 'episode') {
         if (first.kind !== second.kind) return false;
+        const firstParent = seriesForEpisode(first);
+        const secondParent = seriesForEpisode(second);
         if (
-            seriesForEpisode(first) &&
-            seriesForEpisode(second) &&
-            !compatibleEpisodeParent(first, second)
+            firstParent &&
+            secondParent &&
+            !sameSeriesIdentity(firstParent, secondParent)
         )
             return false;
         const left = episodeIdentityKey(first, provider);
@@ -213,10 +264,11 @@ export function sameFavorite(
                 first.season !== second.season) ||
             (first.parentId &&
                 second.parentId &&
-                first.parentId !== second.parentId)
+                first.parentId !== second.parentId &&
+                !(firstParent && secondParent))
         )
             return false;
-        return first.id === second.id;
+        return first.id === second.id && first.providerId === second.providerId;
     }
     if (provider === 'xtream')
         return (

@@ -28,15 +28,22 @@ import {
     staleFavoriteEdit,
 } from './favorites-network';
 import { refreshSources } from './favorites-refresh';
-import { LatestRequest, type Media, type UserData } from '@iptvnator/tv/util';
+import {
+    LatestRequest,
+    type Media,
+    type UserData,
+    type ProviderClient,
+} from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
+import { useFavoriteSelection } from './use-favorite-selection';
 
 export function useFavoritesSync(
     data: UserData,
     ready: boolean,
     playing: boolean,
     repo: UserDataRepository,
-    local: Pick<ReturnType<typeof useUserData>, 'favorite' | 'favoriteNotice'>
+    local: Pick<ReturnType<typeof useUserData>, 'favorite' | 'favoriteNotice'>,
+    provider: { current?: ProviderClient }
 ) {
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
@@ -388,15 +395,11 @@ export function useFavoritesSync(
         uploadLocal: () => run(true, true),
         sync: () => run(false, true),
     };
+    const edit = useFavoriteSelection(repo, provider, local, toggle);
     return {
         favoritesSync,
-        favorite: async (item: Media) => {
-            if (!(await toggle(item))) await local.favorite(item);
-        },
-        removeFavorite: async (item: Media) => {
-            if (!(await toggle(item, repo.data, false)))
-                await local.favorite(item, false);
-        },
+        favorite: (item: Media) => edit(item),
+        removeFavorite: (item: Media) => edit(item, false),
         isFavorite: (item: Media) => isFavoriteIn(visible, item, data.sources),
         favoriteItems: () => visible,
     };

@@ -5,11 +5,14 @@ import {
     queueFavorite,
     sameFavorite,
     scopeFavoriteSelection,
+    scopeViewingItems,
     scopeFavoriteViewing,
 } from '@iptvnator/tv/data-access';
 import {
     initialData,
     recordProgress,
+    nextEpisode,
+    setWatchState,
     withSeriesContext,
     type Media,
     type Source,
@@ -55,6 +58,33 @@ const episode = (series: Media, number = 1): Media =>
 const save = (data: UserData, item: Media, seconds: number) =>
     recordProgress(data, { item, seconds, duration: 100, updated: seconds });
 
+for (const historical of [false, true])
+    test(`distinct episode coordinates sharing a stream retain separate rows and progress (history ${historical})`, () => {
+        const series = parent('first', '2020');
+        const first = episode(series);
+        const second = { ...first, episode: 2 };
+        const data = historical ? save(initial(), first, 20) : initial();
+        const visible = scopeViewingItems([first, second], data);
+        assert.equal(visible.length, 2);
+        assert.notEqual(visible[0].id, visible[1].id);
+        assert.equal(
+            scopeFavoriteSelection(visible[0], data).id,
+            visible[0].id
+        );
+        assert.equal(
+            scopeFavoriteSelection(visible[1], data).id,
+            visible[1].id
+        );
+        assert.equal(nextEpisode(visible[0], visible)?.id, visible[1].id);
+        const watched = setWatchState(data, visible[0], 'watched');
+        assert.equal(watched.positions[visible[0].id].watched, true);
+        assert.equal(watched.positions[visible[1].id], undefined);
+        assert.deepEqual(
+            scopeViewingItems([first, second], watched).map((item) => item.id),
+            visible.map((item) => item.id)
+        );
+    });
+
 for (const oldNumber of [undefined, 1])
     test(`an unnumbered replacement episode cannot reuse an incompatible saved parent (${oldNumber})`, () => {
         const old = { ...episode(parent('first', '2020')), episode: oldNumber };
@@ -77,6 +107,15 @@ for (const oldNumber of [undefined, 1])
         );
         assert.equal(numbered.id, current.id);
         assert.equal(sameFavorite(current, numbered, 'xtream'), true);
+        const aliased = {
+            ...current,
+            parentId: 'synthetic-parent-alias',
+            parentSeries: {
+                ...current.parentSeries!,
+                id: 'synthetic-parent-alias',
+            },
+        };
+        assert.equal(sameFavorite(current, aliased, 'xtream'), true);
     });
 
 for (const incarnation of ['first', null])

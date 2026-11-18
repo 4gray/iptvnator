@@ -11,7 +11,10 @@ for (const action of [
     'watched',
     'reset',
     'first-play',
+    'ordered',
+    'local-remove',
 ] as const) {
+    const localRemoval = action === 'local-remove';
     const firstPlayback = action === 'first-play';
     const detailOnlyIdentity = action !== 'sparse';
     const fast = !['settled', 'sparse'].includes(action);
@@ -29,6 +32,11 @@ for (const action of [
             let release!: () => void;
             const gate = new Promise<void>((resolve) => {
                 release = resolve;
+            });
+            let watchBlocked = false;
+            let releaseWatch!: () => void;
+            const watchGate = new Promise<void>((resolve) => {
+                releaseWatch = resolve;
             });
             await start(page);
             await page.route('**/xtream?**', async (route) => {
@@ -51,6 +59,13 @@ for (const action of [
                     if (holdDetails && (!blocked || firstPlayback)) {
                         blocked = true;
                         await gate;
+                    } else if (
+                        holdDetails &&
+                        action === 'ordered' &&
+                        !watchBlocked
+                    ) {
+                        watchBlocked = true;
+                        await watchGate;
                     }
                     return route.fulfill({
                         json: {
@@ -73,7 +88,7 @@ for (const action of [
                 name: 'Synthetic identity portal',
             });
             const ids = await page.evaluate(
-                async ({ detailOnlyIdentity, firstPlayback }) => {
+                async ({ detailOnlyIdentity, firstPlayback, localRemoval }) => {
                     const db = await new Promise<IDBDatabase>((resolve) => {
                         const r = indexedDB.open('iptvnator-tv-user-data');
                         r.onsuccess = () => resolve(r.result);
@@ -114,7 +129,10 @@ for (const action of [
                                 })
                             );
                             ids.push(...items.map((item) => item.id));
-                            if (detailOnlyIdentity) {
+                            if (localRemoval) {
+                                saved.data.favorites = [items[1]];
+                                saved.data.favoritesMode = 'local';
+                            } else if (detailOnlyIdentity) {
                                 source.libraryId = 'synthetic-library';
                                 saved.data.favoritesMode = 'shared';
                                 saved.data.favoritesConsent =
@@ -149,7 +167,7 @@ for (const action of [
                     db.close();
                     return ids;
                 },
-                { detailOnlyIdentity, firstPlayback }
+                { detailOnlyIdentity, firstPlayback, localRemoval }
             );
             await page.reload();
             if (fast) await prepareLiveMedia(page);
@@ -165,9 +183,46 @@ for (const action of [
             if (fast) {
                 try {
                     await expect.poll(() => blocked).toBe(true);
-                    if (action === 'watched')
+                    if (localRemoval) {
+                        await expect(
+                            page.locator('[data-focus="favorite"]')
+                        ).toHaveAttribute('aria-pressed', 'true');
+                        await page.locator('[data-focus="favorite"]').click();
+                        await expect(page.getByRole('alert')).toContainText(
+                            'identity changed'
+                        );
+                        expect((await snapshot(page)).favorites).toHaveLength(
+                            1
+                        );
+                    } else if (action === 'ordered') {
                         await moreAction(page, 'Mark watched');
-                    else
+                        await expect.poll(() => watchBlocked).toBe(true);
+                        await moreAction(page, 'Reset progress');
+                        // Leave the older lookup paused while the later action can complete.
+                        await page.waitForTimeout(500);
+                        releaseWatch();
+                        await expect
+                            .poll(
+                                async () =>
+                                    Object.values(
+                                        (await snapshot(page)).positions
+                                    ).find((p) => !ids.includes(p.item.id))
+                                        ?.revision
+                            )
+                            .toBe(2);
+                        const current = Object.values(
+                            (await snapshot(page)).positions
+                        ).find((p) => !ids.includes(p.item.id));
+                        expect(current).toMatchObject({
+                            reset: true,
+                            watched: false,
+                        });
+                        await expect(
+                            page.locator('[data-focus="detail-play"]')
+                        ).toContainText('Watch now');
+                    } else if (action === 'watched')
+                        await moreAction(page, 'Mark watched');
+                    else if (!localRemoval)
                         await page
                             .locator(
                                 `[data-focus="${action === 'reset' ? 'detail-start-over' : 'detail-play'}"]`
@@ -184,7 +239,7 @@ for (const action of [
                                     )
                             )
                             .toBeGreaterThan(0.1);
-                    else
+                    else if (!localRemoval)
                         await expect
                             .poll(async () =>
                                 Object.keys(
@@ -192,7 +247,12 @@ for (const action of [
                                 ).some((id) => !ids.includes(id))
                             )
                             .toBe(true);
+                    if (action === 'watched')
+                        await expect(
+                            page.locator('[data-focus="detail-play"]')
+                        ).toContainText('Watch again');
                 } finally {
+                    releaseWatch();
                     release();
                 }
             } else if (detailOnlyIdentity) {

@@ -9,13 +9,31 @@ import type {
     WatchAction,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
+import { useRef } from 'preact/hooks';
+import { restoreFocus } from '@iptvnator/tv/ui';
 
 export function useViewingActions(
     user: ReturnType<typeof useUserData>,
     provider: { current?: ProviderClient },
-    report: (message: string, retry?: () => void, label?: string) => void
+    adopt: (before: Media, after: Media) => void
 ) {
+    const writes = useRef(new Map<string, Promise<boolean>>());
+    function ordered(item: Media, write: () => Promise<boolean>) {
+        const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
+        const pending = (writes.current.get(key) ?? Promise.resolve(true)).then(
+            write,
+            write
+        );
+        writes.current.set(key, pending);
+        const clear = () => {
+            if (writes.current.get(key) === pending) writes.current.delete(key);
+        };
+        void pending.then(clear, clear);
+        return pending;
+    }
     async function prepare(item: Media, signal = new AbortController().signal) {
+        const before = item;
+        const client = provider.current;
         const data = user.repo.current?.data ?? user.data;
         if (
             provider.current &&
@@ -36,26 +54,43 @@ export function useViewingActions(
                     if (signal.aborted) throw failure;
                     return item;
                 });
-        return scopeFavoriteSelection(
+        const scoped = scopeFavoriteSelection(
             item,
             user.repo.current?.data ?? user.data
         );
+        if (item !== before && client === provider.current && !signal.aborted)
+            adopt(before, scoped);
+        return scoped;
     }
-    async function watch(
-        item: Media,
-        action: WatchAction,
-        returnFocus?: string
-    ) {
-        try {
-            return await user.watch(await prepare(item), action, returnFocus);
-        } catch {
-            report(
-                'Viewing status could not be resolved. Check the source and retry.',
-                () => void watch(item, action, returnFocus),
-                'Retry viewing status'
-            );
-            return false;
-        }
+    function watch(item: Media, action: WatchAction, returnFocus?: string) {
+        return ordered(item, async () => {
+            let resolving = true;
+            try {
+                const selected = await prepare(item);
+                resolving = false;
+                await user.saveWatch(selected, action);
+                user.favoriteNotice.clearError('Retry viewing status');
+                user.favoriteNotice.clearError('Retry start over');
+                return true;
+            } catch {
+                user.favoriteNotice.setError(
+                    resolving
+                        ? 'Viewing status could not be resolved. Check the source and retry.'
+                        : 'Viewing status was not saved. Free TV storage and retry.',
+                    () =>
+                        void watch(item, action, returnFocus).then((saved) => {
+                            if (
+                                saved &&
+                                returnFocus &&
+                                document.activeElement === document.body
+                            )
+                                restoreFocus(returnFocus, 'hero-resume');
+                        }),
+                    'Retry viewing status'
+                );
+                return false;
+            }
+        });
     }
     async function startOver(
         item: Media,
@@ -63,26 +98,30 @@ export function useViewingActions(
         launch: (item: Media) => Promise<boolean>
     ) {
         const job = lane.start();
-        let resolving = true;
-        try {
-            item = await prepare(item, job.signal);
-            if (!lane.owns(job)) return false;
-            resolving = false;
-            await user.saveWatch(item, 'reset');
-        } catch {
-            if (lane.owns(job))
-                report(
-                    resolving
-                        ? 'Viewing status could not be resolved. Check the source and retry.'
-                        : 'Viewing status was not saved. Free TV storage and retry.',
-                    () => {
-                        if (lane.owns(job)) void startOver(item, lane, launch);
-                    },
-                    'Retry start over'
-                );
-            return false;
-        }
-        return lane.owns(job) && launch(item);
+        const saved = await ordered(item, async () => {
+            let resolving = true;
+            try {
+                item = await prepare(item, job.signal);
+                if (!lane.owns(job)) return false;
+                resolving = false;
+                await user.saveWatch(item, 'reset');
+                return true;
+            } catch {
+                if (lane.owns(job))
+                    user.favoriteNotice.setError(
+                        resolving
+                            ? 'Viewing status could not be resolved. Check the source and retry.'
+                            : 'Viewing status was not saved. Free TV storage and retry.',
+                        () => {
+                            if (lane.owns(job))
+                                void startOver(item, lane, launch);
+                        },
+                        'Retry start over'
+                    );
+                return false;
+            }
+        });
+        return saved && lane.owns(job) && launch(item);
     }
     return { prepare, watch, startOver };
 }

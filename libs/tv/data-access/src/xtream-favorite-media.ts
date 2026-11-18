@@ -5,9 +5,12 @@ import {
     text,
     seriesForEpisode,
     findEpisode,
+    confirmsXtreamFavoriteIdentity,
+    type ProviderClient,
     type Media,
 } from '@iptvnator/tv/util';
 import type { XtreamClient } from '@iptvnator/portal/xtream/client';
+import type { FavoriteSnapshot } from '@iptvnator/shared/interfaces/favorites-sync';
 import { FavoritesError } from './favorites-error';
 import {
     savedXtreamFavoriteHints,
@@ -21,6 +24,54 @@ function identityConflict() {
         'Favorite no longer matches the provider catalog.',
         'identity_conflict'
     );
+}
+
+export async function verifyXtreamFavoriteSelection(
+    item: Media,
+    expected: FavoriteSnapshot,
+    provider: ProviderClient | undefined,
+    signal: AbortSignal
+): Promise<Media> {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const changed = () =>
+        new FavoritesError(
+            'Movie identity changed. Open its details and retry.',
+            'identity_conflict'
+        );
+    const unconfirmed = () =>
+        new FavoritesError(
+            'Movie identity could not be confirmed. Open its details and retry.',
+            'identity_conflict'
+        );
+    const hints = xtreamMediaFavoriteHints(item);
+    if (xtreamFavoriteIdentityConflicts(expected, hints)) throw changed();
+    if (confirmsXtreamFavoriteIdentity(expected, hints)) return item;
+    if (!provider) throw unconfirmed();
+    const detail = await provider.details(item, signal);
+    const payload = rows([detail.raw.details])[0];
+    if (!payload) throw unconfirmed();
+    const scoped = {
+        ...item,
+        raw: { ...item.raw, localFavoriteHints: expected },
+    };
+    try {
+        if (!validateXtreamFavoriteDetails(scoped, payload)) throw changed();
+    } catch (failure) {
+        if (
+            failure instanceof FavoritesError &&
+            failure.code === 'identity_conflict'
+        )
+            throw changed();
+        throw failure;
+    }
+    if (
+        !confirmsXtreamFavoriteIdentity(
+            expected,
+            xtreamMediaFavoriteHints(detail)
+        )
+    )
+        throw unconfirmed();
+    return detail;
 }
 
 export function checkXtreamFavoriteRow(

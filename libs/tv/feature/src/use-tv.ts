@@ -62,13 +62,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         pendingScroll.current = undefined;
     });
     const library = useLibrary(data, storageReady, !!playing, update);
-    const favorites = useFavoritesSync(
-        data,
-        storageReady,
-        !!playing,
-        repo.current!,
-        user
-    );
     const backend = useBackend(data, storageReady, update);
     const { provider, ready, busy, connectionKey, enabled } = useProvider(
         data,
@@ -84,7 +77,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             },
         }
     );
-    const viewing = useViewingActions(user, provider, setError);
+    const favorites = useFavoritesSync(
+        data,
+        storageReady,
+        !!playing,
+        repo.current!,
+        user,
+        provider
+    );
     const content = useContent(
         route,
         provider,
@@ -99,6 +99,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         data.catalogSort,
         data
     );
+    const viewing = useViewingActions(user, provider, content.adopt);
     function retryConnection() {
         recovery.resetReconnect();
         setRetry((n) => n + 1);

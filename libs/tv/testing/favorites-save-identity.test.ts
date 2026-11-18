@@ -4,6 +4,10 @@ import {
     mergeFavoriteSource,
     queueFavorite,
     resolveFavoriteMedia,
+    createProvider,
+    ProviderTransport,
+    verifyXtreamFavoriteSelection,
+    editLocalFavorite,
 } from '@iptvnator/tv/data-access';
 import {
     initialData,
@@ -75,6 +79,100 @@ const queue = (
         data.favoritesConsent,
         'synthetic-device'
     );
+
+test('removing an existing Xtream membership requires its known identity for a catalog selection', () => {
+    assert.throws(
+        () => queue(initial(), sparse, false),
+        /identity.*confirmed/i
+    );
+    assert.equal(
+        queue(initial(), original, false).entry.record.state.member,
+        false
+    );
+    assert.equal(
+        queue(initial(), undefined, false).entry.record.state.member,
+        false
+    );
+});
+
+test('local favorite retries are idempotent and do not recreate a deleted source', () => {
+    const data = { ...initialData(), sources: [source] };
+    const added = editLocalFavorite(data, original);
+    assert.equal(added.member, true);
+    assert.equal(
+        editLocalFavorite(added.data, original, added.member).data.favorites
+            .length,
+        1
+    );
+    const removed = editLocalFavorite(added.data, original);
+    assert.equal(removed.member, false);
+    assert.equal(
+        editLocalFavorite(removed.data, original, removed.member).data.favorites
+            .length,
+        0
+    );
+    const deleted = { ...data, sources: [] };
+    assert.equal(editLocalFavorite(deleted, original, true).data, deleted);
+    assert.equal(
+        editLocalFavorite(
+            { ...deleted, favorites: [original] },
+            original,
+            false
+        ).data.favorites.length,
+        0
+    );
+});
+
+test('a fully identified saved favorite can be removed without a provider lookup', async () => {
+    assert.equal(
+        await verifyXtreamFavoriteSelection(
+            original,
+            known,
+            undefined,
+            new AbortController().signal
+        ),
+        original
+    );
+});
+
+for (const observed of [
+    { tmdb: 100, year: '2020', stream: 42, matches: true },
+    { tmdb: 200, year: '2020', stream: 42, matches: false },
+    { tmdb: undefined, year: undefined, stream: 42, matches: false },
+    { tmdb: 100, year: '2020', stream: 999, matches: false },
+])
+    test(`a weak favorite selection checks actual details before removal (${observed.tmdb}/${observed.stream})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => ({
+            info: { tmdb: observed.tmdb, year: observed.year },
+            movie_data: {
+                stream_id: observed.stream,
+                container_extension: 'mp4',
+            },
+        });
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            const verify = verifyXtreamFavoriteSelection(
+                sparse,
+                known,
+                provider,
+                new AbortController().signal
+            );
+            if (observed.matches)
+                assert.equal((await verify).raw.details !== undefined, true);
+            else
+                await assert.rejects(
+                    verify,
+                    /identity (changed|could not be confirmed)/
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
 
 for (const member of [true, false])
     test(`a sparse Xtream edit cannot choose between contradictory local and shared identities (${member})`, () => {

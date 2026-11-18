@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
+import { installTvScreensaver } from '@iptvnator/tv/ui';
 import {
     NativePlayer,
-    matchingFavorites,
+    editLocalFavorite,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
@@ -75,58 +75,21 @@ export function useUserData(
             storage.current.close();
         };
     }, []);
-    async function favorite(item: Media, member?: false) {
+    async function favorite(item: Media, member?: boolean) {
+        let desired = member;
         try {
             await update((d) => {
-                const provider = d.sources.find(
-                    (source) => source.id === item.sourceId
-                )?.provider;
-                const matches = new Set(
-                    matchingFavorites(d.favorites, item, provider)
-                );
-                return {
-                    ...d,
-                    favorites:
-                        member === false || matches.size
-                            ? d.favorites.filter((saved) => !matches.has(saved))
-                            : [...d.favorites, item],
-                };
+                const result = editLocalFavorite(d, item, desired);
+                desired = result.member;
+                return result.data;
             });
             favoriteNotice.clearError('Retry saving favorite');
         } catch {
             favoriteNotice.setError(
                 'Favorite was not saved. Free TV storage and retry.',
-                () => void favorite(item, member),
+                () => void favorite(item, desired),
                 'Retry saving favorite'
             );
-        }
-    }
-    async function watch(
-        item: Media,
-        action: WatchAction,
-        returnFocus?: string
-    ) {
-        const retryLabel = 'Retry viewing status';
-        try {
-            await saveWatch(item, action);
-            favoriteNotice.clearError(retryLabel);
-            favoriteNotice.clearError('Retry start over');
-            return true;
-        } catch {
-            favoriteNotice.setError(
-                'Viewing status was not saved. Free TV storage and retry.',
-                () =>
-                    void watch(item, action, returnFocus).then((saved) => {
-                        if (
-                            saved &&
-                            returnFocus &&
-                            document.activeElement === document.body
-                        )
-                            restoreFocus(returnFocus, 'hero-resume');
-                    }),
-                retryLabel
-            );
-            return false;
         }
     }
     return {
@@ -139,7 +102,6 @@ export function useUserData(
         update,
         favorite,
         favoriteNotice,
-        watch,
         saveWatch,
         previousChannel: liveChannels.current.previous(data.sources),
     };

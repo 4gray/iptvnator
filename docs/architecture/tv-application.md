@@ -329,6 +329,8 @@ favorite URL hash is missing. The last successful lookup stays in effect
 through a failed or truncated playlist refresh. A row without a stream URL
 invalidates the new favorite index. A queued removal also applies to an archived
 copy if the TV switches back to local mode before delivery.
+Failed refresh status counts only previously confirmed missing hashes; cached
+playable favorites stay available while the source error is reported separately.
 A confirmed missing hash hides exact archived URL copies while shared mode is
 active; the archive remains available after switching back to TV-only mode.
 Shared Stalker snapshots carry no playback commands. The TV confirms one
@@ -401,14 +403,21 @@ Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
 contradictory local and shared titles at the same provider ID.
+Removing a movie from a sparse catalog selection first confirms every known
+identity hint against current provider details. An explicit saved selection with
+those hints can still be removed offline. A conflicting or unconfirmed lookup
+retains both the local archive and shared membership and offers a retry.
 Unavailable optional details do not block complete archived playback fields.
 First-time playback with complete catalog fields also skips optional detail
 lookups; the extra identity lookup is reserved for possible saved-key reuse.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
-whose stream ID changes keeps its compatible saved progress key and successor;
-ambiguous coordinates cannot borrow another stream's key. An exact surviving
+whose stream ID changes keeps its compatible saved progress key and successor.
+Different episode coordinates sharing one stream ID keep distinct rows and keys.
+Typed compatible parent identity survives a changed private parent key, including
+episodes whose coordinates are not yet known.
+Ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 An exact stream can resume with unknown episode numbering; coordinate fallbacks
@@ -615,6 +624,10 @@ Start over uses the normal fresh playback resolver after the reset commits.
 Retry start over repeats both steps. Leaving the player or opening another
 title retires that retry. A stale watch action cannot recreate viewing records
 after its source is deleted.
+Watch and reset intents, including retries, run in order for the same provider
+title even when their metadata lookups finish out of order. A newer action's
+verified details update the current selection and retire its older pending detail
+request, so the displayed resume action follows the committed identity.
 
 Series Details focuses a primary Start/Resume/Continue action naming the actual
 season/episode. Detail actions stay on one row: play (a movie in progress names

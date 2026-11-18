@@ -35,6 +35,8 @@ export function useContent(
 ) {
     const latestData = useRef(data);
     latestData.current = data;
+    const selection = useRef(selected);
+    selection.current = selected;
     const key = JSON.stringify([
         sourceId,
         route.view,
@@ -224,6 +226,15 @@ export function useContent(
         {
             ...catalog,
             finishFocus,
+            adopt: (before: Media, after: Media) => {
+                if (selection.current?.raw !== before.raw) return;
+                selection.current = after;
+                browse.current.cancel();
+                setBusy(false);
+                pendingFocus.current = '';
+                pendingScroll.current = undefined;
+                setSelected(after);
+            },
             cancelBrowse: () => browse.current.cancel(),
             home,
             episodes,

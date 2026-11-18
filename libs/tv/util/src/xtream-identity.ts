@@ -3,6 +3,15 @@ import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 
+export function confirmsXtreamFavoriteIdentity(
+    expected?: XtreamFavoriteIdentity,
+    actual?: XtreamFavoriteIdentity
+) {
+    return (['tmdbId', 'releaseYear'] as const).every(
+        (field) => !expected?.[field] || expected[field] === actual?.[field]
+    );
+}
+
 export function savedXtreamFavoriteHints(item: Media) {
     return (item.raw.localFavoriteHints ?? item.raw.sharedFavoriteHints) as
         XtreamFavoriteIdentity | undefined;

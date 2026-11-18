@@ -356,4 +356,8 @@ export function sharedFavoriteCounts(data: UserData) {
     return { members, pending, conflicts, shareable };
 }
 
-export { sameFavorite, matchingFavorites } from './favorites-viewing';
+export {
+    sameFavorite,
+    matchingFavorites,
+    editLocalFavorite,
+} from './favorites-viewing';

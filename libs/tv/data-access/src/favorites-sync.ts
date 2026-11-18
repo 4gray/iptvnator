@@ -1,4 +1,7 @@
-import { favoriteSourceContext } from '@iptvnator/tv/util';
+import {
+    favoriteSourceContext,
+    confirmsXtreamFavoriteIdentity,
+} from '@iptvnator/tv/util';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     assertFavoriteState,
@@ -81,7 +84,9 @@ export function queueFavorite(
     const preceding = pending[pending.length - 1];
     const selected = item && 'sourceId' in item ? item : undefined;
     let snapshot =
-        (replaceConflictingIdentity && !member ? state.snapshot : undefined) ??
+        (!member && (replaceConflictingIdentity || !item)
+            ? state.snapshot
+            : undefined) ??
         (item &&
             ('sourceId' in item
                 ? mediaFavoriteSnapshot(item, content)
@@ -108,6 +113,14 @@ export function queueFavorite(
         state.member &&
         !replaceConflictingIdentity
     ) {
+        if (
+            !member &&
+            !confirmsXtreamFavoriteIdentity(state.snapshot, snapshot)
+        )
+            throw new FavoritesError(
+                'The favorite identity could not be confirmed. Open its details and retry.',
+                'identity_conflict'
+            );
         const saved = resolveFavoriteMedia(source, address, state.snapshot);
         const candidate =
             selected ?? resolveFavoriteMedia(source, address, snapshot);

@@ -142,10 +142,20 @@ export async function refreshSources(
                     return 0;
                 const media = await resolve().catch((failure: unknown) => {
                     if (signal.aborted) throw failure;
+                    failed++;
                     return undefined;
                 });
                 if (media) await merge(media, [context.sourceIncarnation]);
-                return unresolvedCount(media);
+                return media
+                    ? unresolvedCount(media)
+                    : Object.values(repo.data.sharedFavorites).filter(
+                          (entry) =>
+                              entry.address.sourceId === sourceId &&
+                              entry.address.sourceIncarnation ===
+                                  context.sourceIncarnation &&
+                              entry.record.state.member &&
+                              entry.m3uMissing === true
+                      ).length;
             });
         } else {
             const media = await resolve();

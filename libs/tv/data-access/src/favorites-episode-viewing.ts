@@ -105,7 +105,11 @@ export function compatibleEpisodeParent(first: Media, second: Media) {
     return !!left && !!right && compatibleMediaIdentity(left, right);
 }
 
-export function scopeEpisodeViewing(item: Media, data: UserData): Media {
+export function scopeEpisodeViewing(
+    item: Media,
+    data: UserData,
+    reserveKey = false
+): Media {
     const scope = episodeScope(
         item,
         data.sources.find((source) => source.id === item.sourceId)?.provider
@@ -171,29 +175,35 @@ export function scopeEpisodeViewing(item: Media, data: UserData): Media {
     let id = exact?.item.id;
     const original = viewingRecords(data).owners.get(item.id)?.item;
     const originalParent = original && seriesForEpisode(original);
+    const sameOwner = original && findEpisode(original, [item]);
     const legacy =
         original &&
         !identity.ambiguous &&
         !identity.conflicting &&
         !episodeViewingKey(original, data) &&
         original.providerId === item.providerId &&
-        findEpisode(original, [item]);
+        sameOwner;
     const ambiguous =
         identity.ambiguous ||
         (!scope.episodeKey && streams.length > 1 && !exact);
     if (
         !id &&
         (ambiguous ||
+            (reserveKey && !original) ||
             (original &&
                 !legacy &&
                 (episodeViewingKey(original, data) !== scope.episodeKey ||
+                    !sameOwner ||
+                    (!scope.episodeKey &&
+                        original.providerId !== item.providerId) ||
                     !originalParent ||
                     !identity.accepts(originalParent))))
     )
         id = replacementViewingKey(
             item,
             scope.parent,
-            scope.episodeKey ?? scope.streamKey,
+            scope.episodeKey ??
+                JSON.stringify([scope.streamKey, item.season ?? 1]),
             data,
             ambiguous
         );
