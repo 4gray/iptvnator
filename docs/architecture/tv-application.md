@@ -340,9 +340,11 @@ Delivery errors publish immediately even while an older playlist batch is pendin
 Received memberships still hydrate after an unrelated delivery failure, without
 replacing its error status with a successful availability summary.
 Unknown M3U availability displays “Loading favorites” until a lookup completes.
-Background refreshes
-reuse the URL index for five minutes. A manual refresh or an explicit channel
-save reloads the playlist and retires in-flight cache and availability writes
+Background refreshes reuse the URL index for five minutes.
+URL index keys include the verified server, library source and source incarnation;
+recreating a playlist at the same URL cannot reuse its retired availability.
+A manual refresh or an explicit channel save reloads the playlist and retires
+in-flight cache and availability writes
 before queueing its intent. A deferred lookup can update availability only in
 the generation it started in. A successful lookup can still update availability
 after a newer membership ACK without reverting that ACK or resurrecting a removal.
@@ -421,6 +423,9 @@ supplying its own playback fields. A playable catalog candidate carries its own
 identity confirmation; sparse duplicates cannot bypass another row's conflict.
 When saved hints match several playable rows, contradictory candidate identities
 remain ambiguous rather than choosing by catalog order.
+Live and series catalog checks also compare matching rows with one another.
+Year-only fresh details still check the catalog; a year cannot distinguish two
+contradictory same-ID titles.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
@@ -458,6 +463,9 @@ Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
 contradictory local and shared titles at the same provider ID.
+An ambiguous TV-only movie save also requires fresh provider proof before any
+archive edit. Unresolved selections leave the existing entries unchanged rather
+than adding another unverified copy. This does not gate unowned first playback.
 Removing a movie from a sparse catalog selection first confirms every known
 identity hint against current provider details. An explicit saved selection with
 those hints can still be removed offline. A conflicting or unconfirmed lookup

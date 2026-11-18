@@ -28,6 +28,10 @@ import {
 
 type MovieIndex = { known: Media[]; owned: { item: Media; updated: number }[] };
 
+export function hasAmbiguousXtreamIdentity(item: Media, data: UserData) {
+    return matchingXtreamViewing(item, data).ambiguous;
+}
+
 export function requiresMovieViewingIdentity(item: Media, data: UserData) {
     if (
         item.kind !== 'movie' ||

@@ -22,7 +22,7 @@ import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { FavoritesError } from './favorites-error';
 import { savedXtreamFavoriteHints } from './favorites-refs';
 import {
-    checkXtreamFavoriteRow,
+    checkXtreamFavoriteRows,
     confirmXtreamFavoriteDetails,
     validateXtreamFavoriteDetails,
     xtreamFavoriteCatalogSource,
@@ -314,7 +314,7 @@ export class XtreamProvider implements ProviderClient {
                     throw new Error(
                         'Favorite is unavailable from its provider.'
                     );
-                for (const row of matching) checkXtreamFavoriteRow(item, row);
+                checkXtreamFavoriteRows(item, matching);
             }
             return {
                 url: this.client.stream(

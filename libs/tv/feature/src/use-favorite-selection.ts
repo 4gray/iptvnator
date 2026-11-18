@@ -4,6 +4,7 @@ import {
     favoriteItems,
     isFavoriteIn,
     matchingFavorites,
+    hasAmbiguousXtreamIdentity,
     scopeFavoriteSelection,
     verifyXtreamFavoriteSelection,
     xtreamMediaFavoriteHints,
@@ -59,20 +60,29 @@ export function useFavoriteSelection(
                 item,
                 'xtream'
             ).map(xtreamMediaFavoriteHints);
-            if (known.length)
+            if (known.length || hasAmbiguousXtreamIdentity(item, repo.data)) {
                 item = scopeFavoriteSelection(
                     await verifyXtreamFavoriteSelection(
                         item,
-                        {
-                            tmdbId: known.find((hint) => hint.tmdbId)?.tmdbId,
-                            releaseYear: known.find((hint) => hint.releaseYear)
-                                ?.releaseYear,
-                        },
+                        known.length
+                            ? {
+                                  tmdbId: known.find((hint) => hint.tmdbId)
+                                      ?.tmdbId,
+                                  releaseYear: known.find(
+                                      (hint) => hint.releaseYear
+                                  )?.releaseYear,
+                              }
+                            : undefined,
                         client,
                         new AbortController().signal
                     ),
                     repo.data
                 );
+                if (hasAmbiguousXtreamIdentity(item, repo.data))
+                    throw new Error(
+                        'Movie identity is ambiguous. Open its details and retry.'
+                    );
+            }
         }
         if (!ownsIntent(repo.data, intent)) return;
         if (

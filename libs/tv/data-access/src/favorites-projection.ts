@@ -42,9 +42,16 @@ export async function resolveFavoriteEntries(
     refresh = false
 ): Promise<Map<string, Media>> {
     const media = new Map<string, Media>();
+    const member = entries.find(({ state }) => state.member);
     const m3uIndex =
-        source.provider === 'm3u' && entries.some(({ state }) => state.member)
-            ? await catalogs.index(source, transport, signal, refresh)
+        source.provider === 'm3u' && member
+            ? await catalogs.index(
+                  source,
+                  transport,
+                  signal,
+                  refresh,
+                  member.address
+              )
             : undefined;
     for (const entry of entries) {
         try {

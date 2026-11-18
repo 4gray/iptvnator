@@ -28,7 +28,7 @@ function identityConflict() {
 
 export async function verifyXtreamFavoriteSelection(
     item: Media,
-    expected: FavoriteSnapshot,
+    expected: FavoriteSnapshot | undefined,
     provider: ProviderClient | undefined,
     signal: AbortSignal
 ): Promise<Media> {
@@ -45,7 +45,9 @@ export async function verifyXtreamFavoriteSelection(
         );
     const hints = xtreamMediaFavoriteHints(item);
     if (xtreamFavoriteIdentityConflicts(expected, hints)) throw changed();
-    if (confirmsXtreamFavoriteIdentity(expected, hints)) return item;
+    if (expected && confirmsXtreamFavoriteIdentity(expected, hints))
+        return item;
+    expected ??= hints;
     if (!provider) throw unconfirmed();
     const detail = await provider.details(item, signal);
     const payload = rows([detail.raw.details])[0];
@@ -81,6 +83,22 @@ export function checkXtreamFavoriteRow(
     const expected = savedXtreamFavoriteHints(item);
     if (xtreamFavoriteIdentityConflicts(expected, xtreamFavoriteHints(row)))
         throw identityConflict();
+}
+
+export function checkXtreamFavoriteRows(
+    item: Media,
+    catalog: Record<string, unknown>[]
+) {
+    let known = xtreamMediaFavoriteHints(item);
+    for (const row of catalog) {
+        const actual = xtreamFavoriteHints(row);
+        if (xtreamFavoriteIdentityConflicts(known, actual))
+            throw identityConflict();
+        known = {
+            tmdbId: known.tmdbId ?? actual.tmdbId,
+            releaseYear: known.releaseYear ?? actual.releaseYear,
+        };
+    }
 }
 
 export function validateXtreamFavoriteDetails(
@@ -175,10 +193,14 @@ export function confirmXtreamFavoriteDetails(
     const observed = rows([details, details.movie_data, details.info]).map(
         xtreamFavoriteHints
     );
-    return (['tmdbId', 'releaseYear'] as const).every(
-        (field) =>
-            !expected[field] ||
-            observed.some((row) => row[field] === expected[field])
+    // A year alone cannot distinguish conflicting same-ID catalog rows.
+    return (
+        !!expected.tmdbId &&
+        (['tmdbId', 'releaseYear'] as const).every(
+            (field) =>
+                !expected[field] ||
+                observed.some((row) => row[field] === expected[field])
+        )
     );
 }
 
@@ -203,11 +225,17 @@ export async function verifyXtreamFavoriteCatalog(
         text((series ? row.series_id : row.stream_id) ?? row.id) ===
         item.providerId;
     const catalog = rows(response).filter(matches);
-    for (const row of catalog) checkXtreamFavoriteRow(item, row);
-    if (catalog.some((row) => confirmXtreamFavoriteDetails(item, row)))
+    checkXtreamFavoriteRows(item, catalog);
+    if (
+        catalog.some((row) =>
+            confirmsXtreamFavoriteIdentity(
+                xtreamMediaFavoriteHints(item),
+                xtreamFavoriteHints(row)
+            )
+        )
+    )
         return { matched: true, confirmed: true };
-    for (const row of (catalogs.get(type) ?? []).filter(matches))
-        checkXtreamFavoriteRow(item, row);
+    checkXtreamFavoriteRows(item, (catalogs.get(type) ?? []).filter(matches));
     return { matched: catalog.length > 0, confirmed: false };
 }
 

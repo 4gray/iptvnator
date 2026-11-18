@@ -265,10 +265,12 @@ for (const action of [
                 await expect(
                     page.locator('[data-focus="favorite"]')
                 ).toHaveAttribute('aria-pressed', 'false');
+                const archive = (await snapshot(page)).favorites;
                 await page.locator('[data-focus="favorite"]').click();
-                await expect
-                    .poll(async () => (await snapshot(page)).favorites.length)
-                    .toBe(3);
+                await expect(page.getByRole('alert')).toContainText(
+                    /identity.*(confirmed|ambiguous)/i
+                );
+                expect((await snapshot(page)).favorites).toEqual(archive);
             }
             const saved = await snapshot(page);
             if (!firstPlayback) {

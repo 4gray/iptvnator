@@ -318,7 +318,11 @@ export class FavoriteM3uCatalogs {
         source: Source,
         transport: ProviderTransport | undefined,
         signal: AbortSignal,
-        refresh: boolean
+        refresh: boolean,
+        context?: Pick<
+            FavoriteAddress,
+            'instanceId' | 'sourceId' | 'sourceIncarnation'
+        >
     ) {
         const generation = this.generation(source);
         const current = () => {
@@ -343,6 +347,9 @@ export class FavoriteM3uCatalogs {
             source.id,
             source.url,
             source.userAgent,
+            context?.instanceId,
+            context?.sourceId,
+            context?.sourceIncarnation,
         ]);
         const cached = this.urls.get(key);
         if (!refresh && cached && cached.expires > Date.now())
