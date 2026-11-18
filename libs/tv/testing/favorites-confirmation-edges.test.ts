@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    createProvider,
+    ProviderTransport,
+    resolveFavoriteMedia,
+    mediaFavoriteSnapshot,
+    scopeViewingItems,
+} from '@iptvnator/tv/data-access';
+import {
+    initialData,
+    recordProgress,
+    xtreamMediaFavoriteHints,
+    xtreamFavoriteIdentityConflicts,
+    confirmsXtreamFavoriteIdentity,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
+const source: Source = {
+    id: 'synthetic-source',
+    provider: 'xtream',
+    name: 'Synthetic portal',
+    url: 'https://portal.example',
+};
+const movie: Media = {
+    id: 'synthetic-movie',
+    sourceId: source.id,
+    providerId: '42',
+    kind: 'movie',
+    title: 'Synthetic selected movie',
+    raw: { tmdb_id: 100, year: '2020', sharedFavoriteIncarnation: 'retired' },
+};
+
+for (const mismatch of ['tmdb', 'year', 'cached'] as const)
+    test(`ordinary Xtream selections reject ${mismatch} identity contradictions in details`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => ({
+            info: {
+                tmdb_id: mismatch === 'tmdb' ? 200 : 100,
+                year: mismatch === 'year' ? '2021' : '2020',
+            },
+            movie_data: {
+                stream_id: 42,
+                direct_source: 'https://media.example/replacement.mp4',
+            },
+        });
+        const item =
+            mismatch === 'cached'
+                ? {
+                      ...movie,
+                      raw: {
+                          ...movie.raw,
+                          details: {
+                              info: { tmdb_id: 200 },
+                              movie_data: {
+                                  stream_id: 42,
+                                  container_extension: 'mp4',
+                              },
+                          },
+                      },
+                  }
+                : movie;
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        await assert.rejects(
+            provider.resolve(item, new AbortController().signal),
+            /no longer matches|identity/i
+        );
+        if (mismatch !== 'cached') {
+            await assert.rejects(
+                provider.details(item, new AbortController().signal),
+                /identity|matches/i
+            );
+            assert.deepEqual(
+                mediaFavoriteSnapshot(item, {
+                    provider: 'xtream',
+                    kind: 'movie',
+                    id: '42',
+                }),
+                { title: movie.title, tmdbId: '100', releaseYear: '2020' }
+            );
+        }
+    });
+
+test('a newly selected replacement catalog row keeps its own identity and checkpoint', async () => {
+    const data = recordProgress(
+        { ...initialData(), sources: [source] },
+        { item: movie, seconds: 30, duration: 100, updated: 1 }
+    );
+    const [replacement] = scopeViewingItems(
+        [
+            {
+                ...movie,
+                title: 'Synthetic replacement movie',
+                raw: { ...movie.raw, tmdb_id: 200 },
+            },
+        ],
+        data
+    );
+    assert.notEqual(replacement.id, movie.id);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async () => ({
+        info: { tmdb_id: 200, year: '2020' },
+        movie_data: {
+            stream_id: 42,
+            direct_source: 'https://media.example/replacement.mp4',
+        },
+    });
+    const detail = await createProvider(
+        source,
+        transport,
+        async () => undefined
+    ).details(replacement, new AbortController().signal);
+    assert.equal(xtreamMediaFavoriteHints(detail).tmdbId, '200');
+    const saved = recordProgress(data, {
+        item: detail,
+        seconds: 40,
+        duration: 100,
+        updated: 2,
+    });
+    assert.equal(saved.positions[movie.id].seconds, 30);
+    assert.equal(saved.positions[detail.id].seconds, 40);
+});
+
+test('a compatible movie replay keeps its verified checkpoint incarnation on the original key', () => {
+    const initial = { ...initialData(), sources: [source] };
+    const saved = recordProgress(initial, {
+        item: movie,
+        seconds: 30,
+        duration: 100,
+        updated: 1,
+    });
+    const replay = {
+        ...movie,
+        raw: { ...movie.raw, sharedFavoriteIncarnation: null },
+    };
+    const next = recordProgress(saved, {
+        item: replay,
+        seconds: 40,
+        duration: 100,
+        updated: 2,
+    });
+    assert.equal(
+        next.positions[movie.id].item.raw.sharedFavoriteIncarnation,
+        'retired'
+    );
+    const replacement = {
+        ...movie,
+        raw: { ...movie.raw, sharedFavoriteIncarnation: 'replacement' },
+    };
+    assert.notEqual(scopeViewingItems([replacement], next)[0].id, movie.id);
+});
+
+test('zero-valued shared Xtream hints stay unknown and allow current provider metadata', async () => {
+    const hints = { tmdbId: '0', releaseYear: '0000' };
+    assert.equal(
+        xtreamFavoriteIdentityConflicts(hints, {
+            tmdbId: '100',
+            releaseYear: '2020',
+        }),
+        false
+    );
+    assert.equal(
+        confirmsXtreamFavoriteIdentity(hints, {
+            tmdbId: '100',
+            releaseYear: '2020',
+        }),
+        true
+    );
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-server',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        hints
+    );
+    assert(item);
+    assert.deepEqual(xtreamMediaFavoriteHints(item), {
+        tmdbId: undefined,
+        releaseYear: undefined,
+    });
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_vod_info'
+            ? {
+                  info: { tmdb_id: 100, year: '2020' },
+                  movie_data: { stream_id: 42, container_extension: 'mp4' },
+              }
+            : [
+                  {
+                      stream_id: 42,
+                      tmdb_id: 100,
+                      year: '2020',
+                      container_extension: 'mp4',
+                  },
+              ];
+    assert.match(
+        (
+            await createProvider(
+                source,
+                transport,
+                async () => undefined
+            ).resolve(item, new AbortController().signal)
+        ).url,
+        /\/42\.mp4$/
+    );
+});

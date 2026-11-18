@@ -105,7 +105,16 @@ export function validateXtreamFavoriteDetails(
     item: Media,
     details: Record<string, unknown>
 ): boolean {
-    const candidates = rows([details, details.movie_data, details.info]);
+    const cached = rows([item.raw.details])[0];
+    const candidates = rows([
+        item.raw,
+        cached,
+        cached?.movie_data,
+        cached?.info,
+        details,
+        details.movie_data,
+        details.info,
+    ]);
     const idField = item.kind === 'series' ? 'series_id' : 'stream_id';
     if (
         (item.kind === 'movie' || item.kind === 'series') &&
@@ -124,9 +133,7 @@ export function validateXtreamFavoriteDetails(
         resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
     if (source && source.streamId !== Number(item.providerId)) return false;
     checkXtreamFavoriteRow(item, item.raw);
-    let expected = savedXtreamFavoriteHints(item)
-        ? xtreamMediaFavoriteHints(item)
-        : {};
+    let expected = xtreamMediaFavoriteHints(item);
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(expected, actual))

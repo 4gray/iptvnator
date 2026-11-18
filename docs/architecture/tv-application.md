@@ -314,6 +314,9 @@ an already open selection retains its original scope.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
+Both conflict choices verify the instance and obtain a fresh authenticated source
+context before changing the outbox. Cached revisions cannot discard unresolved
+edits after refusal, replacement or an unverified connection.
 
 Enabling sharing can import TV favorites with explicit confirmation. Previously
 recorded server choices are preserved. Import skips any favorite removed from the
@@ -451,13 +454,20 @@ verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
 Episode parent repair preserves a known incarnation when the candidate is still
 unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
+Compatible movie writes preserve that known incarnation too, including replay to
+the original checkpoint key while its current source is unverified.
 Fresh movie details validate provider IDs and all identity evidence even for
 ordinary catalog selections, before a borrowed progress key becomes writable.
+Selected catalog and cached hints remain binding across incoming details. A new
+catalog selection can establish a replacement identity; a contradictory details
+response cannot redefine the selected title or its shared snapshot.
 Saved selections also retain identity learned from their opened details, so a
 stale catalog row cannot override a contradictory subsequent detail response.
 Cached ordinary movie details receive the same validation before playback.
 Identity hints choose the first valid provider alias; an empty or zero placeholder
 cannot hide a valid TMDB ID or release date supplied in another alias.
+Saved shared hints use the same normalization: zero IDs and zero years are missing
+metadata rather than confirmed identity.
 Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.

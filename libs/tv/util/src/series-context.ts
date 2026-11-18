@@ -101,7 +101,7 @@ export function preserveViewingIdentity(
     const incarnation = previous?.raw.sharedFavoriteIncarnation;
     if (
         item.viewingBaseId !== undefined &&
-        item.raw.sharedFavoriteIncarnation === undefined &&
+        item.raw.sharedFavoriteIncarnation == null &&
         incarnation !== undefined
     )
         item = {
@@ -130,9 +130,13 @@ export function preserveViewingIdentity(
     const before = xtreamMediaFavoriteHints(previous);
     const after = xtreamMediaFavoriteHints(item);
     const raw = { ...item.raw };
+    if (raw.sharedFavoriteIncarnation == null && incarnation !== undefined)
+        raw.sharedFavoriteIncarnation = incarnation;
     if (before.tmdbId && !after.tmdbId) raw.tmdb_id = before.tmdbId;
     if (before.releaseYear && !after.releaseYear) raw.year = before.releaseYear;
-    return raw.tmdb_id !== item.raw.tmdb_id || raw.year !== item.raw.year
+    return raw.tmdb_id !== item.raw.tmdb_id ||
+        raw.year !== item.raw.year ||
+        raw.sharedFavoriteIncarnation !== item.raw.sharedFavoriteIncarnation
         ? { ...item, raw }
         : item;
 }

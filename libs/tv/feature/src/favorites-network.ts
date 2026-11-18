@@ -99,29 +99,26 @@ export async function applyFavoriteChoice(
         (item) => item.libraryId === entry.address.sourceId
     );
     let localMatch: Media | undefined;
-    if (choice !== false) {
-        const cached = favoriteSourceContext(start, entry.address.sourceId);
-        if (!server || !source || !cached) return;
-        const { context } = await contextForEdit(
-            server,
-            start,
-            source,
-            cached,
-            new AbortController().signal
+    const cached = favoriteSourceContext(start, entry.address.sourceId);
+    if (!server || !source || !cached)
+        throw new FavoritesError(
+            'Reconnect the library before resolving favorites.'
         );
-        if (context.sourceIncarnation !== entry.address.sourceIncarnation)
-            throw new FavoritesError(
-                'Refresh the server sources to continue.',
-                'source_changed'
-            );
-        const { content } = entry.address;
-        if (choice === 'remove' && content.provider === 'm3u')
-            localMatch = await findLocalM3uFavorite(
-                start.favorites,
-                source,
-                content
-            );
-    }
+    const signal = new AbortController().signal;
+    await server.verify(signal);
+    const context = await contextFor(server, start, source, signal);
+    if (context.sourceIncarnation !== entry.address.sourceIncarnation)
+        throw new FavoritesError(
+            'Refresh the server sources to continue.',
+            'source_changed'
+        );
+    const { content } = entry.address;
+    if (choice === 'remove' && content.provider === 'm3u')
+        localMatch = await findLocalM3uFavorite(
+            start.favorites,
+            source,
+            content
+        );
     await repo.update((current) => {
         if (
             !ownsLibrary(current, start) ||
@@ -148,7 +145,7 @@ export async function applyFavoriteChoice(
             throw new FavoritesError(
                 'The favorite changed during synchronization. Review the current choice.'
             );
-        if (choice !== false && !server?.canQueueOffline)
+        if (!server?.canQueueOffline)
             throw new FavoritesError('The library refused access.');
         return resolveFavoriteConflict(current, key, choice, localMatch);
     });

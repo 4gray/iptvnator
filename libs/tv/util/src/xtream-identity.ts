@@ -3,6 +3,9 @@ import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 
+const normalizedHints = (hint?: XtreamFavoriteIdentity) =>
+    xtreamFavoriteHints({ tmdb_id: hint?.tmdbId, year: hint?.releaseYear });
+
 function releaseYear(value: unknown) {
     const year = text(value)
         .trim()
@@ -14,14 +17,17 @@ export function confirmsXtreamFavoriteIdentity(
     expected?: XtreamFavoriteIdentity,
     actual?: XtreamFavoriteIdentity
 ) {
+    expected = normalizedHints(expected);
+    actual = normalizedHints(actual);
     return (['tmdbId', 'releaseYear'] as const).every(
         (field) => !expected?.[field] || expected[field] === actual?.[field]
     );
 }
 
 export function savedXtreamFavoriteHints(item: Media) {
-    return (item.raw.localFavoriteHints ?? item.raw.sharedFavoriteHints) as
-        XtreamFavoriteIdentity | undefined;
+    const saved = (item.raw.localFavoriteHints ??
+        item.raw.sharedFavoriteHints) as XtreamFavoriteIdentity | undefined;
+    return saved ? normalizedHints(saved) : undefined;
 }
 
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
@@ -46,6 +52,8 @@ export function xtreamFavoriteIdentityConflicts(
     first?: XtreamFavoriteIdentity,
     second?: XtreamFavoriteIdentity
 ) {
+    first = normalizedHints(first);
+    second = normalizedHints(second);
     return (['tmdbId', 'releaseYear'] as const).some(
         (field) =>
             first?.[field] && second?.[field] && first[field] !== second[field]
