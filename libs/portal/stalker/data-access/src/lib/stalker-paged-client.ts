@@ -16,10 +16,9 @@ export function stalkerFavoritePageComplete(
     if (result.malformed) return undefined;
     const total = result.totalKnown ? result.total : knownTotal;
     if (total === undefined) return result.data.length === 0;
-    if (
-        (knownTotal !== undefined && knownTotal !== total) ||
-        result.data.length !== Math.min(result.pageSize, total - received)
-    )
+    if (knownTotal !== undefined && knownTotal !== total) return undefined;
+    if (received === 0 && result.data.length === total) return true;
+    if (result.data.length !== Math.min(result.pageSize, total - received))
         return undefined;
     return received + result.data.length === total;
 }

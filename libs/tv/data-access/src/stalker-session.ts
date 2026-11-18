@@ -230,6 +230,13 @@ export class StalkerSession {
             else throw error;
         }
         if (isStalkerAuthFailureResponse(result)) {
+            if (allowRepair && generation !== this.generation)
+                return afterRepair
+                    ? afterRepair()
+                    : this.request(params, signal, undefined, false);
+            allowRepair &&=
+                attempts === this.repairAttempts ||
+                (!!this.repair && this.repairAttempts === attempts + 1);
             if (!allowRepair)
                 throw new StalkerSessionError(
                     'Stalker rejected the repaired playback session.'

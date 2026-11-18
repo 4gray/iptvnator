@@ -312,6 +312,9 @@ display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel
 save reloads the playlist. A successful deferred lookup can update availability
 after a newer membership ACK without reverting that ACK or resurrecting a removal.
+An explicit save from the exact URL selection clears an older missing result
+immediately, including offline; importing the archive alone does not. A later
+successful playlist read can confirm that the URL is missing again.
 Library & sync offers removal after a successful playlist read confirms the
 favorite URL hash is missing. The last successful lookup stays in effect
 through a failed or truncated playlist refresh. A row without a stream URL
@@ -334,7 +337,10 @@ discard pages and episodes collected across a repair before caching commands,
 including when mixed-session rows caused an ambiguity error during the scan.
 The repair budget covers catalog, episode, file, watchdog and link requests for
 the whole playback attempt.
-Failed handshakes also consume that budget. Authentication failures stop
+Failed handshakes also consume that budget. Delayed responses recheck the repair
+counter; a completed concurrent repair is
+recognized by session generation even when the portal reuses its token.
+Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
 TV and web write the
@@ -372,6 +378,7 @@ episode lists receive their viewing keys before watch actions run. An episode
 whose stream ID changes keeps its compatible saved progress key and successor;
 ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
+Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
 An archived TV favorite keeps its saved detail and can be removed when Xtream

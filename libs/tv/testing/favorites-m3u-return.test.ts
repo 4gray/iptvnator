@@ -4,7 +4,11 @@ import {
     favoriteAddressKey,
     m3uFavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import { favoriteItems, mergeFavoriteSource } from '@iptvnator/tv/data-access';
+import {
+    favoriteItems,
+    mergeFavoriteSource,
+    queueFavorite,
+} from '@iptvnator/tv/data-access';
 import { initialData, type Media, type Source } from '@iptvnator/tv/util';
 
 test('a fresh M3U lookup updates availability after a newer save ACK without reverting membership', async () => {
@@ -66,6 +70,38 @@ test('a fresh M3U lookup updates availability after a newer save ACK without rev
         title: 'Synthetic returning channel',
         raw: { url },
     };
+    const queued = queueFavorite(
+        acknowledged,
+        source,
+        item,
+        true,
+        context,
+        address.content,
+        data.favoritesConsent,
+        'synthetic-device'
+    ).data;
+    assert.equal(queued.sharedFavorites[key].m3uMissing, false);
+    assert.equal(favoriteItems(queued)[0]?.providerId, url);
+    const confirmedMissing = mergeFavoriteSource(
+        queued,
+        source,
+        context,
+        [{ address, state: { member: true, revision: 2 } }],
+        new Map()
+    );
+    assert.deepEqual(favoriteItems(confirmedMissing), []);
+    const imported = queueFavorite(
+        acknowledged,
+        source,
+        item,
+        true,
+        context,
+        address.content,
+        data.favoritesConsent,
+        'synthetic-device',
+        { importing: true }
+    ).data;
+    assert.deepEqual(favoriteItems(imported), []);
     const resolved = mergeFavoriteSource(
         acknowledged,
         source,

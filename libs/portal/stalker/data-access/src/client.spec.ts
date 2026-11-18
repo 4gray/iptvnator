@@ -3,6 +3,27 @@ import { completeStalkerBulkRows, stalkerFavoritePageComplete } from './client';
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
 
+    it('accepts a full first response even when the advertised page size is smaller', () => {
+        const page = {
+            data: [row, { id: '43' }, { id: '44' }],
+            total: 3,
+            totalKnown: true,
+            pageSize: 2,
+        };
+        expect(stalkerFavoritePageComplete(page, 0, undefined)).toBe(true);
+        expect(stalkerFavoritePageComplete(page, 0, 4)).toBeUndefined();
+        expect(
+            stalkerFavoritePageComplete({ ...page, total: 4 }, 0, undefined)
+        ).toBeUndefined();
+        expect(
+            stalkerFavoritePageComplete(
+                { ...page, malformed: true },
+                0,
+                undefined
+            )
+        ).toBeUndefined();
+    });
+
     it('requires an empty follow-up before accepting an unreported total', () => {
         const page = { data: [row], total: 1, totalKnown: false, pageSize: 1 };
         expect(stalkerFavoritePageComplete(page, 0, undefined)).toBe(false);

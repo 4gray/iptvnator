@@ -142,7 +142,11 @@ export async function hydrateXtreamFavoriteEpisode(
         (episode) =>
             episode.season === item.season && episode.episode === item.episode
     );
-    if (matches.length !== 1)
+    const exact = matches.filter(
+        (episode) => episode.providerId === item.providerId
+    );
+    const candidates = exact.length ? exact : matches;
+    if (candidates.length !== 1)
         throw new Error('Saved episode is no longer supplied by this series.');
-    return { ...matches[0], id: item.id };
+    return { ...candidates[0], id: item.id };
 }

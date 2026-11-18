@@ -2157,7 +2157,7 @@ VOD/radio/series. A title is only a search hint; it never substitutes for ID and
 series-origin equality. Fresh category metadata still passes parental locking.
 Command lookup also reads `info.name` from normalized VOD selections, retaining
 the saved title search before the bounded unfiltered scan.
-It accepts both the persisted stream-first ID and the legacy row ID, preserving
+It accepts both row IDs and historical stream-ID aliases, preserving
 kind and series-origin checks. Matching rows across the searched pages must agree
 on one provider identity and command; conflicting aliases are unavailable. The
 resolved item retains the requested favorite ID and rechecks local parental locks.
@@ -2165,7 +2165,8 @@ An ID matching only a legacy row alias cannot be accepted from a title-filtered
 result: its unfiltered scan must finish within the existing 20-page bound. An
 incomplete scan or a conflicting canonical stream identity remains unavailable.
 TV and the renderer both verify the advertised row count before treating a
-bulk or ordered result as complete. Without an ordered count, an empty page
+bulk or ordered result as complete. A first response containing the full declared
+total remains complete even if the advertised page size is smaller. Without an ordered count, an empty page
 confirms the end of the scan, including after a short page. Malformed rows
 invalidate the page before it can count toward completion.
 Resolved commands remain local and never enter a shared snapshot. The global

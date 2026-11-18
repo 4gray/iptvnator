@@ -30,6 +30,7 @@ for (const mode of [
     'removed-episode',
     'ambiguous',
     'changed-episode-id',
+    'exact-duplicate',
 ])
     test(`a resumed shared Xtream episode validates its parent and current coordinates (${mode})`, async () => {
         let restarted = false;
@@ -46,10 +47,18 @@ for (const mode of [
                         : Array.from(
                               {
                                   length:
-                                      restarted && mode === 'ambiguous' ? 2 : 1,
+                                      restarted &&
+                                      ['ambiguous', 'exact-duplicate'].includes(
+                                          mode
+                                      )
+                                          ? 2
+                                          : 1,
                               },
                               (_, index) => ({
-                                  id: restarted ? 72 + index : 71,
+                                  id: restarted
+                                      ? (mode === 'exact-duplicate' ? 71 : 72) +
+                                        index
+                                      : 71,
                                   episode_num: 1,
                                   season: 1,
                                   container_extension: restarted
@@ -69,10 +78,10 @@ for (const mode of [
         first.dispose();
         restarted = true;
         const second = createProvider(source, transport, async () => undefined);
-        if (mode === 'changed-episode-id')
+        if (mode === 'changed-episode-id' || mode === 'exact-duplicate')
             assert.match(
                 (await second.resolve(saved, signal)).url,
-                /\/72\.mkv$/
+                mode === 'exact-duplicate' ? /\/71\.mkv$/ : /\/72\.mkv$/
             );
         else
             await assert.rejects(

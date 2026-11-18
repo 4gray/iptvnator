@@ -107,8 +107,12 @@ export function queueFavorite(
         member,
         snapshot,
     });
+    const selected = item && 'sourceId' in item ? item : undefined;
     const entry: SharedFavoriteEntry = {
         ...current,
+        ...(content.provider === 'm3u' && member && !importing && selected
+            ? { m3uMissing: false }
+            : {}),
         address,
         record: {
             ...current?.record,
@@ -124,10 +128,8 @@ export function queueFavorite(
                     address,
                     consentGeneration: consent,
                     operation,
-                    ...(content.provider === 'xtream' &&
-                    item &&
-                    'sourceId' in item
-                        ? { media: item }
+                    ...(content.provider === 'xtream' && selected
+                        ? { media: selected }
                         : {}),
                 },
             ],
@@ -135,10 +137,7 @@ export function queueFavorite(
             local: undefined,
             localOnly: false,
         },
-        editMedia:
-            item && 'sourceId' in item
-                ? item
-                : ((current && favoriteMedia(current)) ?? null),
+        editMedia: selected ?? (current && favoriteMedia(current)) ?? null,
         importOperations: importing
             ? [...(current?.importOperations ?? []), operation.operationId]
             : current?.importOperations,
