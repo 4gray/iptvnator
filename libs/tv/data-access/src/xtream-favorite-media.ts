@@ -171,6 +171,7 @@ export function xtreamFavoriteCatalogSource(
     let conflict = false;
     let matched = false;
     let selected: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+    let selectedObserved = false;
     let accepted: FavoriteSnapshot = {};
     for (const row of catalog) {
         if (Number(row.stream_id ?? row.id) !== expectedId) continue;
@@ -197,7 +198,17 @@ export function xtreamFavoriteCatalogSource(
                 releaseYear: accepted.releaseYear ?? actual.releaseYear,
             };
             confirmed = true;
-            selected ??= source;
+            const confirmsObserved = confirmsXtreamFavoriteIdentity(
+                observed,
+                actual
+            );
+            if (
+                source &&
+                (!selected || (confirmsObserved && !selectedObserved))
+            ) {
+                selected = source;
+                selectedObserved = confirmsObserved;
+            }
         }
         fallback ??= source;
     }

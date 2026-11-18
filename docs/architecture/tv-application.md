@@ -407,6 +407,8 @@ global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Repeated or invalid-coverage pages do not end the unfiltered collision check:
 later pages are still inspected within its bound before a bulk match can open.
+Rows from rejected pages supply collision evidence only; a validated response
+must confirm a row before it becomes a playback candidate.
 Observed collisions survive incomplete scans and genre or title fallbacks.
 That evidence includes conflicting nonempty commands for the same typed row.
 Valid rows in an incomplete or partly malformed bulk reply still establish
@@ -433,6 +435,8 @@ Year-only fresh details still check the catalog; a year cannot distinguish two
 contradictory same-ID titles.
 Catalog fallbacks also compare validated fresh detail hints with catalog rows;
 a sparse saved snapshot cannot hide disagreement between those endpoints.
+When available, a playable row confirming the fresh detail identity takes
+priority over a sparse row, regardless of catalog order.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining

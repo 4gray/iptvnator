@@ -47,7 +47,11 @@ export async function hydrateSharedStalker(
     let match: { key: string; media: Media } | undefined;
     let observed: { key: string; media: Media } | undefined;
     let duplicate = false;
-    function collect(data: Record<string, unknown>[], seen?: Set<string>) {
+    function collect(
+        data: Record<string, unknown>[],
+        seen?: Set<string>,
+        eligible = true
+    ) {
         for (const raw of data) {
             const candidate = toMedia(
                 type === 'radio' ? { ...raw, radio: 'true' } : raw,
@@ -77,7 +81,7 @@ export async function hydrateSharedStalker(
                 );
             if (!observed || command)
                 observed = { key: canonicalKey, media: candidate };
-            if (!match || command)
+            if (eligible && (!match || command))
                 match = { key: canonicalKey, media: candidate };
         }
     }
@@ -164,13 +168,13 @@ export async function hydrateSharedStalker(
                         return undefined;
                     });
                 if (!result) break;
-                collect(result.data, seen);
                 const complete = stalkerFavoritePageComplete(
                     result,
                     received,
                     total,
                     seenRows
                 );
+                collect(result.data, seen, complete !== undefined);
                 if (complete === undefined) {
                     if (!search && genre === globalGenre) continue;
                     break;
