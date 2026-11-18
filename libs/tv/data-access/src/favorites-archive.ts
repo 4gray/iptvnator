@@ -1,3 +1,8 @@
+import {
+    applyFavoriteOperation,
+    type FavoriteState,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+import { createRandomId } from '@iptvnator/shared/interfaces';
 import type { Media, SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
 import {
     activeFavoriteEntries,
@@ -97,4 +102,64 @@ export function retireFavoriteContexts(
         };
     }
     return { ...archived, sharedFavorites, sharedFavoriteContexts };
+}
+
+export function discardFavoriteIntents(data: UserData): UserData {
+    const sharedFavorites = { ...data.sharedFavorites };
+    for (const [key, entry] of Object.entries(sharedFavorites)) {
+        const pending = entry.record.pending;
+        const live = pending.filter(
+            (intent) => intent.consentGeneration === data.favoritesConsent
+        );
+        if (
+            live.length === pending.length &&
+            !(entry.localEdits?.length && !data.favoritesConsent) &&
+            !(entry.record.conflict && !data.favoritesConsent)
+        )
+            continue;
+        const base = latestFavoriteBase(entry);
+        sharedFavorites[key] = {
+            ...entry,
+            editMedia: live.length ? (favoriteMedia(entry) ?? null) : undefined,
+            localEdits: data.favoritesConsent ? entry.localEdits : undefined,
+            importOperations: entry.importOperations?.filter((id) =>
+                live.some(({ operation }) => operation.operationId === id)
+            ),
+            record: {
+                ...entry.record,
+                base,
+                state: projectPending(base, live),
+                pending: live,
+                conflict: undefined,
+            },
+        };
+    }
+    return { ...data, sharedFavorites };
+}
+
+export function setFavoriteConsent(
+    data: UserData,
+    shared: boolean,
+    consent: string
+): UserData {
+    return discardFavoriteIntents({
+        ...(shared ? data : restoreLocalFavoriteEdits(data)),
+        favoritesMode: shared ? 'shared' : 'local',
+        favoritesConsent: consent,
+        favoritesDeviceId: data.favoritesDeviceId || createRandomId(),
+    });
+}
+
+export function projectPending(
+    base: FavoriteState,
+    pending: SharedFavoriteEntry['record']['pending']
+): FavoriteState {
+    return pending.reduce(
+        (state, { operation }) =>
+            applyFavoriteOperation(state, {
+                ...operation,
+                expectedRevision: state.revision,
+            }).state,
+        base
+    );
 }

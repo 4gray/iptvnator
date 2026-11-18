@@ -1,7 +1,6 @@
 import { favoriteSourceContext } from '@iptvnator/tv/util';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
-    applyFavoriteOperation,
     assertFavoriteState,
     emptyFavoriteState,
     favoriteAddressKey,
@@ -12,7 +11,6 @@ import {
     type FavoriteResult,
     type FavoriteSnapshot,
     type FavoriteSourceContext,
-    type FavoriteState,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
     Media,
@@ -31,8 +29,9 @@ import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
 import { FavoritesError } from './favorites-error';
 import {
     latestFavoriteBase,
+    discardFavoriteIntents,
+    projectPending,
     retireFavoriteContexts,
-    restoreLocalFavoriteEdits,
 } from './favorites-archive';
 
 /** Queues an optimistic member edit. Returns the pending intent for delivery. */
@@ -77,10 +76,11 @@ export function queueFavorite(
     const state = projectPending(base, pending);
     const preceding = pending[pending.length - 1];
     const snapshot =
-        item &&
-        ('sourceId' in item
-            ? mediaFavoriteSnapshot(item, content)
-            : favoriteSnapshotWithoutUrls(item));
+        (replaceConflictingIdentity && !member ? state.snapshot : undefined) ??
+        (item &&
+            ('sourceId' in item
+                ? mediaFavoriteSnapshot(item, content)
+                : favoriteSnapshotWithoutUrls(item)));
     if (
         member &&
         isEmbeddedStalkerFavorite(content) &&
@@ -247,20 +247,6 @@ export function commitFavoriteResult(
     };
 }
 
-function projectPending(
-    base: FavoriteState,
-    pending: SharedFavoriteEntry['record']['pending']
-): FavoriteState {
-    return pending.reduce(
-        (state, { operation }) =>
-            applyFavoriteOperation(state, {
-                ...operation,
-                expectedRevision: state.revision,
-            }).state,
-        base
-    );
-}
-
 /** Merges one source's server page state; must run inside `update()`. */
 export function mergeFavoriteSource(
     data: UserData,
@@ -297,6 +283,7 @@ export function mergeFavoriteSource(
         ) {
             if (
                 address.content.provider === 'm3u' &&
+                entry.state.member &&
                 media &&
                 current.record.state.member
             )
@@ -360,50 +347,5 @@ export function mergeFavoriteSource(
     });
 }
 
-export function discardFavoriteIntents(data: UserData): UserData {
-    const sharedFavorites = { ...data.sharedFavorites };
-    for (const [key, entry] of Object.entries(sharedFavorites)) {
-        const pending = entry.record.pending;
-        const live = pending.filter(
-            (intent) => intent.consentGeneration === data.favoritesConsent
-        );
-        if (
-            live.length === pending.length &&
-            !(entry.localEdits?.length && !data.favoritesConsent) &&
-            !(entry.record.conflict && !data.favoritesConsent)
-        )
-            continue;
-        const base = latestFavoriteBase(entry);
-        sharedFavorites[key] = {
-            ...entry,
-            editMedia: live.length ? (favoriteMedia(entry) ?? null) : undefined,
-            localEdits: data.favoritesConsent ? entry.localEdits : undefined,
-            importOperations: entry.importOperations?.filter((id) =>
-                live.some(({ operation }) => operation.operationId === id)
-            ),
-            record: {
-                ...entry.record,
-                base,
-                state: projectPending(base, live),
-                pending: live,
-                conflict: undefined,
-            },
-        };
-    }
-    return { ...data, sharedFavorites };
-}
-
-export function setFavoriteConsent(
-    data: UserData,
-    shared: boolean,
-    consent: string
-): UserData {
-    return discardFavoriteIntents({
-        ...(shared ? data : restoreLocalFavoriteEdits(data)),
-        favoritesMode: shared ? 'shared' : 'local',
-        favoritesConsent: consent,
-        favoritesDeviceId: data.favoritesDeviceId || createRandomId(),
-    });
-}
-
+export { discardFavoriteIntents, setFavoriteConsent } from './favorites-archive';
 export type { FavoriteSourceContext };

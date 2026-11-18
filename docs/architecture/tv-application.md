@@ -285,8 +285,12 @@ Divergent edits pause for an explicit choice in Library & sync, retaining
 the unsent Xtream sequence for local replay. Confirming the TV choice retains
 that sequence locally until the fresh operation settles. This includes
 two Xtream saves with contradictory identity hints at the same provider ID.
-Confirming the TV choice sends a fresh operation against the received server revision. Disconnecting or changing consent ends
-the old scope. The TV retains the selected item for an unsent edit independently
+Confirming the TV choice sends a fresh operation against the received server
+revision.
+For a confirmed Xtream removal, the operation uses the current server identity
+while its local replay retains the originally selected title.
+Disconnecting or changing consent ends the old scope. The TV retains the selected
+item for an unsent edit independently
 of the server's projection. Turning sharing off restores the local archive and
 applies unsent Xtream edits in order, even when successive edits use the same
 provider ID for different titles. Removing a TV-only
@@ -312,6 +316,8 @@ display. A new edit can start delivery during that load. Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel
 save reloads the playlist. A successful deferred lookup can update availability
 after a newer membership ACK without reverting that ACK or resurrecting a removal.
+That lookup updates availability only for hashes its original member list checked;
+an older tombstone cannot hide a save acknowledged during the lookup.
 An explicit save from the exact URL selection clears an older missing result
 immediately, including offline; importing the archive alone does not. A later
 successful playlist read can confirm that the URL is missing again.
@@ -372,6 +378,8 @@ Live checks every same-ID row for conflicts. TV-only and shared movies with cont
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
 the original movie's progress. Provider IDs and shared membership keys stay stable.
+When identity metadata becomes sparse, a uniquely compatible saved key retains
+the replacement's progress. Conflicting saved identities do not establish an alias.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
@@ -381,6 +389,10 @@ stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
+Historical episodes without parent snapshots keep their key when source, parent,
+provider stream and known coordinates still match; parent repair is additive.
+Home memoizes its recovered parent for the current history, catalog and favorite
+selection so metadata completion cannot restart enrichment on every render.
 An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
 temporary lookup failure if fresh data shows no identity conflict.

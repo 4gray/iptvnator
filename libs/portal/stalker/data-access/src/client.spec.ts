@@ -1,7 +1,53 @@
-import { completeStalkerBulkRows, stalkerFavoritePageComplete } from './client';
+import {
+    completeStalkerBulkRows,
+    stalkerFavoritePageComplete,
+    StalkerPagedCatalog,
+} from './client';
 
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
+
+    it('keeps ordinary wire offsets when an object has no provider ID, while favorite lookup rejects it', async () => {
+        const catalog = new StalkerPagedCatalog(async (params) => ({
+            js: {
+                total_items: 250,
+                max_page_items: 100,
+                data: Array.from(
+                    {
+                        length: Math.min(
+                            100,
+                            250 - (Number(params.p) - 1) * 100
+                        ),
+                    },
+                    (_, i) => {
+                        const id = (Number(params.p) - 1) * 100 + i + 1;
+                        return id === 11
+                            ? { name: 'Synthetic row without an ID' }
+                            : { id };
+                    }
+                ),
+            },
+        }));
+        const signal = new AbortController().signal;
+        const pages = [];
+        for (let page = 0; page < 5; page++)
+            pages.push(await catalog.load({}, page, signal));
+        const ids = pages
+            .flatMap((page) => page.data.map((item) => item['id']))
+            .filter((id) => id !== undefined);
+        expect(ids).toEqual(
+            Array.from({ length: 250 }, (_, i) => i + 1).filter(
+                (id) => id !== 11
+            )
+        );
+        expect(
+            stalkerFavoritePageComplete(
+                await catalog.loadFavoritePage({}, 0, signal),
+                0,
+                undefined
+            )
+        ).toBeUndefined();
+    });
 
     it('accepts a full first response even when the advertised page size is smaller', () => {
         const page = {

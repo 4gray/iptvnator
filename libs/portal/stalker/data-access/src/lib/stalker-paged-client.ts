@@ -83,7 +83,9 @@ export class StalkerPagedCatalog {
         const data = Array.isArray(js) ? js : js?.data;
         if (!Array.isArray(data))
             throw new Error('Invalid Stalker catalog response.');
-        const rows = data.filter(isWireRow);
+        const rows = data.filter(
+            (row) => row && typeof row === 'object' && !Array.isArray(row)
+        ) as StalkerWireRow[];
         const envelope = js as {
             total_items?: unknown;
             max_page_items?: unknown;
@@ -99,7 +101,7 @@ export class StalkerPagedCatalog {
             total: totalKnown ? parsedTotal : rows.length,
             totalKnown,
             pageSize: Number(envelope?.max_page_items) || rows.length || 1,
-            malformed: rows.length !== data.length,
+            malformed: data.some((row) => !isWireRow(row)),
         };
         if (!signal.aborted) {
             this.pages.set(key, result);

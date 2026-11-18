@@ -1,6 +1,7 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     seriesForEpisode,
+    findEpisode,
     stalkerSeriesIdentity,
     xtreamMediaFavoriteHints,
     xtreamFavoriteIdentityConflicts,
@@ -118,9 +119,15 @@ export function scopeEpisodeViewing(item: Media, data: UserData): Media {
         data.positions[item.id]?.item ??
         data.history.find((progress) => progress.item.id === item.id)?.item ??
         data.favorites.find((saved) => saved.id === item.id);
+    const legacy =
+        original &&
+        !episodeViewingKey(original, data) &&
+        original.providerId === item.providerId &&
+        findEpisode(original, [item]);
     if (
         !id &&
         original &&
+        !legacy &&
         (episodeViewingKey(original, data) !== key ||
             !compatibleEpisodeParent(item, original))
     )

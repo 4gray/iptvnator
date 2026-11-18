@@ -134,7 +134,10 @@ export function resolveFavoriteConflict(
         (candidate) => candidate.libraryId === address.sourceId
     );
     const member = choice === true && record.state.member;
-    const replaceConflictingIdentity = member && !!conflictingIdentity(entry);
+    const replaceConflictingIdentity =
+        choice === true &&
+        address.content.provider === 'xtream' &&
+        (!member || !!conflictingIdentity(entry));
     if (
         choice === false ||
         !context ||
