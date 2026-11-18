@@ -15,6 +15,8 @@ import {
     seriesAction,
     setWatchState,
     withSeriesContext,
+    seriesForEpisode,
+    xtreamMediaFavoriteHints,
     type Media,
     type Source,
 } from '@iptvnator/tv/util';
@@ -89,6 +91,51 @@ test('replacement episode watch actions cannot modify the original series progre
     });
     assert(recorded.history.some((entry) => entry.item === original));
 });
+
+for (const shared of [false, true])
+    test(`sparse episode checkpoints retain parent identity and existing playback scope (shared ${shared})`, () => {
+        const parent = {
+            ...series('100'),
+            raw: { series_id: 42, tmdb_id: 100 },
+        };
+        if (shared)
+            Object.assign(parent.raw, {
+                sharedFavoriteHints: { tmdbId: '100' },
+            });
+        const original = episode(parent);
+        const data = recordProgress(
+            { ...initialData(), sources: [source] },
+            {
+                item: original,
+                seconds: 20,
+                duration: 100,
+                updated: 1,
+            }
+        );
+        const sparse = { ...parent, raw: { series_id: 42 } };
+        const [current] = scopeViewingItems([episode(sparse)], data);
+        assert.equal(current.id, original.id);
+        const saved = recordProgress(data, {
+            item: current,
+            seconds: 40,
+            duration: 100,
+            updated: 2,
+        });
+        const retained = seriesForEpisode(saved.positions[original.id].item)!;
+        assert.equal(xtreamMediaFavoriteHints(retained).tmdbId, '100');
+        assert.deepEqual(
+            retained.raw.sharedFavoriteHints,
+            shared ? { tmdbId: '100' } : undefined
+        );
+        assert.equal(retained.raw.localFavoriteHints, undefined);
+        assert.notEqual(
+            scopeViewingItems(
+                [episode({ ...parent, raw: { tmdb_id: 200 } })],
+                saved
+            )[0].id,
+            original.id
+        );
+    });
 
 test('a changed episode stream ID retains its resume key, successor and local favorite membership', () => {
     const parent = series('100');

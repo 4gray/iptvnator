@@ -9,6 +9,7 @@ import {
     xtreamFavoriteIdentityConflicts,
 } from './xtream-identity';
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import { findEpisode } from './series-continuity';
 
 export function stalkerSeriesIdentity(parent: Media | undefined) {
     if (!parent || parent.kind !== 'series') return undefined;
@@ -89,6 +90,16 @@ export function preserveViewingIdentity(
             ...item,
             raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
         };
+    if (provider === 'xtream' && previous && item.kind === 'episode') {
+        const parent = seriesForEpisode(item);
+        const saved = seriesForEpisode(previous);
+        if (
+            parent &&
+            sameSeriesIdentity(parent, saved) &&
+            findEpisode(previous, [item])
+        )
+            return withSeriesContext(item, preserveParent(parent, saved));
+    }
     if (
         provider !== 'xtream' ||
         item.kind !== 'movie' ||

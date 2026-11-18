@@ -401,8 +401,8 @@ Archive checkpoints preserve their original incarnation after the archive entry 
 Scoped keys recheck enriched identity metadata before selecting or writing
 progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.
-Compatible movie checkpoints retain previously known identity hints when the
-current catalog is sparse, without adding shared-playback markers.
+Compatible movie and episode checkpoints retain previously known title or parent
+identity hints when the current catalog is sparse, without adding shared-playback markers.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
