@@ -389,6 +389,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         openPerson,
         play,
         startOver,
+        replayPending: viewing.replayPending,
         back,
         stop,
         saveSource,

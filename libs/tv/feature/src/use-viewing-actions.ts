@@ -10,7 +10,7 @@ import type {
     WatchAction,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { restoreFocus } from '@iptvnator/tv/ui';
 
 export function useViewingActions(
@@ -19,6 +19,7 @@ export function useViewingActions(
     adopt: (before: Media, after: Media) => void
 ) {
     const writes = useRef(new Map<string, Promise<boolean>>());
+    const [replayRequest, setReplayRequest] = useState<AbortSignal>();
     function ordered(item: Media, write: () => Promise<boolean>) {
         const key = JSON.stringify([item.sourceId, item.kind, item.providerId]);
         const pending = (writes.current.get(key) ?? Promise.resolve(true)).then(
@@ -100,30 +101,42 @@ export function useViewingActions(
         launch: (item: Media) => Promise<boolean>
     ) {
         const job = lane.start();
-        const saved = await ordered(item, async () => {
-            let resolving = true;
-            try {
-                item = await prepare(item, job.signal);
-                if (!lane.owns(job)) return false;
-                resolving = false;
-                await user.saveWatch(item, 'reset');
-                return true;
-            } catch {
-                if (lane.owns(job))
-                    user.favoriteNotice.setError(
-                        resolving
-                            ? 'Viewing status could not be resolved. Check the source and retry.'
-                            : 'Viewing status was not saved. Free TV storage and retry.',
-                        () => {
-                            if (lane.owns(job))
-                                void startOver(item, lane, launch);
-                        },
-                        'Retry start over'
-                    );
-                return false;
-            }
-        });
-        return saved && lane.owns(job) && launch(item);
+        setReplayRequest(job.signal);
+        try {
+            const saved = await ordered(item, async () => {
+                let resolving = true;
+                try {
+                    item = await prepare(item, job.signal);
+                    if (!lane.owns(job)) return false;
+                    resolving = false;
+                    await user.saveWatch(item, 'reset');
+                    return true;
+                } catch {
+                    if (lane.owns(job))
+                        user.favoriteNotice.setError(
+                            resolving
+                                ? 'Viewing status could not be resolved. Check the source and retry.'
+                                : 'Viewing status was not saved. Free TV storage and retry.',
+                            () => {
+                                if (lane.owns(job))
+                                    void startOver(item, lane, launch);
+                            },
+                            'Retry start over'
+                        );
+                    return false;
+                }
+            });
+            return saved && lane.owns(job) && (await launch(item));
+        } finally {
+            setReplayRequest((current) =>
+                current === job.signal ? undefined : current
+            );
+        }
     }
-    return { prepare, watch, startOver };
+    return {
+        prepare,
+        watch,
+        startOver,
+        replayPending: !!replayRequest && !replayRequest.aborted,
+    };
 }
