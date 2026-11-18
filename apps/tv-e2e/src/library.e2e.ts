@@ -531,58 +531,6 @@ for (const flow of ['favorites', 'home', 'recreated'] as const)
         }
     );
 
-test('a catalog detail opened before source recreation cannot save in the new source', async ({
-    page,
-    request,
-}) => {
-    const sourceId = 'recreated-catalog';
-    const source = { serverUrl: xtream, username: 'user1', password: 'pass1' };
-    await put(request, sourceId, source);
-    await start(page);
-    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
-    await page.getByRole('button', { name: 'Check and connect' }).click();
-    const pane = await connect(page);
-    await chooseTv(page, 'Favorites', 'shared');
-    await expect(
-        pane
-            .getByRole('region', { name: 'Shared favorites' })
-            .getByRole('status')
-    ).toHaveText('Synced');
-    const generation = async () =>
-        (await snapshot(page)).sharedFavoriteContexts[sourceId]
-            ?.sourceIncarnation;
-    const previous = await generation();
-    expect(previous).toBeTruthy();
-    await nav(page, 'Movies');
-    await page.locator('.poster-card').first().click();
-    const save = page.getByRole('button', { name: '♡ Add to favorites' });
-    await expect(save).toBeVisible();
-    expect(
-        (
-            await request.delete(`${server}/v1/playlists/${sourceId}`, {
-                headers,
-            })
-        ).ok()
-    ).toBe(true);
-    await put(request, sourceId, source);
-    await page.evaluate(() =>
-        document.dispatchEvent(new Event('visibilitychange'))
-    );
-    await expect
-        .poll(async () => {
-            const current = await generation();
-            return !!current && current !== previous;
-        })
-        .toBe(true);
-    await save.click();
-    await expect(
-        page.getByText(
-            'The server source changed. Refresh favorites and select the item again.'
-        )
-    ).toBeVisible();
-    expect((await snapshot(page)).sharedFavorites).toEqual({});
-});
-
 test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
     page,
     request,

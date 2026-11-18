@@ -25,6 +25,8 @@ import {
     retireContext,
     serverFor,
     staleFavoriteEdit,
+    favoriteEditScope,
+    favoriteSelectionIncarnation,
 } from './favorites-network';
 import { refreshSources } from './favorites-refresh';
 import {
@@ -36,9 +38,6 @@ import {
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useFavoriteSelection } from './use-favorite-selection';
-
-const editScope = (data: UserData, incarnation?: string) =>
-    JSON.stringify([data.favoritesConsent, incarnation]);
 
 export function useFavoritesSync(
     data: UserData,
@@ -158,7 +157,7 @@ export function useFavoritesSync(
             return true;
         const currentContext = favoriteSourceContext(current, sourceId);
         const verified = verifiedSelections.current.get(selection.raw);
-        const currentScope = editScope(
+        const currentScope = favoriteEditScope(
             start,
             currentContext?.sourceIncarnation
         );
@@ -185,11 +184,11 @@ export function useFavoritesSync(
             );
         const signal = new AbortController().signal;
         try {
-            const scope = editScope(start, incarnation);
+            const scope = favoriteEditScope(start, incarnation);
             const selectedIncarnation =
                 verifiedSelections.current.get(selection.raw) === scope
                     ? incarnation
-                    : item.raw.sharedFavoriteIncarnation;
+                    : favoriteSelectionIncarnation(item);
             if (
                 (selectedIncarnation !== undefined &&
                     selectedIncarnation !== (incarnation ?? null)) ||
@@ -257,7 +256,7 @@ export function useFavoritesSync(
             if (favoriteSourceContext(repo.data, sourceId) === context)
                 verifiedSelections.current.set(
                     selection.raw,
-                    editScope(start, context.sourceIncarnation)
+                    favoriteEditScope(start, context.sourceIncarnation)
                 );
             local.favoriteNotice.clearError('Retry saving shared favorite');
             if (source.provider === 'm3u' && member) m3u.invalidate(source);

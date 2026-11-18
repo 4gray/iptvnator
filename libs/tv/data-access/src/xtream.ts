@@ -344,6 +344,11 @@ export class XtreamProvider implements ProviderClient {
             };
         }
         const saved = savedXtreamFavoriteHints(item);
+        const cached = rows([item.raw.details])[0];
+        if (!saved && cached && !validateXtreamFavoriteDetails(item, cached))
+            throw new Error(
+                'Movie stream identity does not match the selected title.'
+            );
         let source = saved
             ? await this.savedMovieSource(item, signal)
             : (resolveXtreamVodPlaybackSource(

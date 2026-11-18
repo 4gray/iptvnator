@@ -9,11 +9,12 @@ import {
     xtreamMediaFavoriteHints,
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
-import type {
-    Media,
-    ProviderClient,
-    Source,
-    UserData,
+import {
+    favoriteSourceContext,
+    type Media,
+    type ProviderClient,
+    type Source,
+    type UserData,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { ownsLibrary, ownsSource } from './favorites-network';
@@ -95,7 +96,15 @@ export function useFavoriteSelection(
                 if (
                     queued.start.favoritesMode === start.favoritesMode &&
                     queued.start.favoritesConsent === start.favoritesConsent &&
-                    ownsIntent(start, queued)
+                    ownsIntent(start, queued) &&
+                    (!queued.shared ||
+                        (source?.libraryId &&
+                            favoriteSourceContext(
+                                queued.start,
+                                source.libraryId
+                            )?.sourceIncarnation ===
+                                favoriteSourceContext(start, source.libraryId)
+                                    ?.sourceIncarnation))
                 )
                     projected = editLocalFavorite(
                         projected,

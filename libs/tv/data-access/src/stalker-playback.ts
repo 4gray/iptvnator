@@ -122,6 +122,7 @@ export function resolveStalkerMedia(
             if (!url || !/^https?:\/\//i.test(url))
                 throw new Error('No playable HTTP stream was returned.');
             return {
+                ...(item.kind === 'live' ? { item } : {}),
                 url,
                 requiresHeaders: isStalkerStreamCredentialSafe(
                     source.endpoint ?? source.url,

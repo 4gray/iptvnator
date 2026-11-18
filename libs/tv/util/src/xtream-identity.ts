@@ -46,16 +46,26 @@ export function xtreamFavoriteIdentityConflicts(
 }
 
 export function xtreamFavoriteHints(row: Record<string, unknown>) {
-    const tmdbId = text(row.tmdb_id ?? row.tmdb).trim();
     return {
-        tmdbId:
-            /^[1-9]\d*$/.test(tmdbId) && Number.isSafeInteger(Number(tmdbId))
-                ? tmdbId
-                : undefined,
-        releaseYear: text(
-            row.year ?? row.release_year ?? row.releasedate ?? row.releaseDate
-        )
-            .trim()
-            .match(/^\d{4}(?=$|[-/])/)?.[0],
+        tmdbId: [row.tmdb_id, row.tmdb]
+            .map((value) => text(value).trim())
+            .find(
+                (value) =>
+                    /^[1-9]\d*$/.test(value) &&
+                    Number.isSafeInteger(Number(value))
+            ),
+        releaseYear: [
+            row.year,
+            row.release_year,
+            row.releasedate,
+            row.releaseDate,
+        ]
+            .map(
+                (value) =>
+                    text(value)
+                        .trim()
+                        .match(/^\d{4}(?=$|[-/])/)?.[0]
+            )
+            .find(Boolean),
     };
 }

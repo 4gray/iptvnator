@@ -284,7 +284,9 @@ pending, including when a refresh has already seen the server apply it.
 Clicks capture their desired membership from the current projection and earlier
 pending local clicks. Server refreshes cannot invert that intention. Identity
 preparation is ordered per provider address; unrelated addresses remain independent.
-Retries join that order and retain their source and consent guards.
+Retries join that order and retain their source and consent guards. Pending
+clicks from a retired source incarnation cannot affect a new selection’s desired
+membership.
 Divergent edits pause for an explicit choice in Library & sync, retaining
 the unsent Xtream sequence for local replay. Confirming the TV choice retains
 that sequence locally until the fresh operation settles. This includes
@@ -304,6 +306,9 @@ unsent manual edits to the local archive in the same update.
 Catalog and favorite selections keep the source incarnation from when they
 were opened. An old selection cannot edit a replacement source, even when the
 account configuration matches.
+Archived viewing aliases capture that edit scope separately from their original
+checkpoint identity. Reopening a private archive captures the current source;
+an already open selection retains its original scope.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
@@ -365,7 +370,9 @@ TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 and the programme guide use the catalog row ID. This also keeps series episode
-progress consistent between Favorites and the catalog. Favorite cards
+progress consistent between Favorites and the catalog. Live playback returns the
+hydrated catalog item for History, Recent channels and Previous channel while
+retaining the original shared reference for edits. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
 lookup can confirm an exact ID after the bounded unfiltered scan checks for
 legacy collisions. Matches by stream alias require a complete
@@ -415,6 +422,9 @@ verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
 Fresh movie details validate provider IDs and all identity evidence even for
 ordinary catalog selections, before a borrowed progress key becomes writable.
+Cached ordinary movie details receive the same validation before playback.
+Identity hints choose the first valid provider alias; an empty or zero placeholder
+cannot hide a valid TMDB ID or release date supplied in another alias.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between

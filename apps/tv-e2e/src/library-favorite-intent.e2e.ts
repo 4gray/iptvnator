@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
-for (const retry of [false, true])
-    for (const initial of [false, true])
-        test(`${retry ? 'a retry retains click order' : 'a remote agreeing edit retains intent'} (initial ${initial})`, async ({
+for (const mode of ['remote', 'retry', 'recreated'])
+    for (const initial of mode === 'recreated' ? [false] : [false, true])
+        test(`favorite intent survives ${mode} context (initial ${initial})`, async ({
             page,
             request,
         }) => {
@@ -107,7 +107,7 @@ for (const retry of [false, true])
                 release = resolve;
             });
             let blocked = false;
-            let refuse = retry;
+            let refuse = mode === 'retry';
             await page.route(
                 `${server}/v1/favorites/sources/synthetic-intent`,
                 async (route) => {
@@ -129,14 +129,14 @@ for (const retry of [false, true])
             });
             try {
                 await page.locator('[data-focus="favorite"]').click();
-                if (retry)
+                if (mode === 'retry')
                     await page
                         .getByRole('button', {
                             name: 'Retry saving shared favorite',
                         })
                         .click();
                 await expect.poll(() => blocked).toBe(true);
-                if (retry) {
+                if (mode === 'retry') {
                     await page.locator('[data-focus="favorite"]').click();
                     release();
                     await expect
@@ -144,26 +144,42 @@ for (const retry of [false, true])
                         .toEqual([!initial, initial]);
                     return;
                 }
-                expect(
-                    (
-                        await request.post(
-                            `${server}/v1/favorites/operations`,
-                            {
-                                headers: auth,
-                                data: {
-                                    address,
-                                    operation: {
-                                        operationId: `synthetic-remote-${context.sourceIncarnation}`,
-                                        deviceId: 'synthetic-other-device',
-                                        expectedRevision: 1,
-                                        member: !initial,
-                                        snapshot: metadata,
+                if (mode === 'recreated') {
+                    expect(
+                        (
+                            await request.delete(
+                                `${server}/v1/playlists/synthetic-intent`,
+                                { headers }
+                            )
+                        ).ok()
+                    ).toBe(true);
+                    await put(request, 'synthetic-intent', {
+                        serverUrl: xtream,
+                        username: 'user1',
+                        password: 'pass1',
+                    });
+                }
+                if (mode !== 'recreated')
+                    expect(
+                        (
+                            await request.post(
+                                `${server}/v1/favorites/operations`,
+                                {
+                                    headers: auth,
+                                    data: {
+                                        address,
+                                        operation: {
+                                            operationId: `synthetic-remote-${context.sourceIncarnation}`,
+                                            deviceId: 'synthetic-other-device',
+                                            expectedRevision: 1,
+                                            member: !initial,
+                                            snapshot: metadata,
+                                        },
                                     },
-                                },
-                            }
-                        )
-                    ).ok()
-                ).toBe(true);
+                                }
+                            )
+                        ).ok()
+                    ).toBe(true);
                 await nav(page, 'Settings');
                 await page.getByRole('tab', { name: 'Library & sync' }).click();
                 await sharing
@@ -173,16 +189,34 @@ for (const retry of [false, true])
                     })
                     .click();
                 await expect
-                    .poll(
-                        async () =>
-                            Object.values(
-                                (await snapshot(page)).sharedFavorites
-                            ).find(
-                                (entry) =>
-                                    entry.address.sourceId === context.sourceId
-                            )?.record.state.member
-                    )
-                    .toBe(!initial);
+                    .poll(async () => {
+                        const data = await snapshot(page);
+                        return Object.values(data.sharedFavorites).find(
+                            (entry) =>
+                                entry.address.sourceId === context.sourceId &&
+                                entry.address.sourceIncarnation ===
+                                    data.sharedFavoriteContexts[
+                                        context.sourceId
+                                    ]?.sourceIncarnation
+                        )?.record.state.member;
+                    })
+                    .toBe(mode === 'recreated' ? undefined : !initial);
+                if (mode === 'recreated') {
+                    await expect
+                        .poll(
+                            async () =>
+                                (await snapshot(page)).sharedFavoriteContexts[
+                                    context.sourceId
+                                ]?.sourceIncarnation
+                        )
+                        .not.toBe(context.sourceIncarnation);
+                    await nav(page, 'Movies');
+                    await page.locator('.poster-card').first().click();
+                    await expect(
+                        page.locator('[data-focus="favorite"]')
+                    ).toHaveAttribute('aria-pressed', 'false');
+                    await page.locator('[data-focus="favorite"]').click();
+                }
                 release();
                 await expect.poll(() => outgoing).toEqual([!initial]);
                 await expect

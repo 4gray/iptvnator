@@ -366,7 +366,7 @@ test('Xtream shared favorites refuse contradictory fresh and cached metadata', a
         {
             ...local,
             title: 'Synthetic movie',
-            raw: { tmdb_id: 123, releaseDate: '2021-03-01' },
+            raw: { tmdb_id: 0, tmdb: 123, year: '', releaseDate: '2021-03-01' },
         },
         movieAddress.content
     );

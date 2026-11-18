@@ -26,32 +26,40 @@ const address: FavoriteAddress = {
 };
 const signal = new AbortController().signal;
 
-test('ordinary Xtream playback rejects cached details for another stream', async () => {
-    const transport = new ProviderTransport('https://backend.example');
-    const item: Media = {
-        id: 'synthetic-movie',
-        sourceId: source.id,
-        providerId: '42',
-        kind: 'movie',
-        title: 'Synthetic movie',
-        raw: {
-            details: {
-                info: { tmdb_id: 100 },
-                movie_data: {
-                    stream_id: 99,
-                    tmdb_id: 100,
-                    container_extension: 'mp4',
+for (const failure of ['wrong-stream', 'conflicting-hints'])
+    test(`ordinary Xtream playback rejects cached ${failure} details`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        const item: Media = {
+            id: 'synthetic-movie',
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'movie',
+            title: 'Synthetic movie',
+            raw: {
+                details: {
+                    info: { tmdb_id: 100 },
+                    movie_data: {
+                        stream_id: failure === 'wrong-stream' ? 99 : 42,
+                        tmdb_id: failure === 'wrong-stream' ? 100 : 200,
+                        container_extension: 'mp4',
+                    },
                 },
             },
-        },
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    try {
-        await assert.rejects(provider.resolve(item, signal), /identity|stream/);
-    } finally {
-        provider.dispose();
-    }
-});
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            await assert.rejects(
+                provider.resolve(item, signal),
+                /identity|stream|matches/
+            );
+        } finally {
+            provider.dispose();
+        }
+    });
 
 for (const mode of [
     'reused-parent',

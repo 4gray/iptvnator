@@ -67,6 +67,14 @@ export const staleFavoriteEdit = () =>
         'stale_edit'
     );
 
+export const favoriteEditScope = (data: UserData, incarnation?: string) =>
+    JSON.stringify([data.favoritesConsent, incarnation]);
+
+export const favoriteSelectionIncarnation = (item: Media) =>
+    item.raw.sharedFavoriteEditIncarnation === undefined
+        ? item.raw.sharedFavoriteIncarnation
+        : item.raw.sharedFavoriteEditIncarnation;
+
 export async function applyFavoriteChoice(
     repo: UserDataRepository,
     server: ServerFavorites | undefined,
