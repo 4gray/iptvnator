@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addSource, nav, start } from './helpers';
+import { addSource, backend, nav, start } from './helpers';
 import { playLive } from './live-media';
 
 test('Space pauses fullscreen while remote OK and preview buttons keep their actions', async ({
@@ -40,6 +40,54 @@ test('a channel dialog button owns Space without pausing the stream', async ({
     await page.keyboard.press('Space');
     await expect(drawer).toBeHidden();
     await expect(video).toHaveJSProperty('paused', false);
+});
+
+test('a delayed channel list preserves a dialog button while its native Space activation is held', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    const video = await playLive(page);
+    await page.locator('[data-focus="player-channels"]').click();
+    const drawer = page.getByRole('dialog', { name: 'Channel browser' });
+    await drawer.getByRole('button', { name: 'Back to categories' }).click();
+    let waiting = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_live_categories'
+        )
+            return route.fallback();
+        waiting = true;
+        await gate;
+        await route.fallback();
+    });
+    try {
+        await drawer.locator('.live-category').nth(1).click();
+        await expect.poll(() => waiting).toBe(true);
+        const close = drawer.locator('[data-focus="channels-close"]');
+        await close.focus();
+        await page.keyboard.down('Space');
+        release();
+        await expect(drawer.locator('.channel').first()).toBeVisible();
+        await page.evaluate(async () => {
+            for (let frame = 0; frame < 3; frame++)
+                await new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => resolve())
+                );
+        });
+        await expect(close).toBeFocused();
+        await page.keyboard.up('Space');
+        await expect(drawer).toBeHidden();
+        await expect(video).toHaveJSProperty('paused', false);
+    } finally {
+        release();
+        await page.keyboard.up('Space');
+    }
 });
 
 test('picture clicks and Space after seeking toggle playback without activating the controls', async ({

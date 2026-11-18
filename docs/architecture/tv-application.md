@@ -587,6 +587,8 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Delayed channel-list focus restoration does not move focus away from a dialog
+button while its native keyboard or pointer activation is held.
 Failed fullscreen stream re-resolution retains the player surface and recovery
 controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's

@@ -5,7 +5,7 @@ import { LiveChannels } from './live-channels';
 import { GridGuide } from './grid-guide';
 import { ProgrammeGuide } from './programme-guide';
 import type { TvModel } from './use-tv';
-import type { useLiveBrowse } from './use-live-browse';
+import { canRestoreChannelFocus, type useLiveBrowse } from './use-live-browse';
 
 type Browse = ReturnType<typeof useLiveBrowse>;
 type Panel = 'channels' | 'guide' | 'grid' | undefined;
@@ -34,7 +34,9 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                 : next === 'guide'
                   ? 'guide-close'
                   : (tv.playing?.id ?? ''),
-            'channels-close'
+            'channels-close',
+            undefined,
+            next === 'channels' ? canRestoreChannelFocus : undefined
         );
     };
     const latest = useRef({ tv, panel, close, open });

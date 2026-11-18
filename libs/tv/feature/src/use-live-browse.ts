@@ -8,6 +8,8 @@ function visibleChannels() {
     );
 }
 export const categoryKey = (id: string) => `live-category:${id}`;
+export const canRestoreChannelFocus = () =>
+    !document.activeElement?.matches('[data-tv-modal] button:active');
 export function useLiveBrowse(tv: TvModel) {
     const [categoriesOpen, setCategoriesOpen] = useState(true);
     const source = useRef(tv.data.activeId);
@@ -90,7 +92,9 @@ export function useLiveBrowse(tv: TvModel) {
         )
             restoreFocus(
                 pending.current || tv.catalog.items[0]?.id || '',
-                'live-categories'
+                'live-categories',
+                undefined,
+                canRestoreChannelFocus
             );
         pending.current = null;
     }, [categoriesOpen, tv.catalog.items, tv.catalogError]);
@@ -98,7 +102,9 @@ export function useLiveBrowse(tv: TvModel) {
         if (!categoriesOpen)
             restoreFocus(
                 pending.current || 'live-categories',
-                'live-categories'
+                'live-categories',
+                undefined,
+                canRestoreChannelFocus
             );
         if (categoriesOpen && returning.current) {
             returning.current = false;
