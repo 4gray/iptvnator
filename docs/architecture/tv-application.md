@@ -330,6 +330,8 @@ Membership polls keep an active hydration batch running and coalesce waiting
 batches to the latest one. A waiting manual refresh retains its reload request.
 Hydration queues before delivery releases its lane, so a follow-up edit cannot
 drop an explicit playlist reload.
+Accepting a manual refresh also retires older in-flight M3U cache and availability
+writes; an obsolete response cannot offer removal before the forced read finishes.
 Playback and disconnection cancel pending work. Consent and connection changes
 retire the hydration scope; retired results cannot merge into a replacement.
 Completed availability updates use the latest successful membership summary,
@@ -442,6 +444,8 @@ identity hints when the current catalog is sparse, without adding shared-playbac
 An unverified `null` incarnation stays unknown for viewing matches, so first
 verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
+Episode parent repair preserves a known incarnation when the candidate is still
+unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
 Fresh movie details validate provider IDs and all identity evidence even for
 ordinary catalog selections, before a borrowed progress key becomes writable.
 Saved selections also retain identity learned from their opened details, so a
@@ -476,6 +480,7 @@ episodes whose coordinates are not yet known.
 Ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
+An original progress key cannot override the checkpoint's verified current stream ID.
 An exact stream can resume with unknown episode numbering; coordinate fallbacks
 require a valid episode number and never guess a different stream from missing data.
 Unknown numbering still checks key ownership and conflicting parent identities.
@@ -483,6 +488,8 @@ The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
 Historical episodes without parent snapshots keep their key when source, parent,
 provider stream and known coordinates still match; parent repair is additive.
+Local Stalker series IDs that cannot be shared retain private typed viewing keys;
+an unrelated provider's index never applies shared wire validation to that archive.
 Parent snapshots retain normalized identity hints before trimming detail payloads.
 Those hints stay provider metadata and do not opt ordinary episodes into shared playback.
 Home memoizes its recovered parent for the current history, catalog and favorite

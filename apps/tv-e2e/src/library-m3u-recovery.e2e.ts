@@ -3,9 +3,10 @@ import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-syn
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
-for (const mode of ['online', 'offline', 'inflight']) {
+for (const mode of ['online', 'offline', 'inflight', 'manual']) {
     const offline = mode === 'offline';
-    const inflight = mode === 'inflight';
+    const manual = mode === 'manual';
+    const inflight = mode === 'inflight' || manual;
     test(`saving a returning M3U channel refreshes its negative index immediately (${mode})`, async ({
         page,
         request,
@@ -26,6 +27,10 @@ for (const mode of ['online', 'offline', 'inflight']) {
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
+        let releaseFresh!: () => void;
+        const freshGate = new Promise<void>((resolve) => {
+            releaseFresh = resolve;
+        });
         let held = false,
             reads = 0;
         await page.route(`${backend}/parse?**`, async (route) => {
@@ -34,7 +39,7 @@ for (const mode of ['online', 'offline', 'inflight']) {
             if (inflight && !held) {
                 held = true;
                 await gate;
-            }
+            } else if (manual) await freshGate;
             await route.fulfill({
                 json: {
                     playlist: {
@@ -111,6 +116,37 @@ for (const mode of ['online', 'offline', 'inflight']) {
                     '1 server favorites unavailable'
                 );
             available = true;
+            if (manual) {
+                await sharing
+                    .getByRole('button', {
+                        name: 'Refresh favorites now',
+                        exact: true,
+                    })
+                    .click();
+                release();
+                await expect.poll(() => reads).toBe(2);
+                expect(
+                    Object.values((await snapshot(page)).sharedFavorites).find(
+                        (entry) => entry.address.sourceId === 'returning-m3u'
+                    )?.m3uMissing
+                ).not.toBe(true);
+                await expect(
+                    sharing.getByRole('button', { name: /remove/i })
+                ).toHaveCount(0);
+                releaseFresh();
+                await expect
+                    .poll(
+                        async () =>
+                            Object.values(
+                                (await snapshot(page)).sharedFavorites
+                            ).find(
+                                (entry) =>
+                                    entry.address.sourceId === 'returning-m3u'
+                            )?.media?.providerId
+                    )
+                    .toBe(url);
+                return;
+            }
             await nav(page, 'Sources');
             await page
                 .locator('.source-row')
@@ -161,6 +197,7 @@ for (const mode of ['online', 'offline', 'inflight']) {
             ).toBeVisible();
         } finally {
             release();
+            releaseFresh();
         }
     });
 }

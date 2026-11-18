@@ -1,8 +1,7 @@
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     compatibleMediaIdentity,
     seriesForEpisode,
-    stalkerSeriesIdentity,
+    stalkerSeriesIdentityKey,
     xtreamMediaFavoriteHints,
     type Media,
     type UserData,
@@ -32,12 +31,10 @@ export function viewingRecords(data: UserData) {
 }
 
 export function viewingIdentitySignature(item: Media) {
-    const reference = stalkerSeriesIdentity(item);
+    const reference = stalkerSeriesIdentityKey(item);
     return JSON.stringify([
         item.sourceId,
-        reference
-            ? favoriteReferenceKey(reference)
-            : [item.kind, item.providerId],
+        reference ?? [item.kind, item.providerId],
         xtreamMediaFavoriteHints(item),
         { incarnation: item.raw.sharedFavoriteIncarnation },
     ]);

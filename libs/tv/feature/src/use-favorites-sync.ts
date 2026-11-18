@@ -79,20 +79,23 @@ export function useFavoritesSync(
                 setError('Stop playback before refreshing shared favorites.');
             return;
         }
+        if (manual)
+            for (const source of start.sources)
+                if (source.provider === 'm3u') m3u.invalidate(source);
         const job = lane.current.start();
         running.current = job;
         setBusy(true);
         setError('');
-        hydration.begin();
+        begin();
         const reportFailure = (failure: unknown) => {
-            if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
-                setStatus('Not synchronized');
-                setError(
-                    failure instanceof FavoritesError
-                        ? failure.message
-                        : 'Shared favorites could not be synchronized.'
-                );
-            }
+            if (!lane.current.owns(job) || !ownsLibrary(repo.data, start))
+                return;
+            setStatus('Not synchronized');
+            setError(
+                failure instanceof FavoritesError
+                    ? failure.message
+                    : 'Shared favorites could not be synchronized.'
+            );
         };
         try {
             await server.verify(job.signal);
@@ -128,13 +131,7 @@ export function useFavoritesSync(
             }
             const pendingHydration =
                 server.canQueueOffline && lane.current.owns(job)
-                    ? hydration.hydrate(
-                          start,
-                          refresh,
-                          skipped,
-                          manual,
-                          delivered
-                      )
+                    ? hydrate(start, refresh, skipped, manual, delivered)
                     : undefined;
             releaseSync(job);
             await pendingHydration;
@@ -356,7 +353,7 @@ export function useFavoritesSync(
             await run(upload);
     }
 
-    const hydration = useFavoritesRefresh(
+    const { begin, hydrate } = useFavoritesRefresh(
         ready,
         playing,
         data,

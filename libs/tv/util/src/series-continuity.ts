@@ -4,9 +4,9 @@ import {
     seriesForEpisode,
     sameSeriesIdentity,
     stalkerSeriesIdentity,
+    stalkerSeriesIdentityKey,
     compatibleMediaIdentity,
 } from './series-context';
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     savedXtreamFavoriteHints,
     xtreamMediaFavoriteHints,
@@ -92,15 +92,10 @@ export function seriesListKey(
             },
         ]);
     }
-    try {
-        return JSON.stringify([
-            item.sourceId,
-            id,
-            favoriteReferenceKey(reference),
-        ]);
-    } catch {
-        return undefined;
-    }
+    const key = stalkerSeriesIdentityKey(
+        parent ?? (item.kind === 'series' ? item : undefined)
+    );
+    return key ? JSON.stringify([item.sourceId, id, key]) : undefined;
 }
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */
@@ -224,11 +219,11 @@ export function findEpisode(
             )
         );
     });
-    const direct = compatible.filter((item) => item.id === current.id);
-    if (direct.length === 1) return direct[0];
     const exact = compatible.filter(
         (item) => item.providerId === current.providerId
     );
+    const direct = exact.filter((item) => item.id === current.id);
+    if (direct.length === 1) return direct[0];
     if (exact.length === 1) return exact[0];
     if (
         !parent ||

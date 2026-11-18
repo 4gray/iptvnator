@@ -32,6 +32,22 @@ export function stalkerSeriesIdentity(parent: Media | undefined) {
         return { ...shared, id: row?.id ?? parent.providerId };
     return row?.kind === 'series' ? row : undefined;
 }
+export function stalkerSeriesIdentityKey(parent: Media | undefined) {
+    const reference = stalkerSeriesIdentity(parent);
+    if (!reference) return undefined;
+    try {
+        return favoriteReferenceKey(reference);
+    } catch {
+        if (parent?.raw.sharedReference) return undefined;
+        // Local portal IDs need not satisfy the shared wire format.
+        return JSON.stringify([
+            reference.provider,
+            reference.kind,
+            reference.mode,
+            reference.id,
+        ]);
+    }
+}
 function parentReference(parent: Media | undefined) {
     return (
         stalkerSeriesIdentity(parent) ??
@@ -64,8 +80,10 @@ export function compatibleMediaIdentity(
     if (!expectedReference || !actualReference) return true;
     try {
         return (
-            favoriteReferenceKey(expectedReference) ===
-            favoriteReferenceKey(actualReference)
+            (stalkerSeriesIdentityKey(saved) ??
+                favoriteReferenceKey(expectedReference)) ===
+            (stalkerSeriesIdentityKey(parent) ??
+                favoriteReferenceKey(actualReference))
         );
     } catch {
         return false;
@@ -156,7 +174,7 @@ function preserveParent(parent: Media, saved?: Media) {
         write('sharedReference', saved.raw.sharedReference);
     if (
         saved?.raw.sharedFavoriteIncarnation !== undefined &&
-        parent.raw.sharedFavoriteIncarnation === undefined
+        parent.raw.sharedFavoriteIncarnation == null
     )
         write('sharedFavoriteIncarnation', saved.raw.sharedFavoriteIncarnation);
     if (saved) {

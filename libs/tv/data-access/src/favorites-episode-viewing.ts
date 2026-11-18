@@ -1,9 +1,8 @@
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     compatibleMediaIdentity,
     seriesForEpisode,
     findEpisode,
-    stalkerSeriesIdentity,
+    stalkerSeriesIdentityKey,
     xtreamMediaFavoriteHints,
     type Media,
     type UserData,
@@ -28,13 +27,9 @@ function episodeScope(item: Media, provider: Provider | undefined) {
     if (!parent || (provider !== 'stalker' && provider !== 'xtream'))
         return undefined;
     const reference =
-        provider === 'stalker' ? stalkerSeriesIdentity(parent) : undefined;
+        provider === 'stalker' ? stalkerSeriesIdentityKey(parent) : undefined;
     if (provider === 'stalker' && !reference) return undefined;
-    const parts = [
-        item.sourceId,
-        provider,
-        reference ? favoriteReferenceKey(reference) : parent.providerId,
-    ];
+    const parts = [item.sourceId, provider, reference ?? parent.providerId];
     return {
         parent,
         parentKey: JSON.stringify(parts),
