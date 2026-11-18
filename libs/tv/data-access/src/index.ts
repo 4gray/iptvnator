@@ -46,3 +46,4 @@ export * from './favorites-sync';
 export { verifyXtreamFavoriteSelection } from './xtream-favorite-media';
 export * from './favorites-conflicts';
 export * from './server-favorites';
+export { FavoriteHydrationQueue } from './favorite-hydration-queue';

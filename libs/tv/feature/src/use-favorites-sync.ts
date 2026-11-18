@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
@@ -38,6 +38,7 @@ import {
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useFavoriteSelection } from './use-favorite-selection';
+import { useFavoritesRefresh } from './use-favorites-refresh';
 
 export function useFavoritesSync(
     data: UserData,
@@ -57,7 +58,6 @@ export function useFavoritesSync(
     const running = useRef<AbortController>();
     const sendAgain = useRef(false);
     const connection = useRef<ReturnType<typeof serverFor>>();
-    const verifiedSelections = useRef(new WeakMap<object, string>());
 
     function releaseSync(job: AbortController) {
         if (running.current !== job) return;
@@ -83,6 +83,7 @@ export function useFavoritesSync(
         running.current = job;
         setBusy(true);
         setError('');
+        hydration.begin();
         try {
             await server.verify(job.signal);
             const refresh = await refreshSources(
@@ -112,11 +113,8 @@ export function useFavoritesSync(
                 );
             } finally {
                 releaseSync(job);
-                if (server.canQueueOffline) {
-                    const result = await refresh.status(skipped);
-                    if (lane.current.owns(job) && ownsLibrary(repo.data, start))
-                        setStatus(result);
-                }
+                if (server.canQueueOffline && lane.current.owns(job))
+                    await hydration.hydrate(start, refresh, skipped, manual);
             }
         } catch (failure) {
             if (lane.current.owns(job) && ownsLibrary(repo.data, start)) {
@@ -136,7 +134,8 @@ export function useFavoritesSync(
         item: Media,
         start: UserData,
         member: boolean,
-        selection: Media
+        selection: Media,
+        verifiedSelections: WeakMap<object, string>
     ): Promise<boolean> {
         const source = start.sources.find(
             (candidate) => candidate.id === item.sourceId
@@ -156,7 +155,7 @@ export function useFavoritesSync(
         if (!ownsLibrary(current, start) || !ownsSource(current, source))
             return true;
         const currentContext = favoriteSourceContext(current, sourceId);
-        const verified = verifiedSelections.current.get(selection.raw);
+        const verified = verifiedSelections.get(selection.raw);
         const currentScope = favoriteEditScope(
             start,
             currentContext?.sourceIncarnation
@@ -186,7 +185,7 @@ export function useFavoritesSync(
         try {
             const scope = favoriteEditScope(start, incarnation);
             const selectedIncarnation =
-                verifiedSelections.current.get(selection.raw) === scope
+                verifiedSelections.get(selection.raw) === scope
                     ? incarnation
                     : favoriteSelectionIncarnation(item);
             if (
@@ -254,7 +253,7 @@ export function useFavoritesSync(
                 ).data;
             });
             if (favoriteSourceContext(repo.data, sourceId) === context)
-                verifiedSelections.current.set(
+                verifiedSelections.set(
                     selection.raw,
                     favoriteEditScope(start, context.sourceIncarnation)
                 );
@@ -342,31 +341,15 @@ export function useFavoritesSync(
             await run(upload);
     }
 
-    const refresh = useRef<() => void>(() => undefined);
-    refresh.current = () => {
-        if (document.visibilityState !== 'hidden') void run();
-    };
-    useEffect(() => {
-        if (!ready || data.favoritesMode !== 'shared' || !data.library) return;
-        const visible = () => refresh.current();
-        const timer = setInterval(visible, 60000);
-        document.addEventListener('visibilitychange', visible);
-        visible();
-        return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', visible);
-        };
-    }, [
+    const hydration = useFavoritesRefresh(
         ready,
-        data.favoritesMode,
-        data.library?.instanceId,
-        data.library?.url,
-        data.library?.token,
-    ]);
-    useEffect(() => {
-        if (playing || !data.library) lane.current.cancel();
-    }, [playing, data.library?.instanceId]);
-    useEffect(() => () => lane.current.cancel(), []);
+        playing,
+        data,
+        run,
+        lane,
+        repo,
+        setStatus
+    );
 
     const visible = useMemo(() => favoriteItems(data), [data]);
     const counts = sharedFavoriteCounts(data);

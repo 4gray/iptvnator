@@ -26,6 +26,51 @@ const address: FavoriteAddress = {
 };
 const signal = new AbortController().signal;
 
+test('a year-only shared movie retains the identity established by opening details', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let replacement = false;
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_vod_streams'
+            ? [
+                  {
+                      stream_id: 42,
+                      tmdb: 100,
+                      year: '2020',
+                      container_extension: 'mp4',
+                  },
+              ]
+            : {
+                  info: { tmdb: replacement ? 200 : 100, year: '2020' },
+                  movie_data: {
+                      stream_id: 42,
+                      container_extension: 'mp4',
+                      direct_source: replacement
+                          ? 'https://media.example/replacement'
+                          : 'https://media.example/original',
+                  },
+              };
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { title: 'Synthetic movie', releaseYear: '2020' }
+    );
+    assert(item);
+    const provider = createProvider(source, transport, async () => undefined);
+    try {
+        const selected = await provider.details(item, signal);
+        replacement = true;
+        await assert.rejects(
+            provider.resolve(selected, signal),
+            /identity|matches/
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+
 for (const failure of ['wrong-stream', 'conflicting-hints'])
     test(`ordinary Xtream playback rejects cached ${failure} details`, async () => {
         const transport = new ProviderTransport('https://backend.example');

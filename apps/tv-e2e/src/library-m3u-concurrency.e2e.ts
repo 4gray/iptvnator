@@ -89,6 +89,11 @@ test('cold M3U favorites hydrate one playlist at a time after memberships arrive
     try {
         await chooseTv(page, 'Favorites', 'shared');
         await expect.poll(() => active).toBeGreaterThan(0);
+        await expect(
+            pane
+                .getByRole('region', { name: 'Shared favorites' })
+                .getByRole('status')
+        ).toContainText('Loading favorites');
         await expect
             .poll(
                 async () =>

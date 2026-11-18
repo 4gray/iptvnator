@@ -106,7 +106,9 @@ export function validateXtreamFavoriteDetails(
         resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
     if (source && source.streamId !== Number(item.providerId)) return false;
     checkXtreamFavoriteRow(item, item.raw);
-    let expected = { ...savedXtreamFavoriteHints(item) };
+    let expected = savedXtreamFavoriteHints(item)
+        ? xtreamMediaFavoriteHints(item)
+        : {};
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(expected, actual))

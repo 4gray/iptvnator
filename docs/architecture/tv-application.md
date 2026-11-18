@@ -287,6 +287,8 @@ preparation is ordered per provider address; unrelated addresses remain independ
 Retries join that order and retain their source and consent guards. Pending
 clicks from a retired source incarnation cannot affect a new selection’s desired
 membership.
+That check includes the selection’s captured edit scope, even when a stale
+card is clicked after the replacement context has already arrived.
 Divergent edits pause for an explicit choice in Library & sync, retaining
 the unsent Xtream sequence for local replay. Confirming the TV choice retains
 that sequence locally until the fresh operation settles. This includes
@@ -324,6 +326,13 @@ Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 hydrate cold URL playlists sequentially, bounding in-flight download and hashing
 work without holding membership delivery. Removed or disconnected sources are skipped.
+Membership polls keep an active hydration batch running and coalesce waiting
+batches to the latest one. A waiting manual refresh retains its reload request.
+Playback and disconnection cancel pending work. Consent and connection changes
+retire the hydration scope; retired results cannot merge into a replacement.
+Completed availability updates use the latest successful membership summary,
+so slow batches cannot leave status blank or overwrite a newer sync failure.
+Unknown M3U availability displays “Loading favorites” until a lookup completes.
 Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel
 save reloads the playlist. A successful deferred lookup can update availability
@@ -422,6 +431,8 @@ verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
 Fresh movie details validate provider IDs and all identity evidence even for
 ordinary catalog selections, before a borrowed progress key becomes writable.
+Saved selections also retain identity learned from their opened details, so a
+stale catalog row cannot override a contradictory subsequent detail response.
 Cached ordinary movie details receive the same validation before playback.
 Identity hints choose the first valid provider alias; an empty or zero placeholder
 cannot hide a valid TMDB ID or release date supplied in another alias.
@@ -748,6 +759,9 @@ when the read/write transaction completes. Quota, open and write failures are
 visible; the application never reports an uncommitted favorite as saved.
 Until the initial snapshot is successfully read, the repository rejects all
 writes and editing/navigation is hidden behind a storage recovery screen.
+An unchanged repository update does not write or publish another snapshot.
+Equal favorite refreshes retain existing entry references; only changed favorite
+data or source contexts trigger persistence, without serializing unrelated playlists.
 Retry reading saved data reloads the original snapshot without clearing it.
 Aborted read transactions reject instead of leaving startup pending.
 Playback history begins on `playing`, then saves every 10 seconds, on pause/leave/hide.

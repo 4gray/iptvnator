@@ -3,6 +3,7 @@ import {
     FavoritesError,
     type FavoriteM3uCatalogs,
     mergeFavoriteSource,
+    favoriteMedia,
     mediaFavoriteReference,
     ProviderTransport,
     resolveFavoriteEntries,
@@ -30,10 +31,13 @@ export async function refreshSources(
     const transport = start.backend
         ? new ProviderTransport(start.backend, start.backendToken)
         : undefined;
-    let unresolved = 0;
     let failed = 0;
     const verified = new Map<string, string>();
-    const deferred: (() => Promise<number>)[] = [];
+    const deferred: ((
+        signal: AbortSignal,
+        refresh: boolean,
+        failed: Map<string, string>
+    ) => Promise<void>)[] = [];
     for (const source of start.sources) {
         if (signal.aborted || !ownsLibrary(repo.data, start)) break;
         if (!source.libraryId || !ownsSource(repo.data, source)) continue;
@@ -92,21 +96,22 @@ export async function refreshSources(
                 );
             }
         }
-        const resolve = () =>
+        const resolve = (jobSignal = signal, force = false) =>
             resolveFavoriteEntries(
                 source,
                 entries,
                 transport,
-                signal,
+                jobSignal,
                 catalogs,
-                refresh
+                refresh || force
             );
         const merge = (
             media: Map<string, Media> | undefined,
-            incarnations: (string | undefined)[]
+            incarnations: (string | undefined)[],
+            jobSignal = signal
         ) =>
             repo.update((current) =>
-                !signal.aborted &&
+                !jobSignal.aborted &&
                 ownsLibrary(current, start) &&
                 ownsSource(current, source) &&
                 incarnations.includes(
@@ -122,67 +127,98 @@ export async function refreshSources(
                       )
                     : current
             );
-        const unresolvedCount = (media: Map<string, Media> | undefined) =>
-            entries.filter(
-                ({ address, state }) =>
-                    state.member && !media?.has(favoriteAddressKey(address))
-            ).length;
 
         if (
             source.provider === 'm3u' &&
             entries.some(({ state }) => state.member)
         ) {
             await merge(undefined, [previous, context.sourceIncarnation]);
-            deferred.push(async () => {
+            deferred.push(async (hydrationSignal, force, failures) => {
                 if (
-                    signal.aborted ||
+                    hydrationSignal.aborted ||
                     !ownsLibrary(repo.data, start) ||
-                    !ownsSource(repo.data, source)
+                    !ownsSource(repo.data, source) ||
+                    favoriteSourceContext(repo.data, sourceId)
+                        ?.sourceIncarnation !== context.sourceIncarnation
                 )
-                    return 0;
-                const media = await resolve().catch((failure: unknown) => {
-                    if (signal.aborted) throw failure;
-                    failed++;
-                    return undefined;
-                });
-                if (media) await merge(media, [context.sourceIncarnation]);
-                return media
-                    ? unresolvedCount(media)
-                    : Object.values(repo.data.sharedFavorites).filter(
-                          (entry) =>
-                              entry.address.sourceId === sourceId &&
-                              entry.address.sourceIncarnation ===
-                                  context.sourceIncarnation &&
-                              entry.record.state.member &&
-                              entry.m3uMissing === true
-                      ).length;
+                    return;
+                const media = await resolve(hydrationSignal, force).catch(
+                    (failure: unknown) => {
+                        if (hydrationSignal.aborted) throw failure;
+                        failures.set(sourceId, context.sourceIncarnation);
+                        return undefined;
+                    }
+                );
+                if (media)
+                    await merge(
+                        media,
+                        [context.sourceIncarnation],
+                        hydrationSignal
+                    );
             });
         } else {
             const media = await resolve();
             await merge(media, [previous, context.sourceIncarnation]);
-            unresolved += unresolvedCount(media);
         }
         verified.set(sourceId, context.sourceIncarnation);
     }
+    const hydrate = async (hydrationSignal = signal, force = false) => {
+        const failures = new Map<string, string>();
+        for (const resolve of deferred)
+            await resolve(hydrationSignal, force, failures);
+        return failures;
+    };
+    const summary = (skipped: number, failures = new Map<string, string>()) => {
+        const providerFailures = [...failures].filter(
+            ([id, incarnation]) =>
+                verified.get(id) === incarnation &&
+                favoriteSourceContext(repo.data, id)?.sourceIncarnation ===
+                    incarnation
+        ).length;
+        const failedSources = failed + providerFailures;
+        const active = Object.values(repo.data.sharedFavorites).filter(
+            (entry) =>
+                entry.record.state.member &&
+                verified.get(entry.address.sourceId) ===
+                    entry.address.sourceIncarnation &&
+                favoriteSourceContext(repo.data, entry.address.sourceId)
+                    ?.sourceIncarnation === entry.address.sourceIncarnation
+        );
+        const unavailable = active.filter((entry) =>
+            entry.address.content.provider === 'm3u'
+                ? entry.m3uMissing === true
+                : !favoriteMedia(entry)
+        ).length;
+        const loading = active.some(
+            (entry) =>
+                entry.address.content.provider === 'm3u' &&
+                !entry.m3uMissing &&
+                !favoriteMedia(entry) &&
+                failures.get(entry.address.sourceId) !==
+                    entry.address.sourceIncarnation
+        );
+        return [
+            failedSources
+                ? verified.size
+                    ? 'Partially synchronized'
+                    : 'Not synchronized'
+                : 'Synced',
+            failedSources
+                ? `${failedSources} sources could not be refreshed`
+                : '',
+            unavailable ? `${unavailable} server favorites unavailable` : '',
+            skipped ? `${skipped} TV favorites kept local` : '',
+            loading ? 'Loading favorites' : '',
+        ]
+            .filter(Boolean)
+            .join(' · ');
+    };
     return {
         verified,
-        async status(skipped: number) {
-            let unavailable = unresolved;
-            for (const resolve of deferred) unavailable += await resolve();
-            return [
-                failed
-                    ? verified.size
-                        ? 'Partially synchronized'
-                        : 'Not synchronized'
-                    : 'Synced',
-                failed ? `${failed} sources could not be refreshed` : '',
-                unavailable
-                    ? `${unavailable} server favorites unavailable`
-                    : '',
-                skipped ? `${skipped} TV favorites kept local` : '',
-            ]
-                .filter(Boolean)
-                .join(' · ');
+        hydrate,
+        summary,
+        async status(skipped: number, hydrationSignal = signal, force = false) {
+            return summary(skipped, await hydrate(hydrationSignal, force));
         },
     };
 }

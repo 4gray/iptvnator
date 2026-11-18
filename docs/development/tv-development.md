@@ -66,6 +66,8 @@ Connected is a backend health/auth check, not proof that the portal has
 reconnected. See the architecture contract for retry and playback ownership.
 
 `tv-e2e` owns isolated ports 4311, 3433, 3434, 3420 and 3421.
+Keep its configured single worker. Cases share and reset one library server;
+overriding `--workers` allows concurrent cases to delete each other’s sources.
 Each run uses a UUID-scoped backend data directory so recycled process IDs
 cannot reopen an older test store. Scope repeated fixture operation IDs by source incarnation.
 Historical IndexedDB fixtures retire the app before replacing saved history,

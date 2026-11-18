@@ -70,6 +70,17 @@ export const staleFavoriteEdit = () =>
 export const favoriteEditScope = (data: UserData, incarnation?: string) =>
     JSON.stringify([data.favoritesConsent, incarnation]);
 
+export const favoriteRefreshScope = (data: UserData) =>
+    JSON.stringify([
+        data.favoritesMode,
+        data.favoritesConsent,
+        data.library?.instanceId,
+        data.library?.url,
+        data.library?.token,
+        data.backend,
+        data.backendToken,
+    ]);
+
 export const favoriteSelectionIncarnation = (item: Media) =>
     item.raw.sharedFavoriteEditIncarnation === undefined
         ? item.raw.sharedFavoriteIncarnation

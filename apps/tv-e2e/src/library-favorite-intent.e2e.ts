@@ -2,8 +2,12 @@ import { expect, test } from '@playwright/test';
 import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
-for (const mode of ['remote', 'retry', 'recreated'])
-    for (const initial of mode === 'recreated' ? [false] : [false, true])
+for (const mode of ['remote', 'retry', 'recreated', 'stale'])
+    for (const initial of mode === 'recreated'
+        ? [false]
+        : mode === 'stale'
+          ? [true]
+          : [false, true])
         test(`favorite intent survives ${mode} context (initial ${initial})`, async ({
             page,
             request,
@@ -102,6 +106,111 @@ for (const mode of ['remote', 'retry', 'recreated'])
             await expect(
                 page.locator('[data-focus="favorite"]')
             ).toHaveAttribute('aria-pressed', String(initial));
+            if (mode === 'stale') {
+                expect(
+                    (
+                        await request.delete(
+                            `${server}/v1/playlists/synthetic-intent`,
+                            { headers }
+                        )
+                    ).ok()
+                ).toBe(true);
+                await put(request, 'synthetic-intent', {
+                    serverUrl: xtream,
+                    username: 'user1',
+                    password: 'pass1',
+                });
+                const next = await (
+                    await request.get(
+                        `${server}/v1/favorites/sources/synthetic-intent`,
+                        { headers: auth }
+                    )
+                ).json();
+                const seeded = await request.post(
+                    `${server}/v1/favorites/operations`,
+                    {
+                        headers: auth,
+                        data: {
+                            address: {
+                                ...address,
+                                sourceIncarnation: next.sourceIncarnation,
+                            },
+                            operation: {
+                                operationId: `synthetic-recreated-${next.sourceIncarnation}`,
+                                deviceId: 'synthetic-device',
+                                expectedRevision: 0,
+                                member: true,
+                                snapshot: { ...metadata, tmdbId: '100' },
+                            },
+                        },
+                    }
+                );
+                expect(seeded.ok(), await seeded.text()).toBe(true);
+                await page.evaluate(() =>
+                    document.dispatchEvent(new Event('visibilitychange'))
+                );
+                await expect
+                    .poll(
+                        async () =>
+                            (await snapshot(page)).sharedFavoriteContexts[
+                                context.sourceId
+                            ]?.sourceIncarnation
+                    )
+                    .toBe(next.sourceIncarnation);
+                let releaseDetails!: () => void;
+                const detailGate = new Promise<void>((resolve) => {
+                    releaseDetails = resolve;
+                });
+                let held = false;
+                await page.route('**/xtream?**', async (route) => {
+                    if (
+                        new URL(route.request().url()).searchParams.get(
+                            'action'
+                        ) !== 'get_vod_info'
+                    )
+                        return route.fallback();
+                    if (!held) {
+                        held = true;
+                        await detailGate;
+                    }
+                    await route.fulfill({
+                        json: {
+                            payload: {
+                                info: { tmdb: 100, name: metadata.title },
+                                movie_data: {
+                                    stream_id: 42,
+                                    container_extension: 'mp4',
+                                },
+                            },
+                        },
+                    });
+                });
+                const outgoing: boolean[] = [];
+                await page.route(
+                    `${server}/v1/favorites/operations`,
+                    (route) => {
+                        outgoing.push(
+                            route.request().postDataJSON().operation.member
+                        );
+                        return route.continue();
+                    }
+                );
+                try {
+                    await page.locator('[data-focus="favorite"]').click();
+                    await expect.poll(() => held).toBe(true);
+                    await page.keyboard.press('Escape');
+                    await page.locator('.poster-card').first().click();
+                    await expect(
+                        page.locator('[data-focus="favorite"]')
+                    ).toHaveAttribute('aria-pressed', 'true');
+                    await page.locator('[data-focus="favorite"]').click();
+                    releaseDetails();
+                    await expect.poll(() => outgoing).toEqual([false]);
+                } finally {
+                    releaseDetails();
+                }
+                return;
+            }
             let release!: () => void;
             const gate = new Promise<void>((resolve) => {
                 release = resolve;

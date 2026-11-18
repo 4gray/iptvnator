@@ -1,9 +1,11 @@
 import {
     applyFavoriteOperation,
     type FavoriteState,
+    type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import type { Media, SharedFavoriteEntry, UserData } from '@iptvnator/tv/util';
+import { favoriteSourceContext } from '@iptvnator/tv/util';
 import {
     activeFavoriteEntries,
     favoriteMedia,
@@ -107,6 +109,7 @@ export function retireFavoriteContexts(
 
 export function discardFavoriteIntents(data: UserData): UserData {
     const sharedFavorites = { ...data.sharedFavorites };
+    let changed = false;
     for (const [key, entry] of Object.entries(sharedFavorites)) {
         const pending = entry.record.pending;
         const live = pending.filter(
@@ -118,6 +121,7 @@ export function discardFavoriteIntents(data: UserData): UserData {
             !(entry.record.conflict && !data.favoritesConsent)
         )
             continue;
+        changed = true;
         const base = latestFavoriteBase(entry);
         sharedFavorites[key] = {
             ...entry,
@@ -135,7 +139,35 @@ export function discardFavoriteIntents(data: UserData): UserData {
             },
         };
     }
-    return { ...data, sharedFavorites };
+    return changed ? { ...data, sharedFavorites } : data;
+}
+
+export function mergeFavoriteProjection(
+    data: UserData,
+    sharedFavorites: UserData['sharedFavorites'],
+    context: FavoriteSourceContext
+): UserData {
+    const previous = favoriteSourceContext(data, context.sourceId);
+    let changed =
+        previous?.sourceIncarnation !== context.sourceIncarnation ||
+        previous?.provider !== context.provider;
+    for (const [key, entry] of Object.entries(sharedFavorites)) {
+        const current = data.sharedFavorites[key];
+        if (entry === current) continue;
+        if (current && JSON.stringify(entry) === JSON.stringify(current))
+            sharedFavorites[key] = current;
+        else changed = true;
+    }
+    return changed
+        ? {
+              ...data,
+              sharedFavorites,
+              sharedFavoriteContexts: {
+                  ...data.sharedFavoriteContexts,
+                  [context.sourceId]: context,
+              },
+          }
+        : data;
 }
 
 export function setFavoriteConsent(

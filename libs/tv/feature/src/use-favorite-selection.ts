@@ -17,7 +17,12 @@ import {
     type UserData,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
-import { ownsLibrary, ownsSource } from './favorites-network';
+import {
+    ownsLibrary,
+    ownsSource,
+    favoriteEditScope,
+    favoriteSelectionIncarnation,
+} from './favorites-network';
 
 type IntentScope = { start: UserData; source?: Source; shared: boolean };
 type FavoriteIntent = IntentScope & {
@@ -37,11 +42,13 @@ export function useFavoriteSelection(
         item: Media,
         start: UserData,
         desired: boolean,
-        selection: Media
+        selection: Media,
+        verified: WeakMap<object, string>
     ) => Promise<boolean>
 ) {
     const queues = useRef(new Map<string, Promise<void>>());
     const pending = useRef(new Map<string, FavoriteIntent[]>());
+    const verified = useRef(new WeakMap<object, string>());
     async function apply(intent: FavoriteIntent) {
         const { start, source, shared, member, client } = intent;
         let item = intent.item;
@@ -68,7 +75,10 @@ export function useFavoriteSelection(
                 );
         }
         if (!ownsIntent(repo.data, intent)) return;
-        if (!shared || !(await toggle(item, start, member, intent.item)))
+        if (
+            !shared ||
+            !(await toggle(item, start, member, intent.item, verified.current))
+        )
             await local.favorite(item, member);
         local.favoriteNotice.clearError('Retry favorite identity');
     }
@@ -92,25 +102,32 @@ export function useFavoriteSelection(
         let member = desired;
         try {
             let projected = { ...start, favorites: favoriteItems(start) };
-            for (const queued of pending.current.get(key) ?? [])
+            for (const queued of pending.current.get(key) ?? []) {
+                const previous = source?.libraryId
+                    ? favoriteSourceContext(queued.start, source.libraryId)
+                          ?.sourceIncarnation
+                    : undefined;
+                const captured = favoriteSelectionIncarnation(queued.item);
                 if (
                     queued.start.favoritesMode === start.favoritesMode &&
                     queued.start.favoritesConsent === start.favoritesConsent &&
                     ownsIntent(start, queued) &&
                     (!queued.shared ||
                         (source?.libraryId &&
-                            favoriteSourceContext(
-                                queued.start,
-                                source.libraryId
-                            )?.sourceIncarnation ===
+                            previous ===
                                 favoriteSourceContext(start, source.libraryId)
-                                    ?.sourceIncarnation))
+                                    ?.sourceIncarnation &&
+                            (verified.current.get(queued.item.raw) ===
+                                favoriteEditScope(queued.start, previous) ||
+                                captured === undefined ||
+                                captured === (previous ?? null))))
                 )
                     projected = editLocalFavorite(
                         projected,
                         queued.item,
                         queued.member
                     ).data;
+            }
             member ??= !isFavoriteIn(projected.favorites, item, start.sources);
             intent = {
                 ...scope,

@@ -39,6 +39,7 @@ import {
     discardFavoriteIntents,
     projectPending,
     retireFavoriteContexts,
+    mergeFavoriteProjection,
 } from './favorites-archive';
 
 /** Queues an optimistic member edit. Returns the pending intent for delivery. */
@@ -384,14 +385,9 @@ export function mergeFavoriteSource(
                       },
         };
     }
-    return discardFavoriteIntents({
-        ...data,
-        sharedFavorites,
-        sharedFavoriteContexts: {
-            ...data.sharedFavoriteContexts,
-            [context.sourceId]: context,
-        },
-    });
+    return discardFavoriteIntents(
+        mergeFavoriteProjection(data, sharedFavorites, context)
+    );
 }
 
 export {

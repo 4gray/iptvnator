@@ -84,6 +84,7 @@ export class UserDataRepository {
             );
         const operation = this.pending.then(async () => {
             const next = change(this.data);
+            if (next === this.data) return;
             await this.storage.write(next);
             this.data = next;
             this.changed(next);
