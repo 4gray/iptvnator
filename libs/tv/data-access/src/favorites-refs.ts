@@ -297,9 +297,18 @@ export class FavoriteM3uCatalogs {
     >();
     private urls = new Map<
         string,
-        { expires: number; index: Map<string, Record<string, unknown>> }
+        {
+            sourceId: string;
+            expires: number;
+            index: Map<string, Record<string, unknown>>;
+        }
     >();
 
+    invalidate(source: Source) {
+        if (source.m3uItems) this.inline.delete(source.m3uItems);
+        for (const cached of this.urls.values())
+            if (cached.sourceId === source.id) cached.expires = 0;
+    }
     async index(
         source: Source,
         transport: ProviderTransport | undefined,
@@ -332,7 +341,11 @@ export class FavoriteM3uCatalogs {
             const oldest = this.urls.keys().next().value;
             if (oldest !== undefined) this.urls.delete(oldest);
         }
-        this.urls.set(key, { expires: Date.now() + 5 * 60_000, index });
+        this.urls.set(key, {
+            sourceId: source.id,
+            expires: Date.now() + 5 * 60_000,
+            index,
+        });
         return index;
     }
 }

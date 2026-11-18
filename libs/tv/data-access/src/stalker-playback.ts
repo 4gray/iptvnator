@@ -14,7 +14,11 @@ import {
 import { stalkerEpisodeCommand, unwrap } from './stalker-series';
 import { stalkerStaticPlaybackUrl } from './stalker-favorite-media';
 import { stalkerMediaReference } from './favorites-refs';
-import type { StalkerSession, StalkerRequests } from './stalker-session';
+import {
+    StalkerSessionError,
+    type StalkerSession,
+    type StalkerRequests,
+} from './stalker-session';
 
 export function resolveStalkerMedia(
     source: Source,
@@ -45,76 +49,93 @@ export function resolveStalkerMedia(
             return resolve(original, false);
         };
         const generation = session.generation;
-        let cmd =
-            item.kind === 'episode'
-                ? await stalkerEpisodeCommand(requests, source, item, signal)
-                : text(item.raw.cmd);
-        if (!cmd) throw new Error('Provider supplied no playback command.');
-        if (shouldResolveMovieFileId(item.raw, cmd)) {
-            const files = rows(
-                unwrap(
-                    await requests.request(
-                        {
-                            type: 'vod',
-                            action: 'get_ordered_list',
-                            movie_id: item.providerId,
-                            p: 1,
-                        },
-                        signal
+        try {
+            let cmd =
+                item.kind === 'episode'
+                    ? await stalkerEpisodeCommand(
+                          requests,
+                          source,
+                          item,
+                          signal
+                      )
+                    : text(item.raw.cmd);
+            if (!cmd) throw new Error('Provider supplied no playback command.');
+            if (shouldResolveMovieFileId(item.raw, cmd)) {
+                const files = rows(
+                    unwrap(
+                        await requests.request(
+                            {
+                                type: 'vod',
+                                action: 'get_ordered_list',
+                                movie_id: item.providerId,
+                                p: 1,
+                            },
+                            signal
+                        )
                     )
-                )
-            );
-            if (!files[0]?.id) throw new Error('Movie has no playable file.');
-            cmd = `/media/file_${files[0].id}.mpg`;
-        }
-        if (shared && generation !== session.generation) return restart();
-        let url =
-            item.kind !== 'episode'
-                ? stalkerStaticPlaybackUrl(item, cmd)
-                : undefined;
-        if (!url) {
-            const result = (await requests.request(
-                {
-                    type:
-                        item.kind === 'live'
-                            ? stalkerMediaReference(item)?.kind === 'radio'
-                                ? 'radio'
-                                : 'itv'
-                            : item.raw.origin === 'series'
-                              ? 'series'
-                              : 'vod',
-                    action: 'create_link',
+                );
+                if (!files[0]?.id)
+                    throw new Error('Movie has no playable file.');
+                cmd = `/media/file_${files[0].id}.mpg`;
+            }
+            if (shared && generation !== session.generation) return restart();
+            let url =
+                item.kind !== 'episode'
+                    ? stalkerStaticPlaybackUrl(item, cmd)
+                    : undefined;
+            if (!url) {
+                const result = (await requests.request(
+                    {
+                        type:
+                            item.kind === 'live'
+                                ? stalkerMediaReference(item)?.kind === 'radio'
+                                    ? 'radio'
+                                    : 'itv'
+                                : item.raw.origin === 'series'
+                                  ? 'series'
+                                  : 'vod',
+                        action: 'create_link',
+                        cmd,
+                        disable_ad: '0',
+                        download: '0',
+                        ...(item.raw.series && item.kind === 'episode'
+                            ? { type: 'vod', series: Number(item.raw.series) }
+                            : {}),
+                    },
+                    signal,
+                    shared
+                        ? async () => ({
+                              js: {
+                                  cmd: (await restart()).url,
+                              },
+                          })
+                        : undefined
+                )) as { js?: { cmd?: string } };
+                url = resolveStalkerPlaybackUrl(
+                    source.endpoint ?? source.url,
                     cmd,
-                    disable_ad: '0',
-                    download: '0',
-                    ...(item.raw.series && item.kind === 'episode'
-                        ? { type: 'vod', series: Number(item.raw.series) }
-                        : {}),
-                },
-                signal,
-                shared
-                    ? async () => ({
-                          js: {
-                              cmd: (await restart()).url,
-                          },
-                      })
-                    : undefined
-            )) as { js?: { cmd?: string } };
-            url = resolveStalkerPlaybackUrl(
-                source.endpoint ?? source.url,
-                cmd,
-                result?.js?.cmd ?? ''
-            );
+                    result?.js?.cmd ?? ''
+                );
+            }
+            if (!url || !/^https?:\/\//i.test(url))
+                throw new Error('No playable HTTP stream was returned.');
+            return {
+                url,
+                requiresHeaders: isStalkerStreamCredentialSafe(
+                    source.endpoint ?? source.url,
+                    url
+                ),
+            };
+        } catch (failure) {
+            if (
+                !signal.aborted &&
+                retry &&
+                !(failure instanceof StalkerSessionError) &&
+                generation !== session.generation
+            )
+                return restart();
+            throw failure;
         }
-        if (!url || !/^https?:\/\//i.test(url))
-            throw new Error('No playable HTTP stream was returned.');
-        return {
-            url,
-            requiresHeaders: isStalkerStreamCredentialSafe(
-                source.endpoint ?? source.url,
-                url
-            ),
-        };
     }
     return resolve(item);
 }

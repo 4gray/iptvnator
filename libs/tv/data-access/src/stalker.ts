@@ -18,7 +18,11 @@ import {
     identity,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
-import { StalkerSession, type StalkerRequests } from './stalker-session';
+import {
+    StalkerSession,
+    StalkerSessionError,
+    type StalkerRequests,
+} from './stalker-session';
 import { resolveStalkerMedia } from './stalker-playback';
 import { normalizePrograms, StalkerEpgBulk } from './stalker-epg-bulk';
 import { stalkerEpisodes, unwrap } from './stalker-series';
@@ -181,12 +185,24 @@ export class StalkerProvider implements ProviderClient {
         }
         this.verifiedChannelIds.delete(item.raw);
         const generation = this.session.generation;
-        const hydrated = await hydrateSharedStalker(
-            item,
-            signal,
-            requests,
-            (raw, kind) => this.media(raw, kind)
-        );
+        let hydrated: Media;
+        try {
+            hydrated = await hydrateSharedStalker(
+                item,
+                signal,
+                requests,
+                (raw, kind) => this.media(raw, kind)
+            );
+        } catch (failure) {
+            if (
+                !signal.aborted &&
+                retry &&
+                !(failure instanceof StalkerSessionError) &&
+                generation !== this.session.generation
+            )
+                return this.hydrateShared(item, signal, false, requests);
+            throw failure;
+        }
         if (generation !== this.session.generation) {
             if (retry) return this.hydrateShared(item, signal, false, requests);
             throw new Error('Stalker session changed during favorite lookup.');
@@ -226,12 +242,24 @@ export class StalkerProvider implements ProviderClient {
     ): Promise<Media[]> {
         const parent = await this.hydrateShared(item, signal, true, requests);
         const generation = this.session.generation;
-        const episodes = await stalkerEpisodes(
-            requests,
-            this.source,
-            parent,
-            signal
-        );
+        let episodes: Media[];
+        try {
+            episodes = await stalkerEpisodes(
+                requests,
+                this.source,
+                parent,
+                signal
+            );
+        } catch (failure) {
+            if (
+                !signal.aborted &&
+                retry &&
+                !(failure instanceof StalkerSessionError) &&
+                generation !== this.session.generation
+            )
+                return this.episodes(item, signal, false, requests);
+            throw failure;
+        }
         if (
             parent.raw.sharedReference &&
             generation !== this.session.generation

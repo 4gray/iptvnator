@@ -10,22 +10,32 @@ import {
 } from './xtream-identity';
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
 
-function parentReference(parent: Media | undefined) {
-    if (!parent) return undefined;
-    if (parent.raw.sharedReference)
-        return parent.raw.sharedReference as FavoriteReference;
+export function stalkerSeriesIdentity(parent: Media | undefined) {
+    if (!parent || parent.kind !== 'series') return undefined;
+    const shared = parent.raw.sharedReference as FavoriteReference | undefined;
+    const type = parent.raw.favoriteContentType ?? parent.raw.origin;
     if (
-        !['vod', 'series'].includes(
-            String(parent.raw.origin ?? parent.raw.favoriteContentType)
-        )
+        shared?.provider !== 'stalker' &&
+        !['vod', 'series'].includes(String(type))
     )
         return undefined;
-    return stalkerFavoriteReference({
+    const row = stalkerFavoriteReference({
         ...parent.raw,
-        id: parent.raw.id ?? parent.providerId,
         favoriteContentType:
-            parent.raw.favoriteContentType ?? parent.raw.origin,
+            type ??
+            (shared?.provider === 'stalker' && shared.mode === 'regular'
+                ? 'series'
+                : 'vod'),
     } as StalkerPortalItem);
+    if (shared?.provider === 'stalker' && shared.kind === 'series')
+        return { ...shared, id: row?.id ?? parent.providerId };
+    return row?.kind === 'series' ? row : undefined;
+}
+function parentReference(parent: Media | undefined) {
+    return (
+        stalkerSeriesIdentity(parent) ??
+        (parent?.raw.sharedReference as FavoriteReference | undefined)
+    );
 }
 
 function sameParentScope(saved: Media | undefined, parent: Media) {
@@ -61,22 +71,77 @@ function sameParentScope(saved: Media | undefined, parent: Media) {
 export const mediaTitle = (item: Media) =>
     item.kind === 'episode' ? item.seriesTitle || item.title : item.title;
 
-export function seriesForEpisode(item: Media, parents: Media[] = []) {
-    if (item.kind !== 'episode') return undefined;
-    const matches = (parent?: Media) =>
+export function sameSeriesIdentity(
+    first: Media | undefined,
+    second: Media | undefined
+) {
+    if (
+        !first ||
+        !second ||
+        first.kind !== 'series' ||
+        second.kind !== 'series' ||
+        first.sourceId !== second.sourceId ||
+        !sameParentScope(first, second)
+    )
+        return false;
+    const left = parentReference(first);
+    const right = parentReference(second);
+    return left || right
+        ? !!left && !!right
+        : first.providerId === second.providerId;
+}
+function matchesParent(item: Media, parent?: Media) {
+    return (
         parent?.kind === 'series' &&
         parent.id === item.parentId &&
         parent.sourceId === item.sourceId &&
-        sameParentScope(item.parentSeries, parent);
-    return (
+        sameParentScope(item.parentSeries, parent)
+    );
+}
+function preserveParent(parent: Media, saved?: Media) {
+    let result = parent;
+    const write = (field: string, value: unknown) => {
+        if (result === parent) result = { ...parent, raw: { ...parent.raw } };
+        result.raw[field] = value;
+    };
+    if (saved?.raw.sharedReference && !parent.raw.sharedReference)
+        write('sharedReference', saved.raw.sharedReference);
+    if (
+        saved?.raw.sharedFavoriteIncarnation !== undefined &&
+        parent.raw.sharedFavoriteIncarnation === undefined
+    )
+        write('sharedFavoriteIncarnation', saved.raw.sharedFavoriteIncarnation);
+    for (const field of ['localFavoriteHints', 'sharedFavoriteHints']) {
+        const before = saved?.raw[field] as Record<string, unknown> | undefined;
+        const after = parent.raw[field] as Record<string, unknown> | undefined;
+        if (!before) continue;
+        if (!after) {
+            write(field, before);
+            continue;
+        }
+        const hints = { ...before, ...after };
+        let changed = false;
+        for (const key of ['tmdbId', 'releaseYear'])
+            if (before[key] && !after[key]) {
+                hints[key] = before[key];
+                changed = true;
+            }
+        if (changed) write(field, hints);
+    }
+    return result;
+}
+export function seriesForEpisode(item: Media, parents: Media[] = []) {
+    if (item.kind !== 'episode') return undefined;
+    const matches = (parent?: Media) => matchesParent(item, parent);
+    const candidate =
         (item.parentSeries?.raw.sharedReference
             ? parents.find(
                   (parent) => parent.raw.sharedReference && matches(parent)
               )
             : undefined) ??
         parents.find(matches) ??
-        (matches(item.parentSeries) ? item.parentSeries : undefined)
-    );
+        (matches(item.parentSeries) ? item.parentSeries : undefined);
+    return candidate ? preserveParent(candidate, item.parentSeries) : undefined;
 }
 
 export function withSeriesContext(episode: Media, parent?: Media): Media {
@@ -84,27 +149,11 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
         episode.kind !== 'episode' ||
         !parent ||
         !parent.title.trim() ||
-        seriesForEpisode(episode, [parent]) !== parent
+        !matchesParent(episode, parent)
     )
         return episode;
     const saved = seriesForEpisode(episode);
-    const raw = { ...parent.raw };
-    if (saved?.raw.sharedReference && !raw.sharedReference)
-        raw.sharedReference = saved.raw.sharedReference;
-    if (
-        saved?.raw.sharedFavoriteIncarnation !== undefined &&
-        raw.sharedFavoriteIncarnation === undefined
-    )
-        raw.sharedFavoriteIncarnation = saved.raw.sharedFavoriteIncarnation;
-    for (const field of ['localFavoriteHints', 'sharedFavoriteHints'])
-        if (saved?.raw[field]) {
-            const before = saved.raw[field] as Record<string, unknown>;
-            const after = (raw[field] ?? {}) as Record<string, unknown>;
-            const hints = { ...before, ...after };
-            for (const key of ['tmdbId', 'releaseYear'])
-                if (before[key] && !after[key]) hints[key] = before[key];
-            raw[field] = hints;
-        }
+    const raw = { ...preserveParent(parent, saved).raw };
     delete raw.details;
     const snapshot: Media = {
         id: parent.id,

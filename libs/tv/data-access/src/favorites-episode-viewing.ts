@@ -1,13 +1,13 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     seriesForEpisode,
+    stalkerSeriesIdentity,
     xtreamMediaFavoriteHints,
     xtreamFavoriteIdentityConflicts,
     type Media,
     type UserData,
     type Provider,
 } from '@iptvnator/tv/util';
-import { stalkerMediaReference } from './favorites-refs';
 
 type Viewed = { item: Media; updated: number };
 const indexes = new WeakMap<UserData, Map<string, Viewed[]>>();
@@ -26,7 +26,7 @@ export function episodeIdentityKey(
     )
         return undefined;
     const reference =
-        provider === 'stalker' ? stalkerMediaReference(parent) : undefined;
+        provider === 'stalker' ? stalkerSeriesIdentity(parent) : undefined;
     if (provider === 'stalker' && !reference) return undefined;
     return JSON.stringify([
         item.sourceId,
@@ -94,15 +94,25 @@ export function scopeEpisodeViewing(item: Media, data: UserData): Media {
                 saved.providerId === item.providerId)
     );
     const hints = xtreamMediaFavoriteHints(seriesForEpisode(item)!);
-    const exact =
-        matches.find(({ item: saved }) => {
+    const byIdentity = (options: Viewed[]) =>
+        options.find(({ item: saved }) => {
             const observed = xtreamMediaFavoriteHints(seriesForEpisode(saved)!);
             return (
                 (!hints.tmdbId || hints.tmdbId === observed.tmdbId) &&
                 (!hints.releaseYear ||
                     hints.releaseYear === observed.releaseYear)
             );
-        }) ?? matches[0];
+        }) ?? options[0];
+    const exact =
+        matches.find(({ item: saved }) => saved.id === item.id) ??
+        byIdentity(
+            matches.filter(
+                ({ item: saved }) => saved.providerId === item.providerId
+            )
+        ) ??
+        (new Set(matches.map(({ item }) => item.providerId)).size === 1
+            ? byIdentity(matches)
+            : undefined);
     let id = exact?.item.id;
     const original =
         data.positions[item.id]?.item ??

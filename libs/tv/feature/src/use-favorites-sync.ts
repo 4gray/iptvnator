@@ -170,12 +170,9 @@ export function useFavoritesSync(
             );
         const signal = new AbortController().signal;
         try {
-            const savedSelection = JSON.stringify([
-                start.favoritesConsent,
-                incarnation,
-            ]);
+            const scope = JSON.stringify([start.favoritesConsent, incarnation]);
             const selectedIncarnation =
-                verifiedSelections.current.get(item.raw) === savedSelection
+                verifiedSelections.current.get(item.raw) === scope
                     ? incarnation
                     : item.raw.sharedFavoriteIncarnation;
             if (
@@ -195,7 +192,10 @@ export function useFavoritesSync(
                     sameFavorite(favorite, item, source.provider)
                 )
             ) {
-                await local.favorite(item, desired === false ? false : undefined);
+                await local.favorite(
+                    item,
+                    desired === false ? false : undefined
+                );
                 return true;
             }
             const { context, offline } = await contextForEdit(
@@ -260,6 +260,7 @@ export function useFavoritesSync(
                     ])
                 );
             local.favoriteNotice.clearError('Retry saving shared favorite');
+            if (source.provider === 'm3u' && member) m3u.invalidate(source);
             if (running.current) sendAgain.current = true;
             else void run();
         } catch (failure) {

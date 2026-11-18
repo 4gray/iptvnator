@@ -1,5 +1,7 @@
 import type { Media, Progress, UserData } from './index';
 import { watchState } from './watch-state';
+import { seriesForEpisode, sameSeriesIdentity } from './series-context';
+import { savedXtreamFavoriteHints } from './xtream-identity';
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */
 export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
@@ -9,7 +11,8 @@ export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
             if (
                 e.kind !== 'episode' ||
                 e.sourceId !== parent.sourceId ||
-                e.parentId !== parent.id ||
+                (e.parentId !== parent.id &&
+                    !sameSeriesIdentity(seriesForEpisode(e), parent)) ||
                 seen.has(e.id)
             )
                 return false;
@@ -77,9 +80,64 @@ export function nextEpisode(
 ): Media | undefined {
     if (current.kind !== 'episode' || !current.parentId) return;
     const run = orderedEpisodes(
-        { ...current, id: current.parentId, kind: 'series' },
+        seriesForEpisode(current) ?? {
+            ...current,
+            id: current.parentId,
+            kind: 'series',
+        },
         episodes
     );
-    const index = run.findIndex((e) => e.id === current.id);
+    const found = findEpisode(current, run);
+    const index = found ? run.indexOf(found) : -1;
     return index < 0 ? undefined : run[index + 1];
+}
+
+export function findEpisode(
+    current: Media,
+    episodes: Media[]
+): Media | undefined {
+    if (current.kind !== 'episode') return undefined;
+    const parent = seriesForEpisode(current);
+    const compatible = episodes.filter((item) => {
+        if (item.kind !== 'episode' || item.sourceId !== current.sourceId)
+            return false;
+        const candidate = seriesForEpisode(item);
+        if (
+            parent && candidate
+                ? !sameSeriesIdentity(parent, candidate)
+                : current.parentId !== item.parentId
+        )
+            return false;
+        return (
+            !(
+                current.season !== undefined &&
+                item.season !== undefined &&
+                current.season !== item.season
+            ) &&
+            !(
+                current.episode !== undefined &&
+                item.episode !== undefined &&
+                current.episode !== item.episode
+            )
+        );
+    });
+    const direct = compatible.find((item) => item.id === current.id);
+    if (direct) return direct;
+    const exact = compatible.filter(
+        (item) => item.providerId === current.providerId
+    );
+    if (exact.length === 1) return exact[0];
+    if (
+        !parent ||
+        (!parent.raw.sharedReference && !savedXtreamFavoriteHints(parent)) ||
+        !Number.isInteger(current.episode) ||
+        !Number.isInteger(current.season ?? 1)
+    )
+        return undefined;
+    const coordinates = compatible.filter(
+        (item) =>
+            item.episode === current.episode &&
+            (item.season ?? 1) === (current.season ?? 1)
+    );
+    return coordinates.length === 1 ? coordinates[0] : undefined;
 }

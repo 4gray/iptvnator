@@ -177,11 +177,7 @@ export async function hydrateSharedStalker(
                 checkBulk();
                 received += result.data.length;
                 const exact = resolved(true) ?? bulk;
-                if (
-                    exact &&
-                    result.totalKnown &&
-                    result.total > result.pageSize * 20
-                )
+                if (page === 19 && !search && genre === globalGenre && exact)
                     return exact;
                 if (complete) {
                     const media = resolved(!!search || genre !== globalGenre);

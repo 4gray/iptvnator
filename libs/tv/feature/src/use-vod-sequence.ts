@@ -4,6 +4,7 @@ import {
     LatestRequest,
     Media,
     nextEpisode,
+    findEpisode,
     recoverSeriesContext,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
@@ -96,15 +97,7 @@ export function useVodSequence(tv: TvModel) {
             setBusy(false);
             if (current) setFailed(true);
         }, 15000);
-        if (
-            current &&
-            tv.episodes.some(
-                (e) =>
-                    e.id === current.id &&
-                    e.sourceId === current.sourceId &&
-                    e.parentId === current.parentId
-            )
-        ) {
+        if (current && findEpisode(current, tv.episodes)) {
             cache.current.lists.set(current.parentId!, tv.episodes);
             if (cache.current.lists.size > 12)
                 cache.current.lists.delete(
@@ -113,9 +106,7 @@ export function useVodSequence(tv: TvModel) {
         }
         const missing = Array.from(targets).filter(
             ([id, { episode }]) =>
-                !cache.current.lists
-                    .get(id)
-                    ?.some((item) => item.id === episode.id)
+                !findEpisode(episode, cache.current.lists.get(id) ?? [])
         );
         setBusy(!!missing.length);
         // Sequential loading bounds provider pressure; duplicate parents share one request.
@@ -140,14 +131,7 @@ export function useVodSequence(tv: TvModel) {
                     );
                     if (!lane.current.owns(job)) break;
                     // Require the exact current identity before accepting a successor.
-                    if (
-                        !episodes.some(
-                            (e) =>
-                                e.id === episode.id &&
-                                e.sourceId === source.id &&
-                                e.parentId === id
-                        )
-                    )
+                    if (!findEpisode(episode, episodes))
                         throw Error('Episode unavailable');
                     cache.current.lists.set(id, episodes);
                     if (cache.current.lists.size > 12)
@@ -201,7 +185,7 @@ export function useVodSequence(tv: TvModel) {
             ? cache.current.lists
             : new Map<string, Media[]>();
     const supplied =
-        current && tv.episodes.some((e) => e.id === current.id)
+        current && findEpisode(current, tv.episodes)
             ? tv.episodes
             : (lists.get(current?.parentId ?? '') ?? []);
     const next = current && nextEpisode(current, supplied);

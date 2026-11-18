@@ -259,16 +259,21 @@ test('Xtream catalog identity confirms a complete detail stream even without cat
 });
 
 test('an exact Stalker favorite can open before a large catalog ends', async () => {
+    let pages = 0;
     const transport = new ProviderTransport('https://backend.example');
     transport.request = async (_source, _route, params) => {
-        assert.equal(params.p, 1);
+        pages++;
+        assert(Number(params.p) <= 20);
         return {
             js: {
                 total_items: 10000,
                 max_page_items: 1,
                 data: [
                     {
-                        id: '42',
+                        id:
+                            params.p === 1
+                                ? '42'
+                                : String(100 + Number(params.p)),
                         cmd: 'https://media.example/current',
                         use_http_tmp_link: 0,
                         wowza_tmp_link: 0,
@@ -287,6 +292,7 @@ test('an exact Stalker favorite can open before a large catalog ends', async () 
         (await provider.resolve(item, new AbortController().signal)).url,
         'https://media.example/current'
     );
+    assert.equal(pages, 20);
 });
 
 for (const catalog of [

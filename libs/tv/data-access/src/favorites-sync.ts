@@ -295,8 +295,19 @@ export function mergeFavoriteSource(
         if (
             current &&
             latestFavoriteBase(current).revision > entry.state.revision
-        )
+        ) {
+            if (
+                address.content.provider === 'm3u' &&
+                media &&
+                current.record.state.member
+            )
+                sharedFavorites[key] = {
+                    ...current,
+                    media: media.get(key),
+                    m3uMissing: !media.has(key),
+                };
             continue;
+        }
         const base = entry.state;
         const hasEdit =
             current?.record.conflict || current?.record.pending.length;

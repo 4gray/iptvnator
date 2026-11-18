@@ -309,8 +309,9 @@ access refusal, instance replacement and cancellation stop the whole pass.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
-reuse the URL index for five minutes. A manual
-refresh reloads the playlist.
+reuse the URL index for five minutes. A manual refresh or an explicit channel
+save reloads the playlist. A successful deferred lookup can update availability
+after a newer membership ACK without reverting that ACK or resurrecting a removal.
 Library & sync offers removal after a successful playlist read confirms the
 favorite URL hash is missing. The last successful lookup stays in effect
 through a failed or truncated playlist refresh. A row without a stream URL
@@ -329,7 +330,8 @@ parents retain the mode encoded in their provider row. A repaired provider
 session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
 Playback allows one session repair, then reports another rejection. Lookups
-discard pages and episodes collected across a repair before caching commands.
+discard pages and episodes collected across a repair before caching commands,
+including when mixed-session rows caused an ambiguity error during the scan.
 The repair budget covers catalog, episode, file, watchdog and link requests for
 the whole playback attempt.
 Failed handshakes also consume that budget. Authentication failures stop
@@ -344,6 +346,7 @@ use the typed reference, including the series mode. A complete title-filtered
 lookup can confirm an exact ID after the bounded unfiltered scan checks for
 legacy collisions. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
+Every exact candidate completes that bounded collision scan before opening.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
@@ -367,7 +370,9 @@ Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
 whose stream ID changes keeps its compatible saved progress key and successor;
-ambiguous coordinates cannot borrow another stream's key. The receiving client
+ambiguous coordinates cannot borrow another stream's key. An exact surviving
+stream keeps its own progress even if a removed duplicate was watched later.
+The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
 An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
@@ -375,7 +380,7 @@ temporary lookup failure if fresh data shows no identity conflict.
 Positive catalog identity metadata can verify complete movie details for that
 cache; a same-ID row without identity metadata cannot. Parent repair uses the same
 pure identity rules for catalog rows and persisted hints, and retains saved hints
-when fresh rows lack them. TV-only
+when fresh rows lack them, before requesting series details. TV-only
 copies can also use complete saved playback fields. When browsing a reused ID,
 remove the unavailable shared favorite
 before adding the replacement.
