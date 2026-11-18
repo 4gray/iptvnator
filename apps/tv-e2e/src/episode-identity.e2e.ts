@@ -143,7 +143,7 @@ test('watching an unresolved series does not change either conflicting historica
     ).toBe(true);
 });
 
-test('episode watch actions for a reused series ID keep the original title progress intact', async ({
+test('unnumbered episode watch actions for a reused series ID keep the original title progress intact', async ({
     page,
 }) => {
     await start(page);
@@ -179,7 +179,7 @@ test('episode watch actions for a reused series ID keep the original title progr
                     {
                         id: 71,
                         season: 1,
-                        episode_num: 1,
+                        episode_num: undefined,
                         title: 'Synthetic replacement episode',
                         container_extension: 'mp4',
                     },

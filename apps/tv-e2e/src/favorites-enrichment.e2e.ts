@@ -10,15 +10,19 @@ for (const action of [
     'play',
     'watched',
     'reset',
+    'first-play',
 ] as const) {
+    const firstPlayback = action === 'first-play';
     const detailOnlyIdentity = action !== 'sparse';
     const fast = !['settled', 'sparse'].includes(action);
     test(
-        fast
-            ? `a ${action} action during movie enrichment preserves the borrowed record`
-            : detailOnlyIdentity
-              ? 'movie detail enrichment separates an initially borrowed resume key'
-              : 'a sparse favorite toggle preserves both conflicting archived movies',
+        firstPlayback
+            ? 'first-time movie playback does not wait for optional details'
+            : fast
+              ? `a ${action} action during movie enrichment preserves the borrowed record`
+              : detailOnlyIdentity
+                ? 'movie detail enrichment separates an initially borrowed resume key'
+                : 'a sparse favorite toggle preserves both conflicting archived movies',
         async ({ page }) => {
             let holdDetails = false;
             let blocked = false;
@@ -28,22 +32,23 @@ for (const action of [
             });
             await start(page);
             await page.route('**/xtream?**', async (route) => {
-                const action = new URL(route.request().url()).searchParams.get(
-                    'action'
-                );
-                if (action === 'get_vod_streams')
+                const requestAction = new URL(
+                    route.request().url()
+                ).searchParams.get('action');
+                if (requestAction === 'get_vod_streams')
                     return route.fulfill({
                         json: {
                             payload: [
                                 {
                                     stream_id: 42,
                                     name: 'Synthetic current movie',
+                                    container_extension: 'mp4',
                                 },
                             ],
                         },
                     });
-                if (action === 'get_vod_info') {
-                    if (holdDetails && !blocked) {
+                if (requestAction === 'get_vod_info') {
+                    if (holdDetails && (!blocked || firstPlayback)) {
                         blocked = true;
                         await gate;
                     }
@@ -67,74 +72,85 @@ for (const action of [
             await addSource(page, 'xtream', {
                 name: 'Synthetic identity portal',
             });
-            const ids = await page.evaluate(async (detailOnlyIdentity) => {
-                const db = await new Promise<IDBDatabase>((resolve) => {
-                    const r = indexedDB.open('iptvnator-tv-user-data');
-                    r.onsuccess = () => resolve(r.result);
-                });
-                const ids: string[] = [];
-                await new Promise<void>((resolve, reject) => {
-                    const tx = db.transaction('state', 'readwrite');
-                    const store = tx.objectStore('state');
-                    const r = store.get('user');
-                    r.onsuccess = () => {
-                        const saved = r.result as { data: UserData };
-                        const source = saved.data.sources[0];
-                        const base = JSON.stringify([
-                            source.id,
-                            'xtream',
-                            'movie',
-                            '42',
-                        ]);
-                        const items = [100, 200].map((tmdb, index): Media => ({
-                            id: index ? 'synthetic-replacement-key' : base,
-                            viewingBaseId: index ? base : undefined,
-                            sourceId: source.id,
-                            providerId: '42',
-                            kind: 'movie',
-                            title: `Synthetic archived movie ${index + 1}`,
-                            raw: {
-                                tmdb,
-                                sharedFavoriteIncarnation: detailOnlyIdentity
-                                    ? index
-                                        ? 'current'
-                                        : 'retired'
-                                    : undefined,
-                            },
-                        }));
-                        ids.push(...items.map((item) => item.id));
-                        if (detailOnlyIdentity) {
-                            source.libraryId = 'synthetic-library';
-                            saved.data.favoritesMode = 'shared';
-                            saved.data.favoritesConsent = 'synthetic-consent';
-                            saved.data.sharedFavoriteContexts = {
-                                [source.libraryId]: {
-                                    sourceId: source.libraryId,
-                                    provider: 'xtream',
-                                    sourceIncarnation: 'current',
-                                },
-                            };
-                        } else saved.data.favorites = items;
-                        saved.data.positions = Object.fromEntries(
-                            items.map((item, index) => [
-                                item.id,
-                                {
-                                    item,
-                                    seconds: index ? 40 : 20,
-                                    duration: 100,
-                                    updated: index + 1,
-                                },
-                            ])
-                        );
-                        store.put(saved, 'user');
-                    };
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = tx.onabort = () =>
-                        reject(new Error('Synthetic movie seed failed'));
-                });
-                db.close();
-                return ids;
-            }, detailOnlyIdentity);
+            const ids = await page.evaluate(
+                async ({ detailOnlyIdentity, firstPlayback }) => {
+                    const db = await new Promise<IDBDatabase>((resolve) => {
+                        const r = indexedDB.open('iptvnator-tv-user-data');
+                        r.onsuccess = () => resolve(r.result);
+                    });
+                    const ids: string[] = [];
+                    await new Promise<void>((resolve, reject) => {
+                        const tx = db.transaction('state', 'readwrite');
+                        const store = tx.objectStore('state');
+                        const r = store.get('user');
+                        r.onsuccess = () => {
+                            const saved = r.result as { data: UserData };
+                            const source = saved.data.sources[0];
+                            const base = JSON.stringify([
+                                source.id,
+                                'xtream',
+                                'movie',
+                                '42',
+                            ]);
+                            const items = [100, 200].map(
+                                (tmdb, index): Media => ({
+                                    id: index
+                                        ? 'synthetic-replacement-key'
+                                        : base,
+                                    viewingBaseId: index ? base : undefined,
+                                    sourceId: source.id,
+                                    providerId: '42',
+                                    kind: 'movie',
+                                    title: `Synthetic archived movie ${index + 1}`,
+                                    raw: {
+                                        tmdb,
+                                        sharedFavoriteIncarnation:
+                                            detailOnlyIdentity
+                                                ? index
+                                                    ? 'current'
+                                                    : 'retired'
+                                                : undefined,
+                                    },
+                                })
+                            );
+                            ids.push(...items.map((item) => item.id));
+                            if (detailOnlyIdentity) {
+                                source.libraryId = 'synthetic-library';
+                                saved.data.favoritesMode = 'shared';
+                                saved.data.favoritesConsent =
+                                    'synthetic-consent';
+                                saved.data.sharedFavoriteContexts = {
+                                    [source.libraryId]: {
+                                        sourceId: source.libraryId,
+                                        provider: 'xtream',
+                                        sourceIncarnation: 'current',
+                                    },
+                                };
+                            } else saved.data.favorites = items;
+                            saved.data.positions = firstPlayback
+                                ? {}
+                                : Object.fromEntries(
+                                      items.map((item, index) => [
+                                          item.id,
+                                          {
+                                              item,
+                                              seconds: index ? 40 : 20,
+                                              duration: 100,
+                                              updated: index + 1,
+                                          },
+                                      ])
+                                  );
+                            store.put(saved, 'user');
+                        };
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = tx.onabort = () =>
+                            reject(new Error('Synthetic movie seed failed'));
+                    });
+                    db.close();
+                    return ids;
+                },
+                { detailOnlyIdentity, firstPlayback }
+            );
             await page.reload();
             if (fast) await prepareLiveMedia(page);
             await nav(page, 'Movies');
@@ -157,13 +173,25 @@ for (const action of [
                                 `[data-focus="${action === 'reset' ? 'detail-start-over' : 'detail-play'}"]`
                             )
                             .click();
-                    await expect
-                        .poll(async () =>
-                            Object.keys((await snapshot(page)).positions).some(
-                                (id) => !ids.includes(id)
+                    if (firstPlayback)
+                        await expect
+                            .poll(() =>
+                                page
+                                    .locator('video')
+                                    .evaluate(
+                                        (video: HTMLVideoElement) =>
+                                            video.currentTime
+                                    )
                             )
-                        )
-                        .toBe(true);
+                            .toBeGreaterThan(0.1);
+                    else
+                        await expect
+                            .poll(async () =>
+                                Object.keys(
+                                    (await snapshot(page)).positions
+                                ).some((id) => !ids.includes(id))
+                            )
+                            .toBe(true);
                 } finally {
                     release();
                 }
@@ -183,8 +211,10 @@ for (const action of [
                     .toBe(3);
             }
             const saved = await snapshot(page);
-            expect(saved.positions[ids[0]].seconds).toBe(20);
-            expect(saved.positions[ids[1]].seconds).toBe(40);
+            if (!firstPlayback) {
+                expect(saved.positions[ids[0]].seconds).toBe(20);
+                expect(saved.positions[ids[1]].seconds).toBe(40);
+            }
             if (detailOnlyIdentity && !fast)
                 expect(
                     Object.entries(saved.positions).some(

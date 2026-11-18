@@ -185,6 +185,12 @@ export function sameFavorite(
     if (first.sourceId !== second.sourceId) return false;
     if (first.kind === 'episode' || second.kind === 'episode') {
         if (first.kind !== second.kind) return false;
+        if (
+            seriesForEpisode(first) &&
+            seriesForEpisode(second) &&
+            !compatibleEpisodeParent(first, second)
+        )
+            return false;
         const left = episodeIdentityKey(first, provider);
         const right = episodeIdentityKey(second, provider);
         if (left && right)
@@ -210,10 +216,7 @@ export function sameFavorite(
                 first.parentId !== second.parentId)
         )
             return false;
-        return (
-            (first.viewingBaseId ?? first.id) ===
-            (second.viewingBaseId ?? second.id)
-        );
+        return first.id === second.id;
     }
     if (provider === 'xtream')
         return (

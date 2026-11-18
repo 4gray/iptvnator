@@ -134,7 +134,12 @@ export async function refreshSources(
         ) {
             await merge(undefined, [previous, context.sourceIncarnation]);
             deferred.push(async () => {
-                if (signal.aborted) return 0;
+                if (
+                    signal.aborted ||
+                    !ownsLibrary(repo.data, start) ||
+                    !ownsSource(repo.data, source)
+                )
+                    return 0;
                 const media = await resolve().catch((failure: unknown) => {
                     if (signal.aborted) throw failure;
                     return undefined;
@@ -152,13 +157,8 @@ export async function refreshSources(
     return {
         verified,
         async status(skipped: number) {
-            const remaining = await Promise.all(
-                deferred.map((resolve) => resolve())
-            );
-            const unavailable = remaining.reduce(
-                (count, value) => count + value,
-                unresolved
-            );
+            let unavailable = unresolved;
+            for (const resolve of deferred) unavailable += await resolve();
             return [
                 failed
                     ? verified.size

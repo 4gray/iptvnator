@@ -25,6 +25,100 @@ const address = {
 };
 const signal = new AbortController().signal;
 
+for (const command of [undefined, '', '  '])
+    test(`an empty Stalker command does not conflict with a complete fallback (${String(command)})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'create_link')
+                return { js: { cmd: 'https://media.example/fallback' } };
+            if (params.action === 'get_all_channels') return { js: [] };
+            if (params.genre === '*' && !params.search)
+                return {
+                    js: {
+                        total_items: 2,
+                        max_page_items: 1,
+                        data:
+                            params.p === 1 ? [{ id: '42', cmd: command }] : [],
+                    },
+                };
+            return {
+                js: {
+                    total_items: 1,
+                    data: [{ id: '42', cmd: 'https://media.example/fallback' }],
+                },
+            };
+        };
+        const item = resolveFavoriteMedia(source, address, {
+            title: 'Synthetic saved channel',
+        });
+        assert(item);
+        const provider = createProvider(
+            { ...source },
+            transport,
+            async () => undefined
+        );
+        try {
+            assert.equal(
+                (await provider.resolve(item, signal)).url,
+                'https://media.example/fallback'
+            );
+        } finally {
+            provider.dispose();
+        }
+    });
+
+for (const fallback of ['genre', 'title'])
+    test(`Stalker retains conflicting nonempty commands across an incomplete scan and ${fallback} fallback`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            if (params.genre === '*' && !params.search)
+                return {
+                    js: {
+                        total_items: 2,
+                        max_page_items: 1,
+                        data:
+                            params.p === 1
+                                ? [
+                                      {
+                                          id: '42',
+                                          cmd: 'https://media.example/original',
+                                      },
+                                  ]
+                                : [],
+                    },
+                };
+            return {
+                js: {
+                    total_items: 1,
+                    data:
+                        fallback === 'genre' || params.search
+                            ? [
+                                  {
+                                      id: '42',
+                                      cmd: 'https://media.example/fallback',
+                                  },
+                              ]
+                            : [],
+                },
+            };
+        };
+        const item = resolveFavoriteMedia(source, address, {
+            title: 'Synthetic saved channel',
+        });
+        assert(item);
+        const provider = createProvider(
+            { ...source },
+            transport,
+            async () => undefined
+        );
+        try {
+            await assert.rejects(provider.resolve(item, signal), /ambiguous/);
+        } finally {
+            provider.dispose();
+        }
+    });
+
 for (const fallback of ['genre', 'title'])
     test(`a Stalker ${fallback} fallback cannot contradict an alias seen in an incomplete global scan`, async () => {
         const transport = new ProviderTransport('https://backend.example');

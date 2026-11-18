@@ -44,7 +44,7 @@ export async function hydrateSharedStalker(
               ? 'series'
               : 'movie';
     let match: { key: string; media: Media } | undefined;
-    let observed: string | undefined;
+    let observed: { key: string; media: Media } | undefined;
     let duplicate = false;
     function collect(data: Record<string, unknown>[], seen?: Set<string>) {
         for (const raw of data) {
@@ -63,27 +63,20 @@ export async function hydrateSharedStalker(
                 (!legacy || favoriteReferenceKey(legacy) !== key)
             )
                 continue;
-            const identity = JSON.stringify([
-                canonicalKey,
-                candidate.providerId,
-            ]);
-            if (observed && observed !== identity)
-                throw new Error(
-                    'The provider returned ambiguous playback entries.'
-                );
-            observed = identity;
+            const command = text(candidate.raw.cmd).trim();
+            const previousCommand = text(observed?.media.raw.cmd).trim();
             if (
-                match &&
-                (match.key !== canonicalKey ||
-                    match.media.providerId !== candidate.providerId ||
-                    (match.media.raw.cmd &&
-                        candidate.raw.cmd &&
-                        match.media.raw.cmd !== candidate.raw.cmd))
+                observed &&
+                (observed.key !== canonicalKey ||
+                    observed.media.providerId !== candidate.providerId ||
+                    (previousCommand && command && previousCommand !== command))
             )
                 throw new Error(
                     'The provider returned ambiguous playback entries.'
                 );
-            if (!match || candidate.raw.cmd)
+            if (!observed || command)
+                observed = { key: canonicalKey, media: candidate };
+            if (!match || command)
                 match = { key: canonicalKey, media: candidate };
         }
         return true;

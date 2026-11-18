@@ -21,6 +21,10 @@ export function useViewingActions(
             provider.current &&
             item.sourceId === data.activeId &&
             item.kind === 'movie' &&
+            (item.viewingBaseId !== undefined ||
+                data.positions[item.id] ||
+                data.history.some(({ item: saved }) => saved.id === item.id) ||
+                data.favorites.some((saved) => saved.id === item.id)) &&
             !item.raw.details &&
             !savedXtreamFavoriteHints(item) &&
             data.sources.find((source) => source.id === item.sourceId)

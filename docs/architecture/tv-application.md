@@ -313,6 +313,9 @@ access refusal, instance replacement and cancellation stop the whole pass.
 URL-valued display fields stay out of shared favorite snapshots.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
+hydrate cold URL playlists sequentially, bounding in-flight download and hashing
+work without holding membership delivery. Removed or disconnected sources are skipped.
+Background refreshes
 reuse the URL index for five minutes. A manual refresh or an explicit channel
 save reloads the playlist. A successful deferred lookup can update availability
 after a newer membership ACK without reverting that ACK or resurrecting a removal.
@@ -363,6 +366,7 @@ legacy collisions. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Observed collisions survive incomplete scans and genre or title fallbacks.
+That evidence includes conflicting nonempty commands for the same typed row.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
@@ -395,7 +399,11 @@ progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
+Sparse shared edits preserve known identity hints and cannot choose between
+contradictory local and shared titles at the same provider ID.
 Unavailable optional details do not block complete archived playback fields.
+First-time playback with complete catalog fields also skips optional detail
+lookups; the extra identity lookup is reserved for possible saved-key reuse.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
@@ -405,6 +413,7 @@ stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 An exact stream can resume with unknown episode numbering; coordinate fallbacks
 require a valid episode number and never guess a different stream from missing data.
+Unknown numbering still checks key ownership and conflicting parent identities.
 The receiving client
 indexes saved episode coordinates once per data revision, preserving the archive.
 Historical episodes without parent snapshots keep their key when source, parent,

@@ -55,6 +55,30 @@ const episode = (series: Media, number = 1): Media =>
 const save = (data: UserData, item: Media, seconds: number) =>
     recordProgress(data, { item, seconds, duration: 100, updated: seconds });
 
+for (const oldNumber of [undefined, 1])
+    test(`an unnumbered replacement episode cannot reuse an incompatible saved parent (${oldNumber})`, () => {
+        const old = { ...episode(parent('first', '2020')), episode: oldNumber };
+        let data = save(initial(), old, 20);
+        const replacement = {
+            ...old,
+            parentSeries: parent('first', '2021'),
+            episode: undefined,
+        };
+        const current = scopeFavoriteViewing(replacement, data);
+        assert.notEqual(current.id, old.id);
+        data = save(data, current, 40);
+        assert.equal(scopeFavoriteViewing(replacement, data).id, current.id);
+        assert.equal(data.positions[old.id].seconds, 20);
+        assert.equal(data.positions[current.id].seconds, 40);
+        assert.equal(sameFavorite(current, old, 'xtream'), false);
+        const numbered = scopeFavoriteViewing(
+            { ...replacement, episode: 1 },
+            data
+        );
+        assert.equal(numbered.id, current.id);
+        assert.equal(sameFavorite(current, numbered, 'xtream'), true);
+    });
+
 for (const incarnation of ['first', null])
     test(`the first checkpoint of a private archive retains its saved incarnation (${incarnation})`, () => {
         const original: Media = {

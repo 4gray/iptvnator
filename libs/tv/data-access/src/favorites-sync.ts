@@ -25,7 +25,11 @@ import {
     resolveFavoriteMedia,
     xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
-import { activeFavoriteEntries, favoriteMedia } from './favorites-projection';
+import {
+    activeFavoriteEntries,
+    favoriteMedia,
+    matchingFavorites,
+} from './favorites-projection';
 import { FavoritesError } from './favorites-error';
 import {
     latestFavoriteBase,
@@ -75,7 +79,8 @@ export function queueFavorite(
     );
     const state = projectPending(base, pending);
     const preceding = pending[pending.length - 1];
-    const snapshot =
+    const selected = item && 'sourceId' in item ? item : undefined;
+    let snapshot =
         (replaceConflictingIdentity && !member ? state.snapshot : undefined) ??
         (item &&
             ('sourceId' in item
@@ -98,6 +103,36 @@ export function queueFavorite(
             'Remove the unavailable favorite before saving its replacement.',
             'identity_conflict'
         );
+    if (
+        content.provider === 'xtream' &&
+        state.member &&
+        !replaceConflictingIdentity
+    ) {
+        const saved = resolveFavoriteMedia(source, address, state.snapshot);
+        const candidate =
+            selected ?? resolveFavoriteMedia(source, address, snapshot);
+        if (
+            saved &&
+            candidate &&
+            !matchingFavorites(
+                [...data.favorites, saved],
+                candidate,
+                'xtream'
+            ).includes(saved)
+        )
+            throw new FavoritesError(
+                'The favorite identity is ambiguous. Open its details and retry.',
+                'identity_conflict'
+            );
+        if (state.snapshot || snapshot)
+            snapshot = favoriteSnapshotWithoutUrls({
+                ...state.snapshot,
+                ...snapshot,
+                tmdbId: snapshot?.tmdbId ?? state.snapshot?.tmdbId,
+                releaseYear:
+                    snapshot?.releaseYear ?? state.snapshot?.releaseYear,
+            });
+    }
     const operation = parseFavoriteOperation({
         operationId: createRandomId(),
         deviceId,
@@ -107,7 +142,6 @@ export function queueFavorite(
         member,
         snapshot,
     });
-    const selected = item && 'sourceId' in item ? item : undefined;
     const entry: SharedFavoriteEntry = {
         ...current,
         ...(content.provider === 'm3u' && member && !importing && selected
@@ -347,5 +381,8 @@ export function mergeFavoriteSource(
     });
 }
 
-export { discardFavoriteIntents, setFavoriteConsent } from './favorites-archive';
+export {
+    discardFavoriteIntents,
+    setFavoriteConsent,
+} from './favorites-archive';
 export type { FavoriteSourceContext };
