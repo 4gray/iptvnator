@@ -1,12 +1,19 @@
 import { useMemo } from 'preact/hooks';
-import { scopeViewingItems } from '@iptvnator/tv/data-access';
+import {
+    scopeFavoriteSelection,
+    scopeViewingItems,
+} from '@iptvnator/tv/data-access';
 import type { UserData, Media, Catalog } from '@iptvnator/tv/util';
 
 export function useViewingContent<
     T extends { home: Media[]; episodes: Media[]; catalog: Catalog },
 >(content: T, data: UserData) {
+    const selections = (items: Media[]) =>
+        items.map((item) =>
+            item.kind === 'episode' ? item : scopeFavoriteSelection(item, data)
+        );
     const home = useMemo(
-        () => scopeViewingItems(content.home, data),
+        () => scopeViewingItems(selections(content.home), data),
         [content.home, data]
     );
     const episodes = useMemo(
@@ -16,7 +23,7 @@ export function useViewingContent<
     const catalog = useMemo(
         () => ({
             ...content.catalog,
-            items: scopeViewingItems(content.catalog.items, data),
+            items: scopeViewingItems(selections(content.catalog.items), data),
         }),
         [content.catalog, data]
     );

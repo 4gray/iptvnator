@@ -76,3 +76,30 @@ test('Stalker Live recents retain the provider catalog prefix and raw playback c
     };
     assert.deepEqual(util.recentChannels(data), [item]);
 });
+
+test('migrated Stalker radio remains distinct from TV in recents and the previous-channel pair', () => {
+    const source: Source = { ...a, provider: 'stalker' };
+    const radio: Media = {
+        ...channel(source, '42'),
+        id: util.identity(source, 'live', 'live:42'),
+        raw: { radio: 'true' },
+    };
+    const data = util.hydrateUserData({
+        sources: [source],
+        history: [progress(radio, 1)],
+    });
+    const station = data.history[0].item;
+    assert.equal(station.id, util.identity(source, 'live', 'radio:42'));
+    const television = { ...radio, raw: {} };
+    const pair = new util.ConfirmedLiveChannels();
+    pair.confirm(station, [source]);
+    pair.confirm(television, [source]);
+    assert.equal(pair.previous([source]), station);
+    assert.deepEqual(
+        util.recentChannels({
+            ...data,
+            history: [progress(television, 2), ...data.history],
+        }),
+        [television, station]
+    );
+});

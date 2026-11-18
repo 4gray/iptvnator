@@ -41,6 +41,64 @@ async function switchInDrawer(page: Page, index: number) {
     return { id, title };
 }
 
+test('Stalker radio stays in Recent channels and Previous without merging with TV', async ({
+    page,
+}) => {
+    await start(page);
+    await page.route(`${backend}/stalker?**`, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('action') !== 'get_ordered_list' ||
+            params.get('type') !== 'itv'
+        )
+            return route.fallback();
+        return route.fulfill({
+            json: {
+                payload: {
+                    js: {
+                        total_items: 2,
+                        max_page_items: 2,
+                        data: [
+                            {
+                                id: '42',
+                                name: 'Synthetic radio',
+                                radio: 'true',
+                                cmd: 'https://media.example/radio',
+                                use_http_tmp_link: 0,
+                            },
+                            {
+                                id: '43',
+                                name: 'Synthetic television',
+                                cmd: 'https://media.example/television',
+                                use_http_tmp_link: 0,
+                            },
+                        ],
+                    },
+                },
+            },
+        });
+    });
+    await addSource(page, 'stalker', { name: 'Synthetic radio portal' });
+    await playLive(page);
+    const station = await switchInDrawer(page, 0);
+    expect(JSON.parse(station.id)[3]).toBe('radio:42');
+    await switchInDrawer(page, 1);
+    await expect(previous(page)).toContainText(station.title);
+    await previous(page).click();
+    await confirmed(page, station.id);
+    await page.keyboard.press('Escape');
+    await nav(page, 'Home');
+    await expect(recents(page).locator('.channel-card')).toHaveCount(2);
+    await page.reload();
+    await expect(recents(page).locator('.channel-card')).toHaveCount(2);
+    await prepareLiveMedia(page);
+    await nav(page, 'Home');
+    await recents(page)
+        .getByRole('button', { name: /Synthetic radio Synthetic radio portal/ })
+        .click();
+    await confirmed(page, station.id);
+});
+
 test('TV Live comfort recent channels use confirmed activity, restore after reload and activate an exact source', async ({
     page,
 }) => {

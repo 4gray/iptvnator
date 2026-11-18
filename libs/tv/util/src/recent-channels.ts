@@ -1,4 +1,5 @@
 import { identity, type Media, type Source, type UserData } from './index';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 
 export function availableChannel(
     item: Media,
@@ -13,7 +14,7 @@ export function availableChannel(
                           source,
                           'live',
                           source.provider === 'stalker'
-                              ? `live:${item.providerId}`
+                              ? `${isStalkerRadioItem(item.raw) ? 'radio' : 'live'}:${item.providerId}`
                               : item.providerId
                       )
           )

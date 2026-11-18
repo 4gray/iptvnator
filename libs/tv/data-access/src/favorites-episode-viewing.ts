@@ -1,41 +1,57 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    compatibleMediaIdentity,
     seriesForEpisode,
     findEpisode,
     stalkerSeriesIdentity,
     xtreamMediaFavoriteHints,
-    xtreamFavoriteIdentityConflicts,
     type Media,
     type UserData,
     type Provider,
 } from '@iptvnator/tv/util';
+import {
+    replacementViewingKey,
+    resolveViewingIdentity,
+    viewingIdentitySignature,
+    viewingRecords,
+    type Viewed,
+} from './favorites-viewing-identity';
 
-type Viewed = { item: Media; updated: number };
-const indexes = new WeakMap<UserData, Map<string, Viewed[]>>();
+type EpisodeIndex = {
+    episodes: Map<string, Viewed[]>;
+    parents: Map<string, Media[]>;
+};
+const indexes = new WeakMap<UserData, EpisodeIndex>();
+
+function episodeScope(item: Media, provider: Provider | undefined) {
+    const parent = seriesForEpisode(item);
+    if (!parent || (provider !== 'stalker' && provider !== 'xtream'))
+        return undefined;
+    const reference =
+        provider === 'stalker' ? stalkerSeriesIdentity(parent) : undefined;
+    if (provider === 'stalker' && !reference) return undefined;
+    const parts = [
+        item.sourceId,
+        provider,
+        reference ? favoriteReferenceKey(reference) : parent.providerId,
+    ];
+    return {
+        parent,
+        parentKey: JSON.stringify(parts),
+        episodeKey:
+            Number.isInteger(item.episode) &&
+            Number(item.episode) > 0 &&
+            Number.isInteger(item.season ?? 1)
+                ? JSON.stringify([...parts, item.season ?? 1, item.episode])
+                : undefined,
+    };
+}
 
 export function episodeIdentityKey(
     item: Media,
     provider: Provider | undefined
 ) {
-    const parent = seriesForEpisode(item);
-    if (
-        !parent ||
-        !['stalker', 'xtream'].includes(provider ?? '') ||
-        !Number.isInteger(item.episode) ||
-        Number(item.episode) <= 0 ||
-        !Number.isInteger(item.season ?? 1)
-    )
-        return undefined;
-    const reference =
-        provider === 'stalker' ? stalkerSeriesIdentity(parent) : undefined;
-    if (provider === 'stalker' && !reference) return undefined;
-    return JSON.stringify([
-        item.sourceId,
-        provider,
-        reference ? favoriteReferenceKey(reference) : parent.providerId,
-        item.season ?? 1,
-        item.episode,
-    ]);
+    return episodeScope(item, provider)?.episodeKey;
 }
 
 export function episodeViewingKey(item: Media, data: UserData) {
@@ -48,23 +64,37 @@ export function episodeViewingKey(item: Media, data: UserData) {
 function viewedEpisodes(data: UserData) {
     const cached = indexes.get(data);
     if (cached) return cached;
-    const index = new Map<string, Viewed[]>();
+    const index: EpisodeIndex = { episodes: new Map(), parents: new Map() };
     const seen = new Set<string>();
-    for (const viewed of [
-        ...Object.values(data.positions),
-        ...data.history,
-        ...data.favorites.map((item) => ({ item, updated: 0 })),
-    ]) {
+    const identities = new Set<string>();
+    const { all, owners } = viewingRecords(data);
+    for (const viewed of all) {
         const { item } = viewed;
-        if (item.kind !== 'episode' || seen.has(item.id)) continue;
+        if (item.kind !== 'episode') continue;
+        const scope = episodeScope(
+            item,
+            data.sources.find((source) => source.id === item.sourceId)?.provider
+        );
+        if (!scope) continue;
+        const signature = viewingIdentitySignature(scope.parent);
+        if (!identities.has(signature)) {
+            identities.add(signature);
+            const parents = index.parents.get(scope.parentKey) ?? [];
+            parents.push(scope.parent);
+            index.parents.set(scope.parentKey, parents);
+        }
+        if (
+            !scope.episodeKey ||
+            seen.has(item.id) ||
+            owners.get(item.id)?.item !== item
+        )
+            continue;
         seen.add(item.id);
-        const key = episodeViewingKey(item, data);
-        if (!key) continue;
-        const matches = index.get(key) ?? [];
+        const matches = index.episodes.get(scope.episodeKey) ?? [];
         matches.push(viewed);
-        index.set(key, matches);
+        index.episodes.set(scope.episodeKey, matches);
     }
-    for (const matches of index.values())
+    for (const matches of index.episodes.values())
         matches.sort((a, b) => b.updated - a.updated);
     indexes.set(data, index);
     return index;
@@ -73,28 +103,34 @@ function viewedEpisodes(data: UserData) {
 export function compatibleEpisodeParent(first: Media, second: Media) {
     const left = seriesForEpisode(first);
     const right = seriesForEpisode(second);
-    if (!left || !right) return false;
-    const before = left.raw.sharedFavoriteIncarnation;
-    const after = right.raw.sharedFavoriteIncarnation;
-    return (
-        !(before !== undefined && after !== undefined && before !== after) &&
-        !xtreamFavoriteIdentityConflicts(
-            xtreamMediaFavoriteHints(left),
-            xtreamMediaFavoriteHints(right)
-        )
-    );
+    return !!left && !!right && compatibleMediaIdentity(left, right);
 }
 
 export function scopeEpisodeViewing(item: Media, data: UserData): Media {
-    const key = episodeViewingKey(item, data);
-    if (!key) return item;
-    const matches = (viewedEpisodes(data).get(key) ?? []).filter(
-        ({ item: saved }) =>
-            compatibleEpisodeParent(item, saved) &&
-            (!item.ambiguousEpisodeCoordinates ||
-                saved.providerId === item.providerId)
+    const scope = episodeScope(
+        item,
+        data.sources.find((source) => source.id === item.sourceId)?.provider
     );
-    const hints = xtreamMediaFavoriteHints(seriesForEpisode(item)!);
+    if (!scope?.episodeKey) return item;
+    const index = viewedEpisodes(data);
+    const identity = resolveViewingIdentity(
+        scope.parent,
+        index.parents.get(scope.parentKey) ?? []
+    );
+    const matches = identity.ambiguous
+        ? []
+        : (index.episodes.get(scope.episodeKey) ?? []).filter(
+              ({ item: saved }) => {
+                  const parent = seriesForEpisode(saved);
+                  return (
+                      !!parent &&
+                      identity.accepts(parent) &&
+                      (!item.ambiguousEpisodeCoordinates ||
+                          saved.providerId === item.providerId)
+                  );
+              }
+          );
+    const hints = xtreamMediaFavoriteHints(scope.parent);
     const byIdentity = (options: Viewed[]) =>
         options.find(({ item: saved }) => {
             const observed = xtreamMediaFavoriteHints(seriesForEpisode(saved)!);
@@ -115,32 +151,32 @@ export function scopeEpisodeViewing(item: Media, data: UserData): Media {
             ? byIdentity(matches)
             : undefined);
     let id = exact?.item.id;
-    const original =
-        data.positions[item.id]?.item ??
-        data.history.find((progress) => progress.item.id === item.id)?.item ??
-        data.favorites.find((saved) => saved.id === item.id);
+    const original = viewingRecords(data).owners.get(item.id)?.item;
+    const originalParent = original && seriesForEpisode(original);
     const legacy =
         original &&
+        !identity.ambiguous &&
+        !identity.conflicting &&
         !episodeViewingKey(original, data) &&
         original.providerId === item.providerId &&
         findEpisode(original, [item]);
     if (
         !id &&
-        original &&
-        !legacy &&
-        (episodeViewingKey(original, data) !== key ||
-            !compatibleEpisodeParent(item, original))
+        (identity.ambiguous ||
+            (original &&
+                !legacy &&
+                (episodeViewingKey(original, data) !== scope.episodeKey ||
+                    !originalParent ||
+                    !identity.accepts(originalParent))))
     )
-        id = JSON.stringify([
-            item.id,
-            key,
-            hints.tmdbId ?? null,
-            hints.releaseYear ?? null,
-        ]);
-    if (!id || id === item.id) return item;
-    return {
-        ...item,
-        id,
-        viewingBaseId: item.id,
-    };
+        id = replacementViewingKey(
+            item,
+            scope.parent,
+            scope.episodeKey,
+            data,
+            identity.ambiguous
+        );
+    return !id || id === item.id
+        ? item
+        : { ...item, id, viewingBaseId: item.id };
 }

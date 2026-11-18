@@ -38,7 +38,10 @@ function parentReference(parent: Media | undefined) {
     );
 }
 
-function sameParentScope(saved: Media | undefined, parent: Media) {
+export function compatibleMediaIdentity(
+    saved: Media | undefined,
+    parent: Media
+) {
     const expected = saved?.raw;
     const actual = parent.raw;
     if (
@@ -81,7 +84,7 @@ export function sameSeriesIdentity(
         first.kind !== 'series' ||
         second.kind !== 'series' ||
         first.sourceId !== second.sourceId ||
-        !sameParentScope(first, second)
+        !compatibleMediaIdentity(first, second)
     )
         return false;
     const left = parentReference(first);
@@ -95,7 +98,7 @@ function matchesParent(item: Media, parent?: Media) {
         parent?.kind === 'series' &&
         parent.id === item.parentId &&
         parent.sourceId === item.sourceId &&
-        sameParentScope(item.parentSeries, parent)
+        compatibleMediaIdentity(item.parentSeries, parent)
     );
 }
 function preserveParent(parent: Media, saved?: Media) {

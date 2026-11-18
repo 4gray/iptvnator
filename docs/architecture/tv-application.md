@@ -346,6 +346,7 @@ the whole playback attempt.
 Failed handshakes also consume that budget. Delayed responses recheck the repair
 counter; a completed concurrent repair is
 recognized by session generation even when the portal reuses its token.
+Successful link replies also recheck that generation before playback.
 Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
@@ -359,6 +360,7 @@ lookup can confirm an exact ID after the bounded unfiltered scan checks for
 legacy collisions. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
+Observed collisions survive incomplete scans and genre or title fallbacks.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
@@ -379,7 +381,12 @@ remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
 the original movie's progress. Provider IDs and shared membership keys stay stable.
 When identity metadata becomes sparse, a uniquely compatible saved key retains
-the replacement's progress. Conflicting saved identities do not establish an alias.
+the replacement's progress. Conflicting saved identities do not establish an alias,
+including parent identities saved under other episode coordinates. Replacement
+keys include the source incarnation; unresolved keys cannot overwrite a saved
+identity after metadata enrichment. Catalog selections capture the verified
+incarnation before choosing progress keys. Private archive keys stay local;
+portable imports resolve progress again against their receiving incarnation.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
@@ -393,6 +400,7 @@ Historical episodes without parent snapshots keep their key when source, parent,
 provider stream and known coordinates still match; parent repair is additive.
 Home memoizes its recovered parent for the current history, catalog and favorite
 selection so metadata completion cannot restart enrichment on every render.
+Empty Home results also keep a stable reference while a new route loads.
 An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
 temporary lookup failure if fresh data shows no identity conflict.
@@ -477,7 +485,7 @@ The shared browse state retains loaded pages and scroll positions across surface
 
 Home's Recent channels rail derives up to twelve unique Live entries from the
 existing confirmed history, newest first, retaining exact source/provider/media
-keys (including Stalker's Live prefix) and excluding unavailable sources.
+keys (including Stalker's separate Live and radio prefixes) and excluding unavailable sources.
 Focus only browses; OK activates the exact saved source and resolves a fresh link.
 Back returns to the opening Home card. Reload restores recents without starting
 video; the history cap, favorites and VOD positions keep their existing storage.

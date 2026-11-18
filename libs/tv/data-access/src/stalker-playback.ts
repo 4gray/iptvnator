@@ -104,13 +104,15 @@ export function resolveStalkerMedia(
                     },
                     signal,
                     shared
-                        ? async () => ({
-                              js: {
-                                  cmd: (await restart()).url,
-                              },
-                          })
+                        ? async () => {
+                              throw new Error(
+                                  'Stalker session changed during playback.'
+                              );
+                          }
                         : undefined
                 )) as { js?: { cmd?: string } };
+                if (shared && generation !== session.generation)
+                    return restart();
                 url = resolveStalkerPlaybackUrl(
                     source.endpoint ?? source.url,
                     cmd,

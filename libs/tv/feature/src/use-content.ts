@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'preact/hooks';
 import {
     Kind,
     CatalogSortPreferences,
@@ -39,7 +45,10 @@ export function useContent(
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
+    const home = useMemo(
+        () => (homeState.key === key ? homeState.value : []),
+        [homeState, key]
+    );
     const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [guideState, setGuideState] = useState<{

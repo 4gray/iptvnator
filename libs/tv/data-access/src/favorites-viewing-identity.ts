@@ -1,0 +1,90 @@
+import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    compatibleMediaIdentity,
+    seriesForEpisode,
+    stalkerSeriesIdentity,
+    xtreamMediaFavoriteHints,
+    type Media,
+    type UserData,
+} from '@iptvnator/tv/util';
+
+export type Viewed = { item: Media; updated: number };
+const records = new WeakMap<
+    UserData,
+    { all: Viewed[]; owners: Map<string, Viewed> }
+>();
+
+export function viewingRecords(data: UserData) {
+    let cached = records.get(data);
+    if (!cached) {
+        const all = [
+            ...Object.values(data.positions),
+            ...data.history,
+            ...data.favorites.map((item) => ({ item, updated: 0 })),
+        ];
+        const owners = new Map<string, Viewed>();
+        for (const record of all)
+            if (!owners.has(record.item.id)) owners.set(record.item.id, record);
+        cached = { all, owners };
+        records.set(data, cached);
+    }
+    return cached;
+}
+
+export function viewingIdentitySignature(item: Media) {
+    const reference = stalkerSeriesIdentity(item);
+    return JSON.stringify([
+        item.sourceId,
+        reference
+            ? favoriteReferenceKey(reference)
+            : [item.kind, item.providerId],
+        xtreamMediaFavoriteHints(item),
+        { incarnation: item.raw.sharedFavoriteIncarnation },
+    ]);
+}
+
+export function resolveViewingIdentity(current: Media, known: Media[]) {
+    const compatible = known.filter((item) =>
+        compatibleMediaIdentity(current, item)
+    );
+    const conflicting = known.filter(
+        (item) => !compatibleMediaIdentity(current, item)
+    );
+    return {
+        ambiguous: compatible.some((item, index) =>
+            compatible
+                .slice(index + 1)
+                .some((other) => !compatibleMediaIdentity(item, other))
+        ),
+        conflicting: conflicting.length > 0,
+        accepts: (item: Media) =>
+            compatibleMediaIdentity(current, item) &&
+            conflicting.every((other) => !compatibleMediaIdentity(item, other)),
+    };
+}
+
+/** An occupied key can be reused only by the same complete observed identity. */
+export function replacementViewingKey(
+    item: Media,
+    context: Media,
+    scope: string,
+    data: UserData,
+    unresolved: boolean
+) {
+    const signature = viewingIdentitySignature(context);
+    const base = JSON.stringify([item.id, scope, signature, unresolved]);
+    const { owners } = viewingRecords(data);
+    for (let variant = 0; ; variant++) {
+        const key = variant ? JSON.stringify([base, variant]) : base;
+        const owner = owners.get(key)?.item;
+        if (!owner) return key;
+        const parent =
+            owner.kind === 'episode' ? seriesForEpisode(owner) : owner;
+        if (
+            owner.kind === item.kind &&
+            parent &&
+            viewingIdentitySignature(parent) === signature
+        )
+            return key;
+    }
+}

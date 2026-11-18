@@ -14,11 +14,13 @@ import {
     xtreamMediaFavoriteHints,
 } from './favorites-refs';
 import {
+    compatibleMediaIdentity,
     type Media,
     type SharedFavoriteEntry,
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
+import { viewingRecords } from './favorites-viewing-identity';
 import type { ProviderTransport } from './transport';
 import {
     scopeFavoriteViewing,
@@ -83,10 +85,12 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
             },
         };
     if (content.provider === 'xtream') {
+        const { viewingBaseId, ...unscoped } = media;
         const { tmdbId, releaseYear } = entry.record.state.snapshot ?? {};
         const saved = xtreamMediaFavoriteHints(media);
         return {
-            ...media,
+            ...unscoped,
+            id: viewingBaseId ?? media.id,
             raw: {
                 ...raw,
                 localFavoriteHints: undefined,
@@ -101,23 +105,25 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
 }
 
 export function scopeFavoriteSelection(item: Media, data: UserData): Media {
-    item = scopeFavoriteViewing(item, data);
     if (
-        data.favoritesMode !== 'shared' ||
-        item.raw.sharedFavoriteIncarnation !== undefined
-    )
-        return item;
-    const source = data.sources.find((source) => source.id === item.sourceId);
-    if (!source?.libraryId) return item;
-    return {
-        ...item,
-        raw: {
-            ...item.raw,
-            sharedFavoriteIncarnation:
-                favoriteSourceContext(data, source.libraryId)
-                    ?.sourceIncarnation ?? null,
-        },
-    };
+        data.favoritesMode === 'shared' &&
+        item.raw.sharedFavoriteIncarnation === undefined
+    ) {
+        const source = data.sources.find(
+            (source) => source.id === item.sourceId
+        );
+        if (source?.libraryId)
+            item = {
+                ...item,
+                raw: {
+                    ...item.raw,
+                    sharedFavoriteIncarnation:
+                        favoriteSourceContext(data, source.libraryId)
+                            ?.sourceIncarnation ?? null,
+                },
+            };
+    }
+    return scopeFavoriteViewing(item, data);
 }
 
 export function activeFavoriteEntries(data: UserData) {
@@ -190,6 +196,18 @@ export function favoriteItems(data: UserData): Media[] {
     const sources = new Map(data.sources.map((source) => [source.id, source]));
     const localItems = data.favorites.map((item) => {
         const source = sources.get(item.sourceId);
+        if (
+            source?.provider === 'xtream' &&
+            (item.kind === 'movie' || item.kind === 'series')
+        ) {
+            const owner = viewingRecords(data).owners.get(item.id)?.item;
+            item =
+                owner &&
+                xtreamFavoriteKey(owner) === xtreamFavoriteKey(item) &&
+                compatibleMediaIdentity(item, owner)
+                    ? { ...item, viewingBaseId: item.viewingBaseId ?? item.id }
+                    : scopeFavoriteViewing(item, data);
+        }
         if (item.raw.sharedFavoriteIncarnation !== undefined) {
             const { sharedFavoriteIncarnation: _incarnation, ...raw } =
                 item.raw;

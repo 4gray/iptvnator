@@ -44,6 +44,7 @@ export async function hydrateSharedStalker(
               ? 'series'
               : 'movie';
     let match: { key: string; media: Media } | undefined;
+    let observed: string | undefined;
     let duplicate = false;
     function collect(data: Record<string, unknown>[], seen?: Set<string>) {
         for (const raw of data) {
@@ -62,6 +63,15 @@ export async function hydrateSharedStalker(
                 (!legacy || favoriteReferenceKey(legacy) !== key)
             )
                 continue;
+            const identity = JSON.stringify([
+                canonicalKey,
+                candidate.providerId,
+            ]);
+            if (observed && observed !== identity)
+                throw new Error(
+                    'The provider returned ambiguous playback entries.'
+                );
+            observed = identity;
             if (
                 match &&
                 (match.key !== canonicalKey ||
@@ -97,12 +107,6 @@ export async function hydrateSharedStalker(
         };
     };
     let bulk: Media | undefined;
-    const checkBulk = () => {
-        if (bulk && match && match.key !== key)
-            throw new Error(
-                'The provider returned ambiguous playback entries.'
-            );
-    };
     if (type === 'itv' || type === 'radio') {
         const response = await session
             .request({ type, action: 'get_all_channels' }, signal)
@@ -166,6 +170,7 @@ export async function hydrateSharedStalker(
                         return undefined;
                     });
                 if (!result) break;
+                collect(result.data, seen);
                 const complete = stalkerFavoritePageComplete(
                     result,
                     received,
@@ -173,8 +178,6 @@ export async function hydrateSharedStalker(
                 );
                 if (complete === undefined) break;
                 if (result.totalKnown) total = result.total;
-                if (!collect(result.data, seen)) break;
-                checkBulk();
                 received += result.data.length;
                 const exact = resolved(true) ?? bulk;
                 if (page === 19 && !search && genre === globalGenre && exact)
