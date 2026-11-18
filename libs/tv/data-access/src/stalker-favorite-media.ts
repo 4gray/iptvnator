@@ -127,8 +127,9 @@ export async function hydrateSharedStalker(
         ]),
     ];
     // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
-    for (const genre of genres)
-        for (const search of hint ? [hint, ''] : ['']) {
+    const searches = hint ? ['', hint] : [''];
+    for (const search of searches)
+        for (const genre of genres) {
             match = undefined;
             duplicate = false;
             let total: number | undefined;
@@ -149,7 +150,8 @@ export async function hydrateSharedStalker(
                     .catch((failure: unknown) => {
                         if (
                             signal.aborted ||
-                            (!search && genre === genres[genres.length - 1])
+                            (search === searches[searches.length - 1] &&
+                                genre === genres[genres.length - 1])
                         )
                             throw failure;
                         return undefined;

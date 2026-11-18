@@ -20,7 +20,12 @@ import {
     type UserData,
 } from '@iptvnator/tv/util';
 import type { ProviderTransport } from './transport';
-import { scopeFavoriteViewing, xtreamFavoriteKey } from './favorites-viewing';
+import {
+    scopeFavoriteViewing,
+    scopeViewingItems,
+    xtreamFavoriteKey,
+    sameFavorite,
+} from './favorites-viewing';
 
 /**
  * Async phase of a refresh: resolves a TV item for every member entry that a
@@ -208,9 +213,10 @@ export function favoriteItems(data: UserData): Media[] {
                     },
                 };
         }
-        return scopeFavoriteViewing(item, data);
+        return item;
     });
-    if (data.favoritesMode !== 'shared') return localItems;
+    if (data.favoritesMode !== 'shared')
+        return scopeViewingItems(localItems, data);
     const visible = new Map<string, Media>();
     const localM3u = new Map<string, Media[]>();
     const localXtream = new Map<string, Media[]>();
@@ -305,9 +311,7 @@ export function favoriteItems(data: UserData): Media[] {
                 visible.delete(favoriteDisplayKey(match, provider));
         }
     }
-    return [...visible.values()].map((item) =>
-        scopeFavoriteViewing(item, data)
-    );
+    return scopeViewingItems([...visible.values()], data);
 }
 
 export function sharedFavoriteCounts(data: UserData) {
@@ -331,37 +335,4 @@ export function sharedFavoriteCounts(data: UserData) {
     return { members, pending, conflicts, shareable };
 }
 
-export function sameFavorite(
-    first: Media,
-    second: Media,
-    provider: Source['provider'] | undefined
-): boolean {
-    if (first.sourceId !== second.sourceId) return false;
-    if (provider === 'xtream')
-        return (
-            (first.kind === 'episode' || second.kind === 'episode'
-                ? first.id === second.id
-                : xtreamFavoriteKey(first) === xtreamFavoriteKey(second)) &&
-            !xtreamFavoriteIdentityConflicts(
-                xtreamMediaFavoriteHints(first),
-                xtreamMediaFavoriteHints(second)
-            )
-        );
-    if (provider === 'stalker') {
-        const left = stalkerMediaReference(first);
-        const right = stalkerMediaReference(second);
-        if (left && right)
-            return (
-                first.kind === second.kind &&
-                favoriteReferenceKey(left) === favoriteReferenceKey(right)
-            );
-    }
-    return (
-        first.id === second.id ||
-        (provider === 'm3u' &&
-            !!first.providerId &&
-            first.raw.url === first.providerId &&
-            second.raw.url === first.providerId &&
-            second.providerId === first.providerId)
-    );
-}
+export { sameFavorite } from './favorites-viewing';

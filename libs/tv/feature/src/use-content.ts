@@ -6,10 +6,12 @@ import {
     Media,
     Program,
     ProviderClient,
+    UserData,
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { useCatalog } from './use-catalog';
+import { useViewingContent } from './use-viewing-content';
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -21,7 +23,8 @@ export function useContent(
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    data: UserData
 ) {
     const key = JSON.stringify([
         sourceId,
@@ -202,14 +205,17 @@ export function useContent(
             : 'provider',
         setError
     );
-    return {
-        ...catalog,
-        finishFocus,
-        cancelBrowse: () => browse.current.cancel(),
-        home,
-        episodes,
-        epg,
-        epgError,
-        busy: busy || catalog.catalogBusy,
-    };
+    return useViewingContent(
+        {
+            ...catalog,
+            finishFocus,
+            cancelBrowse: () => browse.current.cancel(),
+            home,
+            episodes,
+            epg,
+            epgError,
+            busy: busy || catalog.catalogBusy,
+        },
+        data
+    );
 }

@@ -57,6 +57,8 @@ export interface Media {
     seriesYear?: string;
     /** Exact parent for Home details; excludes cached episode lists. */
     parentSeries?: Media;
+    viewingBaseId?: string;
+    ambiguousEpisodeCoordinates?: boolean;
     metadata?: {
         tmdbId: number;
         cast: {
@@ -404,3 +406,5 @@ export * from './series-continuity';
 export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
+
+export * from './xtream-identity';

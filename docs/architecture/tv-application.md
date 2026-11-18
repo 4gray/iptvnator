@@ -338,8 +338,8 @@ can still be opened or removed from Favorites at their original address. Playbac
 and the programme guide use the catalog row ID. This also keeps series episode
 progress consistent between Favorites and the catalog. Favorite cards
 use the typed reference, including the series mode. A complete title-filtered
-lookup can confirm an exact ID after checking for legacy collisions when the
-catalog fits within the scan limit. Matches by stream alias require a complete
+lookup can confirm an exact ID after the bounded unfiltered scan checks for
+legacy collisions. Matches by stream alias require a complete
 global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
@@ -361,12 +361,18 @@ remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
 the original movie's progress. Provider IDs and shared membership keys stay stable.
 Resumed shared Xtream episodes verify the parent and match current episode
-coordinates before using the provider's current stream ID.
+coordinates before using the provider's current stream ID. Catalog, Home and
+episode lists receive their viewing keys before watch actions run. An episode
+whose stream ID changes keeps its compatible saved progress key and successor;
+ambiguous coordinates cannot borrow another stream's key. The receiving client
+indexes saved episode coordinates once per data revision, preserving the archive.
 An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
 temporary lookup failure if fresh data shows no identity conflict.
 Positive catalog identity metadata can verify complete movie details for that
-cache; a same-ID row without identity metadata cannot. TV-only
+cache; a same-ID row without identity metadata cannot. Parent repair uses the same
+pure identity rules for catalog rows and persisted hints, and retains saved hints
+when fresh rows lack them. TV-only
 copies can also use complete saved playback fields. When browsing a reused ID,
 remove the unavailable shared favorite
 before adding the replacement.

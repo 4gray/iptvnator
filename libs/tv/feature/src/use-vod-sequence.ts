@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import { findParentSeries, scopeViewingItems } from '@iptvnator/tv/data-access';
 import {
     LatestRequest,
     Media,
@@ -112,7 +112,10 @@ export function useVodSequence(tv: TvModel) {
                 );
         }
         const missing = Array.from(targets).filter(
-            ([id]) => !cache.current.lists.has(id)
+            ([id, { episode }]) =>
+                !cache.current.lists
+                    .get(id)
+                    ?.some((item) => item.id === episode.id)
         );
         setBusy(!!missing.length);
         // Sequential loading bounds provider pressure; duplicate parents share one request.
@@ -131,7 +134,10 @@ export function useVodSequence(tv: TvModel) {
                         );
                     if (!parent) throw Error('Exact parent unavailable');
                     const detail = await client.details(parent, job.signal);
-                    const episodes = await client.episodes(detail, job.signal);
+                    const episodes = scopeViewingItems(
+                        await client.episodes(detail, job.signal),
+                        latest.current.data
+                    );
                     if (!lane.current.owns(job)) break;
                     // Require the exact current identity before accepting a successor.
                     if (
