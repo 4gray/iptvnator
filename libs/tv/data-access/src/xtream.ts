@@ -167,8 +167,7 @@ export class XtreamProvider implements ProviderClient {
                 return item;
             throw failure;
         }
-        if (saved && (item.kind === 'series' || confirmed))
-            this.verifiedFavoriteDetails.add(result);
+        if (saved && confirmed) this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
         const seriesTitle =
             item.kind === 'series' && item.title !== `series ${item.providerId}`

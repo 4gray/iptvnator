@@ -173,6 +173,66 @@ test('ordinary Xtream catalog metadata cannot replace saved parent identity hint
     });
 });
 
+for (const snapshot of [false, true])
+    test(`repair from a shared parent keeps ordinary episodes playable offline (snapshot ${snapshot})`, async () => {
+        const parent = {
+            ...series('100'),
+            raw: { series_id: 42, tmdb_id: 100 },
+        };
+        const original = episode(parent);
+        if (!snapshot) delete original.parentSeries;
+        original.raw.container_extension = 'mp4';
+        const shared = resolveFavoriteMedia(
+            source,
+            {
+                instanceId: 'synthetic-server',
+                scope: 'shared',
+                sourceId: 'synthetic-library',
+                sourceIncarnation: 'current',
+                content: { provider: 'xtream', kind: 'series', id: '42' },
+            },
+            { tmdbId: '100' }
+        )!;
+        shared.id = parent.id;
+        const data = recordProgress(
+            { ...initialData(), sources: [source] },
+            {
+                item: original,
+                seconds: 15,
+                duration: 100,
+                updated: 1,
+            }
+        );
+        const repaired = recoverSeriesContext(data, [shared]);
+        const item = repaired.history[0].item;
+        assert.equal(item.parentSeries?.raw.sharedFavoriteHints, undefined);
+        assert.equal(item.parentSeries?.raw.sharedReference, undefined);
+        assert.equal(item.parentSeries?.raw.localFavoriteHints, undefined);
+        assert.equal(item.parentSeries?.raw.tmdb_id, '100');
+        assert.equal(recoverSeriesContext(repaired, [shared]), repaired);
+        let requests = 0;
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => {
+            requests++;
+            throw new Error('Synthetic outage');
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            assert.match(
+                (await provider.resolve(item, new AbortController().signal))
+                    .url,
+                /\/71\.mp4$/
+            );
+            assert.equal(requests, 0);
+        } finally {
+            provider.dispose();
+        }
+    });
+
 test('a Stalker title-filtered exact hit cannot bypass an unfiltered legacy collision', async () => {
     const portal: Source = { ...source, provider: 'stalker', full: false };
     const transport = new ProviderTransport('https://backend.example');

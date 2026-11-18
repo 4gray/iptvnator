@@ -160,7 +160,7 @@ test('a partial Stalker bulk catalog cannot supply a match missing from the orde
                           {
                               id: '1042',
                               stream_id: '42',
-                              cmd: 'https://media.example/stale',
+                              cmd: 'https://media.example/current',
                           },
                       ],
                   }

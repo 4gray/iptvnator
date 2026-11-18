@@ -2169,6 +2169,9 @@ bulk or ordered result as complete. A first response containing the full declare
 total remains complete even if the advertised page size is smaller. Without an ordered count, an empty page
 confirms the end of the scan, including after a short page. Malformed rows
 invalidate the page before it can count toward completion.
+Valid rows from incomplete or partly malformed replies still establish command
+collision evidence in TV and Electron/PWA. They cannot become playback
+candidates until their response passes completeness validation.
 Ordinary browsing retains ID-less objects in their wire positions; favorite
 completeness validation does not filter them ahead of client-page slicing.
 Resolved commands remain local and never enter a shared snapshot. The global

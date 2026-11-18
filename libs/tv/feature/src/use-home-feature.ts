@@ -21,7 +21,8 @@ export function useHomeFeature(
             continueWatching(tv.data, 8, lists).map((progress) => {
                 const item = withSeriesContext(
                     progress.item,
-                    seriesForEpisode(progress.item, [...tv.home, ...favorites])
+                    seriesForEpisode(progress.item, [...tv.home, ...favorites]),
+                    true
                 );
                 return item === progress.item
                     ? progress

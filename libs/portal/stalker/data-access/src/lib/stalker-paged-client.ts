@@ -37,14 +37,24 @@ function hasTotal(value: unknown) {
     return value != null && (typeof value !== 'string' || value.trim() !== '');
 }
 
-export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
+function bulkData(response: unknown) {
     const js = (response as { js?: unknown } | undefined)?.js;
-    const envelope = js as { data?: unknown; total_items?: unknown };
-    const data = Array.isArray(js) ? js : envelope?.data;
+    return Array.isArray(js) ? js : (js as { data?: unknown })?.data;
+}
+
+/** Valid observed rows still establish collisions when the reply is incomplete. */
+export function stalkerBulkRows(response: unknown): StalkerWireRow[] {
+    const data = bulkData(response);
+    return Array.isArray(data) ? data.filter(isWireRow) : [];
+}
+
+export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
+    const data = bulkData(response);
+    const envelope = (response as { js?: { total_items?: unknown } })?.js;
     if (
         !Array.isArray(data) ||
-        (hasTotal(envelope.total_items) &&
-            Number(envelope.total_items) !== data.length) ||
+        (hasTotal(envelope?.total_items) &&
+            Number(envelope?.total_items) !== data.length) ||
         !data.every(isWireRow)
     )
         return [];

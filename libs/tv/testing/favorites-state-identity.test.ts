@@ -15,6 +15,7 @@ import {
     identity,
     initialData,
     recordProgress,
+    xtreamMediaFavoriteHints,
     withSeriesContext,
     type Media,
     type Source,
@@ -71,6 +72,24 @@ const watched = (item: Media, seconds: number) => ({
     duration: 100,
     updated: seconds,
 });
+
+for (const raw of [{}, { tmdb_id: '100' }, { year: '2000' }])
+    test(`sparse checkpoints retain the known movie identity (${JSON.stringify(raw)})`, () => {
+        const saved = recordProgress(data, watched(movie, 20));
+        const sparse = scopeFavoriteViewing({ ...movie, raw }, saved);
+        assert.equal(sparse.id, movie.id);
+        const current = recordProgress(saved, watched(sparse, 40));
+        assert.deepEqual(
+            xtreamMediaFavoriteHints(current.positions[movie.id].item),
+            { tmdbId: '100', releaseYear: '2000' }
+        );
+        assert.equal(current.positions[movie.id].seconds, 40);
+        assert.notEqual(
+            scopeFavoriteViewing({ ...movie, raw: { tmdb_id: '200' } }, current)
+                .id,
+            movie.id
+        );
+    });
 
 test('repairing an exact historical episode without a parent snapshot preserves its progress key', () => {
     const parent: Media = {

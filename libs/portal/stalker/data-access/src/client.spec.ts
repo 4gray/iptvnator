@@ -1,11 +1,26 @@
 import {
     completeStalkerBulkRows,
+    stalkerBulkRows,
     stalkerFavoritePageComplete,
     StalkerPagedCatalog,
 } from './client';
 
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
+
+    it('retains valid collision evidence without accepting an incomplete bulk reply', () => {
+        const conflicting = { ...row, cmd: 'https://media.example/other' };
+        const response = { js: { total_items: 3, data: [row, conflicting] } };
+        expect(stalkerBulkRows(response)).toEqual([row, conflicting]);
+        expect(completeStalkerBulkRows(response)).toEqual([]);
+        expect(stalkerBulkRows({ js: [row, null, {}, conflicting] })).toEqual([
+            row,
+            conflicting,
+        ]);
+        expect(stalkerBulkRows({ js: { data: 'invalid' } })).toEqual([]);
+        expect(stalkerBulkRows(undefined)).toEqual([]);
+        expect(completeStalkerBulkRows(undefined)).toEqual([]);
+    });
 
     it('keeps ordinary wire offsets when an object has no provider ID, while favorite lookup rejects it', async () => {
         const catalog = new StalkerPagedCatalog(async (params) => ({

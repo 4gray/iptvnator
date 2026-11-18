@@ -31,44 +31,55 @@ for (const mode of [
     'ambiguous',
     'changed-episode-id',
     'exact-duplicate',
+    'unconfirmed-parent',
 ])
     test(`a resumed shared Xtream episode validates its parent and current coordinates (${mode})`, async () => {
         let restarted = false;
         const transport = new ProviderTransport('https://backend.example');
-        transport.request = async () => ({
-            info: {
-                tmdb: restarted && mode === 'reused-parent' ? 200 : 100,
-                name: 'Synthetic series',
-            },
-            episodes: {
-                '1':
-                    restarted && mode === 'removed-episode'
-                        ? []
-                        : Array.from(
-                              {
-                                  length:
-                                      restarted &&
-                                      ['ambiguous', 'exact-duplicate'].includes(
-                                          mode
-                                      )
-                                          ? 2
-                                          : 1,
-                              },
-                              (_, index) => ({
-                                  id: restarted
-                                      ? (mode === 'exact-duplicate' ? 71 : 72) +
-                                        index
-                                      : 71,
-                                  episode_num: 1,
-                                  season: 1,
-                                  container_extension: restarted
-                                      ? 'mkv'
-                                      : 'mp4',
-                                  title: 'Synthetic episode',
-                              })
-                          ),
-            },
-        });
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_series'
+                ? [{ series_id: 42 }]
+                : {
+                      info: {
+                          tmdb:
+                              restarted && mode === 'unconfirmed-parent'
+                                  ? undefined
+                                  : restarted && mode === 'reused-parent'
+                                    ? 200
+                                    : 100,
+                          name: 'Synthetic series',
+                      },
+                      episodes: {
+                          '1':
+                              restarted && mode === 'removed-episode'
+                                  ? []
+                                  : Array.from(
+                                        {
+                                            length:
+                                                restarted &&
+                                                [
+                                                    'ambiguous',
+                                                    'exact-duplicate',
+                                                ].includes(mode)
+                                                    ? 2
+                                                    : 1,
+                                        },
+                                        (_, index) => ({
+                                            id: restarted
+                                                ? (mode === 'exact-duplicate'
+                                                      ? 71
+                                                      : 72) + index
+                                                : 71,
+                                            episode_num: 1,
+                                            season: 1,
+                                            container_extension: restarted
+                                                ? 'mkv'
+                                                : 'mp4',
+                                            title: 'Synthetic episode',
+                                        })
+                                    ),
+                      },
+                  };
         const parent = resolveFavoriteMedia(source, address, { tmdbId: '100' });
         assert(parent);
         const first = createProvider(source, transport, async () => undefined);

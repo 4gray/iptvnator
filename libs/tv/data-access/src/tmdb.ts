@@ -272,7 +272,8 @@ export class TvMetadata {
                                       artwork(tmdbStillUrl(match.still_path)) ||
                                       e.episodeStill,
                               },
-                              parent
+                              parent,
+                              true
                           );
                 }),
             };

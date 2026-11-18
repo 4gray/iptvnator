@@ -1,6 +1,7 @@
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     completeStalkerBulkRows,
+    stalkerBulkRows,
     stalkerFavoritePageComplete,
     StalkerPagedCatalog,
     hasStalkerLinkFlagEvidence,
@@ -79,7 +80,6 @@ export async function hydrateSharedStalker(
             if (!match || command)
                 match = { key: canonicalKey, media: candidate };
         }
-        return true;
     }
     const resolved = (exact = false) => {
         if (duplicate && match?.key !== key) return;
@@ -108,8 +108,8 @@ export async function hydrateSharedStalker(
                     throw error;
                 return undefined;
             });
-        const channels = completeStalkerBulkRows(response);
-        if (collect(channels, new Set())) {
+        collect(stalkerBulkRows(response), new Set());
+        if (completeStalkerBulkRows(response).length) {
             // Bulk listings may omit entire genres.
             bulk = resolved(true);
         }

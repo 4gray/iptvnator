@@ -25,6 +25,45 @@ const address = {
 };
 const signal = new AbortController().signal;
 
+for (const malformed of [false, true])
+    test(`incomplete bulk replies retain observed Stalker command collisions (malformed ${malformed})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        let links = 0;
+        const row = { id: '42', cmd: 'https://media.example/first' };
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'create_link') {
+                links++;
+                return { js: { cmd: params.cmd } };
+            }
+            if (params.action === 'get_all_channels')
+                return {
+                    js: {
+                        total_items: 3,
+                        data: [
+                            row,
+                            { ...row, cmd: 'https://media.example/second' },
+                            ...(malformed ? [null] : []),
+                        ],
+                    },
+                };
+            return { js: { total_items: 1, data: [row] } };
+        };
+        const item = resolveFavoriteMedia(source, address, {
+            title: 'Synthetic saved channel',
+        })!;
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            await assert.rejects(provider.resolve(item, signal), /ambiguous/);
+            assert.equal(links, 0);
+        } finally {
+            provider.dispose();
+        }
+    });
+
 for (const command of [undefined, '', '  '])
     test(`an empty Stalker command does not conflict with a complete fallback (${String(command)})`, async () => {
         const transport = new ProviderTransport('https://backend.example');

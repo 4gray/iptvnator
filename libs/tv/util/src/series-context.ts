@@ -1,4 +1,4 @@
-import type { Media, UserData } from './index';
+import type { Media, UserData, Provider } from './index';
 import {
     favoriteReferenceKey,
     stalkerFavoriteReference,
@@ -74,18 +74,37 @@ export function compatibleMediaIdentity(
 export const mediaTitle = (item: Media) =>
     item.kind === 'episode' ? item.seriesTitle || item.title : item.title;
 
-export function preserveViewingIncarnation(
+export function preserveViewingIdentity(
     item: Media,
-    previous?: Media
+    previous?: Media,
+    provider?: Provider
 ): Media {
     const incarnation = previous?.raw.sharedFavoriteIncarnation;
-    return item.viewingBaseId !== undefined &&
+    if (
+        item.viewingBaseId !== undefined &&
         item.raw.sharedFavoriteIncarnation === undefined &&
         incarnation !== undefined
-        ? {
-              ...item,
-              raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
-          }
+    )
+        item = {
+            ...item,
+            raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
+        };
+    if (
+        provider !== 'xtream' ||
+        item.kind !== 'movie' ||
+        previous?.kind !== item.kind ||
+        previous.sourceId !== item.sourceId ||
+        previous.providerId !== item.providerId ||
+        !compatibleMediaIdentity(previous, item)
+    )
+        return item;
+    const before = xtreamMediaFavoriteHints(previous);
+    const after = xtreamMediaFavoriteHints(item);
+    const raw = { ...item.raw };
+    if (before.tmdbId && !after.tmdbId) raw.tmdb_id = before.tmdbId;
+    if (before.releaseYear && !after.releaseYear) raw.year = before.releaseYear;
+    return raw.tmdb_id !== item.raw.tmdb_id || raw.year !== item.raw.year
+        ? { ...item, raw }
         : item;
 }
 
@@ -169,7 +188,12 @@ export function seriesForEpisode(item: Media, parents: Media[] = []) {
     return candidate ? preserveParent(candidate, item.parentSeries) : undefined;
 }
 
-export function withSeriesContext(episode: Media, parent?: Media): Media {
+/** Repair must not opt an existing local episode into shared playback. */
+export function withSeriesContext(
+    episode: Media,
+    parent?: Media,
+    repair = false
+): Media {
     if (
         episode.kind !== 'episode' ||
         !parent ||
@@ -181,10 +205,15 @@ export function withSeriesContext(episode: Media, parent?: Media): Media {
     const preserved = preserveParent(parent, saved);
     const raw = { ...preserved.raw };
     const hints = xtreamMediaFavoriteHints(preserved);
-    if (raw.details) {
-        if (hints.tmdbId) raw.tmdb_id = hints.tmdbId;
-        if (hints.releaseYear) raw.year = hints.releaseYear;
-    }
+    if (hints.tmdbId) raw.tmdb_id = hints.tmdbId;
+    if (hints.releaseYear) raw.year = hints.releaseYear;
+    if (repair)
+        for (const field of [
+            'sharedReference',
+            'sharedFavoriteHints',
+            'localFavoriteHints',
+        ])
+            if (!saved?.raw[field]) delete raw[field];
     delete raw.details;
     const snapshot: Media = {
         id: parent.id,
@@ -238,7 +267,8 @@ export function recoverSeriesContext(
         const candidates = known.get(value.parentId ?? '') ?? [];
         const next = withSeriesContext(
             value,
-            seriesForEpisode(value, candidates)
+            seriesForEpisode(value, candidates),
+            true
         );
         if (next !== value) changed = true;
         return next;

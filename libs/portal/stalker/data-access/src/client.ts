@@ -28,6 +28,7 @@ export {
 } from './lib/stores/utils/stalker-sorting';
 export {
     completeStalkerBulkRows,
+    stalkerBulkRows,
     stalkerFavoritePageComplete,
     StalkerPagedCatalog,
 } from './lib/stalker-paged-client';

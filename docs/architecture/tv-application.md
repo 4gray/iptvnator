@@ -369,6 +369,8 @@ global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Observed collisions survive incomplete scans and genre or title fallbacks.
 That evidence includes conflicting nonempty commands for the same typed row.
+Valid rows in an incomplete or partly malformed bulk reply still establish
+collision evidence; only a complete bulk reply can supply a playback candidate.
 Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
@@ -399,6 +401,8 @@ Archive checkpoints preserve their original incarnation after the archive entry 
 Scoped keys recheck enriched identity metadata before selecting or writing
 progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.
+Compatible movie checkpoints retain previously known identity hints when the
+current catalog is sparse, without adding shared-playback markers.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
 Sparse shared edits preserve known identity hints and cannot choose between
@@ -411,7 +415,9 @@ Unavailable optional details do not block complete archived playback fields.
 First-time playback with complete catalog fields also skips optional detail
 lookups; the extra identity lookup is reserved for possible saved-key reuse.
 Resumed shared Xtream episodes verify the parent and match current episode
-coordinates before using the provider's current stream ID. Catalog, Home and
+coordinates before using the provider's current stream ID. Episode lookups
+require confirmation of known parent hints; matching the series
+ID alone does not verify a saved shared episode. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
 whose stream ID changes keeps its compatible saved progress key and successor.
 Different episode coordinates sharing one stream ID keep distinct rows and keys.

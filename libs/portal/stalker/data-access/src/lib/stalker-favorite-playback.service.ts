@@ -11,6 +11,7 @@ import { executeStalkerRequest } from './stores/utils/stalker-request.utils';
 import { firstNonBlankStalkerId } from './stalker-vod.utils';
 import {
     completeStalkerBulkRows,
+    stalkerBulkRows,
     stalkerFavoritePageComplete,
     StalkerPagedCatalog,
 } from './stalker-paged-client';
@@ -98,11 +99,12 @@ export class StalkerFavoritePlaybackResolver {
             return candidate;
         };
         const found = new Map<string, StalkerPortalItem>();
+        let accepted: StalkerPortalItem | undefined;
         let canonicalFound = false;
         let plainFound = false;
         const command = (row: StalkerPortalItem) =>
             typeof row.cmd === 'string' ? row.cmd.trim() : '';
-        const collect = (row: Record<string, unknown>) => {
+        const collect = (row: Record<string, unknown>, confirmed = true) => {
             const candidate = match(row);
             if (!candidate) return;
             const canonical = stalkerFavoriteReference({
@@ -110,14 +112,6 @@ export class StalkerFavoritePlaybackResolver {
                 id: firstNonBlankStalkerId(candidate.stream_id, candidate.id),
             })!;
             const key = favoriteReferenceKey(canonical);
-            if (key === expectedKey) canonicalFound = true;
-            if (
-                key === expectedKey &&
-                (!requireCommand || command(candidate)) &&
-                favoriteReferenceKey(stalkerFavoriteReference(candidate)!) ===
-                    key
-            )
-                plainFound = true;
             const previous = found.get(key);
             if (
                 (found.size && !previous) ||
@@ -128,9 +122,19 @@ export class StalkerFavoritePlaybackResolver {
             )
                 throw new Error('nothing_to_play');
             if (!previous || command(candidate)) found.set(key, candidate);
+            if (!confirmed) return;
+            if (!accepted || command(candidate)) accepted = candidate;
+            if (key === expectedKey) canonicalFound = true;
+            if (
+                key === expectedKey &&
+                (!requireCommand || command(candidate)) &&
+                favoriteReferenceKey(stalkerFavoriteReference(candidate)!) ===
+                    key
+            )
+                plainFound = true;
         };
         const selected = () => {
-            const candidate = found.values().next().value;
+            const candidate = accepted;
             return candidate && (!requireCommand || command(candidate))
                 ? { ...candidate, id: reference.id }
                 : undefined;
@@ -141,7 +145,8 @@ export class StalkerFavoritePlaybackResolver {
                 playlist,
                 { type, action: 'get_all_channels' }
             ).catch(() => undefined);
-            for (const row of completeStalkerBulkRows(result)) collect(row);
+            const complete = completeStalkerBulkRows(result).length > 0;
+            for (const row of stalkerBulkRows(result)) collect(row, complete);
         }
         const bulk = selected();
         if (bulk) return bulk;
@@ -173,10 +178,10 @@ export class StalkerFavoritePlaybackResolver {
                     received,
                     total
                 );
+                for (const row of result.data) collect(row, end !== undefined);
                 if (end === undefined) break;
                 if (result.totalKnown) total = result.total;
                 received += result.data.length;
-                for (const row of result.data) collect(row);
                 const direct = plainFound ? selected() : undefined;
                 if (direct) return direct;
                 if (end) {

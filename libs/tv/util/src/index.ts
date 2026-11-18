@@ -5,7 +5,7 @@ import type {
     FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
-import { preserveViewingIncarnation } from './series-context';
+import { preserveViewingIdentity } from './series-context';
 import {
     CatalogSort,
     CatalogSortPreferences,
@@ -279,10 +279,12 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
                         previous.watchedUpdated >= progress.updated))))
     )
         return data;
-    const item = preserveViewingIncarnation(
+    const item = preserveViewingIdentity(
         progress.item,
         previous?.item ??
-            data.favorites.find((item) => item.id === progress.item.id)
+            data.favorites.find((item) => item.id === progress.item.id),
+        data.sources.find((source) => source.id === progress.item.sourceId)
+            ?.provider
     );
     if (item !== progress.item) progress = { ...progress, item };
     return {

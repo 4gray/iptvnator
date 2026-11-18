@@ -209,6 +209,58 @@ describe('receiving-device Stalker favorite playback', () => {
         ).rejects.toThrow('nothing_to_play');
         expect(send).toHaveBeenCalledTimes(3);
     });
+    it.each(['bulk', 'ordered'])(
+        'retains command collisions observed in an incomplete %s reply',
+        async (stage) => {
+            const row = {
+                id: '42',
+                stream_id: '84',
+                cmd: 'https://media.example/first',
+            };
+            send.mockImplementation(async (_event, { params }) => {
+                if (params.action === 'get_all_channels' && stage !== 'bulk')
+                    return { js: [] };
+                if (params.action === 'get_all_channels' || params.search)
+                    return {
+                        js: {
+                            total_items: 3,
+                            max_page_items: 3,
+                            data: [
+                                row,
+                                { ...row, cmd: 'https://media.example/second' },
+                            ],
+                        },
+                    };
+                return { js: { total_items: 1, data: [row] } };
+            });
+            await expect(
+                resolver.resolve(playlist, {
+                    id: '42',
+                    favoriteContentType: 'itv',
+                    title: 'Synthetic saved channel',
+                })
+            ).rejects.toThrow('nothing_to_play');
+        }
+    );
+    it('does not play a canonical row observed only in an incomplete bulk reply', async () => {
+        send.mockImplementation(async (_event, { params }) => ({
+            js:
+                params.action === 'get_all_channels'
+                    ? {
+                          total_items: 2,
+                          data: [
+                              { id: '42', cmd: 'https://media.example/only' },
+                          ],
+                      }
+                    : { total_items: 0, data: [] },
+        }));
+        await expect(
+            resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'itv',
+            })
+        ).rejects.toThrow('nothing_to_play');
+    });
     it.each([true, false])(
         'checks after a short page before accepting an alias when the total is absent (valid end %s)',
         async (valid) => {
