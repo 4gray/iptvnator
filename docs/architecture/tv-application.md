@@ -301,7 +301,8 @@ For a confirmed Xtream removal, the operation uses the current server identity
 while its local replay retains the originally selected title.
 Disconnecting or changing consent ends the old scope. The TV retains the selected
 item for an unsent edit independently
-of the server's projection. Turning sharing off restores the local archive and
+of the server's projection. Disconnect restores those edits and drops the shared
+projection. Turning sharing off restores the local archive and
 applies unsent Xtream edits in order, even when successive edits use the same
 provider ID for different titles. Removing a TV-only
 favorite requires no server connection, including on a linked source.
@@ -333,7 +334,9 @@ access refusal, instance replacement and cancellation stop the whole pass.
 Sources retired before membership lookup or during delivery count as unrefreshed; status asks for
 a library-source refresh instead of reporting a successful synchronization.
 This includes linked sources replaced while an earlier source lookup is pending.
-URL-valued display fields stay out of shared favorite snapshots.
+URL-valued display fields stay out of shared favorite snapshots. Invalid
+category IDs are omitted while valid identity hints are kept.
+Bulk import prepares references before writing the outbox in one update.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 hydrate cold URL playlists sequentially, bounding in-flight download and hashing
@@ -513,7 +516,9 @@ Zero years, including `0000-00-00`, are excluded from display-year fallbacks.
 Shared identity retains valid historical years in TV, Electron and PWA.
 Viewing source provenance is captured for linked sources in both shared and
 TV-only mode. On a TV-only library refresh, verified source contexts publish with
-the source list. That refresh does not read membership or send edits. A fresh unverified catalog selection cannot borrow a checkpoint
+the source list, including when reconnecting through a different library URL
+returns to TV-only mode. That refresh does not read membership or send edits.
+A fresh unverified catalog selection cannot borrow a checkpoint
 from a retired verified source; explicit archive aliases retain their own keys.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.

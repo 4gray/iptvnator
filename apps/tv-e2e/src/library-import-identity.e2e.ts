@@ -45,6 +45,28 @@ test('bulk import keeps conflicting titles and retired source favorites local', 
     await put(request, sourceId, connection);
     const current = await incarnation();
     expect(current).not.toBe(retired);
+    await page.addInitScript(() => {
+        const writes: number[] = [];
+        Object.defineProperty(window, 'syntheticFavoriteImportWrites', {
+            value: writes,
+        });
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (
+            value: unknown,
+            key?: IDBValidKey
+        ) {
+            if (this.name === 'state' && key === 'user') {
+                const data = (value as { data: UserData }).data;
+                const pending = Object.values(data.sharedFavorites).reduce(
+                    (total, entry) =>
+                        total + (entry.importOperations?.length ?? 0),
+                    0
+                );
+                if (pending > (writes.at(-1) ?? 0)) writes.push(pending);
+            }
+            return put.call(this, value, key);
+        };
+    });
     const address = page.url();
     await page.route(address, (route) =>
         route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
@@ -82,6 +104,18 @@ test('bulk import keeps conflicting titles and retired source favorites local', 
                         },
                     }));
                     saved.data.favorites.push(
+                        {
+                            id: 'synthetic-current-film',
+                            sourceId: source.id,
+                            providerId: '45',
+                            kind: 'movie',
+                            title: 'Synthetic current movie',
+                            raw: {
+                                stream_id: 45,
+                                tmdb_id: 300,
+                                sharedFavoriteIncarnation: current,
+                            },
+                        },
                         {
                             id: 'synthetic-archived-tracked',
                             sourceId: source.id,
@@ -130,7 +164,12 @@ test('bulk import keeps conflicting titles and retired source favorites local', 
         '3 TV favorites kept local'
     );
     const data = await snapshot(page);
-    expect(data.favorites).toHaveLength(4);
+    expect(data.favorites).toHaveLength(5);
+    expect(
+        await page.evaluate(() =>
+            Reflect.get(window, 'syntheticFavoriteImportWrites')
+        )
+    ).toEqual([2]);
     const response = await request.get(
         `${server}/v1/favorites/sources/${sourceId}/items`,
         {
@@ -138,6 +177,13 @@ test('bulk import keeps conflicting titles and retired source favorites local', 
         }
     );
     const entries = (await response.json()).entries;
-    expect(entries).toHaveLength(1);
-    expect(entries[0].state.snapshot.tmdbId).toBe('100');
+    expect(entries).toHaveLength(2);
+    expect(
+        entries
+            .map(
+                (entry: { state: { snapshot: { tmdbId: string } } }) =>
+                    entry.state.snapshot.tmdbId
+            )
+            .sort()
+    ).toEqual(['100', '300']);
 });

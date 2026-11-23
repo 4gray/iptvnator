@@ -395,4 +395,10 @@ test('embedded Stalker favorites only share a usable episode list', async () => 
     const legacy = resolveFavoriteMedia(portal, { ...scope, content });
     assert(legacy);
     assert.deepEqual(await mediaFavoriteReference(legacy, portal), content);
+    assert.equal(
+        await mediaFavoriteReference(legacy, portal, {
+            requireEpisodeList: true,
+        }),
+        null
+    );
 });

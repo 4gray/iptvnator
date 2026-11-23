@@ -155,7 +155,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                 ]}
                 onChange={(value) => {
                     if (value === 'shared') {
-                        if (sync.shareableCount) setAskUpload(true);
+                        if (sync.counts.uploadCandidates) setAskUpload(true);
                         else void sync.setShared(true);
                     } else void sync.setShared(false);
                 }}
@@ -261,7 +261,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                         >
                             Refresh favorites now
                         </button>
-                        {sync.shareableCount ? (
+                        {sync.counts.uploadCandidates ? (
                             <button
                                 disabled={sync.busy || !!tv.playing}
                                 data-focus="favorites:upload"
@@ -281,9 +281,9 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                     close={() => setAskUpload(false)}
                 >
                     <p>
-                        {sync.shareableCount} favorites on this TV can be shared
-                        with the server. Items already on the server are
-                        skipped. Nothing is deleted from this TV.
+                        {sync.counts.uploadCandidates} TV favorites are from
+                        linked sources. Eligible favorites are uploaded. Any
+                        skipped favorites stay on this TV.
                     </p>
                     <div class="tv-card-options" role="group">
                         <button

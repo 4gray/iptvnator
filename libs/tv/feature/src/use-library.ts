@@ -7,8 +7,22 @@ import {
     ServerFavorites,
     ServerLibrary,
 } from '@iptvnator/tv/data-access';
-import { LatestRequest, type UserData } from '@iptvnator/tv/util';
+import {
+    LatestRequest,
+    type LibrarySettings,
+    type UserData,
+} from '@iptvnator/tv/util';
 import { contextFor } from './favorites-network';
+
+function sameLibrary(
+    current: UserData['library'],
+    settings: Pick<LibrarySettings, 'instanceId' | 'url'>
+) {
+    return (
+        current?.instanceId === settings.instanceId &&
+        current.url === settings.url
+    );
+}
 
 async function verifyLocalViewingSources(
     result: Awaited<ReturnType<ServerLibrary['read']>>,
@@ -79,11 +93,13 @@ export function useLibrary(
             const result = source
                 ? await client.upload(source, job.signal)
                 : await client.read(job.signal);
+            const latestData = latest.current.data;
             const contexts =
-                snapshot.data.favoritesMode === 'local'
+                latestData.favoritesMode === 'local' ||
+                !sameLibrary(latestData.library, result.settings)
                     ? await verifyLocalViewingSources(
                           result,
-                          snapshot.data,
+                          latestData,
                           job.signal
                       )
                     : undefined;
@@ -94,18 +110,16 @@ export function useLibrary(
                     throw new LibraryError(
                         'Library refresh deferred while playing. Saved sources are unchanged.'
                     );
-                const same =
-                    current.library?.instanceId ===
-                        result.settings.instanceId &&
-                    current.library.url === result.settings.url;
+                const same = sameLibrary(current.library, result.settings);
+                const next = same ? current : disconnectLibrary(current);
                 return mergeLibrary(
-                    same ? current : disconnectLibrary(current),
+                    next,
                     {
                         ...result.settings,
                         originals: same ? current.library!.originals : {},
                     },
                     result.sources,
-                    current.favoritesMode === 'local' ? contexts : undefined
+                    next.favoritesMode === 'local' ? contexts : undefined
                 );
             });
             if (lane.current.owns(job))

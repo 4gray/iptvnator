@@ -1,5 +1,4 @@
 import { favoriteSourceContext } from '@iptvnator/tv/util';
-import { discardFavoriteIntents } from './favorites-sync';
 import {
     restoreLocalFavoriteEdits,
     retireFavoriteContexts,
@@ -240,11 +239,12 @@ export function mergeLibrary(
 
 /** Disconnect keeps downloaded sources and viewing data; linked locals regain their config. */
 export function disconnectLibrary(data: UserData): UserData {
-    return discardFavoriteIntents({
+    return {
         ...restoreLocalFavoriteEdits(data),
         library: undefined,
         favoritesMode: 'local',
         favoritesConsent: '',
+        sharedFavorites: {},
         sharedFavoriteContexts: {},
         sources: data.sources.map((s) => {
             const original = data.library?.originals[s.id];
@@ -252,5 +252,5 @@ export function disconnectLibrary(data: UserData): UserData {
             const { libraryId: _link, ...local } = s;
             return local;
         }),
-    });
+    };
 }

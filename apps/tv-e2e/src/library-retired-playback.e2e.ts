@@ -14,6 +14,58 @@ import { connect, headers, put, server, snapshot } from './library-fixtures';
 import { prepareLiveMedia } from './live-media';
 import type { UserData } from '@iptvnator/tv/util';
 
+test('library reconnect verifies TV-only source identity when the server URL changes', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    const id = 'synthetic-reconnect';
+    await put(request, id, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await expect(
+        pane
+            .getByRole('region', { name: 'Shared favorites' })
+            .getByRole('status')
+    ).toHaveText('Synced');
+    const original = await snapshot(page);
+    expect(original.sharedFavoriteContexts[id]).toBeDefined();
+    const alternateUrl = server.replace('127.0.0.1', 'localhost');
+    await fillTvField(pane.getByLabel('Library server URL'), alternateUrl);
+    await fillTvField(
+        pane.getByLabel('Library access token (if required)'),
+        'tv-library-test'
+    );
+    await pane
+        .getByRole('button', { name: 'Connect library', exact: true })
+        .click();
+    await expect
+        .poll(async () => {
+            const data = await snapshot(page);
+            return {
+                url: data.library?.url,
+                instanceId: data.library?.instanceId,
+                mode: data.favoritesMode,
+                context: data.sharedFavoriteContexts[id],
+            };
+        })
+        .toEqual({
+            url: alternateUrl,
+            instanceId: original.library?.instanceId,
+            mode: 'local',
+            context: original.sharedFavoriteContexts[id],
+        });
+});
+
 test('retired shared History playback cannot resolve a replacement stream or overwrite its checkpoint', async ({
     page,
     request,

@@ -370,7 +370,6 @@ export function useFavoritesSync(
         status,
         error,
         mode: data.favoritesMode,
-        shareableCount: counts.shareable,
         counts,
         conflicts: favoriteDecisions(data),
         resolveConflict: async (key: string, choice: boolean | 'remove') => {

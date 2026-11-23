@@ -256,6 +256,7 @@ test('shared membership overrides the local copy and becomes inert when the sour
     assert.deepEqual(removed.favorites, [liveItem]);
     const disconnected = disconnectLibrary(added);
     assert.deepEqual(disconnected.favorites, [liveItem]);
+    assert.deepEqual(disconnected.sharedFavorites, {});
     assert.deepEqual(favoriteItems(disconnectLibrary(removed)), []);
     for (const changed of [
         disconnected,

@@ -17,7 +17,10 @@ import {
     type FavoriteSourceContext,
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
-import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteAddressKey,
+    type FavoriteReference,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Media, Source, UserData } from '@iptvnator/tv/util';
 
 export function serverFor(
@@ -240,11 +243,16 @@ export async function uploadLocalFavorites(
     verified: ReadonlyMap<string, string>
 ) {
     let skipped = 0;
+    const sources = new Map(start.sources.map((source) => [source.id, source]));
+    const candidates: {
+        item: Media;
+        source: Source;
+        context: FavoriteSourceContext;
+        content: FavoriteReference;
+    }[] = [];
     for (const item of start.favorites) {
         if (signal.aborted || !ownsLibrary(repo.data, start)) break;
-        const source = start.sources.find(
-            (candidate) => candidate.id === item.sourceId
-        );
+        const source = sources.get(item.sourceId);
         const context =
             source?.libraryId &&
             favoriteSourceContext(repo.data, source.libraryId);
@@ -261,21 +269,27 @@ export async function uploadLocalFavorites(
             skipped++;
             continue;
         }
-        const content = await mediaFavoriteReference(item, source);
+        const content = await mediaFavoriteReference(item, source, {
+            requireEpisodeList: true,
+        });
         if (!content) {
             skipped++;
             continue;
         }
-        await repo.update((current) => {
+        candidates.push({ item, source, context, content });
+    }
+    if (!candidates.length) return skipped;
+    await repo.update((latest) => {
+        if (signal.aborted || !ownsLibrary(latest, start)) return latest;
+        let current = latest;
+        for (const { item, source, context, content } of candidates) {
             if (
-                signal.aborted ||
-                !ownsLibrary(current, start) ||
                 !ownsSource(current, source) ||
                 !isFavoriteIn(current.favorites, item, current.sources) ||
                 favoriteSourceContext(current, context.sourceId)
                     ?.sourceIncarnation !== context.sourceIncarnation
             )
-                return current;
+                continue;
             if (!server.canQueueOffline)
                 throw new FavoritesError('The library refused access.');
             const record =
@@ -297,13 +311,13 @@ export async function uploadLocalFavorites(
                     )
                 )
                     skipped++;
-                return current;
+                continue;
             }
             if (record?.base.revision || record?.pending.length) {
                 skipped++;
-                return current;
+                continue;
             }
-            return queueFavorite(
+            current = queueFavorite(
                 current,
                 source,
                 item,
@@ -314,8 +328,9 @@ export async function uploadLocalFavorites(
                 current.favoritesDeviceId,
                 { importing: true }
             ).data;
-        });
-    }
+        }
+        return current;
+    });
     return skipped;
 }
 

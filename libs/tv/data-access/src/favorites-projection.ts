@@ -364,14 +364,14 @@ export function sharedFavoriteCounts(data: UserData) {
         ).length;
         if (record.conflict) conflicts++;
     }
-    const shareable = data.favorites.filter(
+    const uploadCandidates = data.favorites.filter(
         (item) =>
             item.kind !== 'episode' &&
             data.sources.some(
                 (source) => source.id === item.sourceId && source.libraryId
             )
     ).length;
-    return { members, pending, conflicts, shareable };
+    return { members, pending, conflicts, uploadCandidates };
 }
 
 export {

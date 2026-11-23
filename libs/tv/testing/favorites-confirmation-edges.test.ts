@@ -85,6 +85,24 @@ for (const mismatch of ['tmdb', 'year', 'cached'] as const)
         }
     });
 
+for (const category of ['bad\u0001category', 'x'.repeat(129)]) {
+    test('an invalid category preserves the shared Xtream title and identity', () => {
+        const item = {
+            ...movie,
+            category,
+            raw: { tmdb_id: 123, release_year: 1895 },
+        };
+        assert.deepEqual(
+            mediaFavoriteSnapshot(item, {
+                provider: 'xtream',
+                kind: 'movie',
+                id: '42',
+            }),
+            { title: movie.title, tmdbId: '123', releaseYear: '1895' }
+        );
+    });
+}
+
 test('a newly selected replacement catalog row keeps its own identity and checkpoint', async () => {
     const data = recordProgress(
         { ...initialData(), sources: [source] },

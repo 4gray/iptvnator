@@ -26,14 +26,15 @@ import {
 /** Episodes and local-only sources never produce a shared reference. */
 export async function mediaFavoriteReference(
     item: Media,
-    source: Source
+    source: Source,
+    { requireEpisodeList = false } = {}
 ): Promise<FavoriteReference | null> {
     if (item.kind === 'episode' || !source.libraryId) return null;
     try {
         const reference = await rawReference(item, source);
         if (
             isEmbeddedStalkerFavorite(reference) &&
-            !item.raw.sharedReference &&
+            (requireEpisodeList || !item.raw.sharedReference) &&
             !favoriteEpisodeNumbers(item)
         )
             return null;
@@ -140,6 +141,12 @@ export function mediaFavoriteSnapshot(
         (reference?.provider === 'stalker' && item.kind === 'live'
             ? text(item.raw.tv_genre_id).trim()
             : '') || item.category;
+    let category: FavoriteSnapshot = {};
+    try {
+        category = parseFavoriteSnapshot({ categoryId });
+    } catch {
+        // Provider category IDs are optional.
+    }
     try {
         return parseFavoriteSnapshot(
             favoriteSnapshotWithoutUrls({
@@ -150,7 +157,7 @@ export function mediaFavoriteSnapshot(
                         .join('')
                         .trim()
                         .slice(0, 512) || undefined,
-                ...(categoryId ? { categoryId } : {}),
+                ...category,
                 ...hints,
                 ...(episodes ? { episodes } : {}),
             })
