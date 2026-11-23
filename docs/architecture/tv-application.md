@@ -241,8 +241,9 @@ apply. Navigating away during a write waits for its outcome before acknowledging
 Settings can connect independently to the self-hosted `/v1` server-storage API.
 The client verifies service, API version, storage mode and instance identity before
 sending a saved token or writes. Redirects are refused. A changed instance requires
-an explicit reconnect; a failed/aborted/invalid read never replaces the cached
-sources. A snapshot becomes visible only after the TV IndexedDB transaction commits.
+an explicit reconnect; a failed, aborted or invalid read never replaces the cached
+sources. A TV-only refresh that cannot confirm source identity keeps the previous
+source list and its contexts together for offline playback. A snapshot becomes visible only after the TV IndexedDB transaction commits.
 Startup, visible app return and a 60-second foreground timer refresh sources while
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
@@ -386,7 +387,8 @@ session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
 A regular Stalker episode resumes by its provider episode ID and number even when
 an earlier season changes its displayed slot. Embedded episodes stay scoped to
-their single verified parent row.
+their single verified parent row. Episode progress scoping and Next use the same
+regular episode identity.
 Playback allows one session repair, then reports another rejection. Lookups
 discard pages and episodes collected across a repair before caching commands,
 including when mixed-session rows caused an ambiguity error during the scan.
@@ -541,7 +543,8 @@ stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 An original progress key cannot override the checkpoint's verified current stream ID.
 An open selection rechecks a borrowed episode key after an exact stream gains
-its own checkpoint.
+its own checkpoint. A watch edit on a compatible pre-verification checkpoint
+records the verified incarnation while preserving its saved playback metadata.
 Checkpoint ownership also selects the matching stream before its former key.
 Coordinate fallback cannot borrow a different stream if either the saved or
 current coordinates are known to be ambiguous.

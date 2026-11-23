@@ -4,8 +4,15 @@ import {
     createProvider,
     ProviderTransport,
     resolveFavoriteMedia,
+    scopeViewingItems,
 } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import {
+    findEpisode,
+    initialData,
+    nextEpisode,
+    recordProgress,
+    type Source,
+} from '@iptvnator/tv/util';
 
 for (const variant of ['exact', 'alias', 'repeated', 'gap'] as const)
     test(`Stalker pages after a coverage gap validate only exact identities (${variant})`, async () => {
@@ -125,6 +132,27 @@ test('a saved regular Stalker episode follows its stream when an earlier season 
     seasons = [first, saved];
     const restarted = connect();
     try {
+        const data = recordProgress(
+            { ...initialData(), sources: [source] },
+            {
+                item: episode,
+                seconds: 30,
+                duration: 100,
+                updated: 1,
+            }
+        );
+        const reordered = await restarted.episodes(parent, signal);
+        const [inserted, original] = scopeViewingItems(reordered, data);
+        assert.notEqual(inserted.id, episode.id);
+        assert.equal(original.id, episode.id);
+        assert.equal(
+            findEpisode(episode, [inserted, original], 'stalker'),
+            original
+        );
+        assert.equal(
+            nextEpisode(episode, [inserted, original], 'stalker'),
+            undefined
+        );
         assert.equal((await restarted.resolve(episode, signal)).url, saved.cmd);
         seasons = [first];
         await assert.rejects(

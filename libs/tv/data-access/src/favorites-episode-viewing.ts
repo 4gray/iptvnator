@@ -3,6 +3,7 @@ import {
     seriesForEpisode,
     findEpisode,
     stalkerSeriesIdentityKey,
+    stalkerSeriesIdentity,
     xtreamMediaFavoriteHints,
     xtreamId,
     type Media,
@@ -31,6 +32,9 @@ function episodeScope(item: Media, provider: Provider | undefined) {
     const reference =
         provider === 'stalker' ? stalkerSeriesIdentityKey(parent) : undefined;
     if (provider === 'stalker' && !reference) return undefined;
+    const regular =
+        provider === 'stalker' &&
+        stalkerSeriesIdentity(parent)?.mode === 'regular';
     const parts = [
         item.sourceId,
         provider,
@@ -41,13 +45,18 @@ function episodeScope(item: Media, provider: Provider | undefined) {
     ];
     return {
         parent,
+        regular,
         parentKey: JSON.stringify(parts),
         streamKey: JSON.stringify([...parts, 'stream', item.providerId]),
         episodeKey:
             Number.isInteger(item.episode) &&
             Number(item.episode) > 0 &&
             Number.isInteger(item.season ?? 1)
-                ? JSON.stringify([...parts, item.season ?? 1, item.episode])
+                ? JSON.stringify(
+                      regular
+                          ? [...parts, 'regular', item.providerId, item.episode]
+                          : [...parts, item.season ?? 1, item.episode]
+                  )
                 : undefined,
     };
 }
@@ -145,6 +154,7 @@ export function scopeEpisodeViewing(
                       scope.episodeKey !== savedKey
                   ) &&
                   !(
+                      !scope.regular &&
                       Number.isInteger(item.season) &&
                       Number.isInteger(saved.season) &&
                       item.season !== saved.season

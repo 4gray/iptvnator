@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     disconnectLibrary,
+    FavoritesError,
     LibraryError,
     mergeLibrary,
     ServerFavorites,
@@ -18,17 +19,21 @@ async function verifyLocalViewingSources(
     if (!result.sources.length) return contexts;
     const { url, token, instanceId } = result.settings;
     const server = new ServerFavorites(url, token, instanceId);
-    const supported = await server.verify(signal).then(
-        () => true,
-        () => false
-    );
-    if (!supported) return contexts;
-    for (const source of result.sources) {
-        if (signal.aborted) break;
-        const context = await contextFor(server, start, source, signal).catch(
-            () => undefined
+    try {
+        await server.verify(signal);
+        for (const source of result.sources) {
+            const context = await contextFor(server, start, source, signal);
+            contexts[context.sourceId] = context;
+        }
+    } catch (failure) {
+        if (
+            failure instanceof FavoritesError &&
+            failure.code === 'unsupported_capability'
+        )
+            return contexts;
+        throw new LibraryError(
+            'Source identities could not be checked. Saved sources are unchanged. Refresh the library to retry.'
         );
-        if (context) contexts[context.sourceId] = context;
     }
     return contexts;
 }

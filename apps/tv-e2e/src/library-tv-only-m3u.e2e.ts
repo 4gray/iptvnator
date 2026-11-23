@@ -144,6 +144,17 @@ test('TV-only library refresh tracks a recreated Xtream source without sharing f
     await page
         .getByRole('tab', { name: 'Library & sync', exact: false })
         .click();
+    const contextUrl = `${server}/v1/favorites/sources/${sourceId}`;
+    await page.route(contextUrl, (route) => route.fulfill({ status: 503 }));
+    await pane
+        .getByRole('button', { name: 'Refresh library now', exact: true })
+        .click();
+    await expect(pane.getByRole('status')).toContainText('Not synchronized');
+    expect(
+        (await snapshot(page)).sharedFavoriteContexts[sourceId]
+            ?.sourceIncarnation
+    ).toBe(before);
+    await page.unroute(contextUrl);
     expect(
         (
             await request.delete(`${server}/v1/playlists/${sourceId}`, {

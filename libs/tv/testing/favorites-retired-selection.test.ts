@@ -12,6 +12,7 @@ import {
     identity,
     initialData,
     recordProgress,
+    setWatchState,
     type Media,
     type UserData,
     type Source,
@@ -170,4 +171,43 @@ test('a new offline archive intent remains valid after an explicit disconnect', 
         ),
         false
     );
+});
+
+test('marking a pre-verification checkpoint watched records its verified source without changing its media', () => {
+    const first = seed();
+    const legacy = {
+        ...item,
+        raw: { ...item.raw, sharedFavoriteIncarnation: null },
+    };
+    const saved = recordProgress(first, {
+        item: legacy,
+        seconds: 25,
+        duration: 100,
+        updated: 1,
+    });
+    const selected = scopeFavoriteSelection(item, saved);
+    assert.equal(selected.id, legacy.id);
+    const watched = setWatchState(
+        saved,
+        { ...selected, title: 'Synthetic refreshed label' },
+        'watched'
+    );
+    assert.equal(
+        watched.positions[item.id].item.raw.sharedFavoriteIncarnation,
+        'first'
+    );
+    assert.equal(watched.positions[item.id].item.title, legacy.title);
+    assert.equal(watched.positions[item.id].seconds, 25);
+    const replacement = {
+        ...watched,
+        sharedFavoriteContexts: {
+            'synthetic-library': {
+                ...first.sharedFavoriteContexts['synthetic-library'],
+                sourceIncarnation: 'second',
+            },
+        },
+    };
+    const current = scopeFavoriteSelection(item, replacement);
+    assert.notEqual(current.id, item.id);
+    assert.equal(replacement.positions[current.id], undefined);
 });

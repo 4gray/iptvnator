@@ -212,6 +212,7 @@ export function findEpisode(
 ): Media | undefined {
     if (current.kind !== 'episode') return undefined;
     const parent = seriesForEpisode(current);
+    const regular = stalkerSeriesIdentity(parent)?.mode === 'regular';
     const compatible = episodes.filter((item) => {
         if (item.kind !== 'episode' || item.sourceId !== current.sourceId)
             return false;
@@ -222,6 +223,11 @@ export function findEpisode(
                 : current.parentId !== item.parentId
         )
             return false;
+        if (regular)
+            return (
+                item.providerId === current.providerId &&
+                item.episode === current.episode
+            );
         return (
             !(
                 Number.isInteger(current.season) &&
@@ -242,6 +248,7 @@ export function findEpisode(
     if (direct.length === 1) return direct[0];
     if (exact.length === 1) return exact[0];
     if (
+        regular ||
         !parent ||
         current.ambiguousEpisodeCoordinates ||
         compatible.some((item) => item.ambiguousEpisodeCoordinates) ||

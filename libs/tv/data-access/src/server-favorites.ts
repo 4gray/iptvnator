@@ -130,7 +130,10 @@ export class ServerFavorites {
             !info.capabilities.includes(FAVORITES_SYNC_CAPABILITY)
         ) {
             await this.refuseAccess();
-            throw new FavoritesError('Update the server to share favorites.');
+            throw new FavoritesError(
+                'Update the server to share favorites.',
+                'unsupported_capability'
+            );
         }
         this.instanceVerified = true;
     }
