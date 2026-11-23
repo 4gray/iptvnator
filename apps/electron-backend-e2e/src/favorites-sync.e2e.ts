@@ -623,6 +623,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                                 contentType: 'movie',
                                 snapshot: {
                                     title: 'Synthetic local unlinked favorite',
+                                    releaseYear: 1895,
                                 },
                             },
                         ]);
@@ -630,7 +631,11 @@ for (const provider of ['xtream', 'stalker'] as const)
                         throw new Error('Synthetic favorite restore failed');
                     const [row] =
                         await window.electron.dbGetFavoritesForBackup(id);
-                    if (row.id !== null || !row.favorite_id)
+                    if (
+                        row.id !== null ||
+                        !row.favorite_id ||
+                        row.release_year !== 1895
+                    )
                         throw new Error(
                             'Expected a synthetic unlinked SQLite favorite'
                         );

@@ -506,7 +506,8 @@ cannot hide a valid TMDB ID or release date supplied in another alias.
 Saved shared hints use the same normalization: zero IDs and zero years are missing
 metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
 to their decimal representation before identity comparisons.
-Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
+Zero years, including `0000-00-00`, are excluded from display-year fallbacks.
+Shared identity retains valid historical years in TV, Electron and PWA.
 Viewing source provenance is captured for linked sources in both shared and
 TV-only mode. On a TV-only library refresh, verified source contexts publish with
 the source list. That refresh does not read membership or send edits. A fresh unverified catalog selection cannot borrow a checkpoint
@@ -1011,8 +1012,8 @@ Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
 route/source/provider changes cancel the lane.
-Typed Stalker series key both the cache and Home grouping by source, provider parent and
-regular/embedded/lazy identity. Home validates the saved episode against a supplied
+Typed Stalker series key the cache, parent hint deduplication and Home grouping
+by source, provider parent and regular/embedded/lazy identity. Home validates the saved episode against a supplied
 sequence before suggesting a successor; malformed saved references cannot borrow
 another series' cache.
 Xtream series with reused provider IDs stay separate when saved parent hints

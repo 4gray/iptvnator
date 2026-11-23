@@ -1,6 +1,7 @@
 import {
     assertFavoriteLocalRecord,
     assertFavoriteState,
+    normalizeXtreamFavoriteIdentity,
     parseFavoriteAddress,
     parseFavoriteReference,
     parseFavoriteSnapshot,
@@ -20,6 +21,34 @@ const address = {
 };
 
 describe('favorites protocol trust boundaries', () => {
+    it.each([
+        [
+            { releaseYear: '1895', tmdbId: '00042' },
+            { releaseYear: 1895, tmdbId: 42 },
+        ],
+        [
+            { releaseYear: 2101, tmdbId: 0 },
+            { releaseYear: 2101, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: true, tmdbId: {} },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: '10000', tmdbId: '9007199254740992' },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: '0000', tmdbId: '1e2' },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+    ])(
+        'normalizes only supported favorite identity hints (%j)',
+        (input, expected) => {
+            expect(normalizeXtreamFavoriteIdentity(input)).toEqual(expected);
+        }
+    );
+
     it.each([
         null,
         {},

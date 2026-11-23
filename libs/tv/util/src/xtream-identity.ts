@@ -1,4 +1,7 @@
-import type { FavoriteSnapshot } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    normalizeXtreamFavoriteIdentity,
+    type FavoriteSnapshot,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
@@ -9,8 +12,10 @@ const normalizedHints = (hint?: XtreamFavoriteIdentity) =>
 function releaseYear(value: unknown) {
     const year = text(value)
         .trim()
-        .match(/^\d{4}(?=$|[-/])/)?.[0];
-    return year && Number(year) > 0 ? year : undefined;
+        .match(/^\d{1,4}(?=$|[-/])/)?.[0];
+    return normalizeXtreamFavoriteIdentity({ releaseYear: year })
+        .releaseYear?.toString()
+        .padStart(4, '0');
 }
 
 export function confirmsXtreamFavoriteIdentity(

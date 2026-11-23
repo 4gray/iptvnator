@@ -283,8 +283,8 @@ export async function m3uFavoriteIndex(
     const index = new Map<string, Record<string, unknown>>();
     for (const raw of items) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        const url = text(raw.url);
-        if (!url.trim())
+        const url = raw.url;
+        if (typeof url !== 'string' || !url.trim())
             throw new Error('Incomplete playlist row. Retry this playlist.');
         index.set((await m3uFavoriteReference(url)).urlHash, raw);
     }

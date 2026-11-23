@@ -340,11 +340,13 @@ test('an incomplete M3U row cannot replace a successfully indexed playlist', asy
     const catalogs = new FavoriteM3uCatalogs();
     const signal = new AbortController().signal;
     const first = await catalogs.index(source, transport, signal, false);
-    items = [{ name: 'Synthetic truncated channel' }];
-    await assert.rejects(
-        catalogs.index(source, transport, signal, true),
-        /Incomplete playlist row/
-    );
+    for (const url of [undefined, 42, false]) {
+        items = [{ name: 'Synthetic truncated channel', url }];
+        await assert.rejects(
+            catalogs.index(source, transport, signal, true),
+            /Incomplete playlist row/
+        );
+    }
     assert.equal(await catalogs.index(source, transport, signal, false), first);
 });
 

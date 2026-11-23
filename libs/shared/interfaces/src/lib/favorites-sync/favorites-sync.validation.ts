@@ -81,6 +81,30 @@ export function favoriteAddressKey(value: FavoriteAddress): string {
         a.content,
     ]);
 }
+/** Shared favorites retain valid historical years and omit zero placeholders. */
+export function normalizeXtreamFavoriteIdentity(patch?: {
+    tmdbId?: unknown;
+    releaseYear?: unknown;
+}) {
+    const number = (value: unknown) => {
+        if (typeof value !== 'string' && typeof value !== 'number')
+            return undefined;
+        const normalized = String(value).trim();
+        const id = Number(normalized);
+        return /^\d+$/.test(normalized) && Number.isSafeInteger(id) && id > 0
+            ? id
+            : undefined;
+    };
+    const releaseYear = number(patch?.releaseYear);
+    return {
+        tmdbId: number(patch?.tmdbId),
+        releaseYear:
+            releaseYear !== undefined && releaseYear <= 9999
+                ? releaseYear
+                : undefined,
+    };
+}
+
 export function parseFavoriteSnapshot(
     value: FavoriteSnapshot
 ): FavoriteSnapshot {

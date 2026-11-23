@@ -14,11 +14,18 @@ import {
     type Source,
 } from '@iptvnator/tv/util';
 
-for (const variant of ['exact', 'alias', 'repeated', 'gap'] as const)
+for (const variant of [
+    'exact',
+    'alias',
+    'repeated',
+    'gap',
+    'malformed-gap',
+] as const)
     test(`Stalker pages after a coverage gap validate only exact identities (${variant})`, async () => {
         const exact = variant !== 'alias';
         const repeated = variant === 'repeated';
-        const gap = variant === 'gap';
+        const malformed = variant === 'malformed-gap';
+        const gap = variant === 'gap' || malformed;
         const source: Source = {
             id: 'synthetic-source',
             libraryId: 'synthetic-library',
@@ -39,17 +46,19 @@ for (const variant of ['exact', 'alias', 'repeated', 'gap'] as const)
                     total_items: gap ? 5 : repeated ? 2 : 3,
                     max_page_items: repeated ? 1 : 2,
                     data:
-                        gap && Number(params.p) < 3
-                            ? [{ id: '98' }, { id: '99' }]
-                            : !repeated && params.p === 1
-                              ? [{ id: '99' }]
-                              : [
-                                    {
-                                        id: exact ? '42' : '1042',
-                                        stream_id: '42',
-                                        cmd: 'https://media.example/channel',
-                                    },
-                                ],
+                        malformed && Number(params.p) === 2
+                            ? null
+                            : gap && Number(params.p) < 3
+                              ? [{ id: '98' }, { id: '99' }]
+                              : !repeated && params.p === 1
+                                ? [{ id: '99' }]
+                                : [
+                                      {
+                                          id: exact ? '42' : '1042',
+                                          stream_id: '42',
+                                          cmd: 'https://media.example/channel',
+                                      },
+                                  ],
                 },
             };
         };

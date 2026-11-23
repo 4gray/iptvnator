@@ -7,6 +7,7 @@ import type {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     favoriteReferenceKey,
+    normalizeXtreamFavoriteIdentity,
     parseFavoriteSnapshot,
     type FavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -19,10 +20,7 @@ import {
     xtreamFavoriteSnapshot,
     hasXtreamFavoriteIdentityConflict,
 } from './favorites-reference-adapters';
-import {
-    normalizeContentMetadataPatch,
-    XTREAM_FAVORITE_IDENTITY_CONFLICT,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_FAVORITE_IDENTITY_CONFLICT } from '@iptvnator/shared/interfaces';
 
 type XtreamRef = Extract<FavoriteReference, { provider: 'xtream' }>;
 export class FavoritesXtreamAdapter {
@@ -123,12 +121,7 @@ export class FavoritesXtreamAdapter {
                 continue;
             }
             const snapshot = state.snapshot;
-            const identity = normalizeContentMetadataPatch({
-                tmdbId: snapshot?.tmdbId ? Number(snapshot.tmdbId) : undefined,
-                releaseYear: snapshot?.releaseYear
-                    ? Number(snapshot.releaseYear)
-                    : undefined,
-            });
+            const identity = normalizeXtreamFavoriteIdentity(snapshot);
             const existing = mapped.get(key);
             let candidate = existing ?? null;
             if (!candidate && hydrate && !this.sqlite) {
@@ -260,7 +253,7 @@ export class FavoritesXtreamAdapter {
         );
         const identity =
             typeof target !== 'number' && target.identity
-                ? normalizeContentMetadataPatch(target.identity)
+                ? normalizeXtreamFavoriteIdentity(target.identity)
                 : null;
         const conflictsWith = (item?: XtreamFavoriteItem | null) =>
             !!item &&

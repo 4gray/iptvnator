@@ -179,3 +179,34 @@ it('keeps compatible retained identity and availability in a backup with shared 
     ).toBeUndefined();
     expect(entry.userState.favorites[0].snapshot?.tmdbId).toBe(100);
 });
+
+it.each([true, false])(
+    'preserves a historical saved year instead of adopting a reused ID (SQLite %s)',
+    async (sqlite) => {
+        const { entry, client } = fixture();
+        entry.record.state.snapshot = {
+            title: 'Synthetic archived movie',
+            releaseYear: '1895',
+        };
+        const raw = {
+            getFavorites: async () => [],
+            getContentByXtreamId: async () => candidate,
+        } as unknown as IXtreamDataSource;
+        const rows = await new FavoritesXtreamAdapter(
+            client,
+            () => true,
+            sqlite,
+            unlocked
+        ).project(raw, 'synthetic-source');
+        expect(rows[0]).toMatchObject({
+            title: 'Synthetic archived movie',
+            release_year: 1895,
+            id: null,
+            catalog_missing_reason: 'identity_conflict',
+        });
+        expect(
+            xtreamFavoriteSnapshot({ ...candidate, release_year: 1895 })
+                .releaseYear
+        ).toBe('1895');
+    }
+);

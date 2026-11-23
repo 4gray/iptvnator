@@ -87,7 +87,8 @@ export class StalkerPagedCatalog {
     private async serverPage(
         params: Record<string, string | number>,
         page: number,
-        signal: AbortSignal
+        signal: AbortSignal,
+        allowMalformed = false
     ) {
         const key = JSON.stringify([params, page]);
         const cached = this.pages.get(key);
@@ -106,9 +107,10 @@ export class StalkerPagedCatalog {
         };
         const js = response?.js;
         const data = Array.isArray(js) ? js : js?.data;
-        if (!Array.isArray(data))
+        if (!Array.isArray(data) && !allowMalformed)
             throw new Error('Invalid Stalker catalog response.');
-        const rows = data.filter(
+        const entries = Array.isArray(data) ? data : [];
+        const rows = entries.filter(
             (row) => row && typeof row === 'object' && !Array.isArray(row)
         ) as StalkerWireRow[];
         const envelope = js as {
@@ -126,9 +128,10 @@ export class StalkerPagedCatalog {
             total: totalKnown ? parsedTotal : rows.length,
             totalKnown,
             pageSize: Number(envelope?.max_page_items) || rows.length || 1,
-            malformed: data.some((row) => !isWireRow(row)),
+            malformed:
+                !Array.isArray(data) || entries.some((row) => !isWireRow(row)),
         };
-        if (!signal.aborted) {
+        if (!signal.aborted && Array.isArray(data)) {
             this.pages.set(key, result);
             if (this.pages.size > 4)
                 this.pages.delete(this.pages.keys().next().value!);
@@ -184,7 +187,7 @@ export class StalkerPagedCatalog {
         page: number,
         signal: AbortSignal
     ): Promise<StalkerWirePage> {
-        return this.serverPage(params, page + 1, signal);
+        return this.serverPage(params, page + 1, signal, true);
     }
     clear() {
         this.pages.clear();

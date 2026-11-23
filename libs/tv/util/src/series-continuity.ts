@@ -40,6 +40,7 @@ function knownParents(data: UserData) {
             const key = parentScope(parent, data);
             const signature = JSON.stringify([
                 key,
+                stalkerSeriesIdentityKey(parent),
                 xtreamMediaFavoriteHints(parent),
                 parent.raw.sharedFavoriteIncarnation,
             ]);

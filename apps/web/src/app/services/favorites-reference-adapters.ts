@@ -3,10 +3,10 @@ import type {
     XtreamFavoriteItem,
 } from '@iptvnator/portal/xtream/data-access';
 import type { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import {
     m3uFavoriteReference,
     favoriteReferenceKey,
+    normalizeXtreamFavoriteIdentity,
     parseFavoriteSnapshot,
     stalkerFavoriteReference,
     type FavoriteReference,
@@ -164,7 +164,7 @@ export function xtreamFavoriteSnapshot(
         'title' | 'tmdb_id' | 'release_year' | 'catalog_missing_reason'
     >
 ) {
-    const identity = normalizeContentMetadataPatch({
+    const identity = normalizeXtreamFavoriteIdentity({
         tmdbId: item.tmdb_id ?? undefined,
         releaseYear: item.release_year ?? undefined,
     });
@@ -190,11 +190,8 @@ export function hasXtreamFavoriteIdentityConflict(
     > | null,
     requireConfirmation = false
 ): boolean {
-    const expected = normalizeContentMetadataPatch({
-        tmdbId: Number(snapshot?.tmdbId),
-        releaseYear: Number(snapshot?.releaseYear),
-    });
-    const actual = normalizeContentMetadataPatch({
+    const expected = normalizeXtreamFavoriteIdentity(snapshot);
+    const actual = normalizeXtreamFavoriteIdentity({
         tmdbId: candidate?.tmdb_id ?? undefined,
         releaseYear: candidate?.release_year ?? undefined,
     });

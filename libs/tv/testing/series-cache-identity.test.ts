@@ -166,3 +166,44 @@ test('Home separates reused Xtream parent IDs while compatible sparse snapshots 
         [sparse.id, replacement.id]
     );
 });
+
+test('a sparse Stalker series inherits hints from its own mode when another mode shares its ID', () => {
+    const source: tv.Source = {
+        id: 'synthetic-source',
+        name: 'Synthetic portal',
+        provider: 'stalker',
+        url: 'https://portal.example',
+    };
+    const parent = (mode: 'regular' | 'lazy', tmdb?: number): tv.Media => ({
+        id: 'synthetic-parent',
+        sourceId: source.id,
+        providerId: '42',
+        kind: 'series',
+        title: `Synthetic ${mode} series`,
+        raw: {
+            sharedReference: {
+                provider: 'stalker',
+                kind: 'series',
+                mode,
+                id: '42',
+            },
+            tmdb,
+        },
+    });
+    const regular = parent('regular', 100);
+    const knownLazy = parent('lazy', 100);
+    const sparseLazy = parent('lazy');
+    const data = {
+        ...tv.initialData(),
+        sources: [source],
+        favorites: [regular, knownLazy],
+    };
+    assert.equal(
+        tv.seriesListKey(sparseLazy, sparseLazy, data),
+        tv.seriesListKey(knownLazy, knownLazy, data)
+    );
+    assert.notEqual(
+        tv.seriesListKey(sparseLazy, sparseLazy, data),
+        tv.seriesListKey(regular, regular, data)
+    );
+});

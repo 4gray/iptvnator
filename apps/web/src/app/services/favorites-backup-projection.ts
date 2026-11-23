@@ -1,11 +1,13 @@
 import { hasXtreamFavoriteIdentityConflict } from './favorites-reference-adapters';
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import type {
     Playlist,
     PlaylistBackupEntry,
     XtreamBackupFavoriteItem,
 } from '@iptvnator/shared/interfaces';
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteReferenceKey,
+    normalizeXtreamFavoriteIdentity,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoritesSyncClient } from '@iptvnator/services/favorites-sync';
 import type { FavoritesPlaylistAdapter } from './favorites-playlist-adapter';
 /** Export the visible durable copy without turning backup/restore into implicit NAS import. */
@@ -59,10 +61,7 @@ export async function projectFavoriteBackup(
             continue;
         }
         const previous = favorites.get(key);
-        const identity = normalizeContentMetadataPatch({
-            tmdbId: Number(state.snapshot?.tmdbId),
-            releaseYear: Number(state.snapshot?.releaseYear),
-        });
+        const identity = normalizeXtreamFavoriteIdentity(state.snapshot);
         const conflict = hasXtreamFavoriteIdentityConflict(state.snapshot, {
             tmdb_id: previous?.snapshot?.tmdbId,
             release_year: previous?.snapshot?.releaseYear,
