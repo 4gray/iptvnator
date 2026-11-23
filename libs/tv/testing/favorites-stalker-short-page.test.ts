@@ -14,6 +14,66 @@ import {
     type Source,
 } from '@iptvnator/tv/util';
 
+test('Stalker scans past a renamed repeat before playing a legacy alias', async () => {
+    const source: Source = {
+        id: 'synthetic-source',
+        libraryId: 'synthetic-library',
+        name: 'Synthetic provider',
+        provider: 'stalker',
+        url: 'https://portal.example/server/load.php',
+        endpoint: 'https://portal.example/server/load.php',
+        macAddress: '00:00:00:00:00:01',
+        full: false,
+    };
+    const pages = new Set<number>();
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_all_channels') return { js: [] };
+        const page = Number(params.p);
+        pages.add(page);
+        return {
+            js: {
+                total_items: 2,
+                max_page_items: 1,
+                data:
+                    page > 3
+                        ? []
+                        : [
+                              {
+                                  id: page === 3 ? '42' : '1042',
+                                  stream_id: page === 3 ? '76' : '42',
+                                  name: `Synthetic channel ${page}`,
+                                  cmd:
+                                      page === 3
+                                          ? 'https://media.example/other'
+                                          : 'https://media.example/first',
+                                  use_http_tmp_link: 0,
+                                  wowza_tmp_link: 0,
+                              },
+                          ],
+            },
+        };
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = resolveFavoriteMedia(source, {
+        instanceId: 'synthetic-instance',
+        scope: 'shared',
+        sourceId: source.libraryId!,
+        sourceIncarnation: 'first',
+        content: { provider: 'stalker', kind: 'live', id: '42' },
+    });
+    assert(item);
+    try {
+        await assert.rejects(
+            provider.resolve(item, new AbortController().signal),
+            /ambiguous/
+        );
+        assert(pages.has(3));
+    } finally {
+        provider.dispose();
+    }
+});
+
 for (const variant of [
     'exact',
     'alias',

@@ -109,11 +109,12 @@ export function normalizeXtreamFavoriteIdentity(patch?: {
 export function normalizeXtreamFavoriteReleaseYear(value: unknown) {
     if (typeof value !== 'string' && typeof value !== 'number')
         return undefined;
-    return positiveInteger(
-        String(value)
-            .trim()
-            .match(/^\d{1,4}(?=$|[-/])/)?.[0]
-    );
+    const text = String(value).trim();
+    const year =
+        text.match(/^\d{1,4}$/)?.[0] ??
+        text.match(/^(\d{4})[-/]\d{1,2}(?:[-/]\d{1,2})?(?:$|[ T])/)?.[1] ??
+        text.match(/^\d{1,2}[-/]\d{1,2}[-/](\d{4})(?:$|[ T])/)?.[1];
+    return positiveInteger(year);
 }
 
 export function normalizeXtreamCatalogFavoriteIdentity(row: {

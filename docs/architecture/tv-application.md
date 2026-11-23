@@ -315,6 +315,8 @@ retired incarnation local, even if the archive was reopened for viewing.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
+A confirmed replacement drops shared projections from older incarnations after
+restoring unsent manual edits to the local archive.
 Archived viewing aliases capture that edit scope separately from their original
 checkpoint identity. Reopening a private archive captures the current source;
 an already open selection retains its original scope.
@@ -411,8 +413,9 @@ the shared source scope from its parent, keeping verification session-bound.
 Authentication failures stop
 catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
-Repeated wire rows across pages do not count toward complete catalog coverage; their valid
-rows still establish collision evidence.
+Repeated provider identities across pages do not count toward complete catalog
+coverage when display fields change. Their valid rows still establish collision
+evidence.
 Both the initial request and its single repaired retry classify HTTP 401/403;
 a second rejection stops the lookup without another catalog fallback.
 TV and web write the

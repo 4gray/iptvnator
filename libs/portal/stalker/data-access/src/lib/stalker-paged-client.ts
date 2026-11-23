@@ -16,7 +16,7 @@ export function stalkerFavoritePageComplete(
     requestedOffset = received
 ): boolean | undefined {
     if (result.malformed) return undefined;
-    const keys = result.data.map((row) => JSON.stringify(row));
+    const keys = result.data.map(wireIdentity);
     if (
         new Set(keys).size !== keys.length ||
         keys.some((key) => seenRows?.has(key))
@@ -36,18 +36,26 @@ export function stalkerFavoritePageComplete(
     return offset + result.data.length === total;
 }
 
-function isWireRow(row: unknown): row is StalkerWireRow {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
-    const value = row as StalkerWireRow;
-    return [
-        value['id'],
-        value['stream_id'],
-        value['series_id'],
-        value['movie_id'],
-    ].some(
+function wireIdentity(row: StalkerWireRow): string {
+    const value = [
+        row['id'],
+        row['series_id'],
+        row['movie_id'],
+        row['stream_id'],
+    ].find(
         (id) =>
             (typeof id === 'string' && !!id.trim()) ||
             (typeof id === 'number' && Number.isFinite(id))
+    );
+    return value === undefined ? '' : String(value).trim();
+}
+
+function isWireRow(row: unknown): row is StalkerWireRow {
+    return !!(
+        row &&
+        typeof row === 'object' &&
+        !Array.isArray(row) &&
+        wireIdentity(row as StalkerWireRow)
     );
 }
 
@@ -83,11 +91,10 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     const envelope = (response as { js?: { total_items?: unknown } })?.js ?? {};
     if (
         !Array.isArray(data) ||
+        !data.every(isWireRow) ||
         (hasTotal(envelope.total_items) &&
             (wireTotal(envelope.total_items) !== data.length ||
-                new Set(data.map((row) => JSON.stringify(row))).size !==
-                    data.length)) ||
-        !data.every(isWireRow)
+                new Set(data.map(wireIdentity)).size !== data.length))
     )
         return [];
     return data;

@@ -2184,7 +2184,8 @@ not stop the bounded TV or renderer scan. Later wire pages can validate exact
 matches at their requested offsets even after a repeated page. Coverage gaps
 still prevent legacy alias acceptance.
 Missing or non-array favorite-page data leaves coverage incomplete while ordinary
-catalog loads still report the invalid reply. Repeated wire rows across pages also leave coverage incomplete, preserving their observed
+catalog loads still report the invalid reply. Repeated provider identities across
+pages also leave coverage incomplete when a display field changes, preserving their observed
 rows as collision evidence in both TV and Electron/PWA lookups.
 The same rule applies within an ordered page or a bulk reply with an advertised
 row count. An uncounted bulk list can retain unrelated duplicates for an exact match.

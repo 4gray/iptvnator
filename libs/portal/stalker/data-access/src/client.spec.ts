@@ -22,8 +22,8 @@ describe('Stalker favorite catalog coverage', () => {
         expect(send).toHaveBeenCalledTimes(2);
     });
 
-    it('does not count duplicate rows within one reply as complete coverage', () => {
-        const data = [row, { ...row }];
+    it('does not count duplicate identities with different names within a reply', () => {
+        const data = [row, { id: 42, name: 'Synthetic renamed channel' }];
         expect(
             stalkerFavoritePageComplete(
                 { data, total: 2, totalKnown: true, pageSize: 2 },
@@ -51,7 +51,17 @@ describe('Stalker favorite catalog coverage', () => {
         expect(stalkerFavoritePageComplete(page, 0, undefined, seen)).toBe(
             false
         );
-        expect(stalkerFavoritePageComplete(page, 1, 2, seen)).toBeUndefined();
+        expect(
+            stalkerFavoritePageComplete(
+                {
+                    ...page,
+                    data: [{ ...row, name: 'Synthetic updated channel' }],
+                },
+                1,
+                2,
+                seen
+            )
+        ).toBeUndefined();
         const overlap = new Set<string>();
         const first = {
             ...page,

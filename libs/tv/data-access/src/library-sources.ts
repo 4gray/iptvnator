@@ -1,5 +1,6 @@
 import { favoriteSourceContext } from '@iptvnator/tv/util';
 import {
+    pruneReplacedFavorites,
     restoreLocalFavoriteEdits,
     retireFavoriteContexts,
 } from './favorites-archive';
@@ -210,16 +211,27 @@ export function mergeLibrary(
             if (context) sharedFavoriteContexts[id] = context;
         }
     }
+    const archived = retireFavoriteContexts(
+        data,
+        Object.keys(data.sharedFavoriteContexts).filter(
+            (id) =>
+                favoriteSourceContext(data, id)?.sourceIncarnation !==
+                sharedFavoriteContexts[id]?.sourceIncarnation
+        )
+    );
+    const sharedFavorites = verifiedViewingContexts
+        ? { ...archived.sharedFavorites }
+        : archived.sharedFavorites;
+    if (verifiedViewingContexts)
+        pruneReplacedFavorites(
+            sharedFavorites,
+            verifiedViewingContexts,
+            settings.instanceId
+        );
     return {
-        ...retireFavoriteContexts(
-            data,
-            Object.keys(data.sharedFavoriteContexts).filter(
-                (id) =>
-                    favoriteSourceContext(data, id)?.sourceIncarnation !==
-                    sharedFavoriteContexts[id]?.sourceIncarnation
-            )
-        ),
+        ...archived,
         sources,
+        sharedFavorites,
         sharedFavoriteContexts,
         library: {
             ...settings,

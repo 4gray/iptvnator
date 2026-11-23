@@ -64,6 +64,10 @@ test('historical episodes gain their exact parent title without changing identit
         recoverSeriesContext(data, [{ ...parent, sourceId: 'other' }]),
         data
     );
+    const first = { ...parent, raw: { tmdb_id: 100 } };
+    const second = { ...parent, raw: { tmdb_id: 200 } };
+    assert.equal(recoverSeriesContext(data, [first, parent, second]), data);
+    assert.equal(recoverSeriesContext(data, [second, parent, first]), data);
     const next = recoverSeriesContext(data, [parent]);
     assert.equal(mediaTitle(next.history[0].item), 'Synthetic Story s04');
     assert.equal(next.history[0].item.title, 'Episode 1');

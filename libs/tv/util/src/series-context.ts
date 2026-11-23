@@ -308,7 +308,14 @@ export function recoverSeriesContext(
     }
     let changed = false;
     const item = (value: Media) => {
-        const candidates = known.get(value.parentId ?? '') ?? [];
+        const candidates = (known.get(value.parentId ?? '') ?? []).filter(
+            (parent) => matchesParent(value, parent)
+        );
+        let observed = value.parentSeries;
+        for (const parent of candidates) {
+            if (!compatibleMediaIdentity(observed, parent)) return value;
+            observed = preserveParent(parent, observed);
+        }
         const next = withSeriesContext(
             value,
             seriesForEpisode(value, candidates),

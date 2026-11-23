@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/tv/util';
 import {
     mergeLibrary,
+    mergeFavoriteSource,
     pendingFavorites,
     queueFavorite,
 } from '@iptvnator/tv/data-access';
@@ -148,6 +149,25 @@ test('ordinary rename/password refresh and stored-file M3U updates preserve medi
         Object.values(refreshed.sharedFavorites)[0].record.pending.length,
         0
     );
+    const replacement = { ...context, sourceIncarnation: 'replacement' };
+    for (const verified of [
+        mergeLibrary(previous, settings, refreshed.sources, {
+            row: replacement,
+        }),
+        mergeFavoriteSource(previous, file, replacement, [], undefined),
+        mergeFavoriteSource(
+            refreshed,
+            refreshed.sources[0],
+            replacement,
+            [],
+            undefined
+        ),
+    ]) {
+        assert.deepEqual(verified.favorites, []);
+        assert.deepEqual(verified.sharedFavorites, {});
+        assert.deepEqual(verified.history, previous.history);
+        assert.equal(verified.sharedFavoriteContexts.row, replacement);
+    }
 });
 
 test('changing a Stalker MAC isolates the account while retaining old saved state', () => {

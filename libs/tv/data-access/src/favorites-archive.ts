@@ -142,6 +142,27 @@ export function discardFavoriteIntents(data: UserData): UserData {
     return changed ? { ...data, sharedFavorites } : data;
 }
 
+/** Drop only projections superseded by a verified incarnation in this library. */
+export function pruneReplacedFavorites(
+    sharedFavorites: UserData['sharedFavorites'],
+    contexts: UserData['sharedFavoriteContexts'],
+    instanceId: string | undefined
+) {
+    let pruned = false;
+    for (const [key, { address }] of Object.entries(sharedFavorites)) {
+        const current = contexts[address.sourceId];
+        if (
+            current?.sourceId === address.sourceId &&
+            address.instanceId === instanceId &&
+            address.sourceIncarnation !== current.sourceIncarnation
+        ) {
+            delete sharedFavorites[key];
+            pruned = true;
+        }
+    }
+    return pruned;
+}
+
 export function mergeFavoriteProjection(
     data: UserData,
     sharedFavorites: UserData['sharedFavorites'],
@@ -149,6 +170,11 @@ export function mergeFavoriteProjection(
 ): UserData {
     const previous = favoriteSourceContext(data, context.sourceId);
     let changed =
+        pruneReplacedFavorites(
+            sharedFavorites,
+            { [context.sourceId]: context },
+            data.library?.instanceId
+        ) ||
         previous?.sourceIncarnation !== context.sourceIncarnation ||
         previous?.provider !== context.provider;
     for (const [key, entry] of Object.entries(sharedFavorites)) {

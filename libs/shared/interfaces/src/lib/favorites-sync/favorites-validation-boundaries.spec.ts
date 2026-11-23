@@ -23,6 +23,12 @@ it('normalizes Xtream catalog date aliases without accepting placeholder years',
         normalizeXtreamCatalogFavoriteIdentity({ releasedate: '2000/03/19' })
     ).toEqual({ tmdbId: undefined, releaseYear: 2000 });
     expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '31/12/2020' })
+    ).toEqual({ tmdbId: undefined, releaseYear: 2020 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '31/12/20' })
+    ).toEqual({ tmdbId: undefined, releaseYear: undefined });
+    expect(
         normalizeXtreamCatalogFavoriteIdentity({
             year: 1996,
             releaseDate: '2021-01-01',
