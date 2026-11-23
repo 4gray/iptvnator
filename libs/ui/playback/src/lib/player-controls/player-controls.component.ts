@@ -52,6 +52,7 @@ import type {
 import type { MultiviewLayout } from '../second-stream/second-stream-open-stream';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
+import { PlayerVideoFitComponent } from './player-video-fit.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
 
 @Component({
@@ -66,7 +67,7 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
         TranslatePipe,
         PlayerSettingsPanelComponent,
         PlayerTimelineComponent,
-        PlayerUpNextCardComponent,
+        PlayerVideoFitComponent, PlayerUpNextCardComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -96,6 +97,8 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly multiviewAddRequested = output<void>();
     readonly multiviewLayoutRequested = output<MultiviewLayout>();
     readonly multiviewMenuOpen = signal(false);
+    readonly videoFitMenuOpen = signal(false);
+    readonly videoFitCommand = input<((mode: 'original' | 'crop' | 'stretch') => void) | null>(null);
     readonly shortcutsEnabled = input(true);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     /** Chapters / programmes drawn as track segments; null draws one. */
@@ -112,6 +115,7 @@ export class PlayerControlsComponent implements OnDestroy {
         () =>
             this.menus.anyOpen() ||
             this.multiviewMenuOpen() ||
+            this.videoFitMenuOpen() ||
             (this.androidPlayback?.menuOpen() ?? false)
     );
     private readonly shortcuts = new ControlsShortcuts();
