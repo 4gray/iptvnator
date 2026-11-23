@@ -12,12 +12,17 @@ import {
 import {
     ConfirmedLiveChannels,
     initialData,
+    favoriteSourceContext,
     recordProgress,
     setWatchState,
     type WatchAction,
     UserData,
     Media,
 } from '@iptvnator/tv/util';
+import {
+    favoriteSelectionIncarnation,
+    staleFavoriteEdit,
+} from './favorites-network';
 /** Persisted state is published only after its transaction commits. */
 export function useUserData(
     video: { current: HTMLVideoElement | null },
@@ -87,19 +92,48 @@ export function useUserData(
             storage.current.close();
         };
     }, []);
-    async function favorite(item: Media, member?: boolean) {
-        let desired = member;
+    async function favorite(
+        item: Media,
+        member: boolean,
+        start = repo.current!.data
+    ) {
         try {
             await update((d) => {
-                const result = editLocalFavorite(d, item, desired);
-                desired = result.member;
-                return result.data;
+                if (!member) return editLocalFavorite(d, item, false).data;
+                if (hasRetiredViewingSource(item, d, start))
+                    throw staleFavoriteEdit();
+                const source = d.sources.find(({ id }) => id === item.sourceId);
+                const incarnation = favoriteSelectionIncarnation(item);
+                if (source?.libraryId) {
+                    const current = favoriteSourceContext(d, source.libraryId);
+                    if (
+                        typeof incarnation === 'string' &&
+                        current?.sourceIncarnation !== incarnation
+                    )
+                        throw staleFavoriteEdit();
+                    if (
+                        source.provider === 'm3u' &&
+                        source.m3uItems &&
+                        !source.m3uItems.some(
+                            (row) => row.url === item.providerId
+                        )
+                    )
+                        throw staleFavoriteEdit();
+                }
+                return editLocalFavorite(d, item, true).data;
             });
             favoriteNotice.clearError('Retry saving favorite');
-        } catch {
+        } catch (failure) {
+            if (
+                failure instanceof FavoritesError &&
+                failure.code === 'stale_edit'
+            ) {
+                favoriteNotice.setError(failure.message);
+                return;
+            }
             favoriteNotice.setError(
                 'Favorite was not saved. Free TV storage and retry.',
-                () => void favorite(item, desired),
+                () => void favorite(item, member, start),
                 'Retry saving favorite'
             );
         }

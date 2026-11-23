@@ -106,7 +106,7 @@ test('zero-year placeholders do not hide valid Xtream date aliases or become ide
     );
 });
 
-test('repeated Stalker wire pages never prove complete coverage for exact or legacy favorites', async () => {
+test('repeated Stalker wire pages retain a confirmed exact row without proving a legacy alias', async () => {
     for (const id of ['42', '84']) {
         const stalker: Source = { ...source, provider: 'stalker', full: false };
         const transport = new ProviderTransport('https://backend.example');
@@ -132,12 +132,20 @@ test('repeated Stalker wire pages never prove complete coverage for exact or leg
             content: { provider: 'stalker', kind: 'movie', id },
         });
         assert(item);
-        await assert.rejects(
-            createProvider(stalker, transport, async () => undefined).resolve(
-                item,
-                signal()
-            ),
-            /unavailable|ambiguous|nothing_to_play/i
-        );
+        const playback = createProvider(
+            stalker,
+            transport,
+            async () => undefined
+        ).resolve(item, signal());
+        if (id === '42')
+            assert.equal(
+                (await playback).url,
+                'https://media.example/synthetic-stream'
+            );
+        else
+            await assert.rejects(
+                playback,
+                /unavailable|ambiguous|nothing_to_play/i
+            );
     }
 });

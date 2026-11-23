@@ -9,6 +9,7 @@ import {
 import {
     initialData,
     recordProgress,
+    setWatchState,
     findEpisode,
     withSeriesContext,
     type Media,
@@ -321,3 +322,78 @@ for (const placeholder of [0, ''])
             else assert.match((await result).url, /\/42\.mp4$/);
         }
     });
+
+test('an older Xtream response cannot restore proof revoked by a newer conflicting series reply', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    const payload = (id: number) => ({
+        info: { tmdb_id: id },
+        episodes: {
+            1: [
+                {
+                    id: 71,
+                    episode_num: 1,
+                    season: 1,
+                    container_extension: 'mp4',
+                },
+            ],
+        },
+    });
+    let release!: (value: ReturnType<typeof payload>) => void;
+    const late = new Promise<ReturnType<typeof payload>>((resolve) => {
+        release = resolve;
+    });
+    let calls = 0;
+    transport.request = async () => (++calls === 1 ? late : payload(200));
+    const provider = createProvider(source, transport, async () => undefined);
+    const selection = saved('series', { tmdbId: '100' });
+    const older = provider.details(selection, signal());
+    await provider.details({ ...selection, providerId: '0042' }, signal());
+    release(payload(100));
+    const detail = await older;
+    await assert.rejects(provider.episodes(detail, signal()), /unavailable/i);
+});
+
+test('an open episode selection drops a borrowed key once its exact stream gains a checkpoint', () => {
+    const parent = saved('series', { tmdbId: '100' });
+    const episode = (providerId: string) =>
+        withSeriesContext(
+            {
+                id: `synthetic-episode-${providerId}`,
+                sourceId: source.id,
+                providerId,
+                kind: 'episode',
+                parentId: parent.id,
+                title: 'Synthetic episode',
+                season: 1,
+                episode: 1,
+                raw: {},
+            },
+            parent
+        );
+    const old = episode('71');
+    const current = episode('72');
+    const before = recordProgress(
+        { ...initialData(), sources: [source] },
+        {
+            item: old,
+            seconds: 40,
+            duration: 100,
+            updated: 1,
+        }
+    );
+    const [open] = scopeViewingItems([current], before);
+    assert.equal(open.id, old.id);
+    const latest = recordProgress(before, {
+        item: current,
+        seconds: 10,
+        duration: 100,
+        updated: 2,
+    });
+    const [reselected] = scopeViewingItems([open], latest);
+    assert.equal(reselected.id, current.id);
+    assert.equal(latest.positions[reselected.id].seconds, 10);
+    assert.deepEqual(
+        setWatchState(latest, reselected, 'watched').positions[old.id],
+        before.positions[old.id]
+    );
+});

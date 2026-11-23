@@ -90,7 +90,7 @@ export function useFavoriteSelection(
             !shared ||
             !(await toggle(item, start, member, intent.item, verified.current))
         )
-            await local.favorite(item, member);
+            await local.favorite(item, member, start);
         local.favoriteNotice.clearError('Retry favorite identity');
     }
     return async function edit(item: Media, desired?: boolean) {

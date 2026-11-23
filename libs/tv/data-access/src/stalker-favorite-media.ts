@@ -140,6 +140,7 @@ export async function hydrateSharedStalker(
     ];
     // shortcut: alias-only matches need a complete scan within 20 pages; use an exact lookup when providers expose one.
     const searches = hint ? ['', hint] : [''];
+    let boundedExact: Media | undefined;
     for (const search of searches)
         for (const genre of genres) {
             match = undefined;
@@ -149,7 +150,8 @@ export async function hydrateSharedStalker(
             let incomplete = false;
             const seen = new Set<string>();
             const seenRows = new Set<string>();
-            for (let page = 0; page < 20; page++) {
+            let page = 0;
+            for (; page < 20; page++) {
                 const result = await pages
                     .loadFavoritePage(
                         {
@@ -166,6 +168,7 @@ export async function hydrateSharedStalker(
                             signal.aborted ||
                             failure instanceof StalkerSessionError ||
                             (!bulk &&
+                                !boundedExact &&
                                 search === searches[searches.length - 1] &&
                                 genre === genres[genres.length - 1])
                         )
@@ -199,9 +202,10 @@ export async function hydrateSharedStalker(
                 }
                 if (result.totalKnown) total = result.total;
                 received += result.data.length;
-                const exact = resolved(true) ?? bulk;
-                if (page === 19 && !search && genre === globalGenre && exact)
-                    return exact;
+                if (page === 19 && !search && genre === globalGenre) {
+                    const exact = resolved(true) ?? bulk;
+                    if (exact) return exact;
+                }
                 if (complete) {
                     const media = resolved(
                         incomplete || !!search || genre !== globalGenre
@@ -211,7 +215,10 @@ export async function hydrateSharedStalker(
                     break;
                 }
             }
+            if (page === 20 && !search && genre === globalGenre)
+                boundedExact = resolved(true);
         }
     if (bulk) return bulk;
+    if (boundedExact) return boundedExact;
     throw new Error('Favorite is unavailable from its provider.');
 }

@@ -59,3 +59,52 @@ test('a refreshed linked M3U channel plays in TV-only mode without borrowing its
         .not.toBe(id);
     expect((await snapshot(page)).positions[id]).toEqual(before);
 });
+
+test('TV-only favorite cannot archive a stream removed while its details are open', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    const sourceId = 'synthetic-tv-only-vod';
+    const playlist = (slug: string) => ({
+        playlist: {
+            items: [
+                {
+                    name: 'Synthetic movie',
+                    url: `${xtream}/movie/synthetic-user/synthetic-password/${slug}.mp4`,
+                },
+            ],
+        },
+    });
+    await put(request, sourceId, playlist('old'));
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await expect(pane.getByRole('status')).toContainText('Connected');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    const save = page.getByRole('button', { name: '♡ Add to favorites' });
+    await expect(save).toBeVisible();
+    await put(request, sourceId, playlist('new'));
+    await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange'))
+    );
+    await expect
+        .poll(
+            async () =>
+                (await snapshot(page)).sources.find(
+                    (s) => s.libraryId === sourceId
+                )?.m3uItems?.[0]?.url
+        )
+        .toMatch(/new\.mp4$/);
+    await save.click();
+    await expect(
+        page.getByText(
+            'The server source changed. Refresh favorites and select the item again.'
+        )
+    ).toBeVisible();
+    expect((await snapshot(page)).favorites).toEqual([]);
+});

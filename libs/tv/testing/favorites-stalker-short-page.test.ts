@@ -7,8 +7,10 @@ import {
 } from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
 
-for (const exact of [true, false])
-    test(`Stalker pages after a coverage gap validate only exact identities (${exact})`, async () => {
+for (const variant of ['exact', 'alias', 'repeated'] as const)
+    test(`Stalker pages after a coverage gap validate only exact identities (${variant})`, async () => {
+        const exact = variant !== 'alias';
+        const repeated = variant === 'repeated';
         const source: Source = {
             id: 'synthetic-source',
             libraryId: 'synthetic-library',
@@ -26,10 +28,10 @@ for (const exact of [true, false])
                 return { js: { cmd: 'https://media.example/channel' } };
             return {
                 js: {
-                    total_items: 3,
-                    max_page_items: 2,
+                    total_items: repeated ? 2 : 3,
+                    max_page_items: repeated ? 1 : 2,
                     data:
-                        params.p === 1
+                        !repeated && params.p === 1
                             ? [{ id: '99' }]
                             : [
                                   {

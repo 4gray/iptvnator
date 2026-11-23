@@ -418,6 +418,7 @@ global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Repeated or invalid-coverage pages do not end the unfiltered collision check:
 later pages are still inspected within its bound before a bulk match can open.
+An invalid final wire page keeps earlier confirmed exact matches eligible.
 An empty final page cannot close an earlier coverage gap for an alias-only match.
 Rows from rejected pages supply collision evidence only; a validated response
 must confirm a row before it becomes a playback candidate.
@@ -534,6 +535,8 @@ Ambiguous coordinates cannot borrow another stream's key. An exact surviving
 stream keeps its own progress even if a removed duplicate was watched later.
 Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
 An original progress key cannot override the checkpoint's verified current stream ID.
+An open selection rechecks a borrowed episode key after an exact stream gains
+its own checkpoint.
 Checkpoint ownership also selects the matching stream before its former key.
 Coordinate fallback cannot borrow a different stream if either the saved or
 current coordinates are known to be ambiguous.
@@ -561,7 +564,9 @@ cache; a same-ID row without identity metadata cannot.
 Fresh conflicting series details revoke the previous
 payload's verification, including for selections that still retain that object.
 Episode proof follows the current parent response, including across different
-selections of that parent. Refreshing an unrelated series retains its own proof.
+selections of that parent. A late older request cannot restore proof after a
+newer response for the same canonical ID. Refreshing another series retains its
+own proof.
 Zero or blank detail stream IDs are missing evidence; conflicting positive IDs
 still invalidate the response before any fallback source can play.
 Parent repair uses the same
@@ -766,6 +771,8 @@ after its source is deleted. Linked actions capture their source link, provider,
 inline M3U payload and library instance at the initiating click. The serialized
 write checks that scope again, and Retry retains it after removal, disconnect
 or restoration of a local original. A new offline archive action has a new scope.
+TV-only saves recheck linked source provenance and current inline playlist URLs
+inside the storage update. Removing an existing local archive remains available.
 Watch and reset intents, including retries, run in order for the same provider
 title even when their metadata lookups finish out of order. Positive Xtream
 provider IDs share that queue after decimal normalization; other providers retain

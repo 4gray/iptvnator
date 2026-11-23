@@ -169,6 +169,7 @@ export function scopeFavoriteViewing(
             owner &&
             context &&
             saved &&
+            (item.kind !== 'episode' || item.providerId === owner.providerId) &&
             compatibleMediaIdentity(context, saved) &&
             sameFavorite(item, owner, provider)
         )

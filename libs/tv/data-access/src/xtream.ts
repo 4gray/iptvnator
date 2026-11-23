@@ -41,7 +41,8 @@ export class XtreamProvider implements ProviderClient {
     private client: XtreamClient;
     private verifiedFavoriteDetails = new WeakSet<object>();
     private verifiedEpisodes = new WeakMap<object, object>();
-    private seriesProofs = new Map<string, object>();
+    private seriesProofs = new Map<string, { request: number }>();
+    private seriesRequest = 0;
     private detailProofs = new WeakMap<object, object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
     constructor(
@@ -145,13 +146,14 @@ export class XtreamProvider implements ProviderClient {
 
     async details(item: Media, signal: AbortSignal): Promise<Media> {
         if (item.kind === 'episode') return item;
+        const request = item.kind === 'series' ? ++this.seriesRequest : 0;
         const result = await this.loadDetails(item, signal);
-        if (item.kind === 'series') {
-            const proof = {};
-            this.seriesProofs.set(
-                xtreamId(item.providerId) ?? item.providerId,
-                proof
-            );
+        if (request) {
+            const id = xtreamId(item.providerId) ?? item.providerId;
+            if ((this.seriesProofs.get(id)?.request ?? 0) > request)
+                return item;
+            const proof = { request };
+            this.seriesProofs.set(id, proof);
             this.detailProofs.set(result, proof);
         }
         const cached = rows([item.raw.details])[0];
