@@ -1509,6 +1509,8 @@ For matching keys, shared state projects over local favorites; local-only entrie
 stay local. Explicit preview/import reports source and unresolved counts. Import
 uses conditional per-item adds and presents existing server choices as conflicts.
 Absence from a local archive is never a remove operation.
+TV bulk upload keeps a saved favorite local when its stored source incarnation
+differs from the verified server incarnation.
 
 Projection and intent commit together in a separate instance-scoped IndexedDB
 store or the Electron database worker. SQLite uses fixed `DB_FAVORITES_LOCAL`

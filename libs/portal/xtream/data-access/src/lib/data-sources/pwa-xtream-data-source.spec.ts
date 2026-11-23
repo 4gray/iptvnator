@@ -139,7 +139,7 @@ describe('PwaXtreamDataSource', () => {
                     series_id: 42,
                     name: 'Synthetic confirmed',
                     tmdb_id: 200,
-                    release_year: 2024,
+                    release_year: '1895',
                 },
             ]);
             await dataSource.getContent('synthetic-source', credentials, kind);
@@ -149,9 +149,12 @@ describe('PwaXtreamDataSource', () => {
                     42,
                     'synthetic-source',
                     kind,
-                    { tmdbId: 200, releaseYear: 2024 }
+                    { tmdbId: 200, releaseYear: 1895 }
                 )
-            ).toMatchObject({ title: 'Synthetic confirmed' });
+            ).toMatchObject({
+                title: 'Synthetic confirmed',
+                release_year: 1895,
+            });
             expect(
                 await dataSource.getContentByXtreamId(
                     42,

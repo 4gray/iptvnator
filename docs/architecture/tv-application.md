@@ -309,7 +309,8 @@ Replacing a stored M3U payload retires its favorite context and applies its
 unsent manual edits to the local archive in the same update.
 Catalog and favorite selections keep the source incarnation from when they
 were opened. An old selection cannot edit a replacement source, even when the
-account configuration matches.
+account configuration matches. Bulk upload keeps archived favorites with a known
+retired incarnation local, even if the archive was reopened for viewing.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
@@ -413,7 +414,9 @@ a second rejection stops the lookup without another catalog fallback.
 TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
-and the programme guide use the catalog row ID. This also keeps series episode
+and the programme guide use the catalog row ID. A guide request that repairs the
+session rechecks the alias and skips the previous session's bulk cache.
+This also keeps series episode
 progress consistent between Favorites and the catalog. Live playback returns the
 hydrated catalog item for History, Recent channels and Previous channel while
 retaining the original shared reference for edits. Favorite cards

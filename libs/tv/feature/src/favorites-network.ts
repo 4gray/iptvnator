@@ -248,14 +248,21 @@ export async function uploadLocalFavorites(
         const context =
             source?.libraryId &&
             favoriteSourceContext(repo.data, source.libraryId);
-        const content =
-            source && context && (await mediaFavoriteReference(item, source));
+        const incarnation =
+            item.raw.sharedFavoriteIncarnation ??
+            item.raw.sharedFavoriteEditIncarnation;
         if (
             !source ||
             !context ||
-            !content ||
-            verified.get(context.sourceId) !== context.sourceIncarnation
+            verified.get(context.sourceId) !== context.sourceIncarnation ||
+            (typeof incarnation === 'string' &&
+                incarnation !== context.sourceIncarnation)
         ) {
+            skipped++;
+            continue;
+        }
+        const content = await mediaFavoriteReference(item, source);
+        if (!content) {
             skipped++;
             continue;
         }

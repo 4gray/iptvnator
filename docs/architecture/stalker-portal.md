@@ -2178,7 +2178,8 @@ TV and the renderer both verify the advertised row count before treating a
 bulk or ordered result as complete. A first response containing the full declared
 total remains complete even if the advertised page size is smaller. Without an ordered count, an empty page
 confirms the end of the scan, including after a short page. Malformed rows
-invalidate the page before it can count toward completion. A coverage gap does
+or a malformed advertised total invalidate the page before it can count
+toward completion. Blank totals are treated as unreported. A coverage gap does
 not stop the bounded TV or renderer scan. Later wire pages can validate exact
 matches at their requested offsets even after a repeated page. Coverage gaps
 still prevent legacy alias acceptance.

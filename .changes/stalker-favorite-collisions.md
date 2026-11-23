@@ -3,4 +3,4 @@ type: fix
 area: stalker
 ---
 
-Shared Stalker favorites reject ambiguous commands while accepting valid exact matches after short or repeated pages. Regular-series resume follows the original episode when seasons move. Explicit radio markers work with generic live types across TV, Electron and PWA, and playback shares one session repair budget.
+Shared Stalker favorites reject ambiguous commands and invalid catalog counts. TV refreshes the channel identity if a guide request repairs the session. Regular-series resume follows the original episode when seasons move. Explicit radio markers work across TV, Electron and PWA, and playback shares one session repair budget.

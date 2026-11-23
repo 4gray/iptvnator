@@ -1,4 +1,4 @@
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,
@@ -218,13 +218,13 @@ function collectionMatchRank(
 }
 
 export function collectionRefIdentity(ref: XtreamCollectionRef) {
-    const identity =
-        typeof ref === 'number'
-            ? null
-            : normalizeContentMetadataPatch(ref.identity);
-    return identity &&
-        (identity.tmdbId !== undefined || identity.releaseYear !== undefined)
-        ? { tmdb_id: identity.tmdbId, release_year: identity.releaseYear }
+    if (typeof ref === 'number') return undefined;
+    const identity = normalizeCollectionIdentity({
+        tmdb_id: ref.identity?.tmdbId,
+        release_year: ref.identity?.releaseYear,
+    });
+    return identity.tmdb_id !== undefined || identity.release_year !== undefined
+        ? identity
         : undefined;
 }
 
@@ -253,11 +253,11 @@ export function collectionSnapshotMatchesContent(
 export function normalizeCollectionIdentity(
     item: CollectionIdentity | undefined
 ) {
-    const identity = normalizeContentMetadataPatch({
-        tmdbId: item?.tmdb_id ?? undefined,
-        releaseYear: item?.release_year ?? undefined,
+    const identity = normalizeXtreamFavoriteIdentity({
+        tmdbId: item?.tmdb_id,
+        releaseYear: item?.release_year,
     });
-    return { tmdb_id: identity?.tmdbId, release_year: identity?.releaseYear };
+    return { tmdb_id: identity.tmdbId, release_year: identity.releaseYear };
 }
 
 /** Keep the durable snapshot separate until the actual catalog row confirms it. */

@@ -50,6 +50,18 @@ function hasTotal(value: unknown) {
     return value != null && (typeof value !== 'string' || value.trim() !== '');
 }
 
+function wireTotal(value: unknown): number | undefined {
+    const total =
+        typeof value === 'string' && /^\d+$/.test(value.trim())
+            ? Number(value)
+            : value;
+    return typeof total === 'number' &&
+        Number.isSafeInteger(total) &&
+        total >= 0
+        ? total
+        : undefined;
+}
+
 function bulkData(response: unknown) {
     const js = (response as { js?: unknown } | undefined)?.js;
     return Array.isArray(js) ? js : (js as { data?: unknown })?.data;
@@ -67,7 +79,7 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
     if (
         !Array.isArray(data) ||
         (hasTotal(envelope.total_items) &&
-            (Number(envelope.total_items) !== data.length ||
+            (wireTotal(envelope.total_items) !== data.length ||
                 new Set(data.map((row) => JSON.stringify(row))).size !==
                     data.length)) ||
         !data.every(isWireRow)
@@ -118,18 +130,16 @@ export class StalkerPagedCatalog {
             max_page_items?: unknown;
         };
         const rawTotal = envelope?.total_items;
-        const parsedTotal = Number(rawTotal);
-        const totalKnown =
-            hasTotal(rawTotal) &&
-            Number.isSafeInteger(parsedTotal) &&
-            parsedTotal >= 0;
+        const parsedTotal = wireTotal(rawTotal);
         const result = {
             data: rows,
-            total: totalKnown ? parsedTotal : rows.length,
-            totalKnown,
+            total: parsedTotal ?? rows.length,
+            totalKnown: parsedTotal !== undefined,
             pageSize: Number(envelope?.max_page_items) || rows.length || 1,
             malformed:
-                !Array.isArray(data) || entries.some((row) => !isWireRow(row)),
+                !Array.isArray(data) ||
+                (hasTotal(rawTotal) && parsedTotal === undefined) ||
+                entries.some((row) => !isWireRow(row)),
         };
         if (!signal.aborted && Array.isArray(data)) {
             this.pages.set(key, result);

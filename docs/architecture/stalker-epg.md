@@ -3,6 +3,10 @@
 This document describes the current EPG implementation for Stalker/Ministra ITV
 channels in IPTVnator.
 
+TV bulk guide entries belong to the Stalker session that loaded them. If either
+guide request repairs the session, TV resolves the saved channel again before
+reading the new guide. It retries that lookup once.
+
 Related architecture docs:
 
 - [Stalker Portal Architecture](./stalker-portal.md)

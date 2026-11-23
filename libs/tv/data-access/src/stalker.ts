@@ -277,19 +277,45 @@ export class StalkerProvider implements ProviderClient {
     }
     async epg(item: Media, signal: AbortSignal) {
         if (stalkerMediaReference(item)?.kind === 'radio') return [];
-        const verified = this.verifiedChannelIds.get(item.raw);
-        const channelId =
-            verified?.generation === this.session.generation
-                ? verified.id
-                : (await this.hydrateShared(item, signal)).providerId;
-        let bulk: Record<string, unknown> = {};
+        const requests = this.session.playbackRequests();
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const generation = this.session.generation;
+            const verified = this.verifiedChannelIds.get(item.raw);
+            const channelId =
+                verified?.generation === generation
+                    ? verified.id
+                    : (await this.hydrateShared(item, signal, true, requests))
+                          .providerId;
+            if (generation !== this.session.generation) continue;
+            const guide = await this.channelEpg(
+                channelId,
+                generation,
+                requests,
+                signal
+            );
+            if (generation === this.session.generation && guide !== undefined)
+                return guide;
+        }
+        throw new Error('Stalker session changed during guide lookup.');
+    }
+
+    private async channelEpg(
+        channelId: string,
+        generation: number,
+        requests: StalkerRequests,
+        signal: AbortSignal
+    ) {
+        let bulk: Record<string, unknown> | undefined;
         try {
-            bulk = await this.bulk.get(signal);
+            bulk = await this.bulk.get(signal, requests);
         } catch (error) {
             if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw new DOMException('Aborted', 'AbortError');
+            if (error instanceof StalkerSessionError) throw error;
+            bulk = {};
         }
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (!bulk || generation !== this.session.generation) return undefined;
         const primary = normalizePrograms(rows(bulk[channelId]));
         const now = Date.now();
         if (primary.some((p) => p.start <= now && p.end > now)) return primary;
@@ -297,19 +323,21 @@ export class StalkerProvider implements ProviderClient {
             const short = normalizePrograms(
                 rows(
                     unwrap(
-                        await this.session.request(
+                        await requests.request(
                             {
                                 type: 'itv',
                                 action: 'get_short_epg',
                                 ch_id: channelId,
                                 size: 12,
                             },
-                            signal
+                            signal,
+                            async () => undefined
                         )
                     )
                 )
             );
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            if (generation !== this.session.generation) return undefined;
             // Keep the longer bulk schedule; it owns exact start-time collisions.
             const merged = new Map(
                 [...short, ...primary].map((p) => [p.start, p])
@@ -319,9 +347,11 @@ export class StalkerProvider implements ProviderClient {
             if (
                 signal.aborted ||
                 (error as Error)?.name === 'AbortError' ||
-                !primary.length
+                error instanceof StalkerSessionError
             )
                 throw error;
+            if (generation !== this.session.generation) return undefined;
+            if (!primary.length) throw error;
             return primary;
         }
     }
