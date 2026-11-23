@@ -22,6 +22,7 @@ const address = {
 
 describe('favorites protocol trust boundaries', () => {
     it.each([
+        [undefined, { releaseYear: undefined, tmdbId: undefined }],
         [
             { releaseYear: '1895', tmdbId: '00042' },
             { releaseYear: 1895, tmdbId: 42 },

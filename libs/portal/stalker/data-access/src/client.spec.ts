@@ -8,6 +8,20 @@ import {
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
 
+    it('handles malformed favorite replies as coverage gaps without caching them for browsing', async () => {
+        const send = jest.fn(async () => ({ js: { data: null } }));
+        const catalog = new StalkerPagedCatalog(send);
+        const signal = new AbortController().signal;
+        const params = { type: 'vod' };
+        await expect(
+            catalog.loadFavoritePage(params, 0, signal)
+        ).resolves.toMatchObject({ data: [], malformed: true });
+        await expect(catalog.load(params, 0, signal)).rejects.toThrow(
+            'Invalid Stalker catalog response'
+        );
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
     it('does not count duplicate rows within one reply as complete coverage', () => {
         const data = [row, { ...row }];
         expect(

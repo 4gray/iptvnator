@@ -1,0 +1,65 @@
+import { restoreXtreamFavorites } from './favorite-restore';
+import { createDbMock } from './operations.test-helpers';
+
+it('preserves historical saved movie identity while linking a confirmed catalog row', async () => {
+    const db = createDbMock([
+        [],
+        [
+            {
+                content: {
+                    id: 1,
+                    title: 'Synthetic replacement',
+                    tmdbId: 100,
+                    releaseYear: 2024,
+                },
+            },
+        ],
+        [
+            {
+                content: {
+                    id: 2,
+                    title: 'Synthetic catalog movie',
+                    tmdbId: 200,
+                    releaseYear: 2025,
+                },
+            },
+        ],
+    ]);
+    const write = { run: db.insertRun };
+    db.insertValues.mockReturnValue({
+        ...write,
+        onConflictDoNothing: jest.fn().mockReturnValue(write),
+    });
+
+    await restoreXtreamFavorites(db.db, 'synthetic-playlist', [
+        {
+            xtreamId: 42,
+            contentType: 'movie',
+            snapshot: {
+                title: 'Synthetic archived movie',
+                tmdbId: 100,
+                releaseYear: 1895,
+            },
+        },
+        { xtreamId: 43, contentType: 'movie' },
+    ]);
+
+    expect(db.insertValues).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+            title: 'Synthetic archived movie',
+            contentId: null,
+            tmdbId: 100,
+            releaseYear: 1895,
+        })
+    );
+    expect(db.insertValues).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+            title: 'Synthetic catalog movie',
+            contentId: 2,
+            tmdbId: 200,
+            releaseYear: 2025,
+        })
+    );
+});
