@@ -1,11 +1,37 @@
 import {
     assertFavoriteLocalRecord,
     assertFavoriteState,
+    normalizeXtreamCatalogFavoriteIdentity,
     normalizeXtreamFavoriteIdentity,
     parseFavoriteAddress,
     parseFavoriteReference,
     parseFavoriteSnapshot,
 } from './favorites-sync.validation';
+
+it('normalizes Xtream catalog date aliases without accepting placeholder years', () => {
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({
+            tmdb_id: '0',
+            tmdb: '00123',
+            year: 0,
+            release_year: '10000',
+            releasedate: '0000-00-00',
+            releaseDate: ' 1895-12-28 ',
+        })
+    ).toEqual({ tmdbId: 123, releaseYear: 1895 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '2000/03/19' })
+    ).toEqual({ tmdbId: undefined, releaseYear: 2000 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({
+            year: 1996,
+            releaseDate: '2021-01-01',
+        })
+    ).toEqual({ tmdbId: undefined, releaseYear: 1996 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releaseDate: false })
+    ).toEqual({ tmdbId: undefined, releaseYear: undefined });
+});
 import type {
     FavoriteLocalRecord,
     FavoriteSnapshot,

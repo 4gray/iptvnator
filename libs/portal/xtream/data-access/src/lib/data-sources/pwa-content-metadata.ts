@@ -2,6 +2,7 @@ import {
     normalizeContentMetadataPatch,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
+import { normalizeXtreamCatalogFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     collectionSnapshotMatchesContent,
     collectionKey,
@@ -59,6 +60,8 @@ export function normalizePwaCatalogContent(
     return items.map((item) => {
         const xtreamId = cachedContentIdentity(item, type);
         const title = item.title ?? item.name ?? item.stream_display_name ?? '';
+        const { tmdbId, releaseYear } =
+            normalizeXtreamCatalogFavoriteIdentity(item);
         const posterUrl =
             item.poster_url ??
             item.stream_icon ??
@@ -70,7 +73,8 @@ export function normalizePwaCatalogContent(
 
         return {
             ...item,
-            ...normalizeCollectionIdentity(item as XtreamContentItem),
+            tmdb_id: tmdbId,
+            release_year: releaseYear,
             added: item.added ?? item.last_modified ?? '',
             category_id: item.category_id ?? '',
             id: xtreamId,

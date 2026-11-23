@@ -336,7 +336,8 @@ a library-source refresh instead of reporting a successful synchronization.
 This includes linked sources replaced while an earlier source lookup is pending.
 URL-valued display fields stay out of shared favorite snapshots. Invalid
 category IDs are omitted while valid identity hints are kept.
-Bulk import prepares references before writing the outbox in one update.
+Bulk import prepares references before writing the outbox in one update. The
+update indexes the current archive and reuses one private copy of the outbox.
 Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 hydrate cold URL playlists sequentially, bounding in-flight download and hashing
@@ -518,6 +519,8 @@ Viewing source provenance is captured for linked sources in both shared and
 TV-only mode. On a TV-only library refresh, verified source contexts publish with
 the source list, including when reconnecting through a different library URL
 returns to TV-only mode. That refresh does not read membership or send edits.
+If a previously verified instance stops advertising favorites support, TV
+keeps the last checked source list and its contexts until verification succeeds.
 A fresh unverified catalog selection cannot borrow a checkpoint
 from a retired verified source; explicit archive aliases retain their own keys.
 Archive removal also requires an unambiguous identity match.

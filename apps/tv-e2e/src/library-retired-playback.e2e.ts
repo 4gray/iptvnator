@@ -64,6 +64,20 @@ test('library reconnect verifies TV-only source identity when the server URL cha
             mode: 'local',
             context: original.sharedFavoriteContexts[id],
         });
+    await page.route(`${alternateUrl}/v1/instance`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+            response,
+            json: { ...(await response.json()), capabilities: [] },
+        });
+    });
+    await pane.getByRole('button', { name: 'Refresh library now' }).click();
+    await expect(pane.getByRole('alert')).toContainText(
+        'Source identities could not be checked'
+    );
+    expect((await snapshot(page)).sharedFavoriteContexts[id]).toEqual(
+        original.sharedFavoriteContexts[id]
+    );
 });
 
 test('retired shared History playback cannot resolve a replacement stream or overwrite its checkpoint', async ({

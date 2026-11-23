@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/tv/util';
 import {
     commitFavoriteResult,
+    favoriteEditKey,
     FavoritesError,
     findLocalM3uFavorite,
     mediaFavoriteReference,
@@ -13,6 +14,7 @@ import {
     resolveFavoriteConflict,
     retireFavoriteContexts,
     isFavoriteIn,
+    matchingFavorites,
     ServerFavorites,
     type FavoriteSourceContext,
     type UserDataRepository,
@@ -281,27 +283,44 @@ export async function uploadLocalFavorites(
     if (!candidates.length) return skipped;
     await repo.update((latest) => {
         if (signal.aborted || !ownsLibrary(latest, start)) return latest;
+        const archive = new Set(latest.favorites);
+        const xtream = new Map<string, Media[]>();
+        for (const item of archive) {
+            if (sources.get(item.sourceId)?.provider !== 'xtream') continue;
+            const key = favoriteEditKey(item, 'xtream');
+            const group = xtream.get(key);
+            if (group) group.push(item);
+            else xtream.set(key, [item]);
+        }
+        const sharedDraft = { ...latest.sharedFavorites };
         let current = latest;
         for (const { item, source, context, content } of candidates) {
+            const stillFavorite =
+                source.provider === 'xtream'
+                    ? matchingFavorites(
+                          xtream.get(favoriteEditKey(item, 'xtream')) ?? [],
+                          item,
+                          'xtream'
+                      ).length > 0
+                    : archive.has(item) ||
+                      isFavoriteIn(latest.favorites, item, latest.sources);
             if (
                 !ownsSource(current, source) ||
-                !isFavoriteIn(current.favorites, item, current.sources) ||
+                !stillFavorite ||
                 favoriteSourceContext(current, context.sourceId)
                     ?.sourceIncarnation !== context.sourceIncarnation
             )
                 continue;
             if (!server.canQueueOffline)
                 throw new FavoritesError('The library refused access.');
-            const record =
-                current.sharedFavorites[
-                    favoriteAddressKey({
-                        instanceId: start.library!.instanceId,
-                        scope: 'shared',
-                        sourceId: context.sourceId,
-                        sourceIncarnation: context.sourceIncarnation,
-                        content,
-                    })
-                ]?.record;
+            const key = favoriteAddressKey({
+                instanceId: start.library!.instanceId,
+                scope: 'shared',
+                sourceId: context.sourceId,
+                sourceIncarnation: context.sourceIncarnation,
+                content,
+            });
+            const record = sharedDraft[key]?.record;
             if (record?.state.member) {
                 if (
                     content.provider === 'xtream' &&
@@ -326,7 +345,7 @@ export async function uploadLocalFavorites(
                 content,
                 start.favoritesConsent,
                 current.favoritesDeviceId,
-                { importing: true }
+                { importing: true, sharedDraft }
             ).data;
         }
         return current;

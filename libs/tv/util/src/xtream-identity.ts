@@ -1,5 +1,6 @@
 import {
-    normalizeXtreamFavoriteIdentity,
+    normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamFavoriteReleaseYear,
     type FavoriteSnapshot,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { rows, text, type Media } from './index';
@@ -10,11 +11,8 @@ const normalizedHints = (hint?: XtreamFavoriteIdentity) =>
     xtreamFavoriteHints({ tmdb_id: hint?.tmdbId, year: hint?.releaseYear });
 
 function releaseYear(value: unknown) {
-    const year = text(value)
-        .trim()
-        .match(/^\d{1,4}(?=$|[-/])/)?.[0];
-    return normalizeXtreamFavoriteIdentity({ releaseYear: year })
-        .releaseYear?.toString()
+    return normalizeXtreamFavoriteReleaseYear(value)
+        ?.toString()
         .padStart(4, '0');
 }
 
@@ -73,15 +71,9 @@ export function xtreamId(value: unknown) {
 }
 
 export function xtreamFavoriteHints(row: Record<string, unknown>) {
+    const { tmdbId, releaseYear } = normalizeXtreamCatalogFavoriteIdentity(row);
     return {
-        tmdbId: [row.tmdb_id, row.tmdb].map(xtreamId).find(Boolean),
-        releaseYear: [
-            row.year,
-            row.release_year,
-            row.releasedate,
-            row.releaseDate,
-        ]
-            .map(releaseYear)
-            .find(Boolean),
+        tmdbId: tmdbId?.toString(),
+        releaseYear: releaseYear?.toString().padStart(4, '0'),
     };
 }

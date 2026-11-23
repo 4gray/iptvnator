@@ -266,6 +266,19 @@ export const xtreamFavoriteKey = (
         xtreamId(item.providerId) ?? item.providerId,
     ]);
 
+export function favoriteEditKey(item: Media, provider?: Source['provider']) {
+    if (provider === 'xtream') return xtreamFavoriteKey(item);
+    const reference =
+        provider === 'stalker' && item.kind !== 'episode'
+            ? stalkerMediaReference(item)
+            : null;
+    return JSON.stringify([
+        item.sourceId,
+        item.kind,
+        reference ? [favoriteReferenceKey(reference)] : item.providerId,
+    ]);
+}
+
 export function editLocalFavorite(
     data: UserData,
     item: Media,

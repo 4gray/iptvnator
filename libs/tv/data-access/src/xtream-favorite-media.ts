@@ -347,16 +347,7 @@ export async function savedXtreamMovieSource(
             : null;
     const archived =
         !revoked.has(id) && item.raw.localFavoriteHints
-            ? [
-                  resolveXtreamVodPlaybackSource(
-                      item.raw.localFavoriteDetails as XtreamVodDetails
-                  ),
-                  resolveXtreamVodPlaybackSource({
-                      movie_data: item.raw,
-                  } as unknown as XtreamVodDetails),
-              ].find(
-                  (candidate) => candidate?.streamId === Number(item.providerId)
-              )
+            ? archivedXtreamMovieSource(item)
             : undefined;
     const catalog = await client
         .request('get_vod_streams', {}, signal)
@@ -382,4 +373,26 @@ export async function savedXtreamMovieSource(
         (selected?.confirmed ? fresh : null) ??
         (revoked.has(id) ? null : (loaded ?? archived))
     );
+}
+
+function archivedXtreamMovieSource(item: Media) {
+    for (const details of rows([
+        item.raw.localFavoriteDetails,
+        { movie_data: item.raw },
+    ])) {
+        const source = resolveXtreamVodPlaybackSource(
+            details as XtreamVodDetails
+        );
+        if (!source || source.streamId !== Number(item.providerId)) continue;
+        try {
+            if (validateXtreamFavoriteDetails(item, details)) return source;
+        } catch (failure) {
+            if (!(
+                failure instanceof FavoritesError &&
+                failure.code === 'identity_conflict'
+            ))
+                throw failure;
+        }
+    }
+    return null;
 }

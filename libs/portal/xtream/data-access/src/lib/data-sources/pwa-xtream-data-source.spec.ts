@@ -139,7 +139,7 @@ describe('PwaXtreamDataSource', () => {
                     series_id: 42,
                     name: 'Synthetic confirmed',
                     tmdb_id: 200,
-                    release_year: '1895',
+                    releaseDate: '1895-12-28',
                 },
             ]);
             await dataSource.getContent('synthetic-source', credentials, kind);

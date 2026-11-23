@@ -1462,7 +1462,8 @@ discard results from retired source incarnations. Membership writes stay cache-o
 SQLite lookups retain saved/requested TMDB and provider-year hints when selecting
 between duplicate rows; a compatible row does not erase an explicit identity conflict.
 Electron import and PWA catalog caching preserve supplied TMDB IDs and release
-years using the same rules as shared favorites, including historical years.
+years using the same rules as shared favorites, including historical years in
+provider date fields such as `releaseDate`.
 Shared SQLite projections request category-lock filtering; ordinary identity
 lookups used by the PIN guard remain unfiltered. While locked, unresolved category
 ownership is withheld too. Unreadable lock state or a lock version change during

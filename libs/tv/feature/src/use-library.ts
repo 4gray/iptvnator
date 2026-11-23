@@ -42,7 +42,9 @@ async function verifyLocalViewingSources(
     } catch (failure) {
         if (
             failure instanceof FavoritesError &&
-            failure.code === 'unsupported_capability'
+            failure.code === 'unsupported_capability' &&
+            (start.library?.instanceId !== instanceId ||
+                !Object.keys(start.sharedFavoriteContexts).length)
         )
             return contexts;
         throw new LibraryError(

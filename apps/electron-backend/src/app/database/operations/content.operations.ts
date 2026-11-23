@@ -19,7 +19,7 @@ import {
     toXtreamRecentlyAddedEpochSeconds,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
+import { normalizeXtreamCatalogFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { AppDatabase } from '../database.types';
 import {
     unlockedCategoryCondition,
@@ -861,10 +861,7 @@ function toXtreamContentValue(
               `Unknown Stream ${source.stream_id ?? ''}`.trim();
 
     return {
-        ...normalizeXtreamFavoriteIdentity({
-            tmdbId: source.tmdb_id,
-            releaseYear: source.release_year,
-        }),
+        ...normalizeXtreamCatalogFavoriteIdentity(stream),
         categoryId,
         title,
         rating: String(source.rating || source.rating_imdb || ''),

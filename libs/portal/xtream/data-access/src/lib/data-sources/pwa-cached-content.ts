@@ -12,12 +12,18 @@ export interface XtreamCachedContentItem {
     readonly poster?: string;
     readonly poster_url?: string;
     readonly rating?: string | number;
+    readonly release_year?: string | number | null;
+    readonly releaseDate?: string;
+    readonly releasedate?: string;
     readonly series_id?: number;
     readonly stream_display_name?: string;
     readonly stream_id?: number;
     readonly stream_icon?: string;
     readonly title?: string;
+    readonly tmdb?: string | number | null;
+    readonly tmdb_id?: string | number | null;
     readonly type?: string;
     readonly viewed_at?: string;
     readonly xtream_id?: number | string;
+    readonly year?: string | number;
 }

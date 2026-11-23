@@ -230,3 +230,47 @@ test('zero-valued shared Xtream hints stay unknown and allow current provider me
         /\/42\.mp4$/
     );
 });
+
+for (const tmdbId of [100, 200]) {
+    test(`offline movie playback checks archived identity (TMDB ${tmdbId})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => {
+            throw new Error('Synthetic outage');
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = {
+            ...movie,
+            raw: {
+                stream_id: 42,
+                tmdb_id: 100,
+                localFavoriteHints: { releaseYear: '1895' },
+                localFavoriteDetails: {
+                    info: { tmdb_id: tmdbId, releaseDate: '1895-12-28' },
+                    movie_data: {
+                        stream_id: 42,
+                        direct_source: 'https://media.example/archive',
+                    },
+                },
+            },
+        };
+        try {
+            if (tmdbId === 100)
+                assert.equal(
+                    (await provider.resolve(item, new AbortController().signal))
+                        .url,
+                    'https://media.example/archive'
+                );
+            else
+                await assert.rejects(
+                    provider.resolve(item, new AbortController().signal),
+                    /outage|identity|unavailable/i
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
+}

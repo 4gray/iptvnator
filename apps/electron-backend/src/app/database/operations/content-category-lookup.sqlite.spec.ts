@@ -58,7 +58,7 @@ it('resolves typed duplicates by source, category and historical identity on SQL
         await saveContent(db, 'synthetic-import', [
             { stream_id: 42, category_id: 10, release_year: 2000, name: 'Synthetic modern film' },
             { stream_id: 42, category_id: 20, release_year: '0', name: 'Synthetic sparse film' },
-            { stream_id: 42, category_id: 30, release_year: '1895', name: 'Synthetic historical film' },
+            { stream_id: 42, category_id: 30, releaseDate: '1895-12-28', name: 'Synthetic historical film' },
         ], 'movie');
         const identityMatches = [];
         for (const identity of [{ releaseYear: 1895 }, { releaseYear: 1901 }, { releaseYear: 10000, tmdbId: 0 }]) {

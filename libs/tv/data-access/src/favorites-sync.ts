@@ -52,7 +52,16 @@ export function queueFavorite(
     content: FavoriteAddress['content'],
     consent: string,
     deviceId: string,
-    { importing = false, replaceConflictingIdentity = false } = {}
+    {
+        importing = false,
+        replaceConflictingIdentity = false,
+        sharedDraft,
+    }: {
+        importing?: boolean;
+        replaceConflictingIdentity?: boolean;
+        /** Caller-owned copy used to assemble an atomic batch. */
+        sharedDraft?: UserData['sharedFavorites'];
+    } = {}
 ): { data: UserData; entry: SharedFavoriteEntry } {
     if (!data.library)
         throw new FavoritesError('The server library is not connected.');
@@ -190,7 +199,7 @@ export function queueFavorite(
             ? [...(current?.importOperations ?? []), operation.operationId]
             : current?.importOperations,
     };
-    const sharedFavorites = { ...data.sharedFavorites };
+    const sharedFavorites = sharedDraft ?? { ...data.sharedFavorites };
     if (member && !state.member) delete sharedFavorites[key];
     sharedFavorites[key] = entry;
     return {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     createProvider,
+    favoriteEditKey,
     mediaFavoriteReference,
     ProviderTransport,
     resolveFavoriteMedia,
@@ -127,6 +128,10 @@ for (const kind of ['live', 'radio'] as const)
             assert.deepEqual(
                 await mediaFavoriteReference(confirmed, source),
                 ref.content
+            );
+            assert.equal(
+                favoriteEditKey(confirmed, 'stalker'),
+                favoriteEditKey(media, 'stalker')
             );
             const catalog = {
                 ...confirmed,

@@ -364,14 +364,15 @@ export function useFavoritesSync(
     );
 
     const visible = useMemo(() => favoriteItems(data), [data]);
-    const counts = sharedFavoriteCounts(data);
+    const counts = useMemo(() => sharedFavoriteCounts(data), [data]);
+    const conflicts = useMemo(() => favoriteDecisions(data), [data]);
     const favoritesSync = {
         busy,
         status,
         error,
         mode: data.favoritesMode,
         counts,
-        conflicts: favoriteDecisions(data),
+        conflicts,
         resolveConflict: async (key: string, choice: boolean | 'remove') => {
             try {
                 const start = repo.data;

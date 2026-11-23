@@ -378,4 +378,5 @@ export {
     sameFavorite,
     matchingFavorites,
     editLocalFavorite,
+    favoriteEditKey,
 } from './favorites-viewing';
