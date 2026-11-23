@@ -105,8 +105,10 @@ the subsystem's document.
   `libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss`
 - Shared list selection style:
   `libs/ui/styles/_nav-list.scss`
-- Dialog shell and size presets:
-  `libs/ui/components/src/lib/dialog-shell/`
+- Dialog shell and size presets (`ui-dialog`, `@iptvnator/ui/dialog`):
+  `libs/ui/dialog/src/lib/dialog-shell/`
+- Empty, no-results, error and offline states and the spinner scale
+  (`ui-state`, `@iptvnator/ui/state`): `libs/ui/state/src/lib/`
 - Source row (Sources page and playlist switcher):
   `libs/playlist/shared/ui/src/lib/source-row/source-row.component.html`
 - UI-kit buttons, menus, segmented control and floating panels:
@@ -990,10 +992,10 @@ remain local when the meaning is explicit.
   `app-channel-list-hidden-state` (`@iptvnator/portal/shared/ui`) instead of
   the "select a channel" empty state: a title that says the list is hidden, a
   one-line hint naming the shortcut, and a full-size "Show channels list"
-  stroked button wired to the same toggle. The generic
-  `app-portal-empty-state` grew optional `hint`, `actionLabel`, `actionIcon`
-  inputs and an `action` output for this; the action keeps full opacity while
-  icon and copy stay muted, because it is the way out of the state.
+  button wired to the same toggle. `app-portal-empty-state` renders it
+  through the shared `app-state-view` (see Empty, Error And Offline States),
+  with its optional `hint`, `actionLabel`, `actionIcon` inputs and `action`
+  output.
 - A folded rail is 0px wide but still rendered, so it also carries `inert`
   (`isContextPanelInert` on the shell rail, `isSidebarCollapsed` on the
   Xtream/Stalker channels rail) to leave the Tab order and the accessibility
@@ -1355,7 +1357,7 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   experimental; `.settings-callout` (`--info`, `--warn`) sits under the row
   it explains inside `.setting-item__sub` and only while that choice is made.
 - Destructive actions keep the confirm dialog from the Dialogs section; the
-  row itself uses `.app-destructive-button` on a stroked button.
+  row itself uses `.app-destructive-button` on a flat button.
 - Ordinary settings actions use `mat-flat-button` with the shared secondary
   role from the lazy settings stylesheet; `.settings-primary-button` marks the accent
   action (install/download, browser import, or the empty EPG prompt). Text and
@@ -1364,6 +1366,31 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   the change count, Discard and Save (Cmd/Ctrl+S); the sidebar marks pages
   with staged edits. A saved change that waits for a restart shows a sticky
   notice at the top of the page.
+- Save writes only the paths that differ from the form's saved baseline
+  (`pickChangedSettings` in `settings-form-rebase.ts`); a changed dashboard
+  rail goes out over the rails as stored now. Settings another surface wrote
+  while the page was open (the command palette's player switch, or any
+  other store writer) keep their value, and after Save the untouched
+  controls show the stored values. A staged edit wins over an outside
+  change to the same setting. A staged EPG source list is saved together
+  with sources added elsewhere since the page loaded, but it also keeps a
+  source removed elsewhere meanwhile (the list on the page wins). A setting
+  already submitted by a Save awaiting acknowledgement is written again by
+  the next Save, so an edit reverted to its saved value still takes effect.
+  An EPG retry keeps sources added elsewhere, including ones merged by the
+  earlier Save. Outside EPG additions are merged from the saved record in the
+  write transaction, so a failed import cannot contribute sources. Saves
+  without EPG edits also reuse the committed source list. Desktop receives
+  the merged settings except the parental-lock switch, whose dedicated
+  writer owns its native mirror and rollback.
+- A backup import brings in restored EPG URLs and keeps staged edits.
+  Save acknowledgements adopt committed EPG sources, so an unfinished import
+  cannot make its sources appear saved in the form.
+  If overlapping settings writes fail, the EPG list falls back to the last
+  list that reached storage. A playlist-only restore during a pending removal
+  keeps the removal staged for retry if storage fails.
+  The form becomes pristine when it has no edits or pending Save failures.
+  Discard reloads stored values.
 
 ### Light Theme
 
@@ -1390,7 +1417,9 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   on the inline end: the right in LTR, the left in RTL.
 - Body actions opt into the shell's `mat-flat-button.app-dialog__secondary`
   role (add `app-dialog__secondary--sm` for dense bulk tools), or
-  `mat-button.app-dialog__ghost` for a text action. The footer remains the
+  `mat-button.app-dialog__ghost` for a text action, or
+  `mat-icon-button.app-dialog__ghost-icon` (the kit's 32px square) for an
+  icon action such as copy or previous/next. The footer remains the
   decision row. A separate EPG save explicitly says “Save EPG sources”.
   The playlist editor's main Save also includes valid pending EPG rows, while
   the separate action applies only EPG changes immediately. Track draft rows by
@@ -1403,17 +1432,33 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   disclosure with “Enable for this playlist”; after an action removes or disables
   its button, move focus to a remaining source action or the add-row action.
 - **Shell.** A dialog's markup is `app-dialog-shell`
-  (`@iptvnator/ui/components`): the heading (its `mat-dialog-title`, so
-  the container is named by it), an optional subtitle and 40px icon tile
-  (`iconTone="warn"` for a destructive question), the body as default
-  content, and a footer rendered only when an element with
+  (`@iptvnator/ui/dialog`, re-exported from `@iptvnator/ui/components`; its
+  own project so `ui-epg`, which `ui-components` depends on, can use it):
+  the heading (its `mat-dialog-title`, so the container is named by it), a
+  required one-line subtitle and a 40px icon tile (`iconTone="warn"` for a
+  destructive question), the body as default content, and a footer
+  rendered only when an element with
   `appDialogFooter` wraps the actions (`appDialogFooterStart` wraps a Clear
   action or a notice at the footer's start, `appDialogHeaderEnd` a chip
   before the close button); a conditional action sits inside the wrapper,
   since a control-flow block at the top level is projected into the body.
-  Every dialog uses it, apart from three that draw their own surface by
-  design: the command palette, the programme dialog and the EPG import
-  panel (a floating panel, not a dialog). A dialog with a hero band (the
+  Every dialog uses it, the programme dialog and the EPG trust prompts
+  included; only the command palette draws its own surface (its search
+  field is its header), and the EPG import panel is a floating panel, not a
+  dialog. `dialog-subtitle-guard.spec.ts` in `ui-dialog` fails on a dialog
+  component outside the shell or a shell without a subtitle.
+- **Header.** Every header has an icon, a title and a subtitle; the tile
+  centres on the heading block (`align-items: center`), so a one-line and a
+  wrapped title both sit level with it, and `dialog-shell.e2e.ts` measures
+  it. The subtitle is one short sentence fragment in sentence case that
+  says what the dialog is for, or the data that explains it best: the
+  source and its type through `sourceDialogSubtitle()` ("Living room ·
+  Xtream account"), a version, a season and episode, a host, a channel.
+  Type nouns follow decision D6 ("source" generic; "M3U playlist", "Xtream
+  account", "Stalker portal"; "provider" only for the content company).
+  `ConfirmDialogData.subtitle` is required for the same reason; the message
+  stays in the body. A dialog title drops a menu label's ellipsis.
+  A dialog with a hero band (the
   account info and channel details dialogs) keeps the band as the body's
   first block, edge to edge through negative margins, with its title and
   subtitle in the shell's header and its status pills in
@@ -1433,7 +1478,7 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   (16px panel on the widget surface, hairline border, popover shadow,
   tinted blurred backdrop) is global in `m3-theme.scss` and reaches every
   dialog; a dialog that draws its own surface strips it through its panel
-  class, as the command palette and the programme dialog do.
+  class, as the command palette does.
   The shell sizes from the surface, so an opener's tighter `maxHeight`
   holds, caps itself at the viewport minus the preset's margins otherwise, and
   lets only the body scroll; under 600px of height the cap comes off and the
@@ -1442,10 +1487,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   there: its header × is its only in-dialog dismissal and stays in place.
   Read-only account and shortcuts dialogs opt into `bodyFocusable`: the
   named content region is the first keyboard stop, so PageDown and arrow
-  keys scroll the information without moving the header. Forms keep their
-  first control as the initial stop. The programme dialog's own frame caps
-  its height to the viewport and scrolls its named body, including archive
-  tools and actions; its hero stays outside that scroll region.
+  keys scroll the information without moving the header, as the programme
+  dialog does: its channel logo is the body's first block, its archive
+  tools sit in the body and its Close and watch actions in the footer.
+  Forms keep their first control as the initial stop.
   Account dialogs use a 960px cap, a neutral statistics band and flat detail
   sections. Phone statistics use two columns while detail rows stack; an
   unpaired Stalker statistic spans the row. Status text uses the theme's
@@ -1466,8 +1511,8 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   button per row, in DOM order (dismiss on top, primary at the bottom). The
   settings unsaved-changes dialog is the reference;
   `settings-unsaved-dialog-layout.e2e.ts` in `web-e2e` measures it in six
-  locales. The programme dialog stacks its archive tools and footer the same
-  way, letting a long label wrap inside its button; the Electron
+  locales. The programme dialog stacks its archive tools the same way under
+  640px, letting a long label wrap inside its button; the Electron
   `epg-timeline-interaction.e2e.ts` measures it in French at 360px.
 - **Width.** An opener spreads a size preset first, `...dialogSize('sm' |
   'md' | 'lg')` (440, 560 and 760px with the viewport limits), then its own
@@ -1478,8 +1523,8 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   is never provided at the root for that reason. A dialog with several
   openers is opened through one helper that owns its config, so its width
   never depends on the entry point: `EpgProgrammeDialogService` opens the
-  programme dialog at 540px from the timeline, list, guide and channel rows,
-  with a panel class that scopes its surface overrides.
+  programme dialog at the `md` preset from the timeline, list, guide and
+  channel rows, with a panel class that names its pane.
   Playlist editors use `playlistInfoDialogConfig()` from every entry point:
   its `md` preset supplies both width and the explicit viewport height cap that
   the short-window surface scroller needs. EPG rows keep their action buttons in
@@ -1521,7 +1566,8 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   `floating-panel-title` the title: the kit's 12.5px uppercase label with an
   18px accent icon. Header actions are `ghost-icon-button(28px, 18px)`, row
   actions 24px; neither keeps Material's 48px touch target, which used to
-  push a horizontal scrollbar into the list.
+  push a horizontal scrollbar into the list. The PWA update notification gives
+  its dismiss action a 44px target on touch screens.
 - **Actions.** Buttons inside a panel follow the dialog footer: one accent
   action (`accent-button(sm)`), a secondary beside it (`secondary-button(sm)`
   on a `mat-flat-button`), never an outlined button. The update card's
@@ -1647,12 +1693,54 @@ text) and `subject` (pasted text in the add flow). Use
 `getPlaylistSourceIcon()` for a stored playlist. An icon never stands for two
 providers, and the Dashboard rail icon is never a provider icon.
 
-## Search and Collection Empty States
+## Empty, Error And Offline States
 
-Search, Favorites and Recently Viewed use the shared no-data view from
-`@iptvnator/playlist/shared/ui` for their empty states. Supply the relevant
-icon and translated copy so they share typography and motion. The entrance
-animation respects reduced motion.
+Every page, pane, list, panel and dialog list that has nothing to show renders
+`app-state-view` (`@iptvnator/ui/state`, UI-44), in the dialog header's
+vocabulary: a 48px (page) or 40px (panel) icon tile, a heading in the heading
+ink, one short description and at most two actions, the first an accent
+button. There is no illustration, glow or gradient, and the entrance is a
+160 ms fade that reduced motion turns off.
+
+- `variant`: `empty` (nothing added or loaded yet), `no-results` (a search
+  or filter matched nothing), `error` (loading failed; warning tile,
+  `role="alert"`) or `offline` (the source or network is unreachable, or the
+  runtime lacks the feature; neutral tile). Each has a default icon.
+- `size`: `page` for a route or main pane, `panel` for a sidebar, list
+  column, drawer or dialog body (smaller tile, type and buttons).
+- An `error` or `offline` state whose caller can load again sets `retryable`
+  and handles `retry`: Retry then leads. The Stalker category list, the
+  catalog, search, the Xtream content gate and the EPG timeline all do.
+- `appStateIcon` replaces the tile (the first-run glyph); the default slot
+  takes extra content under the actions (source-type links, the source
+  error's Home and Delete). A host that must fit a short area sets
+  `--app-state-view-padding`, `--app-state-view-gap` or
+  `--app-state-view-icon-display` on the element, as the inline EPG panel
+  does.
+- Thin adapters keep their own APIs on top of it: `app-portal-empty-state`
+  (live prompts), `app-playlist-error-view` (a source that cannot load, with
+  its settings, Home and Delete) and `app-epg-timeline-empty-state` (EPG
+  reasons).
+
+The first-run welcome (`app-empty-state`, `welcome-dashboard` and
+`welcome-sources`, UI-70) is built on the same view: the IPTVnator glyph,
+one "Add source" action, a secondary action per source type and, on the
+dashboard, the feature list; flat token surfaces in every theme.
+
+`pnpm run ui:states:validate` (CI) counts the bespoke empty blocks left in
+templates, outermost elements whose static class names an `empty` or
+`no-results` block, against `tools/nx/state-blocks-baseline.json`, where
+each remaining file records why it stays bespoke. Counts only go down
+(`pnpm run ui:states:update` lowers them). Classes on `app-state-view` are
+hooks and do not count.
+
+### Spinner scale
+
+Spinners use one of three diameters, `SPINNER_DIAMETERS` in
+`@iptvnator/ui/state`: 16 (`sm`, inside a button, chip, row or line of
+text), 24 (`md`, a list footer, dialog section or panel) or 40 (`lg`, a page
+or main pane with nothing else to show). The same check rejects any other
+diameter, and Material's 100px default.
 
 ## Icon Names
 
@@ -1890,8 +1978,8 @@ The accent is also text (badges, selected labels), so it keeps 4.5:1 against
 every surface and its plain selection tint; the selection-text role keeps
 4.5:1 on the strongest tint too. One on-accent colour, used for
 `--app-selection-on-color` and `--mat-sys-on-primary`, keeps 4.5:1 on the
-accent, on Material primary and across the empty-state CTA gradient toward
-the heading ink; the accent darkens or lightens further until one does. The
+accent, on Material primary and on fills pulled 20–40% toward the heading
+ink; the accent darkens or lightens further until one does. The
 roles are re-derived on every theme change, including System's OS switches.
 The swatches preview each accent in the current theme. The "theme colour"
 swatch reads the preset's own colour from a `data-theme-preview` context.
@@ -1984,6 +2072,10 @@ the full-width row. `R` on a focused row refreshes it, as its menu item shows.
 the source with Enter, and deletes and undoes a source keyboard-only.
 
 ### Sources page and playlist switcher
+
+The empty Sources page centers its welcome content when the cards fit. On
+shorter screens the welcome content grows, and the Sources pane owns scrolling
+from the heading to the last source action.
 
 One `app-source-row` serves both lists: `size="regular"` on the Sources page
 (56px, 36px tile, hover actions Refresh, Edit and ⋯; a failing row keeps

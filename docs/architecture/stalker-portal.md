@@ -436,7 +436,8 @@ Important store responsibilities:
 - ITV channel list + pagination (full-list session cache when the portal
   supports it, legacy 14-per-page lazy loading otherwise)
 - Radio category/station list + pagination
-- Regular series seasons resource
+- Regular series seasons load all portal pages before populating the picker.
+  If any page fails, the detail view renders the existing empty state.
 - VOD-series (`is_series=1`) seasons + episodes resources
 - Playback link creation (`create_link` flow)
 - Favorites and recently viewed persistence helpers
@@ -456,6 +457,9 @@ Internal structure to preserve:
   which now always return arrays, and pair them with
   `isCategoryResourceFailed()` / `isPaginatedContentFailed()` for explicit
   error handling.
+
+The [category visibility contract](./category-management.md#stalker-category-visibility)
+explains how persisted genre IDs apply to navigation, All and search.
 
 Category arrays belong to `categoryPlaylistKey`, not just the content type.
 Every category reader checks that owner; a portal switch clears all four
