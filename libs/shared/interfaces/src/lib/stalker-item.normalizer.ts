@@ -137,7 +137,11 @@ export function isStalkerRadioItem(
 }
 
 export function hasStalkerRadioTypeConflict(raw: Record<string, unknown>) {
+    const category = String(raw['category_id'] ?? '')
+        .trim()
+        .toLowerCase();
     return !!(
+        ['itv', 'tv', 'live', 'vod', 'movie', 'series'].includes(category) ||
         (String(raw['radio'] ?? '').trim() &&
             !isStalkerRadioItem({ radio: raw['radio'] })) ||
         ['stream_type', 'favoriteContentType'].some((field) => {

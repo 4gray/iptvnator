@@ -9,6 +9,7 @@ import {
 } from './series-context';
 import {
     savedXtreamFavoriteHints,
+    confirmsXtreamFavoriteIdentity,
     xtreamMediaFavoriteHints,
     xtreamId,
 } from './xtream-identity';
@@ -263,10 +264,17 @@ export function findEpisode(
         !Number.isInteger(current.season ?? 1)
     )
         return undefined;
-    const coordinates = compatible.filter(
-        (item) =>
+    const coordinates = compatible.filter((item) => {
+        const candidate = seriesForEpisode(item);
+        return (
             item.episode === current.episode &&
-            (item.season ?? 1) === (current.season ?? 1)
-    );
+            (item.season ?? 1) === (current.season ?? 1) &&
+            (provider !== 'xtream' ||
+                confirmsXtreamFavoriteIdentity(
+                    xtreamMediaFavoriteHints(parent),
+                    candidate && xtreamMediaFavoriteHints(candidate)
+                ))
+        );
+    });
     return coordinates.length === 1 ? coordinates[0] : undefined;
 }

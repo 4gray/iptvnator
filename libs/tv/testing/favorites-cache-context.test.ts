@@ -187,3 +187,67 @@ for (const kind of ['movie', 'series'] as const)
             }
         }
     });
+
+test('M3U polling reuses a full cache even when the scan includes an uncached playlist', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    const reads: string[] = [];
+    transport.request = async (playlist) => {
+        reads.push(playlist.id);
+        return {
+            playlist: { items: [{ url: 'https://media.example/channel' }] },
+        };
+    };
+    const cache = new FavoriteM3uCatalogs();
+    const playlists = Array.from({ length: 9 }, (_, n): Source => ({
+        ...source,
+        id: `synthetic-m3u-${n}`,
+        provider: 'm3u',
+        url: `https://playlist.example/${n}`,
+    }));
+    const signal = new AbortController().signal;
+    for (const playlist of playlists)
+        await cache.index(playlist, transport, signal, false);
+    assert.equal(reads.length, 9);
+    reads.length = 0;
+    for (const playlist of playlists)
+        await cache.index(playlist, transport, signal, false);
+    assert.deepEqual(reads, [playlists[8].id]);
+});
+
+test('Xtream movie cache cannot recover after a conflict followed by an outage', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let tmdb = 100;
+    let online = true;
+    transport.request = async (_source, _route, params) => {
+        if (!online) throw new Error('Synthetic outage');
+        assert.equal(params.action, 'get_vod_info');
+        return {
+            info: { tmdb_id: tmdb },
+            movie_data: { stream_id: 42, container_extension: 'mp4' },
+        };
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const favorite = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100' }
+    )!;
+    const signal = new AbortController().signal;
+    const cached = await provider.details(favorite, signal);
+    online = false;
+    assert.match((await provider.resolve(cached, signal)).url, /42\.mp4$/);
+    online = true;
+    tmdb = 200;
+    await assert.rejects(provider.resolve(cached, signal), /no longer matches/);
+    online = false;
+    await assert.rejects(provider.resolve(cached, signal), /Synthetic outage/);
+    online = true;
+    tmdb = 100;
+    assert.match((await provider.resolve(cached, signal)).url, /42\.mp4$/);
+});

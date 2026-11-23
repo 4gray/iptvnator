@@ -360,15 +360,16 @@ export class FavoriteM3uCatalogs {
             signal
         );
         current();
-        if (this.urls.size >= 8) {
-            const oldest = this.urls.keys().next().value;
-            if (oldest !== undefined) this.urls.delete(oldest);
-        }
-        this.urls.set(key, {
-            sourceId: source.id,
-            expires: Date.now() + 5 * 60_000,
-            index,
-        });
+        const now = Date.now();
+        for (const [id, entry] of this.urls)
+            if (entry.expires <= now) this.urls.delete(id);
+        // Keep unexpired entries so a sequential scan with overflow can reuse them.
+        if (this.urls.has(key) || this.urls.size < 8)
+            this.urls.set(key, {
+                sourceId: source.id,
+                expires: now + 5 * 60_000,
+                index,
+            });
         return index;
     }
 }

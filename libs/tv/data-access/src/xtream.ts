@@ -40,6 +40,7 @@ export class XtreamProvider implements ProviderClient {
     };
     private client: XtreamClient;
     private verifiedFavoriteDetails = new WeakSet<object>();
+    private revokedMovieIds = new Set<string>();
     private verifiedEpisodes = new WeakMap<object, object>();
     private seriesProofs = new Map<string, { request: number }>();
     private seriesRequest = 0;
@@ -161,7 +162,13 @@ export class XtreamProvider implements ProviderClient {
         const saved = savedXtreamFavoriteHints(item);
         let confirmed = !saved;
         try {
-            if (!validateXtreamFavoriteDetails(item, result)) return item;
+            if (!validateXtreamFavoriteDetails(item, result)) {
+                if (saved && item.kind === 'movie')
+                    this.revokedMovieIds.add(
+                        xtreamId(item.providerId) ?? item.providerId
+                    );
+                return item;
+            }
             if (saved) {
                 const proof = await verifyXtreamFavoriteCatalog(
                     item,
@@ -178,8 +185,13 @@ export class XtreamProvider implements ProviderClient {
                 saved &&
                 failure instanceof FavoritesError &&
                 failure.code === 'identity_conflict'
-            )
+            ) {
+                if (item.kind === 'movie')
+                    this.revokedMovieIds.add(
+                        xtreamId(item.providerId) ?? item.providerId
+                    );
                 return item;
+            }
             throw failure;
         }
         if (saved && confirmed) this.verifiedFavoriteDetails.add(result);
@@ -346,6 +358,7 @@ export class XtreamProvider implements ProviderClient {
                   this.client,
                   this.catalogs,
                   this.verifiedFavoriteDetails,
+                  this.revokedMovieIds,
                   () => this.loadDetails(item, signal)
               )
             : (resolveXtreamVodPlaybackSource(

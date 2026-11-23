@@ -307,14 +307,29 @@ export async function savedXtreamMovieSource(
     client: XtreamClient,
     catalogs: ReadonlyMap<string, Record<string, unknown>[]>,
     verified: WeakSet<object>,
+    revoked: Set<string>,
     loadDetails: () => Promise<Record<string, unknown>>
 ) {
+    const id = xtreamId(item.providerId) ?? item.providerId;
+    const check = <T>(verify: () => T) => {
+        try {
+            return verify();
+        } catch (failure) {
+            if (
+                failure instanceof FavoritesError &&
+                failure.code === 'identity_conflict'
+            )
+                revoked.add(id);
+            throw failure;
+        }
+    };
     const details = await loadDetails().catch((failure: unknown) => {
         if (signal.aborted) throw failure;
         return undefined;
     });
     const currentMatches =
-        !details || validateXtreamFavoriteDetails(item, details);
+        !details || check(() => validateXtreamFavoriteDetails(item, details));
+    if (!currentMatches) revoked.add(id);
     const fresh =
         details && currentMatches
             ? resolveXtreamVodPlaybackSource(details as XtreamVodDetails)
@@ -324,14 +339,14 @@ export async function savedXtreamMovieSource(
 
     const cached = rows([item.raw.details])[0];
     const loaded =
-        currentMatches &&
+        !revoked.has(id) &&
         cached &&
         verified.has(cached) &&
         validateXtreamFavoriteDetails(item, cached)
             ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
             : null;
     const archived =
-        currentMatches && item.raw.localFavoriteHints
+        !revoked.has(id) && item.raw.localFavoriteHints
             ? [
                   resolveXtreamVodPlaybackSource(
                       item.raw.localFavoriteDetails as XtreamVodDetails
@@ -351,9 +366,20 @@ export async function savedXtreamMovieSource(
         });
     const observed =
         details && currentMatches ? xtreamDetailHints(details) : undefined;
-    const selected = xtreamFavoriteCatalogSource(item, rows(catalog), observed);
+    const selected = check(() =>
+        xtreamFavoriteCatalogSource(item, rows(catalog), observed)
+    );
     if (selected?.confirmed && selected.source) return selected.source;
     if (selected || fresh || loaded || archived)
-        xtreamFavoriteCatalogSource(item, catalogs.get('vod') ?? [], observed);
-    return (selected?.confirmed ? fresh : null) ?? loaded ?? archived;
+        check(() =>
+            xtreamFavoriteCatalogSource(
+                item,
+                catalogs.get('vod') ?? [],
+                observed
+            )
+        );
+    return (
+        (selected?.confirmed ? fresh : null) ??
+        (revoked.has(id) ? null : (loaded ?? archived))
+    );
 }

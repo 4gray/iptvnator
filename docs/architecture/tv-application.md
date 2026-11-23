@@ -353,7 +353,8 @@ Delivery errors publish immediately even while an older playlist batch is pendin
 Received memberships still hydrate after an unrelated delivery failure, without
 replacing its error status with a successful availability summary.
 Unknown M3U availability displays “Loading favorites” until a lookup completes.
-Background refreshes reuse the URL index for five minutes.
+Background refreshes reuse up to eight URL indexes for five minutes. Scanning
+more sources downloads the overflow without evicting the active indexes.
 URL index keys include the verified server, library source and source incarnation;
 recreating a playlist at the same URL cannot reuse its retired availability.
 A manual refresh or an explicit channel save reloads the playlist and retires
@@ -533,7 +534,8 @@ ID alone does not verify a saved shared episode. Checkpoints retain the verified
 current episode stream ID under the original progress key, so subsequent resumes
 can prefer that exact stream when coordinates collide. Catalog, Home and
 episode lists receive their viewing keys before watch actions run. An episode
-whose stream ID changes keeps its compatible saved progress key and successor.
+whose stream ID changes keeps its compatible saved progress key and successor
+only when the current parent confirms the saved Xtream identity hints.
 Different episode coordinates sharing one stream ID keep distinct rows and keys,
 including when the parent has no display title.
 Typed compatible parent identity survives a changed private parent key, including
@@ -566,7 +568,9 @@ selection so metadata completion cannot restart enrichment on every render.
 Empty Home results also keep a stable reference while a new route loads.
 An archived TV favorite keeps its saved detail and can be removed when Xtream
 reuses that ID. Details verified during the current provider session can cover a
-temporary lookup failure if fresh data shows no identity conflict.
+temporary lookup failure if fresh data shows no identity conflict. Once a movie
+ID has conflicting evidence, playback requires fresh proof for that provider
+session, even on a subsequent outage.
 Positive catalog identity metadata can verify complete movie details for that
 cache; a same-ID row without identity metadata cannot.
 Fresh conflicting series details revoke the previous

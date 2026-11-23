@@ -1,5 +1,6 @@
 import {
     compatibleMediaIdentity,
+    confirmsXtreamFavoriteIdentity,
     seriesForEpisode,
     findEpisode,
     stalkerSeriesIdentityKey,
@@ -148,6 +149,12 @@ export function scopeEpisodeViewing(
               return (
                   !!parent &&
                   identity.accepts(parent) &&
+                  (provider !== 'xtream' ||
+                      saved.providerId === item.providerId ||
+                      confirmsXtreamFavoriteIdentity(
+                          xtreamMediaFavoriteHints(parent),
+                          xtreamMediaFavoriteHints(scope.parent)
+                      )) &&
                   !(
                       scope.episodeKey &&
                       savedKey &&

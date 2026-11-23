@@ -12,6 +12,8 @@ import {
     identity,
     initialData,
     recordProgress,
+    withSeriesContext,
+    findEpisode,
     setWatchState,
     type Media,
     type UserData,
@@ -210,4 +212,53 @@ test('marking a pre-verification checkpoint watched records its verified source 
     const current = scopeFavoriteSelection(item, replacement);
     assert.notEqual(current.id, item.id);
     assert.equal(replacement.positions[current.id], undefined);
+});
+
+test('a changed Xtream episode stream cannot borrow progress without confirming the saved parent', () => {
+    const portal: Source = {
+        ...source,
+        provider: 'xtream',
+        url: 'https://portal.example',
+        m3uItems: undefined,
+    };
+    const parent: Media = {
+        id: identity(portal, 'series', '42'),
+        sourceId: portal.id,
+        providerId: '42',
+        kind: 'series',
+        title: 'Synthetic series',
+        raw: { sharedFavoriteHints: { tmdbId: '100' } },
+    };
+    const make = (id: string, context: Media): Media =>
+        withSeriesContext(
+            {
+                id: identity(portal, 'episode', id),
+                sourceId: portal.id,
+                providerId: id,
+                kind: 'episode',
+                title: 'Synthetic episode',
+                parentId: parent.id,
+                episode: 1,
+                season: 1,
+                raw: {},
+            },
+            context
+        );
+    const checkpoint = make('71', parent);
+    const data = recordProgress(
+        { ...initialData(), sources: [portal] },
+        {
+            item: checkpoint,
+            seconds: 35,
+            duration: 100,
+            updated: 1,
+        }
+    );
+    const sparse = make('72', { ...parent, raw: { series_id: 42 } });
+    const fresh = scopeFavoriteSelection(sparse, data);
+    assert.notEqual(fresh.id, checkpoint.id);
+    assert.equal(findEpisode(checkpoint, [sparse], 'xtream'), undefined);
+    const confirmed = make('72', parent);
+    assert.equal(scopeFavoriteSelection(confirmed, data).id, checkpoint.id);
+    assert.equal(findEpisode(checkpoint, [confirmed], 'xtream'), confirmed);
 });
