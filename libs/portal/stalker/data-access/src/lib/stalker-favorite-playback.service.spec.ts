@@ -310,9 +310,14 @@ describe('receiving-device Stalker favorite playback', () => {
             })
         ).rejects.toThrow('nothing_to_play');
     });
-    it.each([true, false])(
-        'validates exact matches after a short page while incomplete aliases stay unavailable (exact %s)',
-        async (exact) => {
+    it.each([
+        [true, false],
+        [false, false],
+        [true, true],
+        [false, true],
+    ])(
+        'validates exact matches after a short page while incomplete aliases stay unavailable (exact %s, repeated gap %s)',
+        async (exact, gap) => {
             const row = {
                 id: exact ? '42' : '1042',
                 stream_id: '42',
@@ -320,9 +325,14 @@ describe('receiving-device Stalker favorite playback', () => {
             };
             send.mockImplementation(async (_event, { params }) => ({
                 js: {
-                    total_items: 3,
+                    total_items: gap ? 5 : 3,
                     max_page_items: 2,
-                    data: Number(params.p) === 1 ? [{ id: '99' }] : [row],
+                    data:
+                        gap && Number(params.p) < 3
+                            ? [{ id: '98' }, { id: '99' }]
+                            : Number(params.p) === 1
+                              ? [{ id: '99' }]
+                              : [row],
                 },
             }));
             const playback = resolver.resolve(playlist, {
@@ -335,7 +345,7 @@ describe('receiving-device Stalker favorite playback', () => {
                     cmd: row.cmd,
                 });
             else await expect(playback).rejects.toThrow('nothing_to_play');
-            expect(send).toHaveBeenCalledTimes(2);
+            expect(send).toHaveBeenCalledTimes(gap ? 3 : 2);
         }
     );
     it.each([true, false])(

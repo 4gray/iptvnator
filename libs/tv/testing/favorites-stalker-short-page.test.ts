@@ -7,10 +7,11 @@ import {
 } from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
 
-for (const variant of ['exact', 'alias', 'repeated'] as const)
+for (const variant of ['exact', 'alias', 'repeated', 'gap'] as const)
     test(`Stalker pages after a coverage gap validate only exact identities (${variant})`, async () => {
         const exact = variant !== 'alias';
         const repeated = variant === 'repeated';
+        const gap = variant === 'gap';
         const source: Source = {
             id: 'synthetic-source',
             libraryId: 'synthetic-library',
@@ -28,18 +29,20 @@ for (const variant of ['exact', 'alias', 'repeated'] as const)
                 return { js: { cmd: 'https://media.example/channel' } };
             return {
                 js: {
-                    total_items: repeated ? 2 : 3,
+                    total_items: gap ? 5 : repeated ? 2 : 3,
                     max_page_items: repeated ? 1 : 2,
                     data:
-                        !repeated && params.p === 1
-                            ? [{ id: '99' }]
-                            : [
-                                  {
-                                      id: exact ? '42' : '1042',
-                                      stream_id: '42',
-                                      cmd: 'https://media.example/channel',
-                                  },
-                              ],
+                        gap && Number(params.p) < 3
+                            ? [{ id: '98' }, { id: '99' }]
+                            : !repeated && params.p === 1
+                              ? [{ id: '99' }]
+                              : [
+                                    {
+                                        id: exact ? '42' : '1042',
+                                        stream_id: '42',
+                                        cmd: 'https://media.example/channel',
+                                    },
+                                ],
                 },
             };
         };
@@ -70,3 +73,65 @@ for (const variant of ['exact', 'alias', 'repeated'] as const)
             provider.dispose();
         }
     });
+
+test('a saved regular Stalker episode follows its stream when an earlier season appears', async () => {
+    const source: Source = {
+        id: 'synthetic-series-source',
+        provider: 'stalker',
+        name: 'Synthetic provider',
+        url: 'https://portal.example',
+        endpoint: 'https://portal.example/server/load.php',
+        macAddress: '00:00:00:00:00:01',
+        full: false,
+    };
+    const transport = new ProviderTransport('https://backend.example');
+    const first = {
+        id: '10',
+        name: 'Synthetic season 1',
+        cmd: 'https://media.example/first',
+        series: [1],
+    };
+    const saved = {
+        id: '20',
+        name: 'Synthetic season 2',
+        cmd: 'https://media.example/saved',
+        series: [1],
+    };
+    let seasons = [saved];
+    transport.request = async (_source, _route, params) => ({
+        js:
+            params.action === 'create_link'
+                ? { cmd: params.cmd }
+                : { data: params.movie_id ? seasons : [{ series_id: '42' }] },
+    });
+    const connect = () =>
+        createProvider(source, transport, async () => undefined);
+    const parent = resolveFavoriteMedia(source, {
+        instanceId: 'synthetic-instance',
+        scope: 'shared',
+        sourceId: 'synthetic-library',
+        sourceIncarnation: 'first',
+        content: {
+            provider: 'stalker',
+            kind: 'series',
+            mode: 'regular',
+            id: '42',
+        },
+    })!;
+    const signal = new AbortController().signal;
+    const provider = connect();
+    const [episode] = await provider.episodes(parent, signal);
+    provider.dispose();
+    seasons = [first, saved];
+    const restarted = connect();
+    try {
+        assert.equal((await restarted.resolve(episode, signal)).url, saved.cmd);
+        seasons = [first];
+        await assert.rejects(
+            restarted.resolve(episode, signal),
+            /no longer supplied/
+        );
+    } finally {
+        restarted.dispose();
+    }
+});

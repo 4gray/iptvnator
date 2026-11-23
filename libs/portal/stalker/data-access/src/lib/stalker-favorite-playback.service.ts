@@ -186,7 +186,10 @@ export class StalkerFavoritePlaybackResolver {
                     result,
                     received,
                     total,
-                    seenRows
+                    seenRows,
+                    incomplete && total === result.total && result.data.length
+                        ? page * result.pageSize
+                        : received
                 );
                 for (const row of result.data) collect(row, end !== undefined);
                 if (end === undefined) {

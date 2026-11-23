@@ -124,7 +124,8 @@ export function sameLibrarySource(a: Source, b: Source): boolean {
 export function mergeLibrary(
     data: UserData,
     settings: LibrarySettings,
-    incoming: Source[]
+    incoming: Source[],
+    verifiedViewingContexts?: UserData['sharedFavoriteContexts']
 ): UserData {
     const originals = { ...settings.originals };
     let activeId = data.activeId;
@@ -193,7 +194,9 @@ export function mergeLibrary(
     const previous = new Map(data.sources.map((source) => [source.id, source]));
     const sharedFavoriteContexts: UserData['sharedFavoriteContexts'] =
         Object.create(null);
-    if (data.library?.instanceId === settings.instanceId) {
+    if (verifiedViewingContexts) {
+        Object.assign(sharedFavoriteContexts, verifiedViewingContexts);
+    } else if (data.library?.instanceId === settings.instanceId) {
         for (const source of sources) {
             const old = previous.get(source.id);
             const id = source.libraryId;
@@ -212,7 +215,9 @@ export function mergeLibrary(
         ...retireFavoriteContexts(
             data,
             Object.keys(data.sharedFavoriteContexts).filter(
-                (id) => !sharedFavoriteContexts[id]
+                (id) =>
+                    favoriteSourceContext(data, id)?.sourceIncarnation !==
+                    sharedFavoriteContexts[id]?.sourceIncarnation
             )
         ),
         sources,

@@ -49,9 +49,11 @@ test('a refreshed linked M3U channel plays in TV-only mode without borrowing its
         .click();
     await expect
         .poll(
-            async () => (await snapshot(page)).sharedFavoriteContexts[sourceId]
+            async () =>
+                (await snapshot(page)).sharedFavoriteContexts[sourceId]
+                    ?.sourceIncarnation
         )
-        .toBeUndefined();
+        .not.toBe(incarnation);
     const before = (await snapshot(page)).positions[id];
     await playLive(page);
     await expect
@@ -107,4 +109,68 @@ test('TV-only favorite cannot archive a stream removed while its details are ope
         )
     ).toBeVisible();
     expect((await snapshot(page)).favorites).toEqual([]);
+});
+
+test('TV-only library refresh tracks a recreated Xtream source without sharing favorites', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    const sourceId = 'synthetic-local-recreated';
+    const config = { serverUrl: xtream, username: 'user1', password: 'pass1' };
+    await put(request, sourceId, config);
+    await start(page);
+    const writes: string[] = [];
+    await page.route(`${server}/v1/favorites/**`, (route) => {
+        if (
+            route.request().method() !== 'GET' ||
+            route.request().url().includes('/items')
+        )
+            writes.push(route.request().method());
+        return route.continue();
+    });
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    const before = (await snapshot(page)).sharedFavoriteContexts[sourceId]
+        ?.sourceIncarnation;
+    expect(before).toBeTruthy();
+    await playLive(page);
+    const original = (await snapshot(page)).history[0].item.id;
+    await page.keyboard.press('Escape');
+    await nav(page, 'Settings');
+    await page
+        .getByRole('tab', { name: 'Library & sync', exact: false })
+        .click();
+    expect(
+        (
+            await request.delete(`${server}/v1/playlists/${sourceId}`, {
+                headers,
+            })
+        ).ok()
+    ).toBe(true);
+    await put(request, sourceId, config);
+    await pane
+        .getByRole('button', { name: 'Refresh library now', exact: true })
+        .click();
+    await expect
+        .poll(
+            async () =>
+                (await snapshot(page)).sharedFavoriteContexts[sourceId]
+                    ?.sourceIncarnation
+        )
+        .not.toBe(before);
+    expect(
+        (await snapshot(page)).sharedFavoriteContexts[sourceId]
+            ?.sourceIncarnation
+    ).toBeTruthy();
+    const old = (await snapshot(page)).positions[original];
+    await playLive(page);
+    await expect
+        .poll(async () => (await snapshot(page)).history[0]?.item.id)
+        .not.toBe(original);
+    expect((await snapshot(page)).positions[original]).toEqual(old);
+    expect(writes).toEqual([]);
 });

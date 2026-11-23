@@ -12,7 +12,8 @@ export function stalkerFavoritePageComplete(
     result: StalkerWirePage,
     received: number,
     knownTotal: number | undefined,
-    seenRows?: Set<string>
+    seenRows?: Set<string>,
+    requestedOffset = received
 ): boolean | undefined {
     if (result.malformed) return undefined;
     const keys = result.data.map((row) => JSON.stringify(row));
@@ -26,9 +27,13 @@ export function stalkerFavoritePageComplete(
     if (total === undefined) return result.data.length === 0;
     if (knownTotal !== undefined && knownTotal !== total) return undefined;
     if (received === 0 && result.data.length === total) return true;
-    if (result.data.length !== Math.min(result.pageSize, total - received))
+    const offset =
+        result.data.length === Math.min(result.pageSize, total - received)
+            ? received
+            : requestedOffset;
+    if (result.data.length !== Math.min(result.pageSize, total - offset))
         return undefined;
-    return received + result.data.length === total;
+    return offset + result.data.length === total;
 }
 
 function isWireRow(row: unknown): row is StalkerWireRow {

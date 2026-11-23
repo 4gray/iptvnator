@@ -170,11 +170,14 @@ export class StalkerProvider implements ProviderClient {
                 true,
                 requests
             );
+            const reference = stalkerMediaReference(parent);
+            const embedded =
+                reference?.kind === 'series' && reference.mode === 'embedded';
             const matches = episodes.filter(
                 (candidate) =>
-                    (!item.raw.lazyEpisode ||
-                        candidate.providerId === item.providerId) &&
-                    candidate.season === item.season &&
+                    (embedded || candidate.providerId === item.providerId) &&
+                    (!(embedded || item.raw.lazyEpisode) ||
+                        candidate.season === item.season) &&
                     candidate.episode === item.episode
             );
             if (matches.length !== 1)

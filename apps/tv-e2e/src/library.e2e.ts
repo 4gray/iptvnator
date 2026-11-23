@@ -104,7 +104,7 @@ for (const reused of [false, true])
                                 },
                             },
                             operation: {
-                                operationId: 'synthetic-unavailable',
+                                operationId: `synthetic-unavailable-${context.sourceIncarnation}`,
                                 deviceId: 'synthetic-web-device',
                                 expectedRevision: 0,
                                 member: true,
@@ -563,28 +563,6 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
             headers: favoriteHeaders,
         })
     ).json();
-    const seeded = await request.post(`${server}/v1/favorites/operations`, {
-        headers: favoriteHeaders,
-        data: {
-            address: {
-                instanceId,
-                scope: 'shared',
-                sourceId: m3uId,
-                sourceIncarnation: m3uContext.sourceIncarnation,
-                content: await m3uFavoriteReference(
-                    'https://media.example/stalled'
-                ),
-            },
-            operation: {
-                operationId: 'synthetic-m3u',
-                deviceId: 'synthetic-web-device',
-                expectedRevision: 0,
-                member: true,
-                snapshot: { title: 'Synthetic missing playlist channel' },
-            },
-        },
-    });
-    expect(seeded.ok()).toBe(true);
     await nav(page, 'Sources');
     await page
         .locator('.source-row')
@@ -597,18 +575,41 @@ test('shared Xtream edits reach the server while an unrelated M3U catalog is loa
         resume = resolve;
     });
     const parseUrl = '**/parse?*';
+    let loading = false;
     await page.route(parseUrl, async (route) => {
+        loading = true;
         await paused;
         await route.continue().catch(() => undefined);
     });
     try {
-        const loading = page.waitForRequest(parseUrl);
+        const seeded = await request.post(`${server}/v1/favorites/operations`, {
+            headers: favoriteHeaders,
+            data: {
+                address: {
+                    instanceId,
+                    scope: 'shared',
+                    sourceId: m3uId,
+                    sourceIncarnation: m3uContext.sourceIncarnation,
+                    content: await m3uFavoriteReference(
+                        'https://media.example/stalled'
+                    ),
+                },
+                operation: {
+                    operationId: `synthetic-m3u-${m3uContext.sourceIncarnation}`,
+                    deviceId: 'synthetic-web-device',
+                    expectedRevision: 0,
+                    member: true,
+                    snapshot: { title: 'Synthetic missing playlist channel' },
+                },
+            },
+        });
+        expect(seeded.ok()).toBe(true);
         await nav(page, 'Settings');
         await page.getByRole('tab', { name: 'Library & sync' }).click();
         await sharing
             .getByRole('button', { name: 'Refresh favorites now' })
             .click();
-        await loading;
+        await expect.poll(() => loading).toBe(true);
         await expect(
             sharing.getByRole('button', { name: 'Remove unavailable favorite' })
         ).toHaveCount(0);

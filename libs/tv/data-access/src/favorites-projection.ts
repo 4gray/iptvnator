@@ -342,7 +342,7 @@ export function favoriteItems(data: UserData): Media[] {
             const projectedKey = favoriteDisplayKey(projected, provider);
             for (const match of matches) {
                 const previousKey = favoriteDisplayKey(match, provider);
-                if (previousKey !== projectedKey) visible.delete(previousKey);
+                visible.delete(previousKey);
             }
             visible.set(projectedKey, projected);
         } else if (record.base.revision || record.pending.length) {

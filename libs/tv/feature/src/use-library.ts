@@ -3,9 +3,35 @@ import {
     disconnectLibrary,
     LibraryError,
     mergeLibrary,
+    ServerFavorites,
     ServerLibrary,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
+import { contextFor } from './favorites-network';
+
+async function verifyLocalViewingSources(
+    result: Awaited<ReturnType<ServerLibrary['read']>>,
+    start: UserData,
+    signal: AbortSignal
+) {
+    const contexts: UserData['sharedFavoriteContexts'] = Object.create(null);
+    if (!result.sources.length) return contexts;
+    const { url, token, instanceId } = result.settings;
+    const server = new ServerFavorites(url, token, instanceId);
+    const supported = await server.verify(signal).then(
+        () => true,
+        () => false
+    );
+    if (!supported) return contexts;
+    for (const source of result.sources) {
+        if (signal.aborted) break;
+        const context = await contextFor(server, start, source, signal).catch(
+            () => undefined
+        );
+        if (context) contexts[context.sourceId] = context;
+    }
+    return contexts;
+}
 
 export function useLibrary(
     data: UserData,
@@ -48,6 +74,14 @@ export function useLibrary(
             const result = source
                 ? await client.upload(source, job.signal)
                 : await client.read(job.signal);
+            const contexts =
+                snapshot.data.favoritesMode === 'local'
+                    ? await verifyLocalViewingSources(
+                          result,
+                          snapshot.data,
+                          job.signal
+                      )
+                    : undefined;
             if (!lane.current.owns(job)) return;
             await latest.current.update((current) => {
                 if (!lane.current.owns(job)) throw new Error('Cancelled');
@@ -65,7 +99,8 @@ export function useLibrary(
                         ...result.settings,
                         originals: same ? current.library!.originals : {},
                     },
-                    result.sources
+                    result.sources,
+                    current.favoritesMode === 'local' ? contexts : undefined
                 );
             });
             if (lane.current.owns(job))

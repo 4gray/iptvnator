@@ -384,6 +384,9 @@ incarnation, including colliding embedded and lazy series IDs. Legacy local
 parents retain the mode encoded in their provider row. A repaired provider
 session retires commands verified with its earlier token. A repair triggered by
 link creation restarts the shared lookup before retrying the command.
+A regular Stalker episode resumes by its provider episode ID and number even when
+an earlier season changes its displayed slot. Embedded episodes stay scoped to
+their single verified parent row.
 Playback allows one session repair, then reports another rejection. Lookups
 discard pages and episodes collected across a repair before caching commands,
 including when mixed-session rows caused an ambiguity error during the scan.
@@ -418,7 +421,8 @@ global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
 Every exact candidate completes that bounded collision scan before opening.
 Repeated or invalid-coverage pages do not end the unfiltered collision check:
 later pages are still inspected within its bound before a bulk match can open.
-An invalid final wire page keeps earlier confirmed exact matches eligible.
+An invalid final wire page keeps earlier confirmed exact matches eligible. After
+a coverage gap, later exact rows can validate at their requested page offset.
 An empty final page cannot close an earlier coverage gap for an alias-only match.
 Rows from rejected pages supply collision evidence only; a validated response
 must confirm a row before it becomes a playback candidate.
@@ -501,7 +505,8 @@ metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
 to their decimal representation before identity comparisons.
 Zero years, including `0000-00-00`, are also excluded from display-year fallbacks.
 Viewing source provenance is captured for linked sources in both shared and
-TV-only mode. A fresh unverified catalog selection cannot borrow a checkpoint
+TV-only mode. On a TV-only library refresh, verified source contexts publish with
+the source list. That refresh does not read membership or send edits. A fresh unverified catalog selection cannot borrow a checkpoint
 from a retired verified source; explicit archive aliases retain their own keys.
 Archive removal also requires an unambiguous identity match.
 Membership compares content hints within the separately verified source scope.
@@ -970,6 +975,7 @@ Home focus keys include the rail identity, so copies of a title in different rai
 restore to the initiating placement. Shared Xtream cards key by source incarnation
 and canonical provider address, so enriched metadata does not replace a focused
 button. Conflicting local archives retain their hint discriminator.
+Re-saving a removed shared title moves it to the most recent saved position.
 Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
 The source picker belongs to catalog/detail/settings screens, while Home displays

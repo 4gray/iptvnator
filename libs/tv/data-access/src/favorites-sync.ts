@@ -190,10 +190,13 @@ export function queueFavorite(
             ? [...(current?.importOperations ?? []), operation.operationId]
             : current?.importOperations,
     };
+    const sharedFavorites = { ...data.sharedFavorites };
+    if (member && !state.member) delete sharedFavorites[key];
+    sharedFavorites[key] = entry;
     return {
         data: {
             ...data,
-            sharedFavorites: { ...data.sharedFavorites, [key]: entry },
+            sharedFavorites,
         },
         entry,
     };
