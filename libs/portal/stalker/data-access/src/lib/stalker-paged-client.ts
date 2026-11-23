@@ -1,3 +1,6 @@
+import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+
 export type StalkerWireRow = Record<string, unknown>;
 export interface StalkerWirePage {
     data: StalkerWireRow[];
@@ -16,7 +19,7 @@ export function stalkerFavoritePageComplete(
     requestedOffset = received
 ): boolean | undefined {
     if (result.malformed) return undefined;
-    const keys = result.data.map(wireIdentity);
+    const keys = result.data.map(coverageKey);
     if (
         new Set(keys).size !== keys.length ||
         keys.some((key) => seenRows?.has(key))
@@ -59,6 +62,15 @@ function isWireRow(row: unknown): row is StalkerWireRow {
     );
 }
 
+function coverageKey(row: StalkerWireRow): string {
+    const reference = stalkerFavoriteReference(row as StalkerPortalItem);
+    return JSON.stringify([
+        wireIdentity(row),
+        reference?.kind,
+        reference?.mode,
+    ]);
+}
+
 function hasTotal(value: unknown) {
     return value != null && (typeof value !== 'string' || value.trim() !== '');
 }
@@ -94,7 +106,7 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
         !data.every(isWireRow) ||
         (hasTotal(envelope.total_items) &&
             (wireTotal(envelope.total_items) !== data.length ||
-                new Set(data.map(wireIdentity)).size !== data.length))
+                new Set(data.map(coverageKey)).size !== data.length))
     )
         return [];
     return data;

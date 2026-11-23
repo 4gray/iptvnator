@@ -95,6 +95,7 @@ export function useFavoriteSelection(
     }
     return async function edit(item: Media, desired?: boolean) {
         const start = repo.data;
+        item = scopeFavoriteSelection(item, start);
         const source = start.sources.find(
             (source) => source.id === item.sourceId
         );

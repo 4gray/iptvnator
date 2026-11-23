@@ -20,7 +20,11 @@ import {
     type Source,
     type UserData,
 } from '@iptvnator/tv/util';
-import { viewingRecords } from './favorites-viewing-identity';
+import {
+    favoriteIncarnation,
+    matchesFavoriteIncarnation,
+    viewingRecords,
+} from './favorites-viewing-identity';
 import type { ProviderTransport } from './transport';
 import {
     scopeFavoriteViewing,
@@ -189,8 +193,8 @@ export function favoriteDisplayKey(
     item: Media,
     provider: Source['provider'] | undefined
 ): string {
+    const incarnation = favoriteIncarnation(item);
     if (provider === 'xtream' && item.kind !== 'episode') {
-        const incarnation = item.raw.sharedFavoriteIncarnation;
         if (typeof incarnation === 'string')
             return JSON.stringify([xtreamFavoriteKey(item), incarnation]);
         const { tmdbId, releaseYear } = xtreamMediaFavoriteHints(item);
@@ -200,9 +204,12 @@ export function favoriteDisplayKey(
         provider === 'stalker' &&
         item.kind !== 'episode' &&
         stalkerMediaReference(item);
-    return reference
+    const key = reference
         ? JSON.stringify([item.sourceId, favoriteReferenceKey(reference)])
         : item.id;
+    return typeof incarnation === 'string'
+        ? JSON.stringify([key, incarnation])
+        : key;
 }
 
 /** Shared state takes precedence for items it knows; local copies remain intact. */
@@ -222,9 +229,22 @@ export function favoriteItems(data: UserData): Media[] {
                     ? { ...item, viewingBaseId: item.viewingBaseId ?? item.id }
                     : scopeFavoriteViewing(item, data);
         }
+        const verified =
+            source?.libraryId && favoriteSourceContext(data, source.libraryId);
+        const incarnation = favoriteIncarnation(item);
         if (
-            item.raw.sharedFavoriteIncarnation !== undefined ||
-            item.raw.sharedFavoriteEditIncarnation !== undefined
+            verified &&
+            typeof incarnation === 'string' &&
+            item.raw.sharedFavoriteIncarnation === undefined
+        )
+            item = {
+                ...item,
+                raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
+            };
+        else if (
+            !verified &&
+            (item.raw.sharedFavoriteIncarnation !== undefined ||
+                item.raw.sharedFavoriteEditIncarnation !== undefined)
         ) {
             const {
                 sharedFavoriteIncarnation: _incarnation,
@@ -295,6 +315,10 @@ export function favoriteItems(data: UserData): Media[] {
                 });
                 for (const local of localXtream.get(key) ?? []) {
                     if (
+                        matchesFavoriteIncarnation(
+                            local,
+                            address.sourceIncarnation
+                        ) &&
                         !xtreamFavoriteIdentityConflicts(
                             xtreamMediaFavoriteHints(local),
                             record.state.snapshot
@@ -306,6 +330,7 @@ export function favoriteItems(data: UserData): Media[] {
             continue;
         }
         if (!media) continue;
+        const scoped = sharedPlaybackMedia(media, entry);
         if (address.content.provider === 'm3u') {
             if (
                 !record.state.member &&
@@ -316,19 +341,28 @@ export function favoriteItems(data: UserData): Media[] {
             const matches = localM3u.get(
                 JSON.stringify([media.sourceId, media.providerId])
             );
-            for (const item of matches ?? []) visible.delete(item.id);
+            for (const item of matches ?? [])
+                if (matchesFavoriteIncarnation(item, address.sourceIncarnation))
+                    visible.delete(favoriteDisplayKey(item, 'm3u'));
             if (record.state.member && playable)
-                visible.set(media.id, sharedPlaybackMedia(media, entry));
+                visible.set(favoriteDisplayKey(scoped, 'm3u'), scoped);
             continue;
         }
         const provider = address.content.provider;
-        const key = favoriteDisplayKey(media, provider);
+        const key = favoriteDisplayKey(scoped, provider);
         const candidates =
             provider === 'xtream'
                 ? (localXtream.get(xtreamFavoriteKey(media)) ?? [])
-                : [visible.get(key)];
+                : [
+                      visible.get(key),
+                      visible.get(favoriteDisplayKey(media, provider)),
+                  ];
         const matches = matchingFavorites(
-            candidates.filter((local): local is Media => !!local),
+            candidates.filter(
+                (local): local is Media =>
+                    !!local &&
+                    matchesFavoriteIncarnation(local, address.sourceIncarnation)
+            ),
             media,
             provider
         );
@@ -338,7 +372,9 @@ export function favoriteItems(data: UserData): Media[] {
                     (candidate) =>
                         favoriteDisplayKey(candidate, provider) === key
                 ) ?? matches[0];
-            const projected = sharedPlaybackMedia(local ?? media, entry);
+            const projected = local
+                ? sharedPlaybackMedia(local, entry)
+                : scoped;
             const projectedKey = favoriteDisplayKey(projected, provider);
             for (const match of matches) {
                 const previousKey = favoriteDisplayKey(match, provider);

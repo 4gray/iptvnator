@@ -19,6 +19,53 @@ const source: Source = {
 };
 const signal = () => new AbortController().signal;
 
+for (const catalogYear of [undefined, '2021']) {
+    test(`a year-only movie confirms fresh details after checking the catalog (${catalogYear})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_vod_info'
+                ? {
+                      info: { releaseDate: '2020-01-01' },
+                      movie_data: {
+                          stream_id: 42,
+                          direct_source: 'https://media.example/current',
+                      },
+                  }
+                : [{ stream_id: 42, year: catalogYear }];
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = resolveFavoriteMedia(
+            source,
+            {
+                instanceId: 'synthetic-server',
+                scope: 'shared',
+                sourceId: 'synthetic-library',
+                sourceIncarnation: 'first',
+                content: { provider: 'xtream', kind: 'movie', id: '42' },
+            },
+            { releaseYear: '2020' }
+        );
+        assert(item);
+        try {
+            if (catalogYear)
+                await assert.rejects(
+                    provider.resolve(item, signal()),
+                    /no longer matches/i
+                );
+            else
+                assert.equal(
+                    (await provider.resolve(item, signal())).url,
+                    'https://media.example/current'
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
+}
+
 test('year-only Xtream favorites reject contradictory playable matches in either order', async () => {
     const rows = [100, 200].map((tmdb_id) => ({
         stream_id: 42,

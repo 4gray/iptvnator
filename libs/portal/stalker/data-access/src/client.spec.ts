@@ -82,6 +82,23 @@ describe('Stalker favorite catalog coverage', () => {
         ).toBeUndefined();
     });
 
+    it('counts Stalker series modes independently when the portal reuses the row ID', () => {
+        const data = [
+            { ...row, is_series: true, series: [1, 2] },
+            { ...row, is_series: true },
+        ];
+        expect(
+            stalkerFavoritePageComplete(
+                { data, total: 2, totalKnown: true, pageSize: 2 },
+                0,
+                undefined
+            )
+        ).toBe(true);
+        expect(
+            completeStalkerBulkRows({ js: { data, total_items: 2 } })
+        ).toEqual(data);
+    });
+
     it('retains valid collision evidence without accepting an incomplete bulk reply', () => {
         const conflicting = { ...row, cmd: 'https://media.example/other' };
         const response = { js: { total_items: 3, data: [row, conflicting] } };

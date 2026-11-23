@@ -30,6 +30,8 @@ import {
     viewingRecords,
     hasChangedViewingSource,
     compatibleViewingIdentity,
+    favoriteIncarnation,
+    matchesFavoriteIncarnation,
 } from './favorites-viewing-identity';
 
 type ViewingIndex = {
@@ -309,7 +311,11 @@ export function matchingFavorites(
     item: Media,
     provider: Source['provider'] | undefined
 ) {
-    const matches = items.filter((saved) =>
+    const scope = favoriteIncarnation(item);
+    const scoped = items.filter((saved) =>
+        matchesFavoriteIncarnation(saved, scope)
+    );
+    const matches = scoped.filter((saved) =>
         sameFavorite(saved, item, provider)
     );
     if (
@@ -320,7 +326,7 @@ export function matchingFavorites(
         return matches;
     const identity = resolveViewingIdentity(
         item,
-        items.filter(
+        scoped.filter(
             (saved) => xtreamFavoriteKey(saved) === xtreamFavoriteKey(item)
         ),
         (first, second) =>

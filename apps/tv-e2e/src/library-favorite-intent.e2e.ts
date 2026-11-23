@@ -157,11 +157,6 @@ for (const mode of ['remote', 'retry', 'recreated', 'stale'])
                             ]?.sourceIncarnation
                     )
                     .toBe(next.sourceIncarnation);
-                let releaseDetails!: () => void;
-                const detailGate = new Promise<void>((resolve) => {
-                    releaseDetails = resolve;
-                });
-                let held = false;
                 await page.route('**/xtream?**', async (route) => {
                     if (
                         new URL(route.request().url()).searchParams.get(
@@ -169,10 +164,6 @@ for (const mode of ['remote', 'retry', 'recreated', 'stale'])
                         ) !== 'get_vod_info'
                     )
                         return route.fallback();
-                    if (!held) {
-                        held = true;
-                        await detailGate;
-                    }
                     await route.fulfill({
                         json: {
                             payload: {
@@ -195,20 +186,20 @@ for (const mode of ['remote', 'retry', 'recreated', 'stale'])
                         return route.continue();
                     }
                 );
-                try {
-                    await page.locator('[data-focus="favorite"]').click();
-                    await expect.poll(() => held).toBe(true);
-                    await page.keyboard.press('Escape');
-                    await page.locator('.poster-card').first().click();
-                    await expect(
-                        page.locator('[data-focus="favorite"]')
-                    ).toHaveAttribute('aria-pressed', 'true');
-                    await page.locator('[data-focus="favorite"]').click();
-                    releaseDetails();
-                    await expect.poll(() => outgoing).toEqual([false]);
-                } finally {
-                    releaseDetails();
-                }
+                await page.locator('[data-focus="favorite"]').click();
+                await expect(
+                    page.getByText(
+                        'The server source changed. Refresh favorites and select the item again.'
+                    )
+                ).toBeVisible();
+                expect(outgoing).toEqual([]);
+                await page.keyboard.press('Escape');
+                await page.locator('.poster-card').first().click();
+                await expect(
+                    page.locator('[data-focus="favorite"]')
+                ).toHaveAttribute('aria-pressed', 'true');
+                await page.locator('[data-focus="favorite"]').click();
+                await expect.poll(() => outgoing).toEqual([false]);
                 return;
             }
             let release!: () => void;

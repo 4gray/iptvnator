@@ -120,3 +120,18 @@ export function replacementViewingKey(
             return key;
     }
 }
+export function favoriteIncarnation(item: Media) {
+    return (
+        item.raw.sharedFavoriteIncarnation ??
+        item.raw.sharedFavoriteEditIncarnation
+    );
+}
+
+export function matchesFavoriteIncarnation(item: Media, expected: unknown) {
+    const actual = favoriteIncarnation(item);
+    return (
+        typeof actual !== 'string' ||
+        typeof expected !== 'string' ||
+        actual === expected
+    );
+}

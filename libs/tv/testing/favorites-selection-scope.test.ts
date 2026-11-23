@@ -3,6 +3,11 @@ import { test } from 'node:test';
 import {
     createProvider,
     favoriteEditKey,
+    favoriteItems,
+    editLocalFavorite,
+    isFavoriteIn,
+    hasRetiredViewingSource,
+    mergeFavoriteSource,
     mediaFavoriteReference,
     ProviderTransport,
     resolveFavoriteMedia,
@@ -19,7 +24,10 @@ import {
     type Media,
     type UserData,
 } from '@iptvnator/tv/util';
-import type { FavoriteAddress } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteAddressKey,
+    type FavoriteAddress,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 const source: Source = {
     id: 'synthetic-source',
     libraryId: 'synthetic-library',
@@ -39,6 +47,69 @@ const address: FavoriteAddress = {
 };
 const save = (data: UserData, item: Media, seconds: number) =>
     recordProgress(data, { item, seconds, duration: 100, updated: seconds });
+
+test('a reused Stalker channel ID keeps the retired favorite separate from current membership', () => {
+    const context = {
+        sourceId: address.sourceId,
+        provider: 'stalker' as const,
+        sourceIncarnation: 'second',
+    };
+    const archive = resolveFavoriteMedia(source, address, {
+        title: 'Synthetic retired channel',
+    });
+    const replacement = resolveFavoriteMedia(
+        source,
+        { ...address, sourceIncarnation: 'second' },
+        { title: 'Synthetic current channel' }
+    );
+    assert(archive && replacement);
+    archive.raw.sharedFavoriteIncarnation = 'first';
+    replacement.raw.sharedFavoriteIncarnation = 'second';
+    const local = {
+        ...initialData(),
+        library: {
+            url: 'https://library.example',
+            token: '',
+            instanceId: address.instanceId,
+            originals: {},
+            lastSync: 0,
+        },
+        sources: [source],
+        sharedFavoriteContexts: { [context.sourceId]: context },
+        favorites: [archive],
+    };
+    const projected = favoriteItems(local);
+    assert.equal(isFavoriteIn(projected, replacement, local.sources), false);
+    assert.equal(hasRetiredViewingSource(projected[0], local), true);
+    const saved = editLocalFavorite(local, replacement).data;
+    assert.deepEqual(saved.favorites, [archive, replacement]);
+    const currentAddress = { ...address, sourceIncarnation: 'second' };
+    const shared = mergeFavoriteSource(
+        { ...local, favoritesMode: 'shared', favoritesConsent: 'consent' },
+        source,
+        context,
+        [
+            {
+                address: currentAddress,
+                state: {
+                    revision: 1,
+                    member: true,
+                    snapshot: { title: replacement.title },
+                },
+            },
+        ],
+        new Map([[favoriteAddressKey(currentAddress), replacement]])
+    );
+    // The active server row must not borrow the archived title or membership.
+    assert.deepEqual(
+        favoriteItems(shared).map(({ title }) => title),
+        [archive.title, replacement.title]
+    );
+    assert.equal(
+        isFavoriteIn(favoriteItems(shared), replacement, shared.sources),
+        true
+    );
+});
 
 for (const known of [false, true])
     test(`an archived viewing alias captures its edit scope independently (known ${known})`, () => {

@@ -282,7 +282,20 @@ export async function verifyXtreamFavoriteCatalog(
         (catalogs.get(type) ?? []).filter(matches),
         observed
     );
-    return { matched: catalog.length > 0, confirmed: false };
+    const matched = catalog.length > 0;
+    return {
+        matched,
+        confirmed:
+            matched && !series && matchesXtreamFavoriteYear(item, observed),
+    };
+}
+
+function matchesXtreamFavoriteYear(item: Media, observed?: FavoriteSnapshot) {
+    const expected = xtreamMediaFavoriteHints(item);
+    return (
+        !!expected.releaseYear &&
+        confirmsXtreamFavoriteIdentity(expected, observed)
+    );
 }
 
 export async function hydrateXtreamFavoriteEpisode(
@@ -370,8 +383,10 @@ export async function savedXtreamMovieSource(
             )
         );
     return (
-        (selected?.confirmed ? fresh : null) ??
-        (revoked.has(id) ? null : (loaded ?? archived))
+        (selected &&
+        (selected.confirmed || matchesXtreamFavoriteYear(item, observed))
+            ? fresh
+            : null) ?? (revoked.has(id) ? null : (loaded ?? archived))
     );
 }
 

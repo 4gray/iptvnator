@@ -174,7 +174,7 @@ for (const archived of [false, true])
                 return !!current && current !== previous;
             })
             .toBe(true);
-        await save.click();
+        await page.locator('[data-focus="favorite"]').click();
         await expect(
             page.getByText(
                 'The server source changed. Refresh favorites and select the item again.'

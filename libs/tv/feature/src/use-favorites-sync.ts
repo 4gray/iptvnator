@@ -26,6 +26,7 @@ import {
     serverFor,
     staleFavoriteEdit,
     favoriteEditScope,
+    favoriteRefreshScope,
     favoriteSelectionIncarnation,
 } from './favorites-network';
 import { refreshSources } from './favorites-refresh';
@@ -55,12 +56,12 @@ export function useFavoritesSync(
     isPlaying.current = playing;
     const lane = useRef(new LatestRequest());
     const m3u = useMemo(() => new FavoriteM3uCatalogs(), []);
-    const running = useRef<AbortController>();
+    const running = useRef<{ job: AbortController; scope?: string }>();
     const sendAgain = useRef(false);
     const connection = useRef<ReturnType<typeof serverFor>>();
 
     function releaseSync(job: AbortController) {
-        if (running.current !== job) return;
+        if (running.current?.job !== job) return;
         running.current = undefined;
         setBusy(false);
         if (sendAgain.current) {
@@ -73,7 +74,9 @@ export function useFavoritesSync(
         const start = repo.data;
         const server = serverFor(start, connection, repo);
         if (start.favoritesMode !== 'shared' || !server) return;
-        if (running.current) return;
+        const scope = favoriteRefreshScope(start);
+        const active = running.current;
+        if (active && (active.scope ?? scope) === scope) return;
         if (isPlaying.current) {
             if (manual)
                 setError('Stop playback before refreshing shared favorites.');
@@ -83,7 +86,8 @@ export function useFavoritesSync(
             for (const source of start.sources)
                 if (source.provider === 'm3u') m3u.invalidate(source);
         const job = lane.current.start();
-        running.current = job;
+        if (active) sendAgain.current = false;
+        running.current = { job, scope };
         setBusy(true);
         setError('');
         begin();
@@ -320,7 +324,7 @@ export function useFavoritesSync(
         const server = serverFor(start, connection, repo);
         if (!server || (start.favoritesMode === 'shared') === shared) return;
         const job = lane.current.start();
-        running.current = job;
+        running.current = { job };
         setBusy(true);
         setError('');
         setStatus('');
@@ -340,7 +344,7 @@ export function useFavoritesSync(
                         : 'Shared favorites settings could not be saved.'
                 );
         } finally {
-            if (running.current === job) {
+            if (running.current?.job === job) {
                 running.current = undefined;
                 setBusy(false);
             }
@@ -364,15 +368,13 @@ export function useFavoritesSync(
     );
 
     const visible = useMemo(() => favoriteItems(data), [data]);
-    const counts = useMemo(() => sharedFavoriteCounts(data), [data]);
-    const conflicts = useMemo(() => favoriteDecisions(data), [data]);
     const favoritesSync = {
         busy,
         status,
         error,
         mode: data.favoritesMode,
-        counts,
-        conflicts,
+        counts: useMemo(() => sharedFavoriteCounts(data), [data]),
+        conflicts: useMemo(() => favoriteDecisions(data), [data]),
         resolveConflict: async (key: string, choice: boolean | 'remove') => {
             try {
                 const start = repo.data;

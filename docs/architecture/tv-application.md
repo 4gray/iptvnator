@@ -312,6 +312,9 @@ Catalog and favorite selections keep the source incarnation from when they
 were opened. An old selection cannot edit a replacement source, even when the
 account configuration matches. Bulk upload keeps archived favorites with a known
 retired incarnation local, even if the archive was reopened for viewing.
+Archived and shared membership remain separate when the new source reuses a
+provider ID. An archived favorite with a verified retired incarnation cannot
+resolve playback through its replacement.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
@@ -415,7 +418,7 @@ catalog fallbacks, while unsupported catalog endpoints may still use a fresh
 bulk exact match after the bounded unfiltered collision check.
 Repeated provider identities across pages do not count toward complete catalog
 coverage when display fields change. Their valid rows still establish collision
-evidence.
+evidence. Regular, lazy and embedded series count as distinct identities.
 Both the initial request and its single repaired retry classify HTTP 401/403;
 a second rejection stops the lookup without another catalog fallback.
 TV and web write the
