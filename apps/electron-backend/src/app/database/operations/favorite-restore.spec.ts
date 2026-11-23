@@ -1,7 +1,7 @@
 import { restoreXtreamFavorites } from './favorite-restore';
 import { createDbMock } from './operations.test-helpers';
 
-it('preserves historical saved movie identity while linking a confirmed catalog row', async () => {
+it('restores saved identity, catalog hints and a favorite with no available metadata', async () => {
     const db = createDbMock([
         [],
         [
@@ -24,6 +24,7 @@ it('preserves historical saved movie identity while linking a confirmed catalog 
                 },
             },
         ],
+        [],
     ]);
     const write = { run: db.insertRun };
     db.insertValues.mockReturnValue({
@@ -42,6 +43,7 @@ it('preserves historical saved movie identity while linking a confirmed catalog 
             },
         },
         { xtreamId: 43, contentType: 'movie' },
+        { xtreamId: 44, contentType: 'movie' },
     ]);
 
     expect(db.insertValues).toHaveBeenNthCalledWith(
@@ -60,6 +62,15 @@ it('preserves historical saved movie identity while linking a confirmed catalog 
             contentId: 2,
             tmdbId: 200,
             releaseYear: 2025,
+        })
+    );
+    expect(db.insertValues).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+            xtreamId: 44,
+            contentId: null,
+            tmdbId: undefined,
+            releaseYear: undefined,
         })
     );
 });
