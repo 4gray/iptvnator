@@ -95,11 +95,11 @@ describe('Stalker favorite catalog coverage', () => {
                     {
                         length: Math.min(
                             100,
-                            250 - (Number(params.p) - 1) * 100
+                            250 - (Number(params['p']) - 1) * 100
                         ),
                     },
                     (_, i) => {
-                        const id = (Number(params.p) - 1) * 100 + i + 1;
+                        const id = (Number(params['p']) - 1) * 100 + i + 1;
                         return id === 11
                             ? { name: 'Synthetic row without an ID' }
                             : { id };
