@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import {
+    expect,
+    test,
+    type APIRequestContext,
+    type Page,
+} from '@playwright/test';
 import {
     backend,
     cardAction,
@@ -12,10 +17,11 @@ import {
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 import type { UserData } from '@iptvnator/tv/util';
 
-test('watch actions on padded and canonical Xtream IDs keep their click order across views', async ({
-    page,
-    request,
-}) => {
+async function pendingWatch(
+    page: Page,
+    request: APIRequestContext,
+    holdHome = false
+) {
     expect(
         (await request.delete(`${server}/v1/playlists`, { headers })).ok()
     ).toBe(true);
@@ -32,10 +38,23 @@ test('watch actions on padded and canonical Xtream IDs keep their click order ac
     const gate = new Promise<void>((resolve) => {
         release = resolve;
     });
+    let homeReads = 0;
+    let holdCatalog = false;
+    let releaseHome!: () => void;
+    const homeGate = new Promise<void>((resolve) => {
+        releaseHome = resolve;
+    });
     await page.route(`${backend}/xtream?**`, async (route) => {
         const action = new URL(route.request().url()).searchParams.get(
             'action'
         );
+        if (holdCatalog && action === 'get_live_categories') {
+            homeReads++;
+            await homeGate;
+            return route
+                .fulfill({ json: { payload: [] } })
+                .catch(() => undefined);
+        }
         if (action === 'get_vod_streams')
             return route.fulfill({
                 json: {
@@ -131,15 +150,24 @@ test('watch actions on padded and canonical Xtream IDs keep their click order ac
                 reject(Error('Synthetic watch-order seed failed'));
         });
     }, sourceId);
+    holdCatalog = holdHome;
     await page.goto(address);
     const id = (await snapshot(page)).history[0].item.id;
+    await nav(page, 'Movies');
+    hold = true;
+    await page.locator('.poster-card').first().click();
+    await expect.poll(() => reads).toBe(1);
+    await moreAction(page, 'Reset progress');
+    await expect.poll(() => reads).toBe(2);
+    return { id, release, releaseHome, homeReads: () => homeReads };
+}
+
+test('watch actions on padded and canonical Xtream IDs keep their click order across views', async ({
+    page,
+    request,
+}) => {
+    const { id, release } = await pendingWatch(page, request);
     try {
-        await nav(page, 'Movies');
-        hold = true;
-        await page.locator('.poster-card').first().click();
-        await expect.poll(() => reads).toBe(1);
-        await moreAction(page, 'Reset progress');
-        await expect.poll(() => reads).toBe(2);
         await nav(page, 'History');
         await cardAction(
             page,
@@ -154,5 +182,35 @@ test('watch actions on padded and canonical Xtream IDs keep their click order ac
         expect(Object.keys((await snapshot(page)).positions)).toEqual([id]);
     } finally {
         release();
+    }
+});
+
+test('Home completes its catalog load after a prior detail watch action resolves', async ({
+    page,
+    request,
+}) => {
+    const { id, release, releaseHome, homeReads } = await pendingWatch(
+        page,
+        request,
+        true
+    );
+    try {
+        const previousReads = homeReads();
+        await page
+            .getByRole('navigation')
+            .getByRole('button', { name: 'Home', exact: true })
+            .click();
+        await expect.poll(homeReads).toBeGreaterThan(previousReads);
+        const films = page.getByRole('heading', { name: /^Films ·/ });
+        await expect(films).toHaveCount(0);
+        release();
+        await expect
+            .poll(async () => (await snapshot(page)).positions[id].revision)
+            .toBe(1);
+        releaseHome();
+        await expect(films).toBeVisible();
+    } finally {
+        release();
+        releaseHome();
     }
 });

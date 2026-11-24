@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteAddressKey,
+    m3uFavoriteReference,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     createProvider,
     disconnectLibrary,
@@ -63,44 +66,73 @@ const seed = (): UserData => ({
     },
 });
 
-test('an unsynced save from first verification retains its source after retirement', async () => {
-    const data = {
-        ...seed(),
-        favoritesConsent: 'synthetic-consent',
-        favoritesDeviceId: 'synthetic-tv',
-    };
-    const context = data.sharedFavoriteContexts['synthetic-library'];
-    const selection = scopeFavoriteSelection(item, {
-        ...data,
-        sharedFavoriteContexts: {},
+for (const hasLegacyCopy of [false, true])
+    test(`an unsynced save retains its source after retirement (legacy copy ${hasLegacyCopy})`, async () => {
+        let data: UserData = {
+            ...seed(),
+            favoritesConsent: 'synthetic-consent',
+            favoritesDeviceId: 'synthetic-tv',
+        };
+        const context = data.sharedFavoriteContexts['synthetic-library'];
+        const content = await m3uFavoriteReference(url);
+        if (hasLegacyCopy) {
+            const address = {
+                instanceId: 'synthetic-instance',
+                scope: 'shared' as const,
+                sourceId: context.sourceId,
+                sourceIncarnation: context.sourceIncarnation,
+                content,
+            };
+            data = mergeFavoriteSource(
+                { ...data, favorites: [item] },
+                source,
+                context,
+                [{ address, state: { member: false, revision: 1 } }],
+                undefined,
+                new Map([[favoriteAddressKey(address), item]])
+            );
+            assert.deepEqual(favoriteItems(data), []);
+        }
+        const selection = scopeFavoriteSelection(
+            item,
+            hasLegacyCopy
+                ? data
+                : {
+                      ...data,
+                      sharedFavoriteContexts: {},
+                  }
+        );
+        assert.equal(
+            selection.raw.sharedFavoriteIncarnation,
+            hasLegacyCopy ? context.sourceIncarnation : null
+        );
+        const queued = queueFavorite(
+            data,
+            source,
+            selection,
+            true,
+            context,
+            content,
+            data.favoritesConsent,
+            data.favoritesDeviceId
+        ).data;
+        const retired = retireFavoriteContexts(queued, [context.sourceId]);
+        const refreshed = mergeFavoriteSource(
+            retired,
+            source,
+            { ...context, sourceIncarnation: 'replacement' },
+            [],
+            undefined
+        );
+        assert.equal(
+            refreshed.favorites[0]?.raw.sharedFavoriteIncarnation,
+            context.sourceIncarnation
+        );
+        const [archive] = favoriteItems(refreshed);
+        assert(archive);
+        assert.equal(refreshed.favorites.length, 1);
+        assert.equal(hasRetiredViewingSource(archive, refreshed), true);
     });
-    assert.equal(selection.raw.sharedFavoriteIncarnation, null);
-    const queued = queueFavorite(
-        data,
-        source,
-        selection,
-        true,
-        context,
-        await m3uFavoriteReference(url),
-        data.favoritesConsent,
-        data.favoritesDeviceId
-    ).data;
-    const retired = retireFavoriteContexts(queued, [context.sourceId]);
-    const refreshed = mergeFavoriteSource(
-        retired,
-        source,
-        { ...context, sourceIncarnation: 'replacement' },
-        [],
-        undefined
-    );
-    assert.equal(
-        refreshed.favorites[0]?.raw.sharedFavoriteIncarnation,
-        context.sourceIncarnation
-    );
-    const [archive] = favoriteItems(refreshed);
-    assert(archive);
-    assert.equal(hasRetiredViewingSource(archive, refreshed), true);
-});
 
 test('disconnecting preserves the edit scope of each archived copy of a channel', () => {
     const original = {

@@ -35,8 +35,8 @@ export function useContent(
 ) {
     const latestData = useRef(data);
     latestData.current = data;
-    const selection = useRef(selected);
-    selection.current = selected;
+    const selection = useRef({ route, item: selected });
+    selection.current = { route, item: selected };
     const key = JSON.stringify([
         sourceId,
         route.view,
@@ -227,8 +227,13 @@ export function useContent(
             ...catalog,
             finishFocus,
             adopt: (before: Media, after: Media) => {
-                if (selection.current?.raw !== before.raw) return;
-                selection.current = after;
+                if (
+                    route.view !== 'detail' ||
+                    selection.current.route !== route ||
+                    selection.current.item?.raw !== before.raw
+                )
+                    return;
+                selection.current.item = after;
                 browse.current.cancel();
                 setBusy(false);
                 pendingFocus.current = '';

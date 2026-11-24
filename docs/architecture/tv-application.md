@@ -317,7 +317,8 @@ provider ID. An archived favorite with a verified retired incarnation cannot
 resolve playback through its replacement. Removing that archive card changes
 only the local archive.
 URL-based M3U removal and replay are scoped to the verified incarnation. Replayed
-saves retain the incarnation of the queued address. Disconnecting preserves that
+saves stamp the queued address's incarnation on the matching archive copy or
+the newly saved entry. Disconnecting preserves that
 scope for archive edits and allows playback through the local source.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
@@ -813,8 +814,9 @@ Watch and reset intents, including retries, run in order for the same provider
 title even when their metadata lookups finish out of order. Positive Xtream
 provider IDs share that queue after decimal normalization; other providers retain
 their opaque IDs. A newer action's
-verified details update the current selection and retire its older pending detail
-request, so the displayed resume action follows the committed identity.
+verified details update the selection and retire its older pending detail request
+while the initiating detail screen remains active. A delayed watch update keeps
+its storage write and leaves the next screen's catalog request running.
 
 Series Details focuses a primary Start/Resume/Continue action naming the actual
 season/episode. Detail actions stay on one row: play (a movie in progress names

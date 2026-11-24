@@ -27,30 +27,35 @@ export function restoreLocalFavoriteEdits(
 ): UserData {
     let favorites = data.favorites;
     for (const [, entry] of entries) {
-        const provider = entry.address.content.provider;
+        const {
+            content: { provider },
+            sourceIncarnation,
+        } = entry.address;
         const apply = (media: Media | undefined, member: boolean) => {
             if (!media) return;
             const scope = favorites.filter((item) =>
-                matchesFavoriteIncarnation(
-                    item,
-                    entry.address.sourceIncarnation
-                )
+                matchesFavoriteIncarnation(item, sourceIncarnation)
             );
             const matches = new Set(matchingFavorites(scope, media, provider));
-            if (!member)
+            if (!member) {
                 favorites = favorites.filter((item) => !matches.has(item));
-            else if (!matches.size)
-                favorites = [
-                    ...favorites,
-                    {
-                        ...media,
-                        raw: {
-                            ...media.raw,
-                            sharedFavoriteIncarnation:
-                                entry.address.sourceIncarnation,
-                        },
-                    },
-                ];
+                return;
+            }
+            const stamp = (item: Media) =>
+                item.raw.sharedFavoriteIncarnation === sourceIncarnation
+                    ? item
+                    : {
+                          ...item,
+                          raw: {
+                              ...item.raw,
+                              sharedFavoriteIncarnation: sourceIncarnation,
+                          },
+                      };
+            favorites = matches.size
+                ? favorites.map((item) =>
+                      matches.has(item) ? stamp(item) : item
+                  )
+                : [...favorites, stamp(media)];
         };
         const pending = [...(entry.localEdits ?? []), ...entry.record.pending];
         const manual = pending.filter(
