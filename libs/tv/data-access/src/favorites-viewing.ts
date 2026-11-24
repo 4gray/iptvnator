@@ -74,12 +74,14 @@ function viewingKey(item: Media, data: UserData) {
     return provider === 'stalker'
         ? JSON.stringify([
               item.sourceId,
-              stalkerSeriesIdentityKey(item) ??
-                  stalkerMediaReference(item) ?? [
-                      item.kind,
-                      item.providerId,
-                      isStalkerRadioItem(item.raw),
-                  ],
+              (item.kind === 'live'
+                  ? null
+                  : (stalkerSeriesIdentityKey(item) ??
+                    stalkerMediaReference(item))) ?? [
+                  item.kind,
+                  item.providerId,
+                  isStalkerRadioItem(item.raw),
+              ],
           ])
         : provider === 'xtream'
           ? xtreamFavoriteKey(item)

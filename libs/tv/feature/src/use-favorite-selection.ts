@@ -55,6 +55,17 @@ export function useFavoriteSelection(
         const { start, source, shared, member, client } = intent;
         let item = intent.item;
         if (!ownsIntent(repo.data, intent)) return;
+        const context =
+            source?.libraryId && favoriteSourceContext(start, source.libraryId);
+        if (
+            !member &&
+            item.raw.localFavoriteArchive === true &&
+            context &&
+            item.raw.sharedFavoriteIncarnation !== context.sourceIncarnation
+        ) {
+            await local.favorite(item, false, start);
+            return;
+        }
         if (source?.provider === 'xtream' && item.kind === 'movie') {
             const known = matchingFavorites(
                 favoriteItems(repo.data),

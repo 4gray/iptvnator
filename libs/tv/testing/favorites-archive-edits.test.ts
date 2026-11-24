@@ -18,6 +18,57 @@ import {
 } from '@iptvnator/tv/data-access';
 import { initialData, type Media, type Source } from '@iptvnator/tv/util';
 
+test('a source response that predates a refusal cannot restore offline access', async (t) => {
+    const instanceId = 'synthetic-instance';
+    const signal = new AbortController().signal;
+    const context = {
+        sourceId: 'source',
+        sourceIncarnation: 'first',
+        provider: 'xtream',
+    };
+    let respond!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+        respond = resolve;
+    });
+    let requests = 0;
+    t.mock.method(globalThis, 'fetch', (input: string) => {
+        if (input.endsWith('/instance'))
+            return Response.json({
+                service: 'iptvnator',
+                apiVersion: 1,
+                storage: 'server',
+                instanceId,
+                capabilities: ['favorites-v1'],
+            });
+        requests++;
+        if (requests === 1) return pending;
+        if (requests === 2) return new Response(null, { status: 401 });
+        return Response.json(context);
+    });
+    const saved: boolean[] = [];
+    const server = new ServerFavorites(
+        'https://library.example',
+        'synthetic',
+        instanceId,
+        {
+            refused: false,
+            save: async (refused) => {
+                saved.push(refused);
+            },
+        }
+    );
+    const old = server.context(context.sourceId, signal);
+    await assert.rejects(server.context(context.sourceId, signal), /denied/);
+    await server.verify(signal);
+    respond(Response.json(context));
+    await old;
+    assert.equal(server.canQueueOffline, false);
+    assert.deepEqual(saved, [true]);
+    await server.context(context.sourceId, signal);
+    assert.equal(server.canQueueOffline, true);
+    assert.deepEqual(saved, [true, false]);
+});
+
 function fixture(content: FavoriteAddress['content']) {
     const source: Source = {
         id: 'tv-source',

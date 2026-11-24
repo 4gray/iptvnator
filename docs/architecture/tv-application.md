@@ -314,7 +314,8 @@ account configuration matches. Bulk upload keeps archived favorites with a known
 retired incarnation local, even if the archive was reopened for viewing.
 Archived and shared membership remain separate when the new source reuses a
 provider ID. An archived favorite with a verified retired incarnation cannot
-resolve playback through its replacement.
+resolve playback through its replacement. Removing that archive card changes
+only the local archive.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
@@ -326,6 +327,7 @@ an already open selection retains its original scope.
 Offline edits require a previously verified context. An access refusal survives
 restart and disables offline edits and queued conflict choices until the app
 verifies the instance and gets a valid authenticated source context again.
+Both requests must start after the latest refusal.
 Both conflict choices verify the instance and obtain a fresh authenticated source
 context before changing the outbox. Cached revisions cannot discard unresolved
 edits after refusal, replacement or an unverified connection.

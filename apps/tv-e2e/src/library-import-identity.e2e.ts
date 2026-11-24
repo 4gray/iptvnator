@@ -186,4 +186,28 @@ test('bulk import keeps conflicting titles and retired source favorites local', 
             )
             .sort()
     ).toEqual(['100', '300']);
+    await page.route(`${server}/v1/favorites/**`, (route) =>
+        route.fulfill({ status: 503 })
+    );
+    await nav(page, 'Favorites');
+    await page
+        .locator('.poster-card')
+        .filter({ hasText: 'Synthetic archived movie' })
+        .click();
+    await page.locator('[data-focus="favorite"]').click();
+    await expect
+        .poll(async () =>
+            (await snapshot(page)).favorites.some(
+                ({ id }) => id === 'synthetic-archived-tracked'
+            )
+        )
+        .toBe(false);
+    expect(
+        await (
+            await request.get(
+                `${server}/v1/favorites/sources/${sourceId}/items`,
+                { headers: favoriteHeaders }
+            )
+        ).json()
+    ).toEqual({ entries });
 });

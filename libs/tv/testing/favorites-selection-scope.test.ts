@@ -12,6 +12,7 @@ import {
     ProviderTransport,
     resolveFavoriteMedia,
     scopeFavoriteSelection,
+    scopeFavoriteViewing,
 } from '@iptvnator/tv/data-access';
 import {
     initialData,
@@ -216,11 +217,12 @@ for (const kind of ['live', 'radio'] as const)
                 updated: 1,
             });
             data = recordProgress(data, {
-                item: confirmed,
+                item: scopeFavoriteViewing(confirmed, data),
                 seconds: 0,
                 duration: 0,
                 updated: 2,
             });
+            assert.equal(data.history.length, 1);
             assert.deepEqual(
                 recentChannels(data).map((item) => item.id),
                 [catalog.id]

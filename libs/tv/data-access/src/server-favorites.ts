@@ -20,7 +20,8 @@ export { FavoritesError };
 /** `/v1/favorites` client; transport errors stay retryable, record writes stay local. */
 export class ServerFavorites {
     readonly url: string;
-    private instanceVerified = false;
+    private refusalGeneration = 0;
+    private verifiedGeneration: number | undefined;
     private refused: boolean;
     constructor(
         url: string,
@@ -48,7 +49,7 @@ export class ServerFavorites {
     }
 
     private async refuseAccess() {
-        this.instanceVerified = false;
+        this.refusalGeneration++;
         this.refused = true;
         await this.access?.save(true);
     }
@@ -113,6 +114,7 @@ export class ServerFavorites {
     }
 
     async verify(signal: AbortSignal) {
+        const generation = this.refusalGeneration;
         const info = await this.request('/instance', signal);
         if (
             info?.service !== 'iptvnator' ||
@@ -135,10 +137,12 @@ export class ServerFavorites {
                 'unsupported_capability'
             );
         }
-        this.instanceVerified = true;
+        if (!signal.aborted && generation === this.refusalGeneration)
+            this.verifiedGeneration = generation;
     }
 
     async context(sourceId: string, signal: AbortSignal) {
+        const generation = this.refusalGeneration;
         const context = (await this.request(
             `/favorites/sources/${encodeURIComponent(sourceId)}`,
             signal
@@ -150,9 +154,14 @@ export class ServerFavorites {
             !['m3u', 'xtream', 'stalker'].includes(context.provider)
         )
             throw new FavoritesError('Invalid shared favorite source.');
-        if (this.instanceVerified && this.refused) {
+        if (
+            this.refused &&
+            !signal.aborted &&
+            generation === this.refusalGeneration &&
+            generation === this.verifiedGeneration
+        ) {
             await this.access?.save(false);
-            if (this.instanceVerified) this.refused = false;
+            if (generation === this.refusalGeneration) this.refused = false;
         }
         return context;
     }

@@ -104,4 +104,26 @@ test('re-saving a removed shared title moves it after the newer title in the pro
         favoriteItems(data).map((item) => item.providerId),
         ['43', '42']
     );
+
+    const archived = [100, 200].map((tmdbId): Media => ({
+        id: 'archived-42',
+        providerId: '42',
+        sourceId: source.id,
+        kind: 'movie',
+        title: `Synthetic archive ${tmdbId}`,
+        raw: { sharedFavoriteIncarnation: 'first', tmdb_id: tmdbId },
+    }));
+    for (const mode of ['local', 'shared'] as const) {
+        const cards = favoriteItems({
+            ...data,
+            favoritesMode: mode,
+            favorites: archived,
+        });
+        const keys = cards.map((item) => favoriteDisplayKey(item, 'xtream'));
+        assert.equal(new Set(keys).size, cards.length);
+        assert.equal(
+            cards.filter((item) => item.raw.localFavoriteArchive).length,
+            2
+        );
+    }
 });

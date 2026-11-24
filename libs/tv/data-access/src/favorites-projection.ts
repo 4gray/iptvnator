@@ -22,6 +22,7 @@ import {
 } from '@iptvnator/tv/util';
 import {
     favoriteIncarnation,
+    archiveFavoriteScope,
     matchesFavoriteIncarnation,
     viewingRecords,
 } from './favorites-viewing-identity';
@@ -87,6 +88,7 @@ function sharedPlaybackMedia(media: Media, entry: SharedFavoriteEntry): Media {
         ...media.raw,
         sharedFavoriteIncarnation: entry.address.sourceIncarnation,
         sharedFavoriteEditIncarnation: undefined,
+        localFavoriteArchive: undefined,
     };
     if (content.provider === 'stalker')
         return {
@@ -195,10 +197,15 @@ export function favoriteDisplayKey(
 ): string {
     const incarnation = favoriteIncarnation(item);
     if (provider === 'xtream' && item.kind !== 'episode') {
-        if (typeof incarnation === 'string')
+        if (typeof incarnation === 'string' && !item.raw.localFavoriteArchive)
             return JSON.stringify([xtreamFavoriteKey(item), incarnation]);
         const { tmdbId, releaseYear } = xtreamMediaFavoriteHints(item);
-        return JSON.stringify([xtreamFavoriteKey(item), tmdbId, releaseYear]);
+        return JSON.stringify([
+            xtreamFavoriteKey(item),
+            incarnation,
+            tmdbId,
+            releaseYear,
+        ]);
     }
     const reference =
         provider === 'stalker' &&
@@ -231,28 +238,7 @@ export function favoriteItems(data: UserData): Media[] {
         }
         const verified =
             source?.libraryId && favoriteSourceContext(data, source.libraryId);
-        const incarnation = favoriteIncarnation(item);
-        if (
-            verified &&
-            typeof incarnation === 'string' &&
-            item.raw.sharedFavoriteIncarnation === undefined
-        )
-            item = {
-                ...item,
-                raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
-            };
-        else if (
-            !verified &&
-            (item.raw.sharedFavoriteIncarnation !== undefined ||
-                item.raw.sharedFavoriteEditIncarnation !== undefined)
-        ) {
-            const {
-                sharedFavoriteIncarnation: _incarnation,
-                sharedFavoriteEditIncarnation: _editIncarnation,
-                ...raw
-            } = item.raw;
-            item = { ...item, raw };
-        }
+        item = archiveFavoriteScope(item, !!verified);
         if (
             source?.provider === 'xtream' &&
             (item.kind === 'movie' || item.kind === 'series')

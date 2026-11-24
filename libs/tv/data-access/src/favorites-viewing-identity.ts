@@ -127,6 +127,26 @@ export function favoriteIncarnation(item: Media) {
     );
 }
 
+export function archiveFavoriteScope(item: Media, verified: boolean): Media {
+    const { sharedFavoriteIncarnation, sharedFavoriteEditIncarnation, ...raw } =
+        item.raw;
+    const incarnation =
+        sharedFavoriteIncarnation ?? sharedFavoriteEditIncarnation;
+    if (verified && typeof incarnation === 'string')
+        return {
+            ...item,
+            raw: {
+                ...item.raw,
+                sharedFavoriteIncarnation: incarnation,
+                localFavoriteArchive: true,
+            },
+        };
+    return sharedFavoriteIncarnation === undefined &&
+        sharedFavoriteEditIncarnation === undefined
+        ? item
+        : { ...item, raw };
+}
+
 export function matchesFavoriteIncarnation(item: Media, expected: unknown) {
     const actual = favoriteIncarnation(item);
     return (
