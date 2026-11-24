@@ -3,8 +3,13 @@ import { addSource, nav, start } from './helpers';
 import { snapshot } from './library-fixtures';
 import type { UserData } from '@iptvnator/tv/util';
 
-for (const confirmed of [false, true])
-    test(`ambiguous TV-only movie saves ${confirmed ? 'use verified details without duplicates' : 'leave the archive unchanged without proof'}`, async ({
+for (const { kind, confirmed } of [
+    { kind: 'movie', confirmed: false },
+    { kind: 'movie', confirmed: true },
+    { kind: 'series', confirmed: false },
+    { kind: 'series', confirmed: true },
+] as const)
+    test(`ambiguous TV-only ${kind} saves ${confirmed ? 'use verified details without duplicates' : 'leave the archive unchanged without proof'}`, async ({
         page,
     }) => {
         await start(page);
@@ -14,7 +19,7 @@ for (const confirmed of [false, true])
             route.fulfill({ contentType: 'text/html', body: '<html></html>' })
         );
         await page.reload();
-        await page.evaluate(async () => {
+        await page.evaluate(async (kind) => {
             const db = await new Promise<IDBDatabase>((resolve) => {
                 const request = indexedDB.open('iptvnator-tv-user-data');
                 request.onsuccess = () => resolve(request.result);
@@ -30,8 +35,8 @@ for (const confirmed of [false, true])
                         id: `synthetic-archive-${tmdb_id}`,
                         sourceId: source.id,
                         providerId: '42',
-                        kind: 'movie',
-                        title: `Synthetic archived movie ${tmdb_id}`,
+                        kind,
+                        title: `Synthetic archived ${kind} ${tmdb_id}`,
                         raw: { tmdb_id },
                     }));
                     store.put(saved, 'user');
@@ -41,7 +46,7 @@ for (const confirmed of [false, true])
                     reject(Error('Synthetic archive write failed'));
             });
             db.close();
-        });
+        }, kind);
         await page.unroute(app);
         let detailReads = 0;
         let release!: () => void;
@@ -52,19 +57,26 @@ for (const confirmed of [false, true])
             const action = new URL(route.request().url()).searchParams.get(
                 'action'
             );
-            if (action === 'get_vod_streams')
+            if (
+                action === (kind === 'movie' ? 'get_vod_streams' : 'get_series')
+            )
                 return route.fulfill({
                     json: {
                         payload: [
                             {
                                 stream_id: 42,
-                                name: 'Synthetic sparse movie',
+                                series_id: 42,
+                                name: `Synthetic sparse ${kind}`,
                                 container_extension: 'mp4',
                             },
                         ],
                     },
                 });
-            if (action !== 'get_vod_info') return route.fallback();
+            if (
+                action !==
+                (kind === 'movie' ? 'get_vod_info' : 'get_series_info')
+            )
+                return route.fallback();
             detailReads++;
             await gate;
             return route.fulfill({
@@ -80,7 +92,7 @@ for (const confirmed of [false, true])
             });
         });
         await page.reload();
-        await nav(page, 'Movies');
+        await nav(page, kind === 'movie' ? 'Movies' : 'Series');
         await page.locator('.poster-card').first().click();
         try {
             await expect.poll(() => detailReads).toBe(1);

@@ -316,9 +316,11 @@ Archived and shared membership remain separate when the new source reuses a
 provider ID. An archived favorite with a verified retired incarnation cannot
 resolve playback through its replacement. Removing that archive card changes
 only the local archive.
+URL-based M3U removal and replay are scoped to the verified incarnation.
 Retiring or replacing a verified source incarnation recreates its provider and invalidates
 catalog/Home caches. First verification keeps current playback; each completed
 connection has a new catalog generation so cached rows cannot survive replacement.
+Verification after retirement also reloads rows fetched during the unverified interval.
 A confirmed replacement drops shared projections from older incarnations after
 restoring unsent manual edits to the local archive.
 Archived viewing aliases capture that edit scope separately from their original

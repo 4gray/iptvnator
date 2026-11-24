@@ -126,7 +126,8 @@ export async function applyFavoriteChoice(
         localMatch = await findLocalM3uFavorite(
             start.favorites,
             source,
-            content
+            content,
+            context.sourceIncarnation
         );
     await repo.update((current) => {
         if (

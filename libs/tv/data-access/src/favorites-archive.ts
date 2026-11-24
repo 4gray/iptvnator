@@ -12,6 +12,7 @@ import {
     matchingFavorites,
 } from './favorites-projection';
 import { resolveFavoriteMedia } from './favorites-refs';
+import { matchesFavoriteIncarnation } from './favorites-viewing-identity';
 
 export const latestFavoriteBase = (entry: SharedFavoriteEntry) =>
     entry.record.conflict &&
@@ -29,9 +30,13 @@ export function restoreLocalFavoriteEdits(
         const provider = entry.address.content.provider;
         const apply = (media: Media | undefined, member: boolean) => {
             if (!media) return;
-            const matches = new Set(
-                matchingFavorites(favorites, media, provider)
+            const scope = favorites.filter((item) =>
+                matchesFavoriteIncarnation(
+                    item,
+                    entry.address.sourceIncarnation
+                )
             );
+            const matches = new Set(matchingFavorites(scope, media, provider));
             if (!member)
                 favorites = favorites.filter((item) => !matches.has(item));
             else if (!matches.size) favorites = [...favorites, media];

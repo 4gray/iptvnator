@@ -35,6 +35,7 @@ export { findParentSeries } from './parent-series';
 export * from './library';
 export * from './library-sources';
 export * from './favorites-projection';
+export { matchesFavoriteIncarnation } from './favorites-viewing-identity';
 export {
     scopeFavoriteViewing,
     scopeViewingItems,

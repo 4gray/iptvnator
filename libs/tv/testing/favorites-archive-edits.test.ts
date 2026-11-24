@@ -8,6 +8,11 @@ import {
 import {
     commitFavoriteResult,
     favoriteDecisions,
+    favoriteItems,
+    findLocalM3uFavorite,
+    ProviderTransport,
+    resolveFavoriteEntries,
+    sameFavorite,
     mergeFavoriteSource,
     queueFavorite,
     pendingFavorites,
@@ -16,7 +21,12 @@ import {
     resolveFavoriteConflict,
     ServerFavorites,
 } from '@iptvnator/tv/data-access';
-import { initialData, type Media, type Source } from '@iptvnator/tv/util';
+import {
+    identity,
+    initialData,
+    type Media,
+    type Source,
+} from '@iptvnator/tv/util';
 
 test('a source response that predates a refusal cannot restore offline access', async (t) => {
     const instanceId = 'synthetic-instance';
@@ -283,4 +293,83 @@ test('URL-valued M3U display fields stay local even when replaying an older queu
         },
         new AbortController().signal
     );
+});
+
+test('M3U removals use the saved URL hash for both local variants without a provider catalog', async () => {
+    const url = 'https://media.example/item.mp4';
+    const reference = await m3uFavoriteReference(url);
+    const { data, address, source, context, key } = fixture(reference);
+    const movie: Media = {
+        id: identity(source, 'movie', url),
+        sourceId: source.id,
+        providerId: url,
+        title: 'Synthetic film',
+        kind: 'movie',
+        raw: { url },
+    };
+    const station: Media = {
+        ...movie,
+        id: identity(source, 'live', url),
+        kind: 'live',
+        raw: { url, radio: 'true', id: 'station' },
+    };
+    assert.equal(
+        sameFavorite(
+            station,
+            {
+                ...station,
+                id: 'new-row',
+                raw: { ...station.raw, id: 'different-parser-row' },
+            },
+            'm3u'
+        ),
+        true
+    );
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async () =>
+        assert.fail('A tombstone fetched the M3U catalog');
+    const retired = {
+        ...movie,
+        id: 'retired',
+        raw: { ...movie.raw, sharedFavoriteIncarnation: 'retired' },
+    };
+    const local = {
+        ...data,
+        sharedFavoriteContexts: { [context.sourceId]: context },
+        favorites: [retired, movie, station],
+    };
+    const archive = favoriteItems({ ...local, favorites: [retired] });
+    const missing = [{ address, state: { revision: 1, member: true } }];
+    const state = mergeFavoriteSource(
+        local,
+        source,
+        context,
+        missing,
+        new Map()
+    );
+    const match = await findLocalM3uFavorite(
+        local.favorites,
+        source,
+        reference,
+        context.sourceIncarnation
+    );
+    const removed = resolveFavoriteConflict(state, key, 'remove', match);
+    const [intent] = removed.sharedFavorites[key].record.pending;
+    assert.deepEqual(intent.address, address);
+    assert.equal(intent.operation.expectedRevision, 1);
+    assert.equal(intent.operation.member, false);
+    assert.deepEqual(favoriteItems(removed), archive);
+    assert.deepEqual(restoreLocalFavoriteEdits(removed).favorites, [retired]);
+    const entries = [{ address, state: { revision: 2, member: false } }];
+    const resolved = await resolveFavoriteEntries(source, entries, transport);
+    const merged = mergeFavoriteSource(
+        local,
+        source,
+        context,
+        entries,
+        resolved,
+        new Map([[key, movie]])
+    );
+    assert.deepEqual(favoriteItems(merged), archive);
+    assert.deepEqual(merged.favorites, [retired, movie, station]);
 });

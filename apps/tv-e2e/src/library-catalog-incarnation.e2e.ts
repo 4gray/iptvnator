@@ -78,7 +78,6 @@ for (const retired of [false, true])
                 )
             ).ok()
         ).toBe(true);
-        title = 'Synthetic replacement movie';
         if (retired) {
             await nav(page, 'Settings');
             await page
@@ -104,6 +103,8 @@ for (const retired of [false, true])
                 title
             );
         }
+        const lastCatalogRequest = requests;
+        title = 'Synthetic replacement movie';
         await put(request, 'synthetic-catalog', connection);
         const next = await (
             await request.get(
@@ -139,7 +140,9 @@ for (const retired of [false, true])
             .toBe(next.sourceIncarnation);
         await nav(page, 'Movies');
         await expect(page.locator('.poster-card').first()).toContainText(title);
-        expect(requests).toBeGreaterThan(previousRequests);
+        expect(requests).toBeGreaterThan(
+            Math.max(previousRequests, lastCatalogRequest)
+        );
         await page.locator('.poster-card').first().click();
         await page.locator('[data-focus="favorite"]').click();
         await expect

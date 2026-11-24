@@ -55,24 +55,28 @@ export function useFavoriteSelection(
         const { start, source, shared, member, client } = intent;
         let item = intent.item;
         if (!ownsIntent(repo.data, intent)) return;
-        const context =
-            source?.libraryId && favoriteSourceContext(start, source.libraryId);
+        const context = source?.libraryId
+            ? favoriteSourceContext(start, source.libraryId)
+            : undefined;
         if (
             !member &&
             item.raw.localFavoriteArchive === true &&
-            context &&
-            item.raw.sharedFavoriteIncarnation !== context.sourceIncarnation
+            item.raw.sharedFavoriteIncarnation !== context?.sourceIncarnation
         ) {
             await local.favorite(item, false, start);
             return;
         }
-        if (source?.provider === 'xtream' && item.kind === 'movie') {
+        if (
+            source?.provider === 'xtream' &&
+            (item.kind === 'movie' || (item.kind === 'series' && member))
+        ) {
+            const ambiguous = hasAmbiguousXtreamIdentity(item, repo.data);
             const known = matchingFavorites(
                 favoriteItems(repo.data),
                 item,
                 'xtream'
             ).map(xtreamMediaFavoriteHints);
-            if (known.length || hasAmbiguousXtreamIdentity(item, repo.data)) {
+            if (ambiguous || (item.kind === 'movie' && known.length)) {
                 item = scopeFavoriteSelection(
                     await verifyXtreamFavoriteSelection(
                         item,

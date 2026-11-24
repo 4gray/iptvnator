@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
     createProvider,
     disconnectLibrary,
+    favoriteItems,
     hasRetiredViewingSource,
     mergeLibrary,
     ProviderTransport,
@@ -82,6 +83,8 @@ test('fresh TV-only M3U selections use a separate key after payload refresh reti
     assert.notEqual(selected.id, played.id);
     assert.equal(hasRetiredViewingSource(selected, current), false);
     assert.equal(hasRetiredViewingSource(played, current), true);
+    const [archived] = favoriteItems({ ...current, favorites: [played] });
+    assert.equal(hasRetiredViewingSource(archived, current), true);
     const provider = createProvider(
         next,
         new ProviderTransport('https://backend.example'),

@@ -13,14 +13,20 @@ import {
     mediaFavoriteReference,
     xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
+import { matchesFavoriteIncarnation } from './favorites-viewing-identity';
 
 export async function findLocalM3uFavorite(
     favorites: Media[],
     source: Source,
-    content: Extract<FavoriteReference, { provider: 'm3u' }>
+    content: Extract<FavoriteReference, { provider: 'm3u' }>,
+    incarnation: string
 ) {
     for (const item of favorites) {
-        if (item.sourceId !== source.id) continue;
+        if (
+            item.sourceId !== source.id ||
+            !matchesFavoriteIncarnation(item, incarnation)
+        )
+            continue;
         const local = await mediaFavoriteReference(item, source);
         if (local?.provider === 'm3u' && local.urlHash === content.urlHash)
             return item;

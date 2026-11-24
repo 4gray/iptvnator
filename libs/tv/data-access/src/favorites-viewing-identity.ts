@@ -127,12 +127,12 @@ export function favoriteIncarnation(item: Media) {
     );
 }
 
-export function archiveFavoriteScope(item: Media, verified: boolean): Media {
+export function archiveFavoriteScope(item: Media, linked: boolean): Media {
     const { sharedFavoriteIncarnation, sharedFavoriteEditIncarnation, ...raw } =
         item.raw;
     const incarnation =
         sharedFavoriteIncarnation ?? sharedFavoriteEditIncarnation;
-    if (verified && typeof incarnation === 'string')
+    if (linked && typeof incarnation === 'string')
         return {
             ...item,
             raw: {

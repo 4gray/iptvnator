@@ -236,9 +236,10 @@ export function favoriteItems(data: UserData): Media[] {
                     ? { ...item, viewingBaseId: item.viewingBaseId ?? item.id }
                     : scopeFavoriteViewing(item, data);
         }
-        const verified =
-            source?.libraryId && favoriteSourceContext(data, source.libraryId);
-        item = archiveFavoriteScope(item, !!verified);
+        item = archiveFavoriteScope(
+            item,
+            !!(source?.libraryId && data.library)
+        );
         if (
             source?.provider === 'xtream' &&
             (item.kind === 'movie' || item.kind === 'series')

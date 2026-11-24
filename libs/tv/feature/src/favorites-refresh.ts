@@ -6,6 +6,7 @@ import {
     favoriteMedia,
     mediaFavoriteReference,
     ProviderTransport,
+    matchesFavoriteIncarnation,
     resolveFavoriteEntries,
     type ServerFavorites,
     type FavoriteSourceContext,
@@ -91,7 +92,12 @@ export async function refreshSources(
         const localMatches = new Map<string, Media>();
         if (source.provider === 'm3u' && entries.length) {
             for (const item of repo.data.favorites) {
-                if (item.sourceId !== source.id || signal.aborted) continue;
+                if (
+                    item.sourceId !== source.id ||
+                    signal.aborted ||
+                    !matchesFavoriteIncarnation(item, context.sourceIncarnation)
+                )
+                    continue;
                 const content = await mediaFavoriteReference(item, source);
                 if (!content) continue;
                 localMatches.set(

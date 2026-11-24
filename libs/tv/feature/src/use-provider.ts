@@ -34,13 +34,24 @@ export function useProvider(
               context.sourceIncarnation,
           ])
         : undefined;
-    const scope = useRef({ sourceId: active?.id, incarnation, revision: 0 });
+    const scope = useRef({
+        sourceId: active?.id,
+        incarnation,
+        verified: !!incarnation,
+        revision: 0,
+    });
     if (scope.current.sourceId !== active?.id)
-        scope.current = { ...scope.current, sourceId: active?.id, incarnation };
+        scope.current = {
+            ...scope.current,
+            sourceId: active?.id,
+            incarnation,
+            verified: !!incarnation,
+        };
     if (scope.current.incarnation !== incarnation) {
         // First verification keeps current playback; replacement retires cached rows.
-        if (scope.current.incarnation) scope.current.revision++;
+        if (scope.current.verified) scope.current.revision++;
         scope.current.incarnation = incarnation;
+        scope.current.verified ||= !!incarnation;
     }
     const fingerprint = active
         ? JSON.stringify([
