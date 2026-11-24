@@ -6,7 +6,6 @@ import {
     favoriteItems,
     mergeFavoriteSource,
     pendingFavorites,
-    ProviderTransport,
     queueFavorite,
     resolveFavoriteConflict,
     resolveFavoriteEntries,
@@ -235,7 +234,13 @@ test('a replacement Xtream row cannot toggle the original shared favorite', asyn
         releaseYear: undefined,
     });
     assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [
-        replacement,
+        {
+            ...replacement,
+            raw: {
+                ...replacement.raw,
+                sharedFavoriteIncarnation: context.sourceIncarnation,
+            },
+        },
     ]);
 
     const queued = toggle(original, true);
@@ -328,5 +333,13 @@ test('a refresh preserves a conflicted M3U edit for the local archive', async ()
         [{ address, state }],
         new Map()
     );
-    assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [channel]);
+    assert.deepEqual(restoreLocalFavoriteEdits(refreshed).favorites, [
+        {
+            ...channel,
+            raw: {
+                ...channel.raw,
+                sharedFavoriteIncarnation: context.sourceIncarnation,
+            },
+        },
+    ]);
 });

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     createProvider,
     disconnectLibrary,
+    editLocalFavorite,
     favoriteItems,
     hasRetiredViewingSource,
+    mergeFavoriteSource,
     mergeLibrary,
     ProviderTransport,
+    queueFavorite,
+    retireFavoriteContexts,
     scopeFavoriteSelection,
 } from '@iptvnator/tv/data-access';
 import {
@@ -56,6 +61,68 @@ const seed = (): UserData => ({
             sourceIncarnation: 'first',
         },
     },
+});
+
+test('an unsynced save from first verification retains its source after retirement', async () => {
+    const data = {
+        ...seed(),
+        favoritesConsent: 'synthetic-consent',
+        favoritesDeviceId: 'synthetic-tv',
+    };
+    const context = data.sharedFavoriteContexts['synthetic-library'];
+    const selection = scopeFavoriteSelection(item, {
+        ...data,
+        sharedFavoriteContexts: {},
+    });
+    assert.equal(selection.raw.sharedFavoriteIncarnation, null);
+    const queued = queueFavorite(
+        data,
+        source,
+        selection,
+        true,
+        context,
+        await m3uFavoriteReference(url),
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    ).data;
+    const retired = retireFavoriteContexts(queued, [context.sourceId]);
+    const refreshed = mergeFavoriteSource(
+        retired,
+        source,
+        { ...context, sourceIncarnation: 'replacement' },
+        [],
+        undefined
+    );
+    assert.equal(
+        refreshed.favorites[0]?.raw.sharedFavoriteIncarnation,
+        context.sourceIncarnation
+    );
+    const [archive] = favoriteItems(refreshed);
+    assert(archive);
+    assert.equal(hasRetiredViewingSource(archive, refreshed), true);
+});
+
+test('disconnecting preserves the edit scope of each archived copy of a channel', () => {
+    const original = {
+        ...item,
+        raw: { url, sharedFavoriteIncarnation: 'original' },
+    };
+    const replacement = {
+        ...item,
+        raw: { url, sharedFavoriteIncarnation: 'replacement' },
+    };
+    const local = disconnectLibrary({
+        ...seed(),
+        favorites: [original, replacement, item],
+    });
+    const [card] = favoriteItems(local);
+    assert(card);
+    const selected = scopeFavoriteSelection(card, local);
+    assert.equal(hasRetiredViewingSource(selected, local), false);
+    assert.deepEqual(editLocalFavorite(local, selected, false).data.favorites, [
+        replacement,
+        item,
+    ]);
 });
 
 test('fresh TV-only M3U selections use a separate key after payload refresh retires the shared context', async () => {

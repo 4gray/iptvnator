@@ -9,8 +9,10 @@ describe('normalizeXtreamPendingRestoreState', () => {
         ['0', '1995', { releaseYear: 1995 }],
         [null, null, { tmdbId: null, releaseYear: null }],
         ['', '0', {}],
-        [-1, 1899, {}],
-        [1.5, 2100, {}],
+        [-1, 1895, { releaseYear: 1895 }],
+        [1.5, '1895', { releaseYear: 1895 }],
+        [-1, -1895, {}],
+        [1.5, 10000, {}],
         [true, ['1995'], {}],
         [{ value: 949 }, Infinity, {}],
     ])(

@@ -61,7 +61,7 @@ export function useFavoriteSelection(
         if (
             !member &&
             item.raw.localFavoriteArchive === true &&
-            item.raw.sharedFavoriteIncarnation !== context?.sourceIncarnation
+            favoriteSelectionIncarnation(item) !== context?.sourceIncarnation
         ) {
             await local.favorite(item, false, start);
             return;

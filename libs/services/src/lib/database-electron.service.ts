@@ -10,6 +10,7 @@ import type {
 import { inject, Injectable } from '@angular/core';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
@@ -1131,24 +1132,17 @@ export class DatabaseService {
             return null;
         }
 
-        const normalized = normalizeContentMetadataPatch(identity);
-        const selector =
-            normalized &&
-            (normalized.tmdbId != null || normalized.releaseYear != null)
-                ? {
-                      ...(normalized.tmdbId != null
-                          ? { tmdbId: normalized.tmdbId }
-                          : {}),
-                      ...(normalized.releaseYear != null
-                          ? { releaseYear: normalized.releaseYear }
-                          : {}),
-                  }
-                : undefined;
+        const { tmdbId, releaseYear } =
+            normalizeXtreamFavoriteIdentity(identity);
         try {
             const args: Parameters<
                 typeof window.electron.dbGetContentByXtreamId
             > = [xtreamId, playlistId, contentType];
-            if (selector) args[3] = selector;
+            if (tmdbId !== undefined || releaseYear !== undefined)
+                args[3] = {
+                    ...(tmdbId === undefined ? {} : { tmdbId }),
+                    ...(releaseYear === undefined ? {} : { releaseYear }),
+                };
             if (categoryId !== undefined) args[4] = categoryId;
             if (excludeLocked) args[5] = true;
             return await window.electron.dbGetContentByXtreamId(...args);

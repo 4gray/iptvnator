@@ -6,7 +6,7 @@ import {
     XtreamBackupSourcePin,
 } from './playlist-backup.interface';
 import { PlaybackPositionData } from './playback-position.interface';
-import { normalizeContentMetadataIdentity } from './content-metadata-identity';
+import { normalizeXtreamFavoriteIdentity } from './favorites-sync/favorites-sync.validation';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 
 export interface XtreamPendingRestoreState {
@@ -242,7 +242,7 @@ function normalizeFavorites(
             const snapshot = normalizeFavoriteSnapshot(item.snapshot);
             const stored = cache.get(`${item.contentType}:${item.xtreamId}`);
             if (snapshot && !snapshot.catalogStatus && stored) {
-                const identity = normalizeContentMetadataIdentity({
+                const identity = normalizeXtreamFavoriteIdentity({
                     tmdbId: stored['tmdb_id'],
                     releaseYear: stored['release_year'],
                 });
@@ -291,13 +291,10 @@ function normalizeFavoriteSnapshot(
         if (typeof field === 'string') snapshot[key] = field;
         else if (field === null) snapshot[key] = null;
     }
-    const identity = normalizeContentMetadataIdentity(value);
+    const identity = normalizeXtreamFavoriteIdentity(value);
     for (const key of ['tmdbId', 'releaseYear'] as const) {
         const field = value[key];
-        const normalized =
-            typeof field === 'number' || typeof field === 'string'
-                ? identity[key]
-                : undefined;
+        const normalized = identity[key];
         if (normalized !== undefined) snapshot[key] = normalized;
         else if (field === null) snapshot[key] = null;
     }

@@ -130,6 +130,13 @@ test('leaving shared mode applies each queued Xtream edit to its original movie'
         title: 'Synthetic replacement',
         raw: { tmdb_id: '200', stream_id: 42, container_extension: 'mp4' },
     };
+    const archivedReplacement = {
+        ...replacement,
+        raw: {
+            ...replacement.raw,
+            sharedFavoriteIncarnation: context.sourceIncarnation,
+        },
+    };
     const other = {
         ...original,
         title: 'Synthetic other prior movie',
@@ -163,7 +170,7 @@ test('leaving shared mode applies each queued Xtream edit to its original movie'
     );
     assert.deepEqual(restoreLocalFavoriteEdits(queued).favorites, [
         other,
-        replacement,
+        archivedReplacement,
     ]);
     const { operation } = queued.sharedFavorites[key].record.pending[0];
     const conflicted = commitFavoriteResult(
@@ -179,19 +186,19 @@ test('leaving shared mode applies each queued Xtream edit to its original movie'
     const chosen = resolveFavoriteConflict(conflicted, key, true);
     assert.deepEqual(restoreLocalFavoriteEdits(chosen).favorites, [
         other,
-        replacement,
+        archivedReplacement,
     ]);
     assert.equal(pendingFavorites(chosen)[0].entry.record.pending.length, 1);
     assert.deepEqual(restoreLocalFavoriteEdits(conflicted).favorites, [
         other,
-        replacement,
+        archivedReplacement,
     ]);
     // Older snapshots have operation hints and a single final edit item.
     for (const intent of queued.sharedFavorites[key].record.pending)
         delete intent.media;
     assert.deepEqual(restoreLocalFavoriteEdits(queued).favorites, [
         other,
-        replacement,
+        archivedReplacement,
     ]);
 });
 

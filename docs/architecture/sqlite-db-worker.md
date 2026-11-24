@@ -760,17 +760,19 @@ Xtream favorites persist known provider-ID conflicts in `identity_conflict`; a l
 sparse refresh cannot clear them. Full saved TMDB/year confirmation may clear the flag,
 while absence alone does not set it. The flag is migrated on existing durable tables
 and included as identity-conflict evidence in backup snapshots. Favorite restore
-keeps valid historical release years when comparing saved and catalog identity.
+keeps valid historical release years from backup validation through comparison
+with the catalog identity.
 Xtream favorites survive catalog/category deletion through nullable `content_id`
 links and independent typed provider identities plus display snapshots. Reads
 return the durable `favorite_id`, nullable catalog IDs and `catalog_status`;
 remove accepts `{ favoriteId }` and reorder accepts `favorite_id` without a
 catalog row. Legacy content-ID callers resolve playlist/type/provider identity,
 including duplicate category rows. `DB_GET_CONTENT_BY_XTREAM_ID` accepts optional
-normalized TMDB/year evidence from the displayed detail or played item. It excludes
-known conflicting duplicates, ranks full confirmation first, and preserves legacy
-lookup behavior when evidence is omitted. Favorite status/actions use the selected
-internal row ID consistently. Import completion reconciles links and saved
+normalized TMDB/year evidence from the displayed detail or played item. Renderer
+IPC uses the same favorite identity rules as the worker, including historical years.
+The lookup excludes known conflicting duplicates, ranks full confirmation first,
+and preserves legacy behavior when evidence is omitted. Favorite status and actions
+use the selected internal row ID consistently. Import completion reconciles links and saved
 metadata; detail enrichment also updates the snapshot. Known identity conflicts
 remain unresolved. See [Xtream compatibility](./xtream-portal-compatibility.md#durable-electron-favorites).
 

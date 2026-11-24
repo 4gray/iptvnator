@@ -39,7 +39,18 @@ export function restoreLocalFavoriteEdits(
             const matches = new Set(matchingFavorites(scope, media, provider));
             if (!member)
                 favorites = favorites.filter((item) => !matches.has(item));
-            else if (!matches.size) favorites = [...favorites, media];
+            else if (!matches.size)
+                favorites = [
+                    ...favorites,
+                    {
+                        ...media,
+                        raw: {
+                            ...media.raw,
+                            sharedFavoriteIncarnation:
+                                entry.address.sourceIncarnation,
+                        },
+                    },
+                ];
         };
         const pending = [...(entry.localEdits ?? []), ...entry.record.pending];
         const manual = pending.filter(

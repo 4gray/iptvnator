@@ -315,7 +315,9 @@ export function matchingFavorites(
 ) {
     const scope = favoriteIncarnation(item);
     const scoped = items.filter((saved) =>
-        matchesFavoriteIncarnation(saved, scope)
+        item.raw.localFavoriteArchive === true && typeof scope === 'string'
+            ? favoriteIncarnation(saved) === scope
+            : matchesFavoriteIncarnation(saved, scope)
     );
     const matches = scoped.filter((saved) =>
         sameFavorite(saved, item, provider)

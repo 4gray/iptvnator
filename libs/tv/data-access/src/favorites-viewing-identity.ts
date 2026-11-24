@@ -132,12 +132,14 @@ export function archiveFavoriteScope(item: Media, linked: boolean): Media {
         item.raw;
     const incarnation =
         sharedFavoriteIncarnation ?? sharedFavoriteEditIncarnation;
-    if (linked && typeof incarnation === 'string')
+    if (typeof incarnation === 'string')
         return {
             ...item,
             raw: {
-                ...item.raw,
-                sharedFavoriteIncarnation: incarnation,
+                ...raw,
+                [linked
+                    ? 'sharedFavoriteIncarnation'
+                    : 'sharedFavoriteEditIncarnation']: incarnation,
                 localFavoriteArchive: true,
             },
         };
