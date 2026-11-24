@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { FavoriteAddress } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     createProvider,
     ProviderTransport,
@@ -303,4 +304,43 @@ test('identical provider episode rows remain unambiguous and retain compatible s
     );
     assert.equal(moved.id, selected.id);
     assert.equal(saved.positions[moved.id].seconds, 35);
+});
+
+test('a sparse duplicate cannot override contradictory Xtream identity', async () => {
+    const source: Source = {
+        id: 'tv',
+        libraryId: 'server-source',
+        provider: 'xtream',
+        name: 'Synthetic portal',
+        url: 'https://portal.example',
+    };
+    const address: FavoriteAddress = {
+        instanceId: 'server',
+        scope: 'shared',
+        sourceId: 'server-source',
+        sourceIncarnation: 'generation',
+        content: { provider: 'xtream', kind: 'movie', id: '42' },
+    };
+    const media = resolveFavoriteMedia(source, address, {
+        title: 'Synthetic movie',
+        tmdbId: '100',
+    });
+    assert(media);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info')
+            throw new Error('Details unavailable');
+        return [
+            { stream_id: 42, tmdb_id: 200, container_extension: 'mp4' },
+            {
+                stream_id: 42,
+                direct_source: 'https://media.example/unverified',
+            },
+        ];
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    await assert.rejects(
+        provider.resolve(media, new AbortController().signal),
+        /no longer matches/
+    );
 });

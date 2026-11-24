@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    commitFavoriteResult,
     disconnectLibrary,
     createProvider,
     favoriteDisplayKey,
@@ -14,6 +15,7 @@ import {
     restoreLocalFavoriteEdits,
     ServerFavorites,
     sameFavorite,
+    scopeFavoriteSelection,
 } from '@iptvnator/tv/data-access';
 import type {
     FavoriteAddress,
@@ -108,6 +110,34 @@ test('a refreshed Stalker removal survives switching back to local favorites', a
         await mediaFavoriteReference(saved[0], source),
         webReference
     );
+    const retired = {
+        ...channel,
+        title: 'Synthetic retired channel',
+        raw: { ...channel.raw, sharedFavoriteIncarnation: 'retired' },
+    };
+    const removing = queueFavorite(
+        { ...fromWeb, favorites: [...fromWeb.favorites, retired] },
+        source,
+        scopeFavoriteSelection(saved[0], fromWeb),
+        false,
+        context,
+        webReference,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    );
+    const [key] = Object.keys(removing.data.sharedFavorites);
+    const acknowledged = commitFavoriteResult(
+        removing.data,
+        key,
+        removing.entry.record.pending[0].operation.operationId,
+        { status: 'applied', state: { member: false, revision: 3 } }
+    );
+    for (const current of [removing.data, acknowledged])
+        assert.deepEqual(
+            favoriteItems(current).map(({ title }) => title),
+            [localOnly.title, retired.title]
+        );
+
     const pending = queueFavorite(
         data,
         source,
@@ -360,43 +390,4 @@ test('cancelling a discovery response body does not persist an access refusal', 
     await assert.rejects(discovery, { name: 'AbortError' });
     assert.deepEqual(refusals, []);
     assert.equal(server.canQueueOffline, true);
-});
-
-test('a sparse duplicate cannot override contradictory Xtream identity', async () => {
-    const source: Source = {
-        id: 'tv',
-        libraryId: 'server-source',
-        provider: 'xtream',
-        name: 'Synthetic portal',
-        url: 'https://portal.example',
-    };
-    const address: FavoriteAddress = {
-        instanceId: 'server',
-        scope: 'shared',
-        sourceId: 'server-source',
-        sourceIncarnation: 'generation',
-        content: { provider: 'xtream', kind: 'movie', id: '42' },
-    };
-    const media = resolveFavoriteMedia(source, address, {
-        title: 'Synthetic movie',
-        tmdbId: '100',
-    });
-    assert(media);
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async (_source, _route, params) => {
-        if (params.action === 'get_vod_info')
-            throw new Error('Details unavailable');
-        return [
-            { stream_id: 42, tmdb_id: 200, container_extension: 'mp4' },
-            {
-                stream_id: 42,
-                direct_source: 'https://media.example/unverified',
-            },
-        ];
-    };
-    const provider = createProvider(source, transport, async () => undefined);
-    await assert.rejects(
-        provider.resolve(media, new AbortController().signal),
-        /no longer matches/
-    );
 });

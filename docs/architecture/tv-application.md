@@ -316,6 +316,8 @@ Archived and shared membership remain separate when the new source reuses a
 provider ID. An archived favorite with a verified retired incarnation cannot
 resolve playback through its replacement. Removing that archive card changes
 only the local archive.
+Shared Stalker removals hide matching local cards by their typed provider
+reference, including archives saved before verification of the current source.
 URL-based M3U removal and replay are scoped to the verified incarnation. Replayed
 saves stamp the queued address's incarnation on the matching archive copy or
 the newly saved entry. Disconnecting preserves that

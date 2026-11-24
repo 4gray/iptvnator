@@ -404,7 +404,7 @@ test('TV shared favorites receive and write membership, then disconnect to the l
     await nav(page, 'Favorites');
     await expect(shared).toHaveCount(0);
 });
-for (const flow of ['favorites', 'home', 'recreated'] as const)
+for (const flow of ['favorites', 'home', 'recreated', 'archive'] as const)
     test(
         flow === 'recreated'
             ? 'an old shared channel selection cannot change a recreated source'
@@ -470,7 +470,50 @@ for (const flow of ['favorites', 'home', 'recreated'] as const)
                 .getByRole('button', { name: 'Check and connect' })
                 .click();
             const pane = await connect(page);
+            if (flow === 'archive') {
+                const linked = (await snapshot(page)).sources.find(
+                    (item) => item.libraryId === sourceId
+                );
+                if (!linked)
+                    throw new Error('Synthetic linked source is missing');
+                await page.evaluate(async (localId) => {
+                    await new Promise<void>((resolve, reject) => {
+                        const open = indexedDB.open('iptvnator-tv-user-data');
+                        open.onsuccess = () => {
+                            const db = open.result;
+                            const tx = db.transaction('state', 'readwrite');
+                            const store = tx.objectStore('state');
+                            const read = store.get('user');
+                            read.onsuccess = () => {
+                                const saved = read.result;
+                                saved.data.favorites.push({
+                                    id: 'synthetic-legacy-archive',
+                                    sourceId: localId,
+                                    kind: 'live',
+                                    title: 'Synthetic unavailable channel',
+                                    providerId: '37199999',
+                                    raw: { id: '37199999', origin: 'itv' },
+                                });
+                                store.put(saved, 'user');
+                            };
+                            tx.oncomplete = () => {
+                                db.close();
+                                resolve();
+                            };
+                            tx.onerror = () => reject(tx.error);
+                        };
+                        open.onerror = () => reject(open.error);
+                    });
+                }, linked.id);
+                await page.reload();
+                await nav(page, 'Settings');
+                await page.getByRole('tab', { name: 'Library & sync' }).click();
+            }
             await chooseTv(page, 'Favorites', 'shared');
+            if (flow === 'archive')
+                await page
+                    .getByRole('button', { name: 'Enable without uploading' })
+                    .click();
             await expect(
                 pane
                     .getByRole('region', { name: 'Shared favorites' })
@@ -528,6 +571,7 @@ for (const flow of ['favorites', 'home', 'recreated'] as const)
                     return (await list.json()).entries[0]?.state.member;
                 })
                 .toBe(false);
+            await expect(card).toHaveCount(0);
         }
     );
 

@@ -31,6 +31,7 @@ import {
     scopeFavoriteViewing,
     scopeViewingItems,
     xtreamFavoriteKey,
+    favoriteEditKey,
     matchingFavorites,
 } from './favorites-viewing';
 
@@ -263,21 +264,23 @@ export function favoriteItems(data: UserData): Media[] {
     if (data.favoritesMode !== 'shared')
         return scopeViewingItems(localItems, data);
     const visible = new Map<string, Media>();
-    const localM3u = new Map<string, Media[]>();
-    const localXtream = new Map<string, Media[]>();
+    const localByProvider = {
+        m3u: new Map<string, Media[]>(),
+        xtream: new Map<string, Media[]>(),
+        stalker: new Map<string, Media[]>(),
+    };
     for (const item of localItems) {
-        const source = sources.get(item.sourceId);
-        visible.set(favoriteDisplayKey(item, source?.provider), item);
-        if (source?.provider === 'm3u' || source?.provider === 'xtream') {
-            const m3u = source.provider === 'm3u';
-            const index = m3u ? localM3u : localXtream;
-            const key = m3u
+        const provider = sources.get(item.sourceId)?.provider;
+        visible.set(favoriteDisplayKey(item, provider), item);
+        if (!provider) continue;
+        const index = localByProvider[provider];
+        const key =
+            provider === 'm3u'
                 ? JSON.stringify([item.sourceId, item.providerId])
-                : xtreamFavoriteKey(item);
-            const matches = index.get(key) ?? [];
-            matches.push(item);
-            index.set(key, matches);
-        }
+                : favoriteEditKey(item, provider);
+        const matches = index.get(key) ?? [];
+        matches.push(item);
+        index.set(key, matches);
     }
     for (const [, entry] of activeFavoriteEntries(data)) {
         const { address, record } = entry;
@@ -300,7 +303,7 @@ export function favoriteItems(data: UserData): Media[] {
                     kind: address.content.kind,
                     providerId: address.content.id,
                 });
-                for (const local of localXtream.get(key) ?? []) {
+                for (const local of localByProvider.xtream.get(key) ?? []) {
                     if (
                         matchesFavoriteIncarnation(
                             local,
@@ -325,7 +328,7 @@ export function favoriteItems(data: UserData): Media[] {
                 !record.pending.length
             )
                 continue;
-            const matches = localM3u.get(
+            const matches = localByProvider.m3u.get(
                 JSON.stringify([media.sourceId, media.providerId])
             );
             for (const item of matches ?? [])
@@ -338,17 +341,11 @@ export function favoriteItems(data: UserData): Media[] {
         const provider = address.content.provider;
         const key = favoriteDisplayKey(scoped, provider);
         const candidates =
-            provider === 'xtream'
-                ? (localXtream.get(xtreamFavoriteKey(media)) ?? [])
-                : [
-                      visible.get(key),
-                      visible.get(favoriteDisplayKey(media, provider)),
-                  ];
+            localByProvider[provider].get(favoriteEditKey(media, provider)) ??
+            [];
         const matches = matchingFavorites(
-            candidates.filter(
-                (local): local is Media =>
-                    !!local &&
-                    matchesFavoriteIncarnation(local, address.sourceIncarnation)
+            candidates.filter((local) =>
+                matchesFavoriteIncarnation(local, address.sourceIncarnation)
             ),
             media,
             provider
