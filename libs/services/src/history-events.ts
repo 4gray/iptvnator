@@ -1,4 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
+import { activePersonalScope } from './lib/profiles/active-scope';
 import type {
     Playlist,
     PlaylistRecentlyViewedItem,
@@ -50,6 +51,7 @@ export function captureHistoryOwner(
     const consentKey = collection
         ? collectionConsentKey(instanceId, collection)
         : null;
+    const scope = activePersonalScope();
     try {
         const epoch = key ? localStorage.getItem(key) : null;
         const consent = consentKey ? localStorage.getItem(consentKey) : null;
@@ -57,6 +59,7 @@ export function captureHistoryOwner(
             try {
                 return (
                     currentInstance() === instanceId &&
+                    activePersonalScope() === scope &&
                     (!key || localStorage.getItem(key) === epoch) &&
                     (!consentKey ||
                         localStorage.getItem(consentKey) === consent)
