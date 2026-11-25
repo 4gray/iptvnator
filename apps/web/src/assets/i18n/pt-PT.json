@@ -2924,7 +2924,8 @@
             "INVALID_PIN": "Um PIN tem de 4 a 8 dígitos.",
             "UNAVAILABLE": "Este servidor não suporta perfis.",
             "OFFLINE": "O servidor não está a responder. Tenta novamente.",
-            "GENERIC": "Algo correu mal. Tenta novamente."
+            "GENERIC": "Algo correu mal. Tenta novamente.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Primeiro, um responsável tem de definir um PIN de controlo parental neste dispositivo. Abra Definições > Controlo parental."
         },
         "PICKER": {
             "TITLE": "Quem está a ver?",
@@ -2941,6 +2942,10 @@
             "ACTION": "Ativar sincronização",
             "DONE": "A sincronização está ativada. Este perfil tem agora os seus próprios dados.",
             "FAILED": "Não foi possível ativar a sincronização. Verifique as definições."
+        },
+        "SWITCHER": {
+            "BUTTON": "Perfil: {{name}}. Mudar de perfil",
+            "MANAGE": "Gerir perfis"
         }
     }
 }

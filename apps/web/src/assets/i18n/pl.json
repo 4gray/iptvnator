@@ -2924,7 +2924,8 @@
             "INVALID_PIN": "Kod PIN składa się z 4 do 8 cyfr.",
             "UNAVAILABLE": "Ten serwer nie obsługuje profili.",
             "OFFLINE": "Serwer nie odpowiada. Spróbuj ponownie.",
-            "GENERIC": "Coś poszło nie tak. Spróbuj ponownie."
+            "GENERIC": "Coś poszło nie tak. Spróbuj ponownie.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Najpierw rodzic musi ustawić na tym urządzeniu kod PIN kontroli rodzicielskiej. Otwórz Ustawienia > Kontrola rodzicielska."
         },
         "PICKER": {
             "TITLE": "Kto ogląda?",
@@ -2941,6 +2942,10 @@
             "ACTION": "Włącz synchronizację",
             "DONE": "Synchronizacja jest włączona. Ten profil ma teraz własne dane.",
             "FAILED": "Nie udało się włączyć synchronizacji. Sprawdź ustawienia."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profil: {{name}}. Zmień profil",
+            "MANAGE": "Zarządzaj profilami"
         }
     }
 }

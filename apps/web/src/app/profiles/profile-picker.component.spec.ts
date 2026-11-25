@@ -25,7 +25,7 @@ async function setup(
     options: {
         returnUrl?: string | null;
         parental?: boolean;
-        switchFails?: boolean;
+        hasPin?: boolean;
     } = {}
 ) {
     const fake = fakeRuntime();
@@ -60,15 +60,15 @@ async function setup(
                 },
             },
             { provide: MatDialog, useValue: { open: dialogOpen } },
-            { provide: ParentalLockService, useValue: { confirmPin } },
-            options.switchFails
-                ? {
-                      provide: ProfileSwitchService,
-                      useFactory: () => {
-                          throw new Error('Synthetic chunk failure');
-                      },
-                  }
-                : { provide: ProfileSwitchService, useValue: { apply } },
+            {
+                provide: ParentalLockService,
+                useValue: {
+                    confirmPin,
+                    initialize: async () => undefined,
+                    hasPin: () => options.hasPin ?? true,
+                },
+            },
+            { provide: ProfileSwitchService, useValue: { apply } },
         ],
     });
     const fixture = TestBed.createComponent(ProfilePickerComponent);
@@ -244,15 +244,16 @@ describe('ProfilePickerComponent', () => {
         expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
     });
 
-    it('shows the error and keeps the tile usable when the switch cannot load', async () => {
-        const { fake, choose, navigateByUrl, el, tile } = await setup({
-            switchFails: true,
+    it('says a parent must set a parental PIN first, and stays on the picker', async () => {
+        const { choose, el, navigateByUrl, fake } = await setup({
+            hasPin: false,
         });
-        await choose(ADULT_ID);
-        expect(fake.runtime.switchTo).not.toHaveBeenCalled();
+        await choose(KIDS_ID);
+        expect(fake.runtime.select).not.toHaveBeenCalled();
         expect(navigateByUrl).not.toHaveBeenCalled();
-        expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
-        expect(tile(ADULT_ID)?.disabled).toBe(false);
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+            'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN'
+        );
     });
 
     it('selects a plain profile and goes to the return url', async () => {
