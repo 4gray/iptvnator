@@ -282,9 +282,10 @@ and Cancel/Escape never writes a choice.
 `TmdbMatchService` stores each choice in a separate local Web Storage key:
 `iptvnator:tmdb-match:v1:` plus a JSON tuple of provider, playlist ID, TMDB media
 type and provider item ID. Regular Stalker series append a `series` catalog
-discriminator; embedded/lazy VOD series retain the VOD key so existing choices
-survive. IDs from different sources, media types and Stalker catalogs cannot
-collide. Choices are local to this installation/browser origin, outside the TMDB
+discriminator. Collection details and dashboard cards honor the recorded catalog.
+Untyped rows with embedded or lazy episode markers retain their VOD key. When
+the portal reuses an ID, each recorded catalog keeps its own choices. Choices
+are local to this installation/browser origin, outside the TMDB
 cache and playlist backup format. Clearing the metadata cache leaves them intact.
 Storage failures leave the dialog open and do not change the visible selection.
 
@@ -1045,6 +1046,15 @@ since shipped.)
   session once the match store has loaded; a lookup that found nothing
   is not memoized, since it may have failed
   offline — a lasting miss is the enrichment layer's own negative cache.
+  A key or language change discards an in-flight result. New Stalker snapshots
+  identify confirmed automatic matches so they can reuse their TMDB ID.
+  When a history card borrows a confirmed automatic match from a favorite and
+  its artwork fails, the lookup keeps that identity until a 404 confirms that
+  TMDB removed it. Shared title lookups can also re-search a stale cached match
+  after a 404, excluding confirmed deleted IDs before ranking matches. A cached
+  miss is re-evaluated when recovery supplies a new set of exclusions.
+  If an enriched snapshot has original provider fields and lacks confirmed
+  automatic provenance, a new automatic query uses the original fields.
   Slides render immediately from provider
   data; extras appear when resolved and disappear when TMDB is turned off.
   Series slides additionally show the tracked "S{n}·E{n}" badge from the
@@ -1072,7 +1082,10 @@ since shipped.)
 
     Note the id in a stored Stalker entry is not a provider claim. Stalker
     portals never send one; its only source is a match this app already made
-    and gated.
+    and gated. History and collection details resolve the recorded catalog
+    before reading saved choices. Unmarked
+    legacy snapshots with embedded or lazy episode markers use the VOD key,
+    matching the collection detail flow.
 
 ### Identity on Xtream content rows
 

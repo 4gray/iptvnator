@@ -9,8 +9,8 @@ import {
     WorkspaceNavigationTarget,
 } from './workspace-portal-navigation';
 import {
-    isStalkerSeriesFlag,
     StalkerPortalItem,
+    stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -239,17 +239,11 @@ function resolveStalkerDetailType(
     item: UnifiedCollectionItem,
     stalkerItem: StalkerPortalItem | undefined
 ): 'movie' | 'series' {
-    const embeddedSeries = (stalkerItem as { series?: unknown[] } | undefined)
-        ?.series;
-    const hasEmbeddedSeries =
-        Array.isArray(embeddedSeries) && embeddedSeries.length > 0;
-    const isVodSeries = isStalkerSeriesFlag(
-        (stalkerItem as { is_series?: unknown } | undefined)?.is_series
+    const catalog = stalkerVodCatalog(
+        stalkerItem ?? {},
+        item.contentType === 'series' ? 'series' : 'vod'
     );
-
-    return item.contentType === 'series' && !hasEmbeddedSeries && !isVodSeries
-        ? 'series'
-        : 'movie';
+    return catalog === 'series' ? 'series' : 'movie';
 }
 
 /**

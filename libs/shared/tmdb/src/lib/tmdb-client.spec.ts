@@ -1,5 +1,7 @@
 import { TmdbApiClient } from './tmdb-api-client';
+import { tmdbPosterUrl } from './tmdb-config';
 import { TmdbIdResolver } from './tmdb-id-resolver';
+import { buildSearchLookupKey } from './tmdb-matcher';
 import { TmdbMemoryCache } from './tmdb-memory-cache';
 import { TmdbMetadataClient } from './tmdb-metadata-client';
 
@@ -17,9 +19,8 @@ const runtime = {
     language: () => 'en-US',
     appLanguage: () => 'en',
 };
-function client(signal?: AbortSignal) {
+function client(signal?: AbortSignal, cache = new TmdbMemoryCache()) {
     const api = new TmdbApiClient(signal);
-    const cache = new TmdbMemoryCache();
     return new TmdbMetadataClient(
         runtime,
         api,
@@ -115,6 +116,247 @@ it('does not replace a provider ID after an authentication or rate-limit failure
         })
     ).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(1);
+});
+it.each([200, 404, 503])(
+    'searches for a replacement to a confirmed ID only after a 404 (%i)',
+    async (status) => {
+        const original = {
+            id: 910001,
+            title: 'Synthetic Original',
+            release_date: '1998-01-01',
+            release_dates: { results: [] },
+        };
+        const replacement = {
+            ...original,
+            id: 910002,
+            title: 'Synthetic Local Title',
+            release_date: '2025-01-01',
+        };
+        const paths: string[] = [];
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+            const url = new URL(String(input));
+            paths.push(url.pathname);
+            if (url.pathname.endsWith(`/${original.id}`)) {
+                return status === 200
+                    ? Response.json(original)
+                    : new Response('', { status });
+            }
+            return Response.json(
+                url.pathname.includes('/search/')
+                    ? { results: [replacement] }
+                    : replacement
+            );
+        });
+        const cache = new TmdbMemoryCache();
+        const metadata = client(undefined, cache);
+        const query = {
+            confirmedTmdbId: original.id,
+            title: replacement.title,
+            year: 2025,
+        };
+        if (status === 404) {
+            await cache.set({
+                mediaType: 'movie',
+                lookupKey: buildSearchLookupKey(query.title, query.year),
+                language: 'en-US',
+                tmdbId: original.id,
+                payload: null,
+            });
+        }
+        const expected =
+            status === 200 ? original : status === 404 ? replacement : null;
+        expect(await metadata.enrichMovie(query)).toEqual(expected);
+        if (status === 404) {
+            expect(await metadata.enrichMovie(query)).toEqual(expected);
+            expect(paths).toEqual([
+                '/3/movie/910001',
+                '/3/search/movie',
+                '/3/movie/910002',
+            ]);
+        } else {
+            expect(paths).toEqual(['/3/movie/910001']);
+        }
+    }
+);
+
+it('refreshes detail metadata only when its cached poster matches the failed URL', async () => {
+    const first = {
+        id: 910010,
+        title: 'Synthetic Poster',
+        poster_path: '/synthetic-old.jpg',
+        release_dates: { results: [] },
+    };
+    const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
+    const fetch = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json(first))
+        .mockResolvedValueOnce(Response.json(replacement));
+    const metadata = client();
+    const query = { title: first.title, confirmedTmdbId: first.id };
+    expect(await metadata.enrichMovie(query)).toEqual(first);
+    expect(
+        await metadata.enrichMovie({
+            ...query,
+            failedPosterUrl: tmdbPosterUrl('/synthetic-unrelated.jpg')!,
+        })
+    ).toEqual(first);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const failedPosterUrl = tmdbPosterUrl(first.poster_path)!;
+    expect(
+        await metadata.getDetailsForMatch('movie', first.id, failedPosterUrl)
+    ).toEqual(replacement);
+    expect(await metadata.enrichMovie(query)).toEqual(replacement);
+    expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+    [404, false, false],
+    [503, false, false],
+    [404, true, false],
+    [503, true, false],
+    [404, false, true],
+    [503, false, true],
+] as const)(
+    'refreshes cached title matches on 404 (status: %i, provider id: %s, first poster: %s)',
+    async (status, withProviderId, firstPoster) => {
+        const replacement = {
+            id: 910012,
+            title: 'Synthetic Replacement',
+            release_date: '2025-01-01',
+            release_dates: { results: [] },
+        };
+        const removed = { ...replacement, id: 910011 };
+        const contradicted = {
+            ...replacement,
+            id: 910010,
+            title: 'Synthetic Different Film',
+            release_date: '1998-01-01',
+        };
+        const query = {
+            title: replacement.title,
+            year: 2025,
+            ...(!firstPoster && {
+                failedPosterUrl: tmdbPosterUrl('/synthetic-removed.jpg')!,
+            }),
+            ...(withProviderId && { tmdbId: contradicted.id }),
+        };
+        const cache = new TmdbMemoryCache();
+        await cache.set({
+            mediaType: 'movie',
+            lookupKey: buildSearchLookupKey(query.title, query.year),
+            language: 'en-US',
+            tmdbId: removed.id,
+            payload: null,
+        });
+        const paths: string[] = [];
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+            const { pathname } = new URL(String(input));
+            paths.push(pathname);
+            if (pathname.endsWith(`/${contradicted.id}`))
+                return Response.json(contradicted);
+            if (pathname.endsWith(`/${removed.id}`))
+                return new Response('', { status });
+            return Response.json(
+                pathname.includes('/search/')
+                    ? { results: [removed, replacement] }
+                    : replacement
+            );
+        });
+        const metadata = client(undefined, cache);
+        const initialRequests = withProviderId
+            ? ['/3/movie/910010', '/3/movie/910011']
+            : ['/3/movie/910011'];
+        if (status === 404) {
+            expect(await metadata.enrichMovie(query)).toEqual(replacement);
+            expect(await metadata.enrichMovie(query)).toEqual(replacement);
+            expect(paths).toEqual([
+                ...initialRequests,
+                '/3/search/movie',
+                '/3/movie/910012',
+            ]);
+        } else {
+            expect(await metadata.enrichMovie(query)).toEqual(
+                withProviderId ? contradicted : null
+            );
+            expect(paths).toEqual(initialRequests);
+        }
+    }
+);
+it.each([false, true])(
+    'resolves a tied title after a confirmed deletion (preexisting miss: %s)',
+    async (cachedMiss) => {
+        const query = { title: 'Synthetic Film', year: 2025 };
+        const removed = {
+            id: 910011,
+            title: query.title,
+            release_date: '2025-01-01',
+        };
+        const available = {
+            ...removed,
+            id: 910012,
+            release_dates: { results: [] },
+        };
+        const cache = new TmdbMemoryCache();
+        if (cachedMiss) {
+            await cache.set({
+                mediaType: 'movie',
+                lookupKey: buildSearchLookupKey(query.title, query.year),
+                language: 'en-US',
+                tmdbId: null,
+                payload: null,
+            });
+        }
+        const resolver = new TmdbIdResolver(
+            runtime,
+            new TmdbApiClient(),
+            cache
+        );
+        await resolver.rememberBadProviderId('movie', removed.id);
+        const requests: string[] = [];
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+            const { pathname } = new URL(String(input));
+            requests.push(pathname);
+            return Response.json(
+                pathname.includes('/search/')
+                    ? { results: [removed, available] }
+                    : available
+            );
+        });
+        const request = cachedMiss ? { ...query, tmdbId: removed.id } : query;
+        const metadata = client(undefined, cache);
+        expect(await metadata.enrichMovie(request)).toEqual(available);
+        expect(await metadata.enrichMovie(request)).toEqual(available);
+        expect(requests).toEqual(['/3/search/movie', '/3/movie/910012']);
+    }
+);
+it('skips two previously deleted search matches on later lookups', async () => {
+    const query = { title: 'Synthetic Film', year: 2025 };
+    const deleted = [
+        { id: 910011, title: query.title, release_date: '2025-01-01' },
+        { id: 910012, title: query.title, release_date: '2024-01-01' },
+    ];
+    const cache = new TmdbMemoryCache();
+    const paths: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const { pathname } = new URL(String(input));
+        paths.push(pathname);
+        return pathname.includes('/search/')
+            ? Response.json({ results: deleted })
+            : new Response('', { status: 404 });
+    });
+    expect(await client(undefined, cache).enrichMovie(query)).toBeNull();
+    const expectedDetails = ['/3/movie/910011', '/3/movie/910012'];
+    expect(paths.filter((path) => !path.includes('/search/'))).toEqual(
+        expectedDetails
+    );
+    expect(await client(undefined, cache).enrichMovie(query)).toBeNull();
+    const requests = paths.length;
+    expect(await client(undefined, cache).enrichMovie(query)).toBeNull();
+    expect(paths).toHaveLength(requests);
+    expect(paths.filter((path) => !path.includes('/search/'))).toEqual(
+        expectedDetails
+    );
 });
 it('sends v3 keys and v4 read tokens through their documented authentication channels', async () => {
     const fetch = jest

@@ -36,6 +36,7 @@ import {
 } from './dashboard-hero-slides.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import type { DashboardLiveEpgDetails } from './dashboard-live-epg.utils';
+import { selectDashboardSavedArtwork } from './dashboard-saved-artwork';
 import {
     buildDashboardEpisodeBadge,
     formatRemainingLabel,
@@ -207,7 +208,7 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
-        void this.heroTmdb.getExtras(item, position).then((extras) => {
+        void this.heroTmdb.getExtras(item, position, key).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
         });
     }
@@ -235,12 +236,26 @@ export class DashboardHeroSlidesPresenter {
                 : isLive
                   ? this.liveEpg.heroDetailsFor(item)
                   : null;
+        const failedImages = this.failedImages();
+        const savedArtwork = selectDashboardSavedArtwork(item, {
+            stalkerBase: () => {
+                const playlist = this.data
+                    .playlists()
+                    .find(({ _id }) => _id === item.playlist_id);
+                return playlist?.portalUrl ?? playlist?.url ?? '';
+            },
+            tmdbChoice: () =>
+                this.heroTmdb.isEnabled()
+                    ? this.heroTmdb.choiceFor(item)
+                    : undefined,
+            imageFailed: (url) => !!failedImages[url],
+        });
         const artwork = resolveDashboardHeroArtwork(
             {
                 backdropUrl: item.backdrop_url || extras?.backdropUrl || null,
-                posterUrl: item.poster_url,
+                posterUrl: savedArtwork?.url ?? extras?.posterUrl,
             },
-            this.failedImages()
+            failedImages
         );
 
         // Watch kind: a Stalker embedded-VOD show routes as a movie

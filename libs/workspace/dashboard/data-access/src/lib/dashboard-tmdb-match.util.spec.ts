@@ -88,6 +88,53 @@ describe('dashboard TMDB match choice', () => {
             );
         });
 
+        it.each([{ series: [1, 2] }, { is_series: '1' }])(
+            'keeps the VOD catalog for untyped legacy rows with %j',
+            (marker) => {
+                const item = {
+                    ...stalkerSeries,
+                    stalker_item: { ...stalkerSeries.stalker_item, ...marker },
+                };
+                expect(dashboardTmdbMatchIdentity(item)).toMatchObject({
+                    itemId: '900',
+                    mediaType: 'tv',
+                    catalog: 'vod',
+                });
+                const history = {
+                    ...item,
+                    stalker_item: {
+                        ...item.stalker_item,
+                        cmd: 'synthetic-provider-command',
+                    },
+                };
+                expect(dashboardTmdbMatchIdentity(history)).toMatchObject({
+                    itemId: '900',
+                    mediaType: 'tv',
+                    catalog: 'vod',
+                });
+            }
+        );
+
+        it.each(['series', 'vod'] as const)(
+            'keeps the recorded %s catalog when the row has VOD series markers',
+            (catalog) => {
+                const item = {
+                    ...stalkerSeries,
+                    stalker_item: {
+                        ...stalkerSeries.stalker_item,
+                        favoriteContentType: catalog,
+                        series: [1, 2],
+                        is_series: true,
+                    },
+                };
+                expect(dashboardTmdbMatchIdentity(item)).toMatchObject({
+                    itemId: '900',
+                    mediaType: 'tv',
+                    catalog,
+                });
+            }
+        );
+
         it('has none for M3U, live or a row without its playlist', () => {
             expect(
                 dashboardTmdbMatchIdentity({ ...xtreamSeries, source: 'm3u' })
@@ -117,6 +164,7 @@ describe('dashboard TMDB match choice', () => {
             enrichment = {
                 enrichMovie,
                 enrichTv,
+                getDetailsForMatch: jest.fn(async () => ({ id: 5 })),
                 getMatches: async () => ({ read: () => choice }),
             } as unknown as TmdbEnrichmentService;
         });
@@ -131,10 +179,11 @@ describe('dashboard TMDB match choice', () => {
 
             expect(result?.details).toEqual({ id: 5 });
             expect(enrichMovie).not.toHaveBeenCalled();
-            expect(enrichTv).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    matchIdentity: expect.objectContaining({ itemId: '901' }),
-                })
+            expect(enrichTv).not.toHaveBeenCalled();
+            expect(enrichment.getDetailsForMatch).toHaveBeenCalledWith(
+                'tv',
+                5,
+                undefined
             );
         });
 
@@ -173,6 +222,99 @@ describe('dashboard TMDB match choice', () => {
                     matchIdentity: expect.anything(),
                 })
             );
+        });
+
+        it('preserves the confirmed identity on the history entry during a poster refresh', async () => {
+            const failedPosterUrl =
+                'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+            const item = {
+                ...stalkerEmbeddedSeries,
+                stalker_item: {
+                    ...stalkerEmbeddedSeries.stalker_item,
+                    info: {
+                        name: 'Synthetic Series',
+                        tmdb_id: 5,
+                        tmdb_match_mode: 'automatic',
+                    },
+                },
+            };
+            const result = await resolveDashboardTmdbDetails(
+                enrichment,
+                item,
+                undefined,
+                undefined,
+                undefined,
+                { failedPosterUrl }
+            );
+            expect(result?.details).toEqual({ id: 5 });
+            expect(enrichTv).toHaveBeenCalledWith(
+                expect.objectContaining({ confirmedTmdbId: 5, failedPosterUrl })
+            );
+        });
+
+        it('uses a confirmed favorite ID only to replace the failed favorite poster', async () => {
+            const url = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+            const item = {
+                ...stalkerEmbeddedSeries,
+                title: 'Unknown',
+                stalker_item: {
+                    ...stalkerEmbeddedSeries.stalker_item,
+                    info: { name: 'Unknown' },
+                    favoriteArtwork: {
+                        url,
+                        fillsCover: true,
+                        tmdbMatch: {
+                            mediaType: 'tv' as const,
+                            tmdbId: 5,
+                            mode: 'automatic' as const,
+                        },
+                    },
+                },
+            };
+            await expect(
+                resolveDashboardTmdbDetails(enrichment, item)
+            ).resolves.toBeNull();
+            expect(enrichTv).not.toHaveBeenCalled();
+            const recover = () =>
+                resolveDashboardTmdbDetails(
+                    enrichment,
+                    item,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { failedPosterUrl: url, failedFavoritePosterUrl: url }
+                );
+            const result = await recover();
+            expect(result?.details).toEqual({ id: 5 });
+            expect(enrichTv).toHaveBeenCalledWith(
+                expect.objectContaining({ confirmedTmdbId: 5, title: '' })
+            );
+            expect(enrichMovie).not.toHaveBeenCalled();
+
+            choice = { mode: 'provider' };
+            enrichTv.mockClear();
+            await expect(recover()).resolves.toMatchObject({ details: null });
+            expect(enrichTv).not.toHaveBeenCalled();
+        });
+
+        it('skips automatic matching for a restored Stalker placeholder', async () => {
+            const item = {
+                ...stalkerEmbeddedSeries,
+                stalker_item: {
+                    ...stalkerEmbeddedSeries.stalker_item,
+                    info: {
+                        name: 'Unknown',
+                        tmdb_id: 42,
+                        tmdb_match_mode: 'manual',
+                        tmdb_provider_info: { name: 'Unknown' },
+                    },
+                },
+            };
+            await expect(
+                resolveDashboardTmdbDetails(enrichment, item)
+            ).resolves.toBeNull();
+            expect(enrichMovie).not.toHaveBeenCalled();
+            expect(enrichTv).not.toHaveBeenCalled();
         });
     });
 

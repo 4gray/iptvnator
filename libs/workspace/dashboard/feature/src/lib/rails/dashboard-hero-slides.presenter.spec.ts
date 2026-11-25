@@ -1,7 +1,11 @@
 import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    TmdbRuntimeService,
+    type TmdbMatchChoice,
+} from '@iptvnator/services';
 import { EMPTY, Subject } from 'rxjs';
 import { isPortalPlaybackWatched } from '@iptvnator/portal/shared/util';
 import type {
@@ -95,6 +99,7 @@ describe('DashboardHeroSlidesPresenter', () => {
     let candidates: ReturnType<typeof signal<DashboardHeroLiveCandidate[]>>;
     let liveDetails: jest.Mock;
     let tmdbEnabled: ReturnType<typeof signal<boolean>>;
+    let tmdbChoice: ReturnType<typeof signal<TmdbMatchChoice | null>>;
     let tmdbLanguage: ReturnType<typeof signal<string>>;
     let getExtras: jest.Mock;
     let recentLoading: ReturnType<typeof signal<boolean>>;
@@ -132,6 +137,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                 provide: DashboardHeroTmdbService,
                 useValue: {
                     isEnabled: () => tmdbEnabled(),
+                    choiceFor: () => tmdbChoice(),
                     keyFor: (item: PortalActivityItem) =>
                         `${tmdbLanguage()}//${item.title}`,
                     getExtras,
@@ -143,8 +149,13 @@ describe('DashboardHeroSlidesPresenter', () => {
             providers: [
                 DashboardHeroSlidesPresenter,
                 {
+                    provide: TmdbRuntimeService,
+                    useValue: { apiKey: () => 'synthetic-key' },
+                },
+                {
                     provide: DashboardDataService,
                     useValue: {
+                        playlists: () => [],
                         globalRecentLoading: () => recentLoading(),
                         globalFavoritesLoading: () => favoritesLoading(),
                         xtreamRecentlyAddedLoading: () => addedLoading(),
@@ -223,6 +234,7 @@ describe('DashboardHeroSlidesPresenter', () => {
         candidates = signal([{ origin: 'favorite', item: channel }]);
         liveDetails = jest.fn(() => onAir);
         tmdbEnabled = signal(false);
+        tmdbChoice = signal(null);
         tmdbLanguage = signal('en-US');
         getExtras = jest.fn().mockResolvedValue(null);
         recentLoading = signal(false);
@@ -415,6 +427,7 @@ describe('DashboardHeroSlidesPresenter', () => {
         tmdbEnabled.set(true);
         const extras: DashboardHeroTmdbExtras = {
             backdropUrl: 'https://tmdb/pharma-wide.jpg',
+            posterUrl: null,
             rating: '7.5',
             genres: ['Drama'],
             overview: 'A pharmacist enters big business.',
@@ -471,13 +484,9 @@ describe('DashboardHeroSlidesPresenter', () => {
         const matches = new Promise<typeof store>((resolve) => {
             loadStore = () => resolve(store);
         });
-        const enrichMovie = jest.fn(
-            async ({ matchIdentity }: { matchIdentity?: unknown }) => ({
-                overview: matchIdentity
-                    ? 'Synthetic manual plot'
-                    : 'Synthetic automatic plot',
-            })
-        );
+        const enrichMovie = jest.fn(async () => ({
+            overview: 'Synthetic automatic plot',
+        }));
         const presenter = create([
             DashboardHeroTmdbService,
             {
@@ -487,6 +496,9 @@ describe('DashboardHeroSlidesPresenter', () => {
                     language: tmdbLanguage,
                     getMatches: () => matches,
                     enrichMovie,
+                    getDetailsForMatch: async () => ({
+                        overview: 'Synthetic manual plot',
+                    }),
                 },
             },
         ]);
@@ -500,7 +512,7 @@ describe('DashboardHeroSlidesPresenter', () => {
             'Synthetic manual plot',
             'Synthetic automatic plot',
         ]);
-        expect(enrichMovie).toHaveBeenCalledTimes(2);
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
 
     it('loads the series choice for an episode-keyed recent in the hero', async () => {
@@ -541,7 +553,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                                       }
                                     : { mode: 'provider' },
                         }),
-                        enrichTv: async () => ({
+                        getDetailsForMatch: async () => ({
                             overview: 'Synthetic parent plot',
                         }),
                     },
@@ -567,6 +579,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                 item.title === 'Synthetic Series Beta'
                     ? {
                           backdropUrl: null,
+                          posterUrl: null,
                           rating: '7.5',
                           genres: [
                               tmdbLanguage() === 'en-US' ? 'Drama' : 'Драма',
@@ -620,6 +633,39 @@ describe('DashboardHeroSlidesPresenter', () => {
             backdropUrl: undefined,
             backdropSource: 'fallback',
         });
+    });
+
+    it('uses a favorite poster in the hero while its TMDB match is enabled', () => {
+        const url = 'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
+        recentItems.set([
+            {
+                ...series,
+                poster_url: undefined,
+                stalker_item: {
+                    id: '11',
+                    favoriteArtwork: {
+                        url,
+                        fillsCover: false,
+                        tmdbMatch: {
+                            tmdbId: 42,
+                            mediaType: 'tv',
+                            mode: 'automatic',
+                        },
+                    },
+                },
+            },
+        ]);
+        const presenter = create();
+        expect(presenter.slides()[0].backdropUrl).toBeUndefined();
+
+        tmdbEnabled.set(true);
+        expect(presenter.slides()[0]).toMatchObject({
+            posterUrl: url,
+            backdropSource: 'poster',
+        });
+
+        tmdbChoice.set({ mode: 'provider' });
+        expect(presenter.slides()[0].backdropUrl).toBeUndefined();
     });
 
     it('keeps the skeleton until every source that can feature a title has loaded', () => {

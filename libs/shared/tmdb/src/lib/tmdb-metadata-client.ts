@@ -3,7 +3,7 @@ import { TmdbMediaType } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
 import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { trimDetailsForCache } from './tmdb-cache-payload';
-import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
+import { TMDB_DETAILS_CACHE_TTL_MS, tmdbPosterUrl } from './tmdb-config';
 
 import { TmdbIdResolver } from './tmdb-id-resolver';
 import {
@@ -56,12 +56,13 @@ export class TmdbMetadataClient {
     /** A user-selected identity bypasses title matching, while retaining opt-in and caching. */
     async getDetailsForMatch(
         mediaType: TmdbMediaType,
-        tmdbId: number
+        tmdbId: number,
+        failedPosterUrl?: string
     ): Promise<TmdbDetails | null> {
         if (!this.isEnabled() || !Number.isInteger(tmdbId) || tmdbId <= 0)
             return null;
         try {
-            return await this.getDetails(mediaType, tmdbId);
+            return await this.getDetails(mediaType, tmdbId, failedPosterUrl);
         } catch {
             this.report(`TMDB ${mediaType} manual match unavailable.`);
             return null;
@@ -77,32 +78,41 @@ export class TmdbMetadataClient {
         }
 
         try {
-            const { parseProviderTmdbId } = await loadTmdbMatcher();
-            const providerId = parseProviderTmdbId(query.tmdbId);
-            if (
-                providerId !== null &&
-                !(await this.idResolver.isKnownBadProviderId(
-                    mediaType,
-                    providerId
-                ))
-            ) {
-                const details = await this.detailsForProviderId(
-                    mediaType,
-                    providerId,
-                    query
-                );
-                if (details) {
-                    return details;
+            const { parseProviderTmdbId, resolveTmdbSearchDetails } =
+                await loadTmdbMatcher();
+            const confirmedId = parseProviderTmdbId(query.confirmedTmdbId);
+            const providerId = confirmedId ?? parseProviderTmdbId(query.tmdbId);
+            let missingId: number | undefined;
+            if (providerId !== null) {
+                if (
+                    await this.idResolver.isKnownBadProviderId(
+                        mediaType,
+                        providerId
+                    )
+                ) {
+                    missingId = providerId;
+                } else {
+                    const details = await this.detailsForProviderId(
+                        mediaType,
+                        providerId,
+                        query,
+                        confirmedId !== null
+                    );
+                    if (details || (confirmedId !== null && details === null)) {
+                        return details;
+                    }
+                    if (details === undefined) missingId = providerId;
                 }
             }
 
-            const searchedId = await this.idResolver.resolveBySearch(
+            return await resolveTmdbSearchDetails(
+                this.idResolver,
                 mediaType,
-                query
+                query,
+                (id) => this.getDetails(mediaType, id, query.failedPosterUrl),
+                isTmdbNotFound,
+                missingId
             );
-            return searchedId === null
-                ? null
-                : await this.getDetails(mediaType, searchedId);
         } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
             return null;
@@ -110,8 +120,8 @@ export class TmdbMetadataClient {
     }
 
     /**
-     * Details for a provider-supplied `tmdb_id`, or `null` when the id is
-     * unusable and the caller should fall back to the title search.
+     * Details for a saved ID. A confirmed match bypasses title validation
+     * and only falls back to search when a 404 marks that ID as missing.
      *
      * Providers ship broken ids. A dead one used to short-circuit the
      * search and leave the item permanently unenriched; a stale-but-valid
@@ -123,12 +133,16 @@ export class TmdbMetadataClient {
     private async detailsForProviderId(
         mediaType: TmdbMediaType,
         providerId: number,
-        query: TmdbEnrichmentQuery
-    ): Promise<TmdbDetails | null> {
-        const { assessProviderId } = await loadTmdbMatcher();
+        query: TmdbEnrichmentQuery,
+        confirmed: boolean
+    ): Promise<TmdbDetails | null | undefined> {
         let details: TmdbDetails | null;
         try {
-            details = await this.getDetails(mediaType, providerId);
+            details = await this.getDetails(
+                mediaType,
+                providerId,
+                query.failedPosterUrl
+            );
         } catch (error) {
             // Only a 404 proves the id is dead. Auth, rate-limit, 5xx and
             // offline failures are transient — remembering those would
@@ -138,7 +152,7 @@ export class TmdbMetadataClient {
                     mediaType,
                     providerId
                 );
-                return null;
+                return undefined;
             }
 
             // Rethrow instead: `enrich` reads a null here as "try the
@@ -149,12 +163,11 @@ export class TmdbMetadataClient {
             throw error;
         }
 
-        if (
-            !details ||
-            assessProviderId(details, query, mediaType) !== 'contradicted'
-        ) {
+        if (!details || confirmed) return details;
+        const { assessProviderId, resolveTmdbSearchDetails } =
+            await loadTmdbMatcher();
+        if (assessProviderId(details, query, mediaType) !== 'contradicted')
             return details;
-        }
 
         // The id resolves to a title whose release year contradicts the
         // provider's — the stale-id signature. Let the search try to beat
@@ -172,27 +185,29 @@ export class TmdbMetadataClient {
         // own gate needs a year, which this branch guarantees we have, so a
         // result that comes back is corroborated rather than merely named
         // alike.
-        const searchedId = await this.idResolver
-            .resolveBySearch(mediaType, query)
-            .catch(() => null);
-        if (searchedId === null || searchedId === providerId) {
-            return details;
-        }
-
-        const searched = await this.getDetails(mediaType, searchedId).catch(
-            () => null
-        );
+        const searched = await resolveTmdbSearchDetails(
+            this.idResolver,
+            mediaType,
+            query,
+            async (id) =>
+                id === providerId
+                    ? details
+                    : this.getDetails(mediaType, id, query.failedPosterUrl),
+            isTmdbNotFound
+        ).catch(() => null);
         return searched ?? details;
     }
 
     private async getDetails(
         mediaType: TmdbMediaType,
-        tmdbId: number
+        tmdbId: number,
+        failedPosterUrl?: string
     ): Promise<TmdbDetails | null> {
         const details = await this.fetchDetails(
             mediaType,
             tmdbId,
-            this.runtime.language()
+            this.runtime.language(),
+            failedPosterUrl
         );
         if (!details) {
             return details;
@@ -226,7 +241,8 @@ export class TmdbMetadataClient {
     private async fetchDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        language: string
+        language: string,
+        failedPosterUrl?: string
     ): Promise<TmdbDetails | null> {
         const { buildDetailsLookupKey } = await loadTmdbMatcher();
         const lookupKey = buildDetailsLookupKey(tmdbId);
@@ -242,7 +258,8 @@ export class TmdbMetadataClient {
                 if (
                     parsed &&
                     typeof parsed === 'object' &&
-                    !Array.isArray(parsed)
+                    !Array.isArray(parsed) &&
+                    tmdbPosterUrl(parsed.poster_path) !== failedPosterUrl
                 ) {
                     const field =
                         mediaType === 'movie'

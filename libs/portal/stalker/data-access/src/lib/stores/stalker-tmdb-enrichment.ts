@@ -112,11 +112,12 @@ export async function enrichStalkerSelectionWithTmdb(
         });
     }
 
+    const choice = matchIdentity ? matches?.read(matchIdentity) : null;
     // A saved enriched snapshot must also honor a provider-only choice on reopen.
     if (
         item.info?.tmdb_provider_info ||
         !enrichment.isEnabled() ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     ) {
         const current = isCurrent();
         if (current)
@@ -125,26 +126,23 @@ export async function enrichStalkerSelectionWithTmdb(
     if (
         !enrichment.isEnabled() ||
         (matchIdentity && !matches) ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     )
         return;
 
-    if (
-        (!title || title === 'Unknown') &&
-        (!matchIdentity || matches?.read(matchIdentity)?.mode !== 'manual')
-    )
-        return;
+    if ((!title || title === 'Unknown') && choice?.mode !== 'manual') return;
 
     const query = {
         title,
         originalTitle: info?.o_name,
         year: extractYear(info?.releasedate, title),
-        ...(matchIdentity ? { matchIdentity } : {}),
     };
     const details =
-        mediaType === 'tv'
-            ? await enrichment.enrichTv(query)
-            : await enrichment.enrichMovie(query);
+        choice?.mode === 'manual'
+            ? await enrichment.getDetailsForMatch(mediaType, choice.tmdbId)
+            : mediaType === 'tv'
+              ? await enrichment.enrichTv(query)
+              : await enrichment.enrichMovie(query);
     if (!details) {
         return;
     }
@@ -168,6 +166,8 @@ export async function enrichStalkerSelectionWithTmdb(
                     mediaType
                 ),
                 tmdb_provider_info: currentInfo,
+                tmdb_match_mode:
+                    choice?.mode === 'manual' ? 'manual' : 'automatic',
             },
         });
     } catch (error) {

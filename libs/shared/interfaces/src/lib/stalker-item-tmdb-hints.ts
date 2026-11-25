@@ -10,10 +10,8 @@ import { TmdbMediaType } from './tmdb.interface';
  * These items are written as a spread of the item the detail view had on
  * screen, so an entry saved after enrichment carries the merged result:
  * the backdrop, the resolved id, the release date and the original title.
- * Anything reading such an entry (the dashboard hero above all) should use
- * those facts instead of starting a fresh title search — the search runs on
- * strictly less identity than the detail view had, and the confidence gate
- * turns that difference into a miss.
+ * Automatic lookups retain confirmed automatic IDs and use original provider
+ * fields when an enriched snapshot has no confirmed automatic provenance.
  */
 export interface StalkerItemTmdbHints {
     /** Wide backdrop merged in by the detail view, when it got that far */
@@ -31,6 +29,7 @@ export interface StalkerItemTmdbHints {
      * is a match this app already made and gated.
      */
     readonly tmdbId?: number;
+    readonly confirmedTmdbId?: number;
     /**
      * The title the detail view searched with (`info.name`). Absent when the
      * entry carries no `info`, in which case the caller keeps its own display
@@ -62,19 +61,31 @@ export function extractStalkerItemTmdbHints(
 ): StalkerItemTmdbHints {
     const raw = (item ?? {}) as Record<string, unknown>;
     const info = (raw['info'] ?? {}) as Record<string, unknown>;
+    const providerInfo = info['tmdb_provider_info'];
+    const queryInfo =
+        info['tmdb_match_mode'] !== 'automatic' &&
+        providerInfo &&
+        typeof providerInfo === 'object'
+            ? (providerInfo as Record<string, unknown>)
+            : info;
 
-    const title = readString(info['name']);
+    const title = readString(queryInfo['name']);
+    const tmdbId = readTmdbId(queryInfo['tmdb_id']);
     const categoryId = String(raw['category_id'] ?? '').toLowerCase();
 
     return {
         backdropUrl: readString(info['tmdb_backdrop']),
         mediaType:
-            categoryId === 'series' || isStalkerSeriesItem(raw)
+            categoryId === 'series' ||
+            raw['favoriteContentType'] === 'series' ||
+            isStalkerSeriesItem(raw)
                 ? 'tv'
                 : 'movie',
-        originalTitle: readString(info['o_name']),
-        tmdbId: readTmdbId(info['tmdb_id']),
+        originalTitle: readString(queryInfo['o_name']),
+        tmdbId,
+        ...(info['tmdb_match_mode'] === 'automatic' &&
+            tmdbId !== undefined && { confirmedTmdbId: tmdbId }),
         title,
-        year: extractYear(readString(info['releasedate']), title),
+        year: extractYear(readString(queryInfo['releasedate']), title),
     };
 }

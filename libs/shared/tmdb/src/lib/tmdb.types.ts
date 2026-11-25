@@ -250,6 +250,10 @@ export interface TmdbDiscoverFilters {
 export interface TmdbEnrichmentQuery {
     /** Provider-supplied TMDB id — trusted fully when valid */
     tmdbId?: number | string | null;
+    /** An automatic match already confirmed by the app. */
+    confirmedTmdbId?: number;
+    /** The dashboard could not load this poster and needs updated artwork. */
+    failedPosterUrl?: string;
     title: string;
     /** Original title, often cleaner than the display title */
     originalTitle?: string | null;

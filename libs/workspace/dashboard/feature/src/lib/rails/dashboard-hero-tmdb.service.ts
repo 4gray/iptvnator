@@ -1,8 +1,11 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, linkedSignal, signal } from '@angular/core';
 import {
     TmdbEnrichmentService,
+    TmdbRuntimeService,
     extractYear,
     tmdbBackdropUrl,
+    tmdbPosterUrl,
+    type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
 } from '@iptvnator/services';
@@ -12,13 +15,15 @@ import {
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
     dashboardTmdbMatchIdentity,
-    dashboardTmdbMatchToken,
+    dashboardTmdbChoiceToken,
     resolveDashboardTmdbDetails,
+    type DashboardTmdbPosterOptions,
 } from '@iptvnator/workspace/dashboard/data-access';
 
-/** TMDB extras for the dashboard hero, patched in after first paint */
+/** TMDB metadata for featured titles and Continue Watching posters. */
 export interface DashboardHeroTmdbExtras {
     readonly backdropUrl: string | null;
+    readonly posterUrl: string | null;
     readonly rating: string | null;
     readonly genres: readonly string[];
     /** TMDB plot, in the enrichment language; null when TMDB has none */
@@ -34,7 +39,7 @@ const MAX_HERO_GENRES = 2;
 
 /**
  * Best-effort TMDB extras for the hero slides (backdrop, rating, genres,
- * overview, year).
+ * overview, year), and fallback posters for Continue Watching.
  * Goes through the enrichment facade, so items already opened in a detail
  * view resolve from the SQLite cache without network. Found extras are
  * memoized per lookup identity for the session — dashboard revisits skip
@@ -47,6 +52,16 @@ const MAX_HERO_GENRES = 2;
 @Injectable({ providedIn: 'root' })
 export class DashboardHeroTmdbService {
     private readonly enrichment = inject(TmdbEnrichmentService);
+    private readonly runtime = inject(TmdbRuntimeService);
+    // Discard work started with different credentials or a different locale.
+    private readonly lookupRevision = linkedSignal({
+        source: () =>
+            [this.runtime.apiKey(), this.enrichment.language()] as const,
+        computation: ([key, language], previous): number =>
+            previous?.source[0] === key && previous.source[1] === language
+                ? previous.value
+                : (previous?.value ?? 0) + 1,
+    });
     private readonly memo = new Map<
         string,
         Promise<DashboardHeroTmdbExtras | null>
@@ -79,57 +94,124 @@ export class DashboardHeroTmdbService {
         return this.enrichment.isEnabled();
     }
 
+    choiceFor(item: DashboardHeroTmdbItem): TmdbMatchChoice | null | undefined {
+        const identity = dashboardTmdbMatchIdentity(item);
+        if (!identity) return null;
+        void this.loadMatches();
+        return this.matches()?.read(identity);
+    }
+
     /**
      * Identity of the lookup for an item — the memo key, and the staleness
      * guard callers compare against while a request is in flight. The TMDB
-     * language is part of it: the overview and genre names are localized,
-     * so a language change must load them again. Reactive when read inside
-     * a computed or effect (settings signal underneath).
+     * language is part of it because the overview and genres are localized.
+     * The credential revision lets open dashboards retry after a key change.
      */
     keyFor(
         item: DashboardHeroTmdbItem,
-        position?: PlaybackPositionData | null
+        position?: PlaybackPositionData | null,
+        failedFavoritePosterUrl?: string
     ): string {
         // The viewer's match choice too: a title re-matched in its detail
         // view must not keep the previous match's extras.
         void this.loadMatches();
         const matches = this.matches();
         const identity = dashboardTmdbMatchIdentity(item, position);
+        return this.lookupKey(
+            item,
+            identity,
+            identity && matches?.read(identity),
+            failedFavoritePosterUrl
+        );
+    }
+
+    private lookupKey(
+        item: DashboardHeroTmdbItem,
+        identity: TmdbMatchIdentity | null,
+        choice: TmdbMatchChoice | null | undefined,
+        failedFavoritePosterUrl?: string
+    ): string {
         // The presenter also caches by this key. A cold request can load a
         // manual choice, so it must not share the final automatic key.
-        const matchKey =
-            identity && !matches
-                ? `pending:${JSON.stringify(identity)}`
-                : dashboardTmdbMatchToken(matches, identity);
-        return `${this.enrichment.language()}//${dashboardTmdbLookupKey(item)}//${matchKey}`;
+        const matchKey = !identity
+            ? ''
+            : choice === undefined
+              ? `pending:${JSON.stringify(identity)}`
+              : dashboardTmdbChoiceToken(choice, identity.mediaType);
+        return `${this.lookupRevision()}//${dashboardTmdbLookupKey(item, failedFavoritePosterUrl)}//${matchKey}`;
     }
 
     getExtras(
         item: DashboardHeroTmdbItem,
-        position?: PlaybackPositionData | null
+        position?: PlaybackPositionData | null,
+        expectedKey?: string,
+        poster?: DashboardTmdbPosterOptions
     ): Promise<DashboardHeroTmdbExtras | null> {
         const identity = dashboardTmdbMatchIdentity(item, position);
         if (
             !this.enrichment.isEnabled() ||
-            (!identity && buildDashboardTmdbAttempts(item).length === 0)
+            (!identity &&
+                buildDashboardTmdbAttempts(
+                    item,
+                    poster?.failedFavoritePosterUrl
+                ).length === 0)
         ) {
             return Promise.resolve(null);
         }
 
-        const key = this.keyFor(item, position);
-        if (identity && !this.matches()) {
-            // Both the cold caller and the presenter's key-change rerun must
-            // reach the same memo entry before starting the TMDB lookup.
-            return this.loadMatches().then((matches) =>
-                matches ? this.getExtras(item, position) : null
+        const matches = this.matches();
+        if (identity && !matches) {
+            const loading = this.loadMatches();
+            // Signal consumers re-evaluate when the match store arrives.
+            if (expectedKey !== undefined) return Promise.resolve(null);
+            return loading.then((matches) =>
+                matches
+                    ? this.getExtras(item, position, undefined, poster)
+                    : null
             );
         }
+        const choice = identity && matches?.read(identity);
+        const key = this.lookupKey(
+            item,
+            identity,
+            choice,
+            poster?.failedFavoritePosterUrl
+        );
+        if (expectedKey !== undefined && expectedKey !== key) {
+            return Promise.resolve(null);
+        }
         const cached = this.memo.get(key);
-        if (cached) {
+        if (cached && !poster?.failedPosterUrl) {
             return cached;
         }
 
-        const pending = this.loadExtras(item, identity);
+        const revision = this.lookupRevision();
+        const pending = this.loadExtras(
+            item,
+            identity,
+            choice ?? null,
+            poster
+        ).then((extras) =>
+            this.lookupRevision() === revision ? extras : null
+        );
+        const failedPosterUrl = poster?.failedPosterUrl;
+        if (failedPosterUrl) {
+            if (cached) {
+                void Promise.all([cached, pending]).then(
+                    ([previous, updated]) => {
+                        if (
+                            this.memo.get(key) === cached &&
+                            previous?.posterUrl === failedPosterUrl &&
+                            updated?.posterUrl &&
+                            updated.posterUrl !== failedPosterUrl
+                        ) {
+                            this.memo.set(key, Promise.resolve(updated));
+                        }
+                    }
+                );
+            }
+            return pending;
+        }
         this.memo.set(key, pending);
         // Only answers are kept for the session. A null may be a failed or
         // offline lookup, so the next visit asks again; a lasting miss is
@@ -145,14 +227,18 @@ export class DashboardHeroTmdbService {
     /** Through the shared resolver, so the viewer's match choice holds. */
     private async loadExtras(
         item: DashboardHeroTmdbItem,
-        identity: TmdbMatchIdentity | null
+        identity: TmdbMatchIdentity | null,
+        choice: TmdbMatchChoice | null,
+        poster?: DashboardTmdbPosterOptions
     ): Promise<DashboardHeroTmdbExtras | null> {
         try {
             const resolved = await resolveDashboardTmdbDetails(
                 this.enrichment,
                 item,
                 this.matches(),
-                identity
+                identity,
+                choice,
+                poster
             );
             return resolved?.details ? toHeroExtras(resolved.details) : null;
         } catch (error) {
@@ -164,6 +250,7 @@ export class DashboardHeroTmdbService {
 
 function toHeroExtras(details: {
     backdrop_path?: string | null;
+    poster_path?: string | null;
     vote_average?: number;
     vote_count?: number;
     genres?: { name?: string }[];
@@ -178,6 +265,7 @@ function toHeroExtras(details: {
 
     return {
         backdropUrl: tmdbBackdropUrl(details.backdrop_path),
+        posterUrl: tmdbPosterUrl(details.poster_path),
         rating,
         genres: (details.genres ?? [])
             .map((genre) => genre.name)

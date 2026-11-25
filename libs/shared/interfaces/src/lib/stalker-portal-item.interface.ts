@@ -1,3 +1,5 @@
+import type { TmdbMediaType } from './tmdb.interface';
+
 /**
  * Represents a Stalker portal item stored in `Playlist.favorites` or
  * `Playlist.recentlyViewed` arrays.
@@ -17,6 +19,12 @@ export interface StalkerPortalItem {
     o_name?: string;
     name?: string;
     cover?: string;
+    /** Artwork borrowed from a matching favorite during collection projection. */
+    favoriteArtwork?: {
+        readonly url: string;
+        readonly fillsCover: boolean;
+        readonly tmdbMatch?: StalkerCoverMatch & { mediaType: TmdbMediaType };
+    };
     logo?: string;
     poster_url?: string;
     /** Stalker content/category type such as 'itv', 'radio', 'vod', or 'series'. */
@@ -33,3 +41,8 @@ export interface StalkerPortalItem {
 
 /** Activity type normalised across all providers. */
 export type PortalActivityType = 'live' | 'movie' | 'series';
+export interface StalkerCoverMatch {
+    readonly tmdbId: number;
+    readonly mode?: 'automatic' | 'manual';
+    readonly original?: string;
+}

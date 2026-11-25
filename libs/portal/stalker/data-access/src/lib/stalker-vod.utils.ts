@@ -195,6 +195,7 @@ type TmdbEnrichmentKey = Extract<keyof StalkerVodInfo, `tmdb_${string}`>;
  */
 const TMDB_ENRICHMENT_KEYS: Record<TmdbEnrichmentKey, true> = {
     tmdb_provider_info: true,
+    tmdb_match_mode: true,
     tmdb_id: true,
     tmdb_certifications: true,
     tmdb_cast: true,

@@ -26,6 +26,27 @@ const enrichedEntry = {
 };
 
 describe('extractStalkerItemTmdbHints', () => {
+    it('uses the original query fields after a saved manual match is reset', () => {
+        const hints = extractStalkerItemTmdbHints({
+            ...enrichedEntry,
+            info: {
+                ...enrichedEntry.info,
+                tmdb_provider_info: {
+                    name: 'Synthetic Provider Title',
+                    o_name: 'Synthetic Original Title',
+                },
+            },
+        });
+        expect(hints).toEqual({
+            backdropUrl: enrichedEntry.info.tmdb_backdrop,
+            mediaType: 'tv',
+            originalTitle: 'Synthetic Original Title',
+            title: 'Synthetic Provider Title',
+            tmdbId: undefined,
+            year: null,
+        });
+    });
+
     it('reads the facts the detail view merged into the stored entry', () => {
         expect(extractStalkerItemTmdbHints(enrichedEntry)).toEqual({
             backdropUrl: 'https://image.tmdb.org/t/p/w1280/backdrop.jpg',
@@ -35,6 +56,20 @@ describe('extractStalkerItemTmdbHints', () => {
             title: 'Тестовый сериал Альфа (10 серий)',
             year: 2026,
         });
+    });
+
+    it('retains a confirmed automatic ID when original metadata is present', () => {
+        const hints = extractStalkerItemTmdbHints({
+            ...enrichedEntry,
+            info: {
+                ...enrichedEntry.info,
+                tmdb_match_mode: 'automatic',
+                tmdb_provider_info: { name: 'Synthetic Provider Title' },
+            },
+        });
+        expect(hints.tmdbId).toBe(900301);
+        expect(hints.confirmedTmdbId).toBe(900301);
+        expect(hints.year).toBe(2026);
     });
 
     it('types embedded-VOD series as tv even though the activity row is a movie', () => {

@@ -1,5 +1,6 @@
 import type {
     TmdbEnrichmentService,
+    TmdbMatchChoice,
     TmdbMatchIdentity,
     TmdbMatchService,
     TmdbMovieDetails,
@@ -9,6 +10,7 @@ import {
     type PlaybackPositionData,
     PortalActivityItem,
     extractStalkerItemTmdbHints,
+    stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
 import {
     DashboardTmdbAttempt,
@@ -24,6 +26,11 @@ export interface DashboardTmdbResolution {
     readonly attempt: DashboardTmdbAttempt;
     /** `null`: the viewer chose the provider's data — no TMDB for this row */
     readonly details: TmdbMovieDetails | TmdbTvDetails | null;
+}
+
+export interface DashboardTmdbPosterOptions {
+    readonly failedPosterUrl?: string;
+    readonly failedFavoritePosterUrl?: string;
 }
 
 function firstText(...values: unknown[]): string {
@@ -78,20 +85,22 @@ export function dashboardTmdbMatchIdentity(
     if (item.source === 'stalker' && item.stalker_item) {
         const raw = item.stalker_item as unknown as Record<string, unknown>;
         const itemId = firstText(raw['id'], raw['stream_id']);
-        const series =
-            String(raw['category_id'] ?? '').toLowerCase() === 'series' ||
-            raw['favoriteContentType'] === 'series';
+        const catalog = stalkerVodCatalog(
+            item.stalker_item,
+            item.type === 'series' ? 'series' : 'vod'
+        );
         return itemId
             ? {
                   provider: 'stalker',
                   playlistId,
                   // The series catalog itself makes it a show, as in the
                   // detail view (a favorite saved there keeps its genre id).
-                  mediaType: series
-                      ? 'tv'
-                      : extractStalkerItemTmdbHints(raw).mediaType,
+                  mediaType:
+                      catalog === 'series'
+                          ? 'tv'
+                          : extractStalkerItemTmdbHints(raw).mediaType,
                   itemId,
-                  catalog: series ? 'series' : 'vod',
+                  catalog,
               }
             : null;
     }
@@ -108,19 +117,36 @@ export function dashboardTmdbMatchToken(
     identity: TmdbMatchIdentity | null
 ): string {
     if (!identity) return '';
-    const choice = matches?.read(identity);
+    return dashboardTmdbChoiceToken(
+        matches?.read(identity),
+        identity.mediaType
+    );
+}
+
+export function dashboardTmdbChoiceToken(
+    choice: TmdbMatchChoice | null | undefined,
+    mediaType: TmdbMatchIdentity['mediaType']
+): string {
     if (choice?.mode === 'manual') {
-        return `manual:${identity.mediaType}:${choice.tmdbId}`;
+        return `manual:${mediaType}:${choice.tmdbId}`;
     }
     return choice?.mode === 'provider' ? 'provider' : '';
 }
 
-function toQuery(attempt: DashboardTmdbAttempt) {
+function toQuery(
+    attempt: DashboardTmdbAttempt,
+    poster?: DashboardTmdbPosterOptions
+) {
+    const failedPosterUrl = poster?.failedPosterUrl;
     return {
         title: attempt.title,
         originalTitle: attempt.originalTitle,
         tmdbId: attempt.tmdbId,
         year: attempt.year,
+        ...(attempt.confirmedTmdbId !== undefined && {
+            confirmedTmdbId: attempt.confirmedTmdbId,
+        }),
+        ...(failedPosterUrl && { failedPosterUrl }),
     };
 }
 
@@ -145,14 +171,24 @@ export async function resolveDashboardTmdbDetails(
     enrichment: TmdbEnrichmentService,
     item: DashboardTmdbMatchItem,
     matches?: TmdbMatchService | null,
-    identity = dashboardTmdbMatchIdentity(item)
+    identity = dashboardTmdbMatchIdentity(item),
+    savedChoice?: TmdbMatchChoice | null,
+    poster?: DashboardTmdbPosterOptions
 ): Promise<DashboardTmdbResolution | null> {
-    const attempts = buildDashboardTmdbAttempts(item);
+    const attempts = buildDashboardTmdbAttempts(
+        item,
+        poster?.failedFavoritePosterUrl
+    );
     if (identity) {
-        const store =
-            matches === undefined ? await enrichment.getMatches?.() : matches;
-        if (!store) return null;
-        const choice = store.read(identity);
+        let choice = savedChoice;
+        if (choice === undefined) {
+            const store =
+                matches === undefined
+                    ? await enrichment.getMatches?.()
+                    : matches;
+            if (!store) return null;
+            choice = store.read(identity);
+        }
         if (choice?.mode === 'provider') {
             return {
                 attempt: attempts[0] ?? {
@@ -170,10 +206,11 @@ export async function resolveDashboardTmdbDetails(
                 ...(attempts[0] ?? { title: choice.title, year: null }),
                 mediaType: identity.mediaType,
             };
-            const details = await enrich(enrichment, identity.mediaType, {
-                ...toQuery(attempt),
-                matchIdentity: identity,
-            });
+            const details = await enrichment.getDetailsForMatch(
+                identity.mediaType,
+                choice.tmdbId,
+                poster?.failedPosterUrl
+            );
             return details ? { attempt, details } : null;
         }
     }
@@ -182,7 +219,7 @@ export async function resolveDashboardTmdbDetails(
         const details = await enrich(
             enrichment,
             attempt.mediaType,
-            toQuery(attempt)
+            toQuery(attempt, poster)
         );
         if (details) return { attempt, details };
     }
