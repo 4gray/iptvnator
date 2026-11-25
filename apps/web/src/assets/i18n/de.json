@@ -2925,7 +2925,8 @@
             "UNAVAILABLE": "Dieser Server unterstützt keine Profile.",
             "OFFLINE": "Der Server antwortet nicht. Versuche es erneut.",
             "GENERIC": "Etwas ist schiefgelaufen. Versuche es erneut.",
-            "KIDS_NEEDS_PARENTAL_PIN": "Ein Elternteil muss zuerst eine PIN für die Kindersicherung auf diesem Gerät festlegen. Öffne Einstellungen > Kindersicherung."
+            "KIDS_NEEDS_PARENTAL_PIN": "Ein Elternteil muss zuerst eine PIN für die Kindersicherung auf diesem Gerät festlegen. Öffne Einstellungen > Kindersicherung.",
+            "PARENTAL_PIN_UNREADABLE": "Die PIN der Kindersicherung auf diesem Gerät ließ sich nicht lesen. Sie wird nicht ersetzt. Versuche es erneut oder öffne Einstellungen > Kindersicherung."
         },
         "PICKER": {
             "TITLE": "Wer schaut zu?",
