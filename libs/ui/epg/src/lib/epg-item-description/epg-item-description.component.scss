@@ -1,4 +1,5 @@
 @use '../epg-theme' as *;
+@use '../../../../styles/breakpoints' as bp;
 
 // The dialog shell draws the frame, header, scrolling body and footer; these
 // rules style the programme content inside the body.
@@ -110,7 +111,7 @@
 // Phone breakpoint: the archive tools stack one per row at full width, in
 // DOM order, as the shell's footer does under 480px. A long translated
 // label wraps inside its button instead of being clipped.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-dialog__tools {
         flex-direction: column;
         align-items: stretch;

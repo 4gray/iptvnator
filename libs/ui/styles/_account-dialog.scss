@@ -6,6 +6,7 @@
 // property, set on :host by each consumer. Provider-specific structural
 // tweaks (e.g. the stats column count) stay in the consumer stylesheet.
 @use 'app-controls' as controls;
+@use './breakpoints' as bp;
 
 :host {
     --app-dialog-close-top: 24px;
@@ -463,7 +464,7 @@
     }
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     // Only the pills re-align: the hero is a grid whose column must keep
     // stretching to the band, or its stats size to their content.
     .account-dialog__status-cluster {

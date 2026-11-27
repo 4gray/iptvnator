@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
 :host {
     position: absolute;
     right: 50%;
@@ -48,7 +49,7 @@
     font-size: 22px;
 }
 
-@media (max-width: 599px) {
+@include bp.width-below(phone) {
     :host {
         bottom: 64px;
     }

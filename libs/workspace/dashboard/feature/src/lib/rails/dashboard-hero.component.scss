@@ -11,6 +11,7 @@
 @use '../../../../../../ui/styles/detail-view-actions' as detail-actions;
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 // The host renders nothing when there is no slide and no skeleton; with
 // `display: contents` it then adds no flex gap to the rails page either.
@@ -750,7 +751,7 @@
 // heading, as on wide screens. The art's clear area is a fixed share of the
 // viewport, never of the slide, so it is the same for every slide; the
 // tallest slide still sets the banner's total height.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .hero {
         // Container units exclude the dashboard gutters; the art bleeds
         // across both. Close to square on a portrait phone; the viewport cap

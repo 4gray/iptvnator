@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 .apd {
     --apd-border: var(--app-widget-header-border);
@@ -72,7 +73,7 @@
     color: var(--apd-body);
 }
 
-@media (max-width: 600px) {
+@include bp.width-below(phone) {
     .apd-method-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

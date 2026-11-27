@@ -1,3 +1,4 @@
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 .playlist-info-fields {
     min-width: 0;
     margin: 0;
@@ -119,7 +120,7 @@
     justify-content: flex-end;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .playlist-epg-source-row {
         grid-template-columns: minmax(0, 1fr);
     }

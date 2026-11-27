@@ -1,16 +1,18 @@
 import { DestroyRef, inject, signal, Signal } from '@angular/core';
+import {
+    viewportMediaQuery,
+    widthAbove,
+    widthBelow,
+} from '@iptvnator/ui/breakpoints';
 
 /**
  * The compact desktop band for live TV: wider than the phone layout
  * (≤640px, where the categories rail is an off-canvas drawer) but too narrow
  * for the categories rail, the channel list and a usable player side by
- * side. The desktop window's minimum width (900px) falls inside it.
- *
- * Local to the live layouts on purpose; the app-wide breakpoint map (UI-36)
- * is meant to absorb it.
+ * side: above the `phone` step, up to the `desktop` one. The desktop
+ * window's minimum width (900px) falls inside it.
  */
-export const LIVE_COMPACT_VIEWPORT_QUERY =
-    '(min-width: 641px) and (max-width: 1100px)';
+export const LIVE_COMPACT_VIEWPORT_QUERY = `${widthAbove('phone')} and ${widthBelow('desktop')}`;
 
 /**
  * Whether the viewport is in the compact live band, kept current while the
@@ -21,10 +23,7 @@ export const LIVE_COMPACT_VIEWPORT_QUERY =
 export function injectLiveCompactViewport(
     onChange?: (compact: boolean) => void
 ): Signal<boolean> {
-    const media =
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-            ? window.matchMedia(LIVE_COMPACT_VIEWPORT_QUERY)
-            : null;
+    const media = viewportMediaQuery(LIVE_COMPACT_VIEWPORT_QUERY);
     const compact = signal(media?.matches ?? false);
     if (media) {
         const listener = (event: MediaQueryListEvent) => {

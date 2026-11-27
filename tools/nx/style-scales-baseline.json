@@ -2,5 +2,6 @@
     "fontSize": 45,
     "radius": 28,
     "zIndex": 14,
-    "boxShadow": 83
+    "boxShadow": 83,
+    "breakpoint": 11
 }

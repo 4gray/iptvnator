@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -518,7 +519,7 @@
     color: #fff;
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     .embedded-mpv-player {
         --embedded-mpv-controls-height: 88px;
     }

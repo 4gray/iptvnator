@@ -3,6 +3,7 @@
 @use '../../../../../../ui/styles/portal-layout' as portal;
 @use '../../../../../../ui/styles/epg-guide-dock' as guide;
 @use '../../../../../../ui/styles/portal-sidebar';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 @include portal.live-layout;
 @include guide.dock;
@@ -149,7 +150,7 @@ app-grid-list.live-all-items-grid {
 // The header is one flex row of "N channels" plus the paginator. The
 // paginator's intrinsic width alone exceeds a phone, which crushed the count
 // to zero width and left the two drawn on top of each other.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .category-content-header {
         padding-inline: 12px;
     }

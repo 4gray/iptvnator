@@ -12,6 +12,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
+import {
     LiveCategoriesPopover,
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
@@ -162,11 +166,7 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     }
 }
 
-/** Same breakpoint as the shell's phone drawer styles (≤640px). */
+/** Same breakpoint as the shell's phone drawer styles. */
 function isPhoneViewport(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(max-width: 640px)').matches
-    );
+    return viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches ?? false;
 }

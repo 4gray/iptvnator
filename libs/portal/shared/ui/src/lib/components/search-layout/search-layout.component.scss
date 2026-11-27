@@ -1,5 +1,6 @@
 @use '../../../../../../../ui/styles/app-controls' as controls;
 @use '../../styles/content-grid' as grid;
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -109,7 +110,7 @@
 // The header packs the title, the type filters and the scope toggle into one
 // row. On a phone that row is wider than the screen, and the scope checkbox
 // was the part pushed off the right edge, so the row becomes a column.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .header .header-top {
         flex-direction: column;
         align-items: stretch;

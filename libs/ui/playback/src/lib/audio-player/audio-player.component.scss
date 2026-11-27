@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
 // ─── Radio Player — cinematic hero layout ────────────────────────────────────
 // Mirrors the content-hero/vod-details pattern: blurred backdrop, vignette,
 // floating artwork + controls centred in the available space.
@@ -287,7 +288,7 @@
 }
 
 // ─── Responsive ──────────────────────────────────────────────────────────────
-@media only screen and (max-width: 599px) {
+@include bp.width-below(phone) {
     .artwork {
         max-width: 160px;
         max-height: 160px;

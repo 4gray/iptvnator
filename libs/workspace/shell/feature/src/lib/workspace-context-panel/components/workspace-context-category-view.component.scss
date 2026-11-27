@@ -1,4 +1,5 @@
 @use '../../../nav-list.scss';
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -92,7 +93,7 @@ mat-card-content {
     }
 }
 
-@media (max-width: 800px) {
+@include bp.width-below(tablet) {
     .category-item {
         width: 100%;
         margin: 4px;

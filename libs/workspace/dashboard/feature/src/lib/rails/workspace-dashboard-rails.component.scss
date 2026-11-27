@@ -1,3 +1,4 @@
+@use '../../../../../../ui/styles/breakpoints' as bp;
 :host {
     // Read by the full-bleed hero to cancel the gutters and centring out.
     --dashboard-gutter: 28px;
@@ -45,7 +46,7 @@
 }
 
 // ── Responsive ──────────────────────────────────────────────────────────────
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     :host {
         --dashboard-gutter: 16px;
         --dashboard-top-gutter: 16px;

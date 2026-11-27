@@ -1,0 +1,92 @@
+// Viewport breakpoints: the named widths and heights the web app's layouts
+// switch at. `@media` cannot read custom properties, so these are Sass
+// values; the same numbers live in TypeScript in `@iptvnator/ui/breakpoints`
+// for `matchMedia`, and a spec there keeps the two in step.
+//
+// A step's `below` query includes the step (`max-width: 640px`); its `above`
+// query starts one pixel later (`min-width: 641px`), so the two never
+// overlap and never leave a gap.
+//
+//   @use '…/ui/styles/breakpoints' as bp;
+//   @include bp.width-below(phone) { … }
+//   @media #{bp.width-below(phone)} and #{bp.height-above(compact)} { … }
+//
+// Container queries (`@container`) size a component by its own box and keep
+// their local widths. `pnpm run styles:scales:validate` keeps the number of
+// literal viewport widths outside this file from growing.
+
+@use 'sass:map';
+
+/// Widths, narrowest first.
+$widths: (
+    // Small phones: action rows stack, dialogs drop their side padding.
+    phone-sm: 480px,
+    // The phone layout: the shell rail becomes a top bar, side panels become
+    // drawers (see "Phone Layout" in the UI guidelines).
+    phone: 640px,
+    // Narrow windows and tablets: rails and toolbars tighten.
+    compact: 720px,
+    // Detail pages and catalog panes drop to one column.
+    tablet: 800px,
+    // The desktop window's minimum (900px) sits below this step: the header
+    // yields room to the search field.
+    laptop: 960px,
+    // Up to here live TV cannot hold the categories rail, the channel list
+    // and a usable player side by side.
+    desktop: 1100px,
+);
+
+/// Heights, shortest first.
+$heights: (
+    // Landscape phones.
+    short: 400px,
+    // Short windows: docks and dialogs give up their extra rows.
+    compact: 600px,
+);
+
+@function _step($scale, $name, $kind) {
+    @if not map.has-key($scale, $name) {
+        @error 'Unknown #{$kind} breakpoint `#{$name}`. Known: #{map.keys($scale)}.';
+    }
+    @return map.get($scale, $name);
+}
+
+@function width-below($name) {
+    @return '(max-width: #{_step($widths, $name, width)})';
+}
+
+@function width-above($name) {
+    @return '(min-width: #{_step($widths, $name, width) + 1px})';
+}
+
+@function height-below($name) {
+    @return '(max-height: #{_step($heights, $name, height)})';
+}
+
+@function height-above($name) {
+    @return '(min-height: #{_step($heights, $name, height) + 1px})';
+}
+
+@mixin width-below($name) {
+    @media #{width-below($name)} {
+        @content;
+    }
+}
+
+@mixin width-above($name) {
+    @media #{width-above($name)} {
+        @content;
+    }
+}
+
+@mixin height-below($name) {
+    @media #{height-below($name)} {
+        @content;
+    }
+}
+
+@mixin height-above($name) {
+    @media #{height-above($name)} {
+        @content;
+    }
+}

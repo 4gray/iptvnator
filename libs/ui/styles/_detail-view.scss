@@ -1,3 +1,4 @@
+@use './breakpoints' as bp;
 // ============================================================================
 // Detail View - page shell shared by the movie and series pages
 // ============================================================================
@@ -179,7 +180,7 @@
     // Mobile Responsive - Option A: Keep poster grid layout
     // ============================================================================
 
-    @media (max-width: 800px) {
+    @include bp.width-below(tablet) {
         :host {
             --poster-width: 120px;
         }

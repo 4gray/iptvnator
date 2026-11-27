@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 // 440px popover on the widget surface; only the list scrolls.
 :host {
@@ -195,7 +196,7 @@
 }
 
 // Phones: the hints need a keyboard; the link stays.
-@media (max-width: 480px) {
+@include bp.width-below(phone-sm) {
     .switcher__hints {
         display: none;
     }

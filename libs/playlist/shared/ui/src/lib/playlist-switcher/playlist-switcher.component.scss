@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -116,7 +117,7 @@
 
 // On a phone the header row has no width to spare and the trigger may
 // shrink to 88px: the tile and the subtitle go, the name ellipsizes.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .playlist-switcher-trigger app-source-tile,
     .trigger-placeholder-tile,
     .playlist-info .channels-count {

@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../styles/channel-list-layout' as layout;
+@use '../../../../../styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -91,6 +92,6 @@
     color: #fff;
 }
 
-@media only screen and (max-width: 599px) {
+@include bp.width-below(phone) {
     /* Mobile responsive tweaks if needed */
 }

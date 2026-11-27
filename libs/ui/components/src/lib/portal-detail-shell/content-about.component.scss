@@ -1,4 +1,5 @@
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -125,7 +126,7 @@
     }
 }
 
-@media (max-width: 800px) {
+@include bp.width-below(tablet) {
     .about {
         padding: 20px 20px 32px;
 

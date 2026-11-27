@@ -1,3 +1,4 @@
+@use '../../../../../../ui/styles/breakpoints' as bp;
 // Geometry shared by the dashboard rail (`lib-dashboard-rail`) and its
 // loading skeleton (`lib-dashboard-rail-skeleton`): everything that decides
 // a rail's height. The skeleton draws its placeholders inside the same boxes
@@ -38,7 +39,7 @@ $channel-progress-line-height: 1.3;
     // cards at this outer edge, so the edge fades extend by the same amount.
     --rail-bleed: 8px;
 
-    @media (max-width: 720px) {
+    @include bp.width-below(compact) {
         --rail-card-width: min(var(--cover-rail-width, 172px), 140px);
     }
 }

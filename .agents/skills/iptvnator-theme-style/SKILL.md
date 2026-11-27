@@ -14,7 +14,7 @@ description: Use when changing IPTVnator SCSS tokens, shared layout mixins, port
   `libs/ui/styles/_content-grid.scss`, `libs/ui/styles/_portal-sidebar.scss`,
   `libs/ui/styles/_panel-header.scss`, `libs/ui/styles/_detail-view.scss`, and
   `libs/ui/styles/_detail-view-actions.scss`
-- Scales: `libs/ui/styles/_scales.scss`
+- Scales: `libs/ui/styles/_scales.scss`, `_breakpoints.scss`
 - UI policy and migration debt: `docs/architecture/iptvnator-ui-guidelines.md`
 
 The index is a barrel; consumers `@use` partials by relative path.

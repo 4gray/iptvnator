@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 // `--source-row-base` is the surface the list sits on (the page or the
 // popover). Row fills are solid mixes of it, so the status dot's ring, which
@@ -346,7 +347,7 @@ app-source-tile {
 }
 
 // Phones keep the ⋯ menu, which holds every action, and drop the rest.
-@media (max-width: 480px) {
+@include bp.width-below(phone-sm) {
     .source-row {
         gap: 10px;
         padding-inline: 8px;

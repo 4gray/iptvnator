@@ -1,4 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 // The notice shown when the panel's chunk failed to load: the same floating
 // frame and anchor as the panel it stands in for.
@@ -15,7 +16,7 @@
     line-height: 1.4;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-progress-panel-unavailable {
         left: 12px;
     }
