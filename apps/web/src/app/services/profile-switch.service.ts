@@ -1,4 +1,7 @@
-import { commitPersonalScope } from '@iptvnator/services/profiles/active-scope';
+import {
+    activePersonalScope,
+    commitPersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import { EnvironmentInjector, Injectable, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -6,7 +9,6 @@ import { Store } from '@ngrx/store';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistsService } from '@iptvnator/services';
 import { announceActivityChange } from '@iptvnator/services/activity-changes';
-import { activePersonalScope } from '@iptvnator/services/profiles';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { ActivitySyncRuntime } from './activity-sync-runtime';
 import { FavoritesSyncRuntime } from './favorites-sync-runtime';

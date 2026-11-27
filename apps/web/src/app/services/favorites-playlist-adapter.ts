@@ -6,8 +6,10 @@ import {
     m3uFavoriteReference,
     type FavoriteEntry,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import { activePersonalScope } from '@iptvnator/services/profiles';
-import { refuseProfileState } from '@iptvnator/services/profiles/active-scope';
+import {
+    activePersonalScope,
+    refuseProfileState,
+} from '@iptvnator/services/profiles/active-scope';
 import {
     captureFavoriteOwner,
     FavoriteSupersededError,

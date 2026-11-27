@@ -5,7 +5,7 @@ import {
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { personalPositionsUnavailable } from './activity-personal-positions';
 import { ActivitySyncRuntime } from './activity-sync-runtime';
 import type {

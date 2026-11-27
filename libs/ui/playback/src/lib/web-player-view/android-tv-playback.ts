@@ -1,5 +1,4 @@
 import { AndroidPlaybackProfile } from './android-playback-profile';
-import { activePersonalScope } from '@iptvnator/services/profiles';
 import {
     DOCUMENT,
     DestroyRef,
@@ -15,6 +14,7 @@ import {
 } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import {
     createRandomId,
     type ResolvedPortalPlayback,

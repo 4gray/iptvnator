@@ -10,7 +10,7 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     activePersonalScope,
     personalScopeGeneration,
-} from '@iptvnator/services/profiles';
+} from '@iptvnator/services/profiles/active-scope';
 import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';

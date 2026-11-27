@@ -22,7 +22,7 @@ import { SourceSyncService } from '@iptvnator/services/source-sync';
 import {
     activePersonalScope,
     profileSummarySignal,
-} from '@iptvnator/services/profiles';
+} from '@iptvnator/services/profiles/active-scope';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { ActivitySessionScopes } from './activity-session-scopes';
 import { invokeActivityPositions } from './activity-personal-positions';
