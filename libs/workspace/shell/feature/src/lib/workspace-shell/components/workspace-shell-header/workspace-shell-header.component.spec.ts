@@ -666,7 +666,9 @@ describe('WorkspaceShellHeaderComponent', () => {
             join(__dirname, 'workspace-shell-header.component.scss'),
             'utf8'
         );
-        const phoneStart = styleSource.indexOf('@media (max-width: 640px)');
+        const phoneStart = styleSource.indexOf(
+            '@include bp.width-below(phone)'
+        );
 
         expect(styleSource.indexOf('.header-back--yields')).toBeGreaterThan(
             phoneStart
