@@ -54,7 +54,9 @@ export const CATEGORIES = {
  */
 export const CATEGORY_KEYS = [...Object.keys(CATEGORIES), 'breakpoint'];
 
-const MEDIA_PRELUDE = /@media([^{;]*)\{/g;
+// The prelude runs to the rule's `{`; a Sass interpolation (`#{bp.…}`) is
+// part of it, so a literal after one is still counted.
+const MEDIA_PRELUDE = /@media((?:#\{[^}]*\}|[^{;])*)\{/g;
 const MEDIA_FEATURE =
     /\((?:min|max)-(?:width|height):\s*[\d.]+(?:px|em|rem)\)/g;
 

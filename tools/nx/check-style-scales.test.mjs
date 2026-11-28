@@ -104,6 +104,7 @@ test('counts literal viewport widths and heights in @media, not steps or contain
         '@media (max-width: 640px) { .a { color: red; } }',
         '@media (max-width:560px) and (min-height: 601px) { .b { top: 0; } }',
         '@media #{bp.width-below(phone)} and (pointer: coarse) { .c { top: 0; } }',
+        '@media #{bp.width-below(phone)} and (max-height: 555px) { .g { top: 0; } }',
         '@include bp.width-below(tablet) { .d { top: 0; } }',
         '@container panel (max-width: 300px) { .e { top: 0; } }',
         '@media (prefers-reduced-motion: reduce) { .f { top: 0; } }',
@@ -115,8 +116,9 @@ test('counts literal viewport widths and heights in @media, not steps or contain
         [1, '(max-width: 640px)'],
         [2, '(max-width: 560px)'],
         [2, '(min-height: 601px)'],
+        [4, '(max-height: 555px)'],
     ]);
-    assert.equal(countDistinct(findLiterals('a.scss', source)).breakpoint, 3);
+    assert.equal(countDistinct(findLiterals('a.scss', source)).breakpoint, 4);
 });
 
 test('flags text below the 11px floor, in font-size and the font shorthand', () => {
