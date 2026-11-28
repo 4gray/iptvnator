@@ -251,3 +251,59 @@ test('Xtream movie cache cannot recover after a conflict followed by an outage',
     tmdb = 100;
     assert.match((await provider.resolve(cached, signal)).url, /42\.mp4$/);
 });
+
+test('a late canceled Xtream reply cannot revoke a verified offline movie', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    const verified = {
+        info: { tmdb_id: 100 },
+        movie_data: { stream_id: 42, container_extension: 'mp4' },
+    };
+    let response: Promise<unknown> | undefined;
+    let online = true;
+    transport.request = async (_source, _route, params) => {
+        if (!online) throw new Error('Synthetic outage');
+        assert.equal(params.action, 'get_vod_info');
+        return response ?? verified;
+    };
+    const favorite = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
+    assert(favorite);
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    try {
+        const selected = await provider.details(favorite, signal);
+        online = false;
+        assert.match(
+            (await provider.resolve(selected, signal)).url,
+            /42\.mp4$/
+        );
+        online = true;
+        let reply!: (value: unknown) => void;
+        response = new Promise<unknown>((resolve) => {
+            reply = resolve;
+        });
+        const controller = new AbortController();
+        const pending = provider.resolve(selected, controller.signal);
+        controller.abort();
+        reply({ ...verified, info: { tmdb_id: 200 } });
+        const result = await pending.catch((error: unknown) => error);
+        online = false;
+        assert.match(
+            (await provider.resolve(selected, signal)).url,
+            /42\.mp4$/
+        );
+        assert(result instanceof Error);
+        assert.equal(result.name, 'AbortError');
+    } finally {
+        provider.dispose();
+    }
+});

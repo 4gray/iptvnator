@@ -325,6 +325,7 @@ export async function savedXtreamMovieSource(
 ) {
     const id = xtreamId(item.providerId) ?? item.providerId;
     const check = <T>(verify: () => T) => {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         try {
             return verify();
         } catch (failure) {

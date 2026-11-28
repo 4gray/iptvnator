@@ -152,6 +152,7 @@ export class XtreamProvider implements ProviderClient {
         if (item.kind === 'episode') return item;
         const request = item.kind === 'series' ? ++this.seriesRequest : 0;
         const result = await this.loadDetails(item, signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (request) {
             const id = xtreamId(item.providerId) ?? item.providerId;
             if ((this.seriesProofs.get(id)?.request ?? 0) > request)
@@ -298,8 +299,6 @@ export class XtreamProvider implements ProviderClient {
                 const streams = rows(
                     await this.client.request('get_live_streams', {}, signal)
                 );
-                if (signal.aborted)
-                    throw new DOMException('Aborted', 'AbortError');
                 const id = xtreamId(item.providerId);
                 const matching = streams.filter(
                     (stream) =>

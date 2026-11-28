@@ -332,7 +332,7 @@ test('episode presentation repair keeps its typed Stalker parent and incarnation
     assert.equal(repaired.positions[episode.id].seconds, 15);
 });
 
-test('an offline archive episode records the original parent source on its checkpoint', () => {
+test('offline Stalker episode checkpoints retain the original parent source', () => {
     const parent = resolveFavoriteMedia(source, {
         ...address,
         content: {
@@ -355,32 +355,45 @@ test('an offline archive episode records the original parent source on its check
         },
         parent
     );
-    const data = recordProgress(
-        { ...initialData(), sources: [source] },
-        {
-            item: episode,
-            seconds: 10,
-            duration: 100,
-            updated: 1,
-        }
-    );
-    const replay = withSeriesContext(episode, {
+    const verified = {
+        ...parent,
+        raw: {
+            ...parent.raw,
+            sharedFavoriteIncarnation: address.sourceIncarnation,
+        },
+    };
+    const archive = {
         ...parent,
         raw: {
             ...parent.raw,
             localFavoriteArchive: true,
             sharedFavoriteEditIncarnation: address.sourceIncarnation,
         },
-    });
-    const recorded = recordProgress(data, {
-        item: replay,
-        seconds: 25,
-        duration: 100,
-        updated: 2,
-    });
-    assert.equal(
-        seriesForEpisode(recorded.positions[episode.id].item)?.raw
-            .sharedFavoriteIncarnation,
-        address.sourceIncarnation
-    );
+    };
+    for (const [original, replay] of [
+        [parent, archive],
+        [verified, parent],
+    ]) {
+        const progress = {
+            item: withSeriesContext(episode, original),
+            seconds: 10,
+            duration: 100,
+            updated: 1,
+        };
+        const data = recordProgress(
+            { ...initialData(), sources: [source] },
+            progress
+        );
+        const recorded = recordProgress(data, {
+            ...progress,
+            item: withSeriesContext(episode, replay),
+            seconds: 25,
+            updated: 2,
+        });
+        assert.equal(
+            seriesForEpisode(recorded.positions[episode.id].item)?.raw
+                .sharedFavoriteIncarnation,
+            address.sourceIncarnation
+        );
+    }
 });

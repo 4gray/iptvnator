@@ -135,7 +135,11 @@ export function preserveViewingIdentity(
             ...item,
             raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
         };
-    if (provider === 'xtream' && previous && parent) {
+    if (
+        (provider === 'xtream' || provider === 'stalker') &&
+        previous &&
+        parent
+    ) {
         const saved = seriesForEpisode(previous);
         if (
             sameSeriesIdentity(parent, saved, provider) &&
