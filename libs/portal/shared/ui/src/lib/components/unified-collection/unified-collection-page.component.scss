@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../../../../ui/styles/app-controls' as controls;
 @use '../../styles/skeleton';
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -105,7 +106,7 @@
     flex: none;
     margin-inline-start: calc(-1 * var(--app-space-1-5));
 
-    @media (max-width: 640px) {
+    @include bp.width-below(phone) {
         display: none;
     }
 }
@@ -187,7 +188,7 @@
     row-gap: 0;
     border-bottom: 0;
 
-    @media (min-width: 641px) {
+    @include bp.width-above(phone) {
         // Extend the header separator through the resize gutter.
         margin-inline-end: -8px;
     }

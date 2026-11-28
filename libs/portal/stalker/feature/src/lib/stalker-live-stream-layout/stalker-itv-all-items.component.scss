@@ -1,5 +1,6 @@
 @use '../../../../../../ui/styles/panel-header' as panel;
 @use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     align-self: stretch;
@@ -84,7 +85,7 @@
     margin-inline: auto;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .category-content-header {
         padding-inline: 12px;
     }

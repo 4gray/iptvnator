@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     // Status colours: the app's accent, success and danger text; the queue
@@ -288,7 +289,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-progress-panel {
         left: 12px;
     }

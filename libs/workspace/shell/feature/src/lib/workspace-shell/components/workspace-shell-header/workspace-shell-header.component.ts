@@ -18,6 +18,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 import { PlaylistSwitcherComponent } from '@iptvnator/playlist/shared/ui';
 import {
     WorkspaceBackTarget,
@@ -36,9 +40,6 @@ import {
     measureHeaderSpare,
     resolveHeaderOverflowCount,
 } from './workspace-shell-header-overflow';
-
-/** Mirrors the stylesheet's phone breakpoint, where the rail toggle hides. */
-const PHONE_VIEWPORT_QUERY = '(max-width: 640px)';
 
 @Component({
     selector: 'app-workspace-shell-header',
@@ -231,8 +232,9 @@ export class WorkspaceShellHeaderComponent {
 
     constructor() {
         const destroyRef = inject(DestroyRef);
-        if (typeof window !== 'undefined' && window.matchMedia) {
-            const query = window.matchMedia(PHONE_VIEWPORT_QUERY);
+        // The phone breakpoint, where the rail toggle hides.
+        const query = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+        if (query) {
             const onChange = () => this.phoneViewport.set(query.matches);
             query.addEventListener?.('change', onChange);
             destroyRef.onDestroy(() =>
@@ -474,8 +476,5 @@ export class WorkspaceShellHeaderComponent {
 }
 
 function matchesPhoneViewport(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        !!window.matchMedia?.(PHONE_VIEWPORT_QUERY).matches
-    );
+    return viewportMediaQuery(PHONE_VIEWPORT_QUERY)?.matches ?? false;
 }

@@ -1,3 +1,4 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: flex;
     flex-direction: column;
@@ -79,7 +80,7 @@
         right: 0;
         width: var(--app-space-2);
 
-        @media (max-width: 640px) {
+        @include bp.width-below(phone) {
             display: none;
         }
     }
@@ -116,7 +117,7 @@
 // drawer in by toggling the `drawer-open` class on this host. Hidden state
 // uses visibility (delayed until the slide-out finishes) so the off-screen
 // panel can't be tabbed or scrolled into.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         position: fixed;
         top: 0;
