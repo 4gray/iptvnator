@@ -102,6 +102,9 @@ export async function hydrateSharedStalker(
             raw: {
                 ...media.raw,
                 favoriteContentType: type,
+                localFavoriteArchive: item.raw.localFavoriteArchive,
+                sharedFavoriteEditIncarnation:
+                    item.raw.sharedFavoriteEditIncarnation,
                 sharedFavoriteIncarnation: item.raw.sharedFavoriteIncarnation,
                 sharedReference: ref,
             },

@@ -2,11 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     createProvider,
+    disconnectLibrary,
+    favoriteItems,
+    hasRetiredViewingSource,
+    mergeLibrary,
     ProviderTransport,
     resolveFavoriteMedia,
+    scopeFavoriteSelection,
 } from '@iptvnator/tv/data-access';
 import {
     initialData,
+    recordProgress,
     recoverSeriesContext,
     seriesForEpisode,
     withSeriesContext,
@@ -33,6 +39,93 @@ const address: FavoriteAddress = {
     content: { provider: 'stalker', kind: 'live', id: '42' },
 };
 const signal = new AbortController().signal;
+
+test('a hydrated Stalker archive keeps its source when updating an older checkpoint', async () => {
+    const linked = { ...source, libraryId: address.sourceId };
+    const library = {
+        url: 'https://library.example',
+        instanceId: address.instanceId,
+        token: '',
+        lastSync: 0,
+        originals: {},
+    };
+    const row = resolveFavoriteMedia(linked, {
+        ...address,
+        content: { provider: 'stalker', kind: 'movie', id: '42' },
+    });
+    assert(row);
+    const progress = { item: row, seconds: 20, duration: 100, updated: 1 };
+    const data = recordProgress(
+        { ...initialData(), sources: [linked] },
+        progress
+    );
+    const disconnected = disconnectLibrary({
+        ...data,
+        library,
+        favorites: [
+            {
+                ...row,
+                raw: {
+                    ...row.raw,
+                    sharedFavoriteIncarnation: address.sourceIncarnation,
+                },
+            },
+        ],
+    });
+    const [archive] = favoriteItems(disconnected);
+    assert(archive);
+    const transport = new ProviderTransport('https://backend.example');
+    const url = 'https://media.example/original.mp4';
+    transport.request = async () => ({
+        js: {
+            total_items: 1,
+            data: [{ id: '42', cmd: url, use_http_tmp_link: 0 }],
+        },
+    });
+    const provider = createProvider(
+        disconnected.sources[0],
+        transport,
+        async () => undefined
+    );
+    try {
+        const details = scopeFavoriteSelection(
+            await provider.details(archive, signal),
+            disconnected
+        );
+        assert.equal((await provider.resolve(details, signal)).url, url);
+        const replayed = recordProgress(disconnected, {
+            ...progress,
+            item: details,
+            updated: 2,
+        });
+        const relinked = mergeLibrary(
+            replayed,
+            library,
+            [{ ...linked, id: 'synthetic-remote' }],
+            {
+                [address.sourceId]: {
+                    sourceId: address.sourceId,
+                    sourceIncarnation: 'replacement',
+                    provider: 'stalker',
+                },
+            }
+        );
+        const saved = relinked.history[0].item;
+        assert.equal(
+            saved.raw.sharedFavoriteIncarnation,
+            address.sourceIncarnation
+        );
+        assert.equal(
+            hasRetiredViewingSource(
+                scopeFavoriteSelection(saved, relinked),
+                relinked
+            ),
+            true
+        );
+    } finally {
+        provider.dispose();
+    }
+});
 
 test('a watchdog repair consumes the playback repair budget before creating a live link', async () => {
     let handshakes = 0;
@@ -237,4 +330,57 @@ test('episode presentation repair keeps its typed Stalker parent and incarnation
     };
     assert.equal(withSeriesContext(episode, replacement), episode);
     assert.equal(repaired.positions[episode.id].seconds, 15);
+});
+
+test('an offline archive episode records the original parent source on its checkpoint', () => {
+    const parent = resolveFavoriteMedia(source, {
+        ...address,
+        content: {
+            provider: 'stalker',
+            kind: 'series',
+            mode: 'regular',
+            id: '42',
+        },
+    });
+    assert(parent);
+    const episode = withSeriesContext(
+        {
+            id: 'synthetic-episode',
+            sourceId: source.id,
+            providerId: '1',
+            kind: 'episode',
+            title: 'Synthetic episode',
+            parentId: parent.id,
+            raw: {},
+        },
+        parent
+    );
+    const data = recordProgress(
+        { ...initialData(), sources: [source] },
+        {
+            item: episode,
+            seconds: 10,
+            duration: 100,
+            updated: 1,
+        }
+    );
+    const replay = withSeriesContext(episode, {
+        ...parent,
+        raw: {
+            ...parent.raw,
+            localFavoriteArchive: true,
+            sharedFavoriteEditIncarnation: address.sourceIncarnation,
+        },
+    });
+    const recorded = recordProgress(data, {
+        item: replay,
+        seconds: 25,
+        duration: 100,
+        updated: 2,
+    });
+    assert.equal(
+        seriesForEpisode(recorded.positions[episode.id].item)?.raw
+            .sharedFavoriteIncarnation,
+        address.sourceIncarnation
+    );
 });

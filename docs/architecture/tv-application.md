@@ -493,7 +493,8 @@ incarnation before choosing progress keys. Private archive keys stay local;
 portable imports resolve progress again against their receiving incarnation.
 Archive checkpoints preserve their original incarnation after the archive entry is removed.
 Replaying a disconnected archive records its captured incarnation even when the
-older checkpoint predates library verification.
+older checkpoint predates library verification. Stalker hydration retains that
+capture, and episode checkpoints record it on the parent series.
 Scoped keys recheck enriched identity metadata before selecting or writing
 progress. Movie playback, watch and reset actions await missing provider details
 before committing a borrowed key; playback retains the revision captured at intent.

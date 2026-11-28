@@ -99,32 +99,45 @@ export function preserveViewingIdentity(
     previous?: Media,
     provider?: Provider
 ): Media {
+    let parent = seriesForEpisode(item);
+    const owner = parent ?? item;
     const archivedIncarnation =
-        item.raw.localFavoriteArchive === true
-            ? item.raw.sharedFavoriteEditIncarnation
+        owner.raw.localFavoriteArchive === true
+            ? owner.raw.sharedFavoriteEditIncarnation
             : undefined;
+    if (
+        typeof archivedIncarnation === 'string' &&
+        owner.raw.sharedFavoriteIncarnation == null
+    ) {
+        const scoped = {
+            ...owner,
+            raw: {
+                ...owner.raw,
+                sharedFavoriteIncarnation: archivedIncarnation,
+            },
+        };
+        if (parent) {
+            parent = scoped;
+            item = withSeriesContext(item, parent);
+        } else item = scoped;
+    }
     const previousMatches =
         item.viewingBaseId !== undefined ||
         (previous?.kind === item.kind &&
             previous.sourceId === item.sourceId &&
             previous.providerId === item.providerId &&
             compatibleMediaIdentity(previous, item));
-    const incarnation =
-        typeof archivedIncarnation === 'string'
-            ? archivedIncarnation
-            : previousMatches
-              ? previous?.raw.sharedFavoriteIncarnation
-              : undefined;
+    const incarnation = previousMatches
+        ? previous?.raw.sharedFavoriteIncarnation
+        : undefined;
     if (item.raw.sharedFavoriteIncarnation == null && incarnation !== undefined)
         item = {
             ...item,
             raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
         };
-    if (provider === 'xtream' && previous && item.kind === 'episode') {
-        const parent = seriesForEpisode(item);
+    if (provider === 'xtream' && previous && parent) {
         const saved = seriesForEpisode(previous);
         if (
-            parent &&
             sameSeriesIdentity(parent, saved, provider) &&
             findEpisode(previous, [item], provider)
         )
