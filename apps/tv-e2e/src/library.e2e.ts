@@ -449,7 +449,7 @@ for (const flow of ['favorites', 'home', 'recreated', 'archive'] as const)
                             },
                         },
                         operation: {
-                            operationId: `synthetic-missing-${flow}`,
+                            operationId: `synthetic-missing-${context.sourceIncarnation}`,
                             deviceId: 'synthetic-web-device',
                             expectedRevision: 0,
                             member: true,
@@ -476,6 +476,18 @@ for (const flow of ['favorites', 'home', 'recreated', 'archive'] as const)
                 );
                 if (!linked)
                     throw new Error('Synthetic linked source is missing');
+                const address = page.url();
+                await page.route(address, (route) =>
+                    route.fulfill({
+                        contentType: 'text/html',
+                        body: '<!doctype html>',
+                    })
+                );
+                try {
+                    await page.reload();
+                } finally {
+                    await page.unroute(address);
+                }
                 await page.evaluate(async (localId) => {
                     await new Promise<void>((resolve, reject) => {
                         const open = indexedDB.open('iptvnator-tv-user-data');

@@ -48,6 +48,15 @@ async function refresh(page: Page) {
     await settings(page);
     await page.getByTestId('favorites-sync-refresh').click();
 }
+async function expectEmptyFavorites(page: Page) {
+    await expect(
+        page.getByRole('region', { name: 'Channels' }).getByRole('heading', {
+            name: 'No live TV favorites yet',
+            exact: true,
+        })
+    ).toBeVisible();
+    await expect(page.locator('.content-toggle')).toHaveCount(0);
+}
 async function detail(page: Page, provider: 'xtream' | 'stalker') {
     await openSources(page);
     await sourceRowByTitle(page, 'Synthetic shared favorites')
@@ -92,7 +101,7 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await expect(dialog).toBeHidden();
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
-    await expect(page.locator('app-state-view')).toBeVisible();
+    await expectEmptyFavorites(page);
     await expect(contentCardByTitle(page, title)).toHaveCount(0);
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -195,17 +204,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             expect(await list()).toHaveLength(0);
             await settings(desktop.mainWindow, true);
             await openGlobalFavorites(desktop.mainWindow);
-            await expect(
-                desktop.mainWindow
-                    .getByRole('region', { name: 'Channels' })
-                    .getByRole('heading', {
-                        name: 'No live TV favorites yet',
-                        exact: true,
-                    })
-            ).toBeVisible();
-            await expect(
-                desktop.mainWindow.locator('.content-toggle')
-            ).toHaveCount(0);
+            await expectEmptyFavorites(desktop.mainWindow);
             await page.getByTestId('favorites-import-preview').click();
             await expect(
                 page.getByTestId('favorites-import-confirm')

@@ -1,7 +1,8 @@
 import {
     normalizeXtreamCatalogFavoriteIdentity,
     normalizeXtreamFavoriteIdentity,
-} from '../content-metadata-identity';
+    normalizeXtreamFavoriteReleaseYear,
+} from '../../favorites-sync';
 import {
     assertFavoriteLocalRecord,
     assertFavoriteState,
@@ -39,6 +40,7 @@ it('normalizes Xtream catalog date aliases without accepting placeholder years',
     expect(
         normalizeXtreamCatalogFavoriteIdentity({ releaseDate: false })
     ).toEqual({ tmdbId: undefined, releaseYear: undefined });
+    expect(normalizeXtreamFavoriteReleaseYear('1895-12-28')).toBe(1895);
 });
 import type {
     FavoriteLocalRecord,
