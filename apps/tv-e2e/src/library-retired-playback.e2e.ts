@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { resolveFavoriteMedia } from '@iptvnator/tv/data-access';
 import {
+    addSource,
+    backFromPlayback,
     backend,
     cardAction,
     chooseTv,
@@ -13,6 +15,104 @@ import {
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 import { prepareLiveMedia } from './live-media';
 import type { UserData } from '@iptvnator/tv/util';
+
+test('History rejects a retired M3U checkpoint updated from a disconnected archive', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    const sourceId = 'synthetic-archive-provenance';
+    const playlist = `${xtream}/playlist.m3u`;
+    const originalUrl = 'https://media.example/old-channel';
+    let url = originalUrl;
+    await put(request, sourceId, { url: playlist });
+    await start(page);
+    await page.route('**/parse?**', (route) =>
+        route.fulfill({
+            json: {
+                playlist: {
+                    items: [
+                        {
+                            name:
+                                url === originalUrl
+                                    ? 'Synthetic old channel'
+                                    : 'Synthetic replacement channel',
+                            url,
+                        },
+                    ],
+                },
+            },
+        })
+    );
+    await addSource(page, 'm3u', { url: playlist });
+    await prepareLiveMedia(page);
+    await page.locator('.channel').first().click();
+    await expect
+        .poll(async () => (await snapshot(page)).history[0]?.item.providerId)
+        .toBe(originalUrl);
+    const initial = (await snapshot(page)).history[0];
+    expect(initial.item.raw.sharedFavoriteIncarnation).toBeUndefined();
+
+    const pane = await connect(page);
+    const first = (await snapshot(page)).sharedFavoriteContexts[sourceId]
+        .sourceIncarnation;
+    await nav(page, 'TV');
+    await page.locator('.channel').first().focus();
+    await page.getByRole('button', { name: 'Favorite channel' }).click();
+    await expect
+        .poll(
+            async () =>
+                (await snapshot(page)).favorites[0]?.raw
+                    .sharedFavoriteIncarnation
+        )
+        .toBe(first);
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await pane.getByRole('button', { name: 'Disconnect library' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).library)
+        .toBeUndefined();
+
+    await nav(page, 'Favorites');
+    await page.locator('[data-focus="favorites:live"]').click();
+    await page
+        .getByRole('button', { name: /Synthetic old channel/ })
+        .first()
+        .click();
+    await expect
+        .poll(
+            async () =>
+                (await snapshot(page)).positions[initial.item.id]?.item.raw
+                    .sharedFavoriteIncarnation
+        )
+        .toBe(first);
+    await backFromPlayback(page);
+
+    expect(
+        (
+            await request.delete(`${server}/v1/playlists/${sourceId}`, {
+                headers,
+            })
+        ).ok()
+    ).toBe(true);
+    url = 'https://media.example/replacement-channel';
+    await put(request, sourceId, { url: playlist });
+    await connect(page);
+    const connected = await snapshot(page);
+    const replacement = connected.sharedFavoriteContexts[sourceId];
+    expect(replacement.sourceIncarnation).not.toBe(first);
+    await nav(page, 'History');
+    await cardAction(page, page.locator('.resume-card').first(), 'Watch live');
+    await expect(page.getByRole('alert')).toContainText(
+        'Playback could not be resolved'
+    );
+    await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
+    expect((await snapshot(page)).positions[initial.item.id]).toEqual(
+        connected.positions[initial.item.id]
+    );
+});
 
 test('library reconnect verifies TV-only source identity when the server URL changes', async ({
     page,

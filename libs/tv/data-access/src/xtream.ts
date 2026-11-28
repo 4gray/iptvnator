@@ -6,8 +6,6 @@ import {
 import {
     Catalog,
     CatalogSort,
-    sortCatalog,
-    catalogTitleMatcher,
     Kind,
     Media,
     Source,
@@ -31,19 +29,7 @@ import {
     savedXtreamMovieSource,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
-
-function isCatalogOrderCacheEnabled(): boolean {
-    try {
-        return (
-            typeof window === 'undefined' ||
-            window.localStorage.getItem(
-                'iptvnator.tv.disableXtreamCatalogOrderCache'
-            ) !== '1'
-        );
-    } catch {
-        return true;
-    }
-}
+import { XtreamCatalogOrder } from './xtream-catalog-order';
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -60,12 +46,7 @@ export class XtreamProvider implements ProviderClient {
     private seriesRequest = 0;
     private detailProofs = new WeakMap<object, object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
-    private readonly reuseCatalogOrder = isCatalogOrderCacheEnabled();
-    private sortedRows?: {
-        key: string;
-        data: Record<string, unknown>[];
-        order: Record<string, unknown>[];
-    };
+    private readonly catalogOrder = new XtreamCatalogOrder();
     constructor(
         private source: Source,
         transport: ProviderTransport
@@ -132,37 +113,14 @@ export class XtreamProvider implements ProviderClient {
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const order = kind === 'live' ? 'provider' : sort;
-        const listKey = JSON.stringify([kind, category, query, order]);
-        const cached = this.sortedRows;
-        let sorted =
-            cached?.data === data && cached.key === listKey
-                ? cached.order
-                : undefined;
-        if (!sorted) {
-            const matchesTitle = catalogTitleMatcher(query);
-            const matching = [];
-            for (const raw of data) {
-                if (category && text(raw.category_id) !== category) continue;
-                const title = text(raw.name ?? raw.title);
-                if (!matchesTitle(title)) continue;
-                matching.push({
-                    raw,
-                    title,
-                    addedAt:
-                        order === 'recent'
-                            ? xtreamCatalogTimestamp(raw, kind === 'series')
-                            : undefined,
-                });
-            }
-            sorted = sortCatalog(matching, order).map(({ raw }) => raw);
-            if (
-                this.reuseCatalogOrder &&
-                !signal.aborted &&
-                this.catalogs.get(type) === data
-            )
-                this.sortedRows = { key: listKey, data, order: sorted };
-        }
+        const sorted = this.catalogOrder.rows(
+            data,
+            kind,
+            category,
+            query,
+            sort,
+            !signal.aborted && this.catalogs.get(type) === data
+        );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
             items: sorted
@@ -439,6 +397,6 @@ export class XtreamProvider implements ProviderClient {
     dispose() {
         this.catalogs.clear();
         this.seriesProofs.clear();
-        this.sortedRows = undefined;
+        this.catalogOrder.clear();
     }
 }

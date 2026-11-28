@@ -99,16 +99,23 @@ export function preserveViewingIdentity(
     previous?: Media,
     provider?: Provider
 ): Media {
-    const incarnation = previous?.raw.sharedFavoriteIncarnation;
-    if (
-        (item.viewingBaseId !== undefined ||
-            (previous?.kind === item.kind &&
-                previous.sourceId === item.sourceId &&
-                previous.providerId === item.providerId &&
-                compatibleMediaIdentity(previous, item))) &&
-        item.raw.sharedFavoriteIncarnation == null &&
-        incarnation !== undefined
-    )
+    const archivedIncarnation =
+        item.raw.localFavoriteArchive === true
+            ? item.raw.sharedFavoriteEditIncarnation
+            : undefined;
+    const previousMatches =
+        item.viewingBaseId !== undefined ||
+        (previous?.kind === item.kind &&
+            previous.sourceId === item.sourceId &&
+            previous.providerId === item.providerId &&
+            compatibleMediaIdentity(previous, item));
+    const incarnation =
+        typeof archivedIncarnation === 'string'
+            ? archivedIncarnation
+            : previousMatches
+              ? previous?.raw.sharedFavoriteIncarnation
+              : undefined;
+    if (item.raw.sharedFavoriteIncarnation == null && incarnation !== undefined)
         item = {
             ...item,
             raw: { ...item.raw, sharedFavoriteIncarnation: incarnation },
