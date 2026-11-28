@@ -31,6 +31,20 @@ import {
     savedXtreamMovieSource,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
+
+function isCatalogOrderCacheEnabled(): boolean {
+    try {
+        return (
+            typeof window === 'undefined' ||
+            window.localStorage.getItem(
+                'iptvnator.tv.disableXtreamCatalogOrderCache'
+            ) !== '1'
+        );
+    } catch {
+        return true;
+    }
+}
+
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -46,6 +60,12 @@ export class XtreamProvider implements ProviderClient {
     private seriesRequest = 0;
     private detailProofs = new WeakMap<object, object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
+    private readonly reuseCatalogOrder = isCatalogOrderCacheEnabled();
+    private sortedRows?: {
+        key: string;
+        data: Record<string, unknown>[];
+        order: Record<string, unknown>[];
+    };
     constructor(
         private source: Source,
         transport: ProviderTransport
@@ -95,8 +115,7 @@ export class XtreamProvider implements ProviderClient {
         sort: CatalogSort = 'recent'
     ): Promise<Catalog> {
         const type = kind === 'movie' ? 'vod' : kind;
-        const key = type;
-        let data = this.catalogs.get(key);
+        let data = this.catalogs.get(type);
         if (!data) {
             data = rows(
                 await this.client.request(
@@ -105,7 +124,7 @@ export class XtreamProvider implements ProviderClient {
                     signal
                 )
             );
-            if (!signal.aborted) this.catalogs.set(key, data);
+            if (!signal.aborted) this.catalogs.set(type, data);
         }
         const categories = rows(
             await this.client.request(`get_${type}_categories`, {}, signal)
@@ -113,23 +132,49 @@ export class XtreamProvider implements ProviderClient {
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const matchesTitle = catalogTitleMatcher(query);
-        const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
-        const items = data
-            .map((r) =>
-                this.media(r, kind, categoryNames.get(text(r.category_id)))
+        const order = kind === 'live' ? 'provider' : sort;
+        const listKey = JSON.stringify([kind, category, query, order]);
+        const cached = this.sortedRows;
+        let sorted =
+            cached?.data === data && cached.key === listKey
+                ? cached.order
+                : undefined;
+        if (!sorted) {
+            const matchesTitle = catalogTitleMatcher(query);
+            const matching = [];
+            for (const raw of data) {
+                if (category && text(raw.category_id) !== category) continue;
+                const title = text(raw.name ?? raw.title);
+                if (!matchesTitle(title)) continue;
+                matching.push({
+                    raw,
+                    title,
+                    addedAt:
+                        order === 'recent'
+                            ? xtreamCatalogTimestamp(raw, kind === 'series')
+                            : undefined,
+                });
+            }
+            sorted = sortCatalog(matching, order).map(({ raw }) => raw);
+            if (
+                this.reuseCatalogOrder &&
+                !signal.aborted &&
+                this.catalogs.get(type) === data
             )
-            .filter(
-                (m) =>
-                    (!category || m.category === category) &&
-                    matchesTitle(m.title)
-            );
+                this.sortedRows = { key: listKey, data, order: sorted };
+        }
+        const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
-            items: sortCatalog(
-                items,
-                kind === 'live' ? 'provider' : sort
-            ).slice(page * 60, (page + 1) * 60),
-            total: items.length,
+            items: sorted
+                .slice(page * 60, (page + 1) * 60)
+                .map((raw) =>
+                    this.media(
+                        raw,
+                        kind,
+                        categoryNames.get(text(raw.category_id))
+                    )
+                ),
+            total: sorted.length,
             page,
             categories,
         };
@@ -394,5 +439,6 @@ export class XtreamProvider implements ProviderClient {
     dispose() {
         this.catalogs.clear();
         this.seriesProofs.clear();
+        this.sortedRows = undefined;
     }
 }
