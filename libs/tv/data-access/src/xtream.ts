@@ -298,7 +298,8 @@ export class XtreamProvider implements ProviderClient {
                 const streams = rows(
                     await this.client.request('get_live_streams', {}, signal)
                 );
-                this.catalogs.set('live', streams);
+                if (signal.aborted)
+                    throw new DOMException('Aborted', 'AbortError');
                 const id = xtreamId(item.providerId);
                 const matching = streams.filter(
                     (stream) =>

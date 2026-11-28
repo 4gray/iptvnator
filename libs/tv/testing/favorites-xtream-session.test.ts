@@ -26,6 +26,50 @@ const address: FavoriteAddress = {
 };
 const signal = new AbortController().signal;
 
+for (const canceled of [false, true])
+    test(`Xtream Live keeps its browse catalog after a ${canceled ? 'canceled' : 'malformed'} favorite lookup`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        let liveRequests = 0;
+        let reply!: (value: unknown) => void;
+        const pending = new Promise<unknown>((resolve) => {
+            reply = resolve;
+        });
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_live_categories') return [];
+            assert.equal(params.action, 'get_live_streams');
+            return ++liveRequests === 1
+                ? [{ stream_id: 42, name: 'Synthetic browse channel' }]
+                : pending;
+        };
+        const client = createProvider(source, transport, async () => undefined);
+        const item = resolveFavoriteMedia(source, {
+            ...address,
+            content: { provider: 'xtream', kind: 'live', id: '42' },
+        });
+        assert(item);
+        const browse = () => client.catalog('live', '', 0, '', signal);
+        try {
+            const original = await browse();
+            assert.equal(original.items.length, 1);
+            const controller = new AbortController();
+            const lookup = client.resolve(item, controller.signal);
+            if (canceled) controller.abort();
+            reply(
+                canceled
+                    ? [{ stream_id: 42, name: 'Synthetic late channel' }]
+                    : {}
+            );
+            await assert.rejects(
+                lookup,
+                canceled ? { name: 'AbortError' } : /unavailable/
+            );
+            assert.deepEqual((await browse()).items, original.items);
+            assert.equal(liveRequests, 2);
+        } finally {
+            client.dispose();
+        }
+    });
+
 test('a year-only shared movie retains the identity established by opening details', async () => {
     const transport = new ProviderTransport('https://backend.example');
     let replacement = false;

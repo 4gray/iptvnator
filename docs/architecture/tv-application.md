@@ -876,10 +876,11 @@ physical-device check.
 
 Separate request lanes own catalog/detail, EPG and playback resolution.
 Superseding requests abort transport and lose publication rights, even if a
-transport later delivers a response. Movies, series, search and live lists append
-provider pages near the scroll boundary. A failed append preserves loaded rows
-and exposes Retry loading; repeated/duplicate pages cannot create an endless
-request loop. Source/category/query changes cancel the append lane. Returning
+transport later delivers a response. Xtream live favorite playback verifies
+fresh rows without replacing the browse catalog. Movies, series, search and live
+lists append provider pages near the scroll boundary. A failed append preserves
+loaded rows and exposes Retry loading. Repeated or duplicate pages cannot create
+an endless request loop. Source/category/query changes cancel the append lane. Returning
 from details retains the active query's loaded items, identity and scroll offset.
 
 `VirtualCollection` windows the DOM with measured row geometry and spacer
