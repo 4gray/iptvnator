@@ -8,7 +8,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 for (const archived of [false, true])
-    test(`${archived ? 'An archived' : 'A catalog'} detail opened before source recreation cannot edit the new source`, async ({
+    test(`${archived ? 'An archived' : 'A catalog'} detail opened before source recreation cannot use the new source`, async ({
         page,
         request,
     }) => {
@@ -34,7 +34,29 @@ for (const archived of [false, true])
                 ?.sourceIncarnation;
         const previous = await generation();
         expect(previous).toBeTruthy();
+        let replaced = false;
         if (archived) {
+            await page.route('**/xtream?**', (route) => {
+                const action = new URL(route.request().url()).searchParams.get(
+                    'action'
+                );
+                if (action !== 'get_vod_info') return route.fallback();
+                return route.fulfill({
+                    json: {
+                        payload: {
+                            info: {
+                                name: replaced
+                                    ? 'Synthetic replacement detail'
+                                    : 'Synthetic archived movie',
+                            },
+                            movie_data: {
+                                stream_id: 1,
+                                direct_source: `${xtream}/tv-test-media.webm`,
+                            },
+                        },
+                    },
+                });
+            });
             const address = page.url();
             await page.route(address, (route) =>
                 route.fulfill({
@@ -125,6 +147,7 @@ for (const archived of [false, true])
                 })
             ).ok()
         ).toBe(true);
+        replaced = true;
         await put(request, sourceId, source);
         if (archived) {
             const instanceId = (await snapshot(page)).library!.instanceId;
@@ -200,5 +223,19 @@ for (const archived of [false, true])
                     (progress) => progress.seconds === 20
                 )
             ).toBe(true);
+            const resume = page.getByRole('button', {
+                name: 'Resume from 0:20 ▶',
+            });
+            await expect(resume).toBeVisible();
+            await resume.click();
+            await expect(
+                page.getByText(
+                    'Playback could not be resolved. Check the source and retry.'
+                )
+            ).toBeVisible();
+            await expect(page.locator('.native-player.fullscreen')).toHaveCount(
+                0
+            );
+            expect((await snapshot(page)).positions).toEqual(positions);
         } else expect((await snapshot(page)).sharedFavorites).toEqual({});
     });

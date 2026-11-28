@@ -307,3 +307,57 @@ test('a late canceled Xtream reply cannot revoke a verified offline movie', asyn
         provider.dispose();
     }
 });
+
+test('an inconclusive Xtream refresh retains verified movie details until an identity conflict', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    const url = 'https://media.example/movie';
+    let response = 'verified';
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info' && response !== 'offline') {
+            if (response === 'verified')
+                return { movie_data: { stream_id: 42, direct_source: url } };
+            return {
+                info: response === 'conflict' ? { tmdb_id: 200 } : {},
+                movie_data: { stream_id: 42 },
+            };
+        }
+        if (params.action === 'get_vod_streams') {
+            if (response === 'verified')
+                return [{ stream_id: 42, tmdb_id: 100 }];
+            if (response === 'sparse-catalog') return [{ stream_id: 42 }];
+        }
+        throw new Error('Synthetic outage');
+    };
+    const favorite = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
+    assert(favorite);
+    const provider = createProvider(source, transport, async () => undefined);
+    const signal = new AbortController().signal;
+    try {
+        const cached = await provider.details(favorite, signal);
+        for (const incomplete of ['unavailable-catalog', 'sparse-catalog']) {
+            response = incomplete;
+            assert.equal(await provider.details(cached, signal), cached);
+            response = 'offline';
+            assert.equal((await provider.resolve(cached, signal)).url, url);
+        }
+        response = 'conflict';
+        await provider.details(cached, signal);
+        response = 'offline';
+        await assert.rejects(
+            provider.resolve(cached, signal),
+            /Synthetic outage/
+        );
+    } finally {
+        provider.dispose();
+    }
+});

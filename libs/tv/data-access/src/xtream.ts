@@ -153,24 +153,22 @@ export class XtreamProvider implements ProviderClient {
         const request = item.kind === 'series' ? ++this.seriesRequest : 0;
         const result = await this.loadDetails(item, signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const id = xtreamId(item.providerId) ?? item.providerId;
+        const cached = rows([item.raw.details])[0];
         if (request) {
-            const id = xtreamId(item.providerId) ?? item.providerId;
             if ((this.seriesProofs.get(id)?.request ?? 0) > request)
                 return item;
             const proof = { request };
             this.seriesProofs.set(id, proof);
             this.detailProofs.set(result, proof);
+            if (cached) this.verifiedFavoriteDetails.delete(cached);
         }
-        const cached = rows([item.raw.details])[0];
-        if (cached) this.verifiedFavoriteDetails.delete(cached);
         const saved = savedXtreamFavoriteHints(item);
         let confirmed = !saved;
         try {
             if (!validateXtreamFavoriteDetails(item, result)) {
                 if (saved && item.kind === 'movie')
-                    this.revokedMovieIds.add(
-                        xtreamId(item.providerId) ?? item.providerId
-                    );
+                    this.revokedMovieIds.add(id);
                 return item;
             }
             if (saved) {
@@ -181,8 +179,14 @@ export class XtreamProvider implements ProviderClient {
                     this.client,
                     this.catalogs
                 );
-                if (!proof.matched) return item;
                 confirmed = proof.confirmed;
+                if (
+                    !proof.matched ||
+                    (!confirmed &&
+                        cached &&
+                        this.verifiedFavoriteDetails.has(cached))
+                )
+                    return item;
             }
         } catch (failure) {
             if (
@@ -190,10 +194,7 @@ export class XtreamProvider implements ProviderClient {
                 failure instanceof FavoritesError &&
                 failure.code === 'identity_conflict'
             ) {
-                if (item.kind === 'movie')
-                    this.revokedMovieIds.add(
-                        xtreamId(item.providerId) ?? item.providerId
-                    );
+                if (item.kind === 'movie') this.revokedMovieIds.add(id);
                 return item;
             }
             throw failure;

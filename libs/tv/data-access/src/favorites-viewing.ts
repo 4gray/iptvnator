@@ -51,7 +51,7 @@ export function hasRetiredViewingSource(
     const previous =
         owner?.kind === 'episode' ? seriesForEpisode(owner) : owner;
     const incarnation =
-        selected?.raw.sharedFavoriteIncarnation ??
+        (selected && favoriteIncarnation(selected)) ??
         (selected &&
         previous &&
         viewingKey(selected, data) === viewingKey(previous, data) &&

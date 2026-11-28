@@ -509,6 +509,8 @@ verification keeps compatible local resume progress. Captured edit scopes still
 compare `null` strictly; distinct verified incarnations remain isolated.
 Playback, watch and reset reject a captured retired source before resolution and
 recheck it after asynchronous work, including inside serialized watch/reset writes.
+An open detail also uses the incarnation captured for favorite edits when it
+borrows a checkpoint written before source verification.
 A checkpoint's known incarnation also fences
 an unverified selection borrowing its key. New playback uses a separate key across
 Stalker, M3U and Xtream replacements; compatible writes retain known provenance.
@@ -602,6 +604,7 @@ reuses that ID. Details verified during the current provider session can cover a
 temporary lookup failure if fresh data shows no identity conflict. Once a movie
 ID has conflicting evidence, playback requires fresh proof for that provider
 session, even on a subsequent outage.
+An unconfirmed movie refresh retains the previously verified details for playback.
 Positive catalog identity metadata can verify complete movie details for that
 cache; a same-ID row without identity metadata cannot.
 Fresh conflicting series details revoke the previous
