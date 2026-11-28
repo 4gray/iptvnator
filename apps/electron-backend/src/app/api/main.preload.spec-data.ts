@@ -44,7 +44,10 @@ const categoryIds = [10, 11];
 const reorderUpdates = [
     { content_id: 12, playlist_id: 'playlist-1', position: 1 },
 ];
-const recentItemsBatch = [{ contentId: 13, playlistId }];
+const recentItemsBatch = [
+    { contentId: 13, playlistId },
+    { liveXtreamId: 42, playlistId },
+];
 const playbackData = {
     contentXtreamId: 42,
     contentType: 'vod',

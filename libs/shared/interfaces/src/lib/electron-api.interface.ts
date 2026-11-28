@@ -615,10 +615,9 @@ export interface ElectronBridgeFavoriteReorderUpdate {
     position: number;
 }
 
-export interface ElectronBridgeRecentItemsBatchItem {
-    contentId: number;
+export type ElectronBridgeRecentItemsBatchItem = {
     playlistId: string;
-}
+} & ({ contentId: number } | { liveXtreamId: number });
 
 export interface ElectronBridgeRemoteControlCommand {
     type: ElectronBridgeRemoteControlCommandType;

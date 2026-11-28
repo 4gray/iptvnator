@@ -8,6 +8,7 @@ import { getWorkerSqlite } from './database.worker-connection';
 import { startContentTitleFtsBuild } from './content-title-fts-build';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
+    ElectronBridgeRecentItemsBatchItem,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
@@ -1232,7 +1233,7 @@ async function executeRequest(
 
         case 'DB_REMOVE_RECENT_ITEMS_BATCH': {
             const payload = message.payload as {
-                items: { contentId: number; playlistId: string }[];
+                items: ElectronBridgeRecentItemsBatchItem[];
             };
             return removeRecentItemsBatch(db, payload.items);
         }

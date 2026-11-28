@@ -1,4 +1,5 @@
 import type {
+    ElectronBridgeRecentItemsBatchItem,
     ElectronBridgeXtreamFavorite,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -1115,7 +1116,7 @@ export class DatabaseService {
     }
 
     async removeRecentItemsBatch(
-        items: { contentId: number; playlistId: string }[]
+        items: ElectronBridgeRecentItemsBatchItem[]
     ): Promise<boolean> {
         if (items.length === 0) {
             return true;
@@ -1125,8 +1126,16 @@ export class DatabaseService {
         }
 
         try {
-            await window.electron.dbRemoveRecentItemsBatch(items);
-            return true;
+            if (items.some((item) => 'liveXtreamId' in item)) {
+                const { XtreamDeferredCatalogRestoreService } =
+                    await import('./xtream-deferred-catalog-restore.service');
+                new XtreamDeferredCatalogRestoreService().removeLiveHistory(
+                    items
+                );
+            }
+            const result =
+                await window.electron.dbRemoveRecentItemsBatch(items);
+            return result?.success !== false;
         } catch (error) {
             console.error('Error removing recent items batch:', error);
             return false;

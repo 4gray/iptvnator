@@ -25,7 +25,10 @@ const favorites = [{ contentId: 1, playlistId }];
 const recentlyViewed = [{ contentId: 2, playlistId }];
 const categoryIds = [10, 11];
 const reorderUpdates = [{ content_id: 12, position: 1 }];
-const recentItemsBatch = [{ contentId: 13, playlistId }];
+const recentItemsBatch = [
+    { contentId: 13, playlistId },
+    { liveXtreamId: 42, playlistId },
+];
 const contentMetadataPatch = {
     backdropUrl: 'https://image.example/backdrop.jpg',
     tmdbId: 603,

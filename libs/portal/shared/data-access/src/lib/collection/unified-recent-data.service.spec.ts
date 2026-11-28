@@ -1038,20 +1038,26 @@ describe('UnifiedRecentDataService', () => {
         { kind: 'batch', refreshed: false, rowId: 501 },
         { kind: 'single', refreshed: true, rowId: 502 },
         { kind: 'batch', refreshed: true, rowId: 502 },
+        { kind: 'single', refreshed: true, rowId: null },
+        { kind: 'batch', refreshed: true, rowId: null },
     ])(
-        'removes the selected category on a $kind live history removal (refreshed: $refreshed)',
+        'removes live history by the selected row or provider fallback ($kind, row $rowId)',
         async ({ kind, refreshed, rowId }) => {
+            const runtime = TestBed.inject(RuntimeCapabilitiesService);
             jest.spyOn(
-                TestBed.inject(RuntimeCapabilitiesService),
+                runtime,
                 'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(true);
+            jest.spyOn(
+                runtime,
+                'supportsXtreamStartupRefresh',
                 'get'
             ).mockReturnValue(true);
             const activity = TestBed.inject(SourceActivityService);
             const playlistId = 'synthetic-source';
             const selectedCategory = 19;
-            const finishReplacement = refreshed
-                ? activity.begin([playlistId])
-                : undefined;
+            const finishReplacement = refreshed && activity.begin([playlistId]);
             const item: UnifiedCollectionItem = {
                 uid: 'xtream::synthetic-source::live:42',
                 name: 'Synthetic live item',
@@ -1063,13 +1069,9 @@ describe('UnifiedRecentDataService', () => {
                 categoryId: selectedCategory,
                 xtreamId: 42,
             };
-            dbService.getContentByXtreamId.mockImplementation(
-                async (_id, _source, _type, _identity, categoryId) =>
-                    categoryId === selectedCategory
-                        ? { id: rowId }
-                        : { id: 200 }
+            dbService.getContentByXtreamId.mockResolvedValue(
+                rowId == null ? null : { id: rowId }
             );
-
             dbService.removeRecentItem.mockResolvedValueOnce(refreshed);
             dbService.removeRecentItemsBatch.mockResolvedValueOnce(refreshed);
             const change = jest.fn();
@@ -1093,10 +1095,10 @@ describe('UnifiedRecentDataService', () => {
                     ).not.toHaveBeenCalled();
                 }
             } finally {
-                finishReplacement?.();
+                if (finishReplacement) finishReplacement();
             }
 
-            await result;
+            await expect(result).resolves.toBe(refreshed);
             expect(dbService.getContentByXtreamId).toHaveBeenCalledWith(
                 42,
                 playlistId,
@@ -1106,14 +1108,16 @@ describe('UnifiedRecentDataService', () => {
                 undefined,
                 true
             );
-            if (kind === 'single')
+            if (kind === 'single' && rowId != null)
                 expect(dbService.removeRecentItem).toHaveBeenCalledWith(
                     rowId,
                     playlistId
                 );
             else
                 expect(dbService.removeRecentItemsBatch).toHaveBeenCalledWith([
-                    { contentId: rowId, playlistId },
+                    rowId == null
+                        ? { liveXtreamId: 42, playlistId }
+                        : { contentId: rowId, playlistId },
                 ]);
             window.removeEventListener('iptvnator-history-changed', change);
             expect(change).toHaveBeenCalledTimes(Number(refreshed));

@@ -428,7 +428,9 @@ replacement, removing its favorite from Recently Viewed uses the saved
 favorite ID from the same filtered source. The heart stays set when no
 compatible favorite can be found. Live history keeps one row per source and
 provider stream, using the category of its latest confirmed playback. Deleting
-that entry also removes any older category copies. Recovery records the newest
+that entry also removes any older category copies. If a queued native removal
+finds the live row gone, it removes the provider identity from the deferred
+archive and any active SQLite recovery journal. Recovery records the newest
 legacy copy before replacement, prefers its original live category and keeps
 ambiguous moves pending. Source and global history clears wait for the affected
 Xtream catalog replacements to finish recovery. Clears and individual removals

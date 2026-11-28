@@ -190,10 +190,16 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         await restoreXtreamUserData(db, 'duplicates', [], []);
         const movedCopy = (await getRecentItems(db, 'duplicates', true)).map(row => row.id);
         const movedJournal = JSON.parse(await getAppState(db, key('duplicates')));
+        sqlite.prepare('DELETE FROM content WHERE id IN (51007, 51008)').run();
+        await removeRecentItemsBatch(db, [{ liveXtreamId: 50, playlistId: 'duplicates' }]);
+        const removedMissingLive = JSON.parse(await getAppState(db, key('duplicates'))).removed;
+        liveCopies([[51009, 11, 50]]);
+        await restoreXtreamUserData(db, 'duplicates', [], []);
+        const resurrectedMissingLive = (await readCopies()).some(row => row.xtream_id === 50);
         await deleteAllPlaylists(db);
         const allDeleted = await getAppState(db, key('q'));
         const setting = await getAppState(db, 'unrelated-setting');
-        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting }));
+        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, removedMissingLive, resurrectedMissingLive, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting }));
         sqlite.close();
     `;
     const result = JSON.parse(
@@ -248,6 +254,8 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         removedLegacyCopies: 0,
         otherIdentityCopies: [51010, 51011],
         movedCopy: [51006],
+        removedMissingLive: [{ contentType: 'live', xtreamId: 50 }],
+        resurrectedMissingLive: false,
         resolvedMoves: [49],
         allDeleted: null,
         setting: 'kept',

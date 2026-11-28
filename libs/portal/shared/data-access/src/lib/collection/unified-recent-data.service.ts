@@ -11,7 +11,10 @@ import {
     stalkerSecondStreamType,
     StalkerCollectionMetadataService,
 } from '@iptvnator/portal/stalker/data-access';
-import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
+import {
+    normalizeXtreamContentTypes,
+    type ElectronBridgeRecentItemsBatchItem,
+} from '@iptvnator/shared/interfaces';
 import { Store } from '@ngrx/store';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { firstValueFrom, map } from 'rxjs';
@@ -93,23 +96,29 @@ export class UnifiedRecentDataService {
             const sqliteLive = this.isSqliteLive(item);
             const remove = async () => {
                 if (!current()) return false;
-                const contentId = await this.resolveRecentRowId(item);
-                if (!current() || contentId == null) return false;
+                const target = await this.resolveRecentRemoval(item);
+                if (!current() || !target) return false;
 
                 if (this.hasPortalActivityStorage) {
-                    const removed = await this.dbService.removeRecentItem(
-                        contentId,
-                        item.playlistId
-                    );
+                    const removed =
+                        'contentId' in target
+                            ? await this.dbService.removeRecentItem(
+                                  target.contentId,
+                                  item.playlistId
+                              )
+                            : await this.dbService.removeRecentItemsBatch([
+                                  target,
+                              ]);
                     if (removed && sqliteLive)
                         window.dispatchEvent(
                             new Event('iptvnator-history-changed')
                         );
                     return removed && current();
                 }
+                if (!('contentId' in target)) return false;
                 await this.xtreamDataSource.removeRecentItem(
                     {
-                        id: contentId,
+                        id: target.contentId,
                         type: item.contentType,
                         providerId: item.xtreamId,
                     },
@@ -223,12 +232,14 @@ export class UnifiedRecentDataService {
             if (this.isSqliteLive(item)) liveSources.add(item.playlistId);
         }
         const remove = async () => {
-            const rows: { item: UnifiedCollectionItem; contentId: number }[] =
-                [];
+            const rows: {
+                item: UnifiedCollectionItem;
+                target: ElectronBridgeRecentItemsBatchItem;
+            }[] = [];
             for (const item of items) {
                 if (!sources.get(item.playlistId)?.()) continue;
-                const contentId = await this.resolveRecentRowId(item);
-                if (contentId != null) rows.push({ item, contentId });
+                const target = await this.resolveRecentRemoval(item);
+                if (target) rows.push({ item, target });
             }
             const currentRows = rows.filter(({ item }) =>
                 sources.get(item.playlistId)?.()
@@ -240,10 +251,7 @@ export class UnifiedRecentDataService {
 
             if (this.hasPortalActivityStorage) {
                 const removed = await this.dbService.removeRecentItemsBatch(
-                    currentRows.map(({ item, contentId }) => ({
-                        contentId,
-                        playlistId: item.playlistId,
-                    }))
+                    currentRows.map(({ target }) => target)
                 );
                 if (removed && liveSources.size)
                     window.dispatchEvent(
@@ -251,19 +259,21 @@ export class UnifiedRecentDataService {
                     );
                 return removed && allRemoved();
             }
-            await Promise.all(
-                currentRows.map(({ item, contentId }) =>
-                    this.xtreamDataSource.removeRecentItem(
+            const removed = await Promise.all(
+                currentRows.map(async ({ item, target }) => {
+                    if (!('contentId' in target)) return false;
+                    await this.xtreamDataSource.removeRecentItem(
                         {
-                            id: contentId,
+                            id: target.contentId,
                             type: item.contentType,
                             providerId: item.xtreamId,
                         },
                         item.playlistId
-                    )
-                )
+                    );
+                    return true;
+                })
             );
-            return allRemoved();
+            return removed.every(Boolean) && allRemoved();
         };
 
         return this.runtime.supportsXtreamSqliteDataSource
@@ -634,6 +644,24 @@ export class UnifiedRecentDataService {
             item.contentType === 'live' &&
             this.runtime.supportsXtreamSqliteDataSource
         );
+    }
+
+    private async resolveRecentRemoval(
+        item: UnifiedCollectionItem
+    ): Promise<ElectronBridgeRecentItemsBatchItem | null> {
+        const contentId = await this.resolveRecentRowId(item);
+        if (contentId != null)
+            return { contentId, playlistId: item.playlistId };
+        if (
+            this.isSqliteLive(item) &&
+            this.hasPortalActivityStorage &&
+            this.runtime.supportsXtreamStartupRefresh &&
+            item.xtreamId != null &&
+            Number.isSafeInteger(item.xtreamId) &&
+            item.xtreamId > 0
+        )
+            return { liveXtreamId: item.xtreamId, playlistId: item.playlistId };
+        return null;
     }
 
     private async resolveRecentRowId(

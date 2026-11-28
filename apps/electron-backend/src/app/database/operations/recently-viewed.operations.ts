@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql, type Placeholder } from 'drizzle-orm';
 import { RECENTLY_VIEWED_CHRONOLOGY } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
+import type { ElectronBridgeRecentItemsBatchItem } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { persistContentMetadataIfMissing } from './content-metadata.operations';
 import {
@@ -229,7 +230,7 @@ export async function removeRecentItem(
 
 export async function removeRecentItemsBatch(
     db: AppDatabase,
-    items: { contentId: number; playlistId: string }[]
+    items: ElectronBridgeRecentItemsBatchItem[]
 ): Promise<{ success: boolean; count: number }> {
     if (!Array.isArray(items) || items.length === 0) {
         return { success: true, count: 0 };
@@ -247,13 +248,36 @@ export async function removeRecentItemsBatch(
 
     await db.transaction((tx) => {
         removeRecoveredHistory(tx, items);
-        for (const { contentId, playlistId } of items) {
-            // .run() (synchronous), NOT .execute(): the better-sqlite3
-            // driver's .execute() defers the write to a resolved promise
-            // that never settles inside this synchronous transaction
-            // callback, so the DELETE would silently do nothing. See the
-            // matching note in favorites.operations.ts (issue #1137).
-            stmt.run({ contentId, playlistId });
+        for (const item of items) {
+            if ('contentId' in item) {
+                stmt.run({
+                    contentId: item.contentId,
+                    playlistId: item.playlistId,
+                });
+                continue;
+            }
+            const ids = tx
+                .select({ id: schema.content.id })
+                .from(schema.content)
+                .innerJoin(
+                    schema.categories,
+                    eq(schema.content.categoryId, schema.categories.id)
+                )
+                .where(
+                    and(
+                        eq(schema.categories.playlistId, item.playlistId),
+                        eq(schema.content.type, 'live'),
+                        eq(schema.content.xtreamId, item.liveXtreamId)
+                    )
+                );
+            tx.delete(schema.recentlyViewed)
+                .where(
+                    and(
+                        eq(schema.recentlyViewed.playlistId, item.playlistId),
+                        inArray(schema.recentlyViewed.contentId, ids)
+                    )
+                )
+                .run();
         }
     });
 

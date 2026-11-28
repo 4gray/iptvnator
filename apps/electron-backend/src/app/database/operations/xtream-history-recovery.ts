@@ -5,6 +5,7 @@ import {
     parseXtreamHistoryRecovery,
     XTREAM_HISTORY_RECOVERY_PREFIX,
     xtreamHistoryRecoveryKey,
+    type ElectronBridgeRecentItemsBatchItem,
     type XtreamBackupRecentlyViewedItem,
     type XtreamHistoryRecovery,
 } from '@iptvnator/shared/interfaces';
@@ -172,22 +173,31 @@ export function recordRecoveredHistory(
 
 export function removeRecoveredHistory(
     db: HistoryDatabase,
-    items: { contentId: number; playlistId: string }[]
+    items: ElectronBridgeRecentItemsBatchItem[]
 ): void {
-    const grouped = new Map<string, number[]>();
+    const grouped = new Map<string, { rowIds: number[]; liveIds: number[] }>();
     for (const item of items) {
-        const ids = grouped.get(item.playlistId) ?? [];
-        ids.push(item.contentId);
-        grouped.set(item.playlistId, ids);
+        const group = grouped.get(item.playlistId) ?? {
+            rowIds: [],
+            liveIds: [],
+        };
+        if ('contentId' in item) group.rowIds.push(item.contentId);
+        else group.liveIds.push(item.liveXtreamId);
+        grouped.set(item.playlistId, group);
     }
-    for (const [playlistId, ids] of grouped) {
+    for (const [playlistId, { rowIds, liveIds }] of grouped) {
         const journal = readHistoryRecovery(db, playlistId);
         if (!journal) continue;
         const removed = new Set<string>();
         const tombstones = new Map(
             (journal.removed ?? []).map((row) => [identity(row), row])
         );
-        for (let offset = 0; offset < ids.length; offset += 1000) {
+        for (const xtreamId of liveIds) {
+            const entry = { contentType: 'live' as const, xtreamId };
+            removed.add(identity(entry));
+            tombstones.set(identity(entry), entry);
+        }
+        for (let offset = 0; offset < rowIds.length; offset += 1000) {
             for (const row of db
                 .select({
                     contentType: schema.content.type,
@@ -203,7 +213,7 @@ export function removeRecoveredHistory(
                         eq(schema.categories.playlistId, playlistId),
                         inArray(
                             schema.content.id,
-                            ids.slice(offset, offset + 1000)
+                            rowIds.slice(offset, offset + 1000)
                         )
                     )
                 )
