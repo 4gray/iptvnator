@@ -9,8 +9,7 @@ import type {
 
 import { inject, Injectable } from '@angular/core';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
+import { normalizeContentMetadataPatch, normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
 import type {
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,

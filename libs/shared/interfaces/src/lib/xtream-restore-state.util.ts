@@ -6,7 +6,7 @@ import {
     XtreamBackupSourcePin,
 } from './playlist-backup.interface';
 import { PlaybackPositionData } from './playback-position.interface';
-import { normalizeXtreamFavoriteIdentity } from './favorites-sync/favorites-sync.validation';
+import { normalizeXtreamFavoriteIdentity } from './content-metadata-identity';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 
 export interface XtreamPendingRestoreState {

@@ -1,8 +1,10 @@
 import {
-    assertFavoriteLocalRecord,
-    assertFavoriteState,
     normalizeXtreamCatalogFavoriteIdentity,
     normalizeXtreamFavoriteIdentity,
+} from '../content-metadata-identity';
+import {
+    assertFavoriteLocalRecord,
+    assertFavoriteState,
     parseFavoriteAddress,
     parseFavoriteReference,
     parseFavoriteSnapshot,

@@ -93,16 +93,22 @@ for (const { kind, confirmed } of [
         });
         await page.reload();
         await nav(page, kind === 'movie' ? 'Movies' : 'Series');
+        const beforeOpen = detailReads;
         await page.locator('.poster-card').first().click();
         try {
-            await expect.poll(() => detailReads).toBe(1);
+            await expect.poll(() => detailReads).toBeGreaterThan(beforeOpen);
             await expect(
                 page.locator('[data-focus="favorite"]')
             ).toHaveAttribute('aria-pressed', 'false');
+            const beforeSave = detailReads;
             await page.locator('[data-focus="favorite"]').click();
-            await expect.poll(() => detailReads).toBeGreaterThan(1);
+            await expect.poll(() => detailReads).toBeGreaterThan(beforeSave);
             release();
-            if (!confirmed)
+            if (confirmed)
+                await expect(
+                    page.locator('[data-focus="favorite"]')
+                ).toHaveAttribute('aria-pressed', 'true');
+            else
                 await expect(page.getByRole('alert')).toContainText(
                     /identity.*(confirmed|ambiguous)/i
                 );

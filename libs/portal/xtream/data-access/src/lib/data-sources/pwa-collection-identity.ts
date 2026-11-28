@@ -1,4 +1,4 @@
-import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
+import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,

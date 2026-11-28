@@ -196,11 +196,16 @@ for (const provider of ['xtream', 'stalker'] as const)
             await settings(desktop.mainWindow, true);
             await openGlobalFavorites(desktop.mainWindow);
             await expect(
-                desktop.mainWindow.getByRole('heading', {
-                    name: 'No favorites yet',
-                    exact: true,
-                })
+                desktop.mainWindow
+                    .getByRole('region', { name: 'Channels' })
+                    .getByRole('heading', {
+                        name: 'No live TV favorites yet',
+                        exact: true,
+                    })
             ).toBeVisible();
+            await expect(
+                desktop.mainWindow.locator('.content-toggle')
+            ).toHaveCount(0);
             await page.getByTestId('favorites-import-preview').click();
             await expect(
                 page.getByTestId('favorites-import-confirm')
