@@ -26,6 +26,58 @@ const address = {
     sourceIncarnation: 'first',
 };
 
+test('a matching year cannot lend a different Xtream title its playback URL', async () => {
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { releaseYear: '2020' }
+    );
+    assert(item);
+    const rows = [
+        {
+            stream_id: 42,
+            year: '2020',
+            direct_source: 'https://media.example/original.mp4',
+        },
+        {
+            stream_id: 42,
+            year: '2021',
+            tmdb_id: 200,
+            direct_source: 'https://media.example/replacement.mp4',
+        },
+    ];
+    for (const order of [rows, [...rows].reverse()]) {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_vod_info'
+                ? {
+                      info: { tmdb_id: 200 },
+                      movie_data: {
+                          stream_id: 42,
+                          direct_source:
+                              'https://media.example/replacement.mp4',
+                      },
+                  }
+                : order;
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            await assert.rejects(
+                provider.resolve(item, new AbortController().signal),
+                /no longer matches/
+            );
+        } finally {
+            provider.dispose();
+        }
+    }
+});
+
 test('legacy Stalker aliases require coverage without a skipped malformed page', async () => {
     for (const gap of [false, true]) {
         const transport = new ProviderTransport('https://backend.example');

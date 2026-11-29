@@ -3,7 +3,10 @@ import type {
     XtreamPendingRestoreState,
     XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
+import {
+    normalizeXtreamPendingRestoreState,
+    xtreamFavoritesForLegacyReceipt,
+} from '@iptvnator/shared/interfaces/xtream-restore-state';
 import type { UserDataStorage } from './user-data-storage';
 import {
     XTREAM_RESTORE_RECEIPTS,
@@ -24,15 +27,25 @@ const record = (value: unknown): value is StoredMap =>
 /** Each list and its receipt commit in one blob; subsequent user edits keep the receipt. */
 export class PwaXtreamRestoreProgress {
     readonly id: string;
+    private readonly legacyId?: string;
     constructor(
         private readonly storage: UserDataStorage,
         private readonly playlistId: string,
         private readonly state: XtreamPendingRestoreState
     ) {
         // Old parked states have no explicit ID. Canonical normalized state is an exact receipt.
-        this.id =
-            state.favoritesRestoreId ??
-            JSON.stringify(normalizeXtreamPendingRestoreState(state));
+        if (state.favoritesRestoreId !== undefined) {
+            this.id = state.favoritesRestoreId;
+        } else {
+            const normalized = normalizeXtreamPendingRestoreState(state);
+            this.id = JSON.stringify(normalized);
+            this.legacyId = JSON.stringify({
+                ...normalized,
+                favorites: xtreamFavoritesForLegacyReceipt(
+                    normalized.favorites
+                ),
+            });
+        }
     }
 
     hasApplied(name: ListName): boolean {
@@ -185,7 +198,10 @@ export class PwaXtreamRestoreProgress {
     private receipt(map: StoredMap, favorites = false): Receipt | undefined {
         const receipts = map[XTREAM_RESTORE_RECEIPTS];
         const saved = record(receipts) ? receipts[this.playlistId] : undefined;
-        if (!record(saved) || saved['id'] !== this.id) return undefined;
+        if (!record(saved)) return undefined;
+        const id = saved['id'];
+        if (typeof id !== 'string' || (id !== this.id && id !== this.legacyId))
+            return undefined;
         if (
             favorites &&
             (!Array.isArray(saved['keys']) ||
@@ -198,7 +214,7 @@ export class PwaXtreamRestoreProgress {
         )
             throw new Error('Stored server restore target is unreadable.');
         return {
-            id: this.id,
+            id,
             ...(Array.isArray(saved['serverList'])
                 ? { serverList: saved['serverList'] }
                 : {}),

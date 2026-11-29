@@ -487,6 +487,8 @@ Year-only fresh details still check the catalog; a year cannot distinguish two
 contradictory same-ID titles.
 Catalog fallbacks also compare validated fresh detail hints with catalog rows;
 a sparse saved snapshot cannot hide disagreement between those endpoints.
+If fresh movie details carry the TMDB ID of a catalog row that contradicts the
+saved year, a separate year-matched row cannot authorize those details.
 When available, a playable row confirming the fresh detail identity takes
 priority over a sparse row, regardless of catalog order.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints

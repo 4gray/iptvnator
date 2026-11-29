@@ -793,7 +793,9 @@ The renderer also rejects unreadable or changed lock state around these reads.
 online catalog. Inserts and their replay receipt share one synchronous worker
 transaction, so retry after removal does not resurrect an item. Explicit backup
 imports supply a fresh restore ID; legacy pending payloads use a canonical
-hash. `DB_DELETE_XTREAM_CONTENT` returns no canonical favorites to replay.
+hash. Retries still recognize receipts written before historical favorite years
+were preserved in pending snapshots. `DB_DELETE_XTREAM_CONTENT` returns no
+canonical favorites to replay.
 `DB_GET_FAVORITES_FOR_BACKUP` deliberately includes locked/unresolved rows;
 ordinary UI reads preserve parental-lock filtering. A failed export read must
 propagate to the caller.

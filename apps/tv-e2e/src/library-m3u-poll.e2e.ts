@@ -3,6 +3,43 @@ import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-syn
 import { backend, chooseTv, fillTvField, start, xtream } from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
 
+test('TV verifies a URL source with metadata and a file source with its payload', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBe(true);
+    const payload = {
+        items: [
+            { name: 'Synthetic channel', url: 'https://media.example/channel' },
+        ],
+    };
+    await put(request, 'a-url', {
+        url: `${xtream}/synthetic.m3u`,
+        playlist: payload,
+    });
+    await put(request, 'b-file', { playlist: payload });
+    const urlReads: string[] = [];
+    const fileReads: string[] = [];
+    page.on('request', (request) => {
+        if (!request.url().startsWith(`${server}/v1/playlists/`)) return;
+        const url = new URL(request.url());
+        if (url.pathname.endsWith('/a-url')) urlReads.push(url.search);
+        if (url.pathname.endsWith('/b-file')) fileReads.push(url.search);
+    });
+    await start(page);
+    await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await expect
+        .poll(async () =>
+            Object.keys((await snapshot(page)).sharedFavoriteContexts).sort()
+        )
+        .toEqual(['a-url', 'b-file']);
+    expect(urlReads).toEqual(['?view=meta']);
+    expect(fileReads).toEqual(['', '']);
+});
+
 test('membership polls do not restart slow M3U hydration before a healthy later source', async ({
     page,
     request,

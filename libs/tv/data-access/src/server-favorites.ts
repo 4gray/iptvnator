@@ -166,8 +166,10 @@ export class ServerFavorites {
         return context;
     }
     async verifySource(source: Source, signal: AbortSignal) {
+        const view =
+            source.provider === 'm3u' && !source.m3uItems ? '?view=meta' : '';
         const document = (await this.request(
-            `/playlists/${encodeURIComponent(source.libraryId!)}`,
+            `/playlists/${encodeURIComponent(source.libraryId!)}${view}`,
             signal
         )) as Playlist;
         const remote = librarySource(document, this.instanceId);

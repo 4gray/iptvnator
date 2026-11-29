@@ -179,6 +179,8 @@ export function xtreamFavoriteCatalogSource(
         matched = true;
         const actual = xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(expected, actual)) {
+            if (actual.tmdbId && actual.tmdbId === observed?.tmdbId)
+                throw identityConflict();
             conflict = true;
             continue;
         }

@@ -630,6 +630,10 @@ describe('PWA restore list receipts', () => {
         const { storage, read, deny } = fixture();
         const legacy = { ...state };
         delete legacy.favoritesRestoreId;
+        const [original] = legacy.favorites;
+        legacy.favorites = [
+            { ...original, snapshot: { title: 'Synthetic archived movie' } },
+        ];
         deny(KEYS.collectionItems);
         await expect(
             new PwaXtreamBackupStorage(storage).restore('p', legacy)
@@ -639,7 +643,15 @@ describe('PWA restore list receipts', () => {
         await new PwaXtreamBackupStorage(storage).restore('p', {
             playbackPositions: legacy.playbackPositions,
             recentlyViewed: legacy.recentlyViewed,
-            favorites: legacy.favorites,
+            favorites: [
+                {
+                    ...original,
+                    snapshot: {
+                        title: 'Synthetic archived movie',
+                        releaseYear: 1895,
+                    },
+                },
+            ],
             hiddenCategories: [],
         });
         expect(read(KEYS.favorites).p).toEqual([]);

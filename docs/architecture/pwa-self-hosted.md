@@ -322,7 +322,8 @@ remain compatible but do not enable viewing-activity synchronization:
 - `GET /v1/instance` (always public): `{ service, apiVersion, instanceId,
   storage: 'server' | 'none', auth: 'none' | 'token' }`
 - `GET /v1/instance/status`: playlist count, database size and path
-- `GET /v1/playlists[?view=meta]`, `GET|PUT|DELETE /v1/playlists/:id`,
+- `GET /v1/playlists[?view=meta]`, `GET /v1/playlists/:id[?view=meta]`,
+  `PUT|DELETE /v1/playlists/:id`,
   `DELETE /v1/playlists`: whole playlist documents; `GET` sends an `ETag`
   and answers `304` to a matching `If-None-Match`, and
   `PUT ...?keepPayload=1` keeps the stored `playlist`, `items` and

@@ -6,7 +6,10 @@ import {
     XtreamBackupSourcePin,
 } from './playlist-backup.interface';
 import { PlaybackPositionData } from './playback-position.interface';
-import { normalizeXtreamFavoriteIdentity } from './content-metadata-identity';
+import {
+    normalizeContentMetadataIdentity,
+    normalizeXtreamFavoriteIdentity,
+} from './content-metadata-identity';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 
 export interface XtreamPendingRestoreState {
@@ -30,6 +33,21 @@ export interface XtreamPendingRestoreState {
 
 export function getXtreamPendingRestoreStorageKey(playlistId: string): string {
     return `xtream-restore-${playlistId}`;
+}
+
+/** The legacy receipt omitted years outside the provider metadata range. */
+export function xtreamFavoritesForLegacyReceipt(
+    items: XtreamBackupFavoriteItem[]
+): XtreamBackupFavoriteItem[] {
+    return items.map((item) => {
+        const snapshot = item.snapshot;
+        if (
+            snapshot?.releaseYear == null ||
+            normalizeContentMetadataIdentity(snapshot).releaseYear !== undefined
+        )
+            return item;
+        return { ...item, snapshot: { ...snapshot, releaseYear: undefined } };
+    });
 }
 
 const XTREAM_BACKUP_CATEGORY_TYPES: readonly XtreamBackupCategoryType[] = [

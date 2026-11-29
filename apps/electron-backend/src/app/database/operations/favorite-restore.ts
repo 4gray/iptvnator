@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     normalizeContentMetadataPatch,
     type XtreamBackupFavoriteItem,
 } from '@iptvnator/shared/interfaces';
 import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
+import { xtreamFavoritesForLegacyReceipt } from '@iptvnator/shared/interfaces/xtream-restore-state';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import type { AppDatabase } from '../database.types';
 import {
@@ -130,12 +131,20 @@ export async function restoreXtreamFavorites(
     if (favorites.length === 0) return { success: true };
     await checkpointOperation(control);
     const key = restoreReceiptKey(playlistId, favorites, restoreId);
+    const keys = [key];
+    if (restoreId === undefined) {
+        const legacyKey = restoreReceiptKey(
+            playlistId,
+            xtreamFavoritesForLegacyReceipt(favorites)
+        );
+        if (legacyKey !== key) keys.push(legacyKey);
+    }
     db.transaction((tx) => {
         if (
             tx
                 .select({ key: schema.appState.key })
                 .from(schema.appState)
-                .where(eq(schema.appState.key, key))
+                .where(inArray(schema.appState.key, keys))
                 .get()
         )
             return;

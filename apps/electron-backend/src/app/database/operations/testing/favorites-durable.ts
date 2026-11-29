@@ -273,11 +273,17 @@ async function main() {
         const saved = (await favorites()).find((row) => row.xtream_id === 99);
         assert(saved);
         await removeFavorite(db, { favoriteId: saved.favorite_id }, 'p');
-        await restoreXtreamFavorites(db, 'p', items);
+        const upgraded = [
+            {
+                ...items[0],
+                snapshot: { ...items[0].snapshot, releaseYear: 1895 },
+            },
+        ];
+        await restoreXtreamFavorites(db, 'p', upgraded);
         assert.equal(
             (await favorites()).length,
             1,
-            'legacy receipt prevents stale replay'
+            'the legacy receipt survives expanded year normalization'
         );
         await restoreXtreamFavorites(db, 'p', [
             {
@@ -296,7 +302,7 @@ async function main() {
         await restoreXtreamFavorites(
             db,
             'p',
-            items,
+            upgraded,
             undefined,
             'explicit-backup'
         );
@@ -304,6 +310,11 @@ async function main() {
             (await favorites()).length,
             2,
             'new backup can intentionally restore'
+        );
+        assert.equal(
+            (await favorites()).find((row) => row.xtream_id === 99)
+                ?.release_year,
+            1895
         );
         await db.run(
             sql`CREATE TRIGGER reject_test_favorite BEFORE INSERT ON favorites WHEN NEW.xtream_id = 100 BEGIN SELECT RAISE(ABORT, 'injected failure'); END`
