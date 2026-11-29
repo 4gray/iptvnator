@@ -584,8 +584,10 @@ First-time playback with complete catalog fields also skips optional detail
 lookups; the extra identity lookup is reserved for possible saved-key reuse.
 Ordinary Xtream series browsing tolerates differing catalog and detail release
 years while still checking the provider and TMDB identifiers.
-Episode snapshots preserve the resolved parent year in the same canonical field
-used to match the Start and Resume actions.
+The catalog year stays part of the episode's parent identity when available,
+preserving older local checkpoints, while detail dates stay visible in the UI.
+A TV-only favorite with a matching TMDB ID tolerates a conflicting detail year
+after confirming the catalog identity again.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Episode lookups
 require confirmation of known parent hints; matching the series

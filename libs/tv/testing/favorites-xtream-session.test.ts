@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     createProvider,
+    favoriteItems,
     ProviderTransport,
     resolveFavoriteMedia,
     scopeViewingItems,
@@ -159,6 +160,7 @@ for (const failure of ['wrong-stream', 'conflicting-hints'])
 for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
     test(`Xtream handles a different detail release year for a ${selection} series`, async () => {
         const transport = new ProviderTransport('https://backend.example');
+        let changedTmdb = selection === 'wrong-tmdb';
         transport.request = async (_source, _route, { action }) => {
             if (action === 'get_series_categories') return [];
             if (action === 'get_series')
@@ -167,7 +169,7 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
             return {
                 info: {
                     series_id: selection === 'wrong-series' ? 99 : 42,
-                    tmdb_id: selection === 'wrong-tmdb' ? 38 : 17,
+                    tmdb_id: changedTmdb ? 38 : 17,
                     releaseDate: '2021-01-01',
                 },
                 episodes: {
@@ -212,9 +214,43 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
                     seriesAction(detail, episodes, resumed)?.kind,
                     'resume'
                 );
+                const legacy = {
+                    ...data,
+                    positions: {
+                        [episode.id]: {
+                            ...resumed.positions[episode.id],
+                            item: {
+                                ...episode,
+                                parentSeries: { ...catalog, year: detail.year },
+                            },
+                        },
+                    },
+                };
+                assert.equal(
+                    seriesAction(
+                        detail,
+                        scopeViewingItems(episodes, legacy),
+                        legacy
+                    )?.progress?.seconds,
+                    25
+                );
                 assert.match(
                     (await provider.resolve(episode, signal)).url,
                     /\/71\.mp4$/
+                );
+                const [localFavorite] = favoriteItems({
+                    ...data,
+                    favorites: [detail],
+                });
+                const [localEpisode] = await provider.episodes(
+                    localFavorite,
+                    signal
+                );
+                assert.equal(localEpisode?.providerId, '71');
+                changedTmdb = true;
+                await assert.rejects(
+                    provider.episodes(localFavorite, signal),
+                    /unavailable|matches/
                 );
             } else
                 await assert.rejects(

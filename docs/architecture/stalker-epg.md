@@ -8,6 +8,8 @@ guide request repairs the session, TV resolves the saved channel again before
 reading the new guide. It retries that lookup once.
 When the portal refuses the bulk guide after repair, TV tries the verified
 channel's short guide within the same one-repair budget.
+When only the short guide is refused, TV retains the bulk schedule from the
+current session, including future programmes.
 
 Related architecture docs:
 

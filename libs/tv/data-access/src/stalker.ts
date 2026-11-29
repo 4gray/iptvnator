@@ -343,11 +343,7 @@ export class StalkerProvider implements ProviderClient {
             );
             return [...merged.values()].sort((a, b) => a.start - b.start);
         } catch (error) {
-            if (
-                signal.aborted ||
-                (error as Error)?.name === 'AbortError' ||
-                error instanceof StalkerSessionError
-            )
+            if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw error;
             if (generation !== this.session.generation) return undefined;
             if (!primary.length) throw error;

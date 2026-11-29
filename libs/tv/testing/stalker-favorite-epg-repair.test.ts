@@ -36,6 +36,7 @@ for (const trigger of [
     'get_epg_info',
     'get_short_epg',
     'bulk-refused',
+    'short-refused',
     'both-refused',
 ]) {
     test(`EPG rechecks a legacy favorite alias after ${trigger} repairs the session`, async () => {
@@ -51,6 +52,11 @@ for (const trigger of [
         };
         const shortIds: unknown[] = [];
         const currentProgramme = programme('Current channel');
+        const upcoming = {
+            ...currentProgramme,
+            start_timestamp: String(Date.now() / 1000 + 60),
+            stop_timestamp: String(Date.now() / 1000 + 120),
+        };
         const bulkRefused =
             trigger === 'bulk-refused' || trigger === 'both-refused';
         let handshakes = 0;
@@ -79,7 +85,7 @@ for (const trigger of [
                 };
             if (params.action === 'get_short_epg') {
                 shortIds.push(params.ch_id);
-                if (trigger === 'both-refused')
+                if (trigger === 'both-refused' || trigger === 'short-refused')
                     throw new ProviderRequestError(403, true);
                 if (bulkRefused) return { js: [currentProgramme] };
             }
@@ -93,7 +99,11 @@ for (const trigger of [
                     data: repaired
                         ? {
                               70: [programme('Reassigned channel')],
-                              80: [currentProgramme],
+                              80: [
+                                  trigger === 'short-refused'
+                                      ? upcoming
+                                      : currentProgramme,
+                              ],
                           }
                         : {},
                 },
@@ -121,10 +131,20 @@ for (const trigger of [
             );
             assert.deepEqual(
                 shortIds,
-                trigger === 'get_short_epg' ? ['70'] : bulkRefused ? ['80'] : []
+                trigger === 'short-refused'
+                    ? ['70', '80']
+                    : trigger === 'get_short_epg'
+                      ? ['70']
+                      : bulkRefused
+                        ? ['80']
+                        : []
             );
             assert.equal(handshakes, 1);
-            assert.deepEqual(await client.epg(favorite, signal()), programmes);
+            if (trigger !== 'short-refused')
+                assert.deepEqual(
+                    await client.epg(favorite, signal()),
+                    programmes
+                );
         } finally {
             client.dispose();
         }

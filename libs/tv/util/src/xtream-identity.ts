@@ -33,6 +33,19 @@ export function savedXtreamFavoriteHints(item: Media) {
     return saved ? normalizedHints(saved) : undefined;
 }
 
+export function matchesLocalXtreamSeriesTmdb(
+    item: Media,
+    current: XtreamFavoriteIdentity
+) {
+    return (
+        item.kind === 'series' &&
+        !!item.raw.localFavoriteHints &&
+        !item.raw.sharedReference &&
+        !!current.tmdbId &&
+        savedXtreamFavoriteHints(item)?.tmdbId === current.tmdbId
+    );
+}
+
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
     const details = rows([item.raw.details])[0];
     const saved = savedXtreamFavoriteHints(item);
@@ -42,10 +55,15 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
         details,
         item.raw,
     ]).map(xtreamFavoriteHints);
+    const catalogYear =
+        item.kind === 'series' && item.raw.series_id != null
+            ? xtreamFavoriteHints(item.raw).releaseYear
+            : undefined;
     return {
         tmdbId: saved?.tmdbId ?? provider.find((hint) => hint.tmdbId)?.tmdbId,
         releaseYear:
             saved?.releaseYear ??
+            catalogYear ??
             provider.find((hint) => hint.releaseYear)?.releaseYear ??
             releaseYear(item.year),
     };
