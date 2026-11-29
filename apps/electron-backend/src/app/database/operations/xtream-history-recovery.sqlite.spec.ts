@@ -209,6 +209,16 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         await restoreXtreamUserData(db, 'deferred', [], []);
         const beforeReturn = (await getRecentItems(db, 'deferred', true)).map(row => row.xtream_id);
         liveCopies([[52001, 20, 72], [52002, 21, 72]]);
+        db.insert(schema.recentlyViewed).values({
+            contentId: 52001, playlistId: 'deferred', viewedAt: '2026-01-01 00:00:00',
+        }).run();
+        await setAppState(db, key('deferred'), journal());
+        const savedWatch = async () => JSON.parse(await getAppState(db, key('deferred')))
+            .recentlyViewed.filter(row => row.xtreamId === 72)
+            .map(row => [row.liveCategoryXtreamId, row.viewedAt]);
+        const afterRegistration = await savedWatch();
+        await addRecentItem(db, 52001, 'deferred', { viewedAt: '2026-01-01T00:00:00.050Z' });
+        const afterOlderNativeWatch = await savedWatch();
         await restoreXtreamUserData(db, 'deferred', [], []);
         const afterReturn = (await getRecentItems(db, 'deferred', true))
             .filter(row => row.xtream_id === 72).map(row => [row.id, row.viewed_at]);
@@ -226,7 +236,7 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         await deleteAllPlaylists(db);
         const allDeleted = await getAppState(db, key('q'));
         const setting = await getAppState(db, 'unrelated-setting');
-        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, removedMissingLive, resurrectedMissingLive, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting, deferSuccess, beforeReturn, afterReturn, afterClear, afterRemoval, deletedSourceWrite }));
+        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, removedMissingLive, resurrectedMissingLive, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting, deferSuccess, beforeReturn, afterRegistration, afterOlderNativeWatch, afterReturn, afterClear, afterRemoval, deletedSourceWrite }));
         sqlite.close();
     `;
     const result = JSON.parse(
@@ -250,6 +260,8 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
     expect(result).toEqual({
         deferSuccess: true,
         beforeReturn: [70],
+        afterRegistration: [[121, '2026-01-01T00:00:00.123Z']],
+        afterOlderNativeWatch: [[121, '2026-01-01T00:00:00.123Z']],
         afterReturn: [[52002, '2026-01-01T00:00:00.123Z']],
         afterClear: [[52003, '2026-01-01T00:00:02.123Z']],
         afterRemoval: 0,

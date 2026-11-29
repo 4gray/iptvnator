@@ -20,6 +20,7 @@ const entry = (xtreamId: number, viewedAt = '2026-01-01') => ({
     xtreamId,
     viewedAt,
 });
+const laterViewedAt = '2026-01-02T00:00:00.000Z';
 const state = (rows = [entry(1)]): XtreamHistoryRecovery => ({
     version: 1,
     contentTypes: ['movie'],
@@ -52,7 +53,7 @@ it('registers live history atomically and does not reintroduce explicitly remove
     };
     const { db, insertValues, transaction } = createDbMock([
         [record(previous)],
-        [entry(1, 'new'), entry(3)],
+        [entry(1, laterViewedAt), entry(3)],
     ]);
     beginHistoryRecovery(db, 'p', {
         version: 1,
@@ -68,7 +69,7 @@ it('registers live history atomically and does not reintroduce explicitly remove
         contentTypes: ['movie', 'live'],
         removed: previous.removed,
         recentlyViewed: expect.arrayContaining([
-            entry(1, 'new'),
+            entry(1, laterViewedAt),
             entry(3),
             { contentType: 'live', xtreamId: 4, viewedAt: 'archive' },
         ]),
@@ -120,7 +121,7 @@ it('does not resurrect removed or cleared archives when another catalog becomes 
                 removed: [{ contentType: 'movie', xtreamId: 1 }],
             }),
         ],
-        [entry(1, 'again')],
+        [entry(1, laterViewedAt)],
     ]);
     recordRecoveredHistory(watched.db, 'p', 10);
     expect(
@@ -129,11 +130,14 @@ it('does not resurrect removed or cleared archives when another catalog becomes 
 });
 
 it('records current watch timestamps without duplicating identities', () => {
-    const { db, insertValues } = createDbMock([[record()], [entry(1, 'new')]]);
+    const { db, insertValues } = createDbMock([
+        [record()],
+        [entry(1, laterViewedAt)],
+    ]);
     recordRecoveredHistory(db, 'p', 10);
     expect(
         JSON.parse(insertValues.mock.calls[0][0].value).recentlyViewed
-    ).toEqual([entry(1, 'new')]);
+    ).toEqual([entry(1, laterViewedAt)]);
     expect(JSON.parse(insertValues.mock.calls[0][0].value).resolved).toEqual([
         { contentType: 'movie', xtreamId: 1 },
     ]);

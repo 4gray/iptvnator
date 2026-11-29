@@ -6,31 +6,23 @@ import {
     XTREAM_HISTORY_RECOVERY_PREFIX,
     xtreamHistoryRecoveryKey,
     type ElectronBridgeRecentItemsBatchItem,
-    type XtreamBackupRecentlyViewedItem,
     type XtreamHistoryRecovery,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
+import {
+    historyIdentity as identity,
+    indexLatestHistory,
+    isLaterWatch,
+    type RecoveredHistoryRow,
+} from './xtream-history-chronology';
 
 type HistoryDatabase = Pick<
     AppDatabase,
     'select' | 'insert' | 'delete' | 'update'
 >;
-type RecoveredHistoryRow = XtreamHistoryRecovery['recentlyViewed'][number];
 const liveCategoryXtreamId = sql<
     number | null
 >`case when ${schema.content.type} = 'live' then ${schema.categories.xtreamId} end`;
-
-const identity = (
-    row: Pick<XtreamBackupRecentlyViewedItem, 'contentType' | 'xtreamId'>
-) => `${row.contentType}:${row.xtreamId}`;
-
-// SQLite's default clock stores UTC with a space and without a zone suffix.
-const historyTime = (value: string) =>
-    Date.parse(
-        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
-            ? value.replace(' ', 'T') + 'Z'
-            : value
-    );
 
 export function readHistoryRecovery(
     db: HistoryDatabase,
@@ -104,13 +96,11 @@ export function beginHistoryRecovery(
         const archived = incoming.recentlyViewed.filter(
             (row) => !previous?.cleared && !removed.has(identity(row))
         );
-        const rows = new Map(
-            [
-                ...archived,
-                ...(previous?.recentlyViewed ?? []),
-                ...liveHistory(tx, playlistId),
-            ].map((row) => [identity(row), row])
-        );
+        const rows = indexLatestHistory([
+            ...archived,
+            ...(previous?.recentlyViewed ?? []),
+            ...liveHistory(tx, playlistId),
+        ]);
         writeHistoryRecovery(tx, playlistId, {
             ...(previous ?? {}),
             version: 1,
@@ -133,11 +123,10 @@ export function retainDeferredLiveHistory(
 ): void {
     const existing = readHistoryRecovery(tx, playlistId);
     const watched = existing?.recentlyViewed ?? liveHistory(tx, playlistId);
-    const rows = new Map(watched.map((entry) => [identity(entry), entry]));
+    const rows = indexLatestHistory(watched);
     const key = identity(row);
     const previous = rows.get(key);
-    if (previous && historyTime(previous.viewedAt) >= historyTime(row.viewedAt))
-        return;
+    if (previous && !isLaterWatch(row.viewedAt, previous.viewedAt)) return;
     rows.set(key, row);
     const unrelated = (entry: Parameters<typeof identity>[0]) =>
         identity(entry) !== key;
@@ -183,6 +172,10 @@ export function recordRecoveredHistory(
         )
         .get() as RecoveredHistoryRow | undefined;
     if (!row) return;
+    const previous = journal.recentlyViewed.find(
+        (entry) => identity(entry) === identity(row)
+    );
+    if (previous && isLaterWatch(previous.viewedAt, row.viewedAt)) return;
     journal.recentlyViewed = journal.recentlyViewed.filter(
         (item) => identity(item) !== identity(row)
     );
@@ -255,7 +248,7 @@ export function removeRecoveredHistory(
                 removed.add(`${row.contentType}:${row.xtreamId}`);
                 const entry = {
                     contentType:
-                        row.contentType as XtreamBackupRecentlyViewedItem['contentType'],
+                        row.contentType as RecoveredHistoryRow['contentType'],
                     xtreamId: row.xtreamId,
                 };
                 tombstones.set(identity(entry), entry);
