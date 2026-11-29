@@ -1,4 +1,26 @@
 import { httpUrl, Source } from '@iptvnator/tv/util';
+
+export async function withRequestDeadline<T>(
+    signal: AbortSignal,
+    timeoutMs: number,
+    request: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    signal.addEventListener('abort', cancel);
+    if (signal.aborted) cancel();
+    const timer = setTimeout(cancel, timeoutMs);
+    try {
+        const result = await request(controller.signal);
+        if (controller.signal.aborted)
+            throw new DOMException('Aborted', 'AbortError');
+        return result;
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+    }
+}
+
 export class ProviderRequestError extends Error {
     constructor(
         readonly status: number,
@@ -24,15 +46,10 @@ export class ProviderTransport {
             ...init
         }: RequestInit & { timeoutMs?: number } = {}
     ): Promise<unknown> {
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        signal.addEventListener('abort', cancel);
-        if (signal.aborted) cancel();
-        const timer = setTimeout(cancel, timeoutMs);
-        try {
+        return withRequestDeadline(signal, timeoutMs, async (requestSignal) => {
             const response = await fetch(url, {
                 ...init,
-                signal: controller.signal,
+                signal: requestSignal,
                 redirect: 'error',
                 headers: {
                     ...(this.accessToken
@@ -63,10 +80,7 @@ export class ProviderTransport {
                     true
                 );
             return value;
-        } finally {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', cancel);
-        }
+        });
     }
     private async target(url: string, signal: AbortSignal) {
         const cached = this.targets.get(url);

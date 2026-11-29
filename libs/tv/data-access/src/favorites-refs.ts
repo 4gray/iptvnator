@@ -3,7 +3,7 @@ import {
     type StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
 import { loadM3uItems, m3uMedia } from './m3u';
-import type { ProviderTransport } from './transport';
+import { withRequestDeadline, type ProviderTransport } from './transport';
 import {
     m3uFavoriteReference,
     parseFavoriteReference,
@@ -362,10 +362,10 @@ export class FavoriteM3uCatalogs {
         const cached = this.urls.get(key);
         if (!refresh && cached && cached.expires > Date.now())
             return cached.index;
-        const index = await m3uFavoriteIndex(
-            await loadM3uItems(source, transport, signal),
-            signal
+        const playlist = await withRequestDeadline(signal, 35_000, (download) =>
+            loadM3uItems(source, transport, download)
         );
+        const index = await m3uFavoriteIndex(playlist, signal);
         current();
         const now = Date.now();
         for (const [id, entry] of this.urls)

@@ -362,6 +362,9 @@ Membership refresh and delivery finish before loading provider playlists for
 display. A new edit can start delivery during that load. Background refreshes
 hydrate cold URL playlists sequentially, bounding in-flight download and hashing
 work without holding membership delivery. Removed or disconnected sources are skipped.
+Each favorites playlist download has a 35-second deadline so later sources can
+refresh even when an earlier playlist stalls. Source activation keeps its longer
+download budget.
 Membership polls keep an active hydration batch running and coalesce waiting
 batches to the latest one. A waiting manual refresh retains its reload request.
 Hydration queues before delivery releases its lane, so a follow-up edit cannot
