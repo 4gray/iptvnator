@@ -135,7 +135,7 @@ export class PlaylistEpgSourceEditor {
             this.settingsStore.getTrustOptions()
         );
 
-        if (!result) {
+        if (!result || result.cancelled) {
             return;
         }
 

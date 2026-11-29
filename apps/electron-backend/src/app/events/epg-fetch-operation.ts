@@ -4,9 +4,21 @@ import type {
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
 } from '@iptvnator/shared/interfaces';
-import { epgSourceGeneration } from './epg-source-generation';
+import {
+    epgSourceClearGeneration,
+    epgSourceGeneration,
+} from './epg-source-generation';
+import {
+    EPG_CANCEL_SIGNAL_STATES,
+    createEpgCancelSignal,
+} from '../workers/epg-cancel-signal';
 import type { EpgWorkerRuntime } from './epg-worker-runtime';
-import type { EpgProgressStats, EpgWorkerService } from './epg-worker.service';
+import type {
+    EpgProgressDetails,
+    EpgProgressStats,
+    EpgProgressStatus,
+    EpgWorkerService,
+} from './epg-worker.service';
 
 interface EpgWorkerMessage {
     type: string;
@@ -19,6 +31,7 @@ interface EpgWorkerMessage {
 }
 
 interface FetchContext {
+    importId: number;
     runtime: EpgWorkerRuntime;
     workers: Map<string, Worker>;
     fetchedUrls: Set<string>;
@@ -27,18 +40,80 @@ interface FetchContext {
     sendProgressToRenderer: EpgWorkerService['sendProgressToRenderer'];
 }
 
+export type EpgFetchOutcome = 'completed' | 'cancelled' | 'skipped';
+
+export interface ActiveEpgFetch {
+    generation: number;
+    importId: number;
+    promise: Promise<EpgFetchOutcome>;
+    claimCancel: () => boolean;
+    cancel: () => Promise<void>;
+    isCancelling: () => boolean;
+    isTerminal: () => boolean;
+}
+
 /** One import's message, cancellation, timeout and exit lifecycle. */
 export function runEpgFetch(
     url: string,
     options: ElectronBridgeTrustOptions,
     context: FetchContext
-): Promise<void> {
+): ActiveEpgFetch {
     const generation = epgSourceGeneration(url);
-    return new Promise((resolve, reject) => {
-        let worker: Worker;
+    const clearGeneration = epgSourceClearGeneration(url);
+    const cancelSignal = createEpgCancelSignal();
+    const cancelView = new Int32Array(cancelSignal);
+    let settled = false;
+    let cancelRequested = false;
+    let worker: Worker | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let rearmTimeout: () => void = () => undefined;
+    let resolvePromise!: (outcome: EpgFetchOutcome) => void;
+
+    const isExternallyRetired = () =>
+        epgSourceClearGeneration(url) !== clearGeneration;
+
+    const clearFetchTimeout = () => {
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = undefined;
+        }
+    };
+
+    const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearFetchTimeout();
+        fn();
+    };
+
+    const emitProgress = (
+        status: EpgProgressStatus,
+        stats?: EpgProgressStats,
+        details?: EpgProgressDetails
+    ) => {
+        context.sendProgressToRenderer(
+            url, status, stats, undefined, undefined, undefined, undefined,
+            generation, { ...details, importId: context.importId }
+        );
+    };
+
+    const emitError = (
+        error?: string,
+        errorCode?: ElectronBridgeSecurityErrorCode,
+        errorHost?: string
+    ) => {
+        context.sendProgressToRenderer(
+            url, 'error', undefined, error, undefined, errorCode, errorHost,
+            generation, { importId: context.importId }
+        );
+    };
+
+    const promise = new Promise<EpgFetchOutcome>((resolve, reject) => {
+        resolvePromise = resolve;
         try {
-            worker = context.runtime.createEpgWorker();
+            worker = context.runtime.createEpgWorker(cancelSignal);
         } catch (error) {
+            settled = true;
             epgLogger.error(
                 context.loggerLabel,
                 'Failed to create worker:',
@@ -47,62 +122,31 @@ export function runEpgFetch(
             // The renderer already lists the source as queued; like every
             // other failure of this operation, this one becomes the row's
             // error with a Retry, the batch result alone carries no row.
-            context.sendProgressToRenderer(
-                url,
-                'error',
-                undefined,
-                error instanceof Error ? error.message : String(error)
-            );
+            emitError(error instanceof Error ? error.message : String(error));
             reject(error);
             return;
         }
 
-        context.workers.set(url, worker);
+        const activeWorker = worker;
+        context.workers.set(url, activeWorker);
 
-        // Guards against double-settling and keeps the outer loop moving
-        // when the worker dies or hangs without sending EPG_COMPLETE/EPG_ERROR.
-        let settled = false;
-        let timeoutId: ReturnType<typeof setTimeout> | undefined;
         let lastProgressStats: EpgProgressStats = {
             totalChannels: 0,
             totalPrograms: 0,
         };
         let lastCommittedPrograms = 0;
 
-        const clearFetchTimeout = () => {
-            if (timeoutId) {
-                clearTimeout(timeoutId);
-                timeoutId = undefined;
-            }
-        };
-
-        const settle = (fn: () => void) => {
-            if (settled) return;
-            settled = true;
-            clearFetchTimeout();
-            fn();
-        };
-
         const cancelIfRetired = (exited = false): boolean => {
-            if (generation === epgSourceGeneration(url)) return false;
-            if (context.workers.get(url) === worker)
+            if (!isExternallyRetired()) return false;
+            if (context.workers.get(url) === activeWorker)
                 context.workers.delete(url);
             settle(() => {
-                context.sendProgressToRenderer(
-                    url,
-                    'cancelled',
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    generation
-                );
-                if (exited) resolve();
+                emitProgress('cancelled');
+                if (exited) resolve('cancelled');
                 else
                     void context.runtime
-                        .terminateWorker(worker, 'retired fetch')
-                        .then(() => resolve());
+                        .terminateWorker(activeWorker, 'retired fetch')
+                        .then(() => resolve('cancelled'));
             });
             return true;
         };
@@ -113,6 +157,7 @@ export function runEpgFetch(
                 handleFetchTimeout();
             }, context.fetchTimeoutMs);
         };
+        rearmTimeout = scheduleFetchTimeout;
 
         const hasProgressMoved = (stats: EpgProgressStats): boolean =>
             stats.totalChannels > lastProgressStats.totalChannels ||
@@ -131,42 +176,59 @@ export function runEpgFetch(
             };
         };
 
+        const failAndTerminate = (
+            reason: string,
+            error: unknown,
+            message: string | undefined,
+            errorCode?: ElectronBridgeSecurityErrorCode,
+            errorHost?: string
+        ) => {
+            emitError(message, errorCode, errorHost);
+            context.workers.delete(url);
+            settle(() => {
+                void context.runtime
+                    .terminateWorker(activeWorker, reason)
+                    .then(() => reject(error));
+            });
+        };
+
         const handleFetchTimeout = () => {
-            if (settled || cancelIfRetired()) return;
+            if (settled || cancelRequested || cancelIfRetired()) return;
             const errorMessage = `EPG fetch timed out after ${
                 context.fetchTimeoutMs / 1000
             }s without progress`;
             epgLogger.error(context.loggerLabel, errorMessage);
-            context.sendProgressToRenderer(
-                url,
-                'error',
-                undefined,
-                errorMessage
-            );
-            context.workers.delete(url);
             // Settle only after the worker thread is really gone: a
             // terminated-but-still-running worker can keep holding the
             // SQLite lock and block the next EPG fetch.
-            settle(() => {
-                void context.runtime
-                    .terminateWorker(worker, 'timed out fetch')
-                    .then(() => reject(new Error(errorMessage)));
-            });
+            failAndTerminate(
+                'timed out fetch',
+                new Error(errorMessage),
+                errorMessage
+            );
         };
 
         scheduleFetchTimeout();
 
-        worker.on('message', async (message: EpgWorkerMessage) => {
-            if (settled || generation !== epgSourceGeneration(url)) return;
+        activeWorker.on('message', async (message: EpgWorkerMessage) => {
+            if (settled || isExternallyRetired()) return;
+            if (
+                cancelRequested &&
+                message.type !== 'EPG_COMPLETE' &&
+                message.type !== 'EPG_CANCELLED'
+            ) {
+                return;
+            }
             try {
                 switch (message.type) {
                     case 'READY':
                         scheduleFetchTimeout();
-                        context.sendProgressToRenderer(url, 'loading', {
-                            totalChannels: 0,
-                            totalPrograms: 0,
-                        });
-                        worker.postMessage({
+                        emitProgress(
+                            'loading',
+                            { totalChannels: 0, totalPrograms: 0 },
+                            { phase: 'parsing' }
+                        );
+                        activeWorker.postMessage({
                             type: 'FETCH_EPG',
                             url,
                             options,
@@ -179,12 +241,21 @@ export function runEpgFetch(
                                 recordProgress(message.stats);
                                 scheduleFetchTimeout();
                             }
-                            context.sendProgressToRenderer(
-                                url,
-                                'loading',
-                                message.stats
-                            );
+                            emitProgress('loading', message.stats, {
+                                phase: 'parsing',
+                            });
                         }
+                        break;
+
+                    case 'EPG_COMMIT_START':
+                        if (message.stats) recordProgress(message.stats);
+                        scheduleFetchTimeout();
+                        emitProgress('loading', lastProgressStats, {
+                            phase: 'saving',
+                            ...(lastProgressStats.totalPrograms >= 10_000
+                                ? { committedPrograms: 0 }
+                                : {}),
+                        });
                         break;
 
                     case 'EPG_COMMIT_PROGRESS':
@@ -192,8 +263,13 @@ export function runEpgFetch(
                             typeof message.committedPrograms === 'number' &&
                             message.committedPrograms > lastCommittedPrograms
                         ) {
+                            if (message.stats) recordProgress(message.stats);
                             lastCommittedPrograms = message.committedPrograms;
                             scheduleFetchTimeout();
+                            emitProgress('loading', lastProgressStats, {
+                                phase: 'saving',
+                                committedPrograms: message.committedPrograms,
+                            });
                         }
                         break;
 
@@ -203,17 +279,33 @@ export function runEpgFetch(
                             'EPG parsing complete:',
                             message.stats
                         );
-                        context.sendProgressToRenderer(
-                            url,
-                            'complete',
-                            message.stats
-                        );
+                        emitProgress('complete', message.stats);
                         context.fetchedUrls.add(url);
-                        context.workers.delete(url);
+                        if (context.workers.get(url) === activeWorker) {
+                            context.workers.delete(url);
+                        }
                         settle(() => {
                             void context.runtime
-                                .terminateWorker(worker, 'completed fetch')
-                                .then(() => resolve());
+                                .terminateWorker(
+                                    activeWorker,
+                                    'completed fetch'
+                                )
+                                .then(() => resolve('completed'));
+                        });
+                        break;
+
+                    case 'EPG_CANCELLED':
+                        if (context.workers.get(url) === activeWorker) {
+                            context.workers.delete(url);
+                        }
+                        settle(() => {
+                            emitProgress('cancelled');
+                            void context.runtime
+                                .terminateWorker(
+                                    activeWorker,
+                                    'cancelled fetch'
+                                )
+                                .then(() => resolve('cancelled'));
                         });
                         break;
 
@@ -223,80 +315,109 @@ export function runEpgFetch(
                             'Worker error:',
                             message.error
                         );
-                        context.sendProgressToRenderer(
-                            url,
-                            'error',
-                            undefined,
+                        failAndTerminate(
+                            'failed fetch',
+                            new Error(message.error || 'Unknown error'),
                             message.error,
-                            undefined,
                             message.errorCode,
                             message.errorHost
                         );
-                        context.workers.delete(url);
-                        settle(() => {
-                            void context.runtime
-                                .terminateWorker(worker, 'failed fetch')
-                                .then(() =>
-                                    reject(
-                                        new Error(
-                                            message.error || 'Unknown error'
-                                        )
-                                    )
-                                );
-                        });
                         break;
                 }
             } catch (err) {
-                if (settled || cancelIfRetired()) return;
+                if (settled || cancelRequested || cancelIfRetired()) return;
                 epgLogger.error(
                     context.loggerLabel,
                     'Error handling message:',
                     err
                 );
-                context.sendProgressToRenderer(
-                    url,
-                    'error',
-                    undefined,
+                failAndTerminate(
+                    'failed message handling',
+                    err,
                     err instanceof Error ? err.message : String(err)
                 );
-                context.workers.delete(url);
-                settle(() => {
-                    void context.runtime
-                        .terminateWorker(worker, 'failed message handling')
-                        .then(() => reject(err));
-                });
             }
         });
 
-        worker.on('error', (error) => {
-            if (settled || cancelIfRetired()) return;
+        activeWorker.on('error', (error) => {
+            if (settled || cancelRequested || cancelIfRetired()) return;
             epgLogger.error(context.loggerLabel, 'Worker error event:', error);
-            context.sendProgressToRenderer(
-                url,
-                'error',
-                undefined,
-                error.message
-            );
-            context.workers.delete(url);
-            settle(() => {
-                void context.runtime
-                    .terminateWorker(worker, 'errored fetch')
-                    .then(() => reject(error));
-            });
+            failAndTerminate('errored fetch', error, error.message);
         });
 
-        worker.on('exit', (code) => {
+        activeWorker.on('exit', (code) => {
             if (settled || cancelIfRetired(true)) return;
+            if (cancelRequested) {
+                if (context.workers.get(url) === activeWorker)
+                    context.workers.delete(url);
+                settle(() => {
+                    emitProgress('cancelled');
+                    resolve('cancelled');
+                });
+                return;
+            }
             const errorMessage = `Worker exited unexpectedly (code ${code})`;
             epgLogger.error(context.loggerLabel, errorMessage);
-            context.sendProgressToRenderer(
-                url,
-                'error',
-                undefined,
-                errorMessage
-            );
+            emitError(errorMessage);
             context.workers.delete(url);
             settle(() => reject(new Error(errorMessage)));
         });
     });
+
+    const claimCancel = (): boolean => {
+        if (settled || !worker) return false;
+        const previousState = Atomics.compareExchange(
+            cancelView,
+            0,
+            EPG_CANCEL_SIGNAL_STATES.Running,
+            EPG_CANCEL_SIGNAL_STATES.CancelRequested
+        );
+        return previousState !== EPG_CANCEL_SIGNAL_STATES.Committing;
+    };
+
+    const cancel = async (): Promise<void> => {
+        if (settled || !worker) {
+            await promise.catch(() => undefined);
+            return;
+        }
+        const activeWorker = worker;
+        if (!claimCancel()) {
+            await promise.catch(() => undefined);
+            return;
+        }
+        cancelRequested = true;
+        try {
+            await context.runtime.stopAllWorkers([activeWorker]);
+        } catch (error) {
+            cancelRequested = false;
+            Atomics.compareExchange(
+                cancelView,
+                0,
+                EPG_CANCEL_SIGNAL_STATES.CancelRequested,
+                EPG_CANCEL_SIGNAL_STATES.Running
+            );
+            if (!settled) rearmTimeout();
+            throw error;
+        }
+        if (context.workers.get(url) === activeWorker) {
+            context.workers.delete(url);
+        }
+        if (!settled) {
+            settle(() => {
+                emitProgress('cancelled');
+                resolvePromise('cancelled');
+            });
+        }
+        await promise.catch(() => undefined);
+    };
+
+    return {
+        generation,
+        importId: context.importId,
+        promise,
+        claimCancel,
+        cancel,
+        isCancelling: () => cancelRequested && !settled,
+        isTerminal: () => settled,
+    };
 }

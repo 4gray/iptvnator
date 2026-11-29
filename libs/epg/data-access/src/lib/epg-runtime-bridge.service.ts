@@ -1,11 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import {
+    ELECTRON_BRIDGE_EPG_PROGRESS_PHASES,
     ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES,
     ElectronBridgeApi,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFetchResult,
     ElectronBridgeEpgMapping,
     ElectronBridgeEpgProgress,
+    ElectronBridgeEpgProgressPhase,
     ElectronBridgeEpgProgressStats,
     ElectronBridgeEpgProgressStatus,
     ElectronBridgeEpgSearchProgram,
@@ -24,7 +26,9 @@ import {
 } from '@iptvnator/services';
 
 export const EPG_IMPORT_STATUS = ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES;
+export const EPG_IMPORT_PHASE = ELECTRON_BRIDGE_EPG_PROGRESS_PHASES;
 export type EpgImportStatus = ElectronBridgeEpgProgressStatus;
+export type EpgImportPhase = ElectronBridgeEpgProgressPhase;
 export type EpgImportStats = ElectronBridgeEpgProgressStats;
 export type EpgImportProgress = ElectronBridgeEpgProgress;
 export type EpgFetchResult = ElectronBridgeEpgFetchResult;
@@ -51,6 +55,7 @@ type EpgElectronBridge = Pick<
     | 'clearEpgDataForSource'
     | 'fetchEpg'
     | 'forceFetchEpg'
+    | 'cancelEpgFetch'
     | 'openEpgFileDialog'
     | 'getChannelPrograms'
     | 'getCurrentProgramsBatch'
@@ -77,6 +82,10 @@ export class EpgRuntimeBridgeService {
 
     get supportsProgress(): boolean {
         return this.runtime.supportsEpgProgress;
+    }
+
+    get supportsCancel(): boolean {
+        return this.runtime.supportsEpgCancel;
     }
 
     get supportsFilePicker(): boolean {
@@ -144,6 +153,20 @@ export class EpgRuntimeBridgeService {
                 Promise.resolve(null),
             null
         );
+    }
+
+    cancelFetch(
+        url: string,
+        importId?: number
+    ): Promise<EpgClearResult | null> {
+        if (!this.supportsCancel) return Promise.resolve(null);
+        const normalizedUrl = url.trim();
+        if (!normalizedUrl) return Promise.resolve(null);
+        const cancel = this.bridge?.cancelEpgFetch;
+        if (!cancel) return Promise.resolve(null);
+        return importId === undefined
+            ? cancel(normalizedUrl)
+            : cancel(normalizedUrl, importId);
     }
 
     /** Native picker for a local XMLTV file; null when unsupported or cancelled. */

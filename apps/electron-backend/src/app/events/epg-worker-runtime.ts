@@ -163,7 +163,7 @@ export class EpgWorkerRuntime {
         }
     }
 
-    createEpgWorker(): Worker {
+    createEpgWorker(cancelSignal?: SharedArrayBuffer): Worker {
         const bootstrap = resolveWorkerRuntimeBootstrap({
             isPackaged: app.isPackaged,
             workerFilename: 'epg-parser.worker.js',
@@ -182,6 +182,7 @@ export class EpgWorkerRuntime {
             },
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
+                ...(cancelSignal ? { cancelSignal } : {}),
             },
         });
     }

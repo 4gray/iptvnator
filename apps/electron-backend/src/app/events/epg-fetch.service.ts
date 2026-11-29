@@ -26,6 +26,7 @@ export interface EpgFetchResult {
     success: boolean;
     message?: string;
     skipped?: string[];
+    cancelled?: boolean;
 }
 
 /**
@@ -116,13 +117,18 @@ export async function handleFetchEpg(
     const currentUrls = validUrls.filter(
         (url) => generations.get(url) === epgSourceGeneration(url)
     );
-    if (currentUrls.length === 0) return { success: true, skipped: [] };
+    if (currentUrls.length === 0) {
+        return { success: false, cancelled: true, skipped: [] };
+    }
 
     const { staleUrls, freshUrls } = force
         ? { staleUrls: currentUrls, freshUrls: [] }
         : await checkEpgFreshness(currentUrls, EPG_FRESHNESS_MAX_AGE_HOURS);
 
     if (staleUrls.length === 0) {
+        if (freshUrls.length === 0) {
+            return { success: false, cancelled: true, skipped: [] };
+        }
         return {
             success: true,
             message: 'All EPG data is fresh',
@@ -133,13 +139,21 @@ export async function handleFetchEpg(
     // Exclude URLs already processed this session — otherwise the loop sends
     // a 'queued' status, then fetchEpgFromUrl silently skips the URL and no
     // completion update ever arrives, leaving the UI stuck at "queued".
-    const urlsToFetch = staleUrls.filter(
-        (url) =>
-            generations.get(url) === epgSourceGeneration(url) &&
-            (force || !epgWorkerService.hasFetchedUrl(url))
-    );
+    const sessionCachedUrls: string[] = [];
+    const urlsToFetch: string[] = [];
+    for (const url of staleUrls) {
+        if (generations.get(url) !== epgSourceGeneration(url)) continue;
+        if (!force && epgWorkerService.hasFetchedUrl(url)) {
+            sessionCachedUrls.push(url);
+        } else {
+            urlsToFetch.push(url);
+        }
+    }
 
     if (urlsToFetch.length === 0) {
+        if (freshUrls.length === 0 && sessionCachedUrls.length === 0) {
+            return { success: false, cancelled: true, skipped: [] };
+        }
         epgLogger.log(
             loggerLabel,
             `All ${staleUrls.length} stale URL(s) already fetched this session; skipping`
@@ -147,43 +161,105 @@ export async function handleFetchEpg(
         return { success: true, skipped: freshUrls };
     }
 
-    urlsToFetch.forEach((url, index) => {
+    const sharedInFlight = new Map<
+        string,
+        ReturnType<typeof epgWorkerService.getSharedInFlight>
+    >();
+    const queuedImportIds = new Map<string, number>();
+    let queuePosition = 0;
+    urlsToFetch.forEach((url) => {
+        const generation = generations.get(url) ?? epgSourceGeneration(url);
+        const shared = epgWorkerService.getSharedInFlight(url, generation);
+        if (shared) {
+            // Attach a no-op rejection handler until the loop awaits this
+            // shared attempt, so a failure while an earlier URL runs cannot
+            // become an unhandled rejection.
+            void shared.catch(() => undefined);
+            sharedInFlight.set(url, shared);
+            epgWorkerService.replayInFlightProgress(url, generation);
+            return;
+        }
+        queuePosition += 1;
+        const importId = epgWorkerService.registerQueuedImport(url, generation);
+        queuedImportIds.set(url, importId);
         epgWorkerService.sendProgressToRenderer(
             url,
             'queued',
             undefined,
             undefined,
-            index + 1
+            queuePosition,
+            undefined,
+            undefined,
+            generation,
+            { importId }
         );
     });
 
     const errors: string[] = [];
+    let cancelledCount = 0;
     for (const url of urlsToFetch) {
+        const importId = queuedImportIds.get(url);
         try {
             if (generations.get(url) !== epgSourceGeneration(url)) {
-                epgWorkerService.sendProgressToRenderer(
-                    url,
-                    'cancelled',
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    generations.get(url)
-                );
+                if (importId !== undefined) {
+                    epgWorkerService.sendProgressToRenderer(
+                        url,
+                        'cancelled',
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        generations.get(url),
+                        { importId }
+                    );
+                }
+                cancelledCount += 1;
+                continue;
+            }
+            const shared = sharedInFlight.get(url);
+            if (shared) {
+                const outcome = await shared;
+                if (outcome === 'cancelled') {
+                    cancelledCount += 1;
+                }
                 continue;
             }
             await epgWorkerService.fetchEpgFromUrl(url, options, force);
+            if (epgWorkerService.getLastFetchOutcome(url) === 'cancelled') {
+                cancelledCount += 1;
+            }
         } catch (error) {
             epgLogger.error(loggerLabel, 'Error fetching EPG source:', error);
             errors.push(error instanceof Error ? error.message : String(error));
+        } finally {
+            epgWorkerService.clearQueuedImport(url, importId);
         }
     }
 
+    const hasRetainedSessionCache = sessionCachedUrls.some(
+        (url) => generations.get(url) === epgSourceGeneration(url)
+    );
     if (errors.length > 0) {
         return {
-            success: errors.length < urlsToFetch.length,
+            success:
+                freshUrls.length > 0 ||
+                hasRetainedSessionCache ||
+                errors.length + cancelledCount < urlsToFetch.length,
             message: errors.join('; '),
+            skipped: freshUrls,
+        };
+    }
+
+    if (
+        cancelledCount > 0 &&
+        cancelledCount === urlsToFetch.length &&
+        freshUrls.length === 0 &&
+        !hasRetainedSessionCache
+    ) {
+        return {
+            success: false,
+            cancelled: true,
             skipped: freshUrls,
         };
     }
