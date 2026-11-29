@@ -132,5 +132,12 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         console.info('Large EPG publication metrics:', result.metrics);
         expect(result.fts).toEqual({ count: 137000 });
         expect(result.titles).toEqual(['Other programme', 'Previous archive']);
+        expect(result.commitProgressCounts.length).toBeGreaterThanOrEqual(13);
+        expect(result.commitProgressCounts[0]).toBeGreaterThan(0);
+        for (let i = 1; i < result.commitProgressCounts.length; i++) {
+            expect(result.commitProgressCounts[i]).toBeGreaterThan(
+                result.commitProgressCounts[i - 1]
+            );
+        }
     }, 120000);
 });

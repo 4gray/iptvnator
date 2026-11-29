@@ -69,12 +69,14 @@ interface WorkerResponse {
         | 'EPG_COMPLETE'
         | 'EPG_ERROR'
         | 'EPG_PROGRESS'
+        | 'EPG_COMMIT_PROGRESS'
         | 'CLEAR_COMPLETE'
         | 'READY';
     error?: string;
     errorCode?: ElectronBridgeSecurityErrorCode;
     errorHost?: string;
     url?: string;
+    committedPrograms?: number;
     stats?: {
         totalChannels: number;
         totalPrograms: number;
@@ -161,7 +163,15 @@ async function fetchAndParseEpgStreaming(
         }
         // Publish all batches, source metadata and freshness together. A SQL
         // failure rolls back the replacement; parsing never changes live rows.
-        staged.commit();
+        // Emit commit heartbeats every 10k rows so the main-process inactivity
+        // watchdog does not kill large feeds while SQLite publication advances.
+        staged.commit((committedPrograms) => {
+            const response: WorkerResponse = {
+                type: 'EPG_COMMIT_PROGRESS',
+                committedPrograms,
+            };
+            parentPort?.postMessage(response);
+        });
     } catch (error) {
         throw toEpgFetchError(error, url);
     } finally {

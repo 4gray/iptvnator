@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type BetterSqlite3 from 'better-sqlite3';
 import {
     EpgDatabase,
@@ -5,6 +9,7 @@ import {
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
 import type { ParsedChannel } from './epg-streaming-parser';
+import type { EpgDualIndexLockResult } from './testing/epg-dual-index-lock-scenario';
 
 function createDatabaseMock(exec: jest.Mock) {
     const database = {
@@ -173,6 +178,7 @@ describe('EpgDatabase', () => {
         expect(insertProgramSql).toContain(
             'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
         );
+        expect(insertProgramSql).toContain('WHERE stop IS NOT excluded.stop');
         expect(insertProgramSql).not.toContain(
             'source_url = excluded.source_url'
         );
@@ -205,6 +211,72 @@ describe('EpgDatabase', () => {
         );
     });
 
+    it('defers dropping a leftover legacy source-blind dedup index until publication when _v2 already exists', () => {
+        const { Database, database, statements } = createEpgDatabaseMock({
+            dedupIndexExists: true,
+        });
+
+        const epgDb = new EpgDatabase(Database);
+
+        // Opening the database must not run DROP INDEX while another writer
+        // could be holding the SQLite lock before XMLTV download begins.
+        const preparedBeforePublish = database.prepare.mock.calls.map(([sql]) =>
+            normalizeSql(sql)
+        );
+        expect(
+            preparedBeforePublish.some((sql) =>
+                sql.startsWith('DROP INDEX IF EXISTS idx_epg_programs_dedup')
+            )
+        ).toBe(false);
+
+        epgDb.insertChannels(
+            [
+                {
+                    id: 'ch-1',
+                    displayName: [{ lang: '', value: 'Channel 1' }],
+                    icon: [],
+                    url: [],
+                },
+            ],
+            'https://example.com/guide.xml',
+            true
+        );
+
+        const preparedSql = database.prepare.mock.calls.map(([sql]) =>
+            normalizeSql(sql)
+        );
+        const dropOldIndexSql = preparedSql.find((sql) =>
+            sql.startsWith('DROP INDEX IF EXISTS idx_epg_programs_dedup')
+        );
+        expect(dropOldIndexSql).toBeDefined();
+        if (dropOldIndexSql) {
+            expect(statements.get(dropOldIndexSql)).toHaveBeenCalled();
+        }
+    });
+
+    it('skips WAL cache tuning pragmas when IPTVNATOR_DISABLE_EPG_WAL_TUNING=1', () => {
+        const previous = process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
+        process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] = '1';
+        try {
+            const { Database, database } = createEpgDatabaseMock({
+                dedupIndexExists: true,
+            });
+            new EpgDatabase(Database);
+            const pragmas = database.pragma.mock.calls.map(([sql]) =>
+                String(sql)
+            );
+            expect(pragmas).not.toContain('synchronous = NORMAL');
+            expect(pragmas).not.toContain('cache_size = -64000');
+            expect(pragmas).not.toContain('mmap_size = 268435456');
+        } finally {
+            if (previous === undefined) {
+                delete process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
+            } else {
+                process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] = previous;
+            }
+        }
+    });
+
     it('falls back to plain inserts when index creation fails', () => {
         const { Database, database } = createEpgDatabaseMock({
             failIndexCreation: true,
@@ -221,6 +293,49 @@ describe('EpgDatabase', () => {
         expect(insertProgramSql).toBeDefined();
         expect(insertProgramSql).not.toContain('ON CONFLICT');
     });
+
+    it('keeps _v2 upsert readiness when legacy dedup index cleanup hits a SQLite writer lock and drops it on commit', () => {
+        const moduleUrl = pathToFileURL(
+            resolve(__dirname, 'testing/epg-dual-index-lock-scenario.ts')
+        ).href;
+        const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgDualIndexLockScenario();
+            process.stdout.write('RESULT:' + JSON.stringify(result));`;
+        const output = execFileSync(
+            createRequire(__filename)('electron'),
+            ['--input-type=module', '--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                timeout: 30000,
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                },
+            }
+        );
+        const resultLine = output
+            .split('\n')
+            .find((line) => line.startsWith('RESULT:'));
+        expect(resultLine).toBeDefined();
+        const result = JSON.parse(
+            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+        ) as EpgDualIndexLockResult;
+
+        expect(result.openMs).toBeLessThan(2000);
+        expect(result.legacyIndexPresentAfterCommit).toBe(false);
+        expect(result.rows).toEqual([
+            {
+                source_url: 'https://source-a.example/epg.xml',
+                description: 'Updated desc',
+            },
+            {
+                source_url: 'https://source-b.example/epg.xml',
+                description: 'Source B desc',
+            },
+        ]);
+    }, 30000);
 });
 
 describe('EpgDatabaseClearOperation', () => {

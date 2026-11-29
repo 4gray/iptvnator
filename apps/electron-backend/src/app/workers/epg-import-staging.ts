@@ -44,7 +44,7 @@ export class EpgImportStaging {
         this.stageProgrammes(rows);
     }
 
-    commit(): void {
+    commit(onCommitProgress?: (committedPrograms: number) => void): void {
         this.assertPending();
         this.db.transaction(() => {
             let clear = true;
@@ -56,10 +56,22 @@ export class EpgImportStaging {
                     clear = false;
                 }
             );
+            let committedPrograms = 0;
+            let nextReportAt = 10_000;
             this.readBatches<ParsedProgram>(
                 'epg_import_programmes',
                 1000,
-                (rows) => this.applyProgrammes(rows)
+                (rows) => {
+                    this.applyProgrammes(rows);
+                    committedPrograms += rows.length;
+                    if (
+                        onCommitProgress &&
+                        committedPrograms >= nextReportAt
+                    ) {
+                        onCommitProgress(committedPrograms);
+                        nextReportAt = committedPrograms + 10_000;
+                    }
+                }
             );
         })();
         this.committed = true;
