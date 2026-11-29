@@ -10,6 +10,18 @@ import { chunkValues } from './operation-control';
 const MAPPING_LOOKUP_CHUNK_SIZE = 10_000;
 
 /**
+ * Kill switch for the large-batch EPG fast paths (mapping probe, empty-table
+ * short-circuit, and single-scan candidate lookup). Set to `1` to restore the
+ * previous chunked IN queries. Remove within two releases once proven in prod.
+ */
+export const EPG_BATCH_FAST_PATH_DISABLE_ENV =
+    'IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH';
+
+export function isEpgBatchFastPathEnabled(): boolean {
+    return process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] !== '1';
+}
+
+/**
  * When a batch lookup asks for more keys than this, probe the mappings table
  * first: manual EPG mappings are almost always empty or tiny (dozens of rows),
  * so reading up to this many rows once avoids binding 50k–100k SQL parameters.
@@ -50,7 +62,10 @@ export async function getEpgMappingsBatch(
     }
 
     const mapping = new Map<string, string>();
-    if (channelKeys.length > MAPPING_FULL_SCAN_THRESHOLD) {
+    if (
+        isEpgBatchFastPathEnabled() &&
+        channelKeys.length > MAPPING_FULL_SCAN_THRESHOLD
+    ) {
         const probeRows = await db
             .select({
                 channelKey: schema.epgChannelMappings.channelKey,

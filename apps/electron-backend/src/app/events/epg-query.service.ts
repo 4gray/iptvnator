@@ -16,6 +16,7 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
+import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
 import {
@@ -212,6 +213,7 @@ export class EpgQueryService {
         try {
             const db = await getDatabase();
             if (
+                isEpgBatchFastPathEnabled() &&
                 validIds.length > CHANNEL_LOOKUP_CHUNK_SIZE &&
                 !(await this.hasAnyEpgPrograms(db))
             ) {
@@ -800,7 +802,10 @@ export class EpgQueryService {
         // trigger a full scan of epg_channels and bind thousands of parameters.
         // Reading the scoped epg_channels rows once and filtering in JS turns
         // 80–200 scans into a single scan (and returns [] immediately when empty).
-        if (uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE) {
+        if (
+            isEpgBatchFastPathEnabled() &&
+            uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE
+        ) {
             return this.selectChannelMetadataCandidatesByFullScan(
                 db,
                 uniqueKeys,
@@ -809,12 +814,18 @@ export class EpgQueryService {
             );
         }
 
-        return this.selectChannelMetadataCandidatesChunk(
-            db,
-            uniqueKeys,
-            sourceUrls,
-            options
-        );
+        const candidates: EpgChannelMetadata[] = [];
+        for (let i = 0; i < uniqueKeys.length; i += CHANNEL_LOOKUP_CHUNK_SIZE) {
+            candidates.push(
+                ...(await this.selectChannelMetadataCandidatesChunk(
+                    db,
+                    uniqueKeys.slice(i, i + CHANNEL_LOOKUP_CHUNK_SIZE),
+                    sourceUrls,
+                    options
+                ))
+            );
+        }
+        return candidates;
     }
 
     private async selectChannelMetadataCandidatesByFullScan(

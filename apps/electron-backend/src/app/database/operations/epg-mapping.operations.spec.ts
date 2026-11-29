@@ -33,6 +33,7 @@ import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import {
     deleteEpgMapping,
+    EPG_BATCH_FAST_PATH_DISABLE_ENV,
     getEpgMapping,
     getEpgMappingsBatch,
     searchEpgChannels,
@@ -203,6 +204,30 @@ describe('epg-mapping.operations', () => {
             );
             expect(boundCounts).toEqual([10_000, 10_000, 5_001]);
             expect(result).toEqual(mapped);
+        });
+
+        it('restores chunked IN queries without probing when the kill switch is set', async () => {
+            const previous = process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV];
+            process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] = '1';
+            try {
+                const { db, select } = createDbMock([]);
+                const keys = Array.from({ length: 10_001 }, (_, i) => `k-${i}`);
+
+                await getEpgMappingsBatch(db, keys);
+
+                expect(select).toHaveBeenCalledTimes(2);
+                expect(
+                    inArrayMock.mock.calls.map(
+                        ([, values]) => (values as unknown[]).length
+                    )
+                ).toEqual([10_000, 1]);
+            } finally {
+                if (previous === undefined) {
+                    delete process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV];
+                } else {
+                    process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] = previous;
+                }
+            }
         });
     });
 

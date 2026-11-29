@@ -541,6 +541,27 @@ describe('EpgQueryService', () => {
         expect(result['ch-1']).toBeNull();
     });
 
+    it('restores chunked candidate queries when IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH=1', async () => {
+        const previous = process.env['IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH'];
+        process.env['IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH'] = '1';
+        try {
+            const select = jest.fn(() => createSelectChain([], []));
+            getDatabase.mockResolvedValue({ select });
+
+            const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
+            await service.getChannelMetadata(ids);
+
+            // 600 unique keys → ceil(600 / 500) = 2 chunked queries.
+            expect(select).toHaveBeenCalledTimes(2);
+        } finally {
+            if (previous === undefined) {
+                delete process.env['IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH'];
+            } else {
+                process.env['IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH'] = previous;
+            }
+        }
+    });
+
     /** Records the LIMIT (= channel ids bound) of each current-programme query. */
     function recordCurrentProgramQueries(): number[] {
         const programLimits: number[] = [];
