@@ -64,6 +64,9 @@ export function buildChannelEpgMetadataMap(
 ): Map<string, ChannelEpgMetadata> {
     const result = new Map<string, ChannelEpgMetadata>();
     channelEpgMap.forEach((program, channelId) => {
+        if (!program) {
+            return;
+        }
         result.set(channelId, {
             epgProgram: program,
             progressPercentage: calculateEpgProgress(program, now),

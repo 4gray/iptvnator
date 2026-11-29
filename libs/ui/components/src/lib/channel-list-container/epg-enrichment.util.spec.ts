@@ -70,7 +70,7 @@ describe('epg-enrichment.util', () => {
     });
 
     describe('buildChannelEpgMetadataMap', () => {
-        it('maps each entry to {epgProgram, progressPercentage}', () => {
+        it('maps entries with programmes to {epgProgram, progressPercentage} and skips null entries', () => {
             const p = program(0, 60);
             const map = new Map<string, EpgProgram | null>([
                 ['a', p],
@@ -81,10 +81,7 @@ describe('epg-enrichment.util', () => {
                 epgProgram: p,
                 progressPercentage: 50,
             });
-            expect(result.get('b')).toEqual({
-                epgProgram: null,
-                progressPercentage: 0,
-            });
+            expect(result.has('b')).toBe(false);
         });
     });
 });

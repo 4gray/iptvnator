@@ -415,8 +415,16 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
 
     readonly recentChannelItems = computed<RecentViewItem[]>(() => {
+        const recentItems = this.recentItems().filter(isM3uRecentlyViewedItem);
+        if (recentItems.length === 0) {
+            return [];
+        }
+
         const channels = this.visibleChannelList();
-        const recentItems = this.recentItems();
+        if (channels.length === 0) {
+            return [];
+        }
+
         const channelsByUrl = new Map(
             channels.map((channel) => [channel.url, channel] as const)
         );
@@ -425,8 +433,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         );
         const seenUrls = new Set<string>();
 
-        return [...recentItems]
-            .filter(isM3uRecentlyViewedItem)
+        return recentItems
             .sort(
                 (a, b) =>
                     new Date(normalizeStalkerDate(b.added_at)).getTime() -
@@ -473,6 +480,10 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.visibleChannelList$,
     ]).pipe(
         map(([favoriteChannelIds, channelList]) => {
+            if (favoriteChannelIds.length === 0 || channelList.length === 0) {
+                return [];
+            }
+
             const channelsByUrl = mapChannelsByFirstUrl(channelList);
 
             return favoriteChannelIds
@@ -562,17 +573,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             ),
         }).subscribe(({ epgMap, metadataMap }) => {
             this.channelEpgMap.set(epgMap);
-            this.channelIconMap.set(
-                new Map(
-                    Array.from(
-                        metadataMap.entries(),
-                        ([channelId, metadata]) => [
-                            channelId,
-                            metadata?.iconUrl?.trim() || '',
-                        ]
-                    )
-                )
-            );
+            const iconMap = new Map<string, string>();
+            metadataMap.forEach((metadata, channelId) => {
+                const iconUrl = metadata?.iconUrl?.trim();
+                if (iconUrl) {
+                    iconMap.set(channelId, iconUrl);
+                }
+            });
+            this.channelIconMap.set(iconMap);
         });
     }
 
