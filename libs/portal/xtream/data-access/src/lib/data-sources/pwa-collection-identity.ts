@@ -148,23 +148,35 @@ export function findCollectionItems(
         ? new Set(typedItems.keys())
         : undefined;
     const candidates = new Map<CollectionKey, XtreamContentItem>();
+    const competingIdentities = new Set<CollectionKey>();
     for (const item of cached) {
         if (!item || !wantedIds.has(item.xtream_id)) continue;
         const key = itemCollectionKey(item);
         if (key !== null) {
             missingKeys?.delete(key);
             const saved = preferred?.[key] ?? typedItems.get(key);
+            const expectedTmdb = normalizeCollectionIdentity(saved).tmdb_id;
+            const catalogTmdb = normalizeCollectionIdentity(item).tmdb_id;
+            if (expectedTmdb && catalogTmdb && expectedTmdb !== catalogTmdb)
+                competingIdentities.add(key);
             const previous = candidates.get(key);
             if (
                 !previous ||
-                collectionMatchRank(saved, item) >=
-                    collectionMatchRank(saved, previous)
+                collectionMatchRank(saved, item, !preferred?.[key]) >=
+                    collectionMatchRank(saved, previous, !preferred?.[key])
             )
                 candidates.set(key, item);
         }
     }
     for (const [key, item] of candidates)
-        typedItems.set(key, mergeCollectionItem(typedItems.get(key), item));
+        typedItems.set(
+            key,
+            mergeCollectionItem(
+                typedItems.get(key),
+                item,
+                !competingIdentities.has(key)
+            )
+        );
     for (const key of missingKeys ?? []) {
         const item = typedItems.get(key);
         if (item)
@@ -211,9 +223,12 @@ export function findCollectionItems(
 /** Compare duplicates against the original snapshot, never an earlier candidate. */
 function collectionMatchRank(
     saved: CollectionIdentity | undefined,
-    item: XtreamContentItem
+    item: XtreamContentItem,
+    allowCatalogYear: boolean
 ): number {
-    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 2;
+    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 3;
+    if (allowCatalogYear && collectionHasAlternateCatalogYear(saved, item))
+        return 2;
     return collectionSnapshotMatchesContent(saved, item, true) ? 1 : 0;
 }
 
@@ -232,6 +247,21 @@ export type CollectionIdentity = Pick<
     XtreamContentItem,
     'tmdb_id' | 'release_year'
 >;
+
+export function collectionHasAlternateCatalogYear(
+    saved: CollectionIdentity,
+    current: CollectionIdentity | undefined
+): boolean {
+    const known = normalizeCollectionIdentity(saved);
+    const catalog = normalizeCollectionIdentity(current);
+    return (
+        known.tmdb_id !== undefined &&
+        known.tmdb_id === catalog.tmdb_id &&
+        known.release_year !== undefined &&
+        catalog.release_year !== undefined &&
+        known.release_year !== catalog.release_year
+    );
+}
 
 /** Catalog evidence must confirm every saved identity field before replacing metadata. */
 export function collectionSnapshotMatchesContent(
@@ -263,10 +293,18 @@ export function normalizeCollectionIdentity(
 /** Keep the durable snapshot separate until the actual catalog row confirms it. */
 export function mergeCollectionItem(
     saved: XtreamContentItem | undefined,
-    current: XtreamContentItem
+    current: XtreamContentItem,
+    allowCatalogYear = false
 ): XtreamContentItem {
     if (!saved) return current;
-    if (!collectionSnapshotMatchesContent(saved, current, true)) {
+    const alternateYear =
+        allowCatalogYear &&
+        saved.catalog_missing_reason !== 'identity_conflict' &&
+        collectionHasAlternateCatalogYear(saved, current);
+    if (
+        !alternateYear &&
+        !collectionSnapshotMatchesContent(saved, current, true)
+    ) {
         return {
             ...saved,
             catalog_status: 'missing',
@@ -276,7 +314,7 @@ export function mergeCollectionItem(
     if (!collectionSnapshotMatchesContent(saved, current))
         return {
             ...saved,
-            ...(saved.catalog_missing_reason === 'absent'
+            ...(alternateYear || saved.catalog_missing_reason === 'absent'
                 ? {
                       catalog_status: 'present',
                       catalog_missing_reason: undefined,

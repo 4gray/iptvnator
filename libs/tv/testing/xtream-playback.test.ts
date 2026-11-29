@@ -18,6 +18,31 @@ const movie = {
     direct_source: direct,
 };
 
+test('an ordinary Xtream movie can use the format from details with a different date and the same TMDB ID', async () => {
+    const transport = new ProviderTransport('https://backend.invalid');
+    transport.request = async () => ({
+        info: { tmdb_id: 17, releaseDate: '2021-01-01' },
+        movie_data: { stream_id: 42, container_extension: 'mp4' },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = {
+        id: 'movie',
+        sourceId: source.id,
+        providerId: '42',
+        kind: 'movie' as const,
+        title: 'Synthetic movie',
+        raw: { stream_id: 42, tmdb_id: 17, release_year: 2020 },
+    };
+    try {
+        assert.match(
+            (await provider.resolve(item, new AbortController().signal)).url,
+            /\/42\.mp4$/
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+
 for (const { label, raw, expectedRequests } of [
     {
         label: 'loaded details with a playable catalog row',

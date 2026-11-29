@@ -157,19 +157,35 @@ for (const failure of ['wrong-stream', 'conflicting-hints'])
         }
     });
 
-for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
+for (const selection of [
+    'catalog',
+    'no-tmdb',
+    'saved',
+    'wrong-series',
+    'wrong-tmdb',
+])
     test(`Xtream handles a different detail release year for a ${selection} series`, async () => {
         const transport = new ProviderTransport('https://backend.example');
         let changedTmdb = selection === 'wrong-tmdb';
         transport.request = async (_source, _route, { action }) => {
             if (action === 'get_series_categories') return [];
             if (action === 'get_series')
-                return [{ series_id: 42, tmdb_id: 17, release_year: 2020 }];
+                return [
+                    {
+                        series_id: 42,
+                        tmdb_id: selection === 'no-tmdb' ? undefined : 17,
+                        release_year: 2020,
+                    },
+                ];
             assert.equal(action, 'get_series_info');
             return {
                 info: {
                     series_id: selection === 'wrong-series' ? 99 : 42,
-                    tmdb_id: changedTmdb ? 38 : 17,
+                    tmdb_id: changedTmdb
+                        ? 38
+                        : selection === 'no-tmdb'
+                          ? undefined
+                          : 17,
                     releaseDate: '2021-01-01',
                 },
                 episodes: {
@@ -194,7 +210,7 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
                       })
                     : catalog;
             assert(item);
-            if (selection === 'catalog') {
+            if (selection === 'catalog' || selection === 'no-tmdb') {
                 const detail = await provider.details(item, signal);
                 const episodes = await provider.episodes(detail, signal);
                 const [episode] = episodes;
@@ -247,11 +263,13 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
                     signal
                 );
                 assert.equal(localEpisode?.providerId, '71');
-                changedTmdb = true;
-                await assert.rejects(
-                    provider.episodes(localFavorite, signal),
-                    /unavailable|matches/
-                );
+                if (selection === 'catalog') {
+                    changedTmdb = true;
+                    await assert.rejects(
+                        provider.episodes(localFavorite, signal),
+                        /unavailable|matches/
+                    );
+                }
             } else
                 await assert.rejects(
                     provider.episodes(item, signal),

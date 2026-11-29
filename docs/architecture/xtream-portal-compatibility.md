@@ -1471,6 +1471,11 @@ Electron import and PWA catalog caching preserve supplied TMDB IDs and release
 years using the same rules as shared favorites, including historical years in
 provider date fields such as `releaseDate`. A valid explicit `release_year`
 takes precedence over `year` and the date aliases.
+Local collections keep their saved detail year when the typed provider ID and
+known TMDB ID still match a refreshed catalog. A different catalog year can
+reconnect the favorite only without a competing TMDB ID or a recorded identity
+conflict. Exact matches rank first and a catalog year never overwrites the
+original snapshot in this fallback.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity

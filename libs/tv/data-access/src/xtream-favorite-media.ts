@@ -5,7 +5,8 @@ import {
     seriesForEpisode,
     findEpisode,
     confirmsXtreamFavoriteIdentity,
-    matchesLocalXtreamSeriesTmdb,
+    keepsLocalXtreamCatalogYear,
+    shouldCompareXtreamDetailReleaseYear,
     xtreamDetailHints,
     xtreamId,
     type ProviderClient,
@@ -139,14 +140,12 @@ export function validateXtreamFavoriteDetails(
         item.kind === 'movie' &&
         resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
     if (source && source.streamId !== Number(item.providerId)) return false;
-    const checkYear =
-        item.kind !== 'series' ||
-        (!!savedXtreamFavoriteHints(item) &&
-            !matchesLocalXtreamSeriesTmdb(item, xtreamDetailHints(details)));
+    const checkDetailYear = shouldCompareXtreamDetailReleaseYear(item, details);
     let expected = xtreamMediaFavoriteHints(item);
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
-        if (!checkYear) actual.releaseYear = undefined;
+        if (!checkDetailYear && (row !== item.raw || item.kind === 'movie'))
+            actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))
             throw identityConflict();
         expected = {
@@ -265,7 +264,7 @@ export async function verifyXtreamFavoriteCatalog(
         xtreamId((series ? row.series_id : row.stream_id) ?? row.id) === id;
     const catalog = rows(response).filter(matches);
     const observed = xtreamDetailHints(details);
-    if (matchesLocalXtreamSeriesTmdb(item, observed))
+    if (keepsLocalXtreamCatalogYear(item, observed))
         observed.releaseYear = undefined;
     checkXtreamFavoriteRows(item, catalog, observed);
     const matched = catalog.length > 0;

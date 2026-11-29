@@ -3,6 +3,25 @@ import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import { isParentalLockActive } from '../parental-lock-state';
 
+const candidateMatchesSnapshot = sql`(${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+    AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`;
+
+/** A catalog date alone cannot invalidate a local snapshot of the same known TMDB title. */
+const candidateHasAlternateCatalogYear = sql`(${schema.favorites.identityConflict} = 0
+    AND ${schema.favorites.tmdbId} > 0 AND ${schema.favorites.tmdbId} = candidate.tmdb_id
+    AND NOT EXISTS (SELECT 1 FROM content rival
+        INNER JOIN categories source ON source.id = rival.category_id
+        WHERE rival.xtream_id = ${schema.favorites.xtreamId}
+          AND rival.type = ${schema.favorites.type}
+          AND source.playlist_id = ${schema.favorites.playlistId}
+          AND rival.tmdb_id > 0 AND rival.tmdb_id != candidate.tmdb_id))`;
+
+const candidateCompatibleWithSnapshot = sql`
+    (${schema.favorites.identityConflict} = 0 OR (${candidateMatchesSnapshot}))
+    AND (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
+    AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
+        OR ${schema.favorites.releaseYear} = candidate.release_year OR ${candidateHasAlternateCatalogYear})`;
+
 /** A covering provider-id lookup per favorite, never a scan of the catalog. */
 export function resolvedFavoriteContentId(includeLocked: boolean) {
     return sql<number | null>`(SELECT candidate.id FROM content candidate
@@ -11,18 +30,10 @@ export function resolvedFavoriteContentId(includeLocked: boolean) {
           AND candidate.type = ${schema.favorites.type}
           AND owner.playlist_id = ${schema.favorites.playlistId}
           ${!includeLocked && isParentalLockActive() ? sql`AND owner.locked = 0` : sql``}
-          AND (${schema.favorites.identityConflict} = 0 OR (
-            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)))
-          AND (
-            (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL
-                OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-            AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
-                OR ${schema.favorites.releaseYear} = candidate.release_year))
-        ORDER BY (
-            (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-            AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)
-        ) DESC, candidate.id LIMIT 1)`;
+          AND ${candidateCompatibleWithSnapshot}
+        ORDER BY (${candidateMatchesSnapshot}) DESC,
+            (${schema.favorites.tmdbId} = candidate.tmdb_id) DESC,
+            candidate.id LIMIT 1)`;
 }
 
 /** Missing candidate metadata cannot authorize replacing an already known snapshot. */
@@ -144,15 +155,7 @@ export function favoriteMatchesContentId(
           AND owner.playlist_id = ${schema.favorites.playlistId}
           AND candidate.type = ${schema.favorites.type}
           AND candidate.xtream_id = ${schema.favorites.xtreamId}
-          ${
-              checkIdentity
-                  ? sql`AND (${schema.favorites.identityConflict} = 0 OR (
-              (${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-              AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)))
-          AND (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-          AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`
-                  : sql``
-          })`;
+          ${checkIdentity ? sql`AND ${candidateCompatibleWithSnapshot}` : sql``})`;
 }
 
 /** Full confirmation outranks conflicting duplicates; absence/partial evidence retains the latch. */
@@ -164,12 +167,11 @@ export function reconcileFavoriteIdentity(db: AppDatabase, scope?: SQL) {
         WHERE candidate.xtream_id = ${schema.favorites.xtreamId}
           AND candidate.type = ${schema.favorites.type}
           AND owner.playlist_id = ${schema.favorites.playlistId} AND (${evidence}))`;
-    const confirmed =
-        candidate(sql`(${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
-        AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`);
+    const confirmed = candidate(candidateMatchesSnapshot);
     const conflicting =
         candidate(sql`(${schema.favorites.tmdbId} IS NOT NULL AND candidate.tmdb_id IS NOT NULL AND ${schema.favorites.tmdbId} != candidate.tmdb_id)
-        OR (${schema.favorites.releaseYear} IS NOT NULL AND candidate.release_year IS NOT NULL AND ${schema.favorites.releaseYear} != candidate.release_year)`);
+        OR (${schema.favorites.releaseYear} IS NOT NULL AND candidate.release_year IS NOT NULL
+            AND ${schema.favorites.releaseYear} != candidate.release_year AND NOT COALESCE(${candidateHasAlternateCatalogYear}, 0))`);
     db.update(schema.favorites)
         .set({
             identityConflict: sql`CASE

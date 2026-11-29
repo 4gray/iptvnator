@@ -101,6 +101,7 @@ export async function hydrateSharedStalker(
             title: media.title || item.title,
             raw: {
                 ...media.raw,
+                origin: type,
                 favoriteContentType: type,
                 localFavoriteArchive: item.raw.localFavoriteArchive,
                 sharedFavoriteEditIncarnation:

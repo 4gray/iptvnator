@@ -88,7 +88,8 @@ export function resolveStalkerMedia(
                     {
                         type:
                             item.kind === 'live'
-                                ? stalkerMediaReference(item)?.kind === 'radio'
+                                ? item.raw.origin !== 'itv' &&
+                                  stalkerMediaReference(item)?.kind === 'radio'
                                     ? 'radio'
                                     : 'itv'
                                 : item.raw.origin === 'series'

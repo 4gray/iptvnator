@@ -33,7 +33,7 @@ export function savedXtreamFavoriteHints(item: Media) {
     return saved ? normalizedHints(saved) : undefined;
 }
 
-export function matchesLocalXtreamSeriesTmdb(
+export function keepsLocalXtreamCatalogYear(
     item: Media,
     current: XtreamFavoriteIdentity
 ) {
@@ -41,9 +41,35 @@ export function matchesLocalXtreamSeriesTmdb(
         item.kind === 'series' &&
         !!item.raw.localFavoriteHints &&
         !item.raw.sharedReference &&
-        !!current.tmdbId &&
-        savedXtreamFavoriteHints(item)?.tmdbId === current.tmdbId
+        (xtreamId(item.raw.series_id) === item.providerId ||
+            (!!current.tmdbId &&
+                savedXtreamFavoriteHints(item)?.tmdbId === current.tmdbId))
     );
+}
+
+function matchesOrdinaryXtreamMovieTmdb(
+    item: Media,
+    current: XtreamFavoriteIdentity
+) {
+    return (
+        item.kind === 'movie' &&
+        !item.raw.sharedFavoriteIncarnation &&
+        !item.raw.sharedFavoriteEditIncarnation &&
+        !savedXtreamFavoriteHints(item) &&
+        !!current.tmdbId &&
+        xtreamFavoriteHints(item.raw).tmdbId === current.tmdbId
+    );
+}
+
+export function shouldCompareXtreamDetailReleaseYear(
+    item: Media,
+    details: Record<string, unknown>
+) {
+    const hint = xtreamDetailHints(details);
+    return item.kind === 'series'
+        ? !!savedXtreamFavoriteHints(item) &&
+              !keepsLocalXtreamCatalogYear(item, hint)
+        : !matchesOrdinaryXtreamMovieTmdb(item, hint);
 }
 
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {

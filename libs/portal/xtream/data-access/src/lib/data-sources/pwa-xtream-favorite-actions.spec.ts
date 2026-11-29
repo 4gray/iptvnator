@@ -62,6 +62,61 @@ describe('PWA favorite action and detail identity', () => {
         localStorage.clear();
     });
 
+    it.each([false, true])(
+        'preserves saved detail years when catalog dates differ (conflicting duplicate %s)',
+        async (competing) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p1: ['series:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p1: {
+                        'series:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'series',
+                            title: 'Synthetic saved series',
+                            tmdb_id: 100,
+                            release_year: 2021,
+                        },
+                    },
+                })
+            );
+            const row = {
+                series_id: 42,
+                name: 'Synthetic catalog series',
+                category_id: '2',
+                tmdb: 100,
+                releaseDate: '2020-01-01',
+            };
+            api.getStreams.mockResolvedValue(
+                competing ? [row, { ...row, tmdb: 200 }] : [row]
+            );
+            await source.getContent('p1', credentials, 'series');
+            expect((await source.getFavorites('p1'))[0]).toMatchObject({
+                title: 'Synthetic saved series',
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_status: competing ? 'missing' : 'present',
+                catalog_missing_reason: competing
+                    ? 'identity_conflict'
+                    : undefined,
+            });
+            expect(
+                await source.isFavorite(
+                    {
+                        id: 42,
+                        type: 'series',
+                        identity: { tmdbId: 100, releaseYear: 2021 },
+                    },
+                    'p1'
+                )
+            ).toBe(!competing);
+        }
+    );
+
     it('detaches target-owned legacy Recent metadata while server confirmation is pending', async () => {
         let allowed = false;
         const storage = {

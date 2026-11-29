@@ -469,7 +469,8 @@ Bulk and saved-genre lookups can
 confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
 Radio and TV
 memberships stay separate. Older
-saved radio items use the same radio identity in Favorites and History. After
+saved radio items use the same radio identity in Favorites and History. A
+station listed through ITV still requests its temporary link through ITV. After
 a shared channel fails to open from Home or Favorites, it can be removed
 directly from the error message.
 Embedded series stay local if they have no valid episode numbers or more than
@@ -586,8 +587,9 @@ Ordinary Xtream series browsing tolerates differing catalog and detail release
 years while still checking the provider and TMDB identifiers.
 The catalog year stays part of the episode's parent identity when available,
 preserving older local checkpoints, while detail dates stay visible in the UI.
-A TV-only favorite with a matching TMDB ID tolerates a conflicting detail year
-after confirming the catalog identity again.
+A TV-only series favorite can tolerate a conflicting detail year when its
+catalog identity is confirmed again. First-time movie playback accepts the
+details' playback fields when the provider and TMDB IDs confirm the same movie.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Episode lookups
 require confirmation of known parent hints; matching the series

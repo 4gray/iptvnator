@@ -1,6 +1,7 @@
 import {
     CollectionKey,
     collectionSnapshotMatchesContent,
+    collectionHasAlternateCatalogYear,
     StoredRecentItem,
     deduplicateRecentItems,
     itemCollectionKey,
@@ -95,20 +96,30 @@ export class PwaCollectionStorage {
         expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
     ): boolean {
         const saved = this.savedFavorite(playlistId, key);
-        return (
-            !!saved &&
-            !collectionSnapshotMatchesContent(
+        if (!saved) return false;
+        const snapshots = { [key]: saved };
+        const compatibleWhenSparse =
+            saved.catalog_missing_reason !== 'identity_conflict' &&
+            !(
+                saved.catalog_status === 'missing' &&
+                saved.catalog_missing_reason !== 'absent'
+            );
+        const actual =
+            expected ??
+            this.resolveItems(playlistId, [key], true, snapshots).get(key);
+        if (
+            collectionSnapshotMatchesContent(
                 saved,
-                expected ??
-                    this.resolveItems(playlistId, [key], true, {
-                        [key]: saved,
-                    }).get(key),
-                saved.catalog_missing_reason !== 'identity_conflict' &&
-                    !(
-                        saved.catalog_status === 'missing' &&
-                        saved.catalog_missing_reason !== 'absent'
-                    )
+                actual,
+                compatibleWhenSparse
             )
+        )
+            return false;
+        return !(
+            compatibleWhenSparse &&
+            collectionHasAlternateCatalogYear(saved, actual) &&
+            this.resolveItems(playlistId, [key], false, snapshots).get(key)
+                ?.catalog_status === 'present'
         );
     }
 
