@@ -298,6 +298,63 @@ describe('CouchController', () => {
         });
     });
 
+    describe('a channel change while watching', () => {
+        /** The player drops its viewport and builds another one. */
+        function rebuildPlayer() {
+            picture().remove();
+            element('app-embedded-mpv-player').insertAdjacentHTML(
+                'afterbegin',
+                '<div class="embedded-mpv-player__viewport"></div>'
+            );
+        }
+
+        beforeEach(() => {
+            channel().focus();
+            home();
+        });
+
+        it('keeps the new picture selected', () => {
+            expect(press('PageDown').defaultPrevented).toBe(false);
+            rebuildPlayer();
+            element('#pause').focus();
+
+            jest.advanceTimersByTime(250);
+
+            expect(document.activeElement).toBe(picture());
+            home();
+            expect(document.activeElement).toBe(channel());
+        });
+
+        it('lets go as soon as another key is pressed', () => {
+            press('PageDown');
+            element('#pause').focus();
+            press('ArrowDown');
+
+            jest.advanceTimersByTime(1000);
+
+            expect(document.activeElement).toBe(element('#pause'));
+        });
+
+        it('lets go once the new channel has had time to load', () => {
+            press('PageUp');
+            jest.advanceTimersByTime(COUCH_TIMINGS.pictureHoldMs + 250);
+            element('#pause').focus();
+
+            jest.advanceTimersByTime(1000);
+
+            expect(document.activeElement).toBe(element('#pause'));
+        });
+
+        it('does not hold the picture for a change made from the list', () => {
+            channel().focus();
+            press('PageDown');
+
+            jest.advanceTimersByTime(1000);
+
+            expect(document.activeElement).toBe(channel());
+        });
+    });
+
     it('stops listening once detached', () => {
         controller.detach();
         channel().focus();

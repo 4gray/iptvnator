@@ -10,6 +10,8 @@ export const COUCH_TIMINGS = {
     arrowMultiPressMs: 400,
     homeDoublePressMs: 500,
     okDoublePressMs: 350,
+    /** How long the picture stays selected while a new channel loads. */
+    pictureHoldMs: 5000,
 };
 
 /** The part of `window.__tvShell` (tv.js) the couch mode uses. */
@@ -51,6 +53,7 @@ export class CouchController {
     private lastHomeAt = -Infinity;
     private homePresses = 0;
     private menuHandledAt = -Infinity;
+    private pictureHold: ReturnType<typeof setInterval> | undefined;
     private detachers: (() => void)[] = [];
 
     constructor(
@@ -83,6 +86,7 @@ export class CouchController {
         this.listen(this.doc, 'fullscreenchange', () =>
             this.onFullscreenChange()
         );
+        this.listen(view, 'pointerdown', () => this.releasePicture());
         this.listen(this.doc, BACK_REQUEST_EVENT, (event) =>
             this.onBack(event)
         );
@@ -92,6 +96,7 @@ export class CouchController {
         this.detachers.forEach((detach) => detach());
         this.detachers = [];
         this.arrows.cancel();
+        this.releasePicture();
         this.seek.destroy();
     }
 
@@ -117,6 +122,13 @@ export class CouchController {
         ) {
             return;
         }
+        // The live view takes the channel keys; the player it rebuilds must
+        // not lose the selection.
+        if (event.key === 'PageUp' || event.key === 'PageDown') {
+            if (this.isWatching(target)) this.holdPicture();
+            return;
+        }
+        this.releasePicture();
         // Ctrl+Home is the keyboard's Home button, except in a text field.
         if (
             event.key === 'BrowserHome' ||
@@ -236,6 +248,26 @@ export class CouchController {
                 if (press === this.homePresses) act(true);
             })
             .catch(() => undefined);
+    }
+
+    private holdPicture(): void {
+        this.releasePicture();
+        const until = Date.now() + COUCH_TIMINGS.pictureHoldMs;
+        this.pictureHold = setInterval(() => {
+            if (Date.now() > until) {
+                this.releasePicture();
+            } else if (
+                !this.selection.isPicture(this.doc.activeElement) &&
+                !this.doc.querySelector(OPEN_OVERLAY)
+            ) {
+                this.selection.selectPicture();
+            }
+        }, 250);
+    }
+
+    private releasePicture(): void {
+        clearInterval(this.pictureHold);
+        this.pictureHold = undefined;
     }
 
     private onFullscreenChange(): void {
