@@ -117,13 +117,13 @@ describe('AppComponent', () => {
         refreshLive.mockReset().mockResolvedValue(false);
         runtimeCapabilities = {
             isElectron: true,
+            supportsEpgImport: true,
         };
         epgBridge = {
             checkFreshness: jest.fn().mockResolvedValue({
                 freshUrls: [],
                 staleUrls: [],
             }),
-            supportsImport: true,
             supportsSourceFreshness: true,
         };
 
@@ -448,7 +448,7 @@ describe('AppComponent', () => {
             ...DEFAULT_SETTINGS,
             epgUrl: ['https://example.com/epg.xml'],
         };
-        epgBridge.supportsImport = false;
+        Object.assign(runtimeCapabilities, { supportsEpgImport: false });
         jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue(
             settings.epgUrl
         );

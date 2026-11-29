@@ -12,7 +12,6 @@ import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     WorkspaceShellContextDrawerService,
     WORKSPACE_SHELL_ACTIONS,
@@ -84,7 +83,6 @@ export class AppComponent implements OnInit {
     }
     private actions$ = inject(Actions);
     private readonly dateLocales = inject(AppDateLocaleService);
-    private epgBridge = inject(EpgRuntimeBridgeService);
     private router = inject(Router);
     private store = inject(Store);
     private translate = inject(TranslateService);
@@ -185,7 +183,7 @@ export class AppComponent implements OnInit {
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    if (this.epgBridge.supportsImport)
+                    if (this.runtime.supportsEpgImport)
                         void this.fetchStaleEpgData();
 
                     // System resolves through the saved pair.
