@@ -185,7 +185,7 @@ export async function hydrateSharedStalker(
                     received,
                     total,
                     seenRows,
-                    incomplete && total === result.total && result.data.length
+                    incomplete && result.data.length
                         ? page * result.pageSize
                         : received
                 );

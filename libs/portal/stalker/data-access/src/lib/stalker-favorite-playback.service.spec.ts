@@ -349,6 +349,38 @@ describe('receiving-device Stalker favorite playback', () => {
         }
     );
     it.each([true, false])(
+        'checks the next page after a duplicate in the initial reply (exact ID %s)',
+        async (exact) => {
+            const row = {
+                id: exact ? '42' : '1042',
+                stream_id: '42',
+                cmd: 'synthetic-command',
+            };
+            send.mockImplementation(async (_event, { params }) => ({
+                js: {
+                    total_items: 3,
+                    max_page_items: 2,
+                    data:
+                        Number(params.p) === 1
+                            ? [{ id: '98' }, { id: '98' }]
+                            : Number(params.p) === 2
+                              ? [row]
+                              : [],
+                },
+            }));
+            const playback = resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'vod',
+            });
+            if (exact)
+                await expect(playback).resolves.toMatchObject({
+                    id: '42',
+                    cmd: row.cmd,
+                });
+            else await expect(playback).rejects.toThrow('nothing_to_play');
+        }
+    );
+    it.each([true, false])(
         'checks after a short page before accepting an alias when the total is absent (valid end %s)',
         async (valid) => {
             const row = { id: '42', stream_id: '84', cmd: 'synthetic-command' };

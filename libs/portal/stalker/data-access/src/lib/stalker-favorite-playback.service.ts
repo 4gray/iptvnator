@@ -187,7 +187,7 @@ export class StalkerFavoritePlaybackResolver {
                     received,
                     total,
                     seenRows,
-                    incomplete && total === result.total && result.data.length
+                    incomplete && result.data.length
                         ? page * result.pageSize
                         : received
                 );

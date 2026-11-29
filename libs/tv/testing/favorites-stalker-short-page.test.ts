@@ -80,12 +80,18 @@ for (const variant of [
     'repeated',
     'gap',
     'malformed-gap',
+    'initial-duplicate',
+    'initial-duplicate-alias',
 ] as const)
     test(`Stalker pages after a coverage gap validate only exact identities (${variant})`, async () => {
-        const exact = variant !== 'alias';
+        const exact =
+            variant !== 'alias' && variant !== 'initial-duplicate-alias';
         const repeated = variant === 'repeated';
         const malformed = variant === 'malformed-gap';
         const gap = variant === 'gap' || malformed;
+        const initialDuplicate =
+            variant === 'initial-duplicate' ||
+            variant === 'initial-duplicate-alias';
         const source: Source = {
             id: 'synthetic-source',
             libraryId: 'synthetic-library',
@@ -106,19 +112,21 @@ for (const variant of [
                     total_items: gap ? 5 : repeated ? 2 : 3,
                     max_page_items: repeated ? 1 : 2,
                     data:
-                        malformed && Number(params.p) === 2
-                            ? null
-                            : gap && Number(params.p) < 3
-                              ? [{ id: '98' }, { id: '99' }]
-                              : !repeated && params.p === 1
-                                ? [{ id: '99' }]
-                                : [
-                                      {
-                                          id: exact ? '42' : '1042',
-                                          stream_id: '42',
-                                          cmd: 'https://media.example/channel',
-                                      },
-                                  ],
+                        initialDuplicate && Number(params.p) === 1
+                            ? [{ id: '98' }, { id: '98' }]
+                            : malformed && Number(params.p) === 2
+                              ? null
+                              : gap && Number(params.p) < 3
+                                ? [{ id: '98' }, { id: '99' }]
+                                : !repeated && params.p === 1
+                                  ? [{ id: '99' }]
+                                  : [
+                                        {
+                                            id: exact ? '42' : '1042',
+                                            stream_id: '42',
+                                            cmd: 'https://media.example/channel',
+                                        },
+                                    ],
                 },
             };
         };

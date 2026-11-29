@@ -2196,7 +2196,8 @@ confirms the end of the scan, including after a short page. Malformed rows
 or a malformed advertised total invalidate the page before it can count
 toward completion. Blank totals are treated as unreported. A coverage gap does
 not stop the bounded TV or renderer scan. Later wire pages can validate exact
-matches at their requested offsets even after a repeated page. Coverage gaps
+matches at their requested offsets even when the first page repeats an identity
+and has not established a verified total. Coverage gaps
 still prevent legacy alias acceptance.
 Missing or non-array favorite-page data leaves coverage incomplete while ordinary
 catalog loads still report the invalid reply. Repeated provider identities across
