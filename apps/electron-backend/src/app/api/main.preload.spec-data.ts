@@ -410,6 +410,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbDeferXtreamLiveHistory',
+        args: [
+            playlistId,
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+        ],
+        channel: 'DB_ADD_RECENT_ITEM',
+        forwardedArgs: [
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+        ],
+    },
+    {
         method: 'dbRemoveRecentItem',
         args: [13, playlistId],
         channel: 'DB_REMOVE_RECENT_ITEM',

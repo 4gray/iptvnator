@@ -21,7 +21,7 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         const { RECENTLY_VIEWED_CHRONOLOGY } = await import(${JSON.stringify(historyOrder)});
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(connection)});
         const { setAppState, getAppState, deletePlaylist, deleteAllPlaylists } = await import(${JSON.stringify(url('playlist.operations.ts'))});
-        const { addRecentItem, removeRecentItem, removeRecentItemsBatch, clearPlaylistRecentItems, clearRecentlyViewed, getRecentItems, getRecentlyViewed } = await import(${JSON.stringify(url('recently-viewed.operations.ts'))});
+        const { addRecentItem, deferLiveHistory, removeRecentItem, removeRecentItemsBatch, clearPlaylistRecentItems, clearRecentlyViewed, getRecentItems, getRecentlyViewed } = await import(${JSON.stringify(url('recently-viewed.operations.ts'))});
         const { restoreXtreamUserData } = await import(${JSON.stringify(url('xtream.operations.ts'))});
         const sqlite = new Database(':memory:');
         sqlite.pragma('foreign_keys = ON');
@@ -196,10 +196,37 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         liveCopies([[51009, 11, 50]]);
         await restoreXtreamUserData(db, 'duplicates', [], []);
         const resurrectedMissingLive = (await readCopies()).some(row => row.xtream_id === 50);
+        db.insert(schema.playlists).values({ id: 'deferred', name: 'Synthetic deferred source', type: 'xtream' }).run();
+        db.insert(schema.categories).values([
+            { id: 20, playlistId: 'deferred', xtreamId: 120, name: 'Synthetic category A', type: 'live' },
+            { id: 21, playlistId: 'deferred', xtreamId: 121, name: 'Synthetic category B', type: 'live' },
+        ]).run();
+        liveCopies([[52000, 20, 70]]);
+        await addRecentItem(db, 52000, 'deferred');
+        const deferredWatch = { xtreamId: 72, liveCategoryXtreamId: 121, viewedAt: '2026-01-01T00:00:00.123Z' };
+        const deferSuccess = deferLiveHistory(db, 'deferred', deferredWatch).success;
+        deferLiveHistory(db, 'deferred', { ...deferredWatch, viewedAt: '2025-01-01T00:00:00.000Z' });
+        await restoreXtreamUserData(db, 'deferred', [], []);
+        const beforeReturn = (await getRecentItems(db, 'deferred', true)).map(row => row.xtream_id);
+        liveCopies([[52001, 20, 72], [52002, 21, 72]]);
+        await restoreXtreamUserData(db, 'deferred', [], []);
+        const afterReturn = (await getRecentItems(db, 'deferred', true))
+            .filter(row => row.xtream_id === 72).map(row => [row.id, row.viewed_at]);
+        await clearPlaylistRecentItems(db, 'deferred');
+        sqlite.prepare('DELETE FROM content WHERE id IN (52001, 52002)').run();
+        const afterClearWatch = { ...deferredWatch, viewedAt: '2026-01-01T00:00:02.123Z' };
+        deferLiveHistory(db, 'deferred', afterClearWatch);
+        liveCopies([[52003, 21, 72]]);
+        await restoreXtreamUserData(db, 'deferred', [], []);
+        const afterClear = (await getRecentItems(db, 'deferred', true)).map(row => [row.id, row.viewed_at]);
+        await removeRecentItemsBatch(db, [{ liveXtreamId: 72, playlistId: 'deferred' }]);
+        await restoreXtreamUserData(db, 'deferred', [], []);
+        const afterRemoval = (await getRecentItems(db, 'deferred', true)).length;
+        const deletedSourceWrite = deferLiveHistory(db, 'deleted', deferredWatch).success;
         await deleteAllPlaylists(db);
         const allDeleted = await getAppState(db, key('q'));
         const setting = await getAppState(db, 'unrelated-setting');
-        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, removedMissingLive, resurrectedMissingLive, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting }));
+        console.log(JSON.stringify({ kept, currentTimestamp, confirmationOrder, indexedOrder, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, legacyCopy, restoredCopy, removedCopy, latestCopy, liveCopyJournal, removedViaOldCopy, removedLegacyCopies, otherIdentityCopies, movedCopy, removedMissingLive, resurrectedMissingLive, resolvedMoves: movedJournal.resolved.map(row => row.xtreamId), allDeleted, setting, deferSuccess, beforeReturn, afterReturn, afterClear, afterRemoval, deletedSourceWrite }));
         sqlite.close();
     `;
     const result = JSON.parse(
@@ -221,6 +248,12 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         )
     );
     expect(result).toEqual({
+        deferSuccess: true,
+        beforeReturn: [70],
+        afterReturn: [[52002, '2026-01-01T00:00:00.123Z']],
+        afterClear: [[52003, '2026-01-01T00:00:02.123Z']],
+        afterRemoval: 0,
+        deletedSourceWrite: false,
         kept: [10, 40],
         currentTimestamp: true,
         confirmationOrder: [

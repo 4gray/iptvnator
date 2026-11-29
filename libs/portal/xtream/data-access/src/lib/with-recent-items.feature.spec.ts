@@ -24,6 +24,7 @@ describe('withRecentItems', () => {
     let store: InstanceType<typeof TestRecentItemsStore>;
     let dataSource: {
         addRecentItem: jest.Mock;
+        deferLiveHistory: jest.Mock;
         supportsPortableHistory: jest.Mock;
         clearRecentItems: jest.Mock;
         getContentByXtreamId: jest.Mock;
@@ -41,6 +42,7 @@ describe('withRecentItems', () => {
 
         dataSource = {
             addRecentItem: jest.fn().mockResolvedValue(undefined),
+            deferLiveHistory: jest.fn().mockResolvedValue(true),
             supportsPortableHistory: jest.fn().mockResolvedValue(false),
             clearRecentItems: jest.fn().mockResolvedValue(undefined),
             getContentByXtreamId: jest.fn(),
@@ -113,6 +115,41 @@ describe('withRecentItems', () => {
             viewedAt
         );
         expect(activity.isBusy('synthetic-source')).toBe(false);
+    });
+
+    it('keeps a confirmed live watch when the replacement omits its channel', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        await store.prepareRecentActions();
+        const activity = TestBed.inject(SourceActivityService);
+        const release = activity.begin(['playlist-1']);
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        dataSource.getRecentItems.mockResolvedValue([]);
+
+        const viewedAt = '2026-01-01T00:00:00.123Z';
+        store.addRecentItem({
+            viewedAt,
+            xtreamId: 42,
+            contentType: 'live',
+            playedContent: {
+                title: 'Synthetic channel',
+                liveCategoryXtreamId: 7,
+            },
+            playlist: signal({ id: 'playlist-1' }),
+        });
+        try {
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.deferLiveHistory).not.toHaveBeenCalled();
+        } finally {
+            release();
+        }
+
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.addRecentItem).not.toHaveBeenCalled();
+        expect(dataSource.deferLiveHistory).toHaveBeenCalledWith('playlist-1', {
+            xtreamId: 42,
+            viewedAt,
+            liveCategoryXtreamId: 7,
+        });
     });
 
     it('holds a standalone source clear until replacement has recovered its history', async () => {

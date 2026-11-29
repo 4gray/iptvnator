@@ -1,5 +1,6 @@
 import type {
     ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
     ElectronBridgeXtreamFavorite,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -1044,6 +1045,22 @@ export class DatabaseService {
             return true;
         } catch (error) {
             console.error('Error adding recent item:', error);
+            return false;
+        }
+    }
+
+    async deferLiveHistory(
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean> {
+        try {
+            const result = await window.electron?.dbDeferXtreamLiveHistory?.(
+                playlistId,
+                item
+            );
+            return result?.success === true;
+        } catch {
+            console.error('Could not retain the confirmed live playback.');
             return false;
         }
     }

@@ -1,16 +1,27 @@
 import { and, desc, eq, inArray, sql, type Placeholder } from 'drizzle-orm';
 import { RECENTLY_VIEWED_CHRONOLOGY } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
-import type { ElectronBridgeRecentItemsBatchItem } from '@iptvnator/shared/interfaces';
+import type {
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
+} from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { persistContentMetadataIfMissing } from './content-metadata.operations';
 import {
     clearRecoveredHistory,
     recordRecoveredHistory,
     removeRecoveredHistory,
+    retainDeferredLiveHistory,
 } from './xtream-history-recovery';
 
 const viewedAtChronology = () => sql.raw(RECENTLY_VIEWED_CHRONOLOGY);
+
+function normalizeConfirmation(value: unknown): string | undefined {
+    const confirmation = typeof value === 'string' ? new Date(value) : null;
+    return confirmation && Number.isFinite(confirmation.getTime())
+        ? confirmation.toISOString()
+        : undefined;
+}
 
 function historyScope(
     contentId: number | Placeholder,
@@ -125,14 +136,7 @@ export async function addRecentItem(
     playlistId: string,
     options?: { backdropUrl?: string; viewedAt?: string }
 ): Promise<{ success: boolean }> {
-    const confirmation =
-        typeof options?.viewedAt === 'string'
-            ? new Date(options.viewedAt)
-            : null;
-    const viewedAt =
-        confirmation && Number.isFinite(confirmation.getTime())
-            ? confirmation.toISOString()
-            : undefined;
+    const viewedAt = normalizeConfirmation(options?.viewedAt);
     db.transaction((tx) => {
         const scope = historyScope(contentId, playlistId);
         const existing = tx
@@ -186,6 +190,35 @@ export async function addRecentItem(
     });
 
     return { success: true };
+}
+
+export function deferLiveHistory(
+    db: AppDatabase,
+    playlistId: string,
+    item: ElectronBridgeXtreamDeferredLiveHistory
+): { success: boolean } {
+    const viewedAt = normalizeConfirmation(item?.viewedAt);
+    if (!viewedAt || !Number.isSafeInteger(item.xtreamId) || item.xtreamId <= 0)
+        return { success: false };
+    return db.transaction((tx) => {
+        const playlist = tx
+            .select({ type: schema.playlists.type })
+            .from(schema.playlists)
+            .where(eq(schema.playlists.id, playlistId))
+            .get();
+        if (playlist?.type !== 'xtream') return { success: false };
+        retainDeferredLiveHistory(tx, playlistId, {
+            contentType: 'live',
+            xtreamId: item.xtreamId,
+            viewedAt,
+            liveCategoryXtreamId:
+                typeof item.liveCategoryXtreamId === 'number' &&
+                Number.isSafeInteger(item.liveCategoryXtreamId)
+                    ? item.liveCategoryXtreamId
+                    : undefined,
+        });
+        return { success: true };
+    });
 }
 
 export async function clearPlaylistRecentItems(

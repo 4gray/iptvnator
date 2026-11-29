@@ -628,6 +628,12 @@ export interface ElectronBridgeFavoriteReorderUpdate {
     position: number;
 }
 
+export interface ElectronBridgeXtreamDeferredLiveHistory {
+    readonly xtreamId: number;
+    readonly viewedAt: string;
+    readonly liveCategoryXtreamId?: number;
+}
+
 export type ElectronBridgeRecentItemsBatchItem = {
     playlistId: string;
 } & ({ contentId: number } | { liveXtreamId: number });
@@ -1267,6 +1273,10 @@ export interface ElectronBridgeApi {
         playlistId: string,
         backdropUrl?: string,
         viewedAt?: string
+    ) => Promise<ElectronBridgeResult>;
+    dbDeferXtreamLiveHistory?: (
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
     ) => Promise<ElectronBridgeResult>;
     dbClearPlaylistRecentItems: (
         playlistId: string

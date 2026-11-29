@@ -31,6 +31,7 @@ export interface XtreamPlayedContent extends ContentMetadataPatch {
     readonly title: string;
     readonly posterUrl?: string;
     readonly categoryId?: number | string;
+    readonly liveCategoryXtreamId?: number;
 }
 
 /** SQLite row id on Electron; provider id on PWA. Always carry type for PWA. */
@@ -380,6 +381,11 @@ export interface IXtreamDataSource {
         playedContent?: XtreamPlayedContent,
         viewedAt?: string
     ): Promise<void>;
+
+    deferLiveHistory?(
+        playlistId: string,
+        item: import('@iptvnator/shared/interfaces').ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean>;
 
     /**
      * Remove item from recently viewed

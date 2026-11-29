@@ -78,6 +78,7 @@ import type {
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
     ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
     ElectronBridgeRemoteControlCommand,
     ElectronBridgeRemoteControlStatus,
     ElectronBridgeTrustOptions,
@@ -1128,6 +1129,10 @@ const electronApi: ElectronBridgeApi = {
             backdropUrl,
             ...(viewedAt === undefined ? [] : [viewedAt])
         ),
+    dbDeferXtreamLiveHistory: (
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
+    ) => ipcRenderer.invoke('DB_ADD_RECENT_ITEM', item, playlistId),
     dbClearPlaylistRecentItems: (playlistId: string) =>
         ipcRenderer.invoke('DB_CLEAR_PLAYLIST_RECENT_ITEMS', playlistId),
     dbRemoveRecentItem: (contentId: number, playlistId: string) =>

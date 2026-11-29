@@ -50,7 +50,16 @@ export async function saveXtreamRecent(
         (!sqlite || (await dataSource.supportsPortableHistory?.(playlistId))
             ? xtreamId
             : null);
-    if (!current() || contentId == null) return false;
+    if (!current()) return false;
+    if (contentId == null) {
+        if (contentType !== 'live') return false;
+        const retained = await dataSource.deferLiveHistory?.(playlistId, {
+            xtreamId,
+            viewedAt: item.viewedAt ?? new Date().toISOString(),
+            liveCategoryXtreamId: playedContent?.liveCategoryXtreamId,
+        });
+        return retained ?? false;
+    }
     const args: Parameters<IXtreamDataSource['addRecentItem']> = [
         { id: contentId, type: contentType, providerId: xtreamId },
         playlistId,

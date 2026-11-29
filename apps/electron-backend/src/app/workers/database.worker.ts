@@ -9,6 +9,7 @@ import { startContentTitleFtsBuild } from './content-title-fts-build';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
@@ -106,6 +107,7 @@ import {
     addRecentItem,
     clearPlaylistRecentItems,
     clearRecentlyViewed,
+    deferLiveHistory,
     getRecentItems,
     getRecentlyViewed,
     removeRecentItem,
@@ -1207,11 +1209,17 @@ async function executeRequest(
 
         case 'DB_ADD_RECENT_ITEM': {
             const payload = message.payload as {
-                contentId: number;
+                contentId: number | ElectronBridgeXtreamDeferredLiveHistory;
                 playlistId: string;
                 backdropUrl?: string;
                 viewedAt?: string;
             };
+            if (typeof payload.contentId !== 'number')
+                return deferLiveHistory(
+                    db,
+                    payload.playlistId,
+                    payload.contentId
+                );
             return addRecentItem(db, payload.contentId, payload.playlistId, {
                 backdropUrl: payload.backdropUrl,
                 viewedAt: payload.viewedAt,

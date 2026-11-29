@@ -504,6 +504,18 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_ADD_RECENT_ITEM',
+        args: [
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+        ],
+        payload: {
+            contentId: { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+            backdropUrl: undefined,
+        },
+    },
+    {
         operation: 'DB_REMOVE_RECENT_ITEM',
         args: [13, playlistId],
         payload: { contentId: 13, playlistId },

@@ -1099,6 +1099,9 @@ export class LiveStreamLayoutComponent
                 ? crypto.randomUUID()
                 : undefined;
         if (startPlayback && streamUrl) {
+            const providerCategoryId = this.runtime.supportsXtreamSqliteDataSource
+                ? this.readLiveProviderCategoryId(item)
+                : null;
             this.recordRecentItem(
                 streamUrl,
                 {
@@ -1108,6 +1111,9 @@ export class LiveStreamLayoutComponent
                         title: item.title ?? item.name ?? '',
                         posterUrl: item.poster_url ?? item.stream_icon,
                         categoryId: item.category_id,
+                        ...(typeof providerCategoryId === 'number'
+                            ? { liveCategoryXtreamId: providerCategoryId }
+                            : {}),
                         tmdbId: item.tmdb_id ?? undefined,
                         releaseYear: item.release_year ?? undefined,
                     },

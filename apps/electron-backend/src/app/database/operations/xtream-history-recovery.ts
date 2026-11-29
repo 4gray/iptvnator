@@ -24,6 +24,14 @@ const identity = (
     row: Pick<XtreamBackupRecentlyViewedItem, 'contentType' | 'xtreamId'>
 ) => `${row.contentType}:${row.xtreamId}`;
 
+// SQLite's default clock stores UTC with a space and without a zone suffix.
+const historyTime = (value: string) =>
+    Date.parse(
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
+            ? value.replace(' ', 'T') + 'Z'
+            : value
+    );
+
 export function readHistoryRecovery(
     db: HistoryDatabase,
     playlistId: string
@@ -114,6 +122,32 @@ export function beginHistoryRecovery(
             ],
             recentlyViewed: [...rows.values()],
         });
+    });
+}
+
+/** A confirmed watch can outlive the catalog row it started from. */
+export function retainDeferredLiveHistory(
+    tx: HistoryDatabase,
+    playlistId: string,
+    row: RecoveredHistoryRow
+): void {
+    const existing = readHistoryRecovery(tx, playlistId);
+    const watched = existing?.recentlyViewed ?? liveHistory(tx, playlistId);
+    const rows = new Map(watched.map((entry) => [identity(entry), entry]));
+    const key = identity(row);
+    const previous = rows.get(key);
+    if (previous && historyTime(previous.viewedAt) >= historyTime(row.viewedAt))
+        return;
+    rows.set(key, row);
+    const unrelated = (entry: Parameters<typeof identity>[0]) =>
+        identity(entry) !== key;
+    writeHistoryRecovery(tx, playlistId, {
+        version: 1,
+        contentTypes: ['live'],
+        ...existing,
+        recentlyViewed: [...rows.values()],
+        removed: existing?.removed?.filter(unrelated),
+        resolved: existing?.resolved?.filter(unrelated),
     });
 }
 
@@ -333,10 +367,11 @@ export function replayRecoveredHistory(
         }
         const resolve = (row: RecoveredHistoryRow): number | undefined => {
             const key = identity(row);
-            if (row.liveCategoryXtreamId === undefined) return content.get(key);
+            const unique = duplicates.has(key) ? undefined : content.get(key);
+            if (row.liveCategoryXtreamId === undefined) return unique;
             return (
                 liveCategoryContent.get(`${key}:${row.liveCategoryXtreamId}`) ??
-                (duplicates.has(key) ? undefined : content.get(key))
+                unique
             );
         };
         const rows = journal.recentlyViewed

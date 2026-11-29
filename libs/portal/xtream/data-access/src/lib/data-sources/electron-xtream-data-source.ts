@@ -13,6 +13,7 @@ import {
     normalizeXtreamContentTypes,
     XtreamContentType,
     ContentMetadataPatch,
+    type ElectronBridgeXtreamDeferredLiveHistory,
     PlaybackPositionData,
     PlaylistMeta,
     XtreamPendingRestoreState,
@@ -559,6 +560,13 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             backdropUrl,
             ...(viewedAt === undefined ? [] : [viewedAt])
         );
+    }
+
+    deferLiveHistory(
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean> {
+        return this.dbService.deferLiveHistory(playlistId, item);
     }
 
     async removeRecentItem(

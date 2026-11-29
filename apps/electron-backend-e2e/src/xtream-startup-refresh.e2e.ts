@@ -47,11 +47,20 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
         category_id: '1002',
         name: 'Favorite Live Channel',
     };
+    const deferredChannel = {
+        stream_id: 2003,
+        category_id: '1002',
+        name: 'Synthetic returning channel',
+    };
     provider.respond('get_live_categories', [
         { category_id: '1001', category_name: 'News', parent_id: 0 },
         { category_id: '1002', category_name: 'Sports', parent_id: 0 },
     ]);
-    provider.respond('get_live_streams', [channel, favoriteChannel]);
+    provider.respond('get_live_streams', [
+        channel,
+        favoriteChannel,
+        deferredChannel,
+    ]);
 
     try {
         await addXtreamPortal(app.mainWindow, {
@@ -194,6 +203,40 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
         await expect(app.mainWindow).toHaveURL(oldUrl);
         await expect(channelItem(renamedFavorite.name)).toBeVisible();
         expect(catalogActions(provider.actions)).toEqual(liveRequests);
+
+        const viewedAt = '2026-01-01T00:00:00.123Z';
+        const retainedWatch = await app.mainWindow.evaluate(
+            ({ id, item }) =>
+                window.electron.dbDeferXtreamLiveHistory?.(id, item),
+            {
+                id: playlistId,
+                item: {
+                    xtreamId: deferredChannel.stream_id,
+                    liveCategoryXtreamId: Number(deferredChannel.category_id),
+                    viewedAt,
+                },
+            }
+        );
+        expect(retainedWatch?.success).toBe(true);
+        provider.respond('get_live_streams', [
+            updatedChannel,
+            renamedFavorite,
+            deferredChannel,
+        ]);
+        app = await restartElectronApp(app, dataDir);
+        await expect
+            .poll(() =>
+                app.mainWindow.evaluate(
+                    async ({ id, streamId }) => {
+                        const recents =
+                            await window.electron.dbGetRecentItems(id);
+                        return recents.find((row) => row.xtream_id === streamId)
+                            ?.viewed_at;
+                    },
+                    { id: playlistId, streamId: deferredChannel.stream_id }
+                )
+            )
+            .toBe(viewedAt);
 
         provider.respond('get_live_streams', [
             updatedChannel,

@@ -3,7 +3,10 @@
  * Operations for managing user's recently viewed content
  */
 
-import type { ElectronBridgeRecentItemsBatchItem } from '@iptvnator/shared/interfaces';
+import type {
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
+} from '@iptvnator/shared/interfaces';
 import { handleWorkerRequest } from './worker-events.utils';
 
 // Persist the renderer's deferred history edits before the native write can
@@ -29,7 +32,7 @@ handleWorkerRequest(
 handleWorkerRequest(
     'DB_ADD_RECENT_ITEM',
     (
-        contentId: number,
+        contentId: number | ElectronBridgeXtreamDeferredLiveHistory,
         playlistId: string,
         backdropUrl?: string,
         viewedAt?: string

@@ -431,8 +431,11 @@ replacement, removing its favorite from Recently Viewed uses the saved
 favorite ID from the same filtered source. The heart stays set when no
 compatible favorite can be found. Live history keeps one row per source and
 provider stream, using the category of its latest confirmed playback. Deleting
-that entry also removes any older category copies. If a queued native removal
-finds the live row gone, it removes the provider identity from the deferred
+that entry also removes any older category copies. If live playback confirms
+after the channel disappears from the replacement, SQLite retains its provider
+identity, category when known, and confirmation time in the recovery journal.
+A later catalog with a compatible channel replays the watch. If a queued native
+removal finds the live row gone, it removes the provider identity from the deferred
 archive and any active SQLite recovery journal. Recovery records the newest
 legacy copy before replacement, prefers its original live category and keeps
 ambiguous moves pending. Source and global history clears wait for the affected
