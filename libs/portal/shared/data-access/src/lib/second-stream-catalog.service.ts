@@ -42,6 +42,7 @@ export interface SecondStreamChannel {
     item: UnifiedCollectionItem;
     group: string;
     epgSourceUrls?: string[];
+    catalogRevision?: number;
 }
 export interface SecondStreamSelection {
     item: UnifiedCollectionItem;
@@ -89,44 +90,13 @@ export class SecondStreamCatalogService {
     ): Promise<SecondStreamCatalog> {
         if (this.locks.withholdsEverything())
             return { groups: [], channels: [] };
-        if (!sourceId || sourceId === SECOND_STREAM_HISTORY) {
-            const metas = await firstValueFrom(
-                this.playlists.getAllPlaylists()
+        if (!sourceId || sourceId === SECOND_STREAM_HISTORY)
+            return this.collection.loadLiveCatalog(
+                sourceId,
+                await firstValueFrom(this.playlists.getAllPlaylists()),
+                signal,
+                (item) => this.isAllowed(item)
             );
-            const loadCollection = () => {
-                signal.throwIfAborted();
-                return this.collection.load(sourceId, 'live', signal);
-            };
-            const sqliteSources = this.runtime.supportsXtreamSqliteDataSource
-                ? metas
-                      .filter((p) => p.serverUrl && !p.macAddress)
-                      .map((p) => p._id)
-                : [];
-            const items = await (sqliteSources.length
-                ? this.activity.runWhenIdle(sqliteSources, loadCollection)
-                : loadCollection());
-            const playlists = new Map(metas.map((p) => [p._id, p]));
-            const channels = items
-                .filter((item) => this.isAllowed(item))
-                .map((item) => ({
-                    item,
-                    group: item.playlistId,
-                    epgSourceUrls: playlists.get(item.playlistId)?.epgUrls,
-                }));
-            return {
-                groups: (sourceId
-                    ? []
-                    : [...new Set(channels.map((c) => c.group))]
-                ).map((id) => {
-                    const playlist = playlists.get(id);
-                    return {
-                        id,
-                        name: playlist ? sourceSortName(playlist) : '',
-                    };
-                }),
-                channels,
-            };
-        }
         const playlist = await firstValueFrom(
             this.playlists.getPlaylistById(sourceId)
         );
@@ -203,10 +173,12 @@ export class SecondStreamCatalogService {
     }
 
     async resolve(row: SecondStreamChannel) {
-        const item = row.item;
-        if (!this.isAllowed(item)) throw new Error('Channel unavailable');
+        const { item, catalogRevision } = row;
+        if (!this.isAllowed(item, catalogRevision))
+            throw new Error('Channel unavailable');
         const playback = await this.resolver.resolvePlayback(item);
-        if (!this.isAllowed(item)) throw new Error('Channel unavailable');
+        if (!this.isAllowed(item, catalogRevision))
+            throw new Error('Channel unavailable');
         return playback;
     }
 
@@ -214,9 +186,15 @@ export class SecondStreamCatalogService {
         return this.collection.rebindLiveCategory(item);
     }
 
-    isAllowed(item: UnifiedCollectionItem): boolean {
+    isAllowed(item: UnifiedCollectionItem, catalogRevision?: number): boolean {
         this.version();
-        if (this.locks.withholdsEverything() || isCatalogUnavailable(item))
+        if (
+            this.locks.withholdsEverything() ||
+            isCatalogUnavailable(item) ||
+            (catalogRevision !== undefined &&
+                catalogRevision !==
+                    this.activity.liveCatalogRevision(item.playlistId))
+        )
             return false;
         if (item.sourceType === 'm3u')
             return !this.locks.isM3uGroupLocked(
@@ -265,6 +243,9 @@ export class SecondStreamCatalogService {
         signal: AbortSignal
     ): Promise<SecondStreamCatalog> {
         signal.throwIfAborted();
+        const catalogRevision = this.runtime.supportsXtreamSqliteDataSource
+            ? this.activity.liveCatalogRevision(playlist._id)
+            : undefined;
         const source = await this.xtream.getPlaylist(playlist._id);
         if (!source) throw new Error('Source unavailable');
         const categories = await this.xtream.getCategories(
@@ -306,6 +287,7 @@ export class SecondStreamCatalogService {
             .filter((c) => allowed.has(String(c.category_id)))
             .map((c) => ({
                 group: String(c.category_id),
+                catalogRevision,
                 item: {
                     uid: `xtream::${playlist._id}::live:${'xtream_id' in c ? c.xtream_id : 'stream_id' in c ? c.stream_id : undefined}`,
                     name: ('title' in c ? c.title : c.name) ?? '',

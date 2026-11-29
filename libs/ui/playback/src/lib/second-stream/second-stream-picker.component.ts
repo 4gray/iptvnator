@@ -356,11 +356,15 @@ export class SecondStreamPickerComponent {
     }
 
     async choose(row: SecondStreamChannel): Promise<void> {
-        const { item } = row;
-        const catalogRevision =
-            item.sourceType === 'xtream' && item.contentType === 'live'
-                ? this.activity.liveCatalogRevision(item.playlistId)
-                : undefined;
+        const { item, catalogRevision } = row;
+        if (
+            catalogRevision !== undefined &&
+            catalogRevision !==
+                this.activity.liveCatalogRevision(item.playlistId)
+        ) {
+            await this.reload();
+            return;
+        }
         await this.resolve(item.uid, this.openSlot(item), async () => ({
             item,
             playback: await this.catalog.resolve(row),
@@ -382,7 +386,12 @@ export class SecondStreamPickerComponent {
         try {
             const selection = await load();
             if (generation !== this.generation) return;
-            if (!this.catalog.isAllowed(selection.item)) {
+            if (
+                !this.catalog.isAllowed(
+                    selection.item,
+                    selection.catalogRevision
+                )
+            ) {
                 this.error.set('play');
                 return;
             }

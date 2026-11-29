@@ -454,8 +454,9 @@ including selections from cached queues after replacement. Invalidation
 retires an archive request whose URL is still resolving and a native launch
 still waiting to close a previous session.
 A cached selection without a matching catalog row cannot launch a new stream.
-A pending Xtream live companion choice is discarded if its source is
-refreshed before the choice can be installed.
+The picker tags each SQLite Xtream live row with the catalog revision read
+under the source hold. An invalidated row triggers a reload when selected.
+A pending choice is discarded if the revision changes before installation.
 Retained categories keep their SQLite IDs so playback queues, the guide and
 category history links still point to the same categories. During the launch
 session, a removed category falls back to Live TV. The app replaces that

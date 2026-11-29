@@ -214,13 +214,25 @@ describe('SecondStreamPickerComponent', () => {
         activity.notifyLiveCatalogReplacement(item.playlistId);
         activity.notifyLiveCatalogReplacement('other-source');
 
-        await component.choose({ ...row, item });
+        await component.choose({ ...row, item, catalogRevision: 1 });
 
         expect(close).toHaveBeenCalledWith({
             item,
             playback,
             catalogRevision: 1,
         });
+    });
+
+    it('reloads instead of opening an Xtream row invalidated before the click', async () => {
+        const activity = TestBed.inject(SourceActivityService);
+        const item = { ...row.item, sourceType: 'xtream' as const };
+        activity.invalidateLiveCatalogReads(item.playlistId);
+
+        await component.choose({ ...row, item, catalogRevision: 0 });
+
+        expect(load).toHaveBeenCalled();
+        expect(resolve).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
     });
 
     it('does not open a channel whose resolution finishes after source changes', async () => {

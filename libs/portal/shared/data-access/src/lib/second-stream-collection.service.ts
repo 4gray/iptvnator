@@ -4,8 +4,16 @@ import type {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { isStalkerSeriesItem } from '@iptvnator/shared/interfaces';
+import {
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
+import { sourceSortName } from '@iptvnator/playlist/shared/util';
+import type { SecondStreamCatalog } from './second-stream-catalog.service';
+import {
+    isStalkerSeriesItem,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import { UnifiedFavoritesDataService } from './collection/unified-favorites-data.service';
 import { UnifiedRecentDataService } from './collection/unified-recent-data.service';
 
@@ -17,6 +25,7 @@ export class SecondStreamCollectionService {
     private readonly recent = inject(UnifiedRecentDataService);
     private readonly xtream = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly activity = inject(SourceActivityService);
 
     async rebindLiveCategory(
         item: UnifiedCollectionItem
@@ -49,6 +58,54 @@ export class SecondStreamCollectionService {
                 Number.isSafeInteger(categoryRowId) && categoryRowId > 0
                     ? categoryRowId
                     : xtreamCategoryRowId,
+        };
+    }
+
+    async loadLiveCatalog(
+        sourceId: string,
+        metas: PlaylistMeta[],
+        signal: AbortSignal,
+        isAllowed: (item: UnifiedCollectionItem) => boolean
+    ): Promise<SecondStreamCatalog> {
+        const playlists = new Map(metas.map((p) => [p._id, p]));
+        const sqliteSources = new Set(
+            this.runtime.supportsXtreamSqliteDataSource
+                ? metas
+                      .filter((p) => p.serverUrl && !p.macAddress)
+                      .map((p) => p._id)
+                : []
+        );
+        const loadCollection = async () => {
+            signal.throwIfAborted();
+            const items = await this.load(sourceId, 'live', signal);
+            return items
+                .filter((item) => isAllowed(item))
+                .map((item) => ({
+                    item,
+                    group: item.playlistId,
+                    epgSourceUrls: playlists.get(item.playlistId)?.epgUrls,
+                    catalogRevision:
+                        item.sourceType === 'xtream' &&
+                        sqliteSources.has(item.playlistId)
+                            ? this.activity.liveCatalogRevision(item.playlistId)
+                            : undefined,
+                }));
+        };
+        const channels = await (sqliteSources.size
+            ? this.activity.runWhenIdle([...sqliteSources], loadCollection)
+            : loadCollection());
+        return {
+            groups: (sourceId
+                ? []
+                : [...new Set(channels.map((c) => c.group))]
+            ).map((id) => {
+                const playlist = playlists.get(id);
+                return {
+                    id,
+                    name: playlist ? sourceSortName(playlist) : '',
+                };
+            }),
+            channels,
         };
     }
 

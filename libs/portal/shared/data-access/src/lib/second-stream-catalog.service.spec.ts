@@ -260,6 +260,42 @@ describe('SecondStreamCatalogService', () => {
         }
     );
 
+    it.each([false, true])(
+        'rejects a live row invalidated before catalog completion (during URL resolution: %s)',
+        async (duringResolution) => {
+            playlists.getPlaylistById.mockReturnValue(
+                of({ ...playlist, serverUrl: 'https://portal.example.test' })
+            );
+            const activity = TestBed.inject(SourceActivityService);
+            const signal = new AbortController().signal;
+            const {
+                channels: [stale],
+            } = await service.load(playlist._id, signal);
+            const invalidate = () =>
+                activity.invalidateLiveCatalogReads(playlist._id);
+            if (duringResolution) {
+                resolve.mockImplementationOnce(async () => {
+                    invalidate();
+                    return { streamUrl: channel.url };
+                });
+            } else invalidate();
+
+            await expect(service.resolve(stale)).rejects.toThrow(
+                'Channel unavailable'
+            );
+            expect(resolve).toHaveBeenCalledTimes(Number(duringResolution));
+
+            activity.notifyLiveCatalogReplacement(playlist._id);
+            resolve.mockResolvedValueOnce({ streamUrl: channel.url });
+            const {
+                channels: [fresh],
+            } = await service.load(playlist._id, signal);
+            await expect(service.resolve(fresh)).resolves.toMatchObject({
+                streamUrl: channel.url,
+            });
+        }
+    );
+
     it('keeps Xtream database category ids separate from provider stream and category ids', async () => {
         playlists.getPlaylistById.mockReturnValue(
             of({ ...playlist, serverUrl: 'https://portal.example.test' })
@@ -323,9 +359,8 @@ describe('SecondStreamCatalogService', () => {
             playlists.getAllPlaylists.mockReturnValue(
                 of([{ ...playlist, serverUrl: 'https://portal.example.test' }])
             );
-            const release = TestBed.inject(SourceActivityService).begin([
-                playlist._id,
-            ]);
+            const activity = TestBed.inject(SourceActivityService);
+            const release = activity.begin([playlist._id]);
             const loadCollection = scope ? recent : favorites;
             const data = service.load(scope, new AbortController().signal);
             await Promise.resolve();
@@ -341,10 +376,14 @@ describe('SecondStreamCatalogService', () => {
                     xtreamId: 7,
                 },
             ]);
+            activity.invalidateLiveCatalogReads(playlist._id);
             release();
 
-            expect((await data).channels.map(({ item }) => item.uid)).toEqual([
-                'synthetic-live',
+            expect((await data).channels).toEqual([
+                expect.objectContaining({
+                    catalogRevision: 1,
+                    item: expect.objectContaining({ uid: 'synthetic-live' }),
+                }),
             ]);
             expect(readsWhileReplacing).toBe(0);
         }
