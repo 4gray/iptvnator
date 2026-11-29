@@ -2,9 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
-import { CouchController, CouchTvShell } from './couch-controller';
-import { CouchSeek } from './couch-seek';
-import { CouchSelection } from './couch-selection';
 
 /** The TV shell's remote-control layer, copied into the web build. */
 export const TV_LAYER_SRC = 'tvshell/tv.js';
@@ -30,22 +27,15 @@ export class CouchModeService {
         const root = this.document.documentElement;
         root.classList.add(COUCH_MODE_CLASS);
         try {
-            await this.loadTvLayer();
+            const [{ startCouchRuntime }] = await Promise.all([
+                import('./couch-runtime'),
+                this.loadTvLayer(),
+            ]);
+            this.destroyRef.onDestroy(startCouchRuntime(this.document));
         } catch {
             root.classList.remove(COUCH_MODE_CLASS);
             console.warn('Couch mode could not load its navigation layer.');
-            return;
         }
-        const view = this.document.defaultView as
-            (Window & { __tvShell?: CouchTvShell }) | null;
-        const controller = new CouchController(
-            this.document,
-            new CouchSelection(this.document),
-            new CouchSeek(this.document, view?.electron),
-            () => view?.__tvShell
-        );
-        controller.attach();
-        this.destroyRef.onDestroy(() => controller.detach());
     }
 
     private loadTvLayer(): Promise<void> {

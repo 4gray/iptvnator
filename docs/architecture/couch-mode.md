@@ -11,7 +11,7 @@ is off nothing is loaded and no listener is attached.
 | --- | --- | --- |
 | `tv.js` in its desktop layout | `tv-shell/android/app/src/main/assets/tvshell/tv.js` | Spatial navigation and the focus ring, shared with the TV shell |
 | `CouchModeService` | `apps/web/src/app/couch-mode` | Loads the layer, marks `<html class="couch-mode">`, starts the controller |
-| `CouchController`, `CouchSelection`, `CouchSeek` | same folder | Home, Back from the picture, jumps, fullscreen |
+| `CouchController`, `CouchSelection`, `CouchSeek` | same folder | Home, Back from the picture, jumps, fullscreen; loaded on demand through `couch-runtime`, outside the initial bundle |
 
 The web build copies `tv.js` to `tvshell/tv.js`; the service injects it with
 `data-layout="desktop"`.
