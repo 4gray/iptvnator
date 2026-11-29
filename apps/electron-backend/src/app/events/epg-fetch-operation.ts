@@ -14,6 +14,7 @@ interface EpgWorkerMessage {
     errorCode?: ElectronBridgeSecurityErrorCode;
     errorHost?: string;
     url?: string;
+    committedPrograms?: number;
     stats?: EpgProgressStats;
 }
 
@@ -66,6 +67,7 @@ export function runEpgFetch(
             totalChannels: 0,
             totalPrograms: 0,
         };
+        let lastCommittedPrograms = 0;
 
         const clearFetchTimeout = () => {
             if (timeoutId) {
@@ -182,6 +184,16 @@ export function runEpgFetch(
                                 'loading',
                                 message.stats
                             );
+                        }
+                        break;
+
+                    case 'EPG_COMMIT_PROGRESS':
+                        if (
+                            typeof message.committedPrograms === 'number' &&
+                            message.committedPrograms > lastCommittedPrograms
+                        ) {
+                            lastCommittedPrograms = message.committedPrograms;
+                            scheduleFetchTimeout();
                         }
                         break;
 

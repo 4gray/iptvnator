@@ -1,3 +1,4 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: block;
     width: 100%;
@@ -84,7 +85,7 @@
 // The rail turns into a horizontal top bar below this width, so the links
 // have to follow. Without the row direction the host keeps stacking its
 // links downwards out of the 52px bar and they overlap the header.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         width: auto;
     }

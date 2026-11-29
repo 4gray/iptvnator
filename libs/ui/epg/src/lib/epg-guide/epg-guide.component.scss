@@ -1,4 +1,5 @@
 @use '../epg-theme' as *;
+@use '../../../../styles/breakpoints' as bp;
 
 // Ruler strip height; the now-line clip layer starts below it.
 $ruler-height: 34px;
@@ -149,7 +150,7 @@ $ruler-height: 34px;
     color: $text-tertiary;
     flex: 0 0 auto;
 
-    @media (max-height: 400px) {
+    @include bp.height-below(short) {
         display: none;
     }
 

@@ -88,6 +88,7 @@
                 "libs/playlist/shared/util/src/lib/playlist-file-import.service.ts"
             ],
             "@iptvnator/ui/state": ["libs/ui/state/src/index.ts"],
+            "@iptvnator/ui/breakpoints": ["libs/ui/breakpoints/src/index.ts"],
             "@iptvnator/ui/epg": ["libs/ui/epg/src/index.ts"],
             "@iptvnator/ui/epg/date": ["libs/ui/epg/src/lib/epg-date.ts"],
             "@iptvnator/ui/epg/progress-panel": [

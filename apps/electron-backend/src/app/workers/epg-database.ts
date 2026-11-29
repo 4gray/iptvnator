@@ -11,6 +11,7 @@ import { EpgImportStaging } from './epg-import-staging';
 export class EpgDatabase {
     private readonly db: BetterSqlite3.Database;
     private readonly knownChannelIds = new Set<string>();
+    private legacyDedupCleanupPending = false;
     private readonly insertChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
     private readonly deleteChannelSourcesStmt: BetterSqlite3.Statement;
@@ -23,6 +24,15 @@ export class EpgDatabase {
         this.db.pragma('foreign_keys = ON');
         this.db.pragma('journal_mode = WAL');
         this.db.pragma('busy_timeout = 5000');
+        // Match the DB worker's WAL tuning so large multi-hundred-thousand-row
+        // EPG commits don't thrash a 2 MiB default page cache or fsync every
+        // checkpoint while holding the single SQLite writer lock. Kill switch:
+        // set IPTVNATOR_DISABLE_EPG_WAL_TUNING=1 to revert to SQLite defaults.
+        if (process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] !== '1') {
+            this.db.pragma('synchronous = NORMAL');
+            this.db.pragma('cache_size = -64000');
+            this.db.pragma('mmap_size = 268435456');
+        }
 
         this.insertChannelStmt = this.db.prepare(`
             INSERT INTO epg_channels (id, display_name, icon_url, url, source_url, updated_at)
@@ -76,7 +86,13 @@ export class EpgDatabase {
                        category = excluded.category,
                        icon_url = excluded.icon_url,
                        rating = excluded.rating,
-                       episode_num = excluded.episode_num`
+                       episode_num = excluded.episode_num
+                   WHERE stop IS NOT excluded.stop
+                      OR description IS NOT excluded.description
+                      OR category IS NOT excluded.category
+                      OR icon_url IS NOT excluded.icon_url
+                      OR rating IS NOT excluded.rating
+                      OR episode_num IS NOT excluded.episode_num`
                 : `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
@@ -113,7 +129,8 @@ export class EpgDatabase {
         sourceUrl: string,
         clearTodayAndFuture = false
     ): void {
-        const insertMany = this.db.transaction((channels: ParsedChannel[]) => {
+        const applyBatch = (batch: ParsedChannel[]) => {
+            this.dropLegacyDedupIndexIfPending();
             if (clearTodayAndFuture) {
                 restoreSurvivingChannelMetadata(this.db, sourceUrl);
                 this.deleteTodayAndFutureStmt.run(sourceUrl);
@@ -122,7 +139,7 @@ export class EpgDatabase {
                 this.knownChannelIds.clear();
             }
 
-            for (const channel of channels) {
+            for (const channel of batch) {
                 const displayName =
                     channel.displayName?.[0]?.value || channel.id;
                 const iconUrl = channel.icon?.[0]?.src || null;
@@ -145,8 +162,14 @@ export class EpgDatabase {
                 );
                 this.knownChannelIds.add(channel.id);
             }
-        });
+        };
 
+        if (this.db.inTransaction) {
+            applyBatch(channels);
+            return;
+        }
+
+        const insertMany = this.db.transaction(applyBatch);
         insertMany(channels);
     }
 
@@ -160,8 +183,9 @@ export class EpgDatabase {
     ): number {
         let insertedCount = 0;
 
-        const insertMany = this.db.transaction((programs: ParsedProgram[]) => {
-            for (const program of programs) {
+        const applyBatch = (batch: ParsedProgram[]) => {
+            this.dropLegacyDedupIndexIfPending();
+            for (const program of batch) {
                 if (!this.knownChannelIds.has(program.channel)) continue;
 
                 const title = program.title?.[0]?.value || 'Unknown';
@@ -190,8 +214,14 @@ export class EpgDatabase {
                     // Skip individual failures such as FK constraint errors.
                 }
             }
-        });
+        };
 
+        if (this.db.inTransaction) {
+            applyBatch(programs);
+            return insertedCount;
+        }
+
+        const insertMany = this.db.transaction(applyBatch);
         insertMany(programs);
         return insertedCount;
     }
@@ -228,15 +258,26 @@ export class EpgDatabase {
      * Returns false when the index could not be created, in which case the
      * insert statement falls back to the previous plain-INSERT behaviour.
      */
+    private dropLegacyDedupIndexIfPending(): void {
+        if (!this.legacyDedupCleanupPending) {
+            return;
+        }
+        this.db.prepare(`DROP INDEX IF EXISTS idx_epg_programs_dedup`).run();
+        this.legacyDedupCleanupPending = false;
+    }
+
     private ensureProgramDedupIndex(): boolean {
+        let v2Exists = false;
         try {
-            const exists = this.db
-                .prepare(
-                    `SELECT 1 FROM sqlite_master
-                     WHERE type = 'index' AND name = 'idx_epg_programs_dedup_v2'`
-                )
-                .get();
-            if (!exists) {
+            v2Exists = Boolean(
+                this.db
+                    .prepare(
+                        `SELECT 1 FROM sqlite_master
+                         WHERE type = 'index' AND name = 'idx_epg_programs_dedup_v2'`
+                    )
+                    .get()
+            );
+            if (!v2Exists) {
                 this.db
                     .prepare(`DROP INDEX IF EXISTS idx_epg_programs_dedup`)
                     .run();
@@ -255,11 +296,32 @@ export class EpgDatabase {
                          ON epg_programs(channel_id, start, title, source_url)`
                     )
                     .run();
+                v2Exists = true;
             }
-            return true;
         } catch {
-            return false;
+            return v2Exists;
         }
+
+        // Databases upgraded across intermediate releases can still carry the
+        // legacy source-blind `idx_epg_programs_dedup` alongside `_v2`. Only
+        // check `sqlite_master` at open time so another SQLite writer cannot
+        // stall XMLTV download start, then drop the legacy index inside the
+        // publication write transaction while keeping `_v2` upsert mode active.
+        try {
+            const legacyExists = this.db
+                .prepare(
+                    `SELECT 1 FROM sqlite_master
+                     WHERE type = 'index' AND name = 'idx_epg_programs_dedup'`
+                )
+                .get();
+            if (legacyExists) {
+                this.legacyDedupCleanupPending = true;
+            }
+        } catch {
+            // Keep `_v2` upsert mode active if reading sqlite_master failed.
+        }
+
+        return true;
     }
 }
 

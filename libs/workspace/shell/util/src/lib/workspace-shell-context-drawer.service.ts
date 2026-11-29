@@ -2,6 +2,10 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
 
 /**
  * Open/closed state of the workspace context panel when it renders as an
@@ -45,11 +49,7 @@ export class WorkspaceShellContextDrawerService {
         // breakpoint would keep its focus trap active on the now in-flow
         // desktop sidebar, holding keyboard focus hostage. Guarded because
         // JSDOM has no matchMedia.
-        const media =
-            typeof window !== 'undefined' &&
-            typeof window.matchMedia === 'function'
-                ? window.matchMedia('(max-width: 640px)')
-                : null;
+        const media = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
         if (media) {
             const onChange = (event: MediaQueryListEvent) => {
                 if (!event.matches) {

@@ -1,3 +1,4 @@
+@use '../../../libs/ui/styles/breakpoints' as bp;
 // Cover size tokens — consumed by all cover/poster grids and rails.
 // Toggled via [data-cover-size] attribute on <html>, set from SettingsStore.
 :root {
@@ -24,7 +25,7 @@
     --cover-gap: 20px;
 }
 
-@media (max-width: 600px) {
+@include bp.width-below(phone) {
     :root[data-cover-size='large'] {
         --cover-grid-min-width: 160px;
         --cover-rail-width: 170px;

@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Ratchet for the web scales in `libs/ui/styles/_scales.scss` (type,
- * radius, elevation, z layers). It counts the distinct literal values the
- * stylesheets still write for four properties and fails when any count grows
- * past the committed baseline. A value is literal when, with its `var()`
+ * radius, elevation, z layers) and the viewport steps in
+ * `libs/ui/styles/_breakpoints.scss`. It counts the distinct literal values
+ * the stylesheets still write for four properties, and the literal
+ * `(min|max)-(width|height)` features of their `@media` queries, and fails
+ * when any count grows past the committed baseline. A value is literal when, with its `var()`
  * reads, Sass variables and interpolations removed, a number is left:
  * `13px`, `inset 0 0 0 1px var(--x)` and `1000` are literal;
  * `var(--app-text-sm)` and `controls.$radius-sm` are not. `0` and `none`
@@ -26,6 +28,7 @@ export const BASELINE_FILE = 'tools/nx/style-scales-baseline.json';
 /** The token files: they define the scales and the theme palettes. */
 export const TOKEN_FILES = new Set([
     'libs/ui/styles/_scales.scss',
+    'libs/ui/styles/_breakpoints.scss',
     'apps/web/src/_theme-palettes.scss',
 ]);
 
@@ -43,6 +46,19 @@ export const CATEGORIES = {
     zIndex: /^z-index$/,
     boxShadow: /^box-shadow$/,
 };
+
+/**
+ * Every counted category: the four properties, then viewport widths and
+ * heights in `@media` preludes. `@container` queries size a component by its
+ * own box and keep local widths, so they are not counted.
+ */
+export const CATEGORY_KEYS = [...Object.keys(CATEGORIES), 'breakpoint'];
+
+// The prelude runs to the rule's `{`; a Sass interpolation (`#{bp.…}`) is
+// part of it, so a literal after one is still counted.
+const MEDIA_PRELUDE = /@media((?:#\{[^}]*\}|[^{;])*)\{/g;
+const MEDIA_FEATURE =
+    /\((?:min|max)-(?:width|height):\s*[\d.]+(?:px|em|rem)\)/g;
 
 const DECLARATION =
     /(?<![-\w$@])([a-z][a-z-]*)\s*:(?!:)\s*([^;{}]*?)\s*(?=[;}]|$)/g;
@@ -136,6 +152,13 @@ export function findLiterals(file, source) {
         const line = text.slice(0, match.index).split('\n').length;
         findings.push({ file, line, category, value });
     }
+    for (const match of text.matchAll(MEDIA_PRELUDE)) {
+        const line = text.slice(0, match.index).split('\n').length;
+        for (const [feature] of match[1].matchAll(MEDIA_FEATURE)) {
+            const value = normalizeValue(feature).replace(/:\s*/, ': ');
+            findings.push({ file, line, category: 'breakpoint', value });
+        }
+    }
     return findings;
 }
 
@@ -177,7 +200,7 @@ export function findUndersized(file, source) {
 
 export function countDistinct(findings) {
     const counts = {};
-    for (const key of Object.keys(CATEGORIES)) {
+    for (const key of CATEGORY_KEYS) {
         counts[key] = new Set(
             findings.filter((f) => f.category === key).map((f) => f.value)
         ).size;
@@ -189,7 +212,7 @@ export function countDistinct(findings) {
 export function compareToBaseline(counts, baseline) {
     const grown = [];
     const shrunk = [];
-    for (const key of Object.keys(CATEGORIES)) {
+    for (const key of CATEGORY_KEYS) {
         const allowed = baseline[key];
         if (typeof allowed !== 'number') {
             grown.push({ key, count: counts[key], allowed: 'missing' });
@@ -249,7 +272,7 @@ if (isMain) {
     }
 
     if (args.has('--list')) {
-        for (const key of Object.keys(CATEGORIES)) {
+        for (const key of CATEGORY_KEYS) {
             const byValue = new Map();
             for (const f of findings.filter((x) => x.category === key)) {
                 byValue.set(f.value, [...(byValue.get(f.value) ?? []), f]);
@@ -269,7 +292,7 @@ if (isMain) {
 
     if (grown.length > 0) {
         console.error(
-            'New literal style values. Use a token from libs/ui/styles/_scales.scss (--app-text-*, --app-radius-*, --app-elev-*, --app-z-*) instead:'
+            'New literal style values. Use a token from libs/ui/styles/_scales.scss (--app-text-*, --app-radius-*, --app-elev-*, --app-z-*) or a step from libs/ui/styles/_breakpoints.scss (bp.width-below(phone)…) instead:'
         );
         for (const { key, count, allowed } of grown) {
             console.error(`- ${key}: ${count} distinct (baseline ${allowed})`);

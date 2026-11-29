@@ -95,7 +95,30 @@ test('counts distinct normalized values per category', () => {
         radius: 0,
         zIndex: 1,
         boxShadow: 0,
+        breakpoint: 0,
     });
+});
+
+test('counts literal viewport widths and heights in @media, not steps or container queries', () => {
+    const source = [
+        '@media (max-width: 640px) { .a { color: red; } }',
+        '@media (max-width:560px) and (min-height: 601px) { .b { top: 0; } }',
+        '@media #{bp.width-below(phone)} and (pointer: coarse) { .c { top: 0; } }',
+        '@media #{bp.width-below(phone)} and (max-height: 555px) { .g { top: 0; } }',
+        '@include bp.width-below(tablet) { .d { top: 0; } }',
+        '@container panel (max-width: 300px) { .e { top: 0; } }',
+        '@media (prefers-reduced-motion: reduce) { .f { top: 0; } }',
+    ].join('\n');
+    const found = findLiterals('a.scss', source)
+        .filter((f) => f.category === 'breakpoint')
+        .map(({ line, value }) => [line, value]);
+    assert.deepEqual(found, [
+        [1, '(max-width: 640px)'],
+        [2, '(max-width: 560px)'],
+        [2, '(min-height: 601px)'],
+        [4, '(max-height: 555px)'],
+    ]);
+    assert.equal(countDistinct(findLiterals('a.scss', source)).breakpoint, 4);
 });
 
 test('flags text below the 11px floor, in font-size and the font shorthand', () => {
@@ -122,10 +145,16 @@ test('flags text below the 11px floor, in font-size and the font shorthand', () 
 });
 
 test('the baseline only moves down', () => {
-    const baseline = { fontSize: 3, radius: 2, zIndex: 1, boxShadow: 4 };
+    const baseline = {
+        fontSize: 3,
+        radius: 2,
+        zIndex: 1,
+        boxShadow: 4,
+        breakpoint: 5,
+    };
     assert.deepEqual(
         compareToBaseline(
-            { fontSize: 4, radius: 2, zIndex: 0, boxShadow: 4 },
+            { fontSize: 4, radius: 2, zIndex: 0, boxShadow: 4, breakpoint: 5 },
             baseline
         ),
         {
@@ -135,10 +164,16 @@ test('the baseline only moves down', () => {
     );
     assert.deepEqual(
         compareToBaseline(
-            { fontSize: 0, radius: 0, zIndex: 0, boxShadow: 0 },
+            {
+                fontSize: 0,
+                radius: 0,
+                zIndex: 0,
+                boxShadow: 0,
+                breakpoint: 0,
+            },
             { fontSize: 0 }
         ).grown.map(({ key }) => key),
-        ['radius', 'zIndex', 'boxShadow']
+        ['radius', 'zIndex', 'boxShadow', 'breakpoint']
     );
 });
 
@@ -146,6 +181,7 @@ test('scans the web stylesheets and skips the token files', () => {
     const files = listScannedFiles(process.cwd());
     assert.ok(files.length > 100, `only ${files.length} stylesheets`);
     assert.ok(files.includes('libs/ui/styles/_panel-header.scss'));
+    assert.ok(!files.includes('libs/ui/styles/_breakpoints.scss'));
     assert.ok(files.every((file) => !TOKEN_FILES.has(file)));
     assert.ok(files.every((file) => !file.startsWith('apps/tv/')));
 });

@@ -1,3 +1,4 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: block;
     min-width: 0;
@@ -184,7 +185,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
     }
@@ -259,14 +260,14 @@
     }
 }
 
-@media (max-width: 640px) and (display-mode: standalone) {
+@media #{bp.width-below(phone)} and (display-mode: standalone) {
     // Keep the spacing below the system status bar outside the scroller.
     :host {
         padding-top: max(8px, env(safe-area-inset-top, 0px));
     }
 }
 
-@media (max-width: 640px) and (pointer: coarse) {
+@media #{bp.width-below(phone)} and (pointer: coarse) {
     .app-rail {
         app-region: no-drag;
     }
@@ -278,7 +279,7 @@
 // over the rail. The host keeps their room outside the rail's sideways
 // scroller, so neither a scrolled link nor the pinned Settings link slides
 // under them (a click on Settings closed the window).
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host-context(body.frameless-platform) {
         padding-right: 196px;
         // Continues the rail's bottom border under the controls.
@@ -286,7 +287,7 @@
     }
 }
 
-@media (max-width: 640px) and (not (pointer: coarse)) {
+@media #{bp.width-below(phone)} and (not (pointer: coarse)) {
     // The strip beside the controls still moves the window, like the rail.
     :host-context(body.frameless-platform) {
         app-region: drag;
