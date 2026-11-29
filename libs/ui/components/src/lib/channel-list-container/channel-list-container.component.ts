@@ -265,7 +265,13 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         }
 
         this.lastEpgSourceRefreshKey = refreshKey;
-        if (!refreshKey || this._channelList.length === 0) {
+        if (!refreshKey) {
+            untracked(() => {
+                this.fetchEpgForChannels([]);
+            });
+            return;
+        }
+        if (this._channelList.length === 0) {
             return;
         }
 
@@ -494,7 +500,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         // Set up global progress update interval (every 30 seconds)
         this.progressInterval = window.setInterval(() => {
-            this.progressTick.update((v) => v + 1);
+            if (this.shouldShowEpg() && this.channelEpgMap().size > 0) {
+                this.progressTick.update((v) => v + 1);
+            }
         }, 30000);
     }
 
@@ -523,9 +531,13 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgFetchSubscription?.unsubscribe();
-        if (!channels || channels.length === 0) {
-            this.channelEpgMap.set(new Map());
-            this.channelIconMap.set(new Map());
+        if (!channels || channels.length === 0 || !this.shouldShowEpg()) {
+            if (this.channelEpgMap().size > 0) {
+                this.channelEpgMap.set(new Map());
+            }
+            if (this.channelIconMap().size > 0) {
+                this.channelIconMap.set(new Map());
+            }
             return;
         }
 

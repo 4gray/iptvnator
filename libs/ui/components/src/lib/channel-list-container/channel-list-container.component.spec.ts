@@ -374,19 +374,15 @@ describe('ChannelListContainerComponent', () => {
         ).toBe('Fresh');
     });
 
-    it('refreshes visible channel EPG when playlist EPG URLs arrive after channels', () => {
+    it('skips EPG batch lookups until an EPG source is configured, then fetches scoped EPG when playlist URLs arrive', () => {
         runtimeCapabilities.supportsEpg = true;
 
         fixture.detectChanges();
         fixture.componentInstance.channelList = [
             createChannel('guide-news', 'https://example.com/news.m3u8'),
         ];
-        expect(epgService.getCurrentProgramsForChannels).toHaveBeenCalledWith(
-            ['guide-news'],
-            undefined
-        );
-        epgService.getCurrentProgramsForChannels.mockClear();
-        epgService.getChannelMetadataForChannels.mockClear();
+        expect(epgService.getCurrentProgramsForChannels).not.toHaveBeenCalled();
+        expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
 
         activePlaylistSignal.set({
             _id: 'playlist-1',
