@@ -56,6 +56,15 @@ describe('Refreshed Xtream live playback', () => {
         ).resolves.toEqual({ item: moved, categoryId: 'unknown' });
     });
 
+    it('leaves the category unknown when reading the refreshed row fails', async () => {
+        db.getContentByXtreamId.mockRejectedValue(
+            new Error('Synthetic database error')
+        );
+        await expect(
+            readRefreshedLivePlayback(db, playlistId, item)
+        ).resolves.toEqual({ item: null, categoryId: 'unknown' });
+    });
+
     it('updates a detached external session and leaves a newer session in place', async () => {
         const source: XtreamLiveSource = {
             playlistId,

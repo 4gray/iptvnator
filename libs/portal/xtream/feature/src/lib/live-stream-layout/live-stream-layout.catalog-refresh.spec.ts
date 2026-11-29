@@ -111,6 +111,44 @@ describe('Xtream live playback through a startup refresh', () => {
         expect(component.activePlayback()).toBeNull();
     });
 
+    it.each([true, false])(
+        'stops playback under parental lock when the refreshed row cannot be read (inline: %s)',
+        async (inline) => {
+            parentalLock.active.set(true);
+            portalPlayer.isEmbeddedPlayer.set(inline);
+            component.playLive(original, true);
+            const session: ExternalPlayerSession = {
+                id: 'synthetic-playing-session',
+                player: 'mpv',
+                status: 'playing',
+                title: 'Synthetic playing channel',
+                streamUrl: component.activeStreamUrl(),
+                canClose: true,
+                startedAt: '2026-01-01T00:00:00Z',
+                updatedAt: '2026-01-01T00:00:00Z',
+            };
+            if (!inline) publishExternalSession(session);
+            fixture.detectChanges();
+            expect(component.activePlayback()).not.toBeNull();
+            expect(closeSession).not.toHaveBeenCalled();
+
+            databaseService.getContentByXtreamId.mockRejectedValue(
+                new Error('Synthetic database error')
+            );
+            TestBed.inject(SourceActivityService).notifyLiveCatalogReplacement(
+                playlist.id
+            );
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+
+            if (inline) expect(component.activePlayback()).toBeNull();
+            else
+                expect(closeSession).toHaveBeenCalledWith(
+                    expect.objectContaining(session)
+                );
+        }
+    );
+
     it('discards a refresh result after the viewer tunes another channel', async () => {
         let finish!: (row: typeof refreshed) => void;
         const next = { ...original, xtream_id: 202 };

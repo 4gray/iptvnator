@@ -23,15 +23,17 @@ export async function readRefreshedLivePlayback(
     if (!Number.isSafeInteger(preferred) || preferred <= 0)
         return { item: null, categoryId: 'unknown' };
     const [row, categories] = await Promise.all([
-        db.getContentByXtreamId(
-            item.xtream_id,
-            playlistId,
-            'live',
-            undefined,
-            preferred,
-            undefined,
-            true
-        ),
+        db
+            .getContentByXtreamId(
+                item.xtream_id,
+                playlistId,
+                'live',
+                undefined,
+                preferred,
+                undefined,
+                true
+            )
+            .catch(() => null),
         db.getAllXtreamCategories(playlistId, 'live').catch(() => []),
     ]);
     const providerId = categories.find(
