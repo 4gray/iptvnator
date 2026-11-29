@@ -478,12 +478,8 @@ describe('EpgQueryService', () => {
         ).toBe(true);
     });
 
-    it('returns empty metadata without chunked queries when epg_channels is empty', async () => {
-        const select = jest.fn(() => ({
-            from: jest.fn(() => ({
-                limit: jest.fn().mockResolvedValue([]),
-            })),
-        }));
+    it('returns empty metadata in one query when epg_channels is empty', async () => {
+        const select = jest.fn(() => createSelectChain([], []));
         getDatabase.mockResolvedValue({ select });
 
         const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
@@ -491,6 +487,7 @@ describe('EpgQueryService', () => {
 
         expect(select).toHaveBeenCalledTimes(1);
         expect(Object.keys(result)).toHaveLength(600);
+        expect(result['ch-0']).toBeNull();
     });
 
     it('returns null current programs without chunked queries when epg_programs is empty', async () => {
@@ -509,25 +506,39 @@ describe('EpgQueryService', () => {
         expect(result['ch-0']).toBeNull();
     });
 
-    it('chunks the candidate lookup to bound SQL parameters for large batches', async () => {
-        // Each candidate-lookup query binds every key up to 4× (raw/lower ×
-        // id/displayName), so a large batch is split to stay under SQLite's
-        // SQLITE_LIMIT_VARIABLE_NUMBER.
-        const select = jest
-            .fn()
-            .mockReturnValueOnce({
-                from: jest.fn(() => ({
-                    limit: jest.fn().mockResolvedValue([{ id: 'any' }]),
-                })),
-            })
-            .mockImplementation(() => createSelectChain([], []));
+    it('uses a single scoped table scan without binding channel keys for large candidate batches', async () => {
+        const whereCalls: unknown[] = [];
+        const select = jest.fn(() =>
+            createSelectChain(
+                [
+                    {
+                        id: 'ch-0',
+                        displayName: 'Channel Zero',
+                        iconUrl: 'https://cdn.example.com/0.png',
+                    },
+                    {
+                        id: 'guide-599',
+                        displayName: 'CH-599',
+                        iconUrl: 'https://cdn.example.com/599.png',
+                    },
+                    {
+                        id: 'unrelated',
+                        displayName: 'Unrelated',
+                        iconUrl: null,
+                    },
+                ],
+                whereCalls
+            )
+        );
         getDatabase.mockResolvedValue({ select });
 
         const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
-        await service.getChannelMetadata(ids); // no sourceUrls → candidate lookup only
+        const result = await service.getChannelMetadata(ids);
 
-        // 1 presence probe + ceil(600 / 500) = 2 chunked candidate-lookup queries.
-        expect(select).toHaveBeenCalledTimes(3);
+        expect(select).toHaveBeenCalledTimes(1);
+        expect(result['ch-0']?.id).toBe('ch-0');
+        expect(result['ch-599']?.id).toBe('guide-599');
+        expect(result['ch-1']).toBeNull();
     });
 
     /** Records the LIMIT (= channel ids bound) of each current-programme query. */
