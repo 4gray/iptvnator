@@ -7,91 +7,123 @@ import { CouchModeService, TV_LAYER_SRC } from './couch-mode.service';
 describe('CouchModeService', () => {
     const runtime = { supportsCouchMode: true };
     const couchMode = signal(true);
-    const loadSettings = jest.fn(async () => undefined);
+    let service: CouchModeService;
 
     beforeEach(() => {
         runtime.supportsCouchMode = true;
         couchMode.set(true);
-        loadSettings.mockClear();
         TestBed.configureTestingModule({
             providers: [
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
-                {
-                    provide: SettingsStore,
-                    useValue: { couchMode, loadSettings },
-                },
+                { provide: SettingsStore, useValue: { couchMode } },
             ],
         });
+        service = TestBed.inject(CouchModeService);
     });
 
     afterEach(() => {
-        layer()?.remove();
+        layers().forEach((script) => script.remove());
         document.documentElement.classList.remove(COUCH_MODE_CLASS);
     });
 
-    const layer = () =>
-        document.querySelector<HTMLScriptElement>(
-            `script[src="${TV_LAYER_SRC}"]`
+    const layers = () =>
+        Array.from(
+            document.querySelectorAll<HTMLScriptElement>(
+                `script[src="${TV_LAYER_SRC}"]`
+            )
         );
     const active = () =>
         document.documentElement.classList.contains(COUCH_MODE_CLASS);
 
-    async function startAndSettle(event: 'load' | 'error') {
-        const started = TestBed.inject(CouchModeService).start();
-        await Promise.resolve();
-        await Promise.resolve();
-        layer()?.dispatchEvent(new Event(event));
-        await started;
+    /** Runs the settings effect, then answers the script load if there is one. */
+    async function settle(answer: 'load' | 'error' = 'load') {
+        TestBed.tick();
+        layers().at(-1)?.dispatchEvent(new Event(answer));
+        await new Promise((resolve) => setTimeout(resolve));
     }
 
     it('loads the TV layer in its desktop layout when switched on', async () => {
-        const started = TestBed.inject(CouchModeService).start();
-        await Promise.resolve();
-        await Promise.resolve();
+        service.start();
+        TestBed.tick();
 
-        expect(layer()?.getAttribute('data-layout')).toBe('desktop');
+        expect(layers()[0]?.getAttribute('data-layout')).toBe('desktop');
+        await settle();
         expect(active()).toBe(true);
-
-        layer()?.dispatchEvent(new Event('load'));
-        await started;
-        expect(active()).toBe(true);
+        expect(service.isRunning).toBe(true);
     });
 
     it('loads nothing while switched off', async () => {
         couchMode.set(false);
 
-        await TestBed.inject(CouchModeService).start();
+        service.start();
+        await settle();
 
-        expect(layer()).toBeNull();
+        expect(layers()).toHaveLength(0);
         expect(active()).toBe(false);
+        expect(service.isRunning).toBe(false);
+    });
+
+    it('starts as soon as the setting is switched on', async () => {
+        couchMode.set(false);
+        service.start();
+        await settle();
+
+        couchMode.set(true);
+        await settle();
+
+        expect(layers()).toHaveLength(1);
+        expect(active()).toBe(true);
+    });
+
+    it('keeps running until the app closes once switched off', async () => {
+        service.start();
+        await settle();
+
+        couchMode.set(false);
+        await settle();
+
+        expect(active()).toBe(true);
+        expect(service.isRunning).toBe(true);
+    });
+
+    it('loads the layer once however often the setting changes', async () => {
+        service.start();
+        await settle();
+        couchMode.set(false);
+        await settle();
+        couchMode.set(true);
+        await settle();
+        service.start();
+        await settle();
+
+        expect(layers()).toHaveLength(1);
     });
 
     it('does nothing where the desktop app cannot support it', async () => {
         runtime.supportsCouchMode = false;
 
-        await TestBed.inject(CouchModeService).start();
+        service.start();
+        await settle();
 
-        expect(loadSettings).not.toHaveBeenCalled();
-        expect(layer()).toBeNull();
+        expect(layers()).toHaveLength(0);
     });
 
-    it('stays off when the layer does not load', async () => {
+    it('stays off when the layer does not load, until switched on again', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation();
-
-        await startAndSettle('error');
+        service.start();
+        await settle('error');
 
         expect(active()).toBe(false);
-        expect(layer()).toBeNull();
+        expect(service.isRunning).toBe(false);
+        expect(layers()).toHaveLength(0);
         expect(warn).toHaveBeenCalled();
+
+        couchMode.set(false);
+        await settle();
+        couchMode.set(true);
+        await settle();
+
+        expect(active()).toBe(true);
         warn.mockRestore();
-    });
-
-    it('starts only once', async () => {
-        await startAndSettle('load');
-        await TestBed.inject(CouchModeService).start();
-
-        expect(
-            document.querySelectorAll(`script[src="${TV_LAYER_SRC}"]`)
-        ).toHaveLength(1);
     });
 });

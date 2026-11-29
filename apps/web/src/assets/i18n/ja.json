@@ -653,7 +653,7 @@
         "STARTUP_WINDOW_MODE": "起動時のウィンドウ",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "デスクトップウィンドウの開き方を選択します：前回のサイズ、最大化、または全画面。次回の起動時に適用されます。F11キーでいつでも全画面表示を切り替えられます。",
         "COUCH_MODE": "ソファモード",
-        "COUCH_MODE_DESCRIPTION": "テレビのリモコンや矢印キーで操作します。矢印で移動、Enter で決定、戻るで一つ上へ。Home はリストと映像を切り替え、2 回押すとセクションアイコンへ移動します。マウスは引き続き使えます。",
+        "COUCH_MODE_DESCRIPTION": "テレビのリモコンや矢印キーで操作します。矢印で移動、Enter で決定、戻るで一つ上へ。Home はリストと映像を切り替え、2 回押すとセクションアイコンへ移動します。マウスは引き続き使えます。保存するとすぐに有効になります。オフにするには再起動が必要です。",
         "STARTUP_WINDOW_MODE_NORMAL": "前回のウィンドウサイズ",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全画面",

@@ -248,7 +248,7 @@ export interface Settings {
     remoteControlPort: number;
     /**
      * Desktop couch mode: navigation with a TV remote's arrows, OK and Back.
-     * Applied on the next app start.
+     * Switching it on applies at once, switching it off at the next start.
      */
     couchMode?: boolean;
     /** Custom download folder path (uses system Downloads folder if not set) */

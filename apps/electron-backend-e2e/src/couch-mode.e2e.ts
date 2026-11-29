@@ -20,8 +20,8 @@ import {
 // ---------------------------------------------------------------------------
 // The opt-in couch mode drives the desktop app with a remote's keys: arrows
 // move the selection, Home swaps the list and the picture, Back leaves the
-// picture, and Page Down changes channel from the list. It starts with the
-// next launch, and the mouse keeps working.
+// picture, and Page Down changes channel from the list. It starts as soon
+// as the setting is saved, and the mouse keeps working.
 // ---------------------------------------------------------------------------
 
 const launchOptions = { args: ['--autoplay-policy=no-user-gesture-required'] };
@@ -74,8 +74,10 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
             true
         );
         await saveSettings(app.mainWindow);
-        // Saved, but this run keeps navigating as before.
-        expect(await couchModeActive(app.mainWindow)).toBe(false);
+        // Saving is enough: the arrows move the selection at once.
+        await expect.poll(() => couchModeActive(app.mainWindow)).toBe(true);
+        await app.mainWindow.keyboard.press('ArrowDown');
+        await expect(app.mainWindow.locator('.tv-focus').first()).toBeVisible();
 
         app = await restartElectronApp(app, dataDir, launchOptions);
         const page = app.mainWindow;

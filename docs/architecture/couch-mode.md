@@ -2,8 +2,10 @@
 
 Navigation of the desktop app with a TV remote, a Bluetooth air mouse or the
 keyboard alone. Opt-in: Settings → General → "Couch mode"
-(`Settings.couchMode`, off by default), applied on the next app start. While it
-is off nothing is loaded and no listener is attached.
+(`Settings.couchMode`, off by default). Switching it on applies as soon as the
+settings are saved; switching it off applies at the next app start, because the
+layer cannot be removed from a running page (the settings page says so). While
+it has not been on, nothing is loaded and no listener is attached.
 
 ## Parts
 

@@ -1,5 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import {
+    DestroyRef,
+    effect,
+    inject,
+    Injectable,
+    Injector,
+    untracked,
+} from '@angular/core';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
 
@@ -7,8 +14,10 @@ import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
 export const TV_LAYER_SRC = 'tvshell/tv.js';
 
 /**
- * Starts the opt-in desktop couch mode. Nothing is loaded or listened to
- * unless the setting was on when the application started.
+ * Runs the opt-in desktop couch mode from the moment the saved setting is on:
+ * at start-up, or right after it is saved. Nothing is loaded or listened to
+ * while it is off. The layer cannot be removed from a running page, so
+ * switching the setting off applies at the next start.
  */
 @Injectable({ providedIn: 'root' })
 export class CouchModeService {
@@ -16,13 +25,30 @@ export class CouchModeService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settings = inject(SettingsStore);
     private readonly destroyRef = inject(DestroyRef);
-    private started = false;
+    private readonly injector = inject(Injector);
+    private watching = false;
+    private running = false;
 
-    async start(): Promise<void> {
-        if (this.started || !this.runtime.supportsCouchMode) return;
-        this.started = true;
-        await this.settings.loadSettings();
-        if (this.settings.couchMode?.() !== true) return;
+    /** True from the moment the couch mode starts until the app closes. */
+    get isRunning(): boolean {
+        return this.running;
+    }
+
+    start(): void {
+        if (this.watching || !this.runtime.supportsCouchMode) return;
+        this.watching = true;
+        effect(
+            () => {
+                if (this.settings.couchMode?.() !== true) return;
+                untracked(() => void this.activate());
+            },
+            { injector: this.injector }
+        );
+    }
+
+    private async activate(): Promise<void> {
+        if (this.running) return;
+        this.running = true;
         // Set first: it tells the desktop's TV layer apart from the TV shell.
         const root = this.document.documentElement;
         root.classList.add(COUCH_MODE_CLASS);
@@ -33,6 +59,8 @@ export class CouchModeService {
             ]);
             this.destroyRef.onDestroy(startCouchRuntime(this.document));
         } catch {
+            // Saving the setting again tries once more.
+            this.running = false;
             root.classList.remove(COUCH_MODE_CLASS);
             console.warn('Couch mode could not load its navigation layer.');
         }

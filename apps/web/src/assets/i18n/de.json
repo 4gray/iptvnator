@@ -653,7 +653,7 @@
         "STARTUP_WINDOW_MODE": "Fenster beim Start",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Legen Sie fest, wie das Desktop-Fenster geöffnet wird: in der letzten Größe, maximiert oder im Vollbild. Gilt ab dem nächsten Start. Mit F11 können Sie das Vollbild jederzeit aktivieren oder verlassen.",
         "COUCH_MODE": "Couch-Modus",
-        "COUCH_MODE_DESCRIPTION": "Mit einer TV-Fernbedienung oder den Pfeiltasten navigieren: Pfeile bewegen, Eingabe wählt aus, Zurück geht eine Ebene höher. Die Home-Taste wechselt zwischen Liste und Bild, zweimal zu den Bereichssymbolen. Die Maus bleibt nutzbar.",
+        "COUCH_MODE_DESCRIPTION": "Mit einer TV-Fernbedienung oder den Pfeiltasten navigieren: Pfeile bewegen, Eingabe wählt aus, Zurück geht eine Ebene höher. Die Home-Taste wechselt zwischen Liste und Bild, zweimal zu den Bereichssymbolen. Die Maus bleibt nutzbar. Gilt sofort nach dem Speichern; zum Ausschalten ist ein Neustart nötig.",
         "STARTUP_WINDOW_MODE_NORMAL": "Letzte Fenstergröße",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximiert",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Vollbild",

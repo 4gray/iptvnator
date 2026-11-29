@@ -653,7 +653,7 @@
         "STARTUP_WINDOW_MODE": "Janela ao iniciar",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Escolha como a janela do aplicativo abre: no último tamanho, maximizada ou em tela cheia. Aplica-se na próxima inicialização. Pressione F11 a qualquer momento para entrar ou sair da tela cheia.",
         "COUCH_MODE": "Modo sofá",
-        "COUCH_MODE_DESCRIPTION": "Navegue com um controle remoto de TV ou com as setas: as setas movem, Enter seleciona e Voltar sobe um nível. Home alterna entre a lista e a imagem; duas vezes, os ícones das seções. O mouse continua funcionando.",
+        "COUCH_MODE_DESCRIPTION": "Navegue com um controle remoto de TV ou com as setas: as setas movem, Enter seleciona e Voltar sobe um nível. Home alterna entre a lista e a imagem; duas vezes, os ícones das seções. O mouse continua funcionando. Vale assim que você salvar; para desativar é preciso reiniciar.",
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamanho da janela",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Tela cheia",

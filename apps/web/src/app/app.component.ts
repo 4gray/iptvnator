@@ -141,7 +141,7 @@ export class AppComponent implements OnInit {
         this.playbackKeepAwake.start();
 
         // Opt-in navigation with a TV remote; does nothing while switched off.
-        void this.couchMode.start();
+        this.couchMode.start();
 
         // Parental lock: load the PIN hash and lock store, then keep the
         // in-memory catalogs in step with lock/unlock (issue #285).
