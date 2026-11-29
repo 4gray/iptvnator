@@ -115,6 +115,14 @@ export const ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES = {
 export type ElectronBridgeEpgProgressStatus =
     (typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES];
 
+export const ELECTRON_BRIDGE_EPG_PROGRESS_PHASES = {
+    Parsing: 'parsing',
+    Saving: 'saving',
+} as const;
+
+export type ElectronBridgeEpgProgressPhase =
+    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES];
+
 export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
     EpgPrivateNetworkBlocked: 'epg-private-network-blocked',
     InvalidTlsCertificate: 'invalid-tls-certificate',
@@ -390,6 +398,7 @@ export interface ElectronBridgeXtreamProbeResult {
 export interface ElectronBridgeEpgFetchResult extends ElectronBridgeResult {
     message?: string;
     skipped?: string[];
+    cancelled?: boolean;
 }
 
 export interface ElectronBridgeTrustOptions {
@@ -461,7 +470,10 @@ export interface ElectronBridgeEpgProgressStats {
 export interface ElectronBridgeEpgProgress {
     url: string;
     generation?: number;
+    importId?: number;
     status: ElectronBridgeEpgProgressStatus;
+    phase?: ElectronBridgeEpgProgressPhase;
+    committedPrograms?: number;
     stats?: ElectronBridgeEpgProgressStats;
     error?: string;
     errorCode?: ElectronBridgeSecurityErrorCode;
@@ -984,6 +996,10 @@ export interface ElectronBridgeApi {
         url: string,
         options?: ElectronBridgeTrustOptions
     ) => Promise<ElectronBridgeEpgFetchResult>;
+    cancelEpgFetch: (
+        url: string,
+        importId?: number
+    ) => Promise<ElectronBridgeResult>;
     /** Native picker for a local XMLTV file; resolves null when cancelled. */
     openEpgFileDialog: () => Promise<string | null>;
     clearEpgData: () => Promise<ElectronBridgeResult>;

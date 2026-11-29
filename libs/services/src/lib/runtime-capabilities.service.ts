@@ -146,6 +146,10 @@ export class RuntimeCapabilitiesService {
         return this.hasElectronMethod('onEpgProgress');
     }
 
+    get supportsEpgCancel(): boolean {
+        return this.hasElectronMethod('cancelEpgFetch');
+    }
+
     get supportsEpgProgramLookup(): boolean {
         return this.hasElectronMethod('getChannelPrograms');
     }

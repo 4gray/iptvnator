@@ -417,6 +417,13 @@ describe('PlaylistInfoComponent', () => {
         expectSuccessToast('EPG.FETCH_SUCCESS');
     });
 
+    it('shows no toast when a playlist EPG refresh is cancelled', async () => {
+        epgBridge.forceFetchEpg.mockResolvedValue({ success: false, cancelled: true });
+        createComponent();
+        await component.epg.refresh('https://playlist.example.com/guide.xml');
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
     it('adds a detected playlist EPG source to global settings on request', async () => {
         settingsStore.getSettings.mockReturnValue({
             epgUrl: [

@@ -795,6 +795,11 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('EPG_GET_PROGRAM_COVERAGE', window),
     forceFetchEpg: (url: string, options?: ElectronBridgeTrustOptions) =>
         ipcRenderer.invoke('EPG_FORCE_FETCH', { url, options }),
+    cancelEpgFetch: (url: string, importId?: number) =>
+        ipcRenderer.invoke(
+            'EPG_CANCEL_FETCH',
+            importId === undefined ? { url } : { url, importId }
+        ),
     openEpgFileDialog: () => ipcRenderer.invoke('EPG_OPEN_FILE_DIALOG'),
     clearEpgData: () => ipcRenderer.invoke('EPG_CLEAR_ALL'),
     reconcileEpgSources: (urls: string[], epgEnabled?: boolean) =>

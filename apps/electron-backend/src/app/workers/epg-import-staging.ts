@@ -1,8 +1,14 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import { EpgImportCancelledError } from './epg-cancel-signal';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 
 type StagingTable = 'epg_import_channels' | 'epg_import_programmes';
 type StagedRow = { sequence: number; payload: string };
+
+export interface EpgCommitCancelHooks {
+    shouldAbort?: () => boolean;
+    onBeforeCommit?: () => boolean;
+}
 
 /** Keeps streamed batches off the live guide until the entire XML is valid. */
 export class EpgImportStaging {
@@ -44,7 +50,10 @@ export class EpgImportStaging {
         this.stageProgrammes(rows);
     }
 
-    commit(onCommitProgress?: (committedPrograms: number) => void): void {
+    commit(
+        onCommitProgress?: (committedPrograms: number) => void,
+        cancelHooks?: EpgCommitCancelHooks
+    ): void {
         this.assertPending();
         this.db.transaction(() => {
             let clear = true;
@@ -52,6 +61,9 @@ export class EpgImportStaging {
                 'epg_import_channels',
                 100,
                 (rows) => {
+                    if (cancelHooks?.shouldAbort?.()) {
+                        throw new EpgImportCancelledError();
+                    }
                     this.applyChannels(rows, clear);
                     clear = false;
                 }
@@ -62,6 +74,9 @@ export class EpgImportStaging {
                 'epg_import_programmes',
                 1000,
                 (rows) => {
+                    if (cancelHooks?.shouldAbort?.()) {
+                        throw new EpgImportCancelledError();
+                    }
                     this.applyProgrammes(rows);
                     committedPrograms += rows.length;
                     if (
@@ -73,6 +88,9 @@ export class EpgImportStaging {
                     }
                 }
             );
+            if (cancelHooks?.onBeforeCommit && !cancelHooks.onBeforeCommit()) {
+                throw new EpgImportCancelledError();
+            }
         })();
         this.committed = true;
         // Closing the owning connection discards all temporary rows, including

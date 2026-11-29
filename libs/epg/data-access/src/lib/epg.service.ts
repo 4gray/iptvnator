@@ -140,7 +140,7 @@ export class EpgService {
                 this.sourceSettings.guard(),
                 this.epgPreferences.guard(),
                 tap((result) => {
-                    if (result === null) return;
+                    if (result === null || result.cancelled) return;
 
                     if (result.success) {
                         this.refreshEpgData();

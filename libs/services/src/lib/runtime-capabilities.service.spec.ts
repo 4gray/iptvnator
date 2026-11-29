@@ -76,6 +76,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
     });
 
     it('reports Electron capabilities from the available preload bridge methods', () => {
@@ -252,6 +253,12 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
+
+        testWindow.electron = {
+            cancelEpgFetch: jest.fn(),
+        };
+        expect(service.supportsEpgCancel).toBe(true);
     });
 
     it('reads the bridge dynamically so tests and late preload setup stay accurate', () => {

@@ -143,12 +143,18 @@ describe('EPG worker UTF-8 input', () => {
         await handleMessage({ type: 'FETCH_EPG', url: sourceUrl });
 
         expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_COMMIT_START',
+            stats: { totalChannels: 1, totalPrograms: 1 },
+        });
+        expect(postMessage).toHaveBeenCalledWith({
             type: 'EPG_COMMIT_PROGRESS',
             committedPrograms: 10_000,
+            stats: { totalChannels: 1, totalPrograms: 1 },
         });
         expect(postMessage).toHaveBeenCalledWith({
             type: 'EPG_COMMIT_PROGRESS',
             committedPrograms: 20_000,
+            stats: { totalChannels: 1, totalPrograms: 1 },
         });
     });
 });

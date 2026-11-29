@@ -722,6 +722,12 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'cancelEpgFetch',
+        args: ['https://example.com/guide.xml'],
+        channel: 'EPG_CANCEL_FETCH',
+        forwardedArgs: [{ url: 'https://example.com/guide.xml' }],
+    },
+    {
         method: 'openEpgFileDialog',
         args: [],
         channel: 'EPG_OPEN_FILE_DIALOG',
