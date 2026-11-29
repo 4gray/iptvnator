@@ -213,6 +213,15 @@ Functions:
 Used by the M3U, Xtream, and Stalker live integrations and the unified live
 tab (collections).
 
+- File: `libs/portal/shared/util/src/lib/channel-zap-keys.ts`
+
+`getChannelZapDirection(event, host)` maps the PageUp (previous) and PageDown
+(next) keys to the same step in the M3U, Xtream and Stalker live views, in
+playback order. It returns nothing for a modified or already handled key, a text
+field, a dialog, menu or overlay, a focused scrollable list (native paging), or
+an inert view. Without a playing or selected channel the key stays with the
+browser.
+
 - File: `libs/portal/shared/util/src/lib/favorites-channel-sort.ts`
 
 `deriveVisibleFavoriteChannels(...)` computes the search-filtered,

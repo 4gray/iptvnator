@@ -256,6 +256,57 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
         window.electron = originalElectron;
     });
 
+    function pressKey(key: string, target: Element = document.body) {
+        const event = new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+        });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    // Two channels: both directions wrap around to the other one.
+    it.each(['PageDown', 'PageUp'])(
+        'switches channels with %s',
+        async (key) => {
+            const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+            fixture.detectChanges();
+
+            const event = pressKey(key);
+            await fixture.whenStable();
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(play).toHaveBeenCalledTimes(1);
+            expect(play.mock.calls[0][0].id).toBe('10002');
+        }
+    );
+
+    it('leaves PageDown to the browser while no channel is selected', () => {
+        selectedItem.set(null);
+        selectedItvId.set(undefined);
+        const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+        fixture.detectChanges();
+
+        const event = pressKey('PageDown');
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('does not switch channels from a text field', () => {
+        const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+        fixture.detectChanges();
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+
+        const event = pressKey('PageDown', input);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(play).not.toHaveBeenCalled();
+        input.remove();
+    });
+
     it('publishes live status with EPG for the selected ITV channel', () => {
         stalkerStore.selectedItvEpgPrograms.set([nowProgram('Evening News')]);
 

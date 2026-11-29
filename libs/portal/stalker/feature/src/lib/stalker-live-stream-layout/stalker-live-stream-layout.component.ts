@@ -90,6 +90,7 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
     createLogger,
+    getChannelZapDirection,
     isTypingInInput,
     LiveEpgPanelState,
     persistLiveEpgPanelState,
@@ -1357,6 +1358,17 @@ export class StalkerLiveStreamLayoutComponent
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            // Nothing to step from until a channel is selected.
+            if (!this.navigation.activeItem()) return;
+            event.preventDefault();
+            this.handleAdjacentChannelChange(zap);
+            return;
+        }
         if (
             (event.metaKey || event.ctrlKey) &&
             event.key.toLowerCase() === 'b' &&
