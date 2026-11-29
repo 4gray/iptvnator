@@ -1,3 +1,5 @@
+export const CATALOG_YEAR_FROM_ALIAS = Symbol();
+
 /** Provider catalog shape retained by the session cache before collection mapping. */
 export interface XtreamCachedContentItem {
     readonly added?: string;

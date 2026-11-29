@@ -3,6 +3,7 @@ import {
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
 import {
+    collectionHasAlternateCatalogYear,
     collectionSnapshotMatchesContent,
     itemCollectionKey,
     type CollectionKey,
@@ -13,6 +14,58 @@ import type { PwaCollectionStorage } from './pwa-collection-storage';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 import { coldFavoriteCandidate } from './pwa-cold-favorite';
 
+export function isPwaFavorite(
+    storage: PwaCollectionStorage,
+    playlistId: string,
+    key: CollectionKey,
+    expected: CollectionIdentity | undefined,
+    matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>
+): boolean {
+    const ids = storage.getFavoritesFromStorage()[playlistId] ?? [];
+    const matchingKeys = matchingKeysFor(ids);
+    return (
+        ids.some((id) => matchingKeys.has(id)) &&
+        !hasFavoriteIdentityConflict(storage, playlistId, key) &&
+        !hasFavoriteIdentityConflict(storage, playlistId, key, expected)
+    );
+}
+
+function hasFavoriteIdentityConflict(
+    storage: PwaCollectionStorage,
+    playlistId: string,
+    key: CollectionKey,
+    expected?: CollectionIdentity
+): boolean {
+    const favorites = storage.resolveItems(
+        playlistId,
+        storage.getFavoritesFromStorage()[playlistId] ?? []
+    );
+    const saved = [...favorites.values()].find(
+        (item) => itemCollectionKey(item) === key
+    );
+    if (!saved) return false;
+    const snapshots = { [key]: saved };
+    const compatibleWhenSparse =
+        saved.catalog_missing_reason !== 'identity_conflict' &&
+        !(
+            saved.catalog_status === 'missing' &&
+            saved.catalog_missing_reason !== 'absent'
+        );
+    const readCatalog = () =>
+        storage.resolveItems(playlistId, [key], true, snapshots).get(key);
+    const actual = expected ?? readCatalog();
+    if (collectionSnapshotMatchesContent(saved, actual, compatibleWhenSparse))
+        return false;
+    const catalog = expected ? readCatalog() : actual;
+    return !(
+        compatibleWhenSparse &&
+        collectionHasAlternateCatalogYear(saved, catalog) &&
+        (!expected || collectionSnapshotMatchesContent(expected, catalog)) &&
+        storage.resolveItems(playlistId, [key], false, snapshots).get(key)
+            ?.catalog_status === 'present'
+    );
+}
+
 /** Keep removal and its identity guard in one synchronous storage operation. */
 export function removePwaFavorite(
     storage: PwaCollectionStorage,
@@ -21,7 +74,7 @@ export function removePwaFavorite(
     expected: ReturnType<typeof collectionRefIdentity>,
     matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>
 ): void {
-    if (storage.hasFavoriteIdentityConflict(playlistId, key, expected))
+    if (hasFavoriteIdentityConflict(storage, playlistId, key, expected))
         throw new Error(XTREAM_FAVORITE_IDENTITY_CONFLICT);
 
     const allFavorites = storage.getFavoritesFromStorage();
@@ -84,8 +137,8 @@ function addPwaFavorite(
     expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
 ): void {
     if (
-        storage.hasFavoriteIdentityConflict(playlistId, key) ||
-        storage.hasFavoriteIdentityConflict(playlistId, key, expected)
+        hasFavoriteIdentityConflict(storage, playlistId, key) ||
+        hasFavoriteIdentityConflict(storage, playlistId, key, expected)
     ) {
         throw new Error(XTREAM_FAVORITE_IDENTITY_CONFLICT);
     }

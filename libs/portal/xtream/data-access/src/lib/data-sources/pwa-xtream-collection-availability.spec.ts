@@ -68,6 +68,70 @@ describe('PWA collection availability after catalog completion', () => {
         TestBed.resetTestingModule();
     });
 
+    it.each([false, true])(
+        'preserves saved detail years when catalog dates differ (conflicting duplicate %s)',
+        async (competing) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['series:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'series:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'series',
+                            title: 'Synthetic saved series',
+                            tmdb_id: 100,
+                            release_year: 2021,
+                        },
+                    },
+                })
+            );
+            const row = {
+                series_id: 42,
+                name: 'Synthetic catalog series',
+                category_id: '2',
+                tmdb: 100,
+                releaseDate: '2020-01-01',
+            };
+            api.getStreams.mockResolvedValueOnce(
+                competing ? [row, { ...row, tmdb: 200 }] : [row]
+            );
+            await source.getContent('p', credentials, 'series');
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                title: 'Synthetic saved series',
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_status: competing ? 'missing' : 'present',
+                catalog_missing_reason: competing
+                    ? 'identity_conflict'
+                    : undefined,
+            });
+            expect(
+                await source.isFavorite(
+                    {
+                        id: 42,
+                        type: 'series',
+                        identity: { tmdbId: 100, releaseYear: 2021 },
+                    },
+                    'p'
+                )
+            ).toBe(!competing);
+            await source.setContentMetadataIfMissing(
+                { id: 42, type: 'series' },
+                'p',
+                { tmdbId: 100, backdropUrl: 'https://art.example/series.jpg' }
+            );
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                catalog_status: competing ? 'missing' : 'present',
+                release_year: 2021,
+            });
+        }
+    );
+
     it.each(types)(
         'retains absent %s snapshots with missing status through reload and export',
         async (type) => {

@@ -1,5 +1,8 @@
 import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import {
+    CATALOG_YEAR_FROM_ALIAS,
+    type XtreamCachedContentItem,
+} from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,
     XtreamCollectionRef,
@@ -246,12 +249,13 @@ export function collectionRefIdentity(ref: XtreamCollectionRef) {
 export type CollectionIdentity = Pick<
     XtreamContentItem,
     'tmdb_id' | 'release_year'
->;
+> & { [CATALOG_YEAR_FROM_ALIAS]?: boolean };
 
 export function collectionHasAlternateCatalogYear(
     saved: CollectionIdentity,
     current: CollectionIdentity | undefined
 ): boolean {
+    if (!current?.[CATALOG_YEAR_FROM_ALIAS]) return false;
     const known = normalizeCollectionIdentity(saved);
     const catalog = normalizeCollectionIdentity(current);
     return (

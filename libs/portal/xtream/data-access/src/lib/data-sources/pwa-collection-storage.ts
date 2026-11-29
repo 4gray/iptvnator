@@ -1,7 +1,6 @@
 import {
     CollectionKey,
     collectionSnapshotMatchesContent,
-    collectionHasAlternateCatalogYear,
     StoredRecentItem,
     deduplicateRecentItems,
     itemCollectionKey,
@@ -18,7 +17,7 @@ import { XtreamContentItem } from './xtream-data-source.interface';
 /** Synchronous persistence and migration using only snapshots and cached identity evidence. */
 export class PwaCollectionStorage {
     constructor(
-        private readonly resolveItems: (
+        readonly resolveItems: (
             playlistId: string,
             ids: readonly CollectionKey[],
             catalogOnly?: boolean,
@@ -75,51 +74,6 @@ export class PwaCollectionStorage {
             XTREAM_USER_DATA_KEYS.favorites,
             favorites,
             options
-        );
-    }
-
-    private savedFavorite(
-        playlistId: string,
-        key: CollectionKey
-    ): XtreamContentItem | undefined {
-        return [
-            ...this.resolveItems(
-                playlistId,
-                this.getFavoritesFromStorage()[playlistId] ?? []
-            ).values(),
-        ].find((item) => itemCollectionKey(item) === key);
-    }
-
-    hasFavoriteIdentityConflict(
-        playlistId: string,
-        key: CollectionKey,
-        expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
-    ): boolean {
-        const saved = this.savedFavorite(playlistId, key);
-        if (!saved) return false;
-        const snapshots = { [key]: saved };
-        const compatibleWhenSparse =
-            saved.catalog_missing_reason !== 'identity_conflict' &&
-            !(
-                saved.catalog_status === 'missing' &&
-                saved.catalog_missing_reason !== 'absent'
-            );
-        const actual =
-            expected ??
-            this.resolveItems(playlistId, [key], true, snapshots).get(key);
-        if (
-            collectionSnapshotMatchesContent(
-                saved,
-                actual,
-                compatibleWhenSparse
-            )
-        )
-            return false;
-        return !(
-            compatibleWhenSparse &&
-            collectionHasAlternateCatalogYear(saved, actual) &&
-            this.resolveItems(playlistId, [key], false, snapshots).get(key)
-                ?.catalog_status === 'present'
         );
     }
 

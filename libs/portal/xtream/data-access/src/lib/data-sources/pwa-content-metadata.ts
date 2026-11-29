@@ -2,8 +2,12 @@ import {
     normalizeContentMetadataPatch,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamCatalogFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamFavoriteReleaseYear,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    collectionHasAlternateCatalogYear,
     collectionSnapshotMatchesContent,
     collectionKey,
     cachedContentIdentity,
@@ -17,7 +21,10 @@ import {
     XTREAM_CONTENT_TYPES,
     type XtreamContentItem,
 } from './xtream-data-source.interface';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import {
+    CATALOG_YEAR_FROM_ALIAS,
+    type XtreamCachedContentItem,
+} from './pwa-cached-content';
 import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
 
 /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
@@ -75,6 +82,10 @@ export function normalizePwaCatalogContent(
             ...item,
             tmdb_id: tmdbId,
             release_year: releaseYear,
+            [CATALOG_YEAR_FROM_ALIAS]:
+                releaseYear !== undefined &&
+                normalizeXtreamFavoriteReleaseYear(item.release_year) ===
+                    undefined,
             added: item.added ?? item.last_modified ?? '',
             category_id: item.category_id ?? '',
             id: xtreamId,
@@ -133,12 +144,20 @@ export function enrichPwaContentMetadata(
     }
     const enriched = enrichPwaCatalogMetadata(current, normalized);
     if (enriched === current) return current;
+    const merge = (saved: XtreamContentItem) =>
+        mergeCollectionItem(
+            saved,
+            enriched,
+            collectionHasAlternateCatalogYear(saved, enriched) &&
+                storage
+                    .resolveItems(playlistId, [key], false, { [key]: saved })
+                    .get(key)?.catalog_status === 'present'
+        );
     const allSnapshots = storage.getCollectionItemsFromStorage();
     const snapshots = allSnapshots[playlistId] ?? {};
     const updated = { ...snapshots };
     for (const [storedKey, saved] of Object.entries(snapshots)) {
-        if (itemCollectionKey(saved) === key)
-            updated[storedKey] = mergeCollectionItem(saved, enriched);
+        if (itemCollectionKey(saved) === key) updated[storedKey] = merge(saved);
     }
     // These are enrichment/cache writes; quota must not destroy readable collections.
     try {
@@ -164,9 +183,7 @@ export function enrichPwaContentMetadata(
                         (!saved || itemCollectionKey(saved) !== key)
                     )
                         return entry;
-                    const resolved = saved
-                        ? mergeCollectionItem(saved, enriched)
-                        : enriched;
+                    const resolved = saved ? merge(saved) : enriched;
                     return {
                         ...entry,
                         ...(entry.collectionItem

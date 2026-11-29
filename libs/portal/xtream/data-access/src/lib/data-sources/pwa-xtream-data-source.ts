@@ -717,24 +717,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return false;
         }
 
-        const allFavorites = this.collectionStorage.getFavoritesFromStorage();
-        const ids = allFavorites[playlistId] || [];
-        const matchingKeys = this.getMatchingCollectionKeys(
+        const { isPwaFavorite } = await import('./pwa-favorite-write');
+        return isPwaFavorite(
+            this.collectionStorage,
             playlistId,
-            ids,
-            normalizedContentId
-        );
-        return (
-            ids.some((id) => matchingKeys.has(id)) &&
-            !this.collectionStorage.hasFavoriteIdentityConflict(
-                playlistId,
-                normalizedContentId
-            ) &&
-            !this.collectionStorage.hasFavoriteIdentityConflict(
-                playlistId,
-                normalizedContentId,
-                collectionRefIdentity(contentId)
-            )
+            normalizedContentId,
+            collectionRefIdentity(contentId),
+            (ids) =>
+                this.getMatchingCollectionKeys(
+                    playlistId,
+                    ids,
+                    normalizedContentId
+                )
         );
     }
 

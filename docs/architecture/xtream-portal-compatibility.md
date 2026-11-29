@@ -1474,7 +1474,8 @@ takes precedence over `year` and the date aliases.
 Local collections keep their saved detail year when the typed provider ID and
 known TMDB ID still match a refreshed catalog. A different catalog year can
 reconnect the favorite only without a competing TMDB ID or a recorded identity
-conflict. Exact matches rank first and a catalog year never overwrites the
+conflict. In the PWA this applies to years inferred from provider aliases.
+Exact matches rank first and a catalog year never overwrites the
 original snapshot in this fallback.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
