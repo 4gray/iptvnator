@@ -68,6 +68,37 @@ describe('CouchSelection', () => {
         expect(selection.selectPicture()).toBe(false);
     });
 
+    it('goes to the first section icon when there is no list at all', () => {
+        document.body.innerHTML =
+            '<nav class="app-rail"><a class="portal-rail-link" href="#a">A</a></nav>';
+
+        selection.returnToList();
+
+        expect(document.activeElement).toBe(element('.portal-rail-link'));
+    });
+
+    it('does not look for a recycled row that had no text', () => {
+        element('#live-channels').insertAdjacentHTML(
+            'beforeend',
+            '<button class="channel-content" id="blank"></button>'
+        );
+        selection.remember(element('#blank'));
+        element('#blank').remove();
+
+        selection.returnToList();
+
+        expect(document.activeElement).toBe(element('#playing'));
+    });
+
+    it('falls back when the remembered row is gone for good', () => {
+        selection.remember(element('#other'));
+        element('#other').remove();
+
+        selection.returnToList();
+
+        expect(document.activeElement).toBe(element('#playing'));
+    });
+
     it('knows when the arrows would no longer move through a list', () => {
         expect(selection.isLost()).toBe(true);
         element('main').focus();

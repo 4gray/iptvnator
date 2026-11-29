@@ -60,6 +60,18 @@ describe('Xtream live channel keys', () => {
         expect(play.mock.calls[0][0].xtream_id).toBe(channels[0].xtream_id);
     });
 
+    it('takes the key but stays when the channel left the list', () => {
+        const { component } = watching(1);
+        component.playLive({ ...channels[1], xtream_id: 999 }, true, channels);
+        xtreamStore.selectedItem.set({ ...channels[1], xtream_id: 999 });
+        const play = jest.spyOn(component, 'playLive');
+
+        const event = pressKey('PageDown');
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(play).not.toHaveBeenCalled();
+    });
+
     it('leaves PageDown to the browser while no channel is selected', () => {
         xtreamStore.selectedItem.set(null);
         emptyList.set(channels);

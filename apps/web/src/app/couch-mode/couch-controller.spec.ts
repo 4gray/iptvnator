@@ -355,6 +355,121 @@ describe('CouchController', () => {
         });
     });
 
+    describe('held keys and surfaces above the picture', () => {
+        const watching = () => {
+            channel().focus();
+            home();
+        };
+
+        it('counts a held Home, OK or media key once', () => {
+            channel().focus();
+            expect(
+                press('BrowserHome', { repeat: true }).defaultPrevented
+            ).toBe(true);
+            expect(document.activeElement).toBe(channel());
+
+            watching();
+            expect(press('Enter', { repeat: true }).defaultPrevented).toBe(
+                true
+            );
+            press('MediaTrackNext', { repeat: true });
+
+            expect(fullscreenClicks).not.toHaveBeenCalled();
+            expect(seekBy).not.toHaveBeenCalled();
+        });
+
+        it('applies the first jump when the direction changes', () => {
+            watching();
+
+            press('ArrowRight');
+            press('ArrowLeft');
+            jest.advanceTimersByTime(COUCH_TIMINGS.arrowMultiPressMs);
+
+            expect(seekBy.mock.calls).toEqual([[10], [-10]]);
+        });
+
+        it('leaves the context menu of a mouse click alone', () => {
+            const menu = new Event('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+            });
+
+            expect(channel().dispatchEvent(menu)).toBe(true);
+        });
+
+        it('leaves a text field in fullscreen its keys', () => {
+            fullscreen = document.body;
+            element('#search').focus();
+
+            expect(press('ArrowLeft').defaultPrevented).toBe(false);
+        });
+
+        it('keeps another player button its single OK in fullscreen', () => {
+            fullscreen = element('app-embedded-mpv-player');
+            element('#pause').focus();
+
+            expect(press('Enter').defaultPrevented).toBe(false);
+        });
+
+        it('does not let one OK press the fullscreen button', () => {
+            fullscreen = element('app-embedded-mpv-player');
+            element('#toggle').focus();
+
+            expect(press('Enter').defaultPrevented).toBe(true);
+            expect(exitFullscreen).not.toHaveBeenCalled();
+        });
+
+        it('leaves fullscreen with Menu', () => {
+            fullscreen = element('app-embedded-mpv-player');
+
+            expect(press('ContextMenu').defaultPrevented).toBe(true);
+            expect(exitFullscreen).toHaveBeenCalledTimes(1);
+            expect(fullscreenClicks).not.toHaveBeenCalled();
+        });
+
+        it('lets a second Home win over the fullscreen exit in progress', async () => {
+            channel().focus();
+            fullscreen = element('app-embedded-mpv-player');
+            home();
+            press('BrowserHome');
+
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(document.activeElement).toBe(element('.portal-rail-link'));
+        });
+
+        it('stays put when fullscreen cannot be left', async () => {
+            channel().focus();
+            fullscreen = element('app-embedded-mpv-player');
+            exitFullscreen.mockRejectedValue(new Error('denied'));
+
+            home();
+            press('ContextMenu');
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(document.activeElement).toBe(channel());
+        });
+
+        it('keeps a list selection after leaving fullscreen', () => {
+            element('#first').focus();
+
+            document.dispatchEvent(new Event('fullscreenchange'));
+            jest.advanceTimersByTime(250);
+
+            expect(document.activeElement).toBe(element('#first'));
+        });
+
+        it('leaves Back to the application when the TV layer declines it', () => {
+            tvBack.mockReturnValue(false);
+            fullscreen = element('app-embedded-mpv-player');
+            const back = new Event(BACK_REQUEST_EVENT, { cancelable: true });
+
+            expect(document.dispatchEvent(back)).toBe(true);
+        });
+    });
+
     it('stops listening once detached', () => {
         controller.detach();
         channel().focus();
