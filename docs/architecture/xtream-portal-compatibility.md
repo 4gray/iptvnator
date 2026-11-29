@@ -1469,7 +1469,8 @@ SQLite lookups retain saved/requested TMDB and provider-year hints when selectin
 between duplicate rows; a compatible row does not erase an explicit identity conflict.
 Electron import and PWA catalog caching preserve supplied TMDB IDs and release
 years using the same rules as shared favorites, including historical years in
-provider date fields such as `releaseDate`.
+provider date fields such as `releaseDate`. A valid explicit `release_year`
+takes precedence over `year` and the date aliases.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity

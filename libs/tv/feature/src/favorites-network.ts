@@ -53,7 +53,7 @@ export function serverFor(
     return cache.current;
 }
 
-function sameConnection(current: UserData, start: UserData) {
+export function sameConnection(current: UserData, start: UserData) {
     return (
         !!current.library &&
         current.library.instanceId === start.library?.instanceId &&

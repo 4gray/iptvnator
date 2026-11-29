@@ -24,8 +24,8 @@ export function normalizeXtreamCatalogFavoriteIdentity(row: {
             .map(normalizeXtreamPositiveInteger)
             .find(Boolean),
         releaseYear: [
-            row.year,
             row.release_year,
+            row.year,
             row.releasedate,
             row.releaseDate,
         ]

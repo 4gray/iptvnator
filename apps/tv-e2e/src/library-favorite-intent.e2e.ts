@@ -1,6 +1,80 @@
 import { expect, test } from '@playwright/test';
-import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
+import {
+    addSource,
+    backend,
+    chooseTv,
+    fillTvField,
+    nav,
+    start,
+    xtream,
+} from './helpers';
 import { connect, headers, put, server, snapshot } from './library-fixtures';
+
+test('selecting TV-only during server verification cancels a confirmed favorite upload', async ({
+    page,
+    request,
+}) => {
+    expect(
+        (await request.delete(`${server}/v1/playlists`, { headers })).ok()
+    ).toBeTruthy();
+    await put(request, 'cancel-enable', {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).favorites.length)
+        .toBe(1);
+    await connect(page);
+
+    const instanceUrl = `${server}/v1/instance`;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route(
+        instanceUrl,
+        async (route) => {
+            await held;
+            await route.continue().catch(() => undefined);
+        },
+        { times: 1 }
+    );
+    const operations: string[] = [];
+    page.on('request', (request) => {
+        if (request.url() === `${server}/v1/favorites/operations`)
+            operations.push(request.method());
+    });
+    try {
+        await chooseTv(page, 'Favorites', 'shared');
+        const started = page.waitForRequest(
+            (request) =>
+                request.url() === instanceUrl && request.method() === 'GET'
+        );
+        await page.getByRole('button', { name: 'Upload TV favorites' }).click();
+        const verification = await started;
+        await chooseTv(page, 'Favorites', 'local');
+        release();
+        expect(await verification.response()).toBeNull();
+        await expect(
+            page.getByRole('combobox', { name: 'Favorites' })
+        ).toHaveText('This TV only');
+        expect(await snapshot(page)).toMatchObject({
+            favoritesMode: 'local',
+            favoritesConsent: '',
+            favorites: [expect.objectContaining({ kind: 'movie' })],
+            sharedFavorites: {},
+        });
+        expect(operations).toEqual([]);
+    } finally {
+        release();
+    }
+});
 
 for (const mode of ['remote', 'retry', 'recreated', 'stale'])
     for (const initial of mode === 'recreated'

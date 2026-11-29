@@ -308,7 +308,8 @@ while its local replay retains the originally selected title.
 Disconnecting or changing consent ends the old scope. The TV retains the selected
 item for an unsent edit independently
 of the server's projection. Disconnect restores those edits and drops the shared
-projection. Turning sharing off restores the local archive and
+projection. Choosing **This TV only** during server verification cancels
+the pending enable and its confirmed upload. Turning sharing off restores the local archive and
 applies unsent Xtream edits in order, even when successive edits use the same
 provider ID for different titles. Removing a TV-only
 favorite requires no server connection, including on a linked source.

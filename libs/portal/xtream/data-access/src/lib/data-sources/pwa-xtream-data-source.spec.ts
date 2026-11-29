@@ -120,6 +120,7 @@ describe('PwaXtreamDataSource', () => {
     it.each(['live', 'movie', 'series'] as const)(
         'resolves cached %s duplicates using metadata hints without provider I/O',
         async (kind) => {
+            const releaseYear = kind === 'movie' ? 2020 : 1895;
             apiService.getStreams.mockResolvedValue([
                 {
                     stream_id: 42,
@@ -140,6 +141,9 @@ describe('PwaXtreamDataSource', () => {
                     name: 'Synthetic confirmed',
                     tmdb_id: 200,
                     releaseDate: '1895-12-28',
+                    ...(kind === 'movie'
+                        ? { release_year: '2020', year: '2019' }
+                        : {}),
                 },
             ]);
             await dataSource.getContent('synthetic-source', credentials, kind);
@@ -149,11 +153,11 @@ describe('PwaXtreamDataSource', () => {
                     42,
                     'synthetic-source',
                     kind,
-                    { tmdbId: 200, releaseYear: 1895 }
+                    { tmdbId: 200, releaseYear }
                 )
             ).toMatchObject({
                 title: 'Synthetic confirmed',
-                release_year: 1895,
+                release_year: releaseYear,
             });
             expect(
                 await dataSource.getContentByXtreamId(

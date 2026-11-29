@@ -21,6 +21,7 @@ import {
     uploadLocalFavorites,
     deliver,
     ownsLibrary,
+    sameConnection,
     ownsSource,
     retireContext,
     serverFor,
@@ -56,7 +57,11 @@ export function useFavoritesSync(
     isPlaying.current = playing;
     const lane = useRef(new LatestRequest());
     const m3u = useMemo(() => new FavoriteM3uCatalogs(), []);
-    const running = useRef<{ job: AbortController; scope?: string }>();
+    const running = useRef<{
+        job: AbortController;
+        scope?: string;
+        mode?: UserData['favoritesMode'];
+    }>();
     const sendAgain = useRef(false);
     const connection = useRef<ReturnType<typeof serverFor>>();
 
@@ -322,17 +327,21 @@ export function useFavoritesSync(
     async function setShared(shared: boolean, upload = false) {
         const start = repo.data;
         const server = serverFor(start, connection, repo);
-        if (!server || (start.favoritesMode === 'shared') === shared) return;
+        const mode = shared ? 'shared' : 'local';
+        if (!server || (start.favoritesMode === mode && !running.current?.mode))
+            return;
         const job = lane.current.start();
-        running.current = { job };
+        running.current = { job, mode };
         setBusy(true);
         setError('');
-        setStatus('');
+        setStatus(shared ? 'Verifying server before enabling sharing…' : '');
         const consent = shared ? createRandomId() : '';
         try {
             if (shared) await server.verify(job.signal);
             await repo.update((current) =>
-                lane.current.owns(job) && ownsLibrary(current, start)
+                lane.current.owns(job) &&
+                sameConnection(current, start) &&
+                (shared || current.favoritesMode !== mode)
                     ? setFavoriteConsent(current, shared, consent)
                     : current
             );
@@ -347,6 +356,7 @@ export function useFavoritesSync(
             if (running.current?.job === job) {
                 running.current = undefined;
                 setBusy(false);
+                setStatus('');
             }
         }
         if (
@@ -373,6 +383,7 @@ export function useFavoritesSync(
         status,
         error,
         mode: data.favoritesMode,
+        selectedMode: running.current?.mode ?? data.favoritesMode,
         counts: useMemo(() => sharedFavoriteCounts(data), [data]),
         conflicts: useMemo(() => favoriteDecisions(data), [data]),
         resolveConflict: async (key: string, choice: boolean | 'remove') => {

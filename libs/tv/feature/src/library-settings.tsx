@@ -148,7 +148,7 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
             <TvSelect
                 label="Favorites"
                 focusKey="favorites:mode"
-                value={sync.mode}
+                value={sync.selectedMode}
                 options={[
                     { value: 'local', label: 'This TV only' },
                     { value: 'shared', label: 'Shared with the server' },
