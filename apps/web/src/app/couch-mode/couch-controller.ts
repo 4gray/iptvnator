@@ -1,5 +1,5 @@
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
-import { CouchArrowPresses, CouchSeek } from './couch-seek';
+import { CouchArrowPresses } from './couch-seek';
 import { CouchSelection } from './couch-selection';
 
 export const COUCH_TIMINGS = {
@@ -23,9 +23,6 @@ const FULLSCREEN_BUTTON = '[data-player-fullscreen-toggle]';
 const RETRY_BUTTON =
     'app-embedded-mpv-player .embedded-mpv-player__retry:not([disabled])';
 const PLAYER = 'app-embedded-mpv-player, app-web-player-view';
-/** Surfaces above the picture that keep their own arrows and OK. */
-const OWN_KEYS_SURFACES =
-    '.cdk-overlay-container, app-fullscreen-channel-panel, app-fullscreen-episode-panel';
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
     '.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane mat-bottom-sheet-container';
@@ -59,13 +56,13 @@ export class CouchController {
     constructor(
         private readonly doc: Document,
         private readonly selection: CouchSelection,
-        private readonly seek: CouchSeek,
+        private readonly seekBy: (seconds: number) => void,
         private readonly tvShell: () => CouchTvShell | undefined
     ) {
         this.arrows = new CouchArrowPresses(
             COUCH_TIMINGS.arrowJumpSeconds,
             COUCH_TIMINGS.arrowMultiPressMs,
-            (seconds) => this.seek.by(seconds)
+            (seconds) => this.seekBy(seconds)
         );
     }
 
@@ -97,7 +94,6 @@ export class CouchController {
         this.detachers = [];
         this.arrows.cancel();
         this.releasePicture();
-        this.seek.destroy();
     }
 
     private listen(
@@ -145,7 +141,7 @@ export class CouchController {
                 if (!this.doc.querySelector(PLAYER)) return;
                 consume(event);
                 if (!event.repeat) {
-                    this.seek.by(
+                    this.seekBy(
                         event.key === 'MediaTrackNext'
                             ? COUCH_TIMINGS.skipSeconds
                             : -COUCH_TIMINGS.skipSeconds
@@ -172,12 +168,19 @@ export class CouchController {
         }
     }
 
+    /**
+     * The picture is selected, or nothing else is in fullscreen. A focused
+     * control there (a settings panel, a channel list) keeps its arrows and OK;
+     * the fullscreen button does not, so that one OK never presses it.
+     */
     private isWatching(target: Element): boolean {
+        if (this.selection.isPicture(target)) return true;
+        const screen = this.doc.fullscreenElement;
         return (
-            this.selection.isPicture(target) ||
-            (!!this.doc.fullscreenElement &&
-                !target.closest(OWN_KEYS_SURFACES) &&
-                !isTextField(target))
+            !!screen &&
+            (target === screen ||
+                target === this.doc.body ||
+                target.matches(FULLSCREEN_BUTTON))
         );
     }
 

@@ -1,50 +1,16 @@
-import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+import { SEEK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 
-export type CouchSeekBridge = Partial<
-    Pick<ElectronBridgeApi, 'onEmbeddedMpvSessionUpdate' | 'seekEmbeddedMpvBy'>
->;
-
-/** Jumps through whatever is playing, in one relative seek. */
-export class CouchSeek {
-    private sessionId: string | null = null;
-    private readonly unsubscribe: (() => void) | undefined;
-
-    constructor(
-        private readonly doc: Document,
-        private readonly bridge: CouchSeekBridge | undefined
-    ) {
-        this.unsubscribe = bridge?.onEmbeddedMpvSessionUpdate?.((session) => {
-            if (session.status === 'playing' || session.status === 'paused') {
-                this.sessionId = session.id;
-            } else if (session.id === this.sessionId) {
-                this.sessionId = null;
-            }
-        });
-    }
-
-    by(seconds: number): void {
-        if (
-            this.sessionId &&
-            this.bridge?.seekEmbeddedMpvBy &&
-            this.doc.querySelector('app-embedded-mpv-player')
-        ) {
-            void this.bridge.seekEmbeddedMpvBy(this.sessionId, seconds);
-            return;
-        }
-        const video = this.doc.querySelector<HTMLVideoElement>(
-            'app-web-player-view video'
-        );
-        // A live picture has no finite duration: nothing to jump through.
-        if (!video || !Number.isFinite(video.duration)) return;
-        video.currentTime = Math.min(
-            Math.max(video.currentTime + seconds, 0),
-            video.duration
-        );
-    }
-
-    destroy(): void {
-        this.unsubscribe?.();
-    }
+/**
+ * Asks the player to jump, in one relative seek. Which player (several may be
+ * on screen) and whether its content can seek are for the players to decide.
+ */
+export function requestSeek(doc: Document, seconds: number): void {
+    doc.dispatchEvent(
+        new CustomEvent(SEEK_REQUEST_EVENT, {
+            cancelable: true,
+            detail: { seconds },
+        })
+    );
 }
 
 /**

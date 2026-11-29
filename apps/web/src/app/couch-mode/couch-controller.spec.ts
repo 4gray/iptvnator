@@ -1,12 +1,11 @@
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { COUCH_TIMINGS, CouchController } from './couch-controller';
-import { CouchSeek } from './couch-seek';
 import { CouchSelection } from './couch-selection';
 
 describe('CouchController', () => {
     let controller: CouchController;
     let selection: CouchSelection;
-    let seekBy: jest.SpyInstance;
+    let seekBy: jest.Mock;
     let tvBack: jest.Mock;
     let fullscreen: Element | null;
     let exitFullscreen: jest.Mock;
@@ -52,10 +51,9 @@ describe('CouchController', () => {
         element('#toggle').addEventListener('click', fullscreenClicks);
 
         selection = new CouchSelection(document);
-        const seek = new CouchSeek(document, undefined);
-        seekBy = jest.spyOn(seek, 'by').mockImplementation(() => undefined);
+        seekBy = jest.fn();
         tvBack = jest.fn(() => true);
-        controller = new CouchController(document, selection, seek, () => ({
+        controller = new CouchController(document, selection, seekBy, () => ({
             back: tvBack,
         }));
         controller.attach();
@@ -396,6 +394,36 @@ describe('CouchController', () => {
 
             expect(channel().dispatchEvent(menu)).toBe(true);
         });
+
+        it.each(['app-embedded-mpv-dock-panel', 'app-player-settings-panel'])(
+            'leaves the arrows and OK to a control of %s',
+            (panel) => {
+                element('app-embedded-mpv-player').insertAdjacentHTML(
+                    'beforeend',
+                    `<${panel}><button id="choice">1.5x</button></${panel}>`
+                );
+                fullscreen = element('app-embedded-mpv-player');
+                element('#choice').focus();
+
+                expect(press('ArrowRight').defaultPrevented).toBe(false);
+                expect(press('Enter').defaultPrevented).toBe(false);
+                jest.advanceTimersByTime(1000);
+                expect(seekBy).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each(['app-embedded-mpv-player', 'body'])(
+            'still jumps when %s holds the focus in fullscreen',
+            (holder) => {
+                fullscreen = element('app-embedded-mpv-player');
+                const target = element(holder);
+
+                press('ArrowRight', {}, target);
+                jest.advanceTimersByTime(COUCH_TIMINGS.arrowMultiPressMs);
+
+                expect(seekBy.mock.calls).toEqual([[10]]);
+            }
+        );
 
         it('leaves a text field in fullscreen its keys', () => {
             fullscreen = document.body;

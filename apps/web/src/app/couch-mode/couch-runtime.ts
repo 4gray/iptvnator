@@ -8,7 +8,7 @@ import {
     OPEN_OVERLAY,
 } from './couch-controller';
 import { CouchDetailFocus } from './couch-detail';
-import { CouchSeek } from './couch-seek';
+import { requestSeek } from './couch-seek';
 import { CouchSelection } from './couch-selection';
 
 /** Starts the remote's keys on this document; returns how to stop them. */
@@ -18,7 +18,7 @@ export function startCouchRuntime(doc: Document): () => void {
     const controller = new CouchController(
         doc,
         new CouchSelection(doc),
-        new CouchSeek(doc, view?.electron),
+        (seconds) => requestSeek(doc, seconds),
         () => view?.__tvShell
     );
     const detail = new CouchDetailFocus(

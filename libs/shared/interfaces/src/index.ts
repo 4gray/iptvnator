@@ -7,6 +7,7 @@ export * from './lib/channel.interface';
 export * from './lib/channel.model';
 export * from './lib/content-metadata.interface';
 export * from './lib/couch-mode';
+export * from './lib/seek-request';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
 export * from './lib/embedded-mpv-session.interface';

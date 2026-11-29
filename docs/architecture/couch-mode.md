@@ -13,7 +13,7 @@ it has not been on, nothing is loaded and no listener is attached.
 | --- | --- | --- |
 | `tv.js` in its desktop layout | `tv-shell/android/app/src/main/assets/tvshell/tv.js` | Spatial navigation and the focus ring, shared with the TV shell |
 | `CouchModeService` | `apps/web/src/app/couch-mode` | Loads the layer, marks `<html class="couch-mode">`, starts the controller |
-| `CouchController`, `CouchSelection`, `CouchSeek` | same folder | Home, Back from the picture, jumps, fullscreen; loaded on demand through `couch-runtime`, outside the initial bundle |
+| `CouchController`, `CouchSelection`, `CouchDetailFocus` | same folder | Home, Back from the picture, jumps, fullscreen; loaded on demand through `couch-runtime`, outside the initial bundle |
 
 The web build copies `tv.js` to `tvshell/tv.js`; the service injects it with
 `data-layout="desktop"`.
@@ -59,9 +59,15 @@ when the Electron bridge exists.
   selected while the player is rebuilt, until another key or a click.
 - Fullscreen goes through the player's own button, marked
   `data-player-fullscreen-toggle`.
-- Jumps are one relative seek (`seekEmbeddedMpvBy`, or `currentTime` for web
-  players). A live picture without a finite duration does not move in a web
-  player.
+- Jumps are one relative seek, requested with the cancelable
+  `iptvnator:seek-request` event. The player that owns the keyboard shortcuts
+  takes it (see the
+  [player controls contract](player-controls-contract.md#keyboard-ownership)),
+  so multiview jumps the selected window and the player decides whether its
+  content can seek.
+- In fullscreen the arrows and OK belong to the picture only while the picture,
+  the page or the fullscreen button holds the focus. Any other focused control
+  (settings or dock panel, channel list) keeps them.
 
 ## Checks
 
