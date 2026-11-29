@@ -185,11 +185,15 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             jest.advanceTimersByTime(60);
             expect(worker.terminate).not.toHaveBeenCalled();
 
+            // Non-advancing commit progress must not reset the watchdog.
             worker.emit('message', {
-                type: 'EPG_COMPLETE',
-                stats: { totalChannels: 10, totalPrograms: 20000 },
+                type: 'EPG_COMMIT_PROGRESS',
+                committedPrograms: 20000,
             });
-            await expect(fetchPromise).resolves.toBeUndefined();
+            jest.advanceTimersByTime(60);
+
+            await expect(fetchPromise).rejects.toThrow('timed out');
+            expect(worker.terminate).toHaveBeenCalledTimes(1);
         });
     });
 

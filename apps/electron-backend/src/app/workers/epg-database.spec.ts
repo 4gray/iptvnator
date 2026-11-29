@@ -9,7 +9,7 @@ import {
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
 import type { ParsedChannel } from './epg-streaming-parser';
-import type { EpgDualIndexLockResult } from './testing/epg-dual-index-lock-scenario';
+import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
 
 function createDatabaseMock(exec: jest.Mock) {
     const database = {
@@ -32,6 +32,10 @@ function createEpgDatabaseMock(
         dedupIndexExists?: boolean;
         /** Make the CREATE UNIQUE INDEX statement throw on run(). */
         failIndexCreation?: boolean;
+        /** Make the legacy index sqlite_master probe throw on get(). */
+        failLegacyProbe?: boolean;
+        /** Simulate being inside an active outer SQLite transaction. */
+        inTransaction?: boolean;
     } = {}
 ) {
     const statements = new Map<string, jest.Mock>();
@@ -45,9 +49,15 @@ function createEpgDatabaseMock(
                 throw new Error('UNIQUE constraint failed');
             }
         });
-        const get = jest.fn(() =>
-            options.dedupIndexExists ? { 1: 1 } : undefined
-        );
+        const get = jest.fn(() => {
+            if (
+                options.failLegacyProbe &&
+                normalized.includes("name = 'idx_epg_programs_dedup'")
+            ) {
+                throw new Error('sqlite_master unavailable');
+            }
+            return options.dedupIndexExists ? { 1: 1 } : undefined;
+        });
         statements.set(normalized, run);
         return { run, get };
     });
@@ -56,6 +66,7 @@ function createEpgDatabaseMock(
     });
     const database = {
         close: jest.fn(),
+        inTransaction: options.inTransaction ?? false,
         pragma: jest.fn(),
         prepare,
         transaction,
@@ -296,7 +307,7 @@ describe('EpgDatabase', () => {
 
     it('keeps _v2 upsert readiness when legacy dedup index cleanup hits a SQLite writer lock and drops it on commit', () => {
         const moduleUrl = pathToFileURL(
-            resolve(__dirname, 'testing/epg-dual-index-lock-scenario.ts')
+            resolve(__dirname, 'test-stubs/epg-dual-index-lock-scenario.ts')
         ).href;
         const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
             const result = runEpgDualIndexLockScenario();
@@ -336,6 +347,74 @@ describe('EpgDatabase', () => {
             },
         ]);
     }, 30000);
+
+    it('skips nested savepoint transactions when insertChannels and insertPrograms run inside an outer transaction', () => {
+        const { Database, database, statements } = createEpgDatabaseMock({
+            dedupIndexExists: true,
+            inTransaction: true,
+        });
+        const epgDb = new EpgDatabase(Database);
+
+        epgDb.insertChannels(
+            [
+                {
+                    id: 'ch-1',
+                    displayName: [{ lang: '', value: 'Channel 1' }],
+                    icon: [],
+                    url: [],
+                },
+            ],
+            'https://example.com/guide.xml',
+            true
+        );
+
+        const inserted = epgDb.insertPrograms(
+            [
+                {
+                    channel: 'ch-1',
+                    start: '2026-11-29T00:00:00Z',
+                    stop: '2026-11-29T01:00:00Z',
+                    title: [{ lang: '', value: 'News' }],
+                    desc: [],
+                    category: [],
+                    date: '',
+                    icon: [],
+                    rating: [],
+                    episodeNum: [],
+                },
+            ],
+            'https://example.com/guide.xml',
+            true
+        );
+
+        expect(inserted).toBe(1);
+        expect(database.transaction).not.toHaveBeenCalled();
+        const dropSql = database.prepare.mock.calls
+            .map(([sql]) => normalizeSql(sql))
+            .find((sql) =>
+                sql.startsWith('DROP INDEX IF EXISTS idx_epg_programs_dedup')
+            );
+        expect(dropSql).toBeDefined();
+        if (dropSql) {
+            expect(statements.get(dropSql)).toHaveBeenCalledTimes(1);
+        }
+    });
+
+    it('keeps _v2 upsert mode when probing sqlite_master for the legacy index throws', () => {
+        const { Database, database } = createEpgDatabaseMock({
+            dedupIndexExists: true,
+            failLegacyProbe: true,
+        });
+
+        expect(() => new EpgDatabase(Database)).not.toThrow();
+
+        const insertProgramSql = database.prepare.mock.calls
+            .map(([sql]) => normalizeSql(sql))
+            .find((sql) => sql.startsWith('INSERT INTO epg_programs'));
+        expect(insertProgramSql).toContain(
+            'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
+        );
+    });
 });
 
 describe('EpgDatabaseClearOperation', () => {
