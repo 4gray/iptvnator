@@ -306,6 +306,9 @@ describe('AppComponent', () => {
                 'sendIpcEvent'
             );
 
+            const m3uStarted = new Promise<void>((resolve) => {
+                send.mockImplementationOnce(() => resolve());
+            });
             const started = new Promise<void>((resolve) => {
                 refreshLive.mockImplementationOnce(async () => {
                     resolve();
@@ -315,8 +318,8 @@ describe('AppComponent', () => {
             component.ngOnInit();
             actions.next(PlaylistActions.loadPlaylistsSuccess({ playlists }));
             actions.next(PlaylistActions.loadPlaylistsSuccess({ playlists }));
+            await m3uStarted;
             if (startup) await started;
-            else await fixture.whenStable();
 
             expect(send).toHaveBeenCalledTimes(1);
             expect(send).toHaveBeenCalledWith(AUTO_UPDATE_PLAYLISTS, [m3u]);
@@ -415,14 +418,19 @@ describe('AppComponent', () => {
             freshUrls: string[];
             staleUrls: string[];
         }) => void;
+        let notifyStarted!: () => void;
+        const started = new Promise<void>((resolve) => {
+            notifyStarted = resolve;
+        });
         epgBridge.checkFreshness = jest.fn(
             () =>
                 new Promise((resolve) => {
                     finishFreshness = resolve;
+                    notifyStarted();
                 })
         );
         component.initSettings();
-        await Promise.resolve();
+        await started;
         expect(epgBridge.checkFreshness).toHaveBeenCalledWith(urls, 12);
         const sources = TestBed.inject(EpgSourceSettingsService);
         sources.revision.update((value) => value + 1);

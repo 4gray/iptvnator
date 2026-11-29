@@ -9,6 +9,9 @@ const source: PlaylistMeta = {
     _id: 'source',
     title: 'Sample source',
     autoRefresh: true,
+    serverUrl: 'https://provider.example.test',
+    username: 'synthetic-user',
+    password: 'synthetic-password',
     count: 0,
     importDate: '2026-01-01',
 };

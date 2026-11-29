@@ -159,11 +159,12 @@ export interface GlobalRecentlyAddedItem extends XtreamContent {
 })
 export class DatabaseService {
     private readonly playlistBackend = inject(PlaylistStorageBackend);
-    private async clearDeferredCatalogHistory(playlistId?: string): Promise<void> {
-        const { XtreamDeferredCatalogRestoreService } = await import(
-            './xtream-deferred-catalog-restore.service'
-        );
-        new XtreamDeferredCatalogRestoreService().clearHistory(playlistId);
+    private async updateDeferredHistory(
+        scope?: string | ElectronBridgeRecentItemsBatchItem[]
+    ): Promise<void> {
+        const { updateDeferredHistory } =
+            await import('./xtream-deferred-catalog-restore.service');
+        updateDeferredHistory(scope);
     }
     private buildXtreamImportStateKey(
         playlistId: string,
@@ -852,7 +853,7 @@ export class DatabaseService {
         }
 
         try {
-            await this.clearDeferredCatalogHistory();
+            await this.updateDeferredHistory();
             await window.electron.dbClearRecentlyViewed();
         } catch (error) {
             console.error('Error clearing recently viewed:', error);
@@ -1086,7 +1087,7 @@ export class DatabaseService {
         }
 
         try {
-            await this.clearDeferredCatalogHistory(playlistId);
+            await this.updateDeferredHistory(playlistId);
             await window.electron.dbClearPlaylistRecentItems(playlistId);
             return true;
         } catch (error) {
@@ -1126,13 +1127,8 @@ export class DatabaseService {
         }
 
         try {
-            if (items.some((item) => 'liveXtreamId' in item)) {
-                const { XtreamDeferredCatalogRestoreService } =
-                    await import('./xtream-deferred-catalog-restore.service');
-                new XtreamDeferredCatalogRestoreService().removeLiveHistory(
-                    items
-                );
-            }
+            if (items.some((item) => 'liveXtreamId' in item))
+                await this.updateDeferredHistory(items);
             const result =
                 await window.electron.dbRemoveRecentItemsBatch(items);
             return result?.success !== false;

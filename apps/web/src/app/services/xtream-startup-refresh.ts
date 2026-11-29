@@ -2,7 +2,11 @@ import type { Injector } from '@angular/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    isXtreamAccountPlaylist,
+    normalizeXtreamContentTypes,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import { Store } from '@ngrx/store';
 
 export async function refreshXtreamPlaylistsOnStartup(
@@ -14,6 +18,14 @@ export async function refreshXtreamPlaylistsOnStartup(
     let failed = false;
 
     for (const source of sources) {
+        if (
+            source.portalUrl ||
+            !isXtreamAccountPlaylist(source) ||
+            !normalizeXtreamContentTypes(source.xtreamContentTypes).includes(
+                'live'
+            )
+        )
+            continue;
         try {
             const result = await refresh.refreshLive(source);
             if (!result) continue;

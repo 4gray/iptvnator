@@ -378,6 +378,14 @@ export class XtreamDeferredCatalogRestoreService {
     }
 }
 
+export function updateDeferredHistory(
+    scope?: string | ElectronBridgeRecentItemsBatchItem[]
+): void {
+    const deferred = new XtreamDeferredCatalogRestoreService();
+    if (Array.isArray(scope)) deferred.removeLiveHistory(scope);
+    else deferred.clearHistory(scope);
+}
+
 export {
     prepareLegacyCatalogHistoryRecovery,
     readCatalogRecoveryVisibility,
