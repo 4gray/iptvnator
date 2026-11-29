@@ -146,14 +146,14 @@ export class StalkerSession {
     }
     private async prepareLive(
         signal: AbortSignal,
-        allowRepair = true
+        repairBudget: number | false = this.repairBudgetStart
     ): Promise<void> {
         if (!this.source.full) return;
         if (!this.livePreparation) {
             this.livePreparation = this.pingLive(
                 this.liveInitialized ? '0' : '1',
                 this.lifetime.signal,
-                allowRepair
+                repairBudget
             )
                 .then((ok) => {
                     if (!ok || this.lifetime.signal.aborted) return;
@@ -176,7 +176,7 @@ export class StalkerSession {
     private async pingLive(
         init: '0' | '1',
         signal: AbortSignal,
-        allowRepair = true
+        repairBudget: number | false
     ): Promise<boolean> {
         const token = this.source.token;
         try {
@@ -190,7 +190,7 @@ export class StalkerSession {
                 },
                 signal,
                 undefined,
-                allowRepair
+                repairBudget
             );
             if (init === '0' && token !== this.source.token)
                 return this.pingLive('1', signal, false);
@@ -201,21 +201,32 @@ export class StalkerSession {
         }
     }
 
+    private get repairBudgetStart() {
+        return this.repairAttempts - (this.repair ? 1 : 0);
+    }
+
+    private canStartOrJoinRepair(budget: number | false) {
+        return (
+            budget !== false &&
+            (this.repairAttempts === budget ||
+                (!!this.repair && this.repairAttempts === budget + 1))
+        );
+    }
+
     async request(
         params: Record<string, string | number>,
         signal: AbortSignal,
         afterRepair?: () => Promise<unknown>,
-        allowRepair = true
+        repairBudget: number | false = this.repairBudgetStart
     ): Promise<unknown> {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
         const liveLink =
             params.type === 'itv' && params.action === 'create_link';
         const generation = this.generation;
-        const attempts = this.repairAttempts;
-        if (liveLink) await this.prepareLive(signal, allowRepair);
-        allowRepair &&= attempts === this.repairAttempts;
+        if (liveLink) await this.prepareLive(signal, repairBudget);
         if (afterRepair && generation !== this.generation) return afterRepair();
+        const couldRepair = this.canStartOrJoinRepair(repairBudget);
         const failedToken = this.source.token;
         let result;
         try {
@@ -230,14 +241,16 @@ export class StalkerSession {
             else throw error;
         }
         if (isStalkerAuthFailureResponse(result)) {
-            if (allowRepair && generation !== this.generation)
+            if (
+                repairBudget !== false &&
+                couldRepair &&
+                this.repairAttempts <= repairBudget + 1 &&
+                generation !== this.generation
+            )
                 return afterRepair
                     ? afterRepair()
                     : this.request(params, signal, undefined, false);
-            allowRepair &&=
-                attempts === this.repairAttempts ||
-                (!!this.repair && this.repairAttempts === attempts + 1);
-            if (!allowRepair)
+            if (!this.canStartOrJoinRepair(repairBudget))
                 throw new StalkerSessionError(
                     'Stalker rejected the repaired playback session.'
                 );
@@ -277,16 +290,10 @@ export class StalkerSession {
         return result;
     }
     playbackRequests(): StalkerRequests {
-        const attempts = this.repairAttempts - (this.repair ? 1 : 0);
+        const repairBudget = this.repairBudgetStart;
         return {
             request: (params, signal, afterRepair) =>
-                this.request(
-                    params,
-                    signal,
-                    afterRepair,
-                    this.repairAttempts === attempts ||
-                        (!!this.repair && this.repairAttempts === attempts + 1)
-                ),
+                this.request(params, signal, afterRepair, repairBudget),
         };
     }
     dispose() {

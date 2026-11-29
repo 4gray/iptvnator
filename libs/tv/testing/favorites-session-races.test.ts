@@ -20,57 +20,78 @@ const source: Source = {
 const signal = new AbortController().signal;
 
 for (const fails of [false, true])
-    test(`a concurrent Stalker repair cannot start a second handshake after a delayed rejection (failure ${fails})`, async () => {
-        let handshakes = 0;
-        let unblock!: () => void;
-        let first = true;
-        const paused = new Promise<void>((resolve) => {
-            unblock = resolve;
-        });
-        const transport = new ProviderTransport('https://backend.example');
-        transport.request = async (_source, _route, params) => {
-            if (params.action === 'handshake') {
-                handshakes++;
-                if (fails) throw new Error('Synthetic authentication failure');
-                return {
-                    js: { token: 'synthetic-token', random: 'synthetic' },
+    for (const beginDuringRepair of [false, true])
+        test(`a concurrent Stalker repair consumes the playback budget (failure ${fails}, already running ${beginDuringRepair})`, async () => {
+            let handshakes = 0;
+            let unblock!: () => void;
+            let startRepair!: () => void;
+            let finishRepair!: () => void;
+            let first = true;
+            const paused = new Promise<void>((resolve) => {
+                unblock = resolve;
+            });
+            const started = new Promise<void>((resolve) => {
+                startRepair = resolve;
+            });
+            const repairReply = new Promise<void>((resolve) => {
+                finishRepair = resolve;
+            });
+            const transport = new ProviderTransport('https://backend.example');
+            transport.request = async (_source, _route, params) => {
+                if (params.action === 'handshake') {
+                    handshakes++;
+                    startRepair();
+                    await repairReply;
+                    if (fails)
+                        throw new Error('Synthetic authentication failure');
+                    return {
+                        js: { token: 'synthetic-token', random: 'synthetic' },
+                    };
+                }
+                if (params.action === 'get_profile')
+                    return { js: { id: 1, status: 0 } };
+                if (params.action === 'slow' && first) {
+                    first = false;
+                    await paused;
+                    return 'Authorization failed.';
+                }
+                if (params.action === 'background' && !handshakes)
+                    return 'Authorization failed.';
+                return { js: { data: [] } };
+            };
+            const session = new StalkerSession(
+                { ...source },
+                transport,
+                async () => undefined
+            );
+            try {
+                const repair = () => {
+                    const background = session.request(
+                        { action: 'background' },
+                        signal
+                    );
+                    return fails
+                        ? assert.rejects(background, /could not repair/)
+                        : background;
                 };
+                const active = beginDuringRepair ? repair() : undefined;
+                if (active) await started;
+                const playback = session
+                    .playbackRequests()
+                    .request({ action: 'slow' }, signal);
+                const background = active ?? repair();
+                finishRepair();
+                await background;
+                unblock();
+                if (fails) await assert.rejects(playback, /rejected/);
+                else assert.deepEqual(await playback, { js: { data: [] } });
+                assert.equal(handshakes, 1);
+            } finally {
+                finishRepair();
+                unblock();
+                session.dispose();
             }
-            if (params.action === 'get_profile')
-                return { js: { id: 1, status: 0 } };
-            if (params.action === 'slow' && first) {
-                first = false;
-                await paused;
-                return 'Authorization failed.';
-            }
-            if (params.action === 'background' && !handshakes)
-                return 'Authorization failed.';
-            return { js: { data: [] } };
-        };
-        const session = new StalkerSession(
-            { ...source },
-            transport,
-            async () => undefined
-        );
-        try {
-            const playback = session
-                .playbackRequests()
-                .request({ action: 'slow' }, signal);
-            if (fails)
-                await assert.rejects(
-                    session.request({ action: 'background' }, signal),
-                    /could not repair/
-                );
-            else await session.request({ action: 'background' }, signal);
-            unblock();
-            if (fails) await assert.rejects(playback, /rejected/);
-            else assert.deepEqual(await playback, { js: { data: [] } });
-            assert.equal(handshakes, 1);
-        } finally {
-            unblock();
-            session.dispose();
-        }
-    });
+        });
 
 test('a complete Stalker response with an understated page size still opens an exact favorite', async () => {
     const transport = new ProviderTransport('https://backend.example');

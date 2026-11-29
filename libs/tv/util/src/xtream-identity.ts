@@ -51,6 +51,16 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
     };
 }
 
+export function xtreamDetailHints(details: Record<string, unknown>) {
+    const hints = rows([details, details.movie_data, details.info]).map(
+        xtreamFavoriteHints
+    );
+    return {
+        tmdbId: hints.find((hint) => hint.tmdbId)?.tmdbId,
+        releaseYear: hints.find((hint) => hint.releaseYear)?.releaseYear,
+    };
+}
+
 export function xtreamFavoriteIdentityConflicts(
     first?: XtreamFavoriteIdentity,
     second?: XtreamFavoriteIdentity

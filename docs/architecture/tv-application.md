@@ -426,8 +426,8 @@ The repair budget covers catalog, episode, file, watchdog and link requests for
 the whole playback attempt.
 Joining an already active repair also consumes that budget, including across
 later lookup or link calls in the same playback. Failed handshakes consume it too.
-Delayed responses recheck the repair
-counter; a completed concurrent repair is
+Delayed responses use the repair budget captured for the playback, even after
+an active handshake has failed and cleared. A completed concurrent repair is
 recognized by session generation even when the portal reuses its token.
 Successful link replies also recheck that generation before playback.
 Selecting an already verified episode preserves its raw object and inherits
@@ -582,6 +582,8 @@ retains both the local archive and shared membership and offers a retry.
 Unavailable optional details do not block complete archived playback fields.
 First-time playback with complete catalog fields also skips optional detail
 lookups; the extra identity lookup is reserved for possible saved-key reuse.
+Ordinary Xtream series browsing tolerates differing catalog and detail release
+years while still checking the provider and TMDB identifiers.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Episode lookups
 require confirmation of known parent hints; matching the series

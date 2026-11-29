@@ -150,6 +150,59 @@ for (const failure of ['wrong-stream', 'conflicting-hints'])
         }
     });
 
+for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
+    test(`Xtream handles a different detail release year for a ${selection} series`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, { action }) => {
+            if (action === 'get_series_categories') return [];
+            if (action === 'get_series')
+                return [{ series_id: 42, tmdb_id: 17, year: '2020' }];
+            assert.equal(action, 'get_series_info');
+            return {
+                info: {
+                    series_id: selection === 'wrong-series' ? 99 : 42,
+                    tmdb_id: selection === 'wrong-tmdb' ? 38 : 17,
+                    releaseDate: '2021-01-01',
+                },
+                episodes: {
+                    1: [{ id: 71, episode_num: 1, container_extension: 'mp4' }],
+                },
+            };
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            const {
+                items: [catalog],
+            } = await provider.catalog('series', '', 0, '', signal);
+            const item =
+                selection === 'saved'
+                    ? resolveFavoriteMedia(source, address, {
+                          tmdbId: '17',
+                          releaseYear: '2020',
+                      })
+                    : catalog;
+            assert(item);
+            if (selection === 'catalog') {
+                const [episode] = await provider.episodes(item, signal);
+                assert.equal(episode?.providerId, '71');
+                assert.match(
+                    (await provider.resolve(episode, signal)).url,
+                    /\/71\.mp4$/
+                );
+            } else
+                await assert.rejects(
+                    provider.episodes(item, signal),
+                    /unavailable|matches/
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
+
 for (const mode of [
     'reused-parent',
     'removed-episode',

@@ -5,6 +5,7 @@ import {
     seriesForEpisode,
     findEpisode,
     confirmsXtreamFavoriteIdentity,
+    xtreamDetailHints,
     xtreamId,
     type ProviderClient,
     type Media,
@@ -25,16 +26,6 @@ function identityConflict() {
         'Favorite no longer matches the provider catalog.',
         'identity_conflict'
     );
-}
-
-export function xtreamDetailHints(details: Record<string, unknown>) {
-    const hints = rows([details, details.movie_data, details.info]).map(
-        xtreamFavoriteHints
-    );
-    return {
-        tmdbId: hints.find((hint) => hint.tmdbId)?.tmdbId,
-        releaseYear: hints.find((hint) => hint.releaseYear)?.releaseYear,
-    };
 }
 
 export async function verifyXtreamFavoriteSelection(
@@ -148,9 +139,12 @@ export function validateXtreamFavoriteDetails(
         resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
     if (source && source.streamId !== Number(item.providerId)) return false;
     checkXtreamFavoriteRow(item, item.raw);
+    const checkYear =
+        item.kind !== 'series' || !!savedXtreamFavoriteHints(item);
     let expected = xtreamMediaFavoriteHints(item);
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
+        if (!checkYear) actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))
             throw identityConflict();
         expected = {
