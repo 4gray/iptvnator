@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    ProviderRequestError,
+    ProviderTransport,
+} from '@iptvnator/tv/data-access';
 import { Media, Source } from '@iptvnator/tv/util';
 
 const source: Source = {
@@ -28,7 +32,12 @@ const programme = (name: string) => ({
 });
 const signal = () => new AbortController().signal;
 
-for (const trigger of ['get_epg_info', 'get_short_epg']) {
+for (const trigger of [
+    'get_epg_info',
+    'get_short_epg',
+    'bulk-refused',
+    'both-refused',
+]) {
     test(`EPG rechecks a legacy favorite alias after ${trigger} repairs the session`, async () => {
         const favorite = {
             ...channel('42'),
@@ -41,6 +50,9 @@ for (const trigger of ['get_epg_info', 'get_short_epg']) {
             },
         };
         const shortIds: unknown[] = [];
+        const currentProgramme = programme('Current channel');
+        const bulkRefused =
+            trigger === 'bulk-refused' || trigger === 'both-refused';
         let handshakes = 0;
         const transport = new ProviderTransport('https://backend.example');
         transport.request = async (_source, _kind, params) => {
@@ -65,7 +77,14 @@ for (const trigger of ['get_epg_info', 'get_short_epg']) {
                         ],
                     },
                 };
-            if (params.action === 'get_short_epg') shortIds.push(params.ch_id);
+            if (params.action === 'get_short_epg') {
+                shortIds.push(params.ch_id);
+                if (trigger === 'both-refused')
+                    throw new ProviderRequestError(403, true);
+                if (bulkRefused) return { js: [currentProgramme] };
+            }
+            if (bulkRefused && params.action === 'get_epg_info')
+                throw new ProviderRequestError(403, true);
             if (params.action === trigger && !repaired)
                 return 'Authorization failed.';
             assert.equal(params.action, 'get_epg_info');
@@ -74,7 +93,7 @@ for (const trigger of ['get_epg_info', 'get_short_epg']) {
                     data: repaired
                         ? {
                               70: [programme('Reassigned channel')],
-                              80: [programme('Current channel')],
+                              80: [currentProgramme],
                           }
                         : {},
                 },
@@ -86,6 +105,15 @@ for (const trigger of ['get_epg_info', 'get_short_epg']) {
             async () => undefined
         );
         try {
+            if (trigger === 'both-refused') {
+                await assert.rejects(
+                    client.epg(favorite, signal()),
+                    /repaired playback session/
+                );
+                assert.deepEqual(shortIds, ['80']);
+                assert.equal(handshakes, 1);
+                return;
+            }
             const programmes = await client.epg(favorite, signal());
             assert.deepEqual(
                 programmes.map(({ title }) => title),
@@ -93,7 +121,7 @@ for (const trigger of ['get_epg_info', 'get_short_epg']) {
             );
             assert.deepEqual(
                 shortIds,
-                trigger === 'get_short_epg' ? ['70'] : []
+                trigger === 'get_short_epg' ? ['70'] : bulkRefused ? ['80'] : []
             );
             assert.equal(handshakes, 1);
             assert.deepEqual(await client.epg(favorite, signal()), programmes);

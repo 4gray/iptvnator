@@ -311,7 +311,6 @@ export class StalkerProvider implements ProviderClient {
         } catch (error) {
             if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw new DOMException('Aborted', 'AbortError');
-            if (error instanceof StalkerSessionError) throw error;
             bulk = {};
         }
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');

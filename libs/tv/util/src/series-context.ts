@@ -271,7 +271,7 @@ export function withSeriesContext(
     const raw = { ...preserved.raw };
     const hints = xtreamMediaFavoriteHints(preserved);
     if (hints.tmdbId) raw.tmdb_id = hints.tmdbId;
-    if (hints.releaseYear) raw.year = hints.releaseYear;
+    if (hints.releaseYear) raw.release_year = hints.releaseYear;
     if (repair)
         for (const field of [
             'sharedReference',

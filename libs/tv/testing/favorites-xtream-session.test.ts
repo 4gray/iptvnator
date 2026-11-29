@@ -6,7 +6,13 @@ import {
     resolveFavoriteMedia,
     scopeViewingItems,
 } from '@iptvnator/tv/data-access';
-import { initialData, type Source, type Media } from '@iptvnator/tv/util';
+import {
+    initialData,
+    recordProgress,
+    seriesAction,
+    type Source,
+    type Media,
+} from '@iptvnator/tv/util';
 import type { FavoriteAddress } from '@iptvnator/shared/interfaces/favorites-sync';
 
 const source: Source = {
@@ -156,7 +162,7 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
         transport.request = async (_source, _route, { action }) => {
             if (action === 'get_series_categories') return [];
             if (action === 'get_series')
-                return [{ series_id: 42, tmdb_id: 17, year: '2020' }];
+                return [{ series_id: 42, tmdb_id: 17, release_year: 2020 }];
             assert.equal(action, 'get_series_info');
             return {
                 info: {
@@ -187,8 +193,25 @@ for (const selection of ['catalog', 'saved', 'wrong-series', 'wrong-tmdb'])
                     : catalog;
             assert(item);
             if (selection === 'catalog') {
-                const [episode] = await provider.episodes(item, signal);
+                const detail = await provider.details(item, signal);
+                const episodes = await provider.episodes(detail, signal);
+                const [episode] = episodes;
                 assert.equal(episode?.providerId, '71');
+                const data = { ...initialData(), sources: [source] };
+                assert.equal(
+                    seriesAction(detail, episodes, data)?.kind,
+                    'start'
+                );
+                const resumed = recordProgress(data, {
+                    item: episode,
+                    seconds: 25,
+                    duration: 100,
+                    updated: 1,
+                });
+                assert.equal(
+                    seriesAction(detail, episodes, resumed)?.kind,
+                    'resume'
+                );
                 assert.match(
                     (await provider.resolve(episode, signal)).url,
                     /\/71\.mp4$/

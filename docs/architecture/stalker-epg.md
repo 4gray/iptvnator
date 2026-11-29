@@ -6,6 +6,8 @@ channels in IPTVnator.
 TV bulk guide entries belong to the Stalker session that loaded them. If either
 guide request repairs the session, TV resolves the saved channel again before
 reading the new guide. It retries that lookup once.
+When the portal refuses the bulk guide after repair, TV tries the verified
+channel's short guide within the same one-repair budget.
 
 Related architecture docs:
 
