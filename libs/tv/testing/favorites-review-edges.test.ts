@@ -4,8 +4,15 @@ import {
     createProvider,
     ProviderTransport,
     resolveFavoriteMedia,
+    sameFavorite,
+    scopeViewingItems,
 } from '@iptvnator/tv/data-access';
 import {
+    findEpisode,
+    initialData,
+    nextEpisode,
+    recordProgress,
+    seriesAction,
     xtreamFavoriteHints,
     xtreamMediaFavoriteHints,
     type Source,
@@ -18,6 +25,87 @@ const source: Source = {
     url: 'https://portal.example',
 };
 const signal = () => new AbortController().signal;
+
+test('a replacement lazy Stalker episode starts without the removed episode’s checkpoint', async () => {
+    const portal = {
+        ...source,
+        provider: 'stalker' as const,
+        libraryId: 'synthetic-library',
+        full: false,
+    };
+    const parent = resolveFavoriteMedia(portal, {
+        instanceId: 'synthetic-instance',
+        scope: 'shared',
+        sourceId: portal.libraryId,
+        sourceIncarnation: 'first',
+        content: {
+            provider: 'stalker',
+            kind: 'series',
+            mode: 'lazy',
+            id: '42',
+        },
+    });
+    assert(parent);
+    let firstId = '71';
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => ({
+        js: {
+            data: params.season_id
+                ? [firstId, '73'].map((id, index) => ({
+                      id,
+                      name: `Synthetic episode ${id}`,
+                      series_number: index + 1,
+                      is_episode: true,
+                      cmd: `https://media.example/episode-${id}`,
+                  }))
+                : params.movie_id
+                  ? [
+                        {
+                            id: '50',
+                            name: 'Synthetic season',
+                            is_season: true,
+                            season_number: 1,
+                            video_id: '42',
+                        },
+                    ]
+                  : [{ id: '42', name: 'Synthetic series', is_series: true }],
+        },
+    });
+    const initial = createProvider(portal, transport, async () => undefined);
+    const abort = signal();
+    const episodes = await initial
+        .episodes(parent, abort)
+        .finally(() => initial.dispose());
+    const [saved, successor] = episodes;
+    const data = recordProgress(
+        { ...initialData(), sources: [portal] },
+        { item: saved, seconds: 30, duration: 100, updated: 1 }
+    );
+    firstId = '72';
+    const current = createProvider(portal, transport, async () => undefined);
+    try {
+        const supplied = await current.episodes(parent, abort);
+        const [replacement] = scopeViewingItems(supplied, data);
+        assert.equal(replacement.providerId, '72');
+        assert.notEqual(replacement.id, saved.id);
+        assert.equal(seriesAction(parent, supplied, data)?.kind, 'start');
+        assert.equal(
+            seriesAction(parent, [replacement], data)?.progress,
+            undefined
+        );
+        assert.equal(findEpisode(saved, supplied, 'stalker'), undefined);
+        assert.equal(nextEpisode(saved, supplied, 'stalker'), undefined);
+        assert.equal(nextEpisode(saved, episodes, 'stalker'), successor);
+        assert.equal(sameFavorite(saved, replacement, 'stalker'), false);
+        assert.equal(data.positions[saved.id].seconds, 30);
+        await assert.rejects(
+            current.resolve(saved, abort),
+            /no longer supplied/
+        );
+    } finally {
+        current.dispose();
+    }
+});
 
 for (const catalogYear of [undefined, '2021']) {
     test(`a year-only movie confirms fresh details after checking the catalog (${catalogYear})`, async () => {

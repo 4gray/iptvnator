@@ -889,6 +889,8 @@ Live returns to the ongoing preview instead.
 
 Lazy Stalker episodes retain provider movie/season/episode coordinates and use
 the shared framework-free episode command resolver before `create_link`.
+Their viewing checkpoints and successor lookup also require the provider
+episode ID when the playlist reuses the same season and episode number.
 An episode ID is never invented as a media-file ID. Old saved TV episodes without
 these coordinates refresh their exact parent-scoped episode from the provider;
 their persisted identity and progress remain intact. Missing/ambiguous saved

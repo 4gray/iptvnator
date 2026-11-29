@@ -33,9 +33,11 @@ function episodeScope(item: Media, provider: Provider | undefined) {
     const reference =
         provider === 'stalker' ? stalkerSeriesIdentityKey(parent) : undefined;
     if (provider === 'stalker' && !reference) return undefined;
-    const regular =
-        provider === 'stalker' &&
-        stalkerSeriesIdentity(parent)?.mode === 'regular';
+    const mode =
+        provider === 'stalker'
+            ? stalkerSeriesIdentity(parent)?.mode
+            : undefined;
+    const regular = mode === 'regular';
     const parts = [
         item.sourceId,
         provider,
@@ -44,6 +46,10 @@ function episodeScope(item: Media, provider: Provider | undefined) {
                 ? (xtreamId(parent.providerId) ?? parent.providerId)
                 : parent.providerId),
     ];
+    const coordinates: (number | string)[] = regular
+        ? ['regular', item.providerId]
+        : [item.season ?? 1];
+    if (mode === 'lazy') coordinates.push(item.providerId);
     return {
         parent,
         regular,
@@ -53,11 +59,7 @@ function episodeScope(item: Media, provider: Provider | undefined) {
             Number.isInteger(item.episode) &&
             Number(item.episode) > 0 &&
             Number.isInteger(item.season ?? 1)
-                ? JSON.stringify(
-                      regular
-                          ? [...parts, 'regular', item.providerId, item.episode]
-                          : [...parts, item.season ?? 1, item.episode]
-                  )
+                ? JSON.stringify([...parts, ...coordinates, item.episode])
                 : undefined,
     };
 }
