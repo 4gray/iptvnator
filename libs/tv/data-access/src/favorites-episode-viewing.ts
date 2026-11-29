@@ -3,6 +3,7 @@ import {
     confirmsXtreamFavoriteIdentity,
     seriesForEpisode,
     findEpisode,
+    episodeStreamId,
     stalkerSeriesIdentityKey,
     stalkerSeriesIdentity,
     xtreamMediaFavoriteHints,
@@ -50,11 +51,13 @@ function episodeScope(item: Media, provider: Provider | undefined) {
         ? ['regular', item.providerId]
         : [item.season ?? 1];
     if (mode === 'lazy') coordinates.push(item.providerId);
+    const streamId = episodeStreamId(item, provider);
     return {
         parent,
         regular,
         parentKey: JSON.stringify(parts),
-        streamKey: JSON.stringify([...parts, 'stream', item.providerId]),
+        streamId,
+        streamKey: JSON.stringify([...parts, 'stream', streamId]),
         episodeKey:
             Number.isInteger(item.episode) &&
             Number(item.episode) > 0 &&
@@ -148,11 +151,13 @@ export function scopeEpisodeViewing(
         : Array.from(options.values()).filter(({ item: saved }) => {
               const parent = seriesForEpisode(saved);
               const savedKey = episodeViewingKey(saved, data);
+              const sameStream =
+                  episodeStreamId(saved, provider) === scope.streamId;
               return (
                   !!parent &&
                   identity.accepts(parent) &&
                   (provider !== 'xtream' ||
-                      saved.providerId === item.providerId ||
+                      sameStream ||
                       confirmsXtreamFavoriteIdentity(
                           xtreamMediaFavoriteHints(parent),
                           xtreamMediaFavoriteHints(scope.parent)
@@ -172,7 +177,7 @@ export function scopeEpisodeViewing(
                       item.ambiguousEpisodeCoordinates ||
                       saved.ambiguousEpisodeCoordinates
                   ) ||
-                      saved.providerId === item.providerId)
+                      sameStream)
               );
           });
     const hints = xtreamMediaFavoriteHints(scope.parent);
@@ -186,7 +191,7 @@ export function scopeEpisodeViewing(
             );
         }) ?? options[0];
     const streams = matches.filter(
-        ({ item: saved }) => saved.providerId === item.providerId
+        ({ item: saved }) => episodeStreamId(saved, provider) === scope.streamId
     );
     const exact =
         streams.find(({ item: saved }) => saved.id === item.id) ??
@@ -196,19 +201,22 @@ export function scopeEpisodeViewing(
               ? streams[0]
               : undefined) ??
         (scope.episodeKey &&
-        new Set(matches.map(({ item }) => item.providerId)).size === 1
+        new Set(matches.map(({ item }) => episodeStreamId(item, provider)))
+            .size === 1
             ? byIdentity(matches)
             : undefined);
     let id = exact?.item.id;
     const original = viewingRecords(data).owners.get(item.id)?.item;
     const originalParent = original && seriesForEpisode(original);
     const sameOwner = original && findEpisode(original, [item], provider);
+    const sameOriginalStream =
+        original && episodeStreamId(original, provider) === scope.streamId;
     const legacy =
         original &&
         !identity.ambiguous &&
         !identity.conflicting &&
         !episodeViewingKey(original, data) &&
-        original.providerId === item.providerId &&
+        sameOriginalStream &&
         sameOwner;
     const ambiguous =
         identity.ambiguous ||
@@ -221,8 +229,7 @@ export function scopeEpisodeViewing(
                 !legacy &&
                 (episodeViewingKey(original, data) !== scope.episodeKey ||
                     !sameOwner ||
-                    (!scope.episodeKey &&
-                        original.providerId !== item.providerId) ||
+                    (!scope.episodeKey && !sameOriginalStream) ||
                     !originalParent ||
                     !identity.accepts(originalParent))))
     )

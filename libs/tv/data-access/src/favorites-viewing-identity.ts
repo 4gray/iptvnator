@@ -1,14 +1,40 @@
+import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     compatibleMediaIdentity,
     favoriteSourceContext,
     seriesForEpisode,
     stalkerSeriesIdentityKey,
+    xtreamId,
     xtreamMediaFavoriteHints,
     type Media,
+    type Provider,
     type UserData,
 } from '@iptvnator/tv/util';
+import { stalkerMediaReference } from './favorites-refs';
 
 export type Viewed = { item: Media; updated: number };
+
+export const xtreamFavoriteKey = (
+    item: Pick<Media, 'sourceId' | 'kind' | 'providerId'>
+) =>
+    JSON.stringify([
+        item.sourceId,
+        item.kind,
+        xtreamId(item.providerId) ?? item.providerId,
+    ]);
+
+export function favoriteEditKey(item: Media, provider?: Provider) {
+    if (provider === 'xtream') return xtreamFavoriteKey(item);
+    const reference =
+        provider === 'stalker' && item.kind !== 'episode'
+            ? stalkerMediaReference(item)
+            : null;
+    return JSON.stringify([
+        item.sourceId,
+        item.kind,
+        reference ? [favoriteReferenceKey(reference)] : item.providerId,
+    ]);
+}
 
 export function hasChangedViewingSource(
     item: Media,

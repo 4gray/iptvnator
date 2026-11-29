@@ -25,6 +25,52 @@ import {
     type Source,
 } from '@iptvnator/tv/util';
 
+test('padded Xtream episode IDs retain progress when numbering is missing', async () => {
+    const parent = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'series', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
+    assert(parent);
+    const signal = new AbortController().signal;
+    const transport = new ProviderTransport('https://backend.example');
+    let streamId: string | number = '0071';
+    transport.request = async () => ({
+        info: { tmdb_id: 100 },
+        episodes: { 1: [{ id: streamId, container_extension: 'mp4' }] },
+    });
+    const initial = createProvider(source, transport, async () => undefined);
+    const [saved] = await initial
+        .episodes(parent, signal)
+        .finally(() => initial.dispose());
+    assert.equal(saved.episode, undefined);
+    const data = recordProgress(
+        { ...initialData(), sources: [source] },
+        { item: saved, seconds: 30, duration: 100, updated: 1 }
+    );
+    streamId = 71;
+    const current = createProvider(source, transport, async () => undefined);
+    try {
+        const [supplied] = await current.episodes(parent, signal);
+        assert.equal(supplied.providerId, '71');
+        const [selected] = scopeViewingItems([supplied], data);
+        assert.equal(selected.id, saved.id);
+        assert.equal(data.positions[selected.id]?.seconds, 30);
+        assert.equal(findEpisode(saved, [supplied], 'xtream'), supplied);
+        const resolved = await current.resolve(saved, signal);
+        assert.match(resolved.url, /\/71\.mp4$/);
+        assert.equal(resolved.item?.id, saved.id);
+    } finally {
+        current.dispose();
+    }
+});
+
 test('padded Xtream parent aliases share one Home continuation without changing stored episode keys', () => {
     const parent: Media = {
         id: identity(source, 'series', '0042'),

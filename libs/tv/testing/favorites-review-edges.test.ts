@@ -26,6 +26,82 @@ const source: Source = {
 };
 const signal = () => new AbortController().signal;
 
+test('current series details can confirm a saved release year after the catalog is checked', async () => {
+    const parent = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'series', id: '42' },
+        },
+        { releaseYear: '2020' }
+    );
+    assert(parent);
+    let catalog: { series_id: number; year?: string }[] = [{ series_id: 42 }];
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) =>
+        params.action === 'get_series_info'
+            ? {
+                  info: { releasedate: '2020-01-01' },
+                  episodes: { 1: [{ id: 71, episode_num: 1 }] },
+              }
+            : catalog;
+    const provider = createProvider(source, transport, async () => undefined);
+    try {
+        assert.equal(
+            (await provider.episodes(parent, signal()))[0]?.providerId,
+            '71'
+        );
+        catalog = [{ series_id: 42, year: '2021' }];
+        await assert.rejects(
+            provider.episodes(parent, signal()),
+            /unavailable/
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+
+test('a current Xtream catalog can confirm playable details after the browse cache becomes stale', async () => {
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'first',
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100' }
+    );
+    assert(item);
+    const url = 'https://media.example/current.mp4';
+    let tmdbId = 200;
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info')
+            return { movie_data: { stream_id: 42, direct_source: url } };
+        return params.action === 'get_vod_streams'
+            ? [{ stream_id: 42, tmdb_id: tmdbId }]
+            : [];
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    try {
+        await provider.catalog('movie', '', 0, '', signal());
+        tmdbId = 100;
+        assert.equal((await provider.resolve(item, signal())).url, url);
+        tmdbId = 300;
+        await assert.rejects(
+            provider.resolve(item, signal()),
+            /no longer matches/
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+
 test('a replacement lazy Stalker episode starts without the removed episode’s checkpoint', async () => {
     const portal = {
         ...source,

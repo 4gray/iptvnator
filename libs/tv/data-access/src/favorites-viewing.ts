@@ -3,11 +3,11 @@ import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import {
     compatibleMediaIdentity,
     confirmsXtreamFavoriteIdentity,
+    episodeStreamId,
     sameSeriesIdentity,
     seriesForEpisode,
     favoriteSourceContext,
     stalkerSeriesIdentityKey,
-    xtreamId,
     type Media,
     type UserData,
     type Source,
@@ -32,6 +32,7 @@ import {
     compatibleViewingIdentity,
     favoriteIncarnation,
     matchesFavoriteIncarnation,
+    xtreamFavoriteKey,
 } from './favorites-viewing-identity';
 
 type ViewingIndex = {
@@ -173,7 +174,9 @@ export function scopeFavoriteViewing(
             owner &&
             context &&
             saved &&
-            (item.kind !== 'episode' || item.providerId === owner.providerId) &&
+            (item.kind !== 'episode' ||
+                episodeStreamId(item, provider) ===
+                    episodeStreamId(owner, provider)) &&
             compatibleMediaIdentity(context, saved) &&
             sameFavorite(item, owner, provider)
         )
@@ -221,7 +224,10 @@ export function scopeViewingItems(items: Media[], data: UserData) {
         const key = group(item);
         if (key) {
             const streams = streamsByEpisode.get(key) ?? new Set<string>();
-            streams.add(item.providerId);
+            const provider = data.sources.find(
+                (source) => source.id === item.sourceId
+            )?.provider;
+            streams.add(episodeStreamId(item, provider));
             streamsByEpisode.set(key, streams);
         }
         const coordinate =
@@ -259,28 +265,6 @@ export function scopeViewingItems(items: Media[], data: UserData) {
         }
     }
     return visible;
-}
-
-export const xtreamFavoriteKey = (
-    item: Pick<Media, 'sourceId' | 'kind' | 'providerId'>
-) =>
-    JSON.stringify([
-        item.sourceId,
-        item.kind,
-        xtreamId(item.providerId) ?? item.providerId,
-    ]);
-
-export function favoriteEditKey(item: Media, provider?: Source['provider']) {
-    if (provider === 'xtream') return xtreamFavoriteKey(item);
-    const reference =
-        provider === 'stalker' && item.kind !== 'episode'
-            ? stalkerMediaReference(item)
-            : null;
-    return JSON.stringify([
-        item.sourceId,
-        item.kind,
-        reference ? [favoriteReferenceKey(reference)] : item.providerId,
-    ]);
 }
 
 export function editLocalFavorite(
@@ -360,6 +344,9 @@ export function sameFavorite(
             return false;
         const left = episodeIdentityKey(first, provider);
         const right = episodeIdentityKey(second, provider);
+        const sameStream =
+            episodeStreamId(first, provider) ===
+            episodeStreamId(second, provider);
         if (left && right)
             return (
                 left === right &&
@@ -369,7 +356,7 @@ export function sameFavorite(
                     : !(
                           first.ambiguousEpisodeCoordinates ||
                           second.ambiguousEpisodeCoordinates
-                      ) || first.providerId === second.providerId)
+                      ) || sameStream)
             );
         if (
             (first.episode !== undefined &&
@@ -384,7 +371,7 @@ export function sameFavorite(
                 !(firstParent && secondParent))
         )
             return false;
-        return first.id === second.id && first.providerId === second.providerId;
+        return first.id === second.id && sameStream;
     }
     if (provider === 'xtream')
         return (

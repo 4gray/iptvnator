@@ -14,6 +14,12 @@ import {
     xtreamId,
 } from './xtream-identity';
 
+export function episodeStreamId(item: Media, provider?: Provider) {
+    return provider === 'xtream'
+        ? (xtreamId(item.providerId) ?? item.providerId)
+        : item.providerId;
+}
+
 const parentIndexes = new WeakMap<UserData, Map<string, Media[]>>();
 const parentScope = (parent: Media, data: UserData) =>
     JSON.stringify([
@@ -243,8 +249,9 @@ export function findEpisode(
             )
         );
     });
+    const streamId = episodeStreamId(current, provider);
     const exact = compatible.filter(
-        (item) => item.providerId === current.providerId
+        (item) => episodeStreamId(item, provider) === streamId
     );
     const direct = exact.filter((item) => item.id === current.id);
     if (direct.length === 1) return direct[0];

@@ -544,7 +544,8 @@ Identity hints choose the first valid provider alias; an empty or zero placehold
 cannot hide a valid TMDB ID or release date supplied in another alias.
 Saved shared hints use the same normalization: zero IDs and zero years are missing
 metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
-to their decimal representation before identity comparisons.
+to their decimal representation before identity comparisons, including episode
+streams with missing episode numbers. The saved checkpoint keeps its key.
 Zero years, including `0000-00-00`, are excluded from display-year fallbacks.
 Shared identity retains valid historical years in TV, Electron and PWA.
 Viewing source provenance is captured for linked sources in both shared and
@@ -618,6 +619,9 @@ session, even on a subsequent outage.
 An unconfirmed movie refresh retains the previously verified details for playback.
 Positive catalog identity metadata can verify complete movie details for that
 cache; a same-ID row without identity metadata cannot.
+Fresh movie details and a confirming current catalog take precedence over the
+older browse cache. A verified detail year can also confirm a saved series when
+its current catalog rows identify the same series and contain no conflict.
 Fresh conflicting series details revoke the previous
 payload's verification, including for selections that still retain that object.
 Episode proof follows the current parent response, including across different

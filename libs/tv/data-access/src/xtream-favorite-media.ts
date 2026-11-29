@@ -264,7 +264,9 @@ export async function verifyXtreamFavoriteCatalog(
     const catalog = rows(response).filter(matches);
     const observed = xtreamDetailHints(details);
     checkXtreamFavoriteRows(item, catalog, observed);
+    const matched = catalog.length > 0;
     if (
+        (matched && matchesXtreamFavoriteYear(item, observed)) ||
         catalog.some((row) => {
             const actual = xtreamFavoriteHints(row);
             return (
@@ -282,12 +284,7 @@ export async function verifyXtreamFavoriteCatalog(
         (catalogs.get(type) ?? []).filter(matches),
         observed
     );
-    const matched = catalog.length > 0;
-    return {
-        matched,
-        confirmed:
-            matched && !series && matchesXtreamFavoriteYear(item, observed),
-    };
+    return { matched, confirmed: false };
 }
 
 function matchesXtreamFavoriteYear(item: Media, observed?: FavoriteSnapshot) {
@@ -375,6 +372,12 @@ export async function savedXtreamMovieSource(
         xtreamFavoriteCatalogSource(item, rows(catalog), observed)
     );
     if (selected?.confirmed && selected.source) return selected.source;
+    if (
+        fresh &&
+        selected &&
+        (selected.confirmed || matchesXtreamFavoriteYear(item, observed))
+    )
+        return fresh;
     if (selected || fresh || loaded || archived)
         check(() =>
             xtreamFavoriteCatalogSource(
@@ -383,12 +386,7 @@ export async function savedXtreamMovieSource(
                 observed
             )
         );
-    return (
-        (selected &&
-        (selected.confirmed || matchesXtreamFavoriteYear(item, observed))
-            ? fresh
-            : null) ?? (revoked.has(id) ? null : (loaded ?? archived))
-    );
+    return revoked.has(id) ? null : (loaded ?? archived);
 }
 
 function archivedXtreamMovieSource(item: Media) {

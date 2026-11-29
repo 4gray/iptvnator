@@ -25,13 +25,13 @@ import {
     archiveFavoriteScope,
     matchesFavoriteIncarnation,
     viewingRecords,
+    xtreamFavoriteKey,
+    favoriteEditKey,
 } from './favorites-viewing-identity';
 import type { ProviderTransport } from './transport';
 import {
     scopeFavoriteViewing,
     scopeViewingItems,
-    xtreamFavoriteKey,
-    favoriteEditKey,
     matchingFavorites,
 } from './favorites-viewing';
 
@@ -398,5 +398,5 @@ export {
     sameFavorite,
     matchingFavorites,
     editLocalFavorite,
-    favoriteEditKey,
 } from './favorites-viewing';
+export { favoriteEditKey } from './favorites-viewing-identity';
