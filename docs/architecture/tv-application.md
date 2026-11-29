@@ -524,6 +524,8 @@ Episode parent repair preserves a known incarnation when the candidate is still
 unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
 Compatible movie writes preserve that known incarnation too, including replay to
 the original checkpoint key while its current source is unverified.
+Successful playback also binds a legacy checkpoint to the verified source
+captured when its favorite was selected.
 Watch-state writes re-scope the selected key inside the serialized update. A key
 claimed by another identity while the action waited is rejected; Retry resolves
 the replacement key and preserves the original owner's checkpoint.

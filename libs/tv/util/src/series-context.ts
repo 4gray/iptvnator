@@ -101,19 +101,16 @@ export function preserveViewingIdentity(
 ): Media {
     let parent = seriesForEpisode(item);
     const owner = parent ?? item;
-    const archivedIncarnation =
-        owner.raw.localFavoriteArchive === true
-            ? owner.raw.sharedFavoriteEditIncarnation
-            : undefined;
+    const capturedIncarnation = owner.raw.sharedFavoriteEditIncarnation;
     if (
-        typeof archivedIncarnation === 'string' &&
+        typeof capturedIncarnation === 'string' &&
         owner.raw.sharedFavoriteIncarnation == null
     ) {
         const scoped = {
             ...owner,
             raw: {
                 ...owner.raw,
-                sharedFavoriteIncarnation: archivedIncarnation,
+                sharedFavoriteIncarnation: capturedIncarnation,
             },
         };
         if (parent) {
