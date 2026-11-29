@@ -59,6 +59,51 @@ export class EpgProgressPanelViewComponent {
         () => this.imports().filter((i) => i.status === 'loading').length
     );
 
+    get canCancel(): boolean {
+        return this.epgProgress.canCancel;
+    }
+
+    isCancelling(url: string): boolean {
+        return this.epgProgress.isCancelling(url);
+    }
+
+    isSavingPhase(item: EpgImportProgress): boolean {
+        return item.status === 'loading' && item.phase === 'saving';
+    }
+
+    getSavingPercent(item: EpgImportProgress): number | null {
+        if (
+            !this.isSavingPhase(item) ||
+            !item.stats ||
+            item.stats.totalPrograms <= 0 ||
+            typeof item.committedPrograms !== 'number'
+        ) {
+            return null;
+        }
+        return Math.min(
+            100,
+            Math.max(
+                0,
+                Math.round(
+                    (item.committedPrograms / item.stats.totalPrograms) * 100
+                )
+            )
+        );
+    }
+
+    getPhaseLabelKey(item: EpgImportProgress): string {
+        if (item.phase === 'saving') {
+            return 'EPG.PHASE_SAVING';
+        }
+        if (
+            item.stats &&
+            (item.stats.totalChannels > 0 || item.stats.totalPrograms > 0)
+        ) {
+            return 'EPG.PHASE_PARSING';
+        }
+        return 'EPG.LOADING';
+    }
+
     toggleMinimize(): void {
         this.minimized.update((v) => !v);
     }
@@ -107,6 +152,17 @@ export class EpgProgressPanelViewComponent {
         } catch {
             return String(value);
         }
+    }
+
+    cancel(item: EpgImportProgress | string): void {
+        if (typeof item === 'string') {
+            void this.epgProgress.cancel(item);
+            return;
+        }
+        void this.epgProgress.cancel(item.url, {
+            generation: item.generation,
+            importId: item.importId,
+        });
     }
 
     dismiss(url: string): void {

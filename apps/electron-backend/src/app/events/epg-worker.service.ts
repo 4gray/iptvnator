@@ -2,12 +2,15 @@ import { epgLogger } from '../util/epg-logger';
 import {
     epgSourceGeneration,
     requestEpgSource,
-    retireEpgSource,
     retireAllEpgSources,
 } from './epg-source-generation';
 import { BrowserWindow } from 'electron';
 import { EpgWorkerRuntime } from './epg-worker-runtime';
-import { runEpgFetch } from './epg-fetch-operation';
+import {
+    ActiveEpgFetch,
+    EpgFetchOutcome,
+    runEpgFetch,
+} from './epg-fetch-operation';
 import { EpgFetchQueue } from './epg-fetch-queue';
 import {
     DENY_ALL_EPG_LOCAL_SOURCES,
@@ -15,8 +18,17 @@ import {
     EpgLocalSourceAuthorizer,
 } from './epg-local-source-authorizer';
 import { resolveLocalEpgSourcePath } from '../util/epg-local-source-path';
+import {
+    EpgClearCoordinator,
+    QueuedImportReservation,
+} from './epg-clear-coordinator';
+import {
+    EpgCancelCoordinator,
+    InFlightEpgFetch,
+} from './epg-cancel-coordinator';
 import { Worker } from 'worker_threads';
 import {
+    ElectronBridgeEpgProgressPhase,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
 } from '@iptvnator/shared/interfaces';
@@ -29,6 +41,12 @@ export interface EpgProgressStats {
     totalPrograms: number;
 }
 
+export interface EpgProgressDetails {
+    phase?: ElectronBridgeEpgProgressPhase;
+    committedPrograms?: number;
+    importId?: number;
+}
+
 export class EpgWorkerService {
     private enabled = true;
     private suspension: Promise<void> | undefined;
@@ -38,7 +56,9 @@ export class EpgWorkerService {
         this.enabled = enabled;
         if (!enabled && !this.suspension) {
             retireAllEpgSources();
-            const imports = [...this.inFlightFetches.values()];
+            const imports = [...this.inFlightFetches.values()].map(
+                (entry) => entry.promise
+            );
             this.suspension = (async () => {
                 await this.runtime.stopAllWorkers(this.workers.values());
                 await Promise.all(
@@ -55,36 +75,56 @@ export class EpgWorkerService {
     private readonly fetchedUrls = new Set<string>();
     private readonly fetchQueue = new EpgFetchQueue();
     private readonly workers = new Map<string, Worker>();
-    private readonly inFlightFetches = new Map<string, Promise<void>>();
-    private readonly inFlightSourceClears = new Map<string, Promise<void>>();
+    private readonly inFlightFetches = new Map<string, InFlightEpgFetch>();
+    private readonly queuedBatchImportIds = new Map<
+        string,
+        QueuedImportReservation
+    >();
 
-    private readonly workerFetches = new Map<string, Promise<void>>();
-    private globalClear: Promise<void> | undefined;
-
-    waitForGlobalClear(): Promise<void> | undefined {
-        return this.globalClear;
-    }
+    private readonly workerFetches = new Map<string, ActiveEpgFetch>();
+    private readonly lastFetchOutcomes = new Map<string, EpgFetchOutcome>();
 
     private readonly runtime: EpgWorkerRuntime;
+    private readonly clearCoordinator: EpgClearCoordinator;
+    private readonly cancelCoordinator: EpgCancelCoordinator;
+
+    waitForGlobalClear(): Promise<void> | undefined {
+        return this.clearCoordinator.waitForGlobalClear();
+    }
 
     constructor(
         private readonly loggerLabel = '[EPG Events]',
         private readonly fetchTimeoutMs = 5 * 60 * 1000
     ) {
         this.runtime = new EpgWorkerRuntime(loggerLabel, fetchTimeoutMs);
+        this.clearCoordinator = new EpgClearCoordinator({
+            loggerLabel,
+            runtime: this.runtime,
+            workers: this.workers,
+            workerFetches: this.workerFetches,
+            inFlightFetches: this.inFlightFetches,
+            queuedBatchImportIds: this.queuedBatchImportIds,
+            fetchedUrls: this.fetchedUrls,
+            emitCancelled: this.emitCancelled.bind(this),
+        });
+        this.cancelCoordinator = new EpgCancelCoordinator({
+            workerFetches: this.workerFetches,
+            inFlightFetches: this.inFlightFetches,
+            queuedBatchImportIds: this.queuedBatchImportIds,
+            emitCancelled: this.emitCancelled.bind(this),
+            emitSnapshot: (url, s) =>
+                this.sendProgressToRenderer(
+                    url, s.status, s.stats, undefined, s.queuePosition,
+                    undefined, undefined, s.generation, s.details
+                ),
+        });
     }
 
-    hasFetchedUrl(url: string): boolean {
-        return this.fetchedUrls.has(url);
-    }
-
+    hasFetchedUrl(url: string): boolean { return this.fetchedUrls.has(url); }
     markFetchedUrl(url: string): void {
-        if (!this.globalClear) this.fetchedUrls.add(url);
+        if (!this.clearCoordinator.waitForGlobalClear()) this.fetchedUrls.add(url);
     }
-
-    deleteFetchedUrl(url: string): void {
-        this.fetchedUrls.delete(url);
-    }
+    deleteFetchedUrl(url: string): void { this.fetchedUrls.delete(url); }
 
     sendProgressToRenderer(
         url: string,
@@ -94,14 +134,22 @@ export class EpgWorkerService {
         queuePosition?: number,
         errorCode?: ElectronBridgeSecurityErrorCode,
         errorHost?: string,
-        generation = epgSourceGeneration(url)
+        generation = epgSourceGeneration(url),
+        details?: EpgProgressDetails
     ): void {
-        const windows = BrowserWindow.getAllWindows();
-        windows.forEach((win) => {
+        this.cancelCoordinator.recordProgress(url, status, generation, stats, queuePosition, details);
+        BrowserWindow.getAllWindows().forEach((win) => {
             win.webContents.send('EPG_PROGRESS_UPDATE', {
                 url,
                 generation,
                 status,
+                ...(details?.phase ? { phase: details.phase } : {}),
+                ...(typeof details?.committedPrograms === 'number'
+                    ? { committedPrograms: details.committedPrograms }
+                    : {}),
+                ...(typeof details?.importId === 'number'
+                    ? { importId: details.importId }
+                    : {}),
                 stats,
                 error,
                 queuePosition,
@@ -111,62 +159,127 @@ export class EpgWorkerService {
         });
     }
 
+    getSharedInFlight(url: string, generation: number): Promise<EpgFetchOutcome> | undefined {
+        return this.cancelCoordinator.getSharedInFlight(url, generation);
+    }
+    replayInFlightProgress(url: string, generation: number): void {
+        this.cancelCoordinator.replayInFlightProgress(url, generation);
+    }
+    registerQueuedImport(url: string, generation: number): number {
+        return this.cancelCoordinator.registerQueuedImport(url, generation);
+    }
+    clearQueuedImport(url: string, importId: number | undefined): void {
+        this.cancelCoordinator.clearQueuedImport(url, importId);
+    }
+    getLastFetchOutcome(url: string): EpgFetchOutcome | undefined {
+        return this.lastFetchOutcomes.get(url.trim());
+    }
+
     async fetchEpgFromUrl(
         url: string,
         options: ElectronBridgeTrustOptions = {},
         force = false
     ): Promise<void> {
-        if (!this.enabled) return;
-        if (this.suspension) await this.suspension;
-        if (!this.enabled) return;
+        const outcome = await this.runFetchWithOutcome(url, options, force);
+        const normalizedUrl = url.trim();
+        if (normalizedUrl) {
+            this.lastFetchOutcomes.set(normalizedUrl, outcome);
+        }
+    }
+
+    private async runFetchWithOutcome(
+        url: string,
+        options: ElectronBridgeTrustOptions = {},
+        force = false,
+        capturedGeneration?: number
+    ): Promise<EpgFetchOutcome> {
+        if (!this.enabled) return 'skipped';
         url = url.trim();
-        const generation = requestEpgSource(url);
-        const clear = this.globalClear ?? this.inFlightSourceClears.get(url);
+        const generation = capturedGeneration ?? requestEpgSource(url);
+        if (this.suspension) {
+            await this.suspension;
+            if (!this.enabled) return 'skipped';
+            if (this.cancelIfRetired(url, generation)) return 'cancelled';
+        }
+        const clear = this.clearCoordinator.getClearBarrier(url);
         if (clear) {
             await clear.catch(() => undefined);
-            if (this.cancelIfRetired(url, generation)) return;
-            return this.fetchEpgFromUrl(url, options, force);
+            if (this.cancelIfRetired(url, generation)) return 'cancelled';
+            return this.runFetchWithOutcome(url, options, force, generation);
         }
-        // A second request for an URL that is already being fetched must not
-        // spawn a competing worker: both would parse and write the same EPG
-        // data, and the late one would overwrite the early one's entry in
-        // `workers`, leaking that worker. Share the in-flight promise instead.
-        // Checked before the fetched-URL shortcut: a completed fetch is added
-        // to `fetchedUrls` while its worker is still terminating, and callers
-        // must keep awaiting that termination window.
+        // Share the in-flight promise only for the same generation so
+        // refreshing a retired/cancelled queued source starts a fresh run.
         const inFlight = this.inFlightFetches.get(url);
-        if (inFlight) {
+        if (inFlight && inFlight.generation === generation) {
+            const active = this.workerFetches.get(url);
+            const activeMatchesInFlight =
+                active !== undefined &&
+                active.generation === inFlight.generation;
             if (
-                force &&
-                this.workerFetches.has(url) &&
-                !this.workers.has(url)
+                activeMatchesInFlight &&
+                (active.isCancelling() || active.isTerminal())
             ) {
-                // Terminal progress has already been delivered. Sharing this
-                // shutdown-only promise would strand the new request at queued.
-                await inFlight.catch(() => undefined);
-                if (this.cancelIfRetired(url, generation)) return;
-                return this.fetchEpgFromUrl(url, options, force);
+                await inFlight.promise.catch(() => undefined);
+                if (this.cancelIfRetired(url, generation)) return 'cancelled';
+                return this.runFetchWithOutcome(
+                    url,
+                    options,
+                    force,
+                    generation
+                );
             }
             epgLogger.log(this.loggerLabel, 'Reusing in-flight EPG fetch');
-            return inFlight;
+            return inFlight.promise;
         }
 
-        if (force) this.fetchedUrls.delete(url);
-        if (this.fetchedUrls.has(url)) {
+        if (!force && this.fetchedUrls.has(url)) {
             epgLogger.log(
                 this.loggerLabel,
                 'Skipping already fetched EPG source'
             );
-            return;
+            this.cancelCoordinator.settleSkippedQueuedImport(url, generation);
+            return 'skipped';
         }
 
-        const fetchPromise = this.startFetch(url, options, generation).finally(
+        const importId = this.cancelCoordinator.allocateImportId(
+            url,
+            generation
+        );
+        let resolveCancelled!: (outcome: EpgFetchOutcome) => void;
+        const cancelledEarly = new Promise<EpgFetchOutcome>((resolve) => {
+            resolveCancelled = resolve;
+        });
+        let startedWorker = false;
+        let cancelledQueued = false;
+        const rawPromise = this.startFetch(
+            url,
+            options,
+            generation,
+            force,
+            importId,
             () => {
-                if (this.inFlightFetches.get(url) === fetchPromise)
-                    this.inFlightFetches.delete(url);
+                startedWorker = true;
             }
         );
-        this.inFlightFetches.set(url, fetchPromise);
+        void rawPromise.catch(() => undefined);
+        const fetchPromise = Promise.race([
+            rawPromise,
+            cancelledEarly,
+        ]).finally(() => {
+            if (this.inFlightFetches.get(url)?.promise === fetchPromise)
+                this.inFlightFetches.delete(url);
+        });
+        this.inFlightFetches.set(url, {
+            generation,
+            importId,
+            promise: fetchPromise,
+            cancelQueued: () => {
+                if (startedWorker || cancelledQueued) return false;
+                cancelledQueued = true;
+                resolveCancelled('cancelled');
+                return true;
+            },
+        });
         return fetchPromise;
     }
 
@@ -178,210 +291,128 @@ export class EpgWorkerService {
     localSourceAuthorizer: EpgLocalSourceAuthorizer =
         DENY_ALL_EPG_LOCAL_SOURCES;
 
-    private cancelIfRetired(url: string, generation: number): boolean {
-        if (generation === epgSourceGeneration(url)) return false;
+    private emitCancelled(url: string, generation: number, importId?: number): void {
         this.sendProgressToRenderer(
-            url,
-            'cancelled',
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-            generation
+            url, 'cancelled', undefined, undefined, undefined, undefined, undefined,
+            generation, importId === undefined ? undefined : { importId }
         );
+    }
+
+    private emitImportError(url: string, error: string, generation: number, importId: number): void {
+        this.sendProgressToRenderer(
+            url, 'error', undefined, error, undefined, undefined, undefined, generation, { importId }
+        );
+    }
+
+    private cancelIfRetired(url: string, generation: number, importId?: number): boolean {
+        if (generation === epgSourceGeneration(url)) return false;
+        this.emitCancelled(url, generation, importId);
         return true;
     }
 
     private async startFetch(
         url: string,
         options: ElectronBridgeTrustOptions,
-        generation: number
-    ): Promise<void> {
-        // The renderer's options must not be able to unlock the worker's
-        // local branch: the flag is set here, only for an allowed path.
+        generation: number,
+        force: boolean,
+        importId: number,
+        onWorkerStart: () => void
+    ): Promise<EpgFetchOutcome> {
         const { allowLocalFile: _rendererFlag, ...trustOptions } =
-            options as ElectronBridgeTrustOptions & {
-                allowLocalFile?: unknown;
-            };
-        let workerOptions: ElectronBridgeTrustOptions & {
-            allowLocalFile?: boolean;
-        } = trustOptions;
+            options as ElectronBridgeTrustOptions & { allowLocalFile?: unknown };
+        let workerOptions: ElectronBridgeTrustOptions & { allowLocalFile?: boolean } =
+            trustOptions;
         const localPath = resolveLocalEpgSourcePath(url);
         if (localPath) {
-            const allowed =
-                await this.localSourceAuthorizer.ensureAllowed(localPath);
-            // The prompt can stay open for a while; a source retired
-            // meanwhile (settings save, reconciliation) must end as
-            // cancelled rather than start an import the clear then awaits.
-            if (this.cancelIfRetired(url, generation)) return;
-            if (!allowed) {
-                epgLogger.log(
-                    this.loggerLabel,
-                    'Local EPG file was not allowed by the user'
-                );
-                this.sendProgressToRenderer(
+            let allowed: boolean;
+            try {
+                allowed = await this.localSourceAuthorizer.ensureAllowed(localPath);
+            } catch (error) {
+                if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
+                this.emitImportError(
                     url,
-                    'error',
-                    undefined,
-                    EPG_LOCAL_SOURCE_REFUSED_MESSAGE
+                    error instanceof Error ? error.message : String(error),
+                    generation,
+                    importId
                 );
-                // A refusal is a failed fetch, not a completed one: the
-                // renderer's fetch result and EPG availability must not
-                // claim the file was read.
+                throw error;
+            }
+            if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
+            if (!allowed) {
+                epgLogger.log(this.loggerLabel, 'Local EPG file was not allowed by the user');
+                this.emitImportError(url, EPG_LOCAL_SOURCE_REFUSED_MESSAGE, generation, importId);
                 throw new Error(EPG_LOCAL_SOURCE_REFUSED_MESSAGE);
             }
             workerOptions = { ...trustOptions, allowLocalFile: true };
         }
         return this.fetchQueue.run(() =>
-            this.startWorkerFetch(url, workerOptions, generation)
+            this.startWorkerFetch(
+                url,
+                workerOptions,
+                generation,
+                force,
+                importId,
+                onWorkerStart
+            )
         );
     }
 
     private async startWorkerFetch(
         url: string,
         workerOptions: ElectronBridgeTrustOptions,
-        generation: number
-    ): Promise<void> {
-        if (this.cancelIfRetired(url, generation)) return;
-        // A prior terminal fetch can settle even after its shutdown failed.
-        // Retry that shutdown before admitting another SQLite writer.
+        generation: number,
+        force: boolean,
+        importId: number,
+        onWorkerStart: () => void
+    ): Promise<EpgFetchOutcome> {
+        if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
         let shutdown = this.runtime.drainTerminations();
         while (shutdown) {
             try {
                 await shutdown;
             } catch (error) {
-                if (this.cancelIfRetired(url, generation)) return;
-                this.sendProgressToRenderer(
+                if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
+                this.emitImportError(
                     url,
-                    'error',
-                    undefined,
-                    error instanceof Error ? error.message : String(error)
+                    error instanceof Error ? error.message : String(error),
+                    generation,
+                    importId
                 );
                 throw error;
             }
-            if (this.cancelIfRetired(url, generation)) return;
+            if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
             shutdown = this.runtime.drainTerminations();
         }
-        const workerFetch = runEpgFetch(url, workerOptions, {
+        if (force) this.fetchedUrls.delete(url);
+        onWorkerStart();
+        const activeFetch = runEpgFetch(url, workerOptions, {
+            importId,
             runtime: this.runtime,
             workers: this.workers,
             fetchedUrls: this.fetchedUrls,
             loggerLabel: this.loggerLabel,
             fetchTimeoutMs: this.fetchTimeoutMs,
             sendProgressToRenderer: this.sendProgressToRenderer.bind(this),
-        }).finally(() => {
-            if (this.workerFetches.get(url) === workerFetch)
+        });
+        const trackedPromise = activeFetch.promise.finally(() => {
+            if (this.workerFetches.get(url)?.promise === trackedPromise)
                 this.workerFetches.delete(url);
         });
-        this.workerFetches.set(url, workerFetch);
-        return workerFetch;
+        this.workerFetches.set(url, { ...activeFetch, promise: trackedPromise });
+        return trackedPromise;
+    }
+
+    /** Cancel an active or queued EPG import without clearing saved data. */
+    cancelFetch(url: string, importId?: number): Promise<void> {
+        return this.cancelCoordinator.cancelFetch(url, importId);
     }
 
     clearEpgData(): Promise<void> {
-        retireAllEpgSources();
-        this.fetchedUrls.clear();
-        if (this.globalClear) return this.globalClear;
-        // Snapshot existing source clears: later ones wait for this barrier.
-        const sourceClears = [...this.inFlightSourceClears.values()];
-        const operation = Promise.resolve().then(async () => {
-            // Termination must succeed before deleting data. Keep failed workers
-            // tracked so a subsequent clear can retry stopping them.
-            await this.runtime.stopAllWorkers(this.workers.values());
-            await Promise.all(
-                [...this.workerFetches.values()].map((fetch) =>
-                    fetch.catch(() => undefined)
-                )
-            );
-            await Promise.all(
-                sourceClears.map((clear) => clear.catch(() => undefined))
-            );
-            await this.runtime.stopAllWorkers([]);
-            this.inFlightFetches.clear();
-            this.workers.clear();
-            await this.runtime.runClearWorker({
-                timeoutLabel: 'EPG clear',
-                exitLabel: 'Clear worker',
-                readyMessage: { type: 'CLEAR_EPG' },
-                completeWorkerLabel: 'completed clear',
-                failedWorkerLabel: 'failed clear',
-                erroredWorkerLabel: 'errored clear',
-                onComplete: async (worker) => {
-                    this.fetchedUrls.clear();
-                    await this.runtime.stopAllWorkers([worker]);
-                },
-            });
-        });
-        const clear = operation.finally(() => {
-            if (this.globalClear === clear) this.globalClear = undefined;
-        });
-        this.globalClear = clear;
-        return clear;
+        return this.clearCoordinator.clearEpgData();
     }
 
-    async clearEpgDataForSource(sourceUrl: string): Promise<void> {
-        const normalizedSourceUrl = sourceUrl.trim();
-        if (!normalizedSourceUrl) {
-            return;
-        }
-
-        retireEpgSource(normalizedSourceUrl);
-        this.fetchedUrls.delete(normalizedSourceUrl);
-        const previous = this.inFlightSourceClears.get(normalizedSourceUrl);
-        const barriers = [previous, this.globalClear].filter(
-            (operation): operation is Promise<void> => !!operation
-        );
-        const operation = barriers.length
-            ? Promise.all(
-                  barriers.map((barrier) => barrier.catch(() => undefined))
-              ).then(() => this.startSourceClear(normalizedSourceUrl))
-            : this.startSourceClear(normalizedSourceUrl);
-        const clear = operation.finally(() => {
-            if (this.inFlightSourceClears.get(normalizedSourceUrl) === clear)
-                this.inFlightSourceClears.delete(normalizedSourceUrl);
-        });
-        this.inFlightSourceClears.set(normalizedSourceUrl, clear);
-        return clear;
-    }
-
-    private async startSourceClear(normalizedSourceUrl: string): Promise<void> {
-        const inFlight = this.workerFetches.get(normalizedSourceUrl);
-        const runningWorker = this.workers.get(normalizedSourceUrl);
-        if (runningWorker) {
-            await this.runtime.stopAllWorkers([runningWorker]);
-            this.workers.delete(normalizedSourceUrl);
-        }
-        // Error/timeout handlers may already have removed the worker from the
-        // lookup, but its fetch promise still owns asynchronous termination.
-        if (inFlight) await inFlight.catch(() => undefined);
-        this.inFlightFetches.delete(normalizedSourceUrl);
-
-        // A settled fetch/clear can still own a failed shutdown. Recheck after
-        // each wait so another termination cannot be overtaken by this writer.
-        let shutdown = this.runtime.drainTerminations();
-        while (shutdown) {
-            await shutdown;
-            shutdown = this.runtime.drainTerminations();
-        }
-        return this.runtime.runClearWorker({
-            timeoutLabel: 'EPG source clear',
-            exitLabel: 'Source clear worker',
-            readyMessage: {
-                type: 'CLEAR_EPG_SOURCE',
-                sourceUrl: normalizedSourceUrl,
-            },
-            completeWorkerLabel: 'completed source clear',
-            failedWorkerLabel: 'failed source clear',
-            erroredWorkerLabel: 'errored source clear',
-            onComplete: async (worker) => {
-                epgLogger.log(
-                    this.loggerLabel,
-                    'EPG data cleared for source via worker'
-                );
-                this.fetchedUrls.delete(normalizedSourceUrl);
-                await this.runtime.stopAllWorkers([worker]);
-            },
-        });
+    clearEpgDataForSource(sourceUrl: string): Promise<void> {
+        return this.clearCoordinator.clearEpgDataForSource(sourceUrl);
     }
 }
 
