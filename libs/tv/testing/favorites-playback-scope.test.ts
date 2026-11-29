@@ -12,7 +12,6 @@ import {
 } from '@iptvnator/tv/data-access';
 import {
     initialData,
-    identity,
     recordProgress,
     recoverSeriesContext,
     seriesForEpisode,
@@ -40,95 +39,6 @@ const address: FavoriteAddress = {
     content: { provider: 'stalker', kind: 'live', id: '42' },
 };
 const signal = new AbortController().signal;
-
-test('replaying a legacy Xtream favorite binds its checkpoint to the verified source', async () => {
-    const linked: Source = {
-        id: 'synthetic-tv-source',
-        libraryId: address.sourceId,
-        name: 'Synthetic source',
-        provider: 'xtream',
-        url: 'https://provider.example',
-    };
-    const movie: Media = {
-        id: identity(linked, 'movie', '42'),
-        sourceId: linked.id,
-        providerId: '42',
-        kind: 'movie',
-        title: 'Synthetic original movie',
-        raw: { stream_id: 42, container_extension: 'mp4' },
-    };
-    const library = {
-        url: 'https://library.example',
-        instanceId: address.instanceId,
-        token: '',
-        lastSync: 0,
-        originals: {},
-    };
-    const context = {
-        sourceId: address.sourceId,
-        provider: 'xtream' as const,
-        sourceIncarnation: address.sourceIncarnation,
-    };
-    const progress = { item: movie, seconds: 20, duration: 100, updated: 1 };
-    const legacy = recordProgress(
-        { ...initialData(), sources: [linked], favorites: [movie] },
-        progress
-    );
-    const connected = {
-        ...legacy,
-        library,
-        sharedFavoriteContexts: { [address.sourceId]: context },
-    };
-    const selected = scopeFavoriteSelection(
-        favoriteItems(connected)[0],
-        connected
-    );
-    assert.equal(
-        selected.raw.sharedFavoriteEditIncarnation,
-        context.sourceIncarnation
-    );
-    assert.equal(hasRetiredViewingSource(selected, connected), false);
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async () => ({ movie_data: movie.raw });
-    const provider = createProvider(linked, transport, async () => undefined);
-    try {
-        const detail = scopeFavoriteSelection(
-            await provider.details(selected, signal),
-            connected
-        );
-        assert.match((await provider.resolve(detail, signal)).url, /42\.mp4$/);
-        const replayed = recordProgress(connected, {
-            ...progress,
-            item: detail,
-            seconds: 35,
-            updated: 2,
-        });
-        const replaced = {
-            ...replayed,
-            sharedFavoriteContexts: {
-                [address.sourceId]: {
-                    ...context,
-                    sourceIncarnation: 'replacement',
-                },
-            },
-        };
-        const replacement = scopeFavoriteSelection(
-            { ...movie, title: 'Synthetic replacement movie' },
-            replaced
-        );
-        assert.notEqual(replacement.id, movie.id);
-        assert.equal(replaced.positions[replacement.id], undefined);
-        const saved = replaced.positions[movie.id];
-        assert.equal(saved.seconds, 35);
-        assert.equal(
-            saved.item.raw.sharedFavoriteIncarnation,
-            context.sourceIncarnation
-        );
-        assert.equal(hasRetiredViewingSource(saved.item, replaced), true);
-    } finally {
-        provider.dispose();
-    }
-});
 
 test('a hydrated Stalker archive keeps its source when updating an older checkpoint', async () => {
     const linked = { ...source, libraryId: address.sourceId };

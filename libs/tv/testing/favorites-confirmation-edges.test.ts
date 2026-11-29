@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     createProvider,
+    favoriteItems,
+    hasRetiredViewingSource,
+    scopeFavoriteSelection,
     ProviderTransport,
     resolveFavoriteMedia,
     mediaFavoriteSnapshot,
     scopeViewingItems,
 } from '@iptvnator/tv/data-access';
 import {
+    identity,
     initialData,
     recordProgress,
     xtreamMediaFavoriteHints,
@@ -141,6 +145,90 @@ test('a newly selected replacement catalog row keeps its own identity and checkp
     });
     assert.equal(saved.positions[movie.id].seconds, 30);
     assert.equal(saved.positions[detail.id].seconds, 40);
+});
+
+test('replaying a legacy Xtream favorite binds its checkpoint to the verified source', async () => {
+    const linked = { ...source, libraryId: 'synthetic-library' };
+    const signal = new AbortController().signal;
+    const movie: Media = {
+        id: identity(linked, 'movie', '42'),
+        sourceId: linked.id,
+        providerId: '42',
+        kind: 'movie',
+        title: 'Synthetic original movie',
+        raw: { stream_id: 42, container_extension: 'mp4' },
+    };
+    const library = {
+        url: 'https://library.example',
+        instanceId: 'synthetic-server',
+        token: '',
+        lastSync: 0,
+        originals: {},
+    };
+    const context = {
+        sourceId: linked.libraryId,
+        provider: 'xtream' as const,
+        sourceIncarnation: 'first',
+    };
+    const progress = { item: movie, seconds: 20, duration: 100, updated: 1 };
+    const legacy = recordProgress(
+        { ...initialData(), sources: [linked], favorites: [movie] },
+        progress
+    );
+    const connected = {
+        ...legacy,
+        library,
+        sharedFavoriteContexts: { [linked.libraryId]: context },
+    };
+    const selected = scopeFavoriteSelection(
+        favoriteItems(connected)[0],
+        connected
+    );
+    assert.equal(
+        selected.raw.sharedFavoriteEditIncarnation,
+        context.sourceIncarnation
+    );
+    assert.equal(hasRetiredViewingSource(selected, connected), false);
+    const transport = new ProviderTransport('https://backend.example');
+    transport.request = async () => ({ movie_data: movie.raw });
+    const provider = createProvider(linked, transport, async () => undefined);
+    try {
+        const detail = scopeFavoriteSelection(
+            await provider.details(selected, signal),
+            connected
+        );
+        assert.match((await provider.resolve(detail, signal)).url, /42\.mp4$/);
+        const replayed = recordProgress(connected, {
+            ...progress,
+            item: detail,
+            seconds: 35,
+            updated: 2,
+        });
+        const replaced = {
+            ...replayed,
+            sharedFavoriteContexts: {
+                [linked.libraryId]: {
+                    ...context,
+                    sourceIncarnation: 'replacement',
+                },
+            },
+        };
+        const replacement = scopeFavoriteSelection(
+            { ...movie, title: 'Synthetic replacement movie' },
+            replaced
+        );
+        assert.notEqual(replacement.id, movie.id);
+        assert.equal(replaced.positions[replacement.id], undefined);
+        const saved = replaced.positions[movie.id];
+        assert.equal(saved.seconds, 35);
+        assert.equal(
+            saved.item.raw.sharedFavoriteIncarnation,
+            context.sourceIncarnation
+        );
+        assert.equal(hasRetiredViewingSource(saved.item, replaced), true);
+    } finally {
+        provider.dispose();
+    }
 });
 
 test('a compatible movie replay keeps its verified checkpoint incarnation on the original key', () => {
