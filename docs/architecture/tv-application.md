@@ -491,6 +491,8 @@ An ambiguous same-ID movie catalog cannot confirm playback, even when one row
 matches the saved year and the conflicting row lacks a TMDB ID.
 With a saved TMDB ID, an independently matching catalog row can supply its own
 direct URL if the other title does not advertise that URL.
+When details are unavailable or refer to another stream, a matching row can
+use the provider stream URL if competing rows supply their own direct URLs.
 When available, a playable row confirming the fresh detail identity takes
 priority over a sparse row, regardless of catalog order.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints

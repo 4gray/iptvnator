@@ -1,4 +1,7 @@
-import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteReferenceKey,
+    hasStalkerRadioTypeConflict,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     completeStalkerBulkRows,
     stalkerBulkRows,
@@ -7,10 +10,7 @@ import {
     hasStalkerLinkFlagEvidence,
     resolveStalkerStaticPlaybackUrl,
 } from '@iptvnator/portal/stalker/client';
-import {
-    isStalkerRadioItem,
-    hasStalkerRadioTypeConflict,
-} from '@iptvnator/shared/interfaces';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import { StalkerSessionError, type StalkerRequests } from './stalker-session';

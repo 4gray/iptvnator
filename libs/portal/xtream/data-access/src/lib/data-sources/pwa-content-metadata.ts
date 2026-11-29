@@ -1,8 +1,8 @@
 import {
     normalizeContentMetadataPatch,
-    normalizeXtreamCatalogFavoriteIdentity,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
+import { normalizeXtreamCatalogFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     collectionSnapshotMatchesContent,
     collectionKey,

@@ -96,36 +96,43 @@ test('colliding Xtream titles require a separately identified catalog URL', asyn
     assert(item);
     const original = 'https://media.example/original.mp4';
     const replacement = 'https://media.example/replacement.mp4';
-    for (const direct of [
-        original,
-        'https://MEDIA.example/replacement.mp4',
-        undefined,
-    ]) {
+    for (const [direct, competingUrl] of [
+        [original, replacement],
+        ['https://MEDIA.example/replacement.mp4', replacement],
+        [undefined, replacement],
+        [undefined, undefined],
+    ] as const) {
         const transport = new ProviderTransport('https://backend.example');
-        transport.request = async (_source, _route, params) =>
-            params.action === 'get_vod_info'
-                ? { movie_data: { stream_id: 42, direct_source: replacement } }
-                : [
-                      {
-                          stream_id: 42,
-                          year: 2021,
-                          tmdb_id: 200,
-                          direct_source: replacement,
-                      },
-                      {
-                          stream_id: 42,
-                          year: 2020,
-                          tmdb_id: 100,
-                          container_extension: 'mp4',
-                      },
-                      {
-                          stream_id: 42,
-                          year: 2020,
-                          tmdb_id: 100,
-                          direct_source: direct,
-                          container_extension: 'mp4',
-                      },
-                  ];
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_vod_info') {
+                if (!competingUrl) throw new Error('Details unavailable');
+                return {
+                    movie_data: { stream_id: 42, direct_source: replacement },
+                };
+            }
+            return [
+                {
+                    stream_id: 42,
+                    year: 2021,
+                    tmdb_id: 200,
+                    direct_source: competingUrl,
+                    container_extension: 'mp4',
+                },
+                {
+                    stream_id: 42,
+                    year: 2020,
+                    tmdb_id: 100,
+                    container_extension: 'mp4',
+                },
+                {
+                    stream_id: 42,
+                    year: 2020,
+                    tmdb_id: 100,
+                    direct_source: direct,
+                    container_extension: 'mp4',
+                },
+            ];
+        };
         const provider = createProvider(
             source,
             transport,

@@ -136,31 +136,6 @@ export function isStalkerRadioItem(
     );
 }
 
-export function hasStalkerRadioTypeConflict(raw: Record<string, unknown>) {
-    const category = String(raw['category_id'] ?? '')
-        .trim()
-        .toLowerCase();
-    return !!(
-        ['itv', 'tv', 'live', 'vod', 'movie', 'series'].includes(category) ||
-        (String(raw['radio'] ?? '').trim() &&
-            !isStalkerRadioItem({ radio: raw['radio'] })) ||
-        ['stream_type', 'favoriteContentType'].some((field) => {
-            const hint = String(raw[field] ?? '')
-                .trim()
-                .toLowerCase();
-            return (
-                hint &&
-                hint !== 'radio' &&
-                !(
-                    field === 'stream_type' &&
-                    hint === 'live' &&
-                    isStalkerRadioItem(raw)
-                )
-            );
-        })
-    );
-}
-
 /**
  * Normalise a raw date value (epoch number, numeric string, or ISO string)
  * into a consistent ISO 8601 string.

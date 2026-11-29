@@ -1,12 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
-import {
+import type {
     PlaylistMeta,
     StalkerPortalItem,
-    hasStalkerRadioTypeConflict,
 } from '@iptvnator/shared/interfaces';
 import {
     favoriteReferenceKey,
+    hasStalkerRadioTypeConflict,
     stalkerFavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { StalkerSessionService } from './stalker-session.service';

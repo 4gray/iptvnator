@@ -1,9 +1,9 @@
 import {
     extractStalkerItemType,
     isStalkerRadioItem,
-    hasStalkerRadioTypeConflict,
     normalizeStalkerDate,
 } from './stalker-item.normalizer';
+import { hasStalkerRadioTypeConflict } from './favorites-sync/favorites-stalker-reference';
 
 describe('extractStalkerItemType', () => {
     it('treats Stalker radio stations as live collection items', () => {

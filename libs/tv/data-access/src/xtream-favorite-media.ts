@@ -172,6 +172,7 @@ export function xtreamFavoriteCatalogSource(
     if (!matchesId.length) return undefined;
     const expected = xtreamMediaFavoriteHints(item);
     const otherUrls = new Set<string>();
+    let otherUsesStreamId = false;
     const candidates = matchesId.filter((row) => {
         const actual = xtreamFavoriteHints(row);
         if (
@@ -184,9 +185,12 @@ export function xtreamFavoriteCatalogSource(
             movie_data: row,
         } as unknown as XtreamVodDetails)?.directSource;
         if (direct) otherUrls.add(new URL(direct).href);
+        else otherUsesStreamId = true;
         return false;
     });
     const collision = candidates.length !== matchesId.length;
+    const ambiguousStreamId =
+        collision && (otherUsesStreamId || observed !== undefined);
     checkXtreamFavoriteRows(item, candidates, observed);
     let confirmed = false;
     let selected: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
@@ -200,9 +204,9 @@ export function xtreamFavoriteCatalogSource(
         } as unknown as XtreamVodDetails);
         if (
             !source ||
-            (collision &&
-                (!source.directSource ||
-                    otherUrls.has(new URL(source.directSource).href)))
+            (source.directSource
+                ? otherUrls.has(new URL(source.directSource).href)
+                : ambiguousStreamId)
         )
             continue;
         const confirmsObserved = confirmsXtreamFavoriteIdentity(
