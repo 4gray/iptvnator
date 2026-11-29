@@ -103,6 +103,29 @@ describe('DatabaseService browser guards', () => {
         );
     });
 
+    it('reports whether the Electron bridge retained a deferred live watch', async () => {
+        const item = { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' };
+        await expect(
+            service.deferLiveHistory('synthetic-source', item)
+        ).resolves.toBe(false);
+
+        const defer = jest
+            .fn()
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: false })
+            .mockRejectedValueOnce(new Error('Synthetic database error'));
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbDeferXtreamLiveHistory: defer },
+        });
+        for (const saved of [true, false, false])
+            await expect(
+                service.deferLiveHistory('synthetic-source', item)
+            ).resolves.toBe(saved);
+        expect(defer).toHaveBeenCalledWith('synthetic-source', item);
+        expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('does not report success when the favorites worker rejects a conflicting identity', async () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,

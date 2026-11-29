@@ -11,6 +11,7 @@ jest.mock('./xtream-history-recovery', () => ({
     clearRecoveredHistory: jest.fn(),
     recordRecoveredHistory: jest.fn(),
     removeRecoveredHistory: jest.fn(),
+    retainDeferredLiveHistory: jest.fn(),
 }));
 
 jest.mock('./content-metadata.operations', () => ({
@@ -19,11 +20,15 @@ jest.mock('./content-metadata.operations', () => ({
 
 import * as schema from '@iptvnator/shared/database/schema';
 import { persistContentMetadataIfMissing } from './content-metadata.operations';
-import { recordRecoveredHistory } from './xtream-history-recovery';
+import {
+    recordRecoveredHistory,
+    retainDeferredLiveHistory,
+} from './xtream-history-recovery';
 import {
     addRecentItem,
     clearPlaylistRecentItems,
     clearRecentlyViewed,
+    deferLiveHistory,
     getRecentItems,
     getRecentlyViewed,
     removeRecentItem,
@@ -34,6 +39,68 @@ describe('recently-viewed.operations', () => {
     beforeEach(() => {
         resetDrizzleMocks();
         (persistContentMetadataIfMissing as jest.Mock).mockClear();
+        (retainDeferredLiveHistory as jest.Mock).mockClear();
+    });
+
+    describe('deferring a confirmed live watch', () => {
+        const item = {
+            xtreamId: 42,
+            viewedAt: '2026-01-01T09:00:00.123+01:00',
+            liveCategoryXtreamId: 7,
+        };
+
+        it.each([7, undefined, 1.5])(
+            'records the confirmed time and any valid provider category (%s) within the source transaction',
+            (liveCategoryXtreamId) => {
+                const { db, transaction } = createDbMock([
+                    [{ type: 'xtream' }],
+                ]);
+
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        liveCategoryXtreamId,
+                    })
+                ).toEqual({ success: true });
+                expect(transaction).toHaveBeenCalledTimes(1);
+                expect(retainDeferredLiveHistory).toHaveBeenCalledWith(
+                    db,
+                    'synthetic-source',
+                    {
+                        contentType: 'live',
+                        xtreamId: 42,
+                        viewedAt: '2026-01-01T08:00:00.123Z',
+                        liveCategoryXtreamId:
+                            liveCategoryXtreamId === 7 ? 7 : undefined,
+                    }
+                );
+            }
+        );
+
+        it.each([undefined, { type: 'm3u-url' }])(
+            'does not create a journal for an absent or non-Xtream source (%s)',
+            (playlist) => {
+                const { db } = createDbMock([playlist ? [playlist] : []]);
+                expect(deferLiveHistory(db, 'synthetic-source', item)).toEqual({
+                    success: false,
+                });
+                expect(retainDeferredLiveHistory).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([{ viewedAt: 'invalid' }, { xtreamId: 0 }, { xtreamId: 1.5 }])(
+            'rejects an invalid confirmation before touching SQLite (%o)',
+            (invalid) => {
+                const { db, transaction } = createDbMock();
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        ...invalid,
+                    })
+                ).toEqual({ success: false });
+                expect(transaction).not.toHaveBeenCalled();
+            }
+        );
     });
 
     describe('reading recent items', () => {

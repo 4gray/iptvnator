@@ -12,6 +12,7 @@ import {
     recordRecoveredHistory,
     removeRecoveredHistory,
     replayRecoveredHistory,
+    retainDeferredLiveHistory,
 } from './xtream-history-recovery';
 import { XtreamHistoryRecovery } from '@iptvnator/shared/interfaces';
 
@@ -147,6 +148,62 @@ it('records current watch timestamps without duplicating identities', () => {
     const noRow = createDbMock([[record()], []]);
     recordRecoveredHistory(noRow.db, 'p', 10);
     expect(noRow.insertValues).not.toHaveBeenCalled();
+});
+
+it('initializes a deferred journal without losing older native history', () => {
+    const { db, insertValues } = createDbMock([[], [entry(1)]]);
+    const watched = {
+        contentType: 'live' as const,
+        xtreamId: 42,
+        viewedAt: laterViewedAt,
+        liveCategoryXtreamId: 7,
+    };
+    retainDeferredLiveHistory(db, 'p', watched);
+
+    expect(JSON.parse(insertValues.mock.calls[0][0].value)).toEqual({
+        version: 1,
+        contentTypes: ['live'],
+        recentlyViewed: [entry(1), watched],
+    });
+});
+
+it('retains a new watch after clear without consuming a different typed identity', () => {
+    const watched = {
+        contentType: 'live' as const,
+        xtreamId: 42,
+        viewedAt: laterViewedAt,
+    };
+    const pending = {
+        ...state([]),
+        cleared: true as const,
+        removed: [
+            { contentType: 'live' as const, xtreamId: 42 },
+            { contentType: 'movie' as const, xtreamId: 42 },
+        ],
+        resolved: [{ contentType: 'live' as const, xtreamId: 42 }],
+    };
+    const { db, insertValues } = createDbMock([[record(pending)]]);
+    retainDeferredLiveHistory(db, 'p', watched);
+
+    expect(JSON.parse(insertValues.mock.calls[0][0].value)).toEqual({
+        ...pending,
+        recentlyViewed: [watched],
+        removed: [{ contentType: 'movie', xtreamId: 42 }],
+        resolved: [],
+    });
+});
+
+it('does not replace a newer deferred watch with an earlier confirmation', () => {
+    const watched = {
+        contentType: 'live' as const,
+        xtreamId: 42,
+        viewedAt: laterViewedAt,
+    };
+    const { db, insertValues } = createDbMock([
+        [record({ ...state(), recentlyViewed: [watched] })],
+    ]);
+    retainDeferredLiveHistory(db, 'p', { ...watched, viewedAt: '2026-01-01' });
+    expect(insertValues).not.toHaveBeenCalled();
 });
 
 it('removes single and batched identities per source, leaving an absent source alone', () => {
