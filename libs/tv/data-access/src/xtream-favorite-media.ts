@@ -18,6 +18,7 @@ import {
     xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
 } from './favorites-refs';
+import { resolveXtreamMoviePlayback } from './xtream-movie-playback';
 
 function identityConflict() {
     return new FavoritesError(
@@ -160,7 +161,8 @@ export function validateXtreamFavoriteDetails(
     return true;
 }
 
-export function xtreamFavoriteCatalogSource(
+function xtreamFavoriteCatalogSource(
+    client: XtreamClient,
     item: Media,
     catalog: Record<string, unknown>[],
     observed?: FavoriteSnapshot
@@ -181,11 +183,11 @@ export function xtreamFavoriteCatalogSource(
             actual.tmdbId === expected.tmdbId
         )
             return true;
-        const direct = resolveXtreamVodPlaybackSource({
+        const playback = resolveXtreamMoviePlayback(client, {
             movie_data: row,
-        } as unknown as XtreamVodDetails)?.directSource;
-        if (direct) otherUrls.add(new URL(direct).href);
-        else otherUsesStreamId = true;
+        });
+        if (playback) otherUrls.add(playback.canonicalUrl);
+        otherUsesStreamId ||= !playback?.direct;
         return false;
     });
     const collision = candidates.length !== matchesId.length;
@@ -193,20 +195,17 @@ export function xtreamFavoriteCatalogSource(
         collision && (otherUsesStreamId || observed !== undefined);
     checkXtreamFavoriteRows(item, candidates, observed);
     let confirmed = false;
-    let selected: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+    let selected: ReturnType<typeof resolveXtreamMoviePlayback> = null;
     let selectedObserved = false;
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
         if (!confirmsXtreamFavoriteIdentity(expected, actual)) continue;
         confirmed = true;
-        const source = resolveXtreamVodPlaybackSource({
-            movie_data: row,
-        } as unknown as XtreamVodDetails);
+        const source = resolveXtreamMoviePlayback(client, { movie_data: row });
         if (
             !source ||
-            (source.directSource
-                ? otherUrls.has(new URL(source.directSource).href)
-                : ambiguousStreamId)
+            (!source.direct && ambiguousStreamId) ||
+            otherUrls.has(source.canonicalUrl)
         )
             continue;
         const confirmsObserved = confirmsXtreamFavoriteIdentity(
@@ -350,7 +349,7 @@ export async function savedXtreamMovieSource(
     if (!currentMatches) revoked.add(id);
     const fresh =
         details && currentMatches
-            ? resolveXtreamVodPlaybackSource(details as XtreamVodDetails)
+            ? resolveXtreamMoviePlayback(client, details)
             : null;
     if (fresh && details && confirmXtreamFavoriteDetails(item, details))
         return fresh;
@@ -361,11 +360,11 @@ export async function savedXtreamMovieSource(
         cached &&
         verified.has(cached) &&
         validateXtreamFavoriteDetails(item, cached)
-            ? resolveXtreamVodPlaybackSource(cached as XtreamVodDetails)
+            ? resolveXtreamMoviePlayback(client, cached)
             : null;
     const archived =
         !revoked.has(id) && item.raw.localFavoriteHints
-            ? archivedXtreamMovieSource(item)
+            ? archivedXtreamMovieSource(client, item)
             : undefined;
     const catalog = await client
         .request('get_vod_streams', {}, signal)
@@ -376,13 +375,14 @@ export async function savedXtreamMovieSource(
     const observed =
         details && currentMatches ? xtreamDetailHints(details) : undefined;
     const selected = check(() =>
-        xtreamFavoriteCatalogSource(item, rows(catalog), observed)
+        xtreamFavoriteCatalogSource(client, item, rows(catalog), observed)
     );
     if (selected?.source) return selected.source;
     if (fresh && selected?.confirmsDetails) return fresh;
     if (selected || fresh || loaded || archived)
         check(() =>
             xtreamFavoriteCatalogSource(
+                client,
                 item,
                 catalogs.get('vod') ?? [],
                 observed
@@ -391,14 +391,12 @@ export async function savedXtreamMovieSource(
     return revoked.has(id) ? null : (loaded ?? archived);
 }
 
-function archivedXtreamMovieSource(item: Media) {
+function archivedXtreamMovieSource(client: XtreamClient, item: Media) {
     for (const details of rows([
         item.raw.localFavoriteDetails,
         { movie_data: item.raw },
     ])) {
-        const source = resolveXtreamVodPlaybackSource(
-            details as XtreamVodDetails
-        );
+        const source = resolveXtreamMoviePlayback(client, details);
         if (!source || source.streamId !== Number(item.providerId)) continue;
         try {
             if (validateXtreamFavoriteDetails(item, details)) return source;

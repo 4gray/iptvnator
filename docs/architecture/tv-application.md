@@ -493,6 +493,8 @@ With a saved TMDB ID, an independently matching catalog row can supply its own
 direct URL if the other title does not advertise that URL.
 When details are unavailable or refer to another stream, a matching row can
 use the provider stream URL if competing rows supply their own direct URLs.
+TV checks that each candidate yields a playable URL before ranking it and
+compares the resulting URLs across titles, regardless of how they were supplied.
 When available, a playable row confirming the fresh detail identity takes
 priority over a sparse row, regardless of catalog order.
 Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints

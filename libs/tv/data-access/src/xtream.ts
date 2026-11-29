@@ -1,7 +1,6 @@
 import {
     XtreamClient,
     xtreamCatalogTimestamp,
-    resolveXtreamVodPlaybackSource,
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
@@ -18,7 +17,6 @@ import {
     seriesForEpisode,
     xtreamId,
 } from '@iptvnator/tv/util';
-import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { FavoritesError } from './favorites-error';
 import { savedXtreamFavoriteHints } from './favorites-refs';
 import {
@@ -30,6 +28,7 @@ import {
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 import { XtreamCatalogOrder } from './xtream-catalog-order';
+import { resolveXtreamMoviePlayback } from './xtream-movie-playback';
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -365,16 +364,15 @@ export class XtreamProvider implements ProviderClient {
                   this.revokedMovieIds,
                   () => this.loadDetails(item, signal)
               )
-            : (resolveXtreamVodPlaybackSource(
-                  item.raw.details as XtreamVodDetails
-              ) ??
-              resolveXtreamVodPlaybackSource({
+            : (resolveXtreamMoviePlayback(this.client, item.raw.details) ??
+              resolveXtreamMoviePlayback(this.client, {
                   movie_data: item.raw,
-              } as unknown as XtreamVodDetails));
+              }));
         if (!source && !saved) {
             const detail = await this.details(item, signal);
-            source = resolveXtreamVodPlaybackSource(
-                detail.raw.details as XtreamVodDetails
+            source = resolveXtreamMoviePlayback(
+                this.client,
+                detail.raw.details
             );
         }
         if (!source)
@@ -385,15 +383,7 @@ export class XtreamProvider implements ProviderClient {
             throw new Error(
                 'Movie stream identity does not match the selected title.'
             );
-        return {
-            url:
-                source.directSource ??
-                this.client.stream(
-                    'movie',
-                    source.streamId,
-                    source.containerExtension
-                ),
-        };
+        return { url: source.url };
     }
     dispose() {
         this.catalogs.clear();
