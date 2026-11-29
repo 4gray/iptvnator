@@ -92,7 +92,7 @@ describe('Xtream startup refresh', () => {
         release();
         await expect(result).resolves.toEqual({ updateDate: 42 });
         subscription.unsubscribe();
-        expect(replaced).toHaveBeenCalledWith(source._id);
+        expect(replaced).toHaveBeenCalledWith([source._id, undefined]);
         expect(refresh.refreshLiveOnStartup).toHaveBeenCalledWith(
             source,
             {

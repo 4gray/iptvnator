@@ -166,7 +166,7 @@ export class SecondStreamPickerComponent {
         void this.loadSources();
         this.activity.liveCatalogReplacements$
             .pipe(takeUntilDestroyed())
-            .subscribe((sourceId) => {
+            .subscribe(([sourceId]) => {
                 const source = this.source();
                 if (
                     !this.closed &&

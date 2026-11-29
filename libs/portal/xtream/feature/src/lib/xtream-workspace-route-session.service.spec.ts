@@ -424,6 +424,41 @@ describe('XtreamWorkspaceRouteSession', () => {
         }
     );
 
+    it('rereads cached live rows and search after a failed replacement even with the same refresh date', async () => {
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live/11`;
+        playlistId.set(PLAYLIST_ID);
+        currentPlaylist.set(XTREAM_PLAYLIST);
+        xtreamStore.checkPortalStatus.mockResolvedValue('active');
+        isContentInitialized.set(true);
+        contentLoadStateByType.set({
+            live: 'ready',
+            vod: 'idle',
+            series: 'idle',
+        });
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(selectedCategoryId()).toBe(11);
+
+        const activity = TestBed.inject(SourceActivityService);
+        activity.notifyLiveCatalogReplacement('unrelated', true);
+        activity.notifyLiveCatalogReplacement(PLAYLIST_ID);
+        expect(xtreamStore.reloadLiveCatalog).not.toHaveBeenCalled();
+
+        xtreamStore.reloadLiveCatalog.mockImplementationOnce(async () => {
+            liveCategories.set([]);
+            liveStreams.set([]);
+            return true;
+        });
+        activity.notifyLiveCatalogReplacement(PLAYLIST_ID, true);
+        await flushEffects();
+
+        expect(liveStreams()).toEqual([]);
+        expect(selectedCategoryId()).toBeNull();
+        expect(xtreamStore.refreshSearchResults).toHaveBeenCalledTimes(1);
+        expect(currentPlaylist()).toEqual(XTREAM_PLAYLIST);
+        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+    });
+
     it('redirects a removed category on return when refresh completes during navigation', async () => {
         const live = `/workspace/xtreams/${PLAYLIST_ID}/live`;
         const oldUrl = `${live}/11?q=Sample`;

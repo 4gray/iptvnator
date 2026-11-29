@@ -35,6 +35,7 @@ import {
     shouldBootstrapXtreamPlaylist,
 } from './xtream-route-playlist';
 import {
+    observeFailedStartupLiveReplacement,
     reloadStartupLiveSelection,
     replaceStartupLiveCategoryUrl,
 } from './xtream-startup-live-category';
@@ -151,6 +152,11 @@ export class XtreamWorkspaceRouteSession {
                 }
             });
 
+        observeFailedStartupLiveReplacement(
+            this.activity,
+            this.xtreamStore,
+            this.destroyRef
+        );
         this.scheduleSyncRouteContext();
     }
 

@@ -176,6 +176,7 @@ describe('edit-time Xtream catalog refresh', () => {
                         isBusy: () => false,
                         begin: () => release,
                         invalidateLiveCatalogReads: jest.fn(),
+                        notifyLiveCatalogReplacement: jest.fn(),
                     },
                 },
                 { provide: XtreamPendingRestoreService, useValue: pending },
@@ -242,6 +243,35 @@ describe('edit-time Xtream catalog refresh', () => {
         );
         expect(db.saveXtreamCategories).not.toHaveBeenCalled();
         expect(db.clearXtreamImportCache).not.toHaveBeenCalled();
+        expect(
+            TestBed.inject(SourceActivityService).notifyLiveCatalogReplacement
+        ).not.toHaveBeenCalled();
+    });
+
+    it('notifies live readers after clearing incomplete rows and releasing the source', async () => {
+        const optedIn = { ...playlist, autoRefresh: true };
+        readCurrent.mockResolvedValue(optedIn);
+        db.saveXtreamContent.mockRejectedValueOnce(new Error('Write failed'));
+        const notify = jest.mocked(
+            TestBed.inject(SourceActivityService).notifyLiveCatalogReplacement
+        );
+
+        await expect(
+            service.refreshLiveOnStartup(optedIn, {
+                type: 'live',
+                categories: [],
+                content: [{ category_id: '7', stream_id: 42 }],
+            })
+        ).rejects.toThrow('Write failed');
+
+        expect(db.clearXtreamImportCache).toHaveBeenCalledWith('p', 'live');
+        expect(notify).toHaveBeenCalledWith('p', true);
+        expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+            notify.mock.invocationCallOrder[0]
+        );
+        expect(
+            db.clearXtreamImportCache.mock.invocationCallOrder[0]
+        ).toBeLessThan(notify.mock.invocationCallOrder[0]);
     });
 
     it('stamps startup categories with the lock list committed after an overlapping edit', async () => {

@@ -7,7 +7,9 @@ export class SourceActivityService {
     private readonly counts = signal<ReadonlyMap<string, number>>(new Map());
     private readonly waiters = new Set<() => void>();
     private readonly liveCatalogRevisions = new Map<string, number>();
-    private readonly liveCatalogReplacements = new Subject<string>();
+    private readonly liveCatalogReplacements = new Subject<
+        [sourceId: string, failed?: true]
+    >();
     readonly liveCatalogReplacements$ =
         this.liveCatalogReplacements.asObservable();
 
@@ -23,9 +25,9 @@ export class SourceActivityService {
         );
     }
 
-    notifyLiveCatalogReplacement(sourceId: string): void {
+    notifyLiveCatalogReplacement(sourceId: string, failed?: true): void {
         this.invalidateLiveCatalogReads(sourceId);
-        this.liveCatalogReplacements.next(sourceId);
+        this.liveCatalogReplacements.next([sourceId, failed]);
     }
 
     /** Subscribe to completed activity holds; callers can recheck availability. */

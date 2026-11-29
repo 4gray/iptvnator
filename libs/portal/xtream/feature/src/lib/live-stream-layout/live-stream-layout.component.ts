@@ -763,7 +763,7 @@ export class LiveStreamLayoutComponent
         this.sourceActivity.liveCatalogReplacements$
             .pipe(takeUntilDestroyed())
             .subscribe(
-                (playlistId) => void this.refreshActiveLiveCategory(playlistId)
+                ([sourceId]) => void this.refreshActiveLiveCategory(sourceId)
             );
         effect((onCleanup) => {
             const intervalId = window.setInterval(() => {

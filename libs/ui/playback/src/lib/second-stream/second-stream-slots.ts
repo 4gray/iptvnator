@@ -62,7 +62,7 @@ export class SecondStreamSlots {
         });
         inject(SourceActivityService)
             .liveCatalogReplacements$.pipe(takeUntilDestroyed())
-            .subscribe((sourceId) => {
+            .subscribe(([sourceId]) => {
                 for (const [slot, entry] of this.entries())
                     void this.rebindLiveCategory(slot, entry, sourceId);
             });

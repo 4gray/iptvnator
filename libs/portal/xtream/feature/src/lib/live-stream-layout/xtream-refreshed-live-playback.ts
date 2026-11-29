@@ -55,7 +55,7 @@ export function observeExternalLiveCatalog(
     const destroyRef = inject(DestroyRef);
     inject(SourceActivityService)
         .liveCatalogReplacements$.pipe(takeUntilDestroyed(destroyRef))
-        .subscribe((playlistId) => {
+        .subscribe(([playlistId]) => {
             const sources = new Set(
                 [...sessions.values(), ...pending.values()].map(
                     ({ source }) => source

@@ -113,6 +113,7 @@ export class XtreamSelectedCatalogRefreshService {
         let snapshot: XtreamPendingRestoreSnapshot | null = null;
         let historyPrepared = false;
         let replacementStarted = false;
+        let notifyFailedStartup = false;
         let acceptedConnectionChanged = false;
         let original: PlaylistMeta | null = null;
         let markersStaged = false;
@@ -202,12 +203,9 @@ export class XtreamSelectedCatalogRefreshService {
                 playlist._id,
                 {
                     contentTypes: types,
-                    ...(startup
-                        ? {
-                              startupCondition:
-                                  xtreamStartupRefreshCondition(playlist),
-                          }
-                        : {}),
+                    startupCondition: startup
+                        ? xtreamStartupRefreshCondition(playlist)
+                        : undefined,
                 }
             );
             if (invalidated.skipped) {
@@ -402,27 +400,28 @@ export class XtreamSelectedCatalogRefreshService {
                             'failed'
                         );
                     } finally {
-                        if (
-                            !(await this.db.clearXtreamImportCache(
-                                playlist._id,
-                                type
-                            ))
-                        )
-                            cleanupFailed = true;
+                        const cleared = await this.db.clearXtreamImportCache(
+                            playlist._id,
+                            type
+                        );
+                        cleanupFailed ||= !cleared;
                     }
                 } catch {
                     cleanupFailed = true;
                 }
             }
+            if (!cleanupFailed && !connectionChanged && updateDate !== false)
+                return { updateDate, recoveryFailed: true };
+            notifyFailedStartup = startup !== undefined && replacementStarted;
             if (cleanupFailed)
                 throw new Error('Could not clear incomplete catalog cache.');
-            if (!connectionChanged && updateDate !== false)
-                return { updateDate, recoveryFailed: true };
             if (error === STARTUP_REFRESH_SUPERSEDED) return false;
             throw error;
         } finally {
             this.progressState.set(null);
             release();
+            if (notifyFailedStartup)
+                this.activity.notifyLiveCatalogReplacement(playlist._id, true);
         }
     }
 }
