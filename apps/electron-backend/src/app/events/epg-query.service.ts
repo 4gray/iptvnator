@@ -211,6 +211,15 @@ export class EpgQueryService {
 
         try {
             const db = await getDatabase();
+            if (
+                validIds.length > CHANNEL_LOOKUP_CHUNK_SIZE &&
+                !(await this.hasAnyEpgPrograms(db))
+            ) {
+                for (const channelId of validIds) {
+                    result[channelId] = null;
+                }
+                return result;
+            }
             const now = this.toAiringInstantIso(options.nowMs);
             const sourceUrls = this.normalizeSourceUrls(options.sourceUrls);
 
@@ -787,6 +796,13 @@ export class EpgQueryService {
             return [];
         }
 
+        if (
+            uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE &&
+            !(await this.hasAnyEpgChannels(db))
+        ) {
+            return [];
+        }
+
         // Chunk so the bound-parameter count stays well under SQLite's limit even
         // for large playlists (the per-chunk query binds each key up to 4×).
         const candidates: EpgChannelMetadata[] = [];
@@ -801,6 +817,22 @@ export class EpgQueryService {
             );
         }
         return candidates;
+    }
+
+    private async hasAnyEpgPrograms(db: EpgDatabase): Promise<boolean> {
+        const rows = await db
+            .select({ id: schema.epgPrograms.id })
+            .from(schema.epgPrograms)
+            .limit(1);
+        return rows.length > 0;
+    }
+
+    private async hasAnyEpgChannels(db: EpgDatabase): Promise<boolean> {
+        const rows = await db
+            .select({ id: schema.epgChannels.id })
+            .from(schema.epgChannels)
+            .limit(1);
+        return rows.length > 0;
     }
 
     private async selectChannelMetadataCandidatesChunk(

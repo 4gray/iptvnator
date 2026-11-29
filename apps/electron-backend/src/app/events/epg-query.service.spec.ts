@@ -478,18 +478,56 @@ describe('EpgQueryService', () => {
         ).toBe(true);
     });
 
+    it('returns empty metadata without chunked queries when epg_channels is empty', async () => {
+        const select = jest.fn(() => ({
+            from: jest.fn(() => ({
+                limit: jest.fn().mockResolvedValue([]),
+            })),
+        }));
+        getDatabase.mockResolvedValue({ select });
+
+        const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
+        const result = await service.getChannelMetadata(ids);
+
+        expect(select).toHaveBeenCalledTimes(1);
+        expect(Object.keys(result)).toHaveLength(600);
+    });
+
+    it('returns null current programs without chunked queries when epg_programs is empty', async () => {
+        const select = jest.fn(() => ({
+            from: jest.fn(() => ({
+                limit: jest.fn().mockResolvedValue([]),
+            })),
+        }));
+        getDatabase.mockResolvedValue({ select });
+
+        const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
+        const result = await service.getCurrentProgramsBatch(ids);
+
+        expect(select).toHaveBeenCalledTimes(1);
+        expect(Object.keys(result)).toHaveLength(600);
+        expect(result['ch-0']).toBeNull();
+    });
+
     it('chunks the candidate lookup to bound SQL parameters for large batches', async () => {
         // Each candidate-lookup query binds every key up to 4× (raw/lower ×
         // id/displayName), so a large batch is split to stay under SQLite's
         // SQLITE_LIMIT_VARIABLE_NUMBER.
-        const select = jest.fn(() => createSelectChain([], []));
+        const select = jest
+            .fn()
+            .mockReturnValueOnce({
+                from: jest.fn(() => ({
+                    limit: jest.fn().mockResolvedValue([{ id: 'any' }]),
+                })),
+            })
+            .mockImplementation(() => createSelectChain([], []));
         getDatabase.mockResolvedValue({ select });
 
         const ids = Array.from({ length: 600 }, (_, i) => `ch-${i}`);
         await service.getChannelMetadata(ids); // no sourceUrls → candidate lookup only
 
-        // 600 unique keys → ceil(600 / 500) = 2 chunked candidate-lookup queries.
-        expect(select).toHaveBeenCalledTimes(2);
+        // 1 presence probe + ceil(600 / 500) = 2 chunked candidate-lookup queries.
+        expect(select).toHaveBeenCalledTimes(3);
     });
 
     /** Records the LIMIT (= channel ids bound) of each current-programme query. */
@@ -503,11 +541,16 @@ describe('EpgQueryService', () => {
                 return Promise.resolve([]);
             });
             // Candidate lookups await where() directly; programme queries
-            // continue with groupBy().limit().
+            // continue with groupBy().limit(); presence probes call from().limit(1).
             const where = jest.fn(() =>
                 Object.assign(Promise.resolve([]), chain)
             );
-            return { from: jest.fn(() => ({ where })) };
+            return {
+                from: jest.fn(() => ({
+                    where,
+                    limit: jest.fn().mockResolvedValue([{ id: 1 }]),
+                })),
+            };
         });
         getDatabase.mockResolvedValue({ select });
         return programLimits;
