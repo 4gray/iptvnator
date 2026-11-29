@@ -1,4 +1,4 @@
-import { CouchDetailFocus } from './couch-detail';
+import { CouchDetailFocus, DETAIL_HOLD_MS } from './couch-detail';
 
 describe('CouchDetailFocus', () => {
     let detail: CouchDetailFocus;
@@ -62,15 +62,52 @@ describe('CouchDetailFocus', () => {
         expect(document.activeElement).toBe(element('#play'));
     });
 
-    it('leaves the selection where the user moves it afterwards', async () => {
+    it('takes the selection back while the page is still filling in', async () => {
         openPage();
         await settle();
-        element('#trailer').focus();
 
-        document.body.appendChild(document.createElement('div'));
+        // The TV layer or a late part of the page moves it elsewhere.
+        element('#back').focus();
         await settle();
 
-        expect(document.activeElement).toBe(element('#trailer'));
+        expect(document.activeElement).toBe(element('#play'));
+    });
+
+    it('lets go once the page has had time to fill in', async () => {
+        openPage();
+        await settle();
+        jest.advanceTimersByTime(DETAIL_HOLD_MS);
+
+        element('#back').focus();
+        await settle();
+
+        expect(document.activeElement).toBe(element('#back'));
+    });
+
+    it.each(['keydown', 'pointerdown'])(
+        'leaves the selection where the user moves it with a %s',
+        async (type) => {
+            openPage();
+            await settle();
+            element('#play').dispatchEvent(new Event(type, { bubbles: true }));
+            element('#trailer').focus();
+
+            document.body.appendChild(document.createElement('div'));
+            await settle();
+
+            expect(document.activeElement).toBe(element('#trailer'));
+        }
+    );
+
+    it('selects Play however late the page offers it', async () => {
+        openPage(true);
+        await settle();
+        element('#back').focus();
+        jest.advanceTimersByTime(DETAIL_HOLD_MS * 2);
+        element('#play').removeAttribute('disabled');
+        await settle();
+
+        expect(document.activeElement).toBe(element('#play'));
     });
 
     it.each(['keydown', 'pointerdown'])(
@@ -93,6 +130,7 @@ describe('CouchDetailFocus', () => {
         await settle();
         element('#trailer').focus();
 
+        jest.advanceTimersByTime(DETAIL_HOLD_MS + 1);
         history.replaceState(null, '', '/movies/2');
         document.body.appendChild(document.createElement('div'));
         await settle();

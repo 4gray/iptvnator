@@ -52,8 +52,9 @@ when the Electron bridge exists.
   Page Up / Page Down for native paging (`ChannelScrollFocusDirective`,
   `getChannelZapDirection`).
 - Opening a film or series page selects its Play or Resume button as soon as
-  it is available (`CouchDetailFocus`), unless the user acted on the page first
-  or an overlay is open.
+  it is available (`CouchDetailFocus`) and keeps it for four seconds while the
+  page fills in. A key or a click hands the selection to the user at once, and
+  an open overlay keeps it.
 - A channel change made on the picture or in fullscreen keeps the picture
   selected while the player is rebuilt, until another key or a click.
 - Fullscreen goes through the player's own button, marked
