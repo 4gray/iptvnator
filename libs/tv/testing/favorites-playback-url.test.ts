@@ -34,6 +34,49 @@ function favorite(snapshot: { releaseYear: string; tmdbId?: string }) {
     return item;
 }
 
+test('missing playback fields in Xtream details preserve the verified catalog fallback', async () => {
+    const item = favorite({ releaseYear: '2020', tmdbId: '100' });
+    const transport = new ProviderTransport('https://backend.example');
+    let details: unknown;
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_vod_info') {
+            if (!details) throw new Error('Details unavailable');
+            return details;
+        }
+        assert.equal(params.action, 'get_vod_streams');
+        return [
+            {
+                stream_id: 42,
+                tmdb_id: 100,
+                year: 2020,
+                container_extension: 'mp4',
+            },
+            {
+                stream_id: 42,
+                tmdb_id: 200,
+                year: 2021,
+                direct_source: 'https://media.example/distinct.mp4',
+            },
+        ];
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    try {
+        for (const response of [
+            undefined,
+            { info: [], movie_data: [] },
+            { movie_data: { stream_id: 42, container_extension: '.mp4' } },
+        ]) {
+            details = response;
+            assert.equal(
+                (await provider.resolve(item, signal)).url,
+                'https://provider.example/movie/synthetic/fixture/42.mp4'
+            );
+        }
+    } finally {
+        provider.dispose();
+    }
+});
+
 test('conflicting Xtream rows cannot share the same effective playback URL', async () => {
     const item = favorite({ releaseYear: '2020', tmdbId: '100' });
     const direct = {

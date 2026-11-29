@@ -372,8 +372,12 @@ export async function savedXtreamMovieSource(
             if (signal.aborted || (!loaded && !archived)) throw failure;
             return undefined;
         });
-    const observed =
+    const detailHints =
         details && currentMatches ? xtreamDetailHints(details) : undefined;
+    const observed =
+        fresh || detailHints?.tmdbId || detailHints?.releaseYear
+            ? detailHints
+            : undefined;
     const selected = check(() =>
         xtreamFavoriteCatalogSource(client, item, rows(catalog), observed)
     );

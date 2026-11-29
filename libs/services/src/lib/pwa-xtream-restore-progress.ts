@@ -27,19 +27,17 @@ const record = (value: unknown): value is StoredMap =>
 /** Each list and its receipt commit in one blob; subsequent user edits keep the receipt. */
 export class PwaXtreamRestoreProgress {
     readonly id: string;
-    private readonly legacyId?: string;
     constructor(
         private readonly storage: UserDataStorage,
         private readonly playlistId: string,
         private readonly state: XtreamPendingRestoreState
     ) {
-        // Old parked states have no explicit ID. Canonical normalized state is an exact receipt.
+        // Parked states without an ID keep the receipt used by every legacy restore step.
         if (state.favoritesRestoreId !== undefined) {
             this.id = state.favoritesRestoreId;
         } else {
             const normalized = normalizeXtreamPendingRestoreState(state);
-            this.id = JSON.stringify(normalized);
-            this.legacyId = JSON.stringify({
+            this.id = JSON.stringify({
                 ...normalized,
                 favorites: xtreamFavoritesForLegacyReceipt(
                     normalized.favorites
@@ -198,10 +196,7 @@ export class PwaXtreamRestoreProgress {
     private receipt(map: StoredMap, favorites = false): Receipt | undefined {
         const receipts = map[XTREAM_RESTORE_RECEIPTS];
         const saved = record(receipts) ? receipts[this.playlistId] : undefined;
-        if (!record(saved)) return undefined;
-        const id = saved['id'];
-        if (typeof id !== 'string' || (id !== this.id && id !== this.legacyId))
-            return undefined;
+        if (!record(saved) || saved['id'] !== this.id) return undefined;
         if (
             favorites &&
             (!Array.isArray(saved['keys']) ||
@@ -214,7 +209,7 @@ export class PwaXtreamRestoreProgress {
         )
             throw new Error('Stored server restore target is unreadable.');
         return {
-            id,
+            id: this.id,
             ...(Array.isArray(saved['serverList'])
                 ? { serverList: saved['serverList'] }
                 : {}),

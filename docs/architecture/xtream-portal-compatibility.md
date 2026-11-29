@@ -335,6 +335,8 @@ Each browser list write stores its restore receipt in the same JSON blob, under
 `__iptvnator_xtream_restore_receipts__` outside the playlist arrays. Ordinary
 list edits preserve that internal metadata, so retries skip completed list writes
 and cannot undo later removals, reordering, history updates or playback progress.
+Parked browser restores without an explicit ID reuse their historical receipt
+for lists and category visibility, while restoring the full normalized favorite metadata.
 A bounded per-playlist receipt remembers the imported keys still owned by the
 archive. Explicit removal shrinks that set atomically, requiring no extra quota
 space for a tombstone; a later re-add owns its current snapshot. Catalog hydration and
