@@ -1,3 +1,4 @@
+import { isCouchModeActive } from '@iptvnator/shared/interfaces';
 import { isTypingInInput } from './keyboard';
 import { RemoteChannelDirection } from './remote-channel-navigation';
 
@@ -41,7 +42,8 @@ function isInsideScrollableRegion(
  * remote's channel keys do: `up` is the previous channel of the list, `down`
  * the next one. Null when the key belongs to something else: another handler, a
  * text field, a dialog or menu, a scrollable region, a modifier shortcut, or a
- * view that is inert behind a drawer.
+ * view that is inert behind a drawer. In couch mode they are a remote's channel
+ * keys, so a focused list does not keep them for paging.
  *
  * `boundary` is the host element of the live view.
  */
@@ -60,7 +62,8 @@ export function getChannelZapDirection(
         isTypingInInput(event) ||
         boundary.closest('[inert]') ||
         isInsideOverlaySurface(event) ||
-        isInsideScrollableRegion(event.target, boundary)
+        (!isCouchModeActive(boundary.ownerDocument) &&
+            isInsideScrollableRegion(event.target, boundary))
     ) {
         return null;
     }

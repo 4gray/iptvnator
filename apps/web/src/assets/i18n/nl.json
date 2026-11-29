@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "Laatste weergave herstellen",
         "STARTUP_WINDOW_MODE": "Venster bij opstarten",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Kies hoe het desktopvenster opent: op de laatste grootte, gemaximaliseerd of op volledig scherm. Geldt vanaf de volgende start. Druk op elk moment op F11 om volledig scherm in of uit te schakelen.",
+        "COUCH_MODE": "Bankmodus",
+        "COUCH_MODE_DESCRIPTION": "Navigeer met een tv-afstandsbediening of de pijltoetsen: pijlen verplaatsen, Enter selecteert, Terug gaat omhoog. Home wisselt tussen lijst en beeld, tweemaal voor de sectiepictogrammen. De muis blijft werken.",
         "STARTUP_WINDOW_MODE_NORMAL": "Laatste venstergrootte",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Gemaximaliseerd",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Volledig scherm",

@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "還原上次畫面",
         "STARTUP_WINDOW_MODE": "啟動時的視窗",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "選擇桌面視窗的開啟方式：上次的大小、最大化或全螢幕。下次啟動時生效。隨時按 F11 進入或離開全螢幕。",
+        "COUCH_MODE": "沙發模式",
+        "COUCH_MODE_DESCRIPTION": "使用電視遙控器或方向鍵瀏覽：方向鍵移動，Enter 選取，返回鍵回到上一層。Home 鍵在清單與畫面之間切換，按兩次移至區段圖示。滑鼠照常可用。",
         "STARTUP_WINDOW_MODE_NORMAL": "上次視窗大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全螢幕",

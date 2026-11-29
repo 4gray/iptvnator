@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "Restaurar última vista",
         "STARTUP_WINDOW_MODE": "Ventana al iniciar",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Elige cómo se abre la ventana de escritorio: con su último tamaño, maximizada o a pantalla completa. Se aplica en el próximo inicio. Pulsa F11 en cualquier momento para entrar o salir de la pantalla completa.",
+        "COUCH_MODE": "Modo sofá",
+        "COUCH_MODE_DESCRIPTION": "Navega con un mando de TV o las flechas: las flechas mueven, Intro selecciona y Atrás sube un nivel. Inicio alterna entre la lista y la imagen; dos veces, los iconos de sección. El ratón sigue funcionando.",
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamaño de ventana",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Pantalla completa",

@@ -42,6 +42,7 @@ import {
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
 import { AppDateLocaleService } from './app-date-locales';
+import { CouchModeService } from './couch-mode/couch-mode.service';
 import { SettingsService } from './services/settings.service';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
@@ -101,6 +102,7 @@ export class AppComponent implements OnInit {
     private settingsStore = inject(SettingsStore);
     private readonly epgSources = inject(EpgSourceSettingsService);
     private playbackKeepAwake = inject(PlaybackKeepAwakeService);
+    private readonly couchMode = inject(CouchModeService);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly parentalLockEnforcement = inject(
         ParentalLockEnforcementService
@@ -137,6 +139,9 @@ export class AppComponent implements OnInit {
         // Keep the display awake while a built-in player is playing video
         // (Electron powerSaveBlocker / PWA Screen Wake Lock, issue #1095).
         this.playbackKeepAwake.start();
+
+        // Opt-in navigation with a TV remote; does nothing while switched off.
+        void this.couchMode.start();
 
         // Parental lock: load the PIN hash and lock store, then keep the
         // in-memory catalogs in step with lock/unlock (issue #285).

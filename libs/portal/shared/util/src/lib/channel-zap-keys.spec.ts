@@ -95,6 +95,16 @@ describe('getChannelZapDirection', () => {
         expect(press(add('button', list), { key: 'PageDown' })).toBeNull();
     });
 
+    it('zaps from a scrollable list in couch mode', () => {
+        const list = add('div');
+        makeScrollable(list, 500);
+        document.documentElement.classList.add('couch-mode');
+
+        expect(press(add('button', list), { key: 'PageDown' })).toBe('down');
+
+        document.documentElement.classList.remove('couch-mode');
+    });
+
     it('zaps from a list that has nothing to scroll', () => {
         const list = add('div');
         makeScrollable(list, 100);

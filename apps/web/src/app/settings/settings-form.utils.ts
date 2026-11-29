@@ -117,6 +117,7 @@ export function createSettingsForm(
         vlcPlayerArguments: '',
         vlcReuseInstance: false,
         remoteControl: false,
+        couchMode: false,
         remoteControlPort: [
             8765,
             [
@@ -283,6 +284,7 @@ export function createSettingsFromFormValue(
         ),
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
+        couchMode: value.couchMode ?? false,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
         embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,

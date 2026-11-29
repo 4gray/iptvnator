@@ -24,8 +24,10 @@ const playbackPositionStorageMethods = [
 @Injectable({ providedIn: 'root' })
 export class RuntimeCapabilitiesService {
     get supportsHostedServer(): boolean {
-        return this.hasElectronMethod('hostedServerControl') &&
-            this.hasElectronMethod('hostedServerAccessCode');
+        return (
+            this.hasElectronMethod('hostedServerControl') &&
+            this.hasElectronMethod('hostedServerAccessCode')
+        );
     }
 
     get supportsHistoryStorage(): boolean {
@@ -108,6 +110,11 @@ export class RuntimeCapabilitiesService {
      * escapable on Windows/Linux, where the title bar is hidden — so the
      * setting is offered only when both halves exist.
      */
+    /** The remote's Back key reaches the couch mode through this gesture. */
+    get supportsCouchMode(): boolean {
+        return this.hasElectronMethod('onWindowBackRequested');
+    }
+
     get supportsStartupWindowMode(): boolean {
         return (
             this.hasElectronMethod('updateSettings') &&

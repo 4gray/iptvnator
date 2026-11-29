@@ -526,6 +526,7 @@
                         type="button"
                         class="embedded-mpv-player__control-button"
                         [disabled]="!canFullscreen()"
+                        data-player-fullscreen-toggle
                         (click)="toggleFullscreen()"
                         [attr.aria-label]="fullscreenLabel()"
                         [matTooltip]="fullscreenLabel()"

@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "Przywróć ostatni widok",
         "STARTUP_WINDOW_MODE": "Okno przy uruchomieniu",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Wybierz, jak otwiera się okno aplikacji: w ostatnim rozmiarze, zmaksymalizowane lub na pełnym ekranie. Obowiązuje od następnego uruchomienia. Naciśnij F11 w dowolnym momencie, aby włączyć lub wyłączyć pełny ekran.",
+        "COUCH_MODE": "Tryb kanapowy",
+        "COUCH_MODE_DESCRIPTION": "Nawiguj pilotem TV lub strzałkami: strzałki przesuwają, Enter wybiera, Wstecz cofa o poziom. Home przełącza między listą a obrazem, dwukrotnie — ikony sekcji. Mysz nadal działa.",
         "STARTUP_WINDOW_MODE_NORMAL": "Ostatni rozmiar okna",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Zmaksymalizowane",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Pełny ekran",

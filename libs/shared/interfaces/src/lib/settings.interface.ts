@@ -246,6 +246,11 @@ export interface Settings {
     vlcReuseInstance: boolean;
     remoteControl: boolean;
     remoteControlPort: number;
+    /**
+     * Desktop couch mode: navigation with a TV remote's arrows, OK and Back.
+     * Applied on the next app start.
+     */
+    couchMode?: boolean;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
     /** Custom live recording folder path (uses system Downloads folder if not set) */

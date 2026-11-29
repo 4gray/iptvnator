@@ -114,6 +114,28 @@ describe('WorkspaceBackGesturesService', () => {
         jest.restoreAllMocks();
     });
 
+    describe('a Back another layer handles', () => {
+        it('runs nothing when the request is prevented', () => {
+            createService();
+            const handled = jest.fn((event: Event) => event.preventDefault());
+            document.addEventListener('iptvnator:back-request', handled);
+
+            windowGesture('app-command');
+
+            expect(handled).toHaveBeenCalledTimes(1);
+            expect(backNavigation.goBack).not.toHaveBeenCalled();
+            document.removeEventListener('iptvnator:back-request', handled);
+        });
+
+        it('runs Back when nobody takes the request', () => {
+            createService();
+
+            windowGesture('app-command');
+
+            expect(backNavigation.goBack).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('mouse Back button', () => {
         it('runs Back and keeps the browser from its own history step', () => {
             createService();

@@ -14,6 +14,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     startupWindowMode: 'general',
     stripCountryPrefix: 'general',
     portalConnectivityGuard: 'general',
+    couchMode: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
@@ -58,6 +59,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
  */
 export const SETTINGS_RESTART_CONTROLS: Readonly<Record<string, string>> = {
     startupWindowMode: 'SETTINGS.STARTUP_WINDOW_MODE',
+    couchMode: 'SETTINGS.COUCH_MODE',
     embeddedMpvFrameCopy: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
 };
 

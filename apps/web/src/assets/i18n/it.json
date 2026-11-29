@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "Ripristina ultima vista",
         "STARTUP_WINDOW_MODE": "Finestra all'avvio",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Scegli come si apre la finestra dell'app: con l'ultima dimensione, ingrandita o a schermo intero. Si applica al prossimo avvio. Premi F11 in qualsiasi momento per entrare o uscire dallo schermo intero.",
+        "COUCH_MODE": "Modalità divano",
+        "COUCH_MODE_DESCRIPTION": "Naviga con un telecomando TV o con le frecce: le frecce spostano, Invio seleziona, Indietro risale. Home alterna tra elenco e immagine; due volte per le icone delle sezioni. Il mouse continua a funzionare.",
         "STARTUP_WINDOW_MODE_NORMAL": "Ultima dimensione della finestra",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Ingrandita",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Schermo intero",

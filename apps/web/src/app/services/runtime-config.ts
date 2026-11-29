@@ -1,3 +1,4 @@
+import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
 import { AppConfig } from '../../environments/environment';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 
@@ -14,7 +15,8 @@ export function resolveBackendUrl(
 }
 
 export function getRuntimeBackendUrl(): string {
-    if (sourceConnection() && !globalThis.window?.electron) return sourceConnection()!.apiUrl;
+    if (sourceConnection() && !globalThis.window?.electron)
+        return sourceConnection()!.apiUrl;
     return resolveBackendUrl(
         globalThis.window?.__IPTVNATOR_CONFIG__,
         AppConfig.BACKEND_URL
@@ -30,15 +32,15 @@ export interface ServiceWorkerRuntimeContext {
 /** The native bridge exists at document start, before the layout script adds CSS classes. */
 export function isAndroidShellRuntime(): boolean {
     const scope = globalThis.window as
-        | (Window & { TvShell?: { postMessage?: unknown } })
-        | undefined;
+        (Window & { TvShell?: { postMessage?: unknown } }) | undefined;
     if (!scope) return false;
     const classes = scope.document.documentElement.classList;
     return (
         typeof scope.TvShell?.postMessage === 'function' ||
         'HostedAccessApi' in scope ||
         classes.contains('android-tv-shell') ||
-        classes.contains('tv-shell')
+        // The desktop couch mode loads the TV layer, and its class, too.
+        (classes.contains('tv-shell') && !classes.contains(COUCH_MODE_CLASS))
     );
 }
 

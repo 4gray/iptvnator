@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "استرجع آخر عرض",
         "STARTUP_WINDOW_MODE": "النافذة عند البدء",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "اختار كيفاش تتحل نافذة سطح المكتب: بآخر حجم ديالها، ولا مكبّرة، ولا بملء الشاشة. كيتطبق فالتشغيل الجاي. ضغط على F11 فأي وقت باش تدخل ولا تخرج من ملء الشاشة.",
+        "COUCH_MODE": "وضع الفوطوي",
+        "COUCH_MODE_DESCRIPTION": "تنقّل بالتيليكوموند ولا بالسهام: السهام كيحرّكو، Enter كيختار، والرجوع كيطلّعك مستوى. زر Home كيبدّل بين اللائحة والصورة، وجوج مرات للأيقونات ديال الأقسام. الفأرة باقا خدامة.",
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم ديال النافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",

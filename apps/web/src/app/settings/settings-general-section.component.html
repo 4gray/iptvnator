@@ -124,6 +124,34 @@
                 </div>
             </div>
 
+            @if (supportsCouchMode()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-mode"
+                    data-test-id="couch-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="couch-mode-label">
+                            {{ 'SETTINGS.COUCH_MODE' | translate }}
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_RESTART' | translate
+                            }}</span>
+                        </h4>
+                        <p id="couch-mode-description">
+                            {{ 'SETTINGS.COUCH_MODE_DESCRIPTION' | translate }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="couchMode"
+                            aria-labelledby="couch-mode-label"
+                            aria-describedby="couch-mode-description"
+                            data-test-id="couch-mode-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
             @if (supportsStartupWindowMode()) {
                 <div
                     class="setting-item"

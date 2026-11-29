@@ -118,6 +118,7 @@ export const DEFAULT_SETTINGS = {
     vlcPlayerArguments: '',
     vlcReuseInstance: false,
     remoteControl: false,
+    couchMode: false,
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],

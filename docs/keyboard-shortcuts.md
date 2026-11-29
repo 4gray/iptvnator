@@ -24,6 +24,9 @@ Press `?` or `Shift+/` in the workspace to open the in-app shortcuts list.
 | Dialogs and lists | `Enter`                     | Run the selected command or open a focused item            |
 | Dialogs and lists | `Escape`                    | Close dialogs and dismiss overlays                         |
 
+[Couch mode](architecture/couch-mode.md#keys) (Settings → General) adds
+navigation with a TV remote or the arrow keys.
+
 The desktop app can also open at its last size, maximized, or fullscreen on
 every launch (Settings → General → "Window on startup"), and `iptvnator
 --fullscreen` forces a single fullscreen launch for TV or HTPC autostart

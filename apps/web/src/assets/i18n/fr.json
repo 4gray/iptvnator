@@ -652,6 +652,8 @@
         "STARTUP_BEHAVIOR_RESTORE_LAST_VIEW": "Restaurer la dernière vue",
         "STARTUP_WINDOW_MODE": "Fenêtre au démarrage",
         "STARTUP_WINDOW_MODE_DESCRIPTION": "Choisissez comment la fenêtre de bureau s'ouvre : à sa dernière taille, agrandie ou en plein écran. S'applique au prochain démarrage. Appuyez sur F11 à tout moment pour passer en plein écran ou le quitter.",
+        "COUCH_MODE": "Mode salon",
+        "COUCH_MODE_DESCRIPTION": "Naviguez avec une télécommande ou les flèches : les flèches déplacent la sélection, Entrée valide, Retour remonte. Accueil alterne entre la liste et l’image, deux fois pour les icônes de section. La souris reste utilisable.",
         "STARTUP_WINDOW_MODE_NORMAL": "Dernière taille de fenêtre",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Agrandie",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Plein écran",
