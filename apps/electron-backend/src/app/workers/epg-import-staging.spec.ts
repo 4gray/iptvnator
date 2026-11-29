@@ -116,4 +116,41 @@ describe('EpgImportStaging', () => {
             'EPG import has already committed'
         );
     });
+
+    it('aborts commit before SQLite publication when cancel hooks reject', () => {
+        const db = createStagingDatabaseMock();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined
+        );
+        staging.insertChannels([
+            {
+                id: 'ch-1',
+                displayName: [{ lang: '', value: 'Channel 1' }],
+                icon: [],
+                url: [],
+            },
+        ]);
+        staging.insertPrograms([makeProgram(1)]);
+
+        expect(() =>
+            staging.commit(undefined, { shouldAbort: () => true })
+        ).toThrow('EPG import cancelled');
+
+        let abortOnProgram = false;
+        expect(() =>
+            staging.commit(undefined, {
+                shouldAbort: () => {
+                    const should = abortOnProgram;
+                    abortOnProgram = true;
+                    return should;
+                },
+            })
+        ).toThrow('EPG import cancelled');
+
+        expect(() =>
+            staging.commit(undefined, { onBeforeCommit: () => false })
+        ).toThrow('EPG import cancelled');
+    });
 });
