@@ -2,7 +2,12 @@
  * Everything the couch mode runs once it is switched on. Imported on demand, so
  * the application's initial download does not carry it.
  */
-import { CouchController, CouchTvShell } from './couch-controller';
+import {
+    CouchController,
+    CouchTvShell,
+    OPEN_OVERLAY,
+} from './couch-controller';
+import { CouchDetailFocus } from './couch-detail';
 import { CouchSeek } from './couch-seek';
 import { CouchSelection } from './couch-selection';
 
@@ -16,6 +21,14 @@ export function startCouchRuntime(doc: Document): () => void {
         new CouchSeek(doc, view?.electron),
         () => view?.__tvShell
     );
+    const detail = new CouchDetailFocus(
+        doc,
+        () => !doc.querySelector(OPEN_OVERLAY)
+    );
     controller.attach();
-    return () => controller.detach();
+    detail.attach();
+    return () => {
+        controller.detach();
+        detail.detach();
+    };
 }

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+    addXtreamPortal,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -9,6 +10,7 @@ import {
     saveSettings,
     setSwitch,
     test,
+    waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import {
     addLiveFormatPortal,
@@ -48,6 +50,16 @@ const playingChannel = (page: Page) =>
         )
         .first();
 
+async function enableCouchMode(page: Page): Promise<void> {
+    await openSettings(page);
+    await page.locator('[data-test-id="settings-section-general"]').click();
+    await setSwitch(
+        page.locator('[data-test-id="couch-mode-toggle"] [role="switch"]'),
+        true
+    );
+    await saveSettings(page);
+}
+
 const pictureFocused = (page: Page) =>
     page.evaluate(
         () => !!document.activeElement?.hasAttribute('data-couch-picture')
@@ -63,17 +75,7 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
 
     try {
         await configureLiveFormat(app.mainWindow, 'videojs', 'ts');
-        await openSettings(app.mainWindow);
-        await app.mainWindow
-            .locator('[data-test-id="settings-section-general"]')
-            .click();
-        await setSwitch(
-            app.mainWindow.locator(
-                '[data-test-id="couch-mode-toggle"] [role="switch"]'
-            ),
-            true
-        );
-        await saveSettings(app.mainWindow);
+        await enableCouchMode(app.mainWindow);
         // Saving is enough: the arrows move the selection at once.
         await expect.poll(() => couchModeActive(app.mainWindow)).toBe(true);
         await app.mainWindow.keyboard.press('ArrowDown');
@@ -130,6 +132,39 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
         const before = await playingChannel(page).textContent();
         await page.keyboard.press('PageDown');
         await expect(playingChannel(page)).not.toHaveText(before ?? '');
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+test('@electron @xtream couch mode selects Play when a film page opens', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const app = await launchElectronApp(dataDir, launchOptions);
+
+    try {
+        const page = app.mainWindow;
+        await enableCouchMode(page);
+        await expect.poll(() => couchModeActive(page)).toBe(true);
+        await page.getByRole('button', { name: 'Back', exact: true }).click();
+        await addXtreamPortal(page);
+        await waitForXtreamWorkspaceReady(page);
+        const card = page.locator('.category-content-layout mat-card').first();
+        await expect(card).toBeVisible({ timeout: 20_000 });
+
+        // OK on a poster opens the page with Play already selected.
+        await card.focus();
+        await page.keyboard.press('Enter');
+        const play = page.locator(
+            'app-portal-detail-shell [data-testid="vod-primary-action"]'
+        );
+        await expect(play).toBeFocused({ timeout: 20_000 });
+
+        // The arrows still leave it.
+        await page.keyboard.press('ArrowRight');
+        await expect(play).not.toBeFocused();
     } finally {
         await closeElectronApp(app);
     }

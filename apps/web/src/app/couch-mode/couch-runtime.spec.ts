@@ -30,4 +30,29 @@ describe('startCouchRuntime', () => {
         expect(back()).toBe(true);
         expect(tvBack).toHaveBeenCalledTimes(1);
     });
+
+    it('leaves the selection in a menu open above a film page', async () => {
+        jest.useFakeTimers();
+        const stop = startCouchRuntime(document);
+        const open = async () => {
+            await Promise.resolve();
+            jest.advanceTimersByTime(60);
+        };
+
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            `<app-portal-detail-shell><app-detail-action-button>
+                <button class="play-btn">Play</button>
+            </app-detail-action-button></app-portal-detail-shell>`
+        );
+        await open();
+        expect(document.activeElement).toBe(document.body);
+
+        document.querySelector('.cdk-overlay-pane')?.remove();
+        await open();
+        expect(document.activeElement?.className).toBe('play-btn');
+
+        stop();
+        jest.useRealTimers();
+    });
 });

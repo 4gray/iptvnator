@@ -51,6 +51,9 @@ when the Electron bridge exists.
 - Channel keys: while couch mode runs, a focused channel list does not keep
   Page Up / Page Down for native paging (`ChannelScrollFocusDirective`,
   `getChannelZapDirection`).
+- Opening a film or series page selects its Play or Resume button as soon as
+  it is available (`CouchDetailFocus`), unless the user acted on the page first
+  or an overlay is open.
 - A channel change made on the picture or in fullscreen keeps the picture
   selected while the player is rebuilt, until another key or a click.
 - Fullscreen goes through the player's own button, marked

@@ -26,7 +26,7 @@ const PLAYER = 'app-embedded-mpv-player, app-web-player-view';
 /** Surfaces above the picture that keep their own arrows and OK. */
 const OWN_KEYS_SURFACES =
     '.cdk-overlay-container, app-fullscreen-channel-panel, app-fullscreen-episode-panel';
-const OPEN_OVERLAY =
+export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
     '.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane mat-bottom-sheet-container';
 /** The `contextmenu` event a Menu key press still raises after its keydown. */
