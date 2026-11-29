@@ -161,6 +161,40 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             await expect(fetchOutcome).resolves.toContain('timed out');
             expect(worker.terminate).toHaveBeenCalledTimes(1);
         });
+
+        it('reschedules the timeout while SQLite commit progress advances', async () => {
+            jest.useFakeTimers();
+
+            const service = new EpgWorkerService('[Test EPG]', 100);
+            const fetchPromise = service.fetchEpgFromUrl(url);
+            const worker = mockWorkerInstances[0];
+
+            worker.emit('message', { type: 'READY' });
+            jest.advanceTimersByTime(60);
+            worker.emit('message', {
+                type: 'EPG_COMMIT_PROGRESS',
+                committedPrograms: 10000,
+            });
+            jest.advanceTimersByTime(60);
+            expect(worker.terminate).not.toHaveBeenCalled();
+
+            worker.emit('message', {
+                type: 'EPG_COMMIT_PROGRESS',
+                committedPrograms: 20000,
+            });
+            jest.advanceTimersByTime(60);
+            expect(worker.terminate).not.toHaveBeenCalled();
+
+            // Non-advancing commit progress must not reset the watchdog.
+            worker.emit('message', {
+                type: 'EPG_COMMIT_PROGRESS',
+                committedPrograms: 20000,
+            });
+            jest.advanceTimersByTime(60);
+
+            await expect(fetchPromise).rejects.toThrow('timed out');
+            expect(worker.terminate).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('progress reporting', () => {
