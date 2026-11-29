@@ -18,6 +18,7 @@ import {
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { PHONE_VIEWPORT_QUERY, widthAbove } from '@iptvnator/ui/breakpoints';
 import { FavoriteFolderDialogs } from './favorite-folder-dialogs.service';
 import { injectFavoriteFoldersFocus } from './favorite-folders-focus';
 
@@ -73,7 +74,9 @@ export function createFavoriteFoldersView(options: {
         destroyRef.onDestroy(() => media?.removeEventListener('change', update));
         return matches.asReadonly();
     };
-    const desktopDrag = watchMedia('(min-width: 641px) and (pointer: fine)');
+    const desktopDrag = watchMedia(
+        `${widthAbove('phone')} and (pointer: fine)`
+    );
     destroyRef.onDestroy(() => {
         clearTimeout(flashTimeout);
         if (options.enabled()) panel?.clear();
@@ -364,7 +367,7 @@ export function createFavoriteFoldersView(options: {
                 !selectionMode()
         ),
         panelFolded,
-        phoneLayout: watchMedia('(max-width: 640px)'),
+        phoneLayout: watchMedia(PHONE_VIEWPORT_QUERY),
         showPanel: () => setPanelFolded(false),
         startDrag: (channel: UnifiedFavoriteChannel) => {
             if (desktopDrag() && folders().length && store().canFile(channel))

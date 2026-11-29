@@ -1,0 +1,208 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import BetterSqlite3 from 'better-sqlite3';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
+import { EpgDatabase } from '../epg-database';
+
+export interface EpgDualIndexLockResult {
+    openMs: number;
+    legacyIndexPresentAfterCommit: boolean;
+    rows: Array<{ source_url: string; description: string }>;
+}
+
+/**
+ * Verifies against a real SQLite database (running inside Electron's ABI via
+ * `ELECTRON_RUN_AS_NODE=1`) that `EpgDatabase` keeps `_v2` upsert readiness
+ * when legacy dedup index cleanup hits a SQLite writer lock during
+ * construction, drops the legacy index once the lock clears on commit, and
+ * allows subsequent multi-source inserts without `SQLITE_CONSTRAINT_UNIQUE`.
+ */
+export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
+    const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'iptvnator-epg-dual-index-')
+    );
+    const originalDataDir = process.env['IPTVNATOR_E2E_DATA_DIR'];
+    process.env['IPTVNATOR_E2E_DATA_DIR'] = tempDir;
+
+    const dbPath = getIptvnatorDatabasePath();
+    const seedDb = new BetterSqlite3(dbPath);
+    const lockDb = new BetterSqlite3(dbPath);
+    let epgDb: EpgDatabase | undefined;
+    let epgDbB: EpgDatabase | undefined;
+
+    try {
+        seedDb.pragma('journal_mode = WAL');
+        seedDb.exec(`
+            CREATE TABLE epg_channels (
+                id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                icon_url TEXT,
+                url TEXT,
+                source_url TEXT,
+                updated_at TEXT
+            );
+            CREATE TABLE epg_channel_sources (
+                channel_id TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                icon_url TEXT,
+                url TEXT,
+                source_url TEXT NOT NULL,
+                updated_at TEXT,
+                write_order INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (channel_id, source_url)
+            );
+            CREATE TABLE epg_programs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                channel_id TEXT NOT NULL,
+                start TEXT NOT NULL,
+                stop TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                category TEXT,
+                icon_url TEXT,
+                rating TEXT,
+                episode_num TEXT,
+                source_url TEXT
+            );
+            CREATE UNIQUE INDEX idx_epg_programs_dedup
+                ON epg_programs(channel_id, start, title);
+            CREATE UNIQUE INDEX idx_epg_programs_dedup_v2
+                ON epg_programs(channel_id, start, title, source_url);
+        `);
+
+        const twoDaysAgo = new Date(
+            Date.now() - 2 * 24 * 60 * 60 * 1000
+        ).toISOString();
+        const twoDaysAgoStop = new Date(
+            Date.now() - 2 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000
+        ).toISOString();
+        const sourceA = 'https://source-a.example/epg.xml';
+        const sourceB = 'https://source-b.example/epg.xml';
+
+        seedDb
+            .prepare(
+                `INSERT INTO epg_channels (id, display_name, source_url)
+                 VALUES (?, ?, ?)`
+            )
+            .run('ch-1', 'Channel 1', sourceA);
+        seedDb
+            .prepare(
+                `INSERT INTO epg_channel_sources
+                    (channel_id, display_name, source_url, write_order)
+                 VALUES (?, ?, ?, 1)`
+            )
+            .run('ch-1', 'Channel 1', sourceA);
+        seedDb
+            .prepare(
+                `INSERT INTO epg_programs
+                    (channel_id, start, stop, title, description, source_url)
+                 VALUES (?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+                'ch-1',
+                twoDaysAgo,
+                twoDaysAgoStop,
+                'Archive Show',
+                'Old desc',
+                sourceA
+            );
+
+        // Hold the single SQLite writer lock during EpgDatabase construction:
+        // open must not block on busy_timeout waiting to drop the legacy index.
+        lockDb.exec('BEGIN IMMEDIATE');
+        const openStarted = performance.now();
+        epgDb = new EpgDatabase(BetterSqlite3);
+        const openMs = performance.now() - openStarted;
+
+        // Release the writer lock before commit.
+        lockDb.exec('COMMIT');
+
+        const stagedA = epgDb.createImport(sourceA);
+        stagedA.insertChannels([
+            {
+                id: 'ch-1',
+                displayName: [{ lang: '', value: 'Channel 1' }],
+                icon: [],
+                url: [],
+            },
+        ]);
+        stagedA.insertPrograms([
+            {
+                channel: 'ch-1',
+                start: twoDaysAgo,
+                stop: twoDaysAgoStop,
+                title: [{ lang: '', value: 'Archive Show' }],
+                desc: [{ lang: '', value: 'Updated desc' }],
+                category: [],
+                date: '',
+                icon: [],
+                rating: [],
+                episodeNum: [],
+            },
+        ]);
+        stagedA.commit();
+
+        const legacyAfterCommit = seedDb
+            .prepare(
+                `SELECT 1 FROM sqlite_master
+                 WHERE type = 'index' AND name = 'idx_epg_programs_dedup'`
+            )
+            .get();
+
+        // A second source with the same (channel_id, start, title) now also
+        // commits without hitting the removed source-blind index.
+        epgDbB = new EpgDatabase(BetterSqlite3);
+        const stagedB = epgDbB.createImport(sourceB);
+        stagedB.insertChannels([
+            {
+                id: 'ch-1',
+                displayName: [{ lang: '', value: 'Channel 1' }],
+                icon: [],
+                url: [],
+            },
+        ]);
+        stagedB.insertPrograms([
+            {
+                channel: 'ch-1',
+                start: twoDaysAgo,
+                stop: twoDaysAgoStop,
+                title: [{ lang: '', value: 'Archive Show' }],
+                desc: [{ lang: '', value: 'Source B desc' }],
+                category: [],
+                date: '',
+                icon: [],
+                rating: [],
+                episodeNum: [],
+            },
+        ]);
+        stagedB.commit();
+
+        const rows = seedDb
+            .prepare(
+                `SELECT source_url, description FROM epg_programs
+                 WHERE channel_id = 'ch-1' ORDER BY source_url`
+            )
+            .all() as Array<{ source_url: string; description: string }>;
+
+        return {
+            openMs,
+            legacyIndexPresentAfterCommit: Boolean(legacyAfterCommit),
+            rows,
+        };
+    } finally {
+        epgDbB?.close();
+        epgDb?.close();
+        if (lockDb.inTransaction) {
+            lockDb.exec('ROLLBACK');
+        }
+        lockDb.close();
+        seedDb.close();
+        if (originalDataDir === undefined) {
+            delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+        } else {
+            process.env['IPTVNATOR_E2E_DATA_DIR'] = originalDataDir;
+        }
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+}

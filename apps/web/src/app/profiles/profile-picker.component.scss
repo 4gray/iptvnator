@@ -1,4 +1,5 @@
 @use '../../../../../libs/ui/styles/focus-ring';
+@use '../../../../../libs/ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -100,7 +101,7 @@
 
 // Phone breakpoint (see the UI guidelines): two tiles per row, no sideways
 // scroll, long names clamp to two lines, targets stay at least 44px.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .profile-picker {
         gap: 24px;
         padding: 24px 16px;

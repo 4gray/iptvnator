@@ -1,6 +1,7 @@
 @use '../../../../styles/focus-ring';
 @use '../../../../styles/side-list' as side-list;
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     flex: 1 1 auto;
@@ -183,7 +184,7 @@ select {
     app-region: no-drag;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .picker__body {
         grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
         gap: 4px;

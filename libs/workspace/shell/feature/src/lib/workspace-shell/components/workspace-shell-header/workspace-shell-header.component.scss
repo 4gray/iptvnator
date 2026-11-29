@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../../../ui/styles/focus-ring';
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -408,7 +409,7 @@
     }
 }
 
-@media (max-width: 960px) {
+@include bp.width-below(laptop) {
     // A 900px Windows/Linux header gives 196px to the window controls. With
     // a fixed 260px switcher the search field was left 146px and its scope
     // chip shrank to "L…". The switcher ellipsizes its name, so it yields
@@ -481,7 +482,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .workspace-header {
         padding-inline: 8px;
         gap: 8px;

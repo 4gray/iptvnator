@@ -1,4 +1,5 @@
 @use '../../../../../libs/ui/styles/focus-ring';
+@use '../../../../../libs/ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -72,7 +73,7 @@
 }
 
 // Phone breakpoint: the colour swatches get a 44px target.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .profile-dialog__swatch {
         position: relative;
 

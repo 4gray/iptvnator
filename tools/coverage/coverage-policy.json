@@ -265,6 +265,13 @@
                 "e2eTags": ["@settings", "@m3u"]
             },
             {
+                "name": "ui-breakpoints",
+                "root": "libs/ui/breakpoints",
+                "sourceRoot": "libs/ui/breakpoints/src",
+                "validationCommand": "pnpm nx test ui-breakpoints",
+                "e2eTags": ["@mobile", "@electron"]
+            },
+            {
                 "name": "ui-state",
                 "root": "libs/ui/state",
                 "sourceRoot": "libs/ui/state/src",

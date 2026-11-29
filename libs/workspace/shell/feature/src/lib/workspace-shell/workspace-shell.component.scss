@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -213,7 +214,7 @@ app-workspace-shell-context-sidebar {
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .workspace-shell {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto 56px minmax(0, 1fr) auto;

@@ -1,5 +1,6 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/side-list';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -34,7 +35,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .hide-folders {
         display: none;
     }
