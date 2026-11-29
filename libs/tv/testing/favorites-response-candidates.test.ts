@@ -49,7 +49,13 @@ test('a matching year cannot lend a different Xtream title its playback URL', as
             direct_source: 'https://media.example/replacement.mp4',
         },
     ];
-    for (const order of [rows, [...rows].reverse()]) {
+    const withoutSharedTmdb = [rows[0], { ...rows[1], tmdb_id: undefined }];
+    for (const order of [
+        rows,
+        [...rows].reverse(),
+        withoutSharedTmdb,
+        [...withoutSharedTmdb].reverse(),
+    ]) {
         const transport = new ProviderTransport('https://backend.example');
         transport.request = async (_source, _route, params) =>
             params.action === 'get_vod_info'
@@ -72,6 +78,67 @@ test('a matching year cannot lend a different Xtream title its playback URL', as
                 provider.resolve(item, new AbortController().signal),
                 /no longer matches/
             );
+        } finally {
+            provider.dispose();
+        }
+    }
+});
+
+test('colliding Xtream titles require a separately identified catalog URL', async () => {
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'xtream', kind: 'movie', id: '42' },
+        },
+        { tmdbId: '100', releaseYear: '2020' }
+    );
+    assert(item);
+    const original = 'https://media.example/original.mp4';
+    const replacement = 'https://media.example/replacement.mp4';
+    for (const direct of [
+        original,
+        'https://MEDIA.example/replacement.mp4',
+        undefined,
+    ]) {
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async (_source, _route, params) =>
+            params.action === 'get_vod_info'
+                ? { movie_data: { stream_id: 42, direct_source: replacement } }
+                : [
+                      {
+                          stream_id: 42,
+                          year: 2021,
+                          tmdb_id: 200,
+                          direct_source: replacement,
+                      },
+                      {
+                          stream_id: 42,
+                          year: 2020,
+                          tmdb_id: 100,
+                          container_extension: 'mp4',
+                      },
+                      {
+                          stream_id: 42,
+                          year: 2020,
+                          tmdb_id: 100,
+                          direct_source: direct,
+                          container_extension: 'mp4',
+                      },
+                  ];
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            const playback = provider.resolve(
+                item,
+                new AbortController().signal
+            );
+            if (direct === original)
+                assert.equal((await playback).url, original);
+            else await assert.rejects(playback, /no longer matches/);
         } finally {
             provider.dispose();
         }

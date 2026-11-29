@@ -166,61 +166,62 @@ export function xtreamFavoriteCatalogSource(
     observed?: FavoriteSnapshot
 ) {
     const expectedId = Number(item.providerId);
+    const matchesId = catalog.filter(
+        (row) => Number(row.stream_id ?? row.id) === expectedId
+    );
+    if (!matchesId.length) return undefined;
     const expected = xtreamMediaFavoriteHints(item);
-    let fallback: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
+    const otherUrls = new Set<string>();
+    const candidates = matchesId.filter((row) => {
+        const actual = xtreamFavoriteHints(row);
+        if (
+            !expected.tmdbId ||
+            !actual.tmdbId ||
+            actual.tmdbId === expected.tmdbId
+        )
+            return true;
+        const direct = resolveXtreamVodPlaybackSource({
+            movie_data: row,
+        } as unknown as XtreamVodDetails)?.directSource;
+        if (direct) otherUrls.add(new URL(direct).href);
+        return false;
+    });
+    const collision = candidates.length !== matchesId.length;
+    checkXtreamFavoriteRows(item, candidates, observed);
     let confirmed = false;
-    let conflict = false;
-    let matched = false;
     let selected: ReturnType<typeof resolveXtreamVodPlaybackSource> = null;
     let selectedObserved = false;
-    let accepted: FavoriteSnapshot = {};
-    for (const row of catalog) {
-        if (Number(row.stream_id ?? row.id) !== expectedId) continue;
-        matched = true;
+    for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
-        if (xtreamFavoriteIdentityConflicts(expected, actual)) {
-            if (actual.tmdbId && actual.tmdbId === observed?.tmdbId)
-                throw identityConflict();
-            conflict = true;
-            continue;
-        }
-        if (xtreamFavoriteIdentityConflicts(observed, actual))
-            throw identityConflict();
-        const matches =
-            (!expected.tmdbId || expected.tmdbId === actual.tmdbId) &&
-            (!expected.releaseYear ||
-                expected.releaseYear === actual.releaseYear);
+        if (!confirmsXtreamFavoriteIdentity(expected, actual)) continue;
+        confirmed = true;
         const source = resolveXtreamVodPlaybackSource({
             movie_data: row,
         } as unknown as XtreamVodDetails);
-        if (matches) {
-            if (xtreamFavoriteIdentityConflicts(accepted, actual))
-                throw identityConflict();
-            accepted = {
-                tmdbId: accepted.tmdbId ?? actual.tmdbId,
-                releaseYear: accepted.releaseYear ?? actual.releaseYear,
-            };
-            confirmed = true;
-            const confirmsObserved = confirmsXtreamFavoriteIdentity(
-                observed,
-                actual
-            );
-            if (
-                source &&
-                (!selected || (confirmsObserved && !selectedObserved))
-            ) {
-                selected = source;
-                selectedObserved = confirmsObserved;
-            }
+        if (
+            !source ||
+            (collision &&
+                (!source.directSource ||
+                    otherUrls.has(new URL(source.directSource).href)))
+        )
+            continue;
+        const confirmsObserved = confirmsXtreamFavoriteIdentity(
+            observed,
+            actual
+        );
+        if (!selected || (confirmsObserved && !selectedObserved)) {
+            selected = source;
+            selectedObserved = confirmsObserved;
         }
-        fallback ??= source;
     }
-    if (selected)
-        return { source: selectedObserved ? selected : null, confirmed: true };
-    if (conflict) throw identityConflict();
-    return matched
-        ? { source: confirmed ? null : fallback, confirmed }
-        : undefined;
+    const source = selectedObserved ? selected : null;
+    if (collision && !source) throw identityConflict();
+    return {
+        source,
+        confirmsDetails:
+            !collision &&
+            (confirmed || matchesXtreamFavoriteYear(item, observed)),
+    };
 }
 
 export function confirmXtreamFavoriteDetails(
@@ -373,13 +374,8 @@ export async function savedXtreamMovieSource(
     const selected = check(() =>
         xtreamFavoriteCatalogSource(item, rows(catalog), observed)
     );
-    if (selected?.confirmed && selected.source) return selected.source;
-    if (
-        fresh &&
-        selected &&
-        (selected.confirmed || matchesXtreamFavoriteYear(item, observed))
-    )
-        return fresh;
+    if (selected?.source) return selected.source;
+    if (fresh && selected?.confirmsDetails) return fresh;
     if (selected || fresh || loaded || archived)
         check(() =>
             xtreamFavoriteCatalogSource(
