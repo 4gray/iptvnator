@@ -395,6 +395,7 @@ describe('history provider projections', () => {
                 getRecentItems: () => adapter.project(raw as never, 'source'),
                 getContentByXtreamId: jest.fn().mockResolvedValue(null),
                 supportsPortableFavorites: async () => false,
+                supportsPortableHistory: async () => true,
                 addRecentItem: (...args: unknown[]) =>
                     adapter.invoke(raw as never, 'addRecentItem', args),
                 removeRecentItem: (...args: unknown[]) =>

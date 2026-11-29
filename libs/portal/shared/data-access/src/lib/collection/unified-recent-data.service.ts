@@ -99,7 +99,7 @@ export class UnifiedRecentDataService {
                 const target = await this.resolveRecentRemoval(item);
                 if (!current() || !target) return false;
 
-                if (this.hasPortalActivityStorage) {
+                if (this.hasPortalActivityStorage || 'liveXtreamId' in target) {
                     const removed =
                         'contentId' in target
                             ? await this.dbService.removeRecentItem(
@@ -115,7 +115,6 @@ export class UnifiedRecentDataService {
                         );
                     return removed && current();
                 }
-                if (!('contentId' in target)) return false;
                 await this.xtreamDataSource.removeRecentItem(
                     {
                         id: target.contentId,
@@ -259,9 +258,14 @@ export class UnifiedRecentDataService {
                     );
                 return removed && allRemoved();
             }
-            const removed = await Promise.all(
-                currentRows.map(async ({ item, target }) => {
-                    if (!('contentId' in target)) return false;
+            const nativeTargets = currentRows
+                .map(({ target }) => target)
+                .filter((target) => 'liveXtreamId' in target);
+            const [nativeRemoved, ...removed] = await Promise.all([
+                nativeTargets.length === 0 ||
+                    this.dbService.removeRecentItemsBatch(nativeTargets),
+                ...currentRows.map(async ({ item, target }) => {
+                    if (!('contentId' in target)) return true;
                     await this.xtreamDataSource.removeRecentItem(
                         {
                             id: target.contentId,
@@ -271,9 +275,11 @@ export class UnifiedRecentDataService {
                         item.playlistId
                     );
                     return true;
-                })
-            );
-            return removed.every(Boolean) && allRemoved();
+                }),
+            ]);
+            if (nativeRemoved && nativeTargets.length)
+                window.dispatchEvent(new Event('iptvnator-history-changed'));
+            return nativeRemoved && removed.every(Boolean) && allRemoved();
         };
 
         return this.runtime.supportsXtreamSqliteDataSource
@@ -626,6 +632,20 @@ export class UnifiedRecentDataService {
                     ...(storeConfirmationTime ? ([viewedAt] as const) : [])
                 );
             }
+        } else if (this.isSqliteLive(item) && item.xtreamId != null) {
+            const retained = await this.dbService.deferLiveHistory(
+                item.playlistId,
+                {
+                    xtreamId: item.xtreamId,
+                    viewedAt,
+                    liveCategoryXtreamId:
+                        item.xtreamCategoryRowId !== undefined &&
+                        typeof item.categoryId === 'number'
+                            ? item.categoryId
+                            : undefined,
+                }
+            );
+            if (!retained) return item;
         }
 
         return {
@@ -654,7 +674,6 @@ export class UnifiedRecentDataService {
             return { contentId, playlistId: item.playlistId };
         if (
             this.isSqliteLive(item) &&
-            this.hasPortalActivityStorage &&
             this.runtime.supportsXtreamStartupRefresh &&
             item.xtreamId != null &&
             Number.isSafeInteger(item.xtreamId) &&
@@ -695,7 +714,7 @@ export class UnifiedRecentDataService {
             );
             if (content) return content.id;
             if (
-                args[6] &&
+                this.isSqliteLive(item) &&
                 !(await this.xtreamDataSource.supportsPortableHistory?.(
                     item.playlistId
                 ))
