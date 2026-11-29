@@ -3,10 +3,10 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     normalizeContentMetadataPatch,
+    xtreamFavoritesForLegacyReceipt,
     type XtreamBackupFavoriteItem,
 } from '@iptvnator/shared/interfaces';
 import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
-import { xtreamFavoritesForLegacyReceipt } from '@iptvnator/shared/interfaces/xtream-restore-state';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import type { AppDatabase } from '../database.types';
 import {

@@ -1,4 +1,38 @@
-import { normalizeXtreamPendingRestoreState } from './xtream-restore-state.util';
+import {
+    normalizeXtreamPendingRestoreState,
+    xtreamFavoritesForLegacyReceipt,
+} from './xtream-restore-state.util';
+
+it('derives the old receipt payload without discarding restored metadata', () => {
+    const state = normalizeXtreamPendingRestoreState({
+        favorites: [
+            { contentType: 'movie', xtreamId: 1 },
+            {
+                contentType: 'movie',
+                xtreamId: 2,
+                snapshot: { title: 'Synthetic one', releaseYear: null },
+            },
+            {
+                contentType: 'movie',
+                xtreamId: 3,
+                snapshot: { title: 'Synthetic two', releaseYear: 2020 },
+            },
+            {
+                contentType: 'movie',
+                xtreamId: 4,
+                snapshot: { title: 'Synthetic three', releaseYear: 1895 },
+            },
+        ],
+    });
+    const legacy = xtreamFavoritesForLegacyReceipt(state.favorites);
+    expect(legacy.map(({ snapshot }) => snapshot?.releaseYear)).toEqual([
+        undefined,
+        null,
+        2020,
+        undefined,
+    ]);
+    expect(state.favorites[3].snapshot?.releaseYear).toBe(1895);
+});
 
 describe('normalizeXtreamPendingRestoreState', () => {
     it.each([

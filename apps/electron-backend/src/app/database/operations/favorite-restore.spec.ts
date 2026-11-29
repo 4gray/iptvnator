@@ -1,6 +1,30 @@
 import { restoreXtreamFavorites } from './favorite-restore';
 import { createDbMock } from './operations.test-helpers';
 
+it.each([undefined, 'synthetic-backup'])(
+    'leaves an already receipted restore untouched (%s)',
+    async (restoreId) => {
+        const db = createDbMock([[{ key: 'synthetic-receipt' }]]);
+        await restoreXtreamFavorites(
+            db.db,
+            'synthetic-playlist',
+            [
+                {
+                    xtreamId: 42,
+                    contentType: 'movie',
+                    snapshot: {
+                        title: 'Synthetic archived movie',
+                        releaseYear: 2020,
+                    },
+                },
+            ],
+            undefined,
+            restoreId
+        );
+        expect(db.insertValues).not.toHaveBeenCalled();
+    }
+);
+
 it('restores saved identity, catalog hints and a favorite with no available metadata', async () => {
     const db = createDbMock([
         [],
