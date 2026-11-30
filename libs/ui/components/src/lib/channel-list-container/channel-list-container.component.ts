@@ -59,6 +59,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
+import { isM3uChannelListFastPathEnabled } from './epg-enrichment.util';
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
 import { GroupsViewComponent } from './groups-view/groups-view.component';
 import type { GroupManagementDialogGroup } from './groups-view/group-management-dialog/group-management-dialog.component';
@@ -266,9 +267,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         this.lastEpgSourceRefreshKey = refreshKey;
         if (!refreshKey) {
-            untracked(() => {
-                this.fetchEpgForChannels([]);
-            });
+            if (isM3uChannelListFastPathEnabled()) {
+                untracked(() => {
+                    this.fetchEpgForChannels([]);
+                });
+            }
             return;
         }
         if (this._channelList.length === 0) {
@@ -415,13 +418,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
 
     readonly recentChannelItems = computed<RecentViewItem[]>(() => {
+        const fastPath = isM3uChannelListFastPathEnabled();
         const recentItems = this.recentItems().filter(isM3uRecentlyViewedItem);
-        if (recentItems.length === 0) {
+        if (fastPath && recentItems.length === 0) {
             return [];
         }
 
         const channels = this.visibleChannelList();
-        if (channels.length === 0) {
+        if (fastPath && channels.length === 0) {
             return [];
         }
 
@@ -480,7 +484,10 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.visibleChannelList$,
     ]).pipe(
         map(([favoriteChannelIds, channelList]) => {
-            if (favoriteChannelIds.length === 0 || channelList.length === 0) {
+            if (
+                isM3uChannelListFastPathEnabled() &&
+                (favoriteChannelIds.length === 0 || channelList.length === 0)
+            ) {
                 return [];
             }
 
@@ -511,7 +518,10 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         // Set up global progress update interval (every 30 seconds)
         this.progressInterval = window.setInterval(() => {
-            if (this.shouldShowEpg() && this.channelEpgMap().size > 0) {
+            if (
+                !isM3uChannelListFastPathEnabled() ||
+                (this.shouldShowEpg() && this.channelEpgMap().size > 0)
+            ) {
                 this.progressTick.update((v) => v + 1);
             }
         }, 30000);
@@ -542,11 +552,16 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgFetchSubscription?.unsubscribe();
-        if (!channels || channels.length === 0 || !this.shouldShowEpg()) {
-            if (this.channelEpgMap().size > 0) {
+        const fastPath = isM3uChannelListFastPathEnabled();
+        if (
+            !channels ||
+            channels.length === 0 ||
+            (fastPath && !this.shouldShowEpg())
+        ) {
+            if (!fastPath || this.channelEpgMap().size > 0) {
                 this.channelEpgMap.set(new Map());
             }
-            if (this.channelIconMap().size > 0) {
+            if (!fastPath || this.channelIconMap().size > 0) {
                 this.channelIconMap.set(new Map());
             }
             return;
@@ -575,8 +590,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.channelEpgMap.set(epgMap);
             const iconMap = new Map<string, string>();
             metadataMap.forEach((metadata, channelId) => {
-                const iconUrl = metadata?.iconUrl?.trim();
-                if (iconUrl) {
+                const iconUrl = metadata?.iconUrl?.trim() || '';
+                if (!fastPath || iconUrl) {
                     iconMap.set(channelId, iconUrl);
                 }
             });

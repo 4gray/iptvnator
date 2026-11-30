@@ -2,6 +2,7 @@ import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildChannelEpgMetadataMap,
     calculateEpgProgress,
+    M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY,
     resolveChannelEpgProgram,
 } from './epg-enrichment.util';
 
@@ -82,6 +83,29 @@ describe('epg-enrichment.util', () => {
                 progressPercentage: 50,
             });
             expect(result.has('b')).toBe(false);
+        });
+
+        it('keeps null entries when the rollback kill switch is off', () => {
+            localStorage.setItem(
+                M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY,
+                'off'
+            );
+            try {
+                const p = program(0, 60);
+                const map = new Map<string, EpgProgram | null>([
+                    ['a', p],
+                    ['b', null],
+                ]);
+                const result = buildChannelEpgMetadataMap(map, NOW);
+                expect(result.get('b')).toEqual({
+                    epgProgram: null,
+                    progressPercentage: 0,
+                });
+            } finally {
+                localStorage.removeItem(
+                    M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY
+                );
+            }
         });
     });
 });
