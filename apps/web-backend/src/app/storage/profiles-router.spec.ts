@@ -5,10 +5,8 @@ import {
     withServer,
 } from '../web-backend-app.spec-helpers';
 import { withTempStorage } from './server-storage.spec-helpers';
-import {
-    PROFILE_COLOURS,
-    PROFILE_LIMIT,
-} from '@iptvnator/shared/interfaces/profiles';
+import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profile-colours';
+import { PROFILE_LIMIT } from '@iptvnator/shared/interfaces/profiles';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type {
     ServerProfile,

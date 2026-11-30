@@ -1,4 +1,4 @@
-import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profiles';
+import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profile-colours';
 
 /** The colours a profile can pick, the same ones the server hands out to new profiles. */
 export const PROFILE_SWATCHES = PROFILE_COLOURS;

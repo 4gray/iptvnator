@@ -4,13 +4,13 @@ import {
     DEFAULT_PERSONAL_SCOPE,
     DEFAULT_PROFILE_ID,
     isProfileId,
-    PROFILE_COLOURS,
     profileIdOfScope,
     profileScope,
     type PersonalScope,
     type ServerProfile,
     type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
+import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profile-colours';
 import { ServerProfileHousehold } from './server-profile-household';
 
 /** The only household until a household level is added above profiles. */
