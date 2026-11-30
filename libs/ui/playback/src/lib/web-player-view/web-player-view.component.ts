@@ -36,7 +36,6 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { ANDROID_EXTERNAL_ACTION } from '../player-controls/android-external-action';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -82,7 +81,8 @@ import {
     resolveRenderableWebPlayer,
     toVideoPlayer,
 } from './web-player-recovery-policy';
-import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
+import { provideWebPlayerView } from './web-player-view.providers';
+import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
 
 @Component({
     selector: 'app-web-player-view',
@@ -106,23 +106,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
-    providers: [
-        {
-            provide: ANDROID_EXTERNAL_ACTION,
-            useFactory: () => {
-                const host = inject(WebPlayerViewComponent);
-                return {
-                    available: host.androidExternalAvailable,
-                    open: () => host.openAndroidExternal(),
-                };
-            },
-        },
-        {
-            provide: WEB_PLAYER_SHARED_CONTROLS,
-            useFactory: resolveWebPlayerSharedControls,
-        },
-        PlaybackRecoverySession,
-    ],
+    providers: provideWebPlayerView(() => inject(WebPlayerViewComponent)),
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -166,7 +150,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
         optional: true,
     });
-    private readonly recoverySession = inject(PlaybackRecoverySession);
+    private readonly recoverySession = new PlaybackRecoverySession();
     private readonly historyGate = inject(PlaybackHistoryGate);
     private readonly externalRecovery = new ExternalPlaybackRecoveryCoordinator(
         this.externalPlayback,
@@ -275,6 +259,13 @@ export class WebPlayerViewComponent implements OnDestroy {
     });
     readonly resolvedPlayback = this.applicationState.playback;
     readonly resolvedIsLive = this.applicationState.isLive;
+    readonly embeddedMpvMove = new WebPlayerEmbeddedMpvMove({
+        playback: this.resolvedPlayback,
+        isLive: this.resolvedIsLive,
+        playerOverride: this.playerOverride,
+        recovery: this.recoverySession,
+        settings: this.settingsStore,
+    });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,

@@ -1,14 +1,13 @@
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     NotificationService,
     type NotificationOptions,
 } from '@iptvnator/services/notifications';
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { AUDIO_DECODE_SAMPLE_MS } from './audio-decode-watch';
-import { PlaybackRecoverySession } from './playback-recovery-session';
+import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 
 @Component({
     imports: [AudioDecodeNoticeDirective],
@@ -32,10 +31,9 @@ async function flushPromises(): Promise<void> {
 describe('AudioDecodeNoticeDirective', () => {
     let fixture: ComponentFixture<HostComponent>;
     let notifications: { info: jest.Mock };
-    let settingsStore: { updateSettings: jest.Mock };
     let runtime: { supportsEmbeddedMpv: boolean };
     let getEmbeddedMpvSupport: jest.Mock;
-    let recovery: { clearTemporaryPlayerOverride: jest.Mock };
+    let embeddedMpvMove: { canMove: jest.Mock; move: jest.Mock };
 
     function mount(): void {
         fixture = TestBed.createComponent(HostComponent);
@@ -68,11 +66,11 @@ describe('AudioDecodeNoticeDirective', () => {
         media.currentSrc = EPISODE_URL;
         media.currentTime = 0;
         media.audioBytes = 0;
-        recovery = { clearTemporaryPlayerOverride: jest.fn() };
-        notifications = { info: jest.fn() };
-        settingsStore = {
-            updateSettings: jest.fn().mockResolvedValue(undefined),
+        embeddedMpvMove = {
+            canMove: jest.fn().mockReturnValue(true),
+            move: jest.fn(),
         };
+        notifications = { info: jest.fn() };
         runtime = { supportsEmbeddedMpv: true };
         getEmbeddedMpvSupport = jest
             .fn()
@@ -84,9 +82,11 @@ describe('AudioDecodeNoticeDirective', () => {
             imports: [HostComponent],
             providers: [
                 { provide: NotificationService, useValue: notifications },
-                { provide: SettingsStore, useValue: settingsStore },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
-                { provide: PlaybackRecoverySession, useValue: recovery },
+                {
+                    provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
+                    useValue: embeddedMpvMove,
+                },
             ],
         });
     });
@@ -112,14 +112,25 @@ describe('AudioDecodeNoticeDirective', () => {
             'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.SWITCH_TO_EMBEDDED_MPV'
         );
 
+        await playSeconds(20);
         action?.run();
 
-        expect(settingsStore.updateSettings).toHaveBeenCalledWith({
-            player: VideoPlayer.EmbeddedMpv,
-        });
-        // A recovery switch's temporary player must not keep the view on
-        // the silent web engine after the user picked Embedded MPV.
-        expect(recovery.clearTemporaryPlayerOverride).toHaveBeenCalledTimes(1);
+        // The view moves the playback and continues it where it is now.
+        expect(embeddedMpvMove.move).toHaveBeenCalledWith(media.currentTime);
+        expect(media.currentTime).toBe(26);
+    });
+
+    it('offers no switch where the view cannot move this playback', async () => {
+        embeddedMpvMove.canMove.mockReturnValue(false);
+        mount();
+        await playSeconds(6);
+
+        expect(getEmbeddedMpvSupport).not.toHaveBeenCalled();
+        expect(notifications.info).toHaveBeenCalledWith(
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+            undefined,
+            { signal: expect.any(AbortSignal) }
+        );
     });
 
     it('dismisses the notice when the element moves to another source', async () => {
