@@ -38,6 +38,7 @@ import {
     forkJoin,
     firstValueFrom,
     map,
+    of,
     Subscription,
 } from 'rxjs';
 import {
@@ -269,7 +270,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         if (!refreshKey) {
             if (isM3uChannelListFastPathEnabled()) {
                 untracked(() => {
-                    this.fetchEpgForChannels([]);
+                    this.fetchEpgForChannels(this._channelList);
                 });
             }
             return;
@@ -513,7 +514,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         // Set up EPG refresh interval (every 60 seconds)
         this.epgRefreshInterval = window.setInterval(() => {
-            this.fetchEpgForChannels(this._channelList);
+            this.fetchEpgForChannels(this._channelList, {
+                includeMetadata: false,
+            });
         }, 60000);
 
         // Set up global progress update interval (every 30 seconds)
@@ -548,16 +551,17 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /**
      * Fetches EPG data for all channels
      */
-    private fetchEpgForChannels(channels: Channel[]): void {
+    private fetchEpgForChannels(
+        channels: Channel[],
+        options: { includeMetadata: boolean } = { includeMetadata: true }
+    ): void {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgFetchSubscription?.unsubscribe();
         const fastPath = isM3uChannelListFastPathEnabled();
-        if (
-            !channels ||
-            channels.length === 0 ||
-            (fastPath && !this.shouldShowEpg())
-        ) {
+        const canUseEpg =
+            this.epgPreferences.enabled() && this.runtime.supportsEpg;
+        if (!channels || channels.length === 0 || (fastPath && !canUseEpg)) {
             if (!fastPath || this.channelEpgMap().size > 0) {
                 this.channelEpgMap.set(new Map());
             }
@@ -567,35 +571,80 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             return;
         }
 
-        const channelIds = Array.from(
-            new Set(
-                channels
-                    .map((channel) => resolveChannelEpgLookupKey(channel))
-                    .filter((id) => !!id)
-            )
-        );
+        const fetchPrograms = !fastPath || this.shouldShowEpg();
+        const fetchMetadata = !fastPath || options.includeMetadata;
+        const programChannelIds = fetchPrograms
+            ? Array.from(
+                  new Set(
+                      channels
+                          .map((channel) => resolveChannelEpgLookupKey(channel))
+                          .filter((id) => !!id)
+                  )
+              )
+            : [];
+        const metadataChannelIds = fetchMetadata
+            ? Array.from(
+                  new Set(
+                      channels
+                          .filter(
+                              (channel) =>
+                                  !fastPath || !channel.tvg?.logo?.trim()
+                          )
+                          .map((channel) => resolveChannelEpgLookupKey(channel))
+                          .filter((id) => !!id)
+                  )
+              )
+            : [];
+
+        if (
+            fastPath &&
+            programChannelIds.length === 0 &&
+            metadataChannelIds.length === 0
+        ) {
+            if (!fetchPrograms && this.channelEpgMap().size > 0) {
+                this.channelEpgMap.set(new Map());
+            }
+            if (fetchMetadata && this.channelIconMap().size > 0) {
+                this.channelIconMap.set(new Map());
+            }
+            return;
+        }
 
         const epgLookupOptions = this.getPlaylistEpgLookupOptions();
 
         this.epgFetchSubscription = forkJoin({
-            epgMap: this.epgService.getCurrentProgramsForChannels(
-                channelIds,
-                epgLookupOptions
-            ),
-            metadataMap: this.epgService.getChannelMetadataForChannels(
-                channelIds,
-                epgLookupOptions
-            ),
+            epgMap: fetchPrograms
+                ? this.epgService.getCurrentProgramsForChannels(
+                      programChannelIds,
+                      epgLookupOptions
+                  )
+                : of(null),
+            metadataMap:
+                metadataChannelIds.length > 0 || !fastPath
+                    ? this.epgService.getChannelMetadataForChannels(
+                          metadataChannelIds,
+                          epgLookupOptions
+                      )
+                    : of(null),
         }).subscribe(({ epgMap, metadataMap }) => {
-            this.channelEpgMap.set(epgMap);
-            const iconMap = new Map<string, string>();
-            metadataMap.forEach((metadata, channelId) => {
-                const iconUrl = metadata?.iconUrl?.trim() || '';
-                if (!fastPath || iconUrl) {
-                    iconMap.set(channelId, iconUrl);
-                }
-            });
-            this.channelIconMap.set(iconMap);
+            if (epgMap !== null) {
+                this.channelEpgMap.set(epgMap);
+            } else if (this.channelEpgMap().size > 0) {
+                this.channelEpgMap.set(new Map());
+            }
+
+            if (metadataMap !== null) {
+                const iconMap = new Map<string, string>();
+                metadataMap.forEach((metadata, channelId) => {
+                    const iconUrl = metadata?.iconUrl?.trim() || '';
+                    if (!fastPath || iconUrl) {
+                        iconMap.set(channelId, iconUrl);
+                    }
+                });
+                this.channelIconMap.set(iconMap);
+            } else if (fetchMetadata && this.channelIconMap().size > 0) {
+                this.channelIconMap.set(new Map());
+            }
         });
     }
 
