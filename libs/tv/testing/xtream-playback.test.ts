@@ -54,6 +54,7 @@ const detailDateCases: {
     movieData?: Record<string, unknown>;
     topLevel?: Record<string, unknown>;
     infoTmdbId?: number;
+    info?: Record<string, unknown>;
     savedYear?: string;
     error?: RegExp;
     catalogPlayback?: boolean;
@@ -89,6 +90,17 @@ const detailDateCases: {
         catalogPlayback: true,
     },
     {
+        label: 'alternate dates within info with a catalog-only format',
+        catalog: { tmdb_id: 17, year: 2020, container_extension: 'mp4' },
+        movieData: {
+            container_extension: undefined,
+            tmdb_id: undefined,
+            release_year: undefined,
+        },
+        info: { year: 2021, releasedate: '2020-01-01' },
+        catalogPlayback: true,
+    },
+    {
         label: 'catalog with an unrelated year',
         catalog: { release_year: 2019 },
         error: /no longer matches/,
@@ -116,6 +128,7 @@ for (const {
     movieData,
     topLevel,
     infoTmdbId = 17,
+    info,
     savedYear,
     error,
     catalogPlayback,
@@ -138,7 +151,11 @@ for (const {
             assert.equal(action, 'get_vod_info');
             return {
                 ...topLevel,
-                info: { tmdb_id: infoTmdbId, releaseDate: '2021-01-01' },
+                info: {
+                    tmdb_id: infoTmdbId,
+                    releaseDate: '2021-01-01',
+                    ...info,
+                },
                 movie_data: {
                     stream_id: 42,
                     container_extension: 'mp4',

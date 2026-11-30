@@ -1,6 +1,7 @@
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/client';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import {
+    alignXtreamMovieFavoriteHints,
     rows,
     seriesForEpisode,
     findEpisode,
@@ -52,7 +53,7 @@ export async function verifyXtreamFavoriteSelection(
             'Movie identity could not be confirmed. Open its details and retry.',
             'identity_conflict'
         );
-    const hints = xtreamMediaFavoriteHints(item);
+    const hints = alignXtreamMovieFavoriteHints(item, expected);
     if (xtreamFavoriteIdentityConflicts(expected, hints)) throw changed();
     if (expected && confirmsXtreamFavoriteIdentity(expected, hints))
         return item;
@@ -78,7 +79,7 @@ export async function verifyXtreamFavoriteSelection(
     if (
         !confirmsXtreamFavoriteIdentity(
             expected,
-            xtreamMediaFavoriteHints(detail)
+            alignXtreamMovieFavoriteHints(detail, expected)
         )
     )
         throw unconfirmed();

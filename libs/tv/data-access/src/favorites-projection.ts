@@ -10,11 +10,11 @@ import {
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
     stalkerMediaReference,
-    xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
 } from './favorites-refs';
 import {
     compatibleMediaIdentity,
+    xtreamFavoriteSelectionConflicts,
     type Media,
     type SharedFavoriteEntry,
     type Source,
@@ -309,9 +309,9 @@ export function favoriteItems(data: UserData): Media[] {
                             local,
                             address.sourceIncarnation
                         ) &&
-                        !xtreamFavoriteIdentityConflicts(
-                            xtreamMediaFavoriteHints(local),
-                            record.state.snapshot
+                        !xtreamFavoriteSelectionConflicts(
+                            record.state.snapshot,
+                            local
                         )
                     )
                         visible.delete(favoriteDisplayKey(local, 'xtream'));

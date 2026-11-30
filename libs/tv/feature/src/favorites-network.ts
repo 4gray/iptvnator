@@ -1,7 +1,6 @@
 import {
     favoriteSourceContext,
-    xtreamFavoriteIdentityConflicts,
-    xtreamMediaFavoriteHints,
+    xtreamFavoriteSelectionConflicts,
 } from '@iptvnator/tv/util';
 import {
     commitFavoriteResult,
@@ -325,9 +324,9 @@ export async function uploadLocalFavorites(
             if (record?.state.member) {
                 if (
                     content.provider === 'xtream' &&
-                    xtreamFavoriteIdentityConflicts(
+                    xtreamFavoriteSelectionConflicts(
                         record.state.snapshot,
-                        xtreamMediaFavoriteHints(item)
+                        item
                     )
                 )
                     skipped++;

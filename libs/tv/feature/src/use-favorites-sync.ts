@@ -12,8 +12,6 @@ import {
     type UserDataRepository,
     favoriteItems,
     isFavoriteIn,
-    xtreamFavoriteIdentityConflicts,
-    xtreamMediaFavoriteHints,
 } from '@iptvnator/tv/data-access';
 import {
     contextForEdit,
@@ -37,6 +35,7 @@ import {
     type Media,
     type UserData,
     type ProviderClient,
+    xtreamFavoriteSelectionConflicts,
 } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 import { useFavoriteSelection } from './use-favorite-selection';
@@ -188,9 +187,9 @@ export function useFavoritesSync(
         const record = favoriteRecord(current, sourceId, incarnation, content);
         const differentSharedFavorite =
             content.provider === 'xtream' &&
-            xtreamFavoriteIdentityConflicts(
+            xtreamFavoriteSelectionConflicts(
                 record?.state.snapshot ?? record?.base.snapshot,
-                xtreamMediaFavoriteHints(item)
+                item
             );
         const signal = new AbortController().signal;
         try {

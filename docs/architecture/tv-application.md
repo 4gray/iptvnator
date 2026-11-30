@@ -513,6 +513,9 @@ Live checks every same-ID row for conflicts. TV-only and shared movies with cont
 remain distinct in Favorites even if they share a numeric provider ID. An
 identity conflict also gives the replacement its own viewing key while retaining
 the original movie's progress. Provider IDs and shared membership keys stay stable.
+A verified detail response can tie the catalog and detail years to the same
+stream and TMDB ID. The existing favorite stays selected and edits retain its
+saved year when that response confirms both years.
 When identity metadata becomes sparse, a uniquely compatible saved key retains
 the replacement's progress. Conflicting saved identities do not establish an alias,
 including parent identities saved under other episode coordinates. Replacement
@@ -608,6 +611,8 @@ A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
 The response has to confirm the saved stream and TMDB ID. A saved year
 confirmed in any part of that response takes precedence over alternate dates.
+TV retains all valid release-date fields within each verified detail object
+when checking the saved year and the dates of playable catalog rows.
 When verified details lack playback fields, a complete catalog row can supply
 the stream if it has the same provider and TMDB IDs and a confirmed date.
 The same rule applies to a complete archived row when provider requests fail.

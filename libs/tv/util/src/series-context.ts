@@ -6,7 +6,7 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     xtreamMediaFavoriteHints,
-    xtreamFavoriteIdentityConflicts,
+    compatibleXtreamFavoriteHints,
     xtreamId,
 } from './xtream-identity';
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
@@ -62,14 +62,7 @@ export function compatibleMediaIdentity(
 ) {
     const expected = saved?.raw;
     const actual = parent.raw;
-    if (
-        saved &&
-        xtreamFavoriteIdentityConflicts(
-            xtreamMediaFavoriteHints(saved),
-            xtreamMediaFavoriteHints(parent)
-        )
-    )
-        return false;
+    if (saved && !compatibleXtreamFavoriteHints(saved, parent)) return false;
     if (
         expected?.sharedFavoriteIncarnation != null &&
         actual.sharedFavoriteIncarnation != null &&

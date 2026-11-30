@@ -7,7 +7,7 @@ import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 export type XtreamMovieDates = Required<XtreamFavoriteIdentity> & {
-    years: readonly (string | undefined)[];
+    years: readonly string[];
 };
 
 const normalizedHints = (hint?: XtreamFavoriteIdentity) =>
@@ -82,18 +82,94 @@ function xtreamMovieDetailIdentity(
     details: Record<string, unknown>
 ) {
     const [movie] = rows([details.movie_data]);
+    const [info] = rows([details.info]);
     const streamId = xtreamId(item.providerId);
-    const suppliedIds = [movie?.stream_id ?? movie?.id, details.stream_id]
+    const suppliedIds = [
+        movie?.stream_id ?? movie?.id,
+        details.stream_id,
+        info?.stream_id,
+    ]
         .map(xtreamId)
         .filter((id) => id !== undefined);
     if (!suppliedIds.length || suppliedIds.some((id) => id !== streamId))
         return;
 
-    const hints = rows([details, movie, details.info]).map(xtreamFavoriteHints);
-    const tmdbId = hints.find((hint) => hint.tmdbId)?.tmdbId;
-    if (!tmdbId || hints.some((hint) => hint.tmdbId && hint.tmdbId !== tmdbId))
-        return;
-    return { tmdbId, years: hints.map((hint) => hint.releaseYear) };
+    let tmdbId: string | undefined;
+    const years: string[] = [];
+    for (const row of rows([details, movie, info])) {
+        for (const value of [row.tmdb_id, row.tmdb]) {
+            const id = xtreamId(value);
+            if (!id) continue;
+            if (tmdbId && tmdbId !== id) return;
+            tmdbId = id;
+        }
+        for (const value of [
+            row.release_year,
+            row.year,
+            row.releasedate,
+            row.releaseDate,
+        ]) {
+            const year = releaseYear(value);
+            if (year) years.push(year);
+        }
+    }
+    return tmdbId ? { tmdbId, years } : undefined;
+}
+
+/** Keep an existing favorite year when one response corroborates both dates for the same movie. */
+export function alignXtreamMovieFavoriteHints(
+    item: Media,
+    expected?: XtreamFavoriteIdentity,
+    actual = xtreamMediaFavoriteHints(item)
+) {
+    if (
+        item.kind !== 'movie' ||
+        !expected?.tmdbId ||
+        expected.tmdbId !== actual.tmdbId ||
+        !expected.releaseYear ||
+        !actual.releaseYear ||
+        expected.releaseYear === actual.releaseYear
+    )
+        return actual;
+    const [details] = rows([item.raw.details]);
+    const proof = details && xtreamMovieDetailIdentity(item, details);
+    return proof?.tmdbId === expected.tmdbId &&
+        proof.years.includes(expected.releaseYear) &&
+        proof.years.includes(actual.releaseYear)
+        ? { ...actual, releaseYear: expected.releaseYear }
+        : actual;
+}
+
+export function compatibleXtreamFavoriteHints(first: Media, second: Media) {
+    const expected = xtreamMediaFavoriteHints(first);
+    const actual = xtreamMediaFavoriteHints(second);
+    if (!xtreamFavoriteIdentityConflicts(expected, actual)) return true;
+    const streamId = xtreamId(first.providerId);
+    return (
+        first.kind === 'movie' &&
+        second.kind === 'movie' &&
+        first.sourceId === second.sourceId &&
+        !!streamId &&
+        streamId === xtreamId(second.providerId) &&
+        (!xtreamFavoriteIdentityConflicts(
+            expected,
+            alignXtreamMovieFavoriteHints(second, expected, actual)
+        ) ||
+            !xtreamFavoriteIdentityConflicts(
+                actual,
+                alignXtreamMovieFavoriteHints(first, actual, expected)
+            ))
+    );
+}
+
+export function xtreamFavoriteSelectionConflicts(
+    expected: XtreamFavoriteIdentity | undefined,
+    item: Media
+) {
+    return xtreamFavoriteIdentityConflicts(
+        expected,
+        alignXtreamMovieFavoriteHints(item, expected)
+    );
 }
 
 export function confirmedXtreamMovieDates(
@@ -204,6 +280,7 @@ export function confirmXtreamFavoriteDetails(
     item: Media,
     details: Record<string, unknown>
 ): boolean {
+    if (confirmedXtreamMovieDates(item, details)) return true;
     const expected = xtreamMediaFavoriteHints(item);
     const observed = rows([details, details.movie_data, details.info]).map(
         xtreamFavoriteHints

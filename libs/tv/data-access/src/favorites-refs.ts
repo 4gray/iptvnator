@@ -14,8 +14,8 @@ import {
     type FavoriteSnapshot,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
+    alignXtreamMovieFavoriteHints,
     identity,
-    xtreamMediaFavoriteHints,
     xtreamId,
     text,
     type Kind,
@@ -125,11 +125,12 @@ export function favoriteSnapshotWithoutUrls(
 
 export function mediaFavoriteSnapshot(
     item: Media,
-    reference?: FavoriteReference
+    reference?: FavoriteReference,
+    existing?: FavoriteSnapshot
 ): FavoriteSnapshot {
     const hints =
         reference?.provider === 'xtream'
-            ? xtreamMediaFavoriteHints(item)
+            ? alignXtreamMovieFavoriteHints(item, existing)
             : {
                   tmdbId: text(item.metadata?.tmdbId) || undefined,
                   releaseYear: item.year?.match(/^\d{4}(?=$|[-/])/)?.[0],
@@ -165,6 +166,17 @@ export function mediaFavoriteSnapshot(
     } catch {
         return episodes ? { episodes } : {};
     }
+}
+
+export function favoriteEditSnapshot(
+    item: Media | FavoriteSnapshot | undefined,
+    reference: FavoriteReference,
+    existing?: FavoriteSnapshot
+) {
+    if (!item) return undefined;
+    return 'sourceId' in item
+        ? mediaFavoriteSnapshot(item, reference, existing)
+        : favoriteSnapshotWithoutUrls(item);
 }
 
 export {

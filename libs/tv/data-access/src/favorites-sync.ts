@@ -23,7 +23,7 @@ import type {
 } from '@iptvnator/tv/util';
 import {
     favoriteSnapshotWithoutUrls,
-    mediaFavoriteSnapshot,
+    favoriteEditSnapshot,
     isEmbeddedStalkerFavorite,
     resolveFavoriteMedia,
     xtreamFavoriteIdentityConflicts,
@@ -93,14 +93,14 @@ export function queueFavorite(
     const state = projectPending(base, pending);
     const preceding = pending[pending.length - 1];
     const selected = item && 'sourceId' in item ? item : undefined;
+    const existing =
+        state.member && !replaceConflictingIdentity
+            ? state.snapshot
+            : undefined;
     let snapshot =
         (!member && (replaceConflictingIdentity || !item)
             ? state.snapshot
-            : undefined) ??
-        (item &&
-            ('sourceId' in item
-                ? mediaFavoriteSnapshot(item, content)
-                : favoriteSnapshotWithoutUrls(item)));
+            : undefined) ?? favoriteEditSnapshot(item, content, existing);
     if (
         member &&
         isEmbeddedStalkerFavorite(content) &&

@@ -39,11 +39,13 @@ for (const shape of [
     'top-level stream',
     'TMDB in info only',
     'catalog format only',
+    'both dates in info',
 ] as const) {
     test(`Xtream plays and reopens a favorite with alternate provider dates (${shape})`, async ({
         page,
     }) => {
-        const catalogFormat = shape === 'catalog format only';
+        const sameObject = shape === 'both dates in info';
+        const catalogFormat = shape === 'catalog format only' || sameObject;
         const tmdbInInfo = shape === 'TMDB in info only' || catalogFormat;
         await start(page);
         await page.route(`${backend}/xtream?**`, async (route) => {
@@ -79,13 +81,19 @@ for (const shape of [
                     json: {
                         payload: {
                             ...(shape === 'top-level stream' && stream),
-                            info: { tmdb_id: 17, releaseDate: '2021-01-01' },
+                            info: sameObject
+                                ? {
+                                      tmdb_id: 17,
+                                      year: 2021,
+                                      releasedate: '2020-01-01',
+                                  }
+                                : { tmdb_id: 17, releaseDate: '2021-01-01' },
                             movie_data: {
                                 ...(shape !== 'top-level stream' && stream),
                                 ...(!tmdbInInfo && {
                                     tmdb_id: 17,
                                 }),
-                                release_year: 2020,
+                                ...(!sameObject && { release_year: 2020 }),
                             },
                         },
                     },
@@ -128,3 +136,73 @@ for (const shape of [
             .toBeGreaterThan(0.3);
     });
 }
+
+test('Xtream keeps the same favorite when details arrive after saving', async ({
+    page,
+}) => {
+    await start(page);
+    const pending = Promise.withResolvers<void>();
+    try {
+        await page.route(`${backend}/xtream?**`, async (route) => {
+            const action = new URL(route.request().url()).searchParams.get(
+                'action'
+            );
+            if (action === 'get_vod_streams') {
+                await route.fulfill({
+                    json: {
+                        payload: [
+                            {
+                                stream_id: 62000,
+                                tmdb_id: 17,
+                                year: 2020,
+                                name: 'Synthetic catalog title',
+                            },
+                        ],
+                    },
+                });
+                return;
+            }
+            if (action === 'get_vod_info') {
+                await pending.promise;
+                await route.fulfill({
+                    json: {
+                        payload: {
+                            info: {
+                                name: 'Synthetic detail title',
+                                tmdb_id: 17,
+                                releaseDate: '2021-01-01',
+                            },
+                            movie_data: {
+                                stream_id: 62000,
+                                release_year: 2020,
+                            },
+                        },
+                    },
+                });
+                return;
+            }
+            await route.fallback();
+        });
+        await addSource(page, 'xtream');
+        await nav(page, 'Movies');
+        await page.locator('.poster-grid .poster-card').first().click();
+        const favorite = page.locator('[data-focus="favorite"]');
+        await expect(
+            page.getByRole('heading', { name: 'Synthetic catalog title' })
+        ).toBeVisible();
+        await favorite.click();
+        await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+        pending.resolve();
+        await expect(
+            page.getByRole('heading', { name: 'Synthetic detail title' })
+        ).toBeVisible();
+        await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+        await favorite.click();
+        await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+        await page.reload();
+        await nav(page, 'Favorites');
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+    } finally {
+        pending.resolve();
+    }
+});

@@ -2,6 +2,7 @@ import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-syn
 import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import {
     compatibleMediaIdentity,
+    compatibleXtreamFavoriteHints,
     confirmsXtreamFavoriteIdentity,
     episodeStreamId,
     sameSeriesIdentity,
@@ -317,11 +318,7 @@ export function matchingFavorites(
         scoped.filter(
             (saved) => xtreamFavoriteKey(saved) === xtreamFavoriteKey(item)
         ),
-        (first, second) =>
-            !xtreamFavoriteIdentityConflicts(
-                xtreamMediaFavoriteHints(first),
-                xtreamMediaFavoriteHints(second)
-            )
+        compatibleXtreamFavoriteHints
     );
     return identity.ambiguous ? [] : matches.filter(identity.accepts);
 }
@@ -376,10 +373,7 @@ export function sameFavorite(
     if (provider === 'xtream')
         return (
             xtreamFavoriteKey(first) === xtreamFavoriteKey(second) &&
-            !xtreamFavoriteIdentityConflicts(
-                xtreamMediaFavoriteHints(first),
-                xtreamMediaFavoriteHints(second)
-            )
+            compatibleXtreamFavoriteHints(first, second)
         );
     if (provider === 'stalker') {
         const left = stalkerMediaReference(first);
