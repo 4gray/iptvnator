@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { createRandomId } from '@iptvnator/shared/interfaces';
-import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     FavoritesError,
     FavoriteM3uCatalogs,
     favoriteDecisions,
+    favoriteRecord,
     mediaFavoriteReference,
     queueFavorite,
     setFavoriteConsent,
@@ -185,21 +185,11 @@ export function useFavoritesSync(
             favoriteSourceContext(start, sourceId) ??
             (verified === currentScope ? currentContext : undefined);
         const incarnation = savedContext?.sourceIncarnation;
-        const existing =
-            savedContext &&
-            current.sharedFavorites[
-                favoriteAddressKey({
-                    instanceId: server.instanceId,
-                    scope: 'shared',
-                    sourceId,
-                    sourceIncarnation: savedContext.sourceIncarnation,
-                    content,
-                })
-            ]?.record;
+        const record = favoriteRecord(current, sourceId, incarnation, content);
         const differentSharedFavorite =
             content.provider === 'xtream' &&
             xtreamFavoriteIdentityConflicts(
-                existing?.state.snapshot ?? existing?.base.snapshot,
+                record?.state.snapshot ?? record?.base.snapshot,
                 xtreamMediaFavoriteHints(item)
             );
         const signal = new AbortController().signal;
@@ -219,9 +209,9 @@ export function useFavoritesSync(
             if (
                 !member &&
                 (differentSharedFavorite ||
-                    (!existing?.state.member &&
-                        !existing?.base.revision &&
-                        !existing?.pending.length)) &&
+                    (!record?.state.member &&
+                        !record?.base.revision &&
+                        !record?.pending.length)) &&
                 isFavoriteIn(current.favorites, item, current.sources)
             ) {
                 await local.favorite(item, false);

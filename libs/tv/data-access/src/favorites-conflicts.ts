@@ -1,5 +1,8 @@
 import { favoriteSourceContext } from '@iptvnator/tv/util';
-import type { FavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    favoriteAddressKey,
+    type FavoriteReference,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
     Media,
     SharedFavoriteEntry,
@@ -14,6 +17,23 @@ import {
     xtreamFavoriteIdentityConflicts,
 } from './favorites-refs';
 import { matchesFavoriteIncarnation } from './favorites-viewing-identity';
+
+export function favoriteRecord(
+    data: UserData,
+    sourceId: string,
+    sourceIncarnation: string | undefined,
+    content: FavoriteReference
+) {
+    if (!data.library || sourceIncarnation === undefined) return;
+    const key = favoriteAddressKey({
+        instanceId: data.library.instanceId,
+        scope: 'shared',
+        sourceId,
+        sourceIncarnation,
+        content,
+    });
+    return data.sharedFavorites[key]?.record;
+}
 
 export async function findLocalM3uFavorite(
     favorites: Media[],
