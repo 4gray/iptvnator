@@ -12,6 +12,7 @@ import { Source } from '@iptvnator/tv/util';
 import { ProviderRequestError, ProviderTransport } from './transport';
 export type StalkerRequests = Pick<StalkerSession, 'request'>;
 export class StalkerSessionError extends Error {}
+export class StalkerUnsupportedMethodError extends Error {}
 /** One source, one serialized repair. Credentials never leave this configured backend. */
 export class StalkerSession {
     generation = 0;
@@ -285,8 +286,16 @@ export class StalkerSession {
             return this.request(params, signal, undefined, false);
         }
         const js = (result as { js?: { error?: unknown } })?.js;
-        if (js && typeof js === 'object' && js.error)
+        if (js && typeof js === 'object' && js.error) {
+            if (
+                typeof js.error === 'string' &&
+                /^method (?:is )?not supported[.!]?$/i.test(js.error.trim())
+            )
+                throw new StalkerUnsupportedMethodError(
+                    'Stalker could not complete this request.'
+                );
             throw new Error('Stalker could not complete this request.');
+        }
         return result;
     }
     playbackRequests(): StalkerRequests {

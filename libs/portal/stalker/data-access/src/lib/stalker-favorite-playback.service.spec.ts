@@ -100,6 +100,29 @@ describe('receiving-device Stalker favorite playback', () => {
         }
     );
 
+    it('honors a locked ITV genre when a shared radio row provides category_id', async () => {
+        const row = {
+            id: '42',
+            radio: true,
+            category_id: '7',
+            cmd: 'synthetic-radio-command',
+        };
+        send.mockImplementation(async (_event, { params }) => ({
+            js: {
+                data: params.type === 'itv' ? [row] : [],
+                total_items: params.type === 'itv' ? 1 : 0,
+            },
+        }));
+        locked.mockImplementation(
+            (_playlistId, type, category) => type === 'itv' && category === '7'
+        );
+        const item = { id: '42', favoriteContentType: 'radio' as const };
+        await expect(resolver.resolve(playlist, item)).rejects.toThrow(
+            'nothing_to_play'
+        );
+        expect(locked).toHaveBeenCalledWith(playlist._id, 'itv', '7');
+    });
+
     it.each([
         { radio: false },
         { radio: 0 },

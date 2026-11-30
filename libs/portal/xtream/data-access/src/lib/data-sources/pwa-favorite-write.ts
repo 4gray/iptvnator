@@ -10,11 +10,24 @@ import {
     itemCollectionKey,
     type CollectionKey,
     type CollectionIdentity,
-    type collectionRefIdentity,
 } from './pwa-collection-identity';
 import type { PwaCollectionStorage } from './pwa-collection-storage';
-import type { XtreamContentItem } from './xtream-data-source.interface';
+import type {
+    XtreamCollectionRef,
+    XtreamContentItem,
+} from './xtream-data-source.interface';
 import { coldFavoriteCandidate } from './pwa-cold-favorite';
+
+export function collectionRefIdentity(ref: XtreamCollectionRef) {
+    if (typeof ref === 'number') return undefined;
+    const identity = normalizeCollectionIdentity({
+        tmdb_id: ref.identity?.tmdbId,
+        release_year: ref.identity?.releaseYear,
+    });
+    return identity.tmdb_id !== undefined || identity.release_year !== undefined
+        ? identity
+        : undefined;
+}
 
 export function isPwaFavorite(
     storage: PwaCollectionStorage,

@@ -1,6 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
-import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
+import {
+    getStalkerLiveRowGenre,
+    isStalkerRadioItem,
+} from '@iptvnator/shared/interfaces';
 import type {
     PlaylistMeta,
     StalkerPortalItem,
@@ -129,13 +132,13 @@ export class StalkerFavoritePlaybackResolver {
                 return null;
             const category =
                 type === 'itv' || type === 'radio'
-                    ? row['tv_genre_id']
+                    ? (getStalkerLiveRowGenre(row) ?? undefined)
                     : candidate.category_id;
             if (
                 this.parental.isStalkerCategoryLocked(
                     playlist._id,
                     type,
-                    category as string | number | undefined
+                    category
                 )
             )
                 throw new Error('nothing_to_play');

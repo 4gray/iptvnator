@@ -14,7 +14,11 @@ import {
 } from '@iptvnator/portal/stalker/client';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
-import { StalkerSessionError, type StalkerRequests } from './stalker-session';
+import {
+    StalkerSessionError,
+    StalkerUnsupportedMethodError,
+    type StalkerRequests,
+} from './stalker-session';
 
 export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
     const flags =
@@ -208,6 +212,12 @@ async function findSharedStalker(
                     )
                     .catch((failure: unknown) => {
                         if (
+                            !signal.aborted &&
+                            type === 'radio' &&
+                            failure instanceof StalkerUnsupportedMethodError
+                        )
+                            return 'unsupported' as const;
+                        if (
                             signal.aborted ||
                             failure instanceof StalkerSessionError ||
                             (!bulk &&
@@ -218,6 +228,7 @@ async function findSharedStalker(
                             throw failure;
                         return undefined;
                     });
+                if (result === 'unsupported') return bulk ?? boundedExact;
                 if (!result) break;
                 const observed = seenRows.size;
                 const complete = stalkerFavoritePageComplete(

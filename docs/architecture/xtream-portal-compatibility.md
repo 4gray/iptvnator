@@ -248,7 +248,9 @@ fully confirming rows take precedence over compatible sparse rows, which take
 precedence over conflicting rows. Favorite and Recent choose independently.
 Catalog date aliases rank sparse matches through `catalog_release_year`. A
 typed row with only a date hint can restore routing for a compatible local
-snapshot while keeping its stored identity. Conflicting candidates retain the
+snapshot while keeping its stored identity. A different date hint can restore
+availability only with a matching TMDB ID. A confirmed playback can record the
+current hint in its own Recent snapshot for subsequent reads. Conflicting candidates retain the
 missing status until stronger evidence confirms the saved title.
 Catalog hydration keeps the saved snapshot separate from current provider rows.
 Only a row confirming every saved TMDB ID/year may refresh that snapshot;

@@ -383,8 +383,13 @@ for (const temporaryLinkFlag of [1, undefined])
         }
     });
 
-for (const radio of [true, false]) {
-    test(`shared Stalker radio checks an ITV row for explicit radio evidence (${radio})`, async () => {
+for (const [radio, unsupported] of [
+    [true, false],
+    [false, false],
+    [true, true],
+    [false, true],
+]) {
+    test(`shared Stalker radio checks ITV for radio evidence (${radio}, radio endpoint unsupported ${unsupported})`, async () => {
         const stalker: Source = { ...source, provider: 'stalker', full: false };
         const transport = new ProviderTransport('https://backend.example');
         const linkTypes: unknown[] = [];
@@ -393,6 +398,8 @@ for (const radio of [true, false]) {
                 linkTypes.push(type);
                 return { js: { cmd: 'https://media.example/confirmed-radio' } };
             }
+            if (type === 'radio' && unsupported)
+                return { js: { error: 'Method not supported' } };
             const rows =
                 type === 'itv'
                     ? [

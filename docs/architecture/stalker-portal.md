@@ -2182,7 +2182,8 @@ VOD/radio/series. A title is only a search hint; it never substitutes for ID and
 series-origin equality. Fresh category metadata still passes parental locking.
 Radio favorites whose radio lookup finds no match can use an exact ITV row
 with an explicit radio marker. The receiving device checks that ITV category's
-lock and uses ITV to create the link while keeping the collection item typed as radio.
+lock using the same genre fields as browsing. It uses ITV to create the link
+while keeping the collection item typed as radio.
 Command lookup also reads `info.name` from normalized VOD selections, retaining
 the saved title search before the bounded unfiltered scan.
 It accepts both row IDs and historical stream-ID aliases, preserving

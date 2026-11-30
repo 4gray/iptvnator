@@ -2,10 +2,11 @@ import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,
-    XtreamCollectionRef,
     XTREAM_CONTENT_TYPES,
     XtreamContentItem,
 } from './xtream-data-source.interface';
+
+const CONFIRMED_MATCH = 4;
 
 export type CollectionKey = number | string;
 
@@ -125,7 +126,7 @@ export function normalizeRecentStorage(
 /** Never infer a legacy number from a partially loaded catalog. */
 export function findCollectionItems(
     ids: readonly CollectionKey[],
-    cached: readonly XtreamContentItem[],
+    requestedCatalogRows: readonly XtreamContentItem[],
     snapshots: Record<string, XtreamContentItem>,
     completeCatalog: boolean,
     preferred?: Record<string, CollectionIdentity>
@@ -149,8 +150,8 @@ export function findCollectionItems(
         : undefined;
     const candidates = new Map<CollectionKey, XtreamContentItem>();
     const competingIdentities = new Set<CollectionKey>();
-    for (const item of cached) {
-        if (!item || !wantedIds.has(item.xtream_id)) continue;
+    const uniqueIds = new Map<number, XtreamContentItem | null>();
+    for (const item of requestedCatalogRows) {
         const key = itemCollectionKey(item);
         if (key !== null) {
             missingKeys?.delete(key);
@@ -167,6 +168,13 @@ export function findCollectionItems(
             )
                 candidates.set(key, item);
         }
+        const previous = uniqueIds.get(item.xtream_id);
+        uniqueIds.set(
+            item.xtream_id,
+            previous === null || (previous && previous.type !== item.type)
+                ? null
+                : item
+        );
     }
     for (const [key, item] of candidates)
         typedItems.set(
@@ -189,17 +197,6 @@ export function findCollectionItems(
                         ? item.catalog_missing_reason
                         : 'absent',
             });
-    }
-    const uniqueIds = new Map<number, XtreamContentItem | null>();
-    for (const item of cached) {
-        if (!wantedIds.has(item.xtream_id)) continue;
-        const previous = uniqueIds.get(item.xtream_id);
-        uniqueIds.set(
-            item.xtream_id,
-            previous === null || (previous && previous.type !== item.type)
-                ? null
-                : item
-        );
     }
     const results = new Map<CollectionKey, XtreamContentItem>();
     for (const key of ids) {
@@ -225,24 +222,14 @@ export function collectionMatchRank(
     saved: CollectionIdentity | undefined,
     item: XtreamContentItem
 ): number {
-    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 4;
+    if (!saved || collectionSnapshotMatchesContent(saved, item))
+        return CONFIRMED_MATCH;
     if (!collectionSnapshotMatchesContent(saved, item, true)) return 0;
     return hasOnlyCatalogReleaseYear(item) && saved.release_year != null
         ? item.catalog_release_year === saved.release_year
             ? 3
             : 1
         : 2;
-}
-
-export function collectionRefIdentity(ref: XtreamCollectionRef) {
-    if (typeof ref === 'number') return undefined;
-    const identity = normalizeCollectionIdentity({
-        tmdb_id: ref.identity?.tmdbId,
-        release_year: ref.identity?.releaseYear,
-    });
-    return identity.tmdb_id !== undefined || identity.release_year !== undefined
-        ? identity
-        : undefined;
 }
 
 export type CollectionIdentity = Pick<
@@ -289,23 +276,36 @@ export function mergeCollectionItem(
 ): XtreamContentItem {
     if (!saved) return current;
     const hasCatalogDate = hasOnlyCatalogReleaseYear(current);
-    const compatible = collectionSnapshotMatchesContent(saved, current, true);
-    const confirmed = collectionSnapshotMatchesContent(saved, current);
-    const alternateYear =
-        allowCatalogYear &&
-        allowsSparseCollectionMatch(saved) &&
-        hasCatalogDate;
-    if (!compatible || (!confirmed && hasCatalogDate && !allowCatalogYear)) {
+    const rank = collectionMatchRank(saved, current);
+    const confirmed = rank === CONFIRMED_MATCH;
+    if (!rank || (!confirmed && hasCatalogDate && !allowCatalogYear)) {
         return {
             ...saved,
             catalog_status: 'missing',
             catalog_missing_reason: 'identity_conflict',
         };
     }
+    const hint = current.catalog_release_year;
+    const known = normalizeCollectionIdentity(saved);
+    const actual = normalizeCollectionIdentity(current);
+    if (
+        hasCatalogDate &&
+        known.release_year &&
+        known.release_year !== hint &&
+        (!known.tmdb_id || known.tmdb_id !== actual.tmdb_id) &&
+        (saved.catalog_status !== 'present' ||
+            saved.catalog_release_year !== hint)
+    )
+        return {
+            ...saved,
+            catalog_status:
+                saved.catalog_status === 'missing' ? 'missing' : 'unknown',
+        };
     if (!confirmed)
         return {
             ...saved,
-            ...(alternateYear || saved.catalog_missing_reason === 'absent'
+            ...((hasCatalogDate && allowsSparseCollectionMatch(saved)) ||
+            saved.catalog_missing_reason === 'absent'
                 ? {
                       catalog_status: 'present',
                       catalog_missing_reason: undefined,
@@ -322,12 +322,8 @@ export function mergeCollectionItem(
         title: current.title || saved.title,
         poster_url: current.poster_url || saved.poster_url,
         backdrop_url: current.backdrop_url || saved.backdrop_url,
-        tmdb_id:
-            normalizeCollectionIdentity(current).tmdb_id ??
-            normalizeCollectionIdentity(saved).tmdb_id,
-        release_year:
-            normalizeCollectionIdentity(current).release_year ??
-            normalizeCollectionIdentity(saved).release_year,
+        tmdb_id: actual.tmdb_id ?? known.tmdb_id,
+        release_year: actual.release_year ?? known.release_year,
         original_title: current.original_title || saved.original_title,
         // Provider metadata never owns the user's favorite date/order.
         added_at: saved.added_at ?? current.added_at,

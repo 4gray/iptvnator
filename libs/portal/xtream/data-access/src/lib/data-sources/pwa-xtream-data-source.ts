@@ -42,7 +42,6 @@ import {
 import {
     CollectionKey,
     type CollectionIdentity,
-    collectionRefIdentity,
     collectionKey,
     typedCollectionRef,
     itemCollectionKey,
@@ -641,8 +640,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return;
         }
 
+        const { collectionRefIdentity, savePwaFavorite } =
+            await import('./pwa-favorite-write');
         const expected = collectionRefIdentity(contentId);
-        const { savePwaFavorite } = await import('./pwa-favorite-write');
         await savePwaFavorite(
             this.collectionStorage,
             playlistId,
@@ -689,8 +689,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return;
         }
 
+        const { collectionRefIdentity, removePwaFavorite } =
+            await import('./pwa-favorite-write');
         const expected = collectionRefIdentity(contentId);
-        const { removePwaFavorite } = await import('./pwa-favorite-write');
         removePwaFavorite(
             this.collectionStorage,
             playlistId,
@@ -718,7 +719,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return false;
         }
 
-        const { isPwaFavorite } = await import('./pwa-favorite-write');
+        const { collectionRefIdentity, isPwaFavorite } =
+            await import('./pwa-favorite-write');
         return isPwaFavorite(
             this.collectionStorage,
             playlistId,
