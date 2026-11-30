@@ -266,6 +266,65 @@ test('complete saved identity still selects its matching catalog row when detail
     }
 });
 
+for (const evidence of ['split', 'conflict', 'different rows'] as const) {
+    test(`Xtream refreshes an archived movie only with compatible catalog and detail evidence (${evidence})`, async () => {
+        const transport = new ProviderTransport('https://backend.example');
+        const catalog = [
+            { stream_id: 42, tmdb_id: evidence === 'conflict' ? 200 : 100 },
+            ...(evidence === 'different rows'
+                ? [{ stream_id: 42, release_year: 2021 }]
+                : []),
+        ];
+        transport.request = async (_source, _route, { action }) =>
+            action === 'get_vod_info'
+                ? {
+                      info:
+                          evidence === 'different rows'
+                              ? {}
+                              : { releaseDate: '2021-01-01' },
+                      movie_data: {
+                          stream_id: 42,
+                          direct_source: 'https://media.example/current.mp4',
+                      },
+                  }
+                : catalog;
+        const item: Media = {
+            id: 'synthetic-movie',
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'movie',
+            title: 'Synthetic archived movie',
+            raw: {
+                localFavoriteHints: { tmdbId: '100', releaseYear: '2021' },
+                localFavoriteDetails: {
+                    info: { tmdb_id: 100, releaseDate: '2021-01-01' },
+                    movie_data: {
+                        stream_id: 42,
+                        direct_source: 'https://media.example/archived.mp4',
+                    },
+                },
+            },
+        };
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        try {
+            const playback = provider.resolve(item, signal());
+            if (evidence === 'conflict')
+                await assert.rejects(playback, /no longer matches/);
+            else
+                assert.equal(
+                    (await playback).url,
+                    `https://media.example/${evidence === 'split' ? 'current' : 'archived'}.mp4`
+                );
+        } finally {
+            provider.dispose();
+        }
+    });
+}
+
 test('identical provider episode rows remain unambiguous and retain compatible stream-change progress', () => {
     const parent: Media = {
         id: 'synthetic-series',

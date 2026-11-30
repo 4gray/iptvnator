@@ -481,8 +481,10 @@ reference. Shared Xtream playback checks provider IDs and identity metadata
 before selecting a playable row. A shared live favorite checks the current
 catalog when opened. Sparse movie and series details also check the catalog for conflicting
 identity metadata. Catalog identity can confirm complete details without
-supplying its own playback fields. Complete verified details take priority over
-a sparse playable row that cannot confirm their identity. A playable catalog candidate carries its own
+supplying its own playback fields. A single typed catalog row and fresh details
+can confirm complementary fields of the saved identity. Complete verified
+details take priority over a sparse playable row that cannot confirm their
+identity. A playable catalog candidate carries its own
 identity confirmation; sparse duplicates cannot bypass another row's conflict.
 When saved hints match several playable rows, contradictory candidate identities
 remain ambiguous rather than choosing by catalog order.

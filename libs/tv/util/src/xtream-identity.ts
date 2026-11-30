@@ -27,6 +27,18 @@ export function confirmsXtreamFavoriteIdentity(
     );
 }
 
+/** Combine one compatible typed catalog row with fresh provider details. */
+export function confirmsXtreamFavoriteEvidence(
+    expected: XtreamFavoriteIdentity,
+    catalog: XtreamFavoriteIdentity,
+    details?: XtreamFavoriteIdentity
+) {
+    return confirmsXtreamFavoriteIdentity(expected, {
+        tmdbId: catalog.tmdbId ?? details?.tmdbId,
+        releaseYear: catalog.releaseYear ?? details?.releaseYear,
+    });
+}
+
 export function savedXtreamFavoriteHints(item: Media) {
     const saved = (item.raw.localFavoriteHints ??
         item.raw.sharedFavoriteHints) as XtreamFavoriteIdentity | undefined;
