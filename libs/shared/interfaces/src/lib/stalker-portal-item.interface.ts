@@ -8,6 +8,8 @@
 export interface StalkerPortalItem {
     /** Local collection discriminator, independent of a provider category ID. */
     favoriteContentType?: 'itv' | 'radio' | 'vod' | 'series';
+    /** Receiver-side endpoint for a radio station found in the ITV catalog. */
+    favoritePlaybackType?: 'itv';
     id?: string | number;
     stream_id?: string | number;
     series_id?: string | number;

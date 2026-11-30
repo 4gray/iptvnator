@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import type {
     PlaylistMeta,
     StalkerPortalItem,
@@ -8,6 +9,7 @@ import {
     favoriteReferenceKey,
     hasStalkerRadioTypeConflict,
     stalkerFavoriteReference,
+    type FavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
@@ -58,7 +60,6 @@ export class StalkerFavoritePlaybackResolver {
             throw new Error('nothing_to_play');
         const reference = stalkerFavoriteReference(item);
         if (!reference) throw new Error('nothing_to_play');
-        const expectedKey = favoriteReferenceKey(reference);
         const type =
             reference.kind === 'live'
                 ? 'itv'
@@ -67,12 +68,48 @@ export class StalkerFavoritePlaybackResolver {
                   : reference.kind === 'series' && reference.mode === 'regular'
                     ? 'series'
                     : 'vod';
+        const match = await this.lookupEndpoint(
+            playlist,
+            item,
+            reference,
+            type,
+            requireCommand
+        );
+        if (match) return match;
+        if (reference.kind === 'radio') {
+            const itvRadio = await this.lookupEndpoint(
+                playlist,
+                item,
+                reference,
+                'itv',
+                requireCommand
+            );
+            if (itvRadio) return itvRadio;
+        }
+        throw new Error('nothing_to_play');
+    }
+
+    private async lookupEndpoint(
+        playlist: PlaylistMeta,
+        item: StalkerPortalItem & { info?: { name?: string } },
+        reference: Extract<FavoriteReference, { provider: 'stalker' }>,
+        type: 'itv' | 'radio' | 'series' | 'vod',
+        requireCommand: boolean
+    ): Promise<StalkerPortalItem | undefined> {
+        const expectedKey = favoriteReferenceKey(reference);
+        const itvRadio = type === 'itv' && reference.kind === 'radio';
         const match = (row: Record<string, unknown>) => {
-            if (type === 'radio' && hasStalkerRadioTypeConflict(row))
+            if (
+                (reference.kind === 'radio' &&
+                    hasStalkerRadioTypeConflict(row)) ||
+                (itvRadio && !isStalkerRadioItem(row))
+            )
                 return null;
             const candidate = {
                 ...row,
-                favoriteContentType: type,
+                favoriteContentType:
+                    reference.kind === 'radio' ? 'radio' : type,
+                favoritePlaybackType: itvRadio ? 'itv' : undefined,
             } as StalkerPortalItem;
             const keys = [
                 candidate,
@@ -85,7 +122,7 @@ export class StalkerFavoritePlaybackResolver {
                 },
             ].map(stalkerFavoriteReference);
             if (
-                !keys.some(
+                !(itvRadio ? keys.slice(0, 1) : keys).some(
                     (key) => key && favoriteReferenceKey(key) === expectedKey
                 )
             )
@@ -225,6 +262,5 @@ export class StalkerFavoritePlaybackResolver {
             )
                 return resolved;
         }
-        throw new Error('nothing_to_play');
     }
 }

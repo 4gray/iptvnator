@@ -472,7 +472,9 @@ memberships stay separate. Older
 saved radio items use the same radio identity in Favorites and History. A
 station listed through ITV requests its link through ITV when the portal omits
 the temporary-link flags. The flagless static shortcut applies to stations
-listed by the radio endpoint. After
+listed by the radio endpoint. If that endpoint has no matching shared favorite,
+TV checks ITV for the exact ID and an explicit radio marker. The result retains
+its radio identity and uses ITV for link creation. After
 a shared channel fails to open from Home or Favorites, it can be removed
 directly from the error message.
 Embedded series stay local if they have no valid episode numbers or more than

@@ -65,6 +65,41 @@ describe('receiving-device Stalker favorite playback', () => {
             } as StalkerPortalItem)
         ).toMatchObject({ radio: 'true', cmd: 'synthetic-radio-command' });
     });
+    it.each([true, false])(
+        'finds an ITV-only radio favorite only with an explicit radio marker (%s)',
+        async (radio) => {
+            send.mockImplementation(async (_event, { params }) => {
+                const rows =
+                    params.type === 'itv'
+                        ? [
+                              {
+                                  id: '42',
+                                  radio,
+                                  tv_genre_id: '7',
+                                  cmd: 'synthetic-radio-command',
+                              },
+                          ]
+                        : [];
+                return { js: { data: rows, total_items: rows.length } };
+            });
+            const resolution = resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'radio',
+            });
+            if (radio) {
+                await expect(resolution).resolves.toMatchObject({
+                    id: '42',
+                    favoriteContentType: 'radio',
+                    favoritePlaybackType: 'itv',
+                    cmd: 'synthetic-radio-command',
+                });
+                expect(locked).toHaveBeenCalledWith(playlist._id, 'itv', '7');
+            } else {
+                await expect(resolution).rejects.toThrow('nothing_to_play');
+            }
+        }
+    );
+
     it.each([
         { radio: false },
         { radio: 0 },

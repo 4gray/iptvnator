@@ -1,7 +1,9 @@
 import {
     favoriteReferenceKey,
     hasStalkerRadioTypeConflict,
+    type FavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import {
     completeStalkerBulkRows,
     stalkerBulkRows,
@@ -31,7 +33,6 @@ export async function hydrateSharedStalker(
     if (!item.raw.sharedReference) return item;
     const ref = stalkerMediaReference(item);
     if (!ref) return item;
-    const key = favoriteReferenceKey(ref);
     const type =
         ref.kind === 'live'
             ? 'itv'
@@ -40,6 +41,39 @@ export async function hydrateSharedStalker(
               : ref.mode === 'regular'
                 ? 'series'
                 : 'vod';
+    const match = await findSharedStalker(
+        item,
+        ref,
+        type,
+        signal,
+        session,
+        toMedia
+    );
+    if (match) return match;
+    if (ref.kind === 'radio') {
+        const itvRadio = await findSharedStalker(
+            item,
+            ref,
+            'itv',
+            signal,
+            session,
+            toMedia
+        );
+        if (itvRadio) return itvRadio;
+    }
+    throw new Error('Favorite is unavailable from its provider.');
+}
+
+async function findSharedStalker(
+    item: Media,
+    ref: Extract<FavoriteReference, { provider: 'stalker' }>,
+    type: 'itv' | 'radio' | 'series' | 'vod',
+    signal: AbortSignal,
+    session: StalkerRequests,
+    toMedia: (raw: Record<string, unknown>, kind: Kind) => Media
+) {
+    const key = favoriteReferenceKey(ref);
+    const itvRadio = type === 'itv' && ref.kind === 'radio';
     const kind =
         type === 'itv' || type === 'radio'
             ? 'live'
@@ -55,13 +89,19 @@ export async function hydrateSharedStalker(
         eligible = true
     ) {
         for (const raw of data) {
-            if (type === 'radio' && hasStalkerRadioTypeConflict(raw)) continue;
+            if (
+                (ref.kind === 'radio' && hasStalkerRadioTypeConflict(raw)) ||
+                (itvRadio && !isStalkerRadioItem(raw))
+            )
+                continue;
             const candidate = toMedia(
                 type === 'radio' ? { ...raw, radio: 'true' } : raw,
                 kind
             );
             const canonical = stalkerMediaReference(candidate);
-            const legacy = stalkerMediaReference(candidate, true);
+            const legacy = itvRadio
+                ? undefined
+                : stalkerMediaReference(candidate, true);
             if (!canonical) continue;
             const canonicalKey = favoriteReferenceKey(canonical);
             if (seen?.has(canonicalKey)) duplicate = true;
@@ -101,7 +141,7 @@ export async function hydrateSharedStalker(
             raw: {
                 ...media.raw,
                 origin: type,
-                favoriteContentType: type,
+                favoriteContentType: ref.kind === 'radio' ? 'radio' : type,
                 localFavoriteArchive: item.raw.localFavoriteArchive,
                 sharedFavoriteEditIncarnation:
                     item.raw.sharedFavoriteEditIncarnation,
@@ -224,7 +264,5 @@ export async function hydrateSharedStalker(
             if (page === 20 && !search && genre === globalGenre)
                 boundedExact = resolved(true);
         }
-    if (bulk) return bulk;
-    if (boundedExact) return boundedExact;
-    throw new Error('Favorite is unavailable from its provider.');
+    return bulk ?? boundedExact;
 }

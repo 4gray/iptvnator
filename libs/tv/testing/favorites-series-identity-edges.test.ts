@@ -383,6 +383,67 @@ for (const temporaryLinkFlag of [1, undefined])
         }
     });
 
+for (const radio of [true, false]) {
+    test(`shared Stalker radio checks an ITV row for explicit radio evidence (${radio})`, async () => {
+        const stalker: Source = { ...source, provider: 'stalker', full: false };
+        const transport = new ProviderTransport('https://backend.example');
+        const linkTypes: unknown[] = [];
+        transport.request = async (_source, _route, { type, action }) => {
+            if (action === 'create_link') {
+                linkTypes.push(type);
+                return { js: { cmd: 'https://media.example/confirmed-radio' } };
+            }
+            const rows =
+                type === 'itv'
+                    ? [
+                          {
+                              id: '42',
+                              radio,
+                              cmd: 'ffmpeg https://media.example/unconfirmed-radio',
+                          },
+                      ]
+                    : [];
+            return action === 'get_all_channels'
+                ? { js: rows }
+                : { js: { data: rows, total_items: rows.length } };
+        };
+        const provider = createProvider(
+            stalker,
+            transport,
+            async () => undefined
+        );
+        const favorite = resolveFavoriteMedia(stalker, {
+            instanceId: 'synthetic-instance',
+            scope: 'shared',
+            sourceId: 'synthetic-library',
+            sourceIncarnation: 'current',
+            content: { provider: 'stalker', kind: 'radio', id: '42' },
+        });
+        assert(favorite);
+        try {
+            const playback = provider.resolve(
+                favorite,
+                new AbortController().signal
+            );
+            if (radio) {
+                const selected = await playback;
+                assert.equal(
+                    selected.url,
+                    'https://media.example/confirmed-radio'
+                );
+                assert.equal(selected.item?.raw.origin, 'itv');
+                assert.equal(selected.item?.raw.favoriteContentType, 'radio');
+                assert.deepEqual(linkTypes, ['itv']);
+            } else {
+                await assert.rejects(playback, /unavailable/);
+                assert.deepEqual(linkTypes, []);
+            }
+        } finally {
+            provider.dispose();
+        }
+    });
+}
+
 test('a positive radio type hint cannot override an explicit television flag', async () => {
     const stalker: Source = { ...source, provider: 'stalker', full: false };
     const transport = new ProviderTransport('https://backend.example');
