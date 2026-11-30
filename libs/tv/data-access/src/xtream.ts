@@ -163,9 +163,10 @@ export class XtreamProvider implements ProviderClient {
             if (cached) this.verifiedFavoriteDetails.delete(cached);
         }
         const saved = savedXtreamFavoriteHints(item);
+        const linked = !!this.source.libraryId;
         let confirmed = !saved;
         try {
-            if (!validateXtreamFavoriteDetails(item, result)) {
+            if (!validateXtreamFavoriteDetails(item, result, linked)) {
                 if (saved && item.kind === 'movie')
                     this.revokedMovieIds.add(id);
                 return item;
@@ -350,7 +351,12 @@ export class XtreamProvider implements ProviderClient {
         }
         const saved = savedXtreamFavoriteHints(item);
         const cached = rows([item.raw.details])[0];
-        if (!saved && cached && !validateXtreamFavoriteDetails(item, cached))
+        const linked = !!this.source.libraryId;
+        if (
+            !saved &&
+            cached &&
+            !validateXtreamFavoriteDetails(item, cached, linked)
+        )
             throw new Error(
                 'Movie stream identity does not match the selected title.'
             );

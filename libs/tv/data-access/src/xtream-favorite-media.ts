@@ -108,7 +108,8 @@ export function checkXtreamFavoriteRows(
 
 export function validateXtreamFavoriteDetails(
     item: Media,
-    details: Record<string, unknown>
+    details: Record<string, unknown>,
+    linkedSource = false
 ): boolean {
     const cached = rows([item.raw.details])[0];
     const candidates = rows([
@@ -138,7 +139,11 @@ export function validateXtreamFavoriteDetails(
         item.kind === 'movie' &&
         resolveXtreamVodPlaybackSource(details as XtreamVodDetails);
     if (source && source.streamId !== Number(item.providerId)) return false;
-    const checkDetailYear = shouldCompareXtreamDetailReleaseYear(item, details);
+    const checkDetailYear = shouldCompareXtreamDetailReleaseYear(
+        item,
+        details,
+        linkedSource
+    );
     let expected = xtreamMediaFavoriteHints(item);
     const confirmedDetailYear = confirmsLocalXtreamMovieDetailYear(
         item,

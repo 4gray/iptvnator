@@ -76,12 +76,14 @@ export function confirmsLocalXtreamMovieDetailYear(
 
 function matchesOrdinaryXtreamMovieTmdb(
     item: Media,
-    current: XtreamFavoriteIdentity
+    current: XtreamFavoriteIdentity,
+    linkedSource: boolean
 ) {
     return (
         item.kind === 'movie' &&
-        !item.raw.sharedFavoriteIncarnation &&
-        !item.raw.sharedFavoriteEditIncarnation &&
+        (linkedSource ||
+            (!item.raw.sharedFavoriteIncarnation &&
+                !item.raw.sharedFavoriteEditIncarnation)) &&
         !savedXtreamFavoriteHints(item) &&
         !!current.tmdbId &&
         xtreamFavoriteHints(item.raw).tmdbId === current.tmdbId
@@ -90,13 +92,14 @@ function matchesOrdinaryXtreamMovieTmdb(
 
 export function shouldCompareXtreamDetailReleaseYear(
     item: Media,
-    details: Record<string, unknown>
+    details: Record<string, unknown>,
+    linkedSource: boolean
 ) {
     const hint = xtreamDetailHints(details);
     return item.kind === 'series'
         ? !!savedXtreamFavoriteHints(item) &&
               !keepsLocalXtreamCatalogYear(item, hint)
-        : !matchesOrdinaryXtreamMovieTmdb(item, hint);
+        : !matchesOrdinaryXtreamMovieTmdb(item, hint, linkedSource);
 }
 
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {

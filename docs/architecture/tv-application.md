@@ -593,7 +593,8 @@ The catalog year stays part of the episode's parent identity when available,
 preserving older local checkpoints, while detail dates stay visible in the UI.
 A TV-only series favorite can tolerate a conflicting detail year when its
 catalog identity is confirmed again. First-time movie playback accepts the
-details' playback fields when the provider and TMDB IDs confirm the same movie.
+details' playback fields when the provider and TMDB IDs confirm the same movie,
+including ordinary selections from library-linked sources.
 A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
 Movie catalog date aliases remain display hints, including on sources linked

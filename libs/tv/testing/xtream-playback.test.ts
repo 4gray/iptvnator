@@ -46,12 +46,16 @@ test('an ordinary Xtream movie can use the format from details with a different 
 for (const selection of [
     'catalog',
     'linked catalog',
+    'linked catalog with explicit year',
     'saved',
     'saved without TMDB',
 ]) {
-    test(`Xtream ${selection} playback accepts a catalog date hint without a catalog TMDB ID`, async () => {
+    test(`Xtream ${selection} playback reconciles the catalog and detail dates`, async () => {
         const transport = new ProviderTransport('https://backend.invalid');
         const saved = selection.startsWith('saved');
+        const linked = selection.startsWith('linked');
+        const hasCatalogYear =
+            selection === 'linked catalog with explicit year';
         const tmdbId = selection === 'saved without TMDB' ? undefined : '17';
         let explicitYear: number | undefined;
         transport.request = async (_source, _route, { action }) =>
@@ -68,7 +72,9 @@ for (const selection of [
                       movie_data: { stream_id: 42, container_extension: 'mp4' },
                   };
         const provider = createProvider(
-            source,
+            linked
+                ? { ...source, libraryId: 'synthetic-library-source' }
+                : source,
             transport,
             async () => undefined
         );
@@ -81,7 +87,8 @@ for (const selection of [
             raw: {
                 stream_id: 42,
                 releaseDate: '2020-01-01',
-                ...(selection === 'linked catalog' && {
+                ...(hasCatalogYear && { tmdb_id: 17, release_year: 2020 }),
+                ...(linked && {
                     sharedFavoriteIncarnation: 'synthetic-linked-source',
                 }),
                 ...(saved && {
