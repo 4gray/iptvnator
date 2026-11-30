@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { describeError, failureOf, tvLog } from '@iptvnator/tv/data-access';
+import {
+    describeError,
+    exceedsSizeLimit,
+    tvLog,
+} from '@iptvnator/tv/data-access';
 import {
     Catalog,
     CatalogSort,
@@ -9,8 +13,9 @@ import {
 import { Route } from './navigation';
 const empty = (): Catalog => ({ items: [], total: 0, page: 0, categories: [] });
 const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
-const TOO_LARGE =
-    'This list is larger than the server allows. On a home server, increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB and restart it, then retry.';
+/** A size limit retrying cannot pass; only a home server's is a setting. */
+export const SIZE_LIMIT_ADVICE =
+    'This list is too large to load. If you use a home server, increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it and restart it, then retry.';
 /** One active query survives detail navigation; a new query cancels its append lane. */
 export function useCatalog(
     route: Route,
@@ -144,8 +149,8 @@ export function useCatalog(
                     `${current.route.kind} page ${page + 1} did not load: ${describeError(error)}`
                 );
                 // Reconnecting cannot make a list fit under a size limit.
-                const tooLarge = failureOf(error, 0).reason === 'too-large';
-                const message = tooLarge ? TOO_LARGE : LOAD_FAILED;
+                const tooLarge = exceedsSizeLimit(error);
+                const message = tooLarge ? SIZE_LIMIT_ADVICE : LOAD_FAILED;
                 if (!append) current.reportConnection(message, !tooLarge);
                 setState((s) => ({ ...s, busy: false, error: message }));
             }

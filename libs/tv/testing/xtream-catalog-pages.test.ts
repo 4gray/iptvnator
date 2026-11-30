@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
 
@@ -192,4 +194,59 @@ test('Xtream catalog order reuse can be turned off', async () => {
     } finally {
         Object.assign(globalThis, { window: previousWindow });
     }
+});
+
+test('Xtream keeps the last categories when the provider answers them with a page', async () => {
+    const { client, setCategories } = provider();
+    const signal = new AbortController().signal;
+    const names = async () =>
+        (await client.catalog('movie', '', 0, '', signal)).categories.map(
+            (c) => c.name
+        );
+    assert.deepEqual(await names(), ['One', 'Two']);
+    setCategories('<html>Maintenance</html>' as unknown as typeof categories);
+    assert.deepEqual(
+        await names(),
+        ['One', 'Two'],
+        'a page is no list of categories'
+    );
+    setCategories([]);
+    assert.deepEqual(await names(), [], 'an empty list is an answer');
+});
+
+test('an updated Xtream list lets the replaced one go', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    let version = 0;
+    class Transport extends ProviderTransport {
+        async request(
+            _source: Source,
+            _route: 'xtream' | 'stalker' | 'parse',
+            params: Record<string, string | number>
+        ) {
+            if (params.action !== 'get_vod_streams') return [];
+            version++;
+            return rows.map((row) => ({
+                ...row,
+                name: `${row.name} v${version}`,
+            }));
+        }
+    }
+    const client = createProvider(
+        source,
+        new Transport('https://backend.invalid'),
+        async () => undefined
+    );
+    const signal = new AbortController().signal;
+    // Only a weak reference to a row of the first list stays here.
+    const shown = async () =>
+        new WeakRef(
+            (await client.catalog('movie', '', 0, '', signal, 'title')).items[0]
+                .raw as object
+        );
+    const first = await shown();
+    assert.equal(await client.update?.('movie'), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    gc();
+    assert.equal(first.deref(), undefined, 'the replaced list is not kept');
 });

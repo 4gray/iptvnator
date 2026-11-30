@@ -6,7 +6,7 @@ import {
     type CatalogCache,
     type CatalogEntry,
 } from './catalog-cache';
-import { describeError, failureOf } from './failure-reason';
+import { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
 import { tvLog } from './tv-log';
 
 type Row = Record<string, unknown>;
@@ -56,6 +56,12 @@ export class CatalogLists {
     private checked = new Set<string>();
     private refreshes = Promise.resolve();
     private listeners = new Set<() => void>();
+    /**
+     * Lists a gateway refused for their size, per provider: every caller would
+     * otherwise download the same oversized list again. Update now, Retry
+     * connection or the next provider try once more.
+     */
+    private refused = new Map<string, unknown>();
     private closed = new AbortController();
     private fingerprint: string;
     private now: () => number;
@@ -87,6 +93,7 @@ export class CatalogLists {
             this.check(part, held.savedAt);
             return held.rows;
         }
+        if (this.refused.has(part)) throw this.refused.get(part);
         return this.join(part, signal);
     }
     peek(part: string) {
@@ -140,6 +147,7 @@ export class CatalogLists {
         const signal = this.closed.signal;
         if (signal.aborted) return false;
         this.checked.add(part);
+        this.refused.delete(part);
         this.log.info('lists', `${this.name(part)}: Update now`);
         if (!this.memory.has(part)) {
             try {
@@ -331,6 +339,7 @@ export class CatalogLists {
     }
     private fail(part: string, error: unknown, started: number) {
         this.failures.set(part, failureOf(error, this.now()));
+        if (exceedsSizeLimit(error)) this.refused.set(part, error);
         this.log.warn(
             'lists',
             `${this.name(part)}: download failed after ${seconds(started)}: ${describeError(error)}`
@@ -343,10 +352,15 @@ export class CatalogLists {
             return Promise.resolve(false);
         }
         const started = Date.now();
+        const resident = this.cache.resident;
+        const abandoned = () =>
+            !resident.holds(this.source.id, this.fingerprint);
         return this.cache.store
-            .write(this.source.id, part, this.fingerprint, entry)
+            .write(this.source.id, part, this.fingerprint, entry, abandoned)
             .catch(() => false)
             .then((saved) => {
+                // A source the TV left needs no note about its lists.
+                if (!saved && abandoned()) return false;
                 if (saved) {
                     this.unsaved.delete(part);
                     this.log.info(

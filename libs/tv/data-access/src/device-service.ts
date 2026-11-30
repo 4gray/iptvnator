@@ -165,7 +165,7 @@ export class WebOsDeviceService implements DeviceServiceLocator {
 }
 
 /** Only an unreachable service or one holding a newer token moved; provider failures did not. */
-const relocatable = (error: unknown) =>
+export const relocatable = (error: unknown) =>
     error instanceof TypeError ||
     (error instanceof ProviderRequestError && error.tokenRejected);
 

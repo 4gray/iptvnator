@@ -3,6 +3,7 @@ import {
     catalogFingerprint,
     createProvider,
     describeError,
+    exceedsSizeLimit,
     loggedProviderGateway,
     providerGatewayMode,
     pruneStoredCatalogs,
@@ -11,6 +12,7 @@ import {
     XtreamAccountError,
 } from '@iptvnator/tv/data-access';
 import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
+import { SIZE_LIMIT_ADVICE } from './use-catalog';
 
 const ACCOUNT_ADVICE: Record<XtreamAccountError['reason'], string> = {
     expired:
@@ -31,6 +33,7 @@ function failureMessage(error: unknown, backend: string) {
     if (error instanceof ProviderUnavailableError) return error.message;
     if (error instanceof XtreamAccountError)
         return ACCOUNT_ADVICE[error.reason];
+    if (exceedsSizeLimit(error)) return SIZE_LIMIT_ADVICE;
     return backend
         ? 'The request failed. Check your source and backend, then retry.'
         : 'The request failed. Check your source and this TV’s network, then retry.';
@@ -147,14 +150,16 @@ export function useProvider(
                         `Connection failed after ${elapsed()}: ${describeError(error)}`
                     );
                     setResult({ ...attempt, status: 'failed' });
-                    // A refused account or a missing home server stays so until someone acts.
+                    // A refused account, a missing home server or a playlist
+                    // over a size limit stays so until someone acts.
                     callbacks.current.report(
                         failureMessage(error, data.backend),
                         !(error instanceof XtreamAccountError) &&
                             !(
                                 error instanceof ProviderUnavailableError &&
                                 !error.retryable
-                            )
+                            ) &&
+                            !exceedsSizeLimit(error)
                     );
                 }
             })

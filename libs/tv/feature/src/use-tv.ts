@@ -94,6 +94,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         enabled,
         failed: connectionFailed,
         busy,
+        loading: content.busy,
         playing: !!playing,
         ready,
         retry: () => setRetry((n) => n + 1),

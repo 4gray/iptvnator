@@ -71,4 +71,10 @@ export class XtreamCatalogOrder {
     clear() {
         this.orders.clear();
     }
+    /** Forgets orders of lists no longer shown, so a replaced list can be freed. */
+    retain(current: (type: string) => Row[] | undefined) {
+        this.orders.forEach((entry, type) => {
+            if (entry.data !== current(type)) this.orders.delete(type);
+        });
+    }
 }

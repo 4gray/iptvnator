@@ -60,6 +60,10 @@ export class XtreamProvider implements ProviderClient {
                 ),
             cache
         );
+        // An adopted list replaces the one an order was built from; let that go.
+        this.lists.watch(() =>
+            this.order.retain((type) => this.lists.peek(type))
+        );
     }
     async connect(signal: AbortSignal) {
         await this.client.account(signal);
@@ -87,10 +91,9 @@ export class XtreamProvider implements ProviderClient {
     private async categories(type: string, signal: AbortSignal) {
         const key = `${type}:categories`;
         try {
-            const value = await this.client.request(
-                `get_${type}_categories`,
-                {},
-                signal
+            // A page or an error object is no answer: only a list replaces the last one.
+            const value = validList(
+                await this.client.request(`get_${type}_categories`, {}, signal)
             );
             this.lists.remember(key, value);
             return value;

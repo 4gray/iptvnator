@@ -22,7 +22,9 @@ export interface CatalogStore {
         sourceId: string,
         part: string,
         fingerprint: string,
-        entry: CatalogEntry
+        entry: CatalogEntry,
+        /** True once the TV moved to another source: the write gives up its rows. */
+        abandoned?: () => boolean
     ): Promise<boolean>;
     /** Keeps only lists whose source ID maps to the fingerprint they were saved with. */
     prune(keep: Map<string, string>): Promise<void>;
@@ -44,6 +46,13 @@ export class ResidentLists {
     private unsaved = new Set<string>();
     claim(sourceId: string, fingerprint: string) {
         if (sourceId !== this.sourceId || fingerprint !== this.fingerprint) {
+            // The previous source's provider may still be referenced while the
+            // next one downloads; emptying its maps lets its lists be freed.
+            this.current.clear();
+            this.next.clear();
+            this.failures.clear();
+            this.kept.clear();
+            this.unsaved.clear();
             this.sourceId = sourceId;
             this.fingerprint = fingerprint;
             this.current = new Map();
@@ -64,6 +73,10 @@ export class ResidentLists {
     retain(keep: Map<string, string>) {
         if (this.sourceId && keep.get(this.sourceId) !== this.fingerprint)
             this.claim('', '');
+    }
+    /** Whether these lists still belong to the source and account. */
+    holds(sourceId: string, fingerprint: string) {
+        return sourceId === this.sourceId && fingerprint === this.fingerprint;
     }
 }
 

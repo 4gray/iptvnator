@@ -110,7 +110,9 @@ URL M3U playlists are kept on the TV in their own IndexedDB database,
 TV, and only then from the provider; a download is saved after it is shown.
 Lists of the last opened source stay in memory when its provider is recreated,
 so returning to the app or reconnecting reads nothing again; opening any other
-source releases them. Requests for one list share a single load. Leaving the
+source releases them and empties their maps, so a provider of the earlier
+source that something still references holds no rows while the next source
+downloads. Requests for one list share a single load. Leaving the
 screen that asked for it, for example opening Movies while Home loads, does not
 stop it: the next screen joins it. Only closing the provider (switching source
 or reconnecting) cancels a download in progress.
@@ -135,19 +137,23 @@ downloaded ("Last updated today, 14:05", "yesterday" or a date), its state and
 Update now. The states are Downloading…, Updating…, New list ready, Up to date,
 Not saved on this TV, and Update failed with a short reason from
 `failureOf` (`failure-reason.ts`): TV is offline, took too long, source sent no
-list, access refused, couldn’t connect, reply was cut short, list is too large,
+list (also for a reply that arrived whole but is not JSON), access refused,
+couldn’t connect, reply was cut short, list is too large,
 TV service didn’t start, provider error
 or server error with its HTTP status. Raw error text is never shown. Update now
 shows a ready list at once; otherwise it downloads the list, joining a refresh
 already running and queued behind other lists, then reloads the grid's first
 page in place, keeping the titles until the new page arrives and focus on the
 button. Each page's button is busy only for its own list, so Series can be
-updated while Movies downloads, and only a grid whose list changed reloads. A failure stays with the source's resident lists, so a reconnect still
+updated while Movies downloads, and only a grid whose list changed reloads. A
+grid scrolled beyond the new first page, as a channel list in its own pane can
+be, shows the end of that page instead of an empty window. A failure stays with the source's resident lists, so a reconnect still
 names it, until a download succeeds. So does Not saved on this TV. Stalker and server-library playlists have
 no whole list and show no status; below 1100 px wide the status is hidden.
 
 Xtream categories are still requested with every page, so labels stay current;
-when that request fails, the page uses the categories this source answered
+when that request fails or answers with anything but a list, such as a
+maintenance page, the page uses the categories this source answered
 last in the session, or none, and the log notes it. The Xtream account check on connect still needs the provider. Stalker
 catalogs, which the portal pages, and server-library M3U playlists, saved with
 their source, are not stored. Lists are keyed by source ID and a hash of
@@ -156,7 +162,9 @@ changing its account or removing it deletes them.
 
 Rows are written in 10,000-row records, one transaction each; a final
 transaction switches the list's header to them and deletes the previous copy,
-so an interrupted write leaves that copy in use. Pruning, queued behind writes,
+so an interrupted write leaves that copy in use. A write for a source the TV
+has left (`ResidentLists.holds`) stops before its next record the same way, so
+its rows can be freed while the next source downloads. Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
 passes 90%, keeping the previous copy, so viewing data keeps room. Over either
@@ -245,20 +253,34 @@ kernel stopped it, and the app then showed "Could not load titles". Relayed,
 the service stays near 50 MB at any list size. The reply parses to the same
 value as the web backend's; any other body (HTML, a JSON scalar, an empty body)
 is parsed as before, up to 4 MiB, after which the request fails with 413 and
-its download stops. A body that starts like JSON but is not valid fails on the
+`PROVIDER_PAGE_TOO_LARGE` and its download stops: that page is no list, so the
+TV reports a provider error and keeps its retries. A body that starts like JSON but is not valid fails on the
 TV instead of arriving as text. Stalker endpoint discovery probes
 (`skipConnectionGuard`) are still parsed whole, as the web backend does,
 which drops a portal-page marker sent by the portal itself; the TV reads no
 marker from any other answer.
 
-Because the service relays, its cap bounds what the app parses, not the
-service's own memory. Large panels exceed 64 MiB: a list of about 200,000
+Because the `xtream` and `stalker` routes relay, their cap bounds what the app
+parses, not the service's own memory. Large panels exceed 64 MiB: a list of about 200,000
 movies is about 80 MB, sent chunked, uncompressed and without a length, and the
 earlier 64 MiB cap cut it short on every download. On the webOS 5 emulator
 (273 MB JavaScript heap limit) such a panel's three lists, the movie list
 downloaded beside about 70 MB of series and channels, peaked at 148 MB of app
 heap and kept 113 MB; Update now on Movies peaked at 139 MB, while the service
-stayed under 70 MB. The cap is therefore 128 MiB. The home server keeps its
+stayed under 70 MB. In direct mode the Tizen 10 emulator peaked at 194 MB of
+its 347 MB heap with the same lists. The cap is therefore 128 MiB. The `parse`
+route keeps 64 MiB of playlist (`MAX_PLAYLIST_BYTES`) and holds the document it
+sends to the same 128 MiB: that document is about three times the playlist, and
+the TV parses it whole. On the webOS 5 emulator a 200,000-entry playlist
+(36 MB) became a 116 MB document that peaked at 168 MB of app heap on a clean
+start, while a 330,000-entry playlist (60 MB, a 189 MB document) is cut at
+128 MiB instead of stopping the app. The 1 GB emulator did stop the app when
+a large playlist arrived while another source's 100 MB of lists, or a
+reloaded page, were still in memory, even a second into its download: the
+engine had not yet freed the earlier lists. webOS then started the app again
+with the new source. Entries rather than bytes set the app's memory, so a
+playlist of very short entries can stay under the cap and still exceed a
+webOS 5 heap; parsing and keeping playlists in pages would remove both limits. The home server keeps its
 64 MiB default (`IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, see the
 [PWA contract](pwa-self-hosted.md)), and direct mode has no cap.
 
@@ -274,9 +296,21 @@ status, so a body that is not a playlist answers 502 without being downloaded
 in full.
 
 Once a streamed reply has started, a provider failure or the size cap can only
-end it early. The app cannot tell the two apart, so it reports "reply was cut
-short" (`INTERRUPTED`) without blaming the provider; the service's log names
-the size limit when that was the cause. The service
+end it early, as a body that breaks off (a `TypeError` on the TV). The service
+therefore names each relayed reply (`X-Iptvnator-Reply`, exposed to the app)
+and remembers the last 32 it cut at its size limit: after a reply breaks off,
+the app asks `GET /replies/<id>` once. A cut list or playlist then reads "list
+is too large" (`PROVIDER_RESPONSE_TOO_LARGE`) and gets no timed retries; any
+other break reads "reply was cut short" (`INTERRUPTED`) without blaming the
+provider and keeps them. Retrying a 128 MiB cut made the 1 GB webOS 5 emulator
+stop the app on the third attempt, as each attempt holds the body it received,
+so a list refused for its size is not downloaded again for other screens,
+categories or searches: Update now, Retry connection or the next start try once
+more (`CatalogLists`). A question that the viewer's cancellation or the
+request's deadline overtakes stays an abort.
+A reply that arrived whole but is not JSON
+rejects with a `SyntaxError` instead and reads "source sent no list"
+(`INVALID_REPLY`); both were checked on the webOS 5 and Tizen 10 engines. The service
 signals these failures with an `error` event and no `end`, not with
 `destroy(error)`: on Node 8 a destroyed `PassThrough` ends first, which passed
 a cut body off as complete.
@@ -354,15 +388,21 @@ hides older TV service entries. Entries record:
 
 The TV never logs portal or stream addresses, account values, tokens or source
 names. Requests are named by their API action only, and `scrubLogText` removes
-every address and hides credential-like values, MAC addresses and long tokens
-in any text before it is kept.
+every address, up to the next space, double quote or angle bracket, since
+account names may hold parentheses or quotes, and hides credential-like values,
+MAC addresses and long tokens in any text before it is kept; setting names in
+capitals, such as `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, stay readable. A Stalker portal's
+refusal is logged by its kind only: the portal's own words may name the
+account. Where local storage refuses the log, it stays in memory for the
+session.
 
 In `device` mode the panel also reads the TV service's log from its
 token-protected `GET /log` route (`apps/tv-webos-service/src/service-log.ts`):
 the newest 300 events with route, API action, relayed size, duration, failure
 code and the service's memory, plus listen, connect and idle-close events. It
 holds no provider address, account or target ID and lives until the service
-stops. The panel also shows the connection mode, network state, origin storage
+stops. A service that stopped answering is located once more for the panel, as
+for provider requests. The panel also shows the connection mode, network state, origin storage
 use and, where Chromium reports it, JavaScript heap use.
 
 ## Backend discovery and phone setup
@@ -396,14 +436,19 @@ Failed provider initialization and initial catalog/detail loads retry after 2, 5
 and 30 seconds, then stop with a manual recovery action. An Xtream account the
 provider reports as expired, disabled or refused names that cause instead and
 gets no timed retries, as does a Stalker source on a TV without a home server;
-so does a whole list over a gateway's size limit (`PROVIDER_RESPONSE_TOO_LARGE`),
-whose message names `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`;
+so does a list or playlist over a gateway's size limit
+(`PROVIDER_RESPONSE_TOO_LARGE`: refused by a home server, or cut by the TV
+service, which the app asks about; on a grid, on connecting or when all of
+Home's lists fail), whose message names `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB` for
+those who use a home server;
 returning to the app or the network checks it once more, and Retry connection
 remains. Retries pause while
 hidden, offline or in a playback session. Network/app return reinitializes an
 idle provider; it never automatically replaces an existing media session.
 Manual retry, a changed source/backend or network/app return resets the budget;
-a healthy minute also resets it. Failed appended pages retain their loaded rows
+a healthy minute also resets it, counted only while no list or Home is loading:
+a whole list may take up to five minutes, and one that always failed after more
+than a minute would otherwise retry forever. Failed appended pages retain their loaded rows
 and explicit Retry loading action. Reconnection recreates provider transport
 and reloads the current view from lists already in memory or on the TV (see
 [Stored catalogs](#stored-catalogs)). Missing backend target registrations are renewed
@@ -807,7 +852,9 @@ request and the middleware's [VOD implementation](https://github.com/iptvhakr/st
 Portals that ignore ordering cannot be globally repaired by sorting one page.
 Xtream sorts matching rows before taking a client page and retains one ordered
 list of row references per list type in each provider instance, so Home's
-three rails do not discard each other's order. Each page uses the latest category
+three rails do not discard each other's order. Adopting a refreshed list drops
+the order built from the list it replaced, so that list can be freed even
+before its grid is opened again. Each page uses the latest category
 labels and maps only its own rows to media items. The temporary browser storage
 key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
 reload. Remove the key and reload to enable reuse. Retire the switch within two

@@ -72,11 +72,12 @@ export function readProviderBody(
             detach();
             // Without a reader the body would stall until the provider times out.
             body.resume();
+            // Its own code: this page is no list, so no list size setting applies.
             reject(
                 new UpstreamError(
-                    'Provider response exceeds the configured size limit',
+                    'Provider page exceeds the size this service parses',
                     413,
-                    'PROVIDER_RESPONSE_TOO_LARGE'
+                    'PROVIDER_PAGE_TOO_LARGE'
                 )
             );
         };

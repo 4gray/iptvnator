@@ -79,3 +79,10 @@ export const PROVIDER_GATEWAY_TOKEN_REJECTED: ProviderGatewayFailure =
     Object.freeze(
         providerGatewayFailure(401, 'Unauthorized', 'GATEWAY_TOKEN_REJECTED')
     );
+
+/**
+ * Names a relayed reply of the TV device service. A relay can only end early
+ * once it has started, so after one breaks off the client asks
+ * `GET /replies/<id>` whether the gateway's size limit cut it.
+ */
+export const PROVIDER_REPLY_HEADER = 'X-Iptvnator-Reply';

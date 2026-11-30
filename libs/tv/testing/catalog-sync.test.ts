@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import {
     DEVICE_SERVICE_UNAVAILABLE,
+    exceedsSizeLimit,
     failureOf,
     InvalidCatalogError,
     ProviderRequestError,
@@ -26,6 +29,7 @@ import {
     OLD,
     provider,
     settle,
+    source,
 } from './catalog-fixtures';
 
 type Client = ReturnType<typeof provider>['client'];
@@ -182,6 +186,33 @@ test('a list that did not fit on the TV says it is not saved, also after a recon
     again.client.dispose();
 });
 
+test('opening another source frees the lists of the one before, even while its provider is still referenced', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    const store = new MemoryStore();
+    store.full = true;
+    const resident = new ResidentLists();
+    const before = provider(
+        store,
+        async () => [movie('First source film', 1)],
+        resident
+    );
+    // Only a weak reference to the shown row stays here.
+    const shown = async () =>
+        new WeakRef((await first(before.client)).items[0].raw as object);
+    const row = await shown();
+    before.client.dispose();
+    const next = provider(store, async () => [], resident, {
+        ...source,
+        id: 'next',
+        name: 'Next',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    gc();
+    assert.equal(row.deref(), undefined, 'the earlier list is freed');
+    assert.ok(before.client, 'the earlier provider is still referenced');
+    next.client.dispose();
+});
 test('an M3U playlist reports one list for TV and Movies, none for Series or a server library', async () => {
     const store = new MemoryStore();
     const playlist: Source = {
@@ -243,6 +274,66 @@ test('failures map to the reason a viewer can act on', () => {
         assert.equal(failureOf(error, 0).reason, reason, String(error));
 });
 
+test('a save for a source the TV left gives up its rows; a reconnect keeps saving', async () => {
+    const store = new MemoryStore();
+    const resident = new ResidentLists();
+    const download = async () => [movie('Saved film', 1)];
+    const before = provider(store, download, resident);
+    await first(before.client);
+    await settle();
+    const abandoned = store.abandoned;
+    assert.ok(abandoned, 'the save can learn that the source changed');
+    assert.equal(abandoned(), false);
+    before.client.dispose();
+    const again = provider(store, download, resident);
+    assert.equal(abandoned(), false, 'a reconnect to the source keeps saving');
+    again.client.dispose();
+    const next = provider(store, async () => [], resident, {
+        ...source,
+        id: 'next',
+        name: 'Next',
+    });
+    assert.equal(abandoned(), true, 'another source took over');
+    next.client.dispose();
+});
+test('a list refused for its size is not downloaded again until Update now', async () => {
+    const store = new MemoryStore();
+    const { client, calls } = provider(store, async () => {
+        throw new ProviderRequestError(
+            413,
+            false,
+            false,
+            false,
+            'PROVIDER_RESPONSE_TOO_LARGE'
+        );
+    });
+    // Home, Movies, Home again and another category each ask for the list.
+    for (let ask = 0; ask < 4; ask++)
+        await assert.rejects(first(client), (error: unknown) =>
+            exceedsSizeLimit(error)
+        );
+    assert.equal(lists(calls).length, 1, 'one download for all of them');
+    assert.equal(sync(client, 'movie')?.failure?.reason, 'too-large');
+    assert.equal(await update(client), false);
+    assert.equal(lists(calls).length, 2, 'Update now tries once more');
+    client.dispose();
+});
+test('a size refusal stays one while the TV reports itself offline', (t) => {
+    const nav = globalThis.navigator as { onLine?: boolean };
+    Object.defineProperty(nav, 'onLine', { configurable: true, value: false });
+    t.after(() => {
+        delete nav.onLine;
+    });
+    const refusal = new ProviderRequestError(
+        413,
+        false,
+        false,
+        false,
+        'PROVIDER_RESPONSE_TOO_LARGE'
+    );
+    assert.equal(failureOf(refusal, 0).reason, 'offline');
+    assert.equal(exceedsSizeLimit(refusal), true, 'retrying still cannot help');
+});
 test('header labels name the day, the state and a short reason', () => {
     const now = new Date(2026, 0, 10, 20).getTime();
     const time = (at: number) =>

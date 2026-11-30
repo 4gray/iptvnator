@@ -303,12 +303,13 @@ test('a provider page too large to parse answers 413 and stops its download', as
     });
     const service = await start(t, undefined, { real: true });
     const targetId = await service.register(target);
+    // Not the list size limit: no list setting would let this page through.
     assert.deepEqual(await service.get('xtream', { targetId, action: 'x' }), {
         status: 200,
         body: {
-            message: 'Provider response exceeds the configured size limit',
+            message: 'Provider page exceeds the size this service parses',
             status: 413,
-            code: 'PROVIDER_RESPONSE_TOO_LARGE',
+            code: 'PROVIDER_PAGE_TOO_LARGE',
         },
     });
     await closed;
@@ -433,6 +434,7 @@ test('a provider failure after the Xtream relay started ends the reply early', a
     });
     const service = await start(t, undefined, { real: true, maxBytes: 512 });
     const targetId = await service.register(target);
+    const cut: Record<string, unknown> = {};
     for (const action of ['dropped', 'oversized']) {
         const query = new URLSearchParams({ targetId, action });
         const response = await fetch(`${service.base}/xtream?${query}`, {
@@ -440,7 +442,17 @@ test('a provider failure after the Xtream relay started ends the reply early', a
         });
         assert.equal(response.status, 200);
         await assert.rejects(response.text(), `${action} reply ends early`);
+        // The app asks whether the size limit, not the provider, ended it.
+        const reply = response.headers.get('x-iptvnator-reply');
+        assert.ok(reply, `${action} reply is named`);
+        const answer = await fetch(`${service.base}/replies/${reply}`, {
+            headers: auth,
+        });
+        cut[action] = (
+            (await answer.json()) as { cutForSize: boolean }
+        ).cutForSize;
     }
+    assert.deepEqual(cut, { dropped: false, oversized: true });
     const health = await fetch(`${service.base}/health`, { headers: auth });
     assert.equal(health.status, 200, 'the service keeps serving');
     const { entries } = (await (
@@ -662,4 +674,63 @@ test('a whole list larger than 64 MiB reaches the TV complete', async (t) => {
     }
     assert.ok(bytes > 64 * 1024 * 1024, `${bytes} bytes`);
     assert.equal(tail, ']}', 'the reply ends with the whole list');
+});
+
+test('a playlist over 64 MiB is cut short, since the TV parses its larger document whole', async (t) => {
+    // Comment lines add no entries, so the document stays small while the playlist grows.
+    const line = `#${'x'.repeat(1024 * 1024 - 2)}\n`;
+    const target = await provider(t, (_req, res) => {
+        res.writeHead(200);
+        res.write('#EXTM3U\n');
+        let sent = 0;
+        const write = () => {
+            while (sent < 65) {
+                sent++;
+                if (!res.write(line)) return void res.once('drain', write);
+            }
+            res.end();
+        };
+        write();
+    });
+    const service = await start(t, undefined, { real: true });
+    const query = new URLSearchParams({
+        targetId: await service.register(target),
+    });
+    const response = await fetch(`${service.base}/parse?${query}`, {
+        headers: auth,
+    });
+    assert.equal(response.status, 200);
+    await assert.rejects(response.text(), 'the playlist reply ends early');
+});
+
+test('a playlist document over the size limit is cut short, though the playlist is within it', async (t) => {
+    const playlist = `#EXTM3U\n${Array.from(
+        { length: 300 },
+        (_, i) =>
+            `#EXTINF:-1 group-title="Synthetic",Channel ${i}\nhttp://media.example/live/${i}.ts\n`
+    ).join('')}`;
+    const limit = 64 * 1024;
+    assert.ok(Buffer.byteLength(playlist) < limit);
+    const target = await provider(t, (_req, res) => {
+        res.writeHead(200);
+        res.end(playlist);
+    });
+    const service = await start(t, undefined, { real: true, maxBytes: limit });
+    const query = new URLSearchParams({
+        targetId: await service.register(target),
+    });
+    const response = await fetch(`${service.base}/parse?${query}`, {
+        headers: auth,
+    });
+    assert.equal(response.status, 200);
+    await assert.rejects(response.text(), 'its document ends early');
+    const { entries } = (await (
+        await fetch(`${service.base}/log`, { headers: auth })
+    ).json()) as { entries: { text: string }[] };
+    assert.ok(
+        entries.some((entry) =>
+            /^parse .*cut short at this service's size limit/.test(entry.text)
+        ),
+        entries.map((entry) => entry.text).join('\n')
+    );
 });

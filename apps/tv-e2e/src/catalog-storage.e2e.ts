@@ -142,6 +142,34 @@ test('a list larger than the server allows names the limit and gets no timed rec
     expect(downloads).toBe(seen);
 });
 
+test('a playlist larger than the home server allows names the limit and gets no timed reconnects', async ({
+    page,
+}) => {
+    await start(page);
+    let downloads = 0;
+    await page.route(`${backend}/parse?**`, (route) => {
+        downloads++;
+        return route.fulfill({
+            status: 413,
+            json: {
+                message: 'Provider response exceeds the configured size limit',
+                status: 413,
+                code: 'PROVIDER_RESPONSE_TOO_LARGE',
+            },
+        });
+    });
+    await addSource(page, 'm3u', { connects: false });
+    await expect(page.locator('.error')).toContainText(
+        'increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB'
+    );
+    const seen = downloads;
+    await page.waitForTimeout(2500);
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Reconnecting in' })
+    ).toHaveCount(0);
+    expect(downloads).toBe(seen);
+});
+
 test('Xtream lists open from the TV after a relaunch and an old copy refreshes in the background', async ({
     page,
 }) => {

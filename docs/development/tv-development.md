@@ -67,7 +67,7 @@ state remains a separate follow-up.
 After a temporary backend failure, the TV retries an idle failed connection
 four times with increasing delays. Retry connection starts a new budget. An
 expired, disabled or refused Xtream account is named and gets no timed retries,
-as does a list over the home server's size limit.
+as does a list over the home server's or the TV service's size limit.
 Connected is a backend health/auth check, not proof that the portal has
 reconnected. See the architecture contract for retry and playback ownership.
 

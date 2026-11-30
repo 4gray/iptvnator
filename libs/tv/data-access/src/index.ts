@@ -21,7 +21,7 @@ export {
 } from './catalog-cache';
 export { CatalogLists } from './catalog-lists';
 export { pruneStoredCatalogs } from './catalog-store';
-export { describeError, failureOf } from './failure-reason';
+export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
 export {
     isTvLogEntry,
     startTvLog,

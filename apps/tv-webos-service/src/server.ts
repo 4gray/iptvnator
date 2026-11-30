@@ -2,6 +2,7 @@ import * as http from 'http';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import {
     PROVIDER_GATEWAY_TOKEN_REJECTED,
+    PROVIDER_REPLY_HEADER,
     PROVIDER_TARGET_NOT_FOUND,
     type ProviderQuery,
 } from '@iptvnator/shared/interfaces/provider-gateway';
@@ -45,6 +46,8 @@ const ROUTES: Record<string, ProviderRoute> = {
 };
 const MAX_TARGETS = 256;
 const MAX_TARGET_BODY_BYTES = 16 * 1024;
+/** Replies the size limit cut that the app may still ask about. */
+const MAX_CUT_REPLIES = 32;
 /**
  * Lists are relayed, not held here, so this bounds what the TV app must
  * parse. A 200,000-title Xtream movie list is about 80 MB; on webOS 5 one
@@ -79,13 +82,23 @@ function send(res: http.ServerResponse, status: number, body: unknown) {
 function relay(
     res: http.ServerResponse,
     reply: StreamedRouteReply,
-    record: ReturnType<typeof requestRecord>
+    record: ReturnType<typeof requestRecord>,
+    cutForSize: (id: string) => void
 ) {
     let bytes = 0;
-    res.writeHead(reply.status, JSON_HEADERS);
+    const id = randomBytes(8).toString('hex');
+    res.writeHead(reply.status, {
+        ...JSON_HEADERS,
+        [PROVIDER_REPLY_HEADER]: id,
+        'Access-Control-Expose-Headers': PROVIDER_REPLY_HEADER,
+    });
     res.write(reply.prefix);
     reply.payload.on('error', (error) => {
         record.stopped(bytes, error);
+        // Kept before the reply ends, so the app can tell the size limit
+        // from a dropped connection as soon as its reading fails.
+        if (failureName(error) === 'PROVIDER_RESPONSE_TOO_LARGE')
+            cutForSize(id);
         res.destroy();
     });
     reply.payload.on('end', () => {
@@ -171,6 +184,13 @@ export function createProviderService(
     const guid = options.guid ?? (() => randomBytes(8).toString('hex'));
     const now = options.now ?? (() => new Date());
     const log = options.log ?? new ServiceLog();
+    // Ids of replies cut at the size limit, oldest first.
+    const cut = new Set<string>();
+    const cutForSize = (id: string) => {
+        cut.add(id);
+        if (cut.size > MAX_CUT_REPLIES)
+            cut.delete(cut.values().next().value as string);
+    };
     async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         if (req.method === 'OPTIONS') {
             res.writeHead(204, {
@@ -194,6 +214,12 @@ export function createProviderService(
         }
         if (req.method === 'GET' && url.pathname === '/log') {
             send(res, 200, { entries: log.list() });
+            return;
+        }
+        if (req.method === 'GET' && url.pathname.startsWith('/replies/')) {
+            send(res, 200, {
+                cutForSize: cut.has(url.pathname.slice('/replies/'.length)),
+            });
             return;
         }
         if (req.method === 'POST' && url.pathname === '/provider-targets') {
@@ -261,7 +287,7 @@ export function createProviderService(
             }
             // Leaving mid-relay still cancels the provider request.
             res.on('finish', () => res.removeListener('close', disconnected));
-            relay(res, reply, record);
+            relay(res, reply, record, cutForSize);
             return;
         }
         res.removeListener('close', disconnected);

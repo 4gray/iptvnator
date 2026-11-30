@@ -35,6 +35,8 @@ export class MemoryStore implements CatalogStore {
     pruned?: Map<string, string>;
     /** Every write reports that the list did not fit. */
     full = false;
+    /** The last write's check whether the TV left its source. */
+    abandoned?: () => boolean;
     private waiting: (() => void)[] = [];
     save(part: string, entry: CatalogEntry, saved = source) {
         this.entries.set(`${saved.id}/${part}`, {
@@ -54,8 +56,10 @@ export class MemoryStore implements CatalogStore {
         sourceId: string,
         part: string,
         fingerprint: string,
-        entry: CatalogEntry
+        entry: CatalogEntry,
+        abandoned?: () => boolean
     ) {
+        this.abandoned = abandoned;
         if (!this.full) {
             this.entries.set(`${sourceId}/${part}`, { fingerprint, entry });
             this.writes.push(entry);

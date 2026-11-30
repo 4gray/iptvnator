@@ -1,5 +1,7 @@
 const MAX_LENGTH = 400;
-const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>()]+/gi;
+// Parentheses and quotes are valid in an account name inside an address, so
+// an address ends only at whitespace, a double quote or an angle bracket.
+const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"<>]+/gi;
 const BEARER = /\bBearer\s+\S+/gi;
 const SECRET_PAIR =
     /\b(password|passwd|pwd|username|user|login|token|access_token|api_?key|key|auth|authorization|cookie|mac|mac_?address|serial|serial_?number|sn|device_?id[12]?|signature[12]?)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s&,;]+)/gi;
@@ -21,7 +23,10 @@ export function scrubLogText(text: string): string {
                 `${key}${separator}[hidden]`
         )
         .replace(MAC, '[hidden]')
-        .replace(LONG_TOKEN, '[hidden]')
+        // Setting names such as IPTVNATOR_MAX_PROVIDER_RESPONSE_MB stay readable.
+        .replace(LONG_TOKEN, (token) =>
+            /^[A-Z][A-Z_]+$/.test(token) ? token : '[hidden]'
+        )
         .replace(/\s+/g, ' ')
         .trim();
     return clean.length > MAX_LENGTH

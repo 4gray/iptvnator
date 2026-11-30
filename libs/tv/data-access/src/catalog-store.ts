@@ -37,13 +37,20 @@ export class IndexedDbCatalogStore implements CatalogStore {
         sourceId: string,
         part: string,
         fingerprint: string,
-        { rows, savedAt }: CatalogEntry
+        { rows, savedAt }: CatalogEntry,
+        abandoned: () => boolean = () => false
     ) {
         const key = JSON.stringify([sourceId, part]);
         if (this.full.has(key)) return Promise.resolve(false);
         return this.serial(async () => {
             const db = await this.open();
-            const room = (share: number) => this.makeRoom(db, sourceId, share);
+            // A write for a source the TV left stops before its next chunk,
+            // keeping the previous copy and letting the rows go.
+            const room = (share: number) => {
+                if (abandoned())
+                    throw new DOMException('The source changed.', 'AbortError');
+                return this.makeRoom(db, sourceId, share);
+            };
             try {
                 if (!(await room(START_SHARE)))
                     throw new DOMException(

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    describeError,
     LoggedGateway,
     ProviderRequestError,
     TV_LOG_LIMIT,
@@ -40,6 +41,47 @@ test('log text keeps no address, account, token or device identity', () => {
         assert.ok(!text.includes(secret), `${secret} in ${text}`);
     assert.match(text, /^GET \[address\] failed: username=\[hidden\]/);
     assert.ok(scrubLogText('word '.repeat(200)).length <= 400);
+    assert.equal(
+        scrubLogText('increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it'),
+        'increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it',
+        'a setting name is no token'
+    );
+});
+
+test('an address keeps no account part, even with parentheses or quotes in it', () => {
+    const text = scrubLogText(
+        "Playback error 4: could not open http://provider.invalid/live/viewer(x1)/pw'secret/7.ts (demuxer)"
+    );
+    for (const secret of ['provider.invalid', 'viewer', 'x1', 'secret'])
+        assert.ok(!text.includes(secret), `${secret} in ${text}`);
+    assert.equal(text, 'Playback error 4: could not open [address] (demuxer)');
+});
+
+test('a Stalker refusal is logged by its kind, never in the portal’s own words', () => {
+    const refusal = Object.assign(
+        new Error(
+            'Stalker portal refused the session (blocked): Account viewer42 on tv.example.net is blocked'
+        ),
+        { name: 'StalkerPortalError', kind: 'blocked' }
+    );
+    assert.equal(
+        describeError(refusal),
+        'access refused (StalkerPortalError: blocked)'
+    );
+});
+
+test('a log whose storage refuses every call still starts and keeps its entries', () => {
+    const refuse = () => {
+        throw new Error('SecurityError: storage is disabled');
+    };
+    const log = new TvLog({
+        getItem: refuse,
+        setItem: refuse,
+        removeItem: refuse,
+    });
+    log.info('test', 'started');
+    log.flush();
+    assert.equal(log.list().at(-1)?.text, 'started');
 });
 
 test('the log keeps its newest entries across a restart and forgets a cleared log', () => {

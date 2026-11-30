@@ -115,7 +115,11 @@ export class TvLog {
             this.clearedAt =
                 typeof saved.clearedAt === 'number' ? saved.clearedAt : 0;
         } catch {
-            this.storage?.removeItem(KEY);
+            try {
+                this.storage?.removeItem(KEY);
+            } catch {
+                // Storage that refuses even this keeps the log in memory.
+            }
         }
     }
 }

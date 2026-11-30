@@ -74,6 +74,13 @@ function withParams(url: string, params: Record<string, string> = {}) {
 export const MAX_PROVIDER_TEXT_BYTES = 4 * 1024 * 1024;
 
 /**
+ * A playlist's document is about three times the playlist, and the TV parses
+ * it whole: the playlist keeps the earlier 64 MiB cap, and the document the
+ * route sends is held to the cap of relayed JSON lists.
+ */
+export const MAX_PLAYLIST_BYTES = 64 * 1024 * 1024;
+
+/**
  * The provider body, with a JSON object or array relayed as it arrives.
  * Its own cancellation also stops the download when the route gives up.
  */
@@ -221,7 +228,7 @@ export const parseRoute: ProviderRoute = async (context) => {
                 providerQueryValue(context.query, 'background') === '1'
                     ? PROVIDER_REQUEST_TIMEOUT_MS.backgroundPlaylist
                     : PROVIDER_REQUEST_TIMEOUT_MS.playlist,
-            maxBytes: context.maxBytes,
+            maxBytes: Math.min(context.maxBytes, MAX_PLAYLIST_BYTES),
             cancel: download,
         });
         const relay = await relayPlaylist(
@@ -231,7 +238,8 @@ export const parseRoute: ProviderRoute = async (context) => {
                 guid: context.guid,
                 now: context.now,
                 ...(userAgent ? { userAgent } : {}),
-            })
+            }),
+            context.maxBytes
         );
         return { status: 200, ...relay, suffix: '' };
     } catch (error) {

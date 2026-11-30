@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { useCatalog, useCatalogSync } from '@iptvnator/tv/feature';
+import {
+    useCatalog,
+    useCatalogSync,
+    useReconnect,
+} from '@iptvnator/tv/feature';
+import { VirtualCollection } from '@iptvnator/tv/ui';
 import type { Kind, ProviderClient } from '@iptvnator/tv/util';
 import { browser } from './dom';
 import {
@@ -206,4 +211,84 @@ test('a grid keeps its pages while another list is updated, and pages never mix 
     assert.equal(ids().length, 120);
     assert.ok(ids().every((id) => id.startsWith('series-6-')));
     await act(() => render(null, root));
+});
+
+test('a shorter list replacing a scrolled channel list still shows its channels', async (t) => {
+    browser(t);
+    // Measuring waits for a frame, which never comes here, as on a list with
+    // no rendered item to measure.
+    Object.assign(globalThis, {
+        requestAnimationFrame: () => 0,
+        cancelAnimationFrame: () => undefined,
+    });
+    t.after(() => {
+        const frames = globalThis as {
+            requestAnimationFrame?: unknown;
+            cancelAnimationFrame?: unknown;
+        };
+        delete frames.requestAnimationFrame;
+        delete frames.cancelAnimationFrame;
+    });
+    const pane = document.createElement('div');
+    pane.className = 'channels';
+    document.body.appendChild(pane);
+    const channels = Array.from({ length: 300 }, (_, i) => ({
+        id: `channel-${i}`,
+    }));
+    const show = (items: { id: string }[]) =>
+        act(() =>
+            render(
+                h(VirtualCollection<{ id: string }>, {
+                    items,
+                    layout: 'channels',
+                    restoreKey: 'channel-250',
+                    render: (item) => h('button', {}, item.id),
+                }),
+                pane
+            )
+        );
+    await show(channels);
+    assert.ok(pane.querySelector('[data-virtual-index="250"]'));
+    // Update now shows the first page of the new list in place.
+    await show(channels.slice(0, 60));
+    assert.ok(
+        pane.querySelectorAll('[data-virtual-index]').length > 0,
+        'the new first page is shown'
+    );
+});
+
+test('a list that loads for minutes and then fails uses up a retry', async (t) => {
+    browser(t);
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: false,
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let status = '';
+    let retries = 0;
+    function Probe(props: { failed: boolean; loading: boolean }) {
+        status = useReconnect({
+            key: 'source',
+            enabled: true,
+            failed: props.failed,
+            busy: false,
+            loading: props.loading,
+            playing: false,
+            ready: 1,
+            retry: () => retries++,
+        }).reconnectStatus;
+        return null;
+    }
+    const root = document.createElement('div');
+    const show = (failed: boolean, loading: boolean) =>
+        act(() => render(h(Probe, { failed, loading }), root));
+    await show(true, false);
+    assert.match(status, /\(1\/4\)/);
+    t.mock.timers.tick(2000);
+    assert.equal(retries, 1);
+    // Connected again, the whole list is still downloading a minute later.
+    await show(false, true);
+    t.mock.timers.tick(61_000);
+    await show(true, false);
+    assert.match(status, /\(2\/4\)/, 'a minute spent loading is not healthy');
 });
