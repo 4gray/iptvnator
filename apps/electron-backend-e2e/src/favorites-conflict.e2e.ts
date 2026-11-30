@@ -583,7 +583,8 @@ test('@critical @persistence @xtream @electron detail hearts use the displayed c
             app.mainWindow,
             'Compatible duplicate movie'
         ).click();
-        const hero = app.mainWindow.locator('app-content-hero');
+        const page = app.mainWindow;
+        const hero = page.locator('app-content-hero');
         await expect(
             hero.getByRole('button', {
                 name: 'Remove from favorites',
@@ -593,18 +594,17 @@ test('@critical @persistence @xtream @electron detail hearts use the displayed c
         await hero
             .getByRole('button', { name: 'Remove from favorites', exact: true })
             .click();
-        expect(await readSavedFavorites(app.mainWindow, playlistId)).toEqual(
-            []
-        );
+        await expect
+            .poll(() => readSavedFavorites(page, playlistId))
+            .toEqual([]);
         await hero
             .getByRole('button', { name: 'Add to favorites', exact: true })
             .click();
-        const [saved] = await readSavedFavorites(app.mainWindow, playlistId);
-        expect(saved).toMatchObject({
-            id: compatibleId,
-            tmdb_id: 100,
-            release_year: 1995,
-        });
+        await expect
+            .poll(() => readSavedFavorites(page, playlistId))
+            .toMatchObject([
+                { id: compatibleId, tmdb_id: 100, release_year: 1995 },
+            ]);
         app = await restartElectronApp(app, dataDir);
         await openWorkspaceSection(app.mainWindow, 'Global favorites');
         expect(
