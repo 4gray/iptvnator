@@ -255,7 +255,8 @@ export function enrichPwaCatalogMetadata(
         !collectionSnapshotMatchesContent(current, detail, true) ||
         (!allowCatalogYear &&
             hasOnlyCatalogReleaseYear(current) &&
-            normalized.releaseYear !== undefined)
+            normalized.releaseYear !== undefined &&
+            normalized.releaseYear !== current.catalog_release_year)
     )
         return current;
     const known = normalizeCollectionIdentity(current);

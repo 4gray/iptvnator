@@ -225,6 +225,36 @@ describe('PWA cold VOD favorite actions', () => {
         ]);
     });
 
+    it('protects an existing favorite with detail identity before the provider reuses its ID', async () => {
+        const ref = { id: 42, type: 'movie' as const };
+        const row = {
+            stream_id: 42,
+            name: 'Synthetic original film',
+            category_id: '1',
+            releaseDate: '2021-01-01',
+        };
+        api.getStreams.mockResolvedValueOnce([row]);
+        await source.getContent('p1', credentials, 'movie');
+        await source.addFavorite(ref, 'p1');
+        await source.setContentMetadataIfMissing(ref, 'p1', {
+            tmdbId: 100,
+            releaseYear: 2021,
+        });
+
+        source.clearSessionCache('p1');
+        api.getStreams.mockResolvedValueOnce([
+            { ...row, name: 'Synthetic replacement film', tmdb_id: 200 },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        expect((await source.getFavorites('p1'))[0]).toMatchObject({
+            title: 'Synthetic original film',
+            tmdb_id: 100,
+            release_year: 2021,
+            catalog_status: 'missing',
+            catalog_missing_reason: 'identity_conflict',
+        });
+    });
+
     it('leaves catalog metadata unchanged when a detail patch has no usable fields', async () => {
         api.getStreams.mockResolvedValue([
             { stream_id: 42, name: 'Synthetic film', category_id: '1' },
