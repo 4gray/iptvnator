@@ -141,6 +141,78 @@ describe('NotificationService', () => {
         );
     });
 
+    it('never opens a toast whose signal has already aborted', async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        service.info('STALE', undefined, { signal: controller.signal });
+        await flush();
+
+        expect(lazySnackBar.open).not.toHaveBeenCalled();
+    });
+
+    it('dismisses a sticky action toast and blocks its action once its signal aborts', async () => {
+        const run = jest.fn();
+        const dismissed$ = new Subject<void>();
+        const actionRef = {
+            onAction: () => action$.asObservable(),
+            afterDismissed: () => dismissed$.asObservable(),
+            dismiss: jest.fn(),
+        };
+        snackBar.openFromComponent.mockReturnValue(actionRef);
+        service.loadActionToast = jest.fn(
+            async () => ToastBodyComponent
+        ) as never;
+        const controller = new AbortController();
+
+        service.info('NO_AUDIO', undefined, {
+            action: { labelKey: 'SWITCH', run },
+            duration: 'sticky',
+            signal: controller.signal,
+        });
+        await flush();
+        controller.abort();
+        action$.next();
+
+        expect(actionRef.dismiss).toHaveBeenCalledTimes(1);
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    it('drops a pending action toast whose signal aborted while it loaded', async () => {
+        let loaded!: (component: unknown) => void;
+        service.loadActionToast = jest.fn(
+            () => new Promise((resolve) => (loaded = resolve))
+        ) as never;
+        const controller = new AbortController();
+
+        service.info('NO_AUDIO', undefined, {
+            action: { labelKey: 'SWITCH', run: jest.fn() },
+            duration: 'sticky',
+            signal: controller.signal,
+        });
+        controller.abort();
+        loaded(ToastBodyComponent);
+        await flush();
+
+        expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+    });
+
+    it('dismisses a text toast when its signal aborts', async () => {
+        const textRef = {
+            onAction: () => action$.asObservable(),
+            afterDismissed: () => new Subject<void>().asObservable(),
+            dismiss: jest.fn(),
+        };
+        lazySnackBar.open.mockResolvedValue(textRef);
+        const controller = new AbortController();
+
+        service.info('HINT', undefined, { signal: controller.signal });
+        await flush();
+        controller.abort();
+
+        expect(textRef.dismiss).toHaveBeenCalledTimes(1);
+    });
+
     it('falls back to a timed text toast with the action when its chunk failed to load', async () => {
         const error = jest
             .spyOn(console, 'error')

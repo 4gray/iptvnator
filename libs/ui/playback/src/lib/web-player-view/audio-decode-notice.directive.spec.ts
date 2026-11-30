@@ -8,6 +8,7 @@ import {
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { AUDIO_DECODE_SAMPLE_MS } from './audio-decode-watch';
+import { PlaybackRecoverySession } from './playback-recovery-session';
 
 @Component({
     imports: [AudioDecodeNoticeDirective],
@@ -15,8 +16,9 @@ import { AUDIO_DECODE_SAMPLE_MS } from './audio-decode-watch';
 })
 class HostComponent {}
 
+const EPISODE_URL = 'https://media.example/episode.mkv';
 const media = {
-    currentSrc: 'https://media.example/episode.mkv',
+    currentSrc: EPISODE_URL,
     currentTime: 0,
     audioBytes: 0,
 };
@@ -33,6 +35,7 @@ describe('AudioDecodeNoticeDirective', () => {
     let settingsStore: { updateSettings: jest.Mock };
     let runtime: { supportsEmbeddedMpv: boolean };
     let getEmbeddedMpvSupport: jest.Mock;
+    let recovery: { clearTemporaryPlayerOverride: jest.Mock };
 
     function mount(): void {
         fixture = TestBed.createComponent(HostComponent);
@@ -62,8 +65,10 @@ describe('AudioDecodeNoticeDirective', () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
+        media.currentSrc = EPISODE_URL;
         media.currentTime = 0;
         media.audioBytes = 0;
+        recovery = { clearTemporaryPlayerOverride: jest.fn() };
         notifications = { info: jest.fn() };
         settingsStore = {
             updateSettings: jest.fn().mockResolvedValue(undefined),
@@ -81,6 +86,7 @@ describe('AudioDecodeNoticeDirective', () => {
                 { provide: NotificationService, useValue: notifications },
                 { provide: SettingsStore, useValue: settingsStore },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                { provide: PlaybackRecoverySession, useValue: recovery },
             ],
         });
     });
@@ -98,7 +104,7 @@ describe('AudioDecodeNoticeDirective', () => {
         expect(notifications.info).toHaveBeenCalledTimes(1);
         expect(notifications.info).toHaveBeenCalledWith(
             'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EMBEDDED_MPV',
-            {},
+            undefined,
             expect.objectContaining({ duration: 'sticky' })
         );
         const action = lastToastOptions()?.action;
@@ -111,6 +117,31 @@ describe('AudioDecodeNoticeDirective', () => {
         expect(settingsStore.updateSettings).toHaveBeenCalledWith({
             player: VideoPlayer.EmbeddedMpv,
         });
+        // A recovery switch's temporary player must not keep the view on
+        // the silent web engine after the user picked Embedded MPV.
+        expect(recovery.clearTemporaryPlayerOverride).toHaveBeenCalledTimes(1);
+    });
+
+    it('dismisses the notice when the element moves to another source', async () => {
+        mount();
+        await playSeconds(6);
+        const signal = lastToastOptions()?.signal;
+        expect(signal?.aborted).toBe(false);
+
+        media.currentSrc = 'https://media.example/next-channel.mkv';
+        await playSeconds(1);
+
+        expect(signal?.aborted).toBe(true);
+    });
+
+    it('dismisses the notice when the engine is torn down', async () => {
+        mount();
+        await playSeconds(6);
+        const signal = lastToastOptions()?.signal;
+
+        fixture.destroy();
+
+        expect(signal?.aborted).toBe(true);
     });
 
     it('suggests external players when Embedded MPV is unavailable', async () => {
@@ -122,9 +153,11 @@ describe('AudioDecodeNoticeDirective', () => {
         await playSeconds(6);
 
         expect(notifications.info).toHaveBeenCalledWith(
-            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL'
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+            undefined,
+            { signal: expect.any(AbortSignal) }
         );
-        expect(lastToastOptions()).toBeUndefined();
+        expect(lastToastOptions()?.action).toBeUndefined();
     });
 
     it('does not ask the bridge in a runtime without Embedded MPV', async () => {
@@ -134,7 +167,9 @@ describe('AudioDecodeNoticeDirective', () => {
 
         expect(getEmbeddedMpvSupport).not.toHaveBeenCalled();
         expect(notifications.info).toHaveBeenCalledWith(
-            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL'
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+            undefined,
+            { signal: expect.any(AbortSignal) }
         );
     });
 
@@ -161,12 +196,14 @@ describe('AudioDecodeNoticeDirective', () => {
         await playSeconds(6);
 
         expect(notifications.info).toHaveBeenCalledWith(
-            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL'
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL',
+            undefined,
+            { signal: expect.any(AbortSignal) }
         );
     });
 
     it('drops the notice when the engine goes away during the support query', async () => {
-        let answer: (support: { supported: boolean }) => void = () => {};
+        let answer!: (support: { supported: boolean }) => void;
         getEmbeddedMpvSupport.mockReturnValue(
             new Promise((resolve) => {
                 answer = resolve;

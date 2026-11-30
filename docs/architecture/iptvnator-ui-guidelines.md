@@ -1606,8 +1606,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   failure, values carry only names, counts and dates, and the `code` option
   appends a bounded machine code such as `(ETIMEDOUT)`. A toast whose body
   is a component (the source removal's Undo) opens through
-  `fromComponent`. No toast reports a non-event (the EPG being up to
-  date). A failure the import panel already reports (a source's error row
+  `fromComponent`. A toast about something that can end first (the
+  playback a silent-audio notice describes) passes `signal`: aborting it
+  dismisses the toast and disarms its action. No toast reports a
+  non-event (the EPG being up to date). A failure the import panel already reports (a source's error row
   with Retry) gets no toast; `EpgService` toasts only when the bridge call
   itself fails, a programme lookup errors, or the runtime imports without
   reporting progress (`supportsProgress` false: no row can carry the

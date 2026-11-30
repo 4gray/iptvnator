@@ -994,9 +994,15 @@ The notice is an info toast from `NotificationService`. When
 `RuntimeCapabilitiesService.supportsEmbeddedMpv` holds and
 `getEmbeddedMpvSupport()` answers `supported`, it is sticky and offers
 **Switch to Embedded MPV**, which saves the `player` setting exactly like the
-settings page and the command palette; the mounted view then swaps engines in
-place. Otherwise the toast suggests MPV or VLC and has no action; it shows in
+settings page and the command palette and, in the same turn, clears a
+recovery switch's temporary player (`PlaybackRecoverySession`, which the view
+provides to its template), so the mounted view swaps straight to Embedded MPV.
+Otherwise the toast suggests MPV or VLC and has no action; it shows in
 fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
+The toast is tied to its source through the `signal` notification option: a
+source change on the element or the engine's teardown aborts it, which
+dismisses the toast and disarms its action, so a later channel never shows a
+stale notice.
 `apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
 E-AC-3 and with Opus audio and checks that only the first raises the notice.
 
