@@ -111,4 +111,57 @@ describe('history delivery', () => {
         await expect(client.flush('source')).resolves.toBeUndefined();
         expect(records.get('r')?.pending).toEqual([]);
     });
+    it('drops the queue of a profile deleted before the next read', async () => {
+        const records = new Map<string, HistoryRecord>();
+        const memory: HistoryStore = {
+            read: async () => records.get('r') ?? null,
+            mutate: async (_s, update) => {
+                const next = update(records.get('r') ?? null);
+                records.set('r', next);
+                return next;
+            },
+        } as HistoryStore;
+        let deleted = false;
+        const request = jest.fn(async (input: { operation: string }) => {
+            if (deleted)
+                return { status: 409, body: { code: 'profile_missing' } };
+            if (input.operation === 'history-read')
+                return {
+                    status: 200,
+                    body: {
+                        scope: { ...base, personalScope: KIDS },
+                        state: emptyHistoryState(),
+                    },
+                };
+            // Delivery is down: the touch stays queued.
+            return { status: 503 };
+        });
+        const remember = jest.fn();
+        const client = new HistorySyncClient(memory, {
+            instanceId: 'nas',
+            deviceId: 'device',
+            consent: () => 'consent',
+            active: () => true,
+            request: request as never,
+            changed: jest.fn(),
+            remember,
+            scope: KIDS,
+        });
+        await client.refresh('source');
+        await client.command('source', {
+            kind: 'touch',
+            reference: { provider: 'xtream', kind: 'movie', id: '42' },
+        });
+        await client.flush('source').catch(() => undefined);
+        expect(records.get('r')?.pending).toHaveLength(1);
+
+        // Another device deletes the profile; this one reads before it sends.
+        deleted = true;
+        await expect(client.refresh('source')).rejects.toThrow(
+            'History unavailable'
+        );
+        expect(records.get('r')?.pending).toEqual([]);
+        expect(client.contexts.has('source')).toBe(false);
+        expect(remember).toHaveBeenLastCalledWith([]);
+    });
 });

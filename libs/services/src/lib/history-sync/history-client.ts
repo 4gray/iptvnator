@@ -90,6 +90,14 @@ export class HistorySyncClient {
         )
             throw new Error('History refresh superseded');
         if (response.status !== 200) {
+            const known = this.contexts.get(sourceId);
+            // A deleted profile's queue goes with it, before its context does.
+            if (
+                known &&
+                scopeRefusalOf(response.status, response.body) ===
+                    'profile_missing'
+            )
+                await this.dropQueue(known);
             if ([404, 409].includes(response.status)) {
                 this.contexts.delete(sourceId);
                 this.rememberContexts();
@@ -288,11 +296,7 @@ export class HistorySyncClient {
                     'profile_missing'
                 )
                     throw new Error('History delivery failed');
-                await this.store.mutate(scope, (current) => ({
-                    ...(current ?? emptyHistoryRecord()),
-                    pending: [],
-                }));
-                this.options.changed();
+                await this.dropQueue(scope);
                 return;
             }
             const result = response.body as HistoryResult;
@@ -343,6 +347,13 @@ export class HistorySyncClient {
             });
             this.options.changed();
         }
+    }
+    private async dropQueue(scope: HistoryScope): Promise<void> {
+        await this.store.mutate(scope, (current) => ({
+            ...(current ?? emptyHistoryRecord()),
+            pending: [],
+        }));
+        this.options.changed();
     }
     parked(sourceId: string, send: boolean): Promise<void> {
         return parkHistory(this, sourceId, send);
