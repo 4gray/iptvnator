@@ -74,6 +74,54 @@ export function confirmsLocalXtreamMovieDetailYear(
     );
 }
 
+function xtreamMovieDetailIdentity(
+    item: Media,
+    details: Record<string, unknown>
+) {
+    const [movie, info] = rows([details.movie_data, details.info]);
+    const streamId = xtreamId(movie?.stream_id);
+    if (!info || !streamId || streamId !== xtreamId(item.providerId)) return;
+    const movieHints = xtreamFavoriteHints(movie);
+    const infoHints = xtreamFavoriteHints(info);
+    if (!movieHints.tmdbId || movieHints.tmdbId !== infoHints.tmdbId) return;
+    return {
+        tmdbId: movieHints.tmdbId,
+        years: [movieHints.releaseYear, infoHints.releaseYear],
+    };
+}
+
+/** Accept alternate provider dates only when the same response confirms the saved identity. */
+export function xtreamFavoriteMovieDateAliases(
+    item: Media,
+    details: Record<string, unknown>,
+    cached?: Record<string, unknown>
+) {
+    const saved = savedXtreamFavoriteHints(item);
+    if (item.kind !== 'movie' || !saved?.tmdbId || !saved.releaseYear) return;
+    const aliases = new Set<unknown>();
+    const catalogYear = xtreamCatalogMovieHints(item.raw).releaseYear;
+    for (const response of [details, cached]) {
+        if (!response) continue;
+        const proof = xtreamMovieDetailIdentity(item, response);
+        if (
+            proof?.tmdbId !== saved.tmdbId ||
+            !proof.years.includes(saved.releaseYear)
+        )
+            continue;
+        aliases.add(response.movie_data);
+        aliases.add(response.info);
+        if (
+            response === details &&
+            item.raw.localFavoriteHints &&
+            !item.raw.sharedFavoriteHints &&
+            catalogYear &&
+            proof.years.includes(catalogYear)
+        )
+            aliases.add(item.raw);
+    }
+    return aliases;
+}
+
 function matchesOrdinaryXtreamMovieTmdb(
     item: Media,
     details: Record<string, unknown>,
@@ -91,20 +139,10 @@ function matchesOrdinaryXtreamMovieTmdb(
     const catalog = xtreamCatalogMovieHints(item.raw);
     if (catalog.tmdbId)
         return catalog.tmdbId === xtreamDetailHints(details).tmdbId;
-
-    const [movie, info] = rows([details.movie_data, details.info]);
-    if (!movie || !info) return false;
-    const streamId = xtreamId(movie.stream_id);
-    const movieHints = xtreamFavoriteHints(movie);
-    const infoHints = xtreamFavoriteHints(info);
+    const proof = xtreamMovieDetailIdentity(item, details);
     return (
-        !!streamId &&
-        streamId === xtreamId(item.providerId) &&
-        !!movieHints.tmdbId &&
-        movieHints.tmdbId === infoHints.tmdbId &&
-        (!catalog.releaseYear ||
-            catalog.releaseYear === movieHints.releaseYear ||
-            catalog.releaseYear === infoHints.releaseYear)
+        !!proof &&
+        (!catalog.releaseYear || proof.years.includes(catalog.releaseYear))
     );
 }
 

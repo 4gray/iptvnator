@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import {
+    createProvider,
+    favoriteItems,
+    ProviderTransport,
+    resolveFavoriteMedia,
+} from '@iptvnator/tv/data-access';
+import { initialData, type Source } from '@iptvnator/tv/util';
 
 const source: Source = {
     id: 'xtream',
@@ -92,6 +97,35 @@ for (const [label, catalogYear, infoTmdbId, savedYear, playable] of [
                 const detail = await provider.details(item, signal);
                 assert.match(
                     (await provider.resolve(detail, signal)).url,
+                    /\/42\.mp4$/
+                );
+                const [saved] = favoriteItems({
+                    ...initialData(),
+                    sources: [source],
+                    favorites: [detail],
+                });
+                assert.match(
+                    (await provider.resolve(saved, signal)).url,
+                    /\/42\.mp4$/
+                );
+                const shared = resolveFavoriteMedia(
+                    source,
+                    {
+                        scope: 'shared',
+                        instanceId: 'synthetic-instance',
+                        sourceId: 'synthetic-library',
+                        sourceIncarnation: 'synthetic-incarnation',
+                        content: {
+                            provider: 'xtream',
+                            kind: 'movie',
+                            id: '42',
+                        },
+                    },
+                    { tmdbId: '17', releaseYear: '2021' }
+                );
+                assert(shared);
+                assert.match(
+                    (await provider.resolve(shared, signal)).url,
                     /\/42\.mp4$/
                 );
             } else {

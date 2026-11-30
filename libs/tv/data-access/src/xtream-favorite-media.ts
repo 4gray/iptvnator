@@ -12,6 +12,7 @@ import {
     shouldCompareXtreamDetailReleaseYear,
     xtreamCatalogMovieHints,
     xtreamDetailHints,
+    xtreamFavoriteMovieDateAliases,
     xtreamId,
     type ProviderClient,
     type Media,
@@ -149,6 +150,7 @@ export function validateXtreamFavoriteDetails(
         item,
         details
     );
+    const dateAliases = xtreamFavoriteMovieDateAliases(item, details, cached);
     for (const row of candidates) {
         const actual =
             row === item.raw && item.kind === 'movie'
@@ -156,7 +158,8 @@ export function validateXtreamFavoriteDetails(
                 : xtreamFavoriteHints(row);
         if (
             (!checkDetailYear && (row !== item.raw || item.kind === 'movie')) ||
-            (confirmedDetailYear && row === item.raw)
+            (confirmedDetailYear && row === item.raw) ||
+            dateAliases?.has(row)
         )
             actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))

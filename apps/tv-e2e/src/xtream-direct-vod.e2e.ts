@@ -34,7 +34,7 @@ test('Xtream plays an explicit direct movie address without a detail extension',
         .toBeGreaterThan(0.3);
 });
 
-test('Xtream plays a sparse movie when both detail sections identify it with alternate dates', async ({
+test('Xtream plays and reopens a favorite when both detail sections identify it with alternate dates', async ({
     page,
 }) => {
     await start(page);
@@ -73,6 +73,23 @@ test('Xtream plays a sparse movie when both detail sections identify it with alt
     await page.locator('.poster-grid .poster-card').first().click();
     await page.getByRole('button', { name: 'Watch now' }).click();
     const video = page.locator('video');
+    await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
+    await expect
+        .poll(() =>
+            video.evaluate((element: HTMLVideoElement) => element.currentTime)
+        )
+        .toBeGreaterThan(0.3);
+    await page.keyboard.press('Escape');
+    await page
+        .getByRole('button', { name: '♡ Add to favorites', exact: true })
+        .click();
+    await expect(
+        page.getByRole('button', { name: '♥ Saved', exact: true })
+    ).toBeVisible();
+    await page.reload();
+    await nav(page, 'Favorites');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
     await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
     await expect
         .poll(() =>
