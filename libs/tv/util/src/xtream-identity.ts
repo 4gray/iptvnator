@@ -7,6 +7,7 @@ import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
 export type XtreamMovieDates = Required<XtreamFavoriteIdentity> & {
+    streamId: string;
     years: readonly string[];
 };
 
@@ -91,7 +92,11 @@ function xtreamMovieDetailIdentity(
     ]
         .map(xtreamId)
         .filter((id) => id !== undefined);
-    if (!suppliedIds.length || suppliedIds.some((id) => id !== streamId))
+    if (
+        !streamId ||
+        !suppliedIds.length ||
+        suppliedIds.some((id) => id !== streamId)
+    )
         return;
 
     let tmdbId: string | undefined;
@@ -113,7 +118,7 @@ function xtreamMovieDetailIdentity(
             if (year) years.push(year);
         }
     }
-    return tmdbId ? { tmdbId, years } : undefined;
+    return tmdbId ? { streamId, tmdbId, years } : undefined;
 }
 
 /** Keep an existing favorite year when one response corroborates both dates for the same movie. */
@@ -124,16 +129,16 @@ export function alignXtreamMovieFavoriteHints(
 ) {
     if (
         item.kind !== 'movie' ||
-        !expected?.tmdbId ||
-        expected.tmdbId !== actual.tmdbId ||
-        !expected.releaseYear ||
+        !actual.tmdbId ||
+        (expected?.tmdbId && expected.tmdbId !== actual.tmdbId) ||
+        !expected?.releaseYear ||
         !actual.releaseYear ||
         expected.releaseYear === actual.releaseYear
     )
         return actual;
     const [details] = rows([item.raw.details]);
     const proof = details && xtreamMovieDetailIdentity(item, details);
-    return proof?.tmdbId === expected.tmdbId &&
+    return proof?.tmdbId === actual.tmdbId &&
         proof.years.includes(expected.releaseYear) &&
         proof.years.includes(actual.releaseYear)
         ? { ...actual, releaseYear: expected.releaseYear }
@@ -347,7 +352,8 @@ export function xtreamCatalogMovieHints(
     });
     if (
         dates &&
-        hints.tmdbId === dates.tmdbId &&
+        xtreamId(row.stream_id ?? row.id) === dates.streamId &&
+        (!hints.tmdbId || hints.tmdbId === dates.tmdbId) &&
         hints.releaseYear &&
         dates.years.includes(hints.releaseYear)
     )

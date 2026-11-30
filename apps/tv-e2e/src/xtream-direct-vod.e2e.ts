@@ -40,12 +40,15 @@ for (const shape of [
     'TMDB in info only',
     'catalog format only',
     'both dates in info',
+    'catalog format without TMDB ID',
 ] as const) {
     test(`Xtream plays and reopens a favorite with alternate provider dates (${shape})`, async ({
         page,
     }) => {
         const sameObject = shape === 'both dates in info';
-        const catalogFormat = shape === 'catalog format only' || sameObject;
+        const noCatalogTmdb = shape === 'catalog format without TMDB ID';
+        const catalogFormat =
+            shape === 'catalog format only' || sameObject || noCatalogTmdb;
         const tmdbInInfo = shape === 'TMDB in info only' || catalogFormat;
         await start(page);
         await page.route(`${backend}/xtream?**`, async (route) => {
@@ -60,7 +63,7 @@ for (const shape of [
                                 stream_id: 62000,
                                 name: 'Synthetic movie',
                                 ...(tmdbInInfo && {
-                                    tmdb_id: 17,
+                                    tmdb_id: noCatalogTmdb ? undefined : 17,
                                     release_year: 2020,
                                 }),
                                 ...(catalogFormat && {
@@ -137,72 +140,73 @@ for (const shape of [
     });
 }
 
-test('Xtream keeps the same favorite when details arrive after saving', async ({
-    page,
-}) => {
-    await start(page);
-    const pending = Promise.withResolvers<void>();
-    try {
-        await page.route(`${backend}/xtream?**`, async (route) => {
-            const action = new URL(route.request().url()).searchParams.get(
-                'action'
-            );
-            if (action === 'get_vod_streams') {
-                await route.fulfill({
-                    json: {
-                        payload: [
-                            {
-                                stream_id: 62000,
-                                tmdb_id: 17,
-                                year: 2020,
-                                name: 'Synthetic catalog title',
-                            },
-                        ],
-                    },
-                });
-                return;
-            }
-            if (action === 'get_vod_info') {
-                await pending.promise;
-                await route.fulfill({
-                    json: {
-                        payload: {
-                            info: {
-                                name: 'Synthetic detail title',
-                                tmdb_id: 17,
-                                releaseDate: '2021-01-01',
-                            },
-                            movie_data: {
-                                stream_id: 62000,
-                                release_year: 2020,
+for (const tmdbId of [17, undefined])
+    test(`Xtream keeps the same favorite when details arrive after saving (${tmdbId ?? 'year only'})`, async ({
+        page,
+    }) => {
+        await start(page);
+        const pending = Promise.withResolvers<void>();
+        try {
+            await page.route(`${backend}/xtream?**`, async (route) => {
+                const action = new URL(route.request().url()).searchParams.get(
+                    'action'
+                );
+                if (action === 'get_vod_streams') {
+                    await route.fulfill({
+                        json: {
+                            payload: [
+                                {
+                                    stream_id: 62000,
+                                    tmdb_id: tmdbId,
+                                    year: 2020,
+                                    name: 'Synthetic catalog title',
+                                },
+                            ],
+                        },
+                    });
+                    return;
+                }
+                if (action === 'get_vod_info') {
+                    await pending.promise;
+                    await route.fulfill({
+                        json: {
+                            payload: {
+                                info: {
+                                    name: 'Synthetic detail title',
+                                    tmdb_id: 17,
+                                    releaseDate: '2021-01-01',
+                                },
+                                movie_data: {
+                                    stream_id: 62000,
+                                    release_year: 2020,
+                                },
                             },
                         },
-                    },
-                });
-                return;
-            }
-            await route.fallback();
-        });
-        await addSource(page, 'xtream');
-        await nav(page, 'Movies');
-        await page.locator('.poster-grid .poster-card').first().click();
-        const favorite = page.locator('[data-focus="favorite"]');
-        await expect(
-            page.getByRole('heading', { name: 'Synthetic catalog title' })
-        ).toBeVisible();
-        await favorite.click();
-        await expect(favorite).toHaveAttribute('aria-pressed', 'true');
-        pending.resolve();
-        await expect(
-            page.getByRole('heading', { name: 'Synthetic detail title' })
-        ).toBeVisible();
-        await expect(favorite).toHaveAttribute('aria-pressed', 'true');
-        await favorite.click();
-        await expect(favorite).toHaveAttribute('aria-pressed', 'false');
-        await page.reload();
-        await nav(page, 'Favorites');
-        await expect(page.locator('.poster-card')).toHaveCount(0);
-    } finally {
-        pending.resolve();
-    }
-});
+                    });
+                    return;
+                }
+                await route.fallback();
+            });
+            await addSource(page, 'xtream');
+            await nav(page, 'Movies');
+            await page.locator('.poster-grid .poster-card').first().click();
+            const favorite = page.locator('[data-focus="favorite"]');
+            await expect(
+                page.getByRole('heading', { name: 'Synthetic catalog title' })
+            ).toBeVisible();
+            await favorite.click();
+            await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+            pending.resolve();
+            await expect(
+                page.getByRole('heading', { name: 'Synthetic detail title' })
+            ).toBeVisible();
+            await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+            await favorite.click();
+            await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+            await page.reload();
+            await nav(page, 'Favorites');
+            await expect(page.locator('.poster-card')).toHaveCount(0);
+        } finally {
+            pending.resolve();
+        }
+    });

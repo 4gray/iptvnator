@@ -90,6 +90,12 @@ const detailDateCases: {
         catalogPlayback: true,
     },
     {
+        label: 'catalog-only playback format without a catalog TMDB ID',
+        catalog: { year: 2020, container_extension: 'mp4' },
+        movieData: { tmdb_id: undefined, container_extension: undefined },
+        catalogPlayback: true,
+    },
+    {
         label: 'alternate dates within info with a catalog-only format',
         catalog: { tmdb_id: 17, year: 2020, container_extension: 'mp4' },
         movieData: {
@@ -213,10 +219,17 @@ for (const {
                     { tmdbId: '17', releaseYear: '2021' }
                 );
                 assert(shared);
-                assert.match(
-                    (await provider.resolve(shared, signal)).url,
-                    /\/42\.mp4$/
-                );
+                if (catalogPlayback && !catalog?.tmdb_id) {
+                    await assert.rejects(
+                        provider.resolve(shared, signal),
+                        /no complete stream/
+                    );
+                } else {
+                    assert.match(
+                        (await provider.resolve(shared, signal)).url,
+                        /\/42\.mp4$/
+                    );
+                }
                 if (catalogPlayback) {
                     unavailable = true;
                     assert.match(

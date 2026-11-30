@@ -83,49 +83,63 @@ const queue = (
         'synthetic-device'
     );
 
-test('a favorite saved before Xtream details load stays selected and can be removed', async () => {
-    const catalog = { stream_id: 42, tmdb_id: 100, year: 2020 };
-    const item: Media = { ...sparse, raw: catalog };
-    const data = editLocalFavorite(
-        { ...initialData(), sources: [source] },
-        item,
-        true
-    ).data;
-    const transport = new ProviderTransport('https://backend.example');
-    transport.request = async () => ({
-        movie_data: { stream_id: 42, release_year: 2020 },
-        info: { tmdb_id: 100, releaseDate: '2021-01-01' },
-    });
-    const provider = createProvider(source, transport, async () => undefined);
-    const signal = new AbortController().signal;
-    try {
-        const detailed = scopeFavoriteSelection(
-            await provider.details(item, signal),
-            data
+for (const tmdbId of [100, undefined])
+    test(`a favorite saved before Xtream details load stays selected and can be removed (${tmdbId ?? 'year only'})`, async () => {
+        const catalog = { stream_id: 42, tmdb_id: tmdbId, year: 2020 };
+        const item: Media = { ...sparse, raw: catalog };
+        const data = editLocalFavorite(
+            { ...initialData(), sources: [source] },
+            item,
+            true
+        ).data;
+        const transport = new ProviderTransport('https://backend.example');
+        transport.request = async () => ({
+            movie_data: { stream_id: 42, release_year: 2020 },
+            info: { tmdb_id: 100, releaseDate: '2021-01-01' },
+        });
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
         );
-        assert(isFavoriteIn(favoriteItems(data), detailed, data.sources));
-        const verified = await verifyXtreamFavoriteSelection(
-            detailed,
-            known,
-            undefined,
-            signal
-        );
-        assert.equal(
-            editLocalFavorite(data, verified).data.favorites.length,
-            0
-        );
-        const shared = queue(initial(), detailed, false);
-        assert.equal(shared.entry.record.state.member, false);
-        assert.equal(shared.entry.record.state.snapshot?.releaseYear, '2020');
-        const unrelated = { ...item, raw: { ...catalog, year: 2019 } };
-        const differentTmdb = { ...item, raw: { ...catalog, tmdb_id: 101 } };
-        for (const other of [unrelated, differentTmdb]) {
-            assert.equal(isFavoriteIn([other], detailed, data.sources), false);
+        const signal = new AbortController().signal;
+        try {
+            const detailed = scopeFavoriteSelection(
+                await provider.details(item, signal),
+                data
+            );
+            assert(isFavoriteIn(favoriteItems(data), detailed, data.sources));
+            const verified = await verifyXtreamFavoriteSelection(
+                detailed,
+                { ...known, tmdbId: tmdbId?.toString() },
+                undefined,
+                signal
+            );
+            assert.equal(
+                editLocalFavorite(data, verified).data.favorites.length,
+                0
+            );
+            const shared = queue(initial(), detailed, false);
+            assert.equal(shared.entry.record.state.member, false);
+            assert.equal(
+                shared.entry.record.state.snapshot?.releaseYear,
+                '2020'
+            );
+            const unrelated = { ...item, raw: { ...catalog, year: 2019 } };
+            const differentTmdb = {
+                ...item,
+                raw: { ...catalog, tmdb_id: 101 },
+            };
+            for (const other of [unrelated, differentTmdb]) {
+                assert.equal(
+                    isFavoriteIn([other], detailed, data.sources),
+                    false
+                );
+            }
+        } finally {
+            provider.dispose();
         }
-    } finally {
-        provider.dispose();
-    }
-});
+    });
 
 test('removing an existing Xtream membership requires its known identity for a catalog selection', () => {
     assert.throws(

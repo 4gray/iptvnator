@@ -143,10 +143,16 @@ export async function savePwaFavorite(
         // A removed favorite's snapshot can still belong to Recent. Confirm the
         // current catalog on explicit save, then replace the snapshot separately.
         if (expected)
-            enrichPwaCatalogCache(cache, playlistId, key, {
-                tmdbId: expected.tmdb_id,
-                releaseYear: expected.release_year,
-            });
+            enrichPwaCatalogCache(
+                cache,
+                playlistId,
+                key,
+                {
+                    tmdbId: expected.tmdb_id,
+                    releaseYear: expected.release_year,
+                },
+                { forNewFavorite: true }
+            );
         const catalog = current(true, expected);
         const candidate = expected
             ? [

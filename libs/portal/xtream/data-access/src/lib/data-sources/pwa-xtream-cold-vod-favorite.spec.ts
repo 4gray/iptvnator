@@ -43,7 +43,13 @@ describe('PWA cold VOD favorite actions', () => {
         localStorage.clear();
     });
 
-    it.each(['alias', 'sparse-alias', 'explicit-year', 'competing-title'])(
+    it.each([
+        'alias',
+        'sparse-alias',
+        'explicit-year',
+        'competing-title',
+        'ambiguous-title',
+    ])(
         'handles a first favorite with a different detail year and %s',
         async (variant) => {
             api.getStreams.mockResolvedValue([
@@ -62,7 +68,7 @@ describe('PWA cold VOD favorite actions', () => {
                         ? { release_year: 2020 }
                         : { releaseDate: '2020-01-01' }),
                 },
-                ...(variant === 'competing-title'
+                ...(['competing-title', 'ambiguous-title'].includes(variant)
                     ? [
                           {
                               stream_id: 42,
@@ -70,6 +76,17 @@ describe('PWA cold VOD favorite actions', () => {
                               category_id: '2',
                               tmdb_id: 200,
                               releaseDate: '2020-01-01',
+                          },
+                      ]
+                    : []),
+                ...(variant === 'ambiguous-title'
+                    ? [
+                          {
+                              stream_id: 42,
+                              name: 'Synthetic alternate film',
+                              category_id: '3',
+                              tmdb_id: 100,
+                              release_year: 2019,
                           },
                       ]
                     : []),
@@ -83,7 +100,7 @@ describe('PWA cold VOD favorite actions', () => {
                 },
                 'p1'
             );
-            if (variant === 'explicit-year' || variant === 'competing-title') {
+            if (variant === 'explicit-year' || variant === 'ambiguous-title') {
                 await expect(saved).rejects.toThrow(
                     'XTREAM_FAVORITE_SAVE_FAILED'
                 );
@@ -94,6 +111,7 @@ describe('PWA cold VOD favorite actions', () => {
             expect(await source.getFavorites('p1')).toEqual([
                 expect.objectContaining({
                     xtream_id: 42,
+                    title: 'Synthetic film',
                     tmdb_id: 100,
                     release_year: 2021,
                 }),

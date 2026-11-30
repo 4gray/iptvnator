@@ -1499,6 +1499,10 @@ reconnect the favorite only without a competing TMDB ID or a recorded identity
 conflict. In the PWA this applies to years inferred from provider aliases.
 Exact matches rank first and a catalog year never overwrites the
 original snapshot in this fallback.
+An explicit PWA favorite save can use the verified detail year for a catalog
+date alias when exactly one row for that typed provider ID carries the selected
+TMDB ID. Ordinary detail backfill and relinking of existing snapshots still
+require their existing evidence.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity

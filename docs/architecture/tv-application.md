@@ -516,6 +516,8 @@ the original movie's progress. Provider IDs and shared membership keys stay stab
 A verified detail response can tie the catalog and detail years to the same
 stream and TMDB ID. The existing favorite stays selected and edits retain its
 saved year when that response confirms both years.
+This also applies to a year-only favorite when the details supply a TMDB ID
+and confirm both years for the selected stream.
 When identity metadata becomes sparse, a uniquely compatible saved key retains
 the replacement's progress. Conflicting saved identities do not establish an alias,
 including parent identities saved under other episode coordinates. Replacement
@@ -616,6 +618,9 @@ when checking the saved year and the dates of playable catalog rows.
 When verified details lack playback fields, a complete catalog row can supply
 the stream if it has the same provider and TMDB IDs and a confirmed date.
 The same rule applies to a complete archived row when provider requests fail.
+If the catalog omits a TMDB ID, a complete TV-only archive can still supply
+the format when verified details confirm its stream and dates and the current
+catalog supplies no contradictory evidence.
 Movie catalog date aliases remain display hints, including on sources linked
 to a library. New shared snapshots can use a provider's explicit year or the
 year from verified details. A saved movie without a TMDB ID can play from

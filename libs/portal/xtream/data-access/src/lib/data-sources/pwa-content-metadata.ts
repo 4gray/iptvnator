@@ -118,8 +118,9 @@ export function enrichPwaCatalogCache(
     playlistId: string,
     key: CollectionKey,
     patch: ContentMetadataPatch,
-    selected?: XtreamContentItem
+    options: { selected?: XtreamContentItem; forNewFavorite?: boolean }
 ): XtreamContentItem | undefined {
+    const { selected, forNewFavorite } = options;
     let enrichedSelected = selected;
     for (const type of XTREAM_CONTENT_TYPES) {
         const cacheKey = `${playlistId}-${type}-content`;
@@ -143,6 +144,18 @@ export function enrichPwaCatalogCache(
                         true
                     )
             );
+            const sameTmdb =
+                forNewFavorite &&
+                hasCompetingIdentity &&
+                expected.tmdb_id !== undefined
+                    ? content.filter(
+                          (item) =>
+                              matching(item) &&
+                              item.tmdb_id === expected.tmdb_id
+                      )
+                    : [];
+            const verifiedFavoriteRow =
+                sameTmdb.length === 1 ? sameTmdb[0] : undefined;
             cache.set(
                 cacheKey,
                 content.map((item) => {
@@ -155,7 +168,9 @@ export function enrichPwaCatalogCache(
                     const enriched = enrichPwaCatalogMetadata(
                         item as XtreamContentItem,
                         patch,
-                        !hasCompetingIdentity || exactCatalogMatch
+                        !hasCompetingIdentity ||
+                            exactCatalogMatch ||
+                            item === verifiedFavoriteRow
                     );
                     if (item === selected) enrichedSelected = enriched;
                     return enriched;
@@ -182,13 +197,9 @@ export function enrichPwaContentMetadata(
         enrichColdRecent(storage, playlistId, key, normalized);
         return;
     }
-    const enriched = enrichPwaCatalogCache(
-        cache,
-        playlistId,
-        key,
-        normalized,
-        current
-    );
+    const enriched = enrichPwaCatalogCache(cache, playlistId, key, normalized, {
+        selected: current,
+    });
     if (!enriched || enriched === current) return;
     const merge = (saved: XtreamContentItem) =>
         mergeCollectionItem(

@@ -12,6 +12,7 @@ import {
     rows,
     xtreamCatalogMovieHints,
     xtreamDetailHints,
+    xtreamFavoriteIdentityConflicts,
     xtreamId,
     xtreamMediaFavoriteHints,
     type Media,
@@ -215,7 +216,7 @@ function archivedXtreamMovieSource(client: XtreamClient, item: Media) {
                 details.movie_data === item.raw &&
                 stored &&
                 dates &&
-                confirmsXtreamFavoriteIdentity(
+                !xtreamFavoriteIdentityConflicts(
                     dates,
                     xtreamCatalogMovieHints(item.raw, dates)
                 )
