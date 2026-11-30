@@ -274,5 +274,6 @@ export class StalkerFavoritePlaybackResolver {
             )
                 return resolved;
         }
+        return undefined;
     }
 }

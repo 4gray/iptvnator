@@ -82,12 +82,15 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     const isFavorite = signal(false);
     const downloads = signal<DownloadItem[]>([]);
     const activeSession = signal<unknown>(null);
-    const currentPlaylist = signal({
+    const defaultPlaylist = {
         id: 'playlist-1',
         userAgent: 'IPTVnator',
         referrer: 'https://referrer.example',
         origin: 'https://origin.example',
-    });
+    };
+    const currentPlaylist = signal<typeof defaultPlaylist | null>(
+        defaultPlaylist
+    );
     const vodStreams = signal<Partial<XtreamVodStream>[]>([]);
     const vodCategories = signal<Partial<XtreamCategory>[]>([]);
     const vodStreamsPlaylistId = signal<string | null>('playlist-1');

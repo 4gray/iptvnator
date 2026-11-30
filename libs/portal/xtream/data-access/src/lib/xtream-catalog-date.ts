@@ -1,7 +1,7 @@
 import { toXtreamRecentlyAddedTimestamp } from '@iptvnator/shared/interfaces';
 /** Provider recency, never release year. Preserve the common epoch validity rules. */
 export function xtreamCatalogTimestamp(
-    raw: Record<string, unknown>,
+    raw: Record<string, unknown> & { added?: unknown; last_modified?: unknown },
     series: boolean
 ): number {
     const candidates = series ? [raw.added, raw.last_modified] : [raw.added];

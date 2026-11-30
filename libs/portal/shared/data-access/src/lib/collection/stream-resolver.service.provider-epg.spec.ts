@@ -208,7 +208,7 @@ describe('StreamResolverService provider EPG', () => {
                 }),
             })
         );
-        expect(detail.channel.radio).toBe('true');
+        expect(detail.channel).toMatchObject({ radio: 'true' });
         expect(detail.epgItems).toEqual([]);
         expect(detail.playback.streamUrl).toBe(
             'http://cdn.example.com/tmp/77.m3u8'

@@ -66,6 +66,7 @@ export async function resolveNativeXtreamMovieIdentity(
             (row.release_year ?? row.catalog_release_year) === releaseYear
         )
             return { id: row.id, release_year: row.release_year };
+        return undefined;
     };
     const primary = await confirmedRow(detailYear);
     if (primary) return { identity, row: primary };

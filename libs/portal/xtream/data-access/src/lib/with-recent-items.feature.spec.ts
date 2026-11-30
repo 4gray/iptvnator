@@ -6,10 +6,20 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
+import type { XtreamVodMovieData } from '@iptvnator/shared/interfaces';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
 import { withRecentItems } from './with-recent-items';
 
 const TestRecentItemsStore = signalStore(withRecentItems());
+const providerMovie: XtreamVodMovieData = {
+    stream_id: 42,
+    name: 'Synthetic movie',
+    added: '',
+    category_id: '7',
+    container_extension: 'mp4',
+    custom_sid: null,
+    direct_source: '',
+};
 
 describe('withRecentItems', () => {
     const originalElectron = window.electron;
@@ -93,13 +103,12 @@ describe('withRecentItems', () => {
     it('can use a matching provider movie-data TMDB ID when the display has no identity', async () => {
         runtime.supportsXtreamSqliteDataSource = true;
         dataSource.getContentByXtreamId.mockResolvedValue({ id: 7 });
-        const movieData = { stream_id: 42, tmdb_id: 100 };
+        const movieData = { ...providerMovie, tmdb_id: 100 };
         store.addRecentItem({
             xtreamId: 42,
             contentType: 'movie',
             playlist: signal({ id: 'p' }),
-            movieData:
-                movieData as import('@iptvnator/shared/interfaces').XtreamVodMovieData,
+            movieData,
         });
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(dataSource.getContentByXtreamId).toHaveBeenCalledWith(
@@ -301,14 +310,13 @@ describe('withRecentItems', () => {
                 tmdbId: 100,
                 releaseYear: 2021,
             };
-            const movieData = { stream_id: 42, release_year: 2020 };
+            const movieData = { ...providerMovie, release_year: 2020 };
             store.addRecentItem({
                 xtreamId: 42,
                 contentType: 'movie',
                 playlist: signal({ id: 'p' }),
                 playedContent,
-                movieData:
-                    movieData as import('@iptvnator/shared/interfaces').XtreamVodMovieData,
+                movieData,
             });
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(dataSource.addRecentItem).toHaveBeenCalledWith(
@@ -325,7 +333,11 @@ describe('withRecentItems', () => {
 
     it('ignores conflicting native provider evidence instead of selecting a sparse duplicate', async () => {
         runtime.supportsXtreamSqliteDataSource = true;
-        const movieData = { stream_id: 42, tmdb_id: 200, release_year: 2020 };
+        const movieData = {
+            ...providerMovie,
+            tmdb_id: 200,
+            release_year: 2020,
+        };
         store.addRecentItem({
             xtreamId: 42,
             contentType: 'movie',
@@ -335,8 +347,7 @@ describe('withRecentItems', () => {
                 tmdbId: 100,
                 releaseYear: 2021,
             },
-            movieData:
-                movieData as import('@iptvnator/shared/interfaces').XtreamVodMovieData,
+            movieData,
         });
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();

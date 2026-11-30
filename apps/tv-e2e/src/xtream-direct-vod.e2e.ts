@@ -155,7 +155,10 @@ for (const tmdbId of [17, undefined])
         page,
     }) => {
         await start(page);
-        const pending = Promise.withResolvers<void>();
+        let releaseDetails!: () => void;
+        const detailsReady = new Promise<void>((resolve) => {
+            releaseDetails = resolve;
+        });
         try {
             await page.route(`${backend}/xtream?**`, async (route) => {
                 const action = new URL(route.request().url()).searchParams.get(
@@ -177,7 +180,7 @@ for (const tmdbId of [17, undefined])
                     return;
                 }
                 if (action === 'get_vod_info') {
-                    await pending.promise;
+                    await detailsReady;
                     await route.fulfill({
                         json: {
                             payload: {
@@ -207,7 +210,7 @@ for (const tmdbId of [17, undefined])
             ).toBeVisible();
             await favorite.click();
             await expect(favorite).toHaveAttribute('aria-pressed', 'true');
-            pending.resolve();
+            releaseDetails();
             await expect(
                 page.getByRole('heading', { name: 'Synthetic detail title' })
             ).toBeVisible();
@@ -227,6 +230,6 @@ for (const tmdbId of [17, undefined])
             await nav(page, 'Favorites');
             await expect(page.locator('.poster-card')).toHaveCount(0);
         } finally {
-            pending.resolve();
+            releaseDetails();
         }
     });
