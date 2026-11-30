@@ -105,7 +105,15 @@ export function readList(
             return;
         }
         const transaction = db.transaction(STORES, 'readonly');
+        let entry: CatalogEntry | undefined;
+        /** Records read so far; only this holds them until the list is built. */
+        let chunks: unknown[] | undefined;
         const stop = () => {
+            // What was read goes now: the abort event, after which the
+            // transaction lets its requests go, arrives only in a later task,
+            // while the next source may build its lists at once.
+            chunks = undefined;
+            entry = undefined;
             try {
                 transaction.abort();
             } catch {
@@ -113,16 +121,18 @@ export function readList(
             }
         };
         signal?.addEventListener('abort', stop);
-        let entry: CatalogEntry | undefined;
         const head = transaction.objectStore('headers').get([sourceId, part]);
         head.onsuccess = () => {
             const header = head.result as unknown;
             if (!isHeader(header) || header.fingerprint !== fingerprint) return;
-            const chunks: unknown[] = new Array(header.chunks);
+            chunks = new Array(header.chunks);
             let pending = header.chunks;
             const finish = () => {
+                const read = chunks;
+                chunks = undefined;
+                if (!read) return;
                 const rows: Row[] = [];
-                for (const chunk of chunks) {
+                for (const chunk of read) {
                     if (!Array.isArray(chunk)) return;
                     for (const row of chunk) rows.push(row as Row);
                 }
@@ -136,6 +146,7 @@ export function readList(
                     .objectStore('chunks')
                     .get([sourceId, part, header.generation, index]);
                 request.onsuccess = () => {
+                    if (!chunks) return;
                     chunks[index] = request.result;
                     if (!--pending) finish();
                 };

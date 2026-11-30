@@ -147,33 +147,51 @@ test('leaving a source frees a refreshed list before its refresh resumes', async
     assert.equal(rows.deref(), undefined);
 });
 
-test('a provider that closes stops reading its stored list', async (t) => {
-    const db = fakeIndexedDb(t);
-    const store = new IndexedDbCatalogStore();
-    await (async () => {
+/** After its first record, a read waits for the rest. */
+const afterFirstRecord = (operation: string, key: unknown) =>
+    operation === 'get' && Array.isArray(key) && Number(key[3]) >= 1;
+
+for (const [step, holdRequest] of [
+    ['its first record', afterFirstRecord],
+    ['the whole list', undefined],
+] as const)
+    test(`a provider that closes after reading ${step} stops the read and lets the rows go at once`, async (t) => {
+        const db = fakeIndexedDb(t);
+        const store = new IndexedDbCatalogStore();
+        await (async () => {
+            const { client } = provider(store, async () => films(25000));
+            await first(client);
+            await until(
+                () =>
+                    db.keys('headers').length === 1 &&
+                    db.transactions.every((done) => done.finished)
+            );
+            client.dispose();
+        })();
+        // The app starts again on that source and reads the list from the TV.
+        db.holdRequest = holdRequest;
+        db.hold = (transaction) => transaction.mode === 'readonly';
         const { client } = provider(store, async () => films(25000));
-        await first(client);
-        await until(
-            () =>
-                db.keys('headers').length === 1 &&
-                db.transactions.every((done) => done.finished)
+        const page = first(client).then(
+            () => 'shown',
+            () => 'cancelled'
         );
+        await until(() =>
+            holdRequest ? db.readRows.length === 1 : db.held.length === 1
+        );
+        const reading = db.transactions.find((open) => !open.finished);
+        assert.equal(db.readRows.length, holdRequest ? 1 : 3);
+        // The viewer opens another source before the read finished, whose
+        // lists may build before the abort event arrives.
         client.dispose();
-    })();
-    // The app starts again on that source and reads the list from the TV.
-    db.hold = (transaction) => transaction.mode === 'readonly';
-    const { client } = provider(store, async () => films(25000));
-    const page = first(client).then(
-        () => 'shown',
-        () => 'cancelled'
-    );
-    await until(() => db.held.length === 1);
-    const reading = db.held[0];
-    // The viewer opens another source before the read finished.
-    client.dispose();
-    assert.equal(reading.aborted, true, 'the read stops');
-    assert.equal(await page, 'cancelled');
-});
+        assert.equal(reading?.aborted, true, 'the read stops');
+        gc();
+        assert.ok(
+            db.readRows.every((row) => row.deref() === undefined),
+            'what was read is freed at once'
+        );
+        assert.equal(await page, 'cancelled');
+    });
 
 test('a save abandoned at a quota error does not keep that list from later saves', async (t) => {
     const db = fakeIndexedDb(t);

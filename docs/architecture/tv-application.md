@@ -177,7 +177,9 @@ once (a stored list or a server library) rather than after a download. The
 write itself still finishes its cleanup before the next queued one starts, and
 does not start the header switch, which would delete the previous copy.
 Reading a stored list stops when its provider closes, which happens before the
-next source's provider starts, so a list the TV left is not built in memory.
+next source's provider starts, so a list the TV left is not built in memory;
+the records it read so far go at once, not at the abort event a later task
+delivers.
 Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage

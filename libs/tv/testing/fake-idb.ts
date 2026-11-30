@@ -58,6 +58,8 @@ export class FakeTransaction {
     finished = false;
     aborted = false;
     private pending = 0;
+    /** Requests the test holds; the transaction keeps them, as browsers do. */
+    private waiting: (() => void)[] = [];
     constructor(
         private db: FakeDatabase,
         readonly mode: string
@@ -66,15 +68,19 @@ export class FakeTransaction {
     }
     objectStore(name: string) {
         const records = this.db.records(name);
-        const request = (operation: string, run: () => unknown) => {
+        const request = (operation: string, run: () => unknown, key?: Key) => {
             this.operations.push(operation);
             const request: FakeRequest = { error: null, result: run() };
             this.pending++;
-            setTimeout(() => {
+            const deliver = () => {
                 if (this.aborted) return;
+                if (operation === 'get') this.db.noteRead(request.result);
                 request.onsuccess?.();
                 if (!--this.pending) this.settle();
-            }, 0);
+            };
+            if (key !== undefined && this.db.holdRequest?.(operation, key))
+                this.waiting.push(deliver);
+            else setTimeout(deliver, 0);
             return request;
         };
         const id = (key: Key) => JSON.stringify(key);
@@ -87,8 +93,13 @@ export class FakeTransaction {
                     });
                     return key;
                 }),
+            // Each read is a new copy, as in browsers.
             get: (key: Key) =>
-                request('get', () => records.get(id(key))?.value),
+                request(
+                    'get',
+                    () => structuredClone(records.get(id(key))?.value),
+                    key
+                ),
             getAll: () =>
                 request('getAll', () =>
                     [...records.values()].map((r) => r.value)
@@ -119,7 +130,12 @@ export class FakeTransaction {
             throw new DOMException('It finished.', 'InvalidStateError');
         this.finished = true;
         this.aborted = true;
-        this.onabort?.();
+        // As in browsers, the transaction lets its requests go and fires its
+        // abort event only in a later task.
+        setTimeout(() => {
+            this.waiting.splice(0);
+            this.onabort?.();
+        }, 0);
     }
     fail(error: DOMException) {
         if (this.finished) return;
@@ -140,8 +156,12 @@ export class FakeTransaction {
 export class FakeDatabase {
     /** Decides which finished transactions stay open until {@link release}. */
     hold?: (transaction: FakeTransaction) => boolean;
+    /** Decides which requests never answer; their transaction keeps them. */
+    holdRequest?: (operation: string, key: unknown) => boolean;
     readonly held: FakeTransaction[] = [];
     readonly transactions: FakeTransaction[] = [];
+    /** The first row of every record read, weakly: what reads still hold. */
+    readonly readRows: WeakRef<object>[] = [];
     onversionchange?: () => void;
     onclose?: () => void;
     readonly objectStoreNames = {
@@ -166,6 +186,11 @@ export class FakeDatabase {
     }
     keys(name: string) {
         return [...this.records(name).values()].map((record) => record.key);
+    }
+    noteRead(result: unknown) {
+        const row: unknown = Array.isArray(result) ? result[0] : undefined;
+        if (row && typeof row === 'object')
+            this.readRows.push(new WeakRef(row));
     }
     /** Lets the held transactions complete, or fail with `error`. */
     release(error?: DOMException) {
