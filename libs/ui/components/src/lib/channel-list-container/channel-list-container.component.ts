@@ -35,11 +35,9 @@ import {
     combineLatest,
     debounceTime,
     filter,
-    forkJoin,
     firstValueFrom,
     map,
     merge,
-    of,
     Subscription,
 } from 'rxjs';
 import {
@@ -138,8 +136,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
     /** Interval for refreshing EPG data */
     private epgRefreshInterval?: number;
-    /** The EPG fetch in flight; a newer fetch cancels it so a stale map never lands. */
-    private epgFetchSubscription?: Subscription;
+    /** In-flight EPG fetches; tracked separately so programme polling never cancels pending logo metadata. */
+    private epgProgramFetchSubscription?: Subscription;
+    private epgMetadataFetchSubscription?: Subscription;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
     readonly progressTick = signal(0);
@@ -548,7 +547,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         }
 
         this.epgAvailabilitySubscription?.unsubscribe();
-        this.epgFetchSubscription?.unsubscribe();
+        this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgMetadataFetchSubscription?.unsubscribe();
         this.channelList$.complete();
     }
 
@@ -559,85 +559,76 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         channels: Channel[],
         options: { includeMetadata: boolean } = { includeMetadata: true }
     ): void {
+        const fastPath = isM3uChannelListFastPathEnabled();
+        const includeMetadata = !fastPath || options.includeMetadata;
+
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
-        this.epgFetchSubscription?.unsubscribe();
-        const fastPath = isM3uChannelListFastPathEnabled();
-        const canUseEpg =
-            this.epgPreferences.enabled() && this.runtime.supportsEpg;
-        if (!channels || channels.length === 0 || (fastPath && !canUseEpg)) {
+        this.epgProgramFetchSubscription?.unsubscribe();
+        if (includeMetadata || !channels || channels.length === 0) {
+            this.epgMetadataFetchSubscription?.unsubscribe();
+        }
+
+        const epgEnabled = this.epgPreferences.enabled();
+        if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {
             if (!fastPath || this.channelEpgMap().size > 0) {
                 this.channelEpgMap.set(new Map());
             }
-            if (!fastPath || this.channelIconMap().size > 0) {
-                this.channelIconMap.set(new Map());
-            }
-            return;
-        }
-
-        const fetchPrograms = !fastPath || this.shouldShowEpg();
-        const fetchMetadata = !fastPath || options.includeMetadata;
-        const programChannelIds = fetchPrograms
-            ? Array.from(
-                  new Set(
-                      channels
-                          .map((channel) => resolveChannelEpgLookupKey(channel))
-                          .filter((id) => !!id)
-                  )
-              )
-            : [];
-        const metadataChannelIds = fetchMetadata
-            ? Array.from(
-                  new Set(
-                      channels
-                          .filter(
-                              (channel) =>
-                                  !fastPath || !channel.tvg?.logo?.trim()
-                          )
-                          .map((channel) => resolveChannelEpgLookupKey(channel))
-                          .filter((id) => !!id)
-                  )
-              )
-            : [];
-
-        if (
-            fastPath &&
-            programChannelIds.length === 0 &&
-            metadataChannelIds.length === 0
-        ) {
-            if (!fetchPrograms && this.channelEpgMap().size > 0) {
-                this.channelEpgMap.set(new Map());
-            }
-            if (fetchMetadata && this.channelIconMap().size > 0) {
+            if (
+                (includeMetadata || !channels || channels.length === 0 || !epgEnabled) &&
+                (!fastPath || this.channelIconMap().size > 0)
+            ) {
                 this.channelIconMap.set(new Map());
             }
             return;
         }
 
         const epgLookupOptions = this.getPlaylistEpgLookupOptions();
+        const fetchPrograms = !fastPath || this.shouldShowEpg();
+        if (fetchPrograms) {
+            const programChannelIds = Array.from(
+                new Set(
+                    channels
+                        .map((channel) => resolveChannelEpgLookupKey(channel))
+                        .filter((id) => !!id)
+                )
+            );
+            this.epgProgramFetchSubscription = this.epgService
+                .getCurrentProgramsForChannels(
+                    programChannelIds,
+                    epgLookupOptions
+                )
+                .subscribe((epgMap) => {
+                    this.channelEpgMap.set(epgMap);
+                });
+        } else if (this.channelEpgMap().size > 0) {
+            this.channelEpgMap.set(new Map());
+        }
 
-        this.epgFetchSubscription = forkJoin({
-            epgMap: fetchPrograms
-                ? this.epgService.getCurrentProgramsForChannels(
-                      programChannelIds,
-                      epgLookupOptions
-                  )
-                : of(null),
-            metadataMap:
-                metadataChannelIds.length > 0 || !fastPath
-                    ? this.epgService.getChannelMetadataForChannels(
-                          metadataChannelIds,
-                          epgLookupOptions
-                      )
-                    : of(null),
-        }).subscribe(({ epgMap, metadataMap }) => {
-            if (epgMap !== null) {
-                this.channelEpgMap.set(epgMap);
-            } else if (this.channelEpgMap().size > 0) {
-                this.channelEpgMap.set(new Map());
+        if (!includeMetadata) {
+            return;
+        }
+
+        const metadataChannelIds = Array.from(
+            new Set(
+                channels
+                    .filter(
+                        (channel) => !fastPath || !channel.tvg?.logo?.trim()
+                    )
+                    .map((channel) => resolveChannelEpgLookupKey(channel))
+                    .filter((id) => !!id)
+            )
+        );
+        if (fastPath && metadataChannelIds.length === 0) {
+            if (this.channelIconMap().size > 0) {
+                this.channelIconMap.set(new Map());
             }
+            return;
+        }
 
-            if (metadataMap !== null) {
+        this.epgMetadataFetchSubscription = this.epgService
+            .getChannelMetadataForChannels(metadataChannelIds, epgLookupOptions)
+            .subscribe((metadataMap) => {
                 const iconMap = new Map<string, string>();
                 metadataMap.forEach((metadata, channelId) => {
                     const iconUrl = metadata?.iconUrl?.trim() || '';
@@ -646,10 +637,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                     }
                 });
                 this.channelIconMap.set(iconMap);
-            } else if (fetchMetadata && this.channelIconMap().size > 0) {
-                this.channelIconMap.set(new Map());
-            }
-        });
+            });
     }
 
     private getPlaylistEpgLookupOptions():

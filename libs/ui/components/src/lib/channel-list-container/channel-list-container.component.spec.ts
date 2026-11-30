@@ -696,4 +696,49 @@ describe('ChannelListContainerComponent', () => {
             jest.useRealTimers();
         }
     });
+
+    it('preserves an in-flight metadata lookup across a 60s programme-only refresh and delegates logo metadata when aggregate supportsEpg is false', () => {
+        jest.useFakeTimers();
+        try {
+            runtimeCapabilities.supportsEpg = false;
+            const pendingMetadata = new Subject<
+                Map<string, { id: string; displayName: string; iconUrl: string } | null>
+            >();
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                pendingMetadata.asObservable()
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledWith(['guide-news'], undefined);
+
+            // A 60s programme-only tick must not cancel the pending metadata lookup.
+            jest.advanceTimersByTime(60_000);
+            pendingMetadata.next(
+                new Map([
+                    [
+                        'guide-news',
+                        {
+                            id: 'guide-news',
+                            displayName: 'News',
+                            iconUrl: 'https://cdn.example.com/news.png',
+                        },
+                    ],
+                ])
+            );
+            pendingMetadata.complete();
+
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/news.png');
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
 });
