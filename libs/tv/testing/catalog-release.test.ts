@@ -256,3 +256,34 @@ test('a list that met a full TV is saved once every list was deleted meanwhile',
         'the freed space is used'
     );
 });
+
+test('a list measured while every list is still being deleted is saved once the deletion ends', async (t) => {
+    const db = fakeIndexedDb(t);
+    let usage = 95;
+    Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: { estimate: async () => ({ usage, quota: 100 }) },
+    });
+    t.after(() => {
+        Reflect.deleteProperty(navigator, 'storage');
+    });
+    let deleted!: () => void;
+    db.deleting = new Promise<void>((resolve) => (deleted = resolve));
+    const store = new IndexedDbCatalogStore();
+    const entry = () => ({ rows: films(10), savedAt: NOW });
+    const clearing = store.clear();
+    // A queued save starts while the old lists still count.
+    assert.equal(
+        await store.write('source', 'movies', 'account', entry()),
+        false,
+        'the write measured a full TV'
+    );
+    usage = 0;
+    deleted();
+    assert.equal(await clearing, true);
+    assert.equal(
+        await store.write('source', 'movies', 'account', entry()),
+        true,
+        'the freed space is used'
+    );
+});

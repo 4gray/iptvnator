@@ -170,7 +170,12 @@ export class IndexedDbCatalogStore implements CatalogStore {
     clear() {
         this.resets++;
         this.full.clear();
-        return deleteCatalogDatabase();
+        return deleteCatalogDatabase().then((freed) => {
+            // A write that measured the space while the deletion ran saw it full.
+            this.resets++;
+            this.full.clear();
+            return freed;
+        });
     }
     private open() {
         if (!this.db) {

@@ -188,6 +188,8 @@ export class FakeDatabase {
     holdRequest?: (operation: string, key: unknown) => boolean;
     /** The next put() throws this at once, as the e2e save failures do. */
     throwOnPut?: DOMException;
+    /** A deletion of the database waits for this, as one waiting for transactions does. */
+    deleting?: Promise<void>;
     readonly held: FakeTransaction[] = [];
     readonly transactions: FakeTransaction[] = [];
     /** The first row of every record read, weakly: what reads still hold. */
@@ -259,8 +261,9 @@ export function fakeIndexedDb(t: TestContext) {
         /** Closes the open connection, as its version change does, then empties it. */
         deleteDatabase() {
             const request: Record<string, unknown> = {};
-            setTimeout(() => {
+            setTimeout(async () => {
                 db.onversionchange?.();
+                await db.deleting;
                 db.clear();
                 (request.onsuccess as (() => void) | undefined)?.();
             }, 0);
