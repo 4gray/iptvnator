@@ -61,6 +61,7 @@ describe('durable Xtream favorites against initialized SQLite', () => {
     it('relinks a local favorite with a different catalog year without discarding its saved year', () => {
         const script = `
             const assert = await import('node:assert/strict');
+            const { readFileSync } = await import('node:fs');
             const { default: Database } = await import('better-sqlite3');
             const { drizzle } = await import('drizzle-orm/better-sqlite3');
             const schema = await import('@iptvnator/shared/database/schema');
@@ -68,13 +69,21 @@ describe('durable Xtream favorites against initialized SQLite', () => {
             const { __databaseConnectionTestHooks: hooks } = await import('./libs/shared/database/src/lib/connection.ts');
             const { createFavoriteTestCatalog } = await import(base + 'testing/favorites-test-catalog.ts');
             const { addFavorite, getFavorites, isFavorite } = await import(base + 'favorites.operations.ts');
+            const { getContentByXtreamId } = await import(base + 'content-identity-lookup.ts');
+            const { saveContent } = await import(base + 'content.operations.ts');
             const { persistContentMetadataIfMissing } = await import(base + 'content-metadata.operations.ts');
             const { deleteXtreamContent } = await import(base + 'xtream.operations.ts');
             const { setAppState } = await import(base + 'playlist.operations.ts');
             const sqlite = new Database(':memory:');
+            sqlite.exec(readFileSync('./libs/shared/database/src/lib/testing/fixtures/v0.24.0-schema.sql', 'utf8'));
+            sqlite.exec("INSERT INTO playlists (id, name, type) VALUES ('older', 'Synthetic legacy source', 'xtream')");
+            sqlite.exec("INSERT INTO categories (id, playlist_id, name, type, xtream_id) VALUES (11, 'older', 'Synthetic category', 'movies', 11)");
+            sqlite.exec("INSERT INTO content (id, category_id, title, xtream_id, type, tmdb_id, release_year) VALUES (11, 11, 'Synthetic legacy film', 11, 'movie', 321, 1995)");
             hooks.createTables(sqlite);
             hooks.runMigrations(sqlite);
+            hooks.runMigrations(sqlite);
             const db = drizzle(sqlite, { schema });
+            assert.deepEqual(sqlite.prepare('SELECT release_year, catalog_release_year FROM content WHERE id = 11').get(), { release_year: 1995, catalog_release_year: null });
             db.insert(schema.playlists).values({ id: 'p', name: 'Synthetic source', type: 'xtream' }).run();
             const catalog = createFavoriteTestCatalog(db);
             const complete = () => setAppState(db, 'xtream-import-status:p:movie', 'completed');
@@ -84,7 +93,7 @@ describe('durable Xtream favorites against initialized SQLite', () => {
             await addFavorite(db, 1, 'p');
             const original = await saved();
             await deleteXtreamContent(db, 'p');
-            await catalog(2, 7, 'Synthetic original', 'movie', 'p', { tmdbId: 123, releaseYear: 2000 });
+            await catalog(2, 7, 'Synthetic original', 'movie', 'p', { tmdbId: 123, catalogReleaseYear: 2000 });
             await complete();
             const relinked = await saved();
             assert.strictEqual(relinked.id, 2);
@@ -99,6 +108,16 @@ describe('durable Xtream favorites against initialized SQLite', () => {
             await catalog(4, 7, 'Synthetic exact original', 'movie', 'p', { tmdbId: 123, releaseYear: 2001 });
             await complete();
             assert.strictEqual((await saved()).id, 4);
+            await deleteXtreamContent(db, 'p');
+            db.insert(schema.categories).values({ playlistId: 'p', name: 'Synthetic category', type: 'movies', xtreamId: 8 }).run();
+            await saveContent(db, 'p', [{ stream_id: 7, category_id: 8, name: 'Synthetic original', releaseDate: '2000-01-01' }], 'movie');
+            await complete();
+            const current = await getContentByXtreamId(db, 7, 'p', 'movie', { tmdbId: 123, releaseYear: 2001 });
+            assert.ok(current, 'played details must still resolve the typed catalog row');
+            await persistContentMetadataIfMissing(db, current.id, { tmdbId: 123, releaseYear: 2001 });
+            assert.strictEqual((await saved()).catalog_status, 'present');
+            assert.strictEqual((await saved()).favorite_id, original.favorite_id);
+            assert.strictEqual((await saved()).release_year, 2001);
             sqlite.close();
         `;
         expect(() =>

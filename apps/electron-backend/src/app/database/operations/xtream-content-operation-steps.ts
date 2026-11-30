@@ -39,6 +39,7 @@ export type XtreamContentValue = {
     directSource?: string | null;
     tmdbId?: number;
     releaseYear?: number;
+    catalogReleaseYear?: number;
     xtreamId: number;
     type: 'live' | 'movie' | 'series';
 };

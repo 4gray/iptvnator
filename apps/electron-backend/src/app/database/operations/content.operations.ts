@@ -19,7 +19,10 @@ import {
     toXtreamRecentlyAddedEpochSeconds,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamCatalogFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamFavoriteReleaseYear,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import type { AppDatabase } from '../database.types';
 import {
     unlockedCategoryCondition,
@@ -805,8 +808,13 @@ function toXtreamContentValue(
               source.title ||
               `Unknown Stream ${source.stream_id ?? ''}`.trim();
 
+    const catalogIdentity = normalizeXtreamCatalogFavoriteIdentity(stream);
+    const releaseYear = normalizeXtreamFavoriteReleaseYear(stream.release_year);
     return {
-        ...normalizeXtreamCatalogFavoriteIdentity(stream),
+        tmdbId: catalogIdentity.tmdbId,
+        releaseYear,
+        catalogReleaseYear:
+            releaseYear === undefined ? catalogIdentity.releaseYear : undefined,
         categoryId,
         title,
         rating: String(source.rating || source.rating_imdb || ''),

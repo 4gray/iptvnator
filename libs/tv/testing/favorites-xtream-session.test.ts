@@ -157,6 +157,46 @@ for (const failure of ['wrong-stream', 'conflicting-hints'])
         }
     });
 
+test('a TV-only movie favorite reopens with its confirmed detail year', async () => {
+    const transport = new ProviderTransport('https://backend.example');
+    let detailTmdb = 17;
+    transport.request = async (_source, _route, { action }) => {
+        assert.equal(action, 'get_vod_info');
+        return {
+            info: { tmdb_id: detailTmdb, releaseDate: '2021-01-01' },
+            movie_data: { stream_id: 42, container_extension: 'mp4' },
+        };
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const item: Media = {
+        id: 'synthetic-movie',
+        sourceId: source.id,
+        providerId: '42',
+        kind: 'movie',
+        title: 'Synthetic movie',
+        raw: {
+            stream_id: 42,
+            tmdb_id: 17,
+            release_year: 2020,
+            localFavoriteHints: { tmdbId: '17', releaseYear: '2021' },
+        },
+    };
+    try {
+        const details = await provider.details(item, signal);
+        assert.match(
+            (await provider.resolve(details, signal)).url,
+            /\/42\.mp4$/
+        );
+        detailTmdb = 38;
+        await assert.rejects(
+            provider.resolve(item, signal),
+            /identity|matches/
+        );
+    } finally {
+        provider.dispose();
+    }
+});
+
 for (const selection of [
     'catalog',
     'no-tmdb',

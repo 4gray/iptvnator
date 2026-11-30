@@ -5,6 +5,8 @@ import {
     seriesForEpisode,
     findEpisode,
     confirmsXtreamFavoriteIdentity,
+    confirmXtreamFavoriteDetails,
+    confirmsLocalXtreamMovieDetailYear,
     keepsLocalXtreamCatalogYear,
     shouldCompareXtreamDetailReleaseYear,
     xtreamDetailHints,
@@ -142,9 +144,16 @@ export function validateXtreamFavoriteDetails(
     if (source && source.streamId !== Number(item.providerId)) return false;
     const checkDetailYear = shouldCompareXtreamDetailReleaseYear(item, details);
     let expected = xtreamMediaFavoriteHints(item);
+    const confirmedDetailYear = confirmsLocalXtreamMovieDetailYear(
+        item,
+        details
+    );
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
-        if (!checkDetailYear && (row !== item.raw || item.kind === 'movie'))
+        if (
+            (!checkDetailYear && (row !== item.raw || item.kind === 'movie')) ||
+            (confirmedDetailYear && row === item.raw)
+        )
             actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))
             throw identityConflict();
@@ -220,25 +229,6 @@ function xtreamFavoriteCatalogSource(
             !collision &&
             (confirmed || matchesXtreamFavoriteYear(item, observed)),
     };
-}
-
-export function confirmXtreamFavoriteDetails(
-    item: Media,
-    details: Record<string, unknown>
-): boolean {
-    const expected = xtreamMediaFavoriteHints(item);
-    const observed = rows([details, details.movie_data, details.info]).map(
-        xtreamFavoriteHints
-    );
-    // A year alone cannot distinguish conflicting same-ID catalog rows.
-    return (
-        !!expected.tmdbId &&
-        (['tmdbId', 'releaseYear'] as const).every(
-            (field) =>
-                !expected[field] ||
-                observed.some((row) => row[field] === expected[field])
-        )
-    );
 }
 
 export async function verifyXtreamFavoriteCatalog(

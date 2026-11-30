@@ -171,6 +171,7 @@ const CREATE_TABLE_STATEMENTS = [
       backdrop_url TEXT,
       tmdb_id INTEGER,
       release_year INTEGER,
+      catalog_release_year INTEGER,
       original_title TEXT,
       epg_channel_id TEXT,
       tv_archive INTEGER,
@@ -370,6 +371,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     // lookup instead of rebuilding a weaker one from the display title
     `ALTER TABLE content ADD COLUMN tmdb_id INTEGER`,
     `ALTER TABLE content ADD COLUMN release_year INTEGER`,
+    `ALTER TABLE content ADD COLUMN catalog_release_year INTEGER`,
     `ALTER TABLE content ADD COLUMN original_title TEXT`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,

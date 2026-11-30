@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
 import { of } from 'rxjs';
 import { XtreamApiService } from '../services/xtream-api.service';
+import { enrichPwaCatalogMetadata } from './pwa-content-metadata';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
 
 describe('PWA cold VOD favorite actions', () => {
@@ -40,6 +41,81 @@ describe('PWA cold VOD favorite actions', () => {
     afterEach(() => {
         jest.restoreAllMocks();
         localStorage.clear();
+    });
+
+    it.each(['alias', 'explicit-year', 'competing-title'])(
+        'handles a first favorite with a different detail year and %s',
+        async (variant) => {
+            api.getStreams.mockResolvedValue([
+                {
+                    stream_id: 41,
+                    name: 'Synthetic unrelated film',
+                    category_id: '1',
+                    tmdb_id: 300,
+                },
+                {
+                    stream_id: 42,
+                    name: 'Synthetic film',
+                    category_id: '1',
+                    tmdb_id: 100,
+                    ...(variant === 'explicit-year'
+                        ? { release_year: 2020 }
+                        : { releaseDate: '2020-01-01' }),
+                },
+                ...(variant === 'competing-title'
+                    ? [
+                          {
+                              stream_id: 42,
+                              name: 'Synthetic competing film',
+                              category_id: '2',
+                              tmdb_id: 200,
+                              releaseDate: '2020-01-01',
+                          },
+                      ]
+                    : []),
+            ]);
+            await source.getContent('p1', credentials, 'movie');
+            const saved = source.addFavorite(
+                {
+                    id: 42,
+                    type: 'movie',
+                    identity: { tmdbId: 100, releaseYear: 2021 },
+                },
+                'p1'
+            );
+            if (variant !== 'alias') {
+                await expect(saved).rejects.toThrow(
+                    'XTREAM_FAVORITE_SAVE_FAILED'
+                );
+                expect(await source.getFavorites('p1')).toEqual([]);
+                return;
+            }
+            await saved;
+            expect(await source.getFavorites('p1')).toEqual([
+                expect.objectContaining({
+                    xtream_id: 42,
+                    tmdb_id: 100,
+                    release_year: 2021,
+                }),
+            ]);
+        }
+    );
+
+    it('leaves catalog metadata unchanged when a detail patch has no usable fields', async () => {
+        api.getStreams.mockResolvedValue([
+            { stream_id: 42, name: 'Synthetic film', category_id: '1' },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        const catalog = await source.getContentByXtreamId(42, 'p1', 'movie');
+        expect(catalog).not.toBeNull();
+        if (!catalog) throw new Error('Synthetic film is missing');
+        expect(
+            enrichPwaCatalogMetadata(
+                catalog,
+                { tmdbId: 0, releaseYear: 0 },
+                true
+            )
+        ).toBe(catalog);
     });
 
     it('saves a favorite without rewriting independent Recent when history storage is full', async () => {

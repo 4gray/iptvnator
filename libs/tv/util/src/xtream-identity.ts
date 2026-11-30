@@ -47,6 +47,23 @@ export function keepsLocalXtreamCatalogYear(
     );
 }
 
+export function confirmsLocalXtreamMovieDetailYear(
+    item: Media,
+    details: Record<string, unknown>
+) {
+    const saved = savedXtreamFavoriteHints(item);
+    return (
+        item.kind === 'movie' &&
+        !!item.raw.localFavoriteHints &&
+        !item.raw.sharedReference &&
+        !item.raw.sharedFavoriteIncarnation &&
+        !item.raw.sharedFavoriteEditIncarnation &&
+        !!saved?.tmdbId &&
+        confirmsXtreamFavoriteIdentity(saved, xtreamDetailHints(details)) &&
+        xtreamFavoriteHints(item.raw).tmdbId === saved.tmdbId
+    );
+}
+
 function matchesOrdinaryXtreamMovieTmdb(
     item: Media,
     current: XtreamFavoriteIdentity
@@ -93,6 +110,25 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
             provider.find((hint) => hint.releaseYear)?.releaseYear ??
             releaseYear(item.year),
     };
+}
+
+export function confirmXtreamFavoriteDetails(
+    item: Media,
+    details: Record<string, unknown>
+): boolean {
+    const expected = xtreamMediaFavoriteHints(item);
+    const observed = rows([details, details.movie_data, details.info]).map(
+        xtreamFavoriteHints
+    );
+    // A year alone cannot distinguish conflicting same-ID catalog rows.
+    return (
+        !!expected.tmdbId &&
+        (['tmdbId', 'releaseYear'] as const).every(
+            (field) =>
+                !expected[field] ||
+                observed.some((row) => row[field] === expected[field])
+        )
+    );
 }
 
 export function xtreamDetailHints(details: Record<string, unknown>) {

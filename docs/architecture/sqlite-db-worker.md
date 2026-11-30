@@ -770,6 +770,10 @@ catalog row. Legacy content-ID callers resolve playlist/type/provider identity,
 including duplicate category rows. `DB_GET_CONTENT_BY_XTREAM_ID` accepts optional
 normalized TMDB/year evidence from the displayed detail or played item. Renderer
 IPC uses the same favorite identity rules as the worker, including historical years.
+Date aliases from catalog imports use the nullable `catalog_release_year` field.
+They can rank candidates and supply a year for display. Explicit provider years
+and details populate `release_year`, which drives durable identity checks and
+accepts detail backfill when an import supplied only a date alias.
 The lookup excludes known conflicting duplicates, ranks full confirmation first,
 and preserves legacy behavior when evidence is omitted. Favorite status and actions
 use the selected internal row ID consistently. Import completion reconciles links and saved

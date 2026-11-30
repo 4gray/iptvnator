@@ -333,49 +333,55 @@ test('a favoriteContentType radio marker keeps hydrated radio and TV checkpoints
     }
 });
 
-test('Stalker tunes ITV-sourced and radio-endpoint stations through their own endpoints', async () => {
-    const stalker: Source = { ...source, provider: 'stalker', full: false };
-    const transport = new ProviderTransport('https://backend.example');
-    const linkTypes: unknown[] = [];
-    transport.request = async (_source, _route, params) => {
-        if (params.action === 'create_link') {
-            linkTypes.push(params.type);
-            return { js: { cmd: 'https://media.example/radio' } };
-        }
-        if (params.action === 'get_genres') return { js: [] };
-        const row = {
-            id: '42',
-            name: 'Synthetic station',
-            radio: 'true',
-            cmd: 'ffmpeg https://media.example/radio',
-            use_http_tmp_link: 1,
+for (const temporaryLinkFlag of [1, undefined])
+    test(`Stalker tunes ITV-sourced stations with temporary-link flag ${temporaryLinkFlag}`, async () => {
+        const stalker: Source = { ...source, provider: 'stalker', full: false };
+        const transport = new ProviderTransport('https://backend.example');
+        const linkTypes: unknown[] = [];
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'create_link') {
+                linkTypes.push(params.type);
+                return { js: { cmd: 'https://media.example/radio' } };
+            }
+            if (params.action === 'get_genres') return { js: [] };
+            const row = {
+                id: '42',
+                name: 'Synthetic station',
+                radio: 'true',
+                cmd: 'ffmpeg https://media.example/radio',
+                use_http_tmp_link:
+                    params.type === 'radio' ? 1 : temporaryLinkFlag,
+            };
+            return params.action === 'get_all_channels'
+                ? { js: [row] }
+                : { js: { total_items: 1, data: [row] } };
         };
-        return params.action === 'get_all_channels'
-            ? { js: [row] }
-            : { js: { total_items: 1, data: [row] } };
-    };
-    const provider = createProvider(stalker, transport, async () => undefined);
-    const signal = new AbortController().signal;
-    try {
-        const {
-            items: [catalog],
-        } = await provider.catalog('live', '', 0, '', signal);
-        assert(catalog);
-        await provider.resolve(catalog, signal);
-        const favorite = resolveFavoriteMedia(stalker, {
-            instanceId: 'synthetic-instance',
-            scope: 'shared',
-            sourceId: 'synthetic-library',
-            sourceIncarnation: 'current',
-            content: { provider: 'stalker', kind: 'radio', id: '42' },
-        });
-        assert(favorite);
-        await provider.resolve(favorite, signal);
-        assert.deepEqual(linkTypes, ['itv', 'radio']);
-    } finally {
-        provider.dispose();
-    }
-});
+        const provider = createProvider(
+            stalker,
+            transport,
+            async () => undefined
+        );
+        const signal = new AbortController().signal;
+        try {
+            const {
+                items: [catalog],
+            } = await provider.catalog('live', '', 0, '', signal);
+            assert(catalog);
+            await provider.resolve(catalog, signal);
+            const favorite = resolveFavoriteMedia(stalker, {
+                instanceId: 'synthetic-instance',
+                scope: 'shared',
+                sourceId: 'synthetic-library',
+                sourceIncarnation: 'current',
+                content: { provider: 'stalker', kind: 'radio', id: '42' },
+            });
+            assert(favorite);
+            await provider.resolve(favorite, signal);
+            assert.deepEqual(linkTypes, ['itv', 'radio']);
+        } finally {
+            provider.dispose();
+        }
+    });
 
 test('a positive radio type hint cannot override an explicit television flag', async () => {
     const stalker: Source = { ...source, provider: 'stalker', full: false };

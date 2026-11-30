@@ -4,6 +4,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamFavoriteIdentity,
     normalizeXtreamFavoriteReleaseYear,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
@@ -14,6 +15,7 @@ import {
     itemCollectionKey,
     mergeCollectionItem,
     normalizeCollectionIdentity,
+    type CollectionIdentity,
     type CollectionKey,
 } from './pwa-collection-identity';
 import type { PwaCollectionStorage } from './pwa-collection-storage';
@@ -104,26 +106,41 @@ export function enrichPwaCatalogCache(
     cache: Map<string, XtreamCachedContentItem[]>,
     playlistId: string,
     key: CollectionKey,
-    patch: ContentMetadataPatch
+    patch: ContentMetadataPatch,
+    firstFavorite = false
 ): void {
     for (const type of XTREAM_CONTENT_TYPES) {
         const cacheKey = `${playlistId}-${type}-content`;
         const content = cache.get(cacheKey);
-        if (content)
+        if (content) {
+            const matching = (item: XtreamCachedContentItem) =>
+                collectionKey({
+                    id: cachedContentIdentity(item, type),
+                    type,
+                }) === key;
+            const sameTitle =
+                firstFavorite &&
+                patch.tmdbId !== undefined &&
+                !content.some((item) => {
+                    if (!matching(item)) return false;
+                    const { tmdbId } = normalizeXtreamFavoriteIdentity({
+                        tmdbId: item.tmdb_id,
+                    });
+                    return tmdbId !== undefined && tmdbId !== patch.tmdbId;
+                });
             cache.set(
                 cacheKey,
                 content.map((item) =>
-                    collectionKey({
-                        id: cachedContentIdentity(item, type),
-                        type,
-                    }) === key
+                    matching(item)
                         ? enrichPwaCatalogMetadata(
                               item as XtreamContentItem,
-                              patch
+                              patch,
+                              sameTitle
                           )
                         : item
                 )
             );
+        }
     }
 }
 
@@ -201,27 +218,32 @@ export function enrichPwaContentMetadata(
 
 /** Duplicate provider IDs can have distinct category rows; fill metadata in each row. */
 export function enrichPwaCatalogMetadata(
-    current: XtreamContentItem,
-    patch: ContentMetadataPatch
-): XtreamContentItem {
+    current: XtreamContentItem & CollectionIdentity,
+    patch: ContentMetadataPatch,
+    allowCatalogYear = false
+): XtreamContentItem & CollectionIdentity {
     const normalized = normalizeContentMetadataPatch(patch);
+    if (!normalized) return current;
+    const detail = {
+        tmdb_id: normalized.tmdbId,
+        release_year: normalized.releaseYear,
+    };
+    const confirmsCatalogAlias =
+        allowCatalogYear && collectionHasAlternateCatalogYear(detail, current);
     if (
-        !normalized ||
-        !collectionSnapshotMatchesContent(
-            current,
-            {
-                tmdb_id: normalized.tmdbId,
-                release_year: normalized.releaseYear,
-            },
-            true
-        )
+        !confirmsCatalogAlias &&
+        !collectionSnapshotMatchesContent(current, detail, true)
     )
         return current;
     const known = normalizeCollectionIdentity(current);
     return {
         ...current,
         tmdb_id: known.tmdb_id ?? normalized.tmdbId,
-        release_year: known.release_year ?? normalized.releaseYear,
+        release_year: confirmsCatalogAlias
+            ? normalized.releaseYear
+            : (known.release_year ?? normalized.releaseYear),
+        [CATALOG_YEAR_FROM_ALIAS]:
+            !confirmsCatalogAlias && current[CATALOG_YEAR_FROM_ALIAS],
         original_title: current.original_title || normalized.originalTitle,
         backdrop_url: current.backdrop_url || normalized.backdropUrl,
     };

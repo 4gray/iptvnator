@@ -664,7 +664,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 this.enrichCatalogMetadata(
                     normalizedContentId,
                     playlistId,
-                    patch
+                    patch,
+                    true
                 ),
             (ids) =>
                 this.getMatchingCollectionKeys(
@@ -1122,11 +1123,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private async enrichCatalogMetadata(
         key: CollectionKey,
         playlistId: string,
-        patch: ContentMetadataPatch
+        patch: ContentMetadataPatch,
+        firstFavorite?: boolean
     ): Promise<void> {
         const { enrichPwaCatalogCache } =
             await import('./pwa-content-metadata');
-        enrichPwaCatalogCache(this.contentCache, playlistId, key, patch);
+        enrichPwaCatalogCache(
+            this.contentCache,
+            playlistId,
+            key,
+            patch,
+            firstFavorite
+        );
     }
 
     // =========================================================================

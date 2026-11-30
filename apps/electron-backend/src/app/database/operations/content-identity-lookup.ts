@@ -35,11 +35,14 @@ export async function getContentByXtreamId(
         conditions.push(
             sql`(${schema.content.releaseYear} IS NULL OR ${schema.content.releaseYear} = ${releaseYear})`
         );
+    const rankedYear = sql<
+        number | null
+    >`COALESCE(${schema.content.releaseYear}, ${schema.content.catalogReleaseYear})`;
     const query = db
         .select({
             ...selectContentFields(),
             tmdb_id: schema.content.tmdbId,
-            release_year: schema.content.releaseYear,
+            release_year: rankedYear,
         })
         .from(schema.content)
         .innerJoin(
@@ -54,10 +57,21 @@ export async function getContentByXtreamId(
                 ? eq(schema.content.releaseYear, releaseYear)
                 : sql`1`
         );
+        const catalogYearMatches =
+            releaseYear == null
+                ? sql`NULL`
+                : sql`CASE WHEN ${rankedYear} = ${releaseYear} THEN 2 WHEN ${rankedYear} IS NULL THEN 1 ELSE 0 END`;
+        const tmdbMatches =
+            tmdbId == null ? sql`NULL` : eq(schema.content.tmdbId, tmdbId);
         return (
             (
                 await query
-                    .orderBy(sql`${confirmed} DESC`, asc(schema.content.id))
+                    .orderBy(
+                        sql`${confirmed} DESC NULLS LAST`,
+                        sql`${tmdbMatches} DESC NULLS LAST`,
+                        sql`${catalogYearMatches} DESC`,
+                        asc(schema.content.id)
+                    )
                     .limit(1)
             )[0] ?? null
         );

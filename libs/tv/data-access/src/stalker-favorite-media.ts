@@ -10,14 +10,13 @@ import {
     hasStalkerLinkFlagEvidence,
     resolveStalkerStaticPlaybackUrl,
 } from '@iptvnator/portal/stalker/client';
-import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 import { text, type Kind, type Media } from '@iptvnator/tv/util';
 import { stalkerMediaReference } from './favorites-refs';
 import { StalkerSessionError, type StalkerRequests } from './stalker-session';
 
 export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
     const flags =
-        isStalkerRadioItem(item.raw) && !hasStalkerLinkFlagEvidence(item.raw)
+        item.raw.origin === 'radio' && !hasStalkerLinkFlagEvidence(item.raw)
             ? { ...item.raw, use_http_tmp_link: 0, use_load_balancing: 0 }
             : item.raw;
     return resolveStalkerStaticPlaybackUrl(flags, cmd);

@@ -199,9 +199,10 @@ describe('content.operations', () => {
             ).resolves.toBeNull();
             const filters = sqlMock.mock.calls
                 .filter(
-                    ([, column]) =>
-                        column === schema.content.tmdbId ||
-                        column === schema.content.releaseYear
+                    ([template, column]) =>
+                        template[1]?.includes('IS NULL OR') &&
+                        (column === schema.content.tmdbId ||
+                            column === schema.content.releaseYear)
                 )
                 .map(([, column, , value]) => [column, value]);
             expect(filters).toEqual(expected);
@@ -343,12 +344,15 @@ describe('content.operations', () => {
                         category_id: '201',
                         name: 'Fresh Movie',
                         stream_id: '101',
+                        release_year: 2004,
+                        releaseDate: '2003-12-31',
                     },
                     {
                         category_id: '201',
                         last_modified: '1778976000',
                         name: 'Modified Movie',
                         stream_id: '102',
+                        releaseDate: '2003-12-31',
                     },
                 ],
                 'movie'
@@ -362,9 +366,13 @@ describe('content.operations', () => {
                 expect.objectContaining({
                     title: 'Fresh Movie',
                     added: '1779062400',
+                    releaseYear: 2004,
+                    catalogReleaseYear: undefined,
                 }),
                 expect.objectContaining({
                     title: 'Modified Movie',
+                    releaseYear: undefined,
+                    catalogReleaseYear: 2003,
                     added: '1778976000',
                 }),
             ]);
