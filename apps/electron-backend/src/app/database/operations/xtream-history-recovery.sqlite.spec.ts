@@ -203,7 +203,7 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         ]).run();
         liveCopies([[52000, 20, 70]]);
         await addRecentItem(db, 52000, 'deferred');
-        const deferredWatch = { xtreamId: 72, liveCategoryXtreamId: 121, viewedAt: '2026-01-01T00:00:00.123Z' };
+        const deferredWatch = { xtreamId: 72, categoryRowId: 21, viewedAt: '2026-01-01T00:00:00.123Z' };
         const deferSuccess = deferLiveHistory(db, 'deferred', deferredWatch).success;
         deferLiveHistory(db, 'deferred', { ...deferredWatch, viewedAt: '2025-01-01T00:00:00.000Z' });
         await restoreXtreamUserData(db, 'deferred', [], []);

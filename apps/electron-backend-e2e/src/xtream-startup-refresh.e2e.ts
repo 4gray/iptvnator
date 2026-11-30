@@ -212,7 +212,7 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
                 id: playlistId,
                 item: {
                     xtreamId: deferredChannel.stream_id,
-                    liveCategoryXtreamId: Number(deferredChannel.category_id),
+                    categoryRowId: oldCategoryId,
                     viewedAt,
                 },
             }

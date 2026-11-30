@@ -1041,7 +1041,7 @@ describe('UnifiedRecentDataService', () => {
         { kind: 'single', refreshed: true, rowId: null },
         { kind: 'batch', refreshed: true, rowId: null },
     ])(
-        'removes live history by the selected row or provider fallback ($kind, row $rowId)',
+        'removes live history by provider identity ($kind, row $rowId)',
         async ({ kind, refreshed, rowId }) => {
             const runtime = TestBed.inject(RuntimeCapabilitiesService);
             jest.spyOn(
@@ -1108,17 +1108,10 @@ describe('UnifiedRecentDataService', () => {
                 undefined,
                 true
             );
-            if (kind === 'single' && rowId != null)
-                expect(dbService.removeRecentItem).toHaveBeenCalledWith(
-                    rowId,
-                    playlistId
-                );
-            else
-                expect(dbService.removeRecentItemsBatch).toHaveBeenCalledWith([
-                    rowId == null
-                        ? { liveXtreamId: 42, playlistId }
-                        : { contentId: rowId, playlistId },
-                ]);
+            expect(dbService.removeRecentItem).not.toHaveBeenCalled();
+            expect(dbService.removeRecentItemsBatch).toHaveBeenCalledWith([
+                { liveXtreamId: 42, playlistId },
+            ]);
             window.removeEventListener('iptvnator-history-changed', change);
             expect(change).toHaveBeenCalledTimes(Number(refreshed));
             expect(activity.isBusy(playlistId)).toBe(false);

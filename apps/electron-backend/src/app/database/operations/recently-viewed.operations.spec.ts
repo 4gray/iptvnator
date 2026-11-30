@@ -88,6 +88,43 @@ describe('recently-viewed.operations', () => {
             }
         );
 
+        it.each([121, undefined])(
+            'uses a retained live category row from the same source (%s)',
+            (liveCategoryXtreamId) => {
+                const { db } = createDbMock([
+                    [{ type: 'xtream' }],
+                    liveCategoryXtreamId === undefined
+                        ? []
+                        : [{ xtreamId: liveCategoryXtreamId }],
+                ]);
+
+                expect(
+                    deferLiveHistory(db, 'synthetic-source', {
+                        ...item,
+                        liveCategoryXtreamId: undefined,
+                        categoryRowId: 21,
+                    })
+                ).toEqual({ success: true });
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.id,
+                    21
+                );
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.playlistId,
+                    'synthetic-source'
+                );
+                expect(mockDrizzle.eq).toHaveBeenCalledWith(
+                    schema.categories.type,
+                    'live'
+                );
+                expect(retainDeferredLiveHistory).toHaveBeenCalledWith(
+                    db,
+                    'synthetic-source',
+                    expect.objectContaining({ liveCategoryXtreamId })
+                );
+            }
+        );
+
         it.each([{ viewedAt: 'invalid' }, { xtreamId: 0 }, { xtreamId: 1.5 }])(
             'rejects an invalid confirmation before touching SQLite (%o)',
             (invalid) => {

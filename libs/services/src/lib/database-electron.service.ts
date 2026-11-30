@@ -114,6 +114,19 @@ export interface GlobalRecentItem extends XtreamContent {
 
 export type XtreamFavorite = ElectronBridgeXtreamFavorite;
 
+export function missingXtreamLiveFavoriteId(
+    favorites: readonly XtreamFavorite[],
+    xtreamId: number | undefined
+): number | undefined {
+    return favorites.find(
+        (row) =>
+            row.type === 'live' &&
+            row.xtream_id === xtreamId &&
+            row.catalog_status === 'missing' &&
+            row.catalog_missing_reason !== 'identity_conflict'
+    )?.favorite_id;
+}
+
 export interface GlobalFavoriteItem extends XtreamFavorite {
     playlist_id: string;
     playlist_name: string;

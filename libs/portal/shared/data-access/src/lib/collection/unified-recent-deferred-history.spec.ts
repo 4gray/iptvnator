@@ -66,16 +66,37 @@ function setup(syncActive: boolean, portable: boolean) {
 }
 
 it.each([
-    { syncActive: false, portable: false, providerCategory: 900 },
-    { syncActive: true, portable: false, providerCategory: undefined },
-    { syncActive: true, portable: true, providerCategory: undefined },
+    {
+        syncActive: false,
+        portable: false,
+        categoryId: 900,
+        providerCategory: 900,
+    },
+    {
+        syncActive: true,
+        portable: false,
+        categoryId: 50,
+        providerCategory: undefined,
+    },
+    {
+        syncActive: true,
+        portable: false,
+        categoryId: undefined,
+        providerCategory: undefined,
+    },
+    {
+        syncActive: true,
+        portable: true,
+        categoryId: undefined,
+        providerCategory: undefined,
+    },
 ])(
     'retains a live confirmation after the catalog omits the row ($syncActive, $portable)',
-    async ({ syncActive, portable, providerCategory }) => {
+    async ({ syncActive, portable, categoryId, providerCategory }) => {
         const { db, xtream, activity, service } = setup(syncActive, portable);
         const item = {
             ...channel,
-            categoryId: providerCategory,
+            categoryId,
             xtreamCategoryRowId:
                 providerCategory === undefined ? undefined : 50,
         };
@@ -108,6 +129,7 @@ it.each([
                 xtreamId: 42,
                 viewedAt: recorded.viewedAt,
                 liveCategoryXtreamId: providerCategory,
+                categoryRowId: providerCategory === undefined ? categoryId : 50,
             });
         }
     }
@@ -136,3 +158,16 @@ it('removes omitted native rows by provider identity even when another source en
         { playlistId: sourceId, liveXtreamId: 43 },
     ]);
 });
+
+it.each([false, true])(
+    'removes the deferred copy even when the live row exists (global sync active: %s)',
+    async (syncActive) => {
+        const { db, xtream, service } = setup(syncActive, false);
+        db.getContentByXtreamId.mockResolvedValue({ id: 503 });
+        xtream.getContentByXtreamId.mockResolvedValue({ id: 503 });
+        await expect(service.removeRecentItem(channel)).resolves.toBe(true);
+        expect(db.removeRecentItemsBatch).toHaveBeenCalledWith([
+            { playlistId: sourceId, liveXtreamId: 42 },
+        ]);
+    }
+);

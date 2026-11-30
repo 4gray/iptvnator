@@ -127,7 +127,11 @@ export function retainDeferredLiveHistory(
     const key = identity(row);
     const previous = rows.get(key);
     if (previous && !isLaterWatch(row.viewedAt, previous.viewedAt)) return;
-    rows.set(key, row);
+    rows.set(key, {
+        ...row,
+        liveCategoryXtreamId:
+            row.liveCategoryXtreamId ?? previous?.liveCategoryXtreamId,
+    });
     const unrelated = (entry: Parameters<typeof identity>[0]) =>
         identity(entry) !== key;
     writeHistoryRecovery(tx, playlistId, {

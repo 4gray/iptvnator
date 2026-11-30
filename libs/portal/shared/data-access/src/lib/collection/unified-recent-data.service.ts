@@ -643,6 +643,11 @@ export class UnifiedRecentDataService {
                         typeof item.categoryId === 'number'
                             ? item.categoryId
                             : undefined,
+                    categoryRowId:
+                        item.xtreamCategoryRowId ??
+                        (typeof item.categoryId === 'number'
+                            ? item.categoryId
+                            : undefined),
                 }
             );
             if (!retained) return item;
@@ -670,17 +675,22 @@ export class UnifiedRecentDataService {
         item: UnifiedCollectionItem
     ): Promise<ElectronBridgeRecentItemsBatchItem | null> {
         const contentId = await this.resolveRecentRowId(item);
-        if (contentId != null)
-            return { contentId, playlistId: item.playlistId };
         if (
             this.isSqliteLive(item) &&
             this.runtime.supportsXtreamStartupRefresh &&
             item.xtreamId != null &&
             Number.isSafeInteger(item.xtreamId) &&
-            item.xtreamId > 0
+            item.xtreamId > 0 &&
+            (contentId == null ||
+                this.hasPortalActivityStorage ||
+                !(await this.xtreamDataSource.supportsPortableHistory?.(
+                    item.playlistId
+                )))
         )
             return { liveXtreamId: item.xtreamId, playlistId: item.playlistId };
-        return null;
+        return contentId == null
+            ? null
+            : { contentId, playlistId: item.playlistId };
     }
 
     private async resolveRecentRowId(

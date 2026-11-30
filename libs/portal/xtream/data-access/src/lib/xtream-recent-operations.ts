@@ -57,6 +57,10 @@ export async function saveXtreamRecent(
             xtreamId,
             viewedAt: item.viewedAt ?? new Date().toISOString(),
             liveCategoryXtreamId: playedContent?.liveCategoryXtreamId,
+            categoryRowId:
+                typeof playedContent?.categoryId === 'number'
+                    ? playedContent.categoryId
+                    : undefined,
         });
         return retained ?? false;
     }

@@ -1,6 +1,8 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
+    DatabaseService,
+    missingXtreamLiveFavoriteId,
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
@@ -48,6 +50,7 @@ export const withFavorites = function () {
                 favoriteMembership = inject(FavoriteChannelMembershipEvents)
             ) => {
                 const activity = inject(SourceActivityService);
+                const db = inject(DatabaseService);
                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
                 const pendingWrites = new Map<
                     string,
@@ -96,6 +99,14 @@ export const withFavorites = function () {
                                   : {}),
                           };
                 };
+                const findRetainedLiveFavorite = async (
+                    playlistId: string,
+                    xtreamId: number
+                ) =>
+                    missingXtreamLiveFavoriteId(
+                        await db.getFavorites(playlistId),
+                        xtreamId
+                    );
                 const methods = {
                     async toggleFavorite(
                         xtreamId: number | string,
@@ -144,7 +155,20 @@ export const withFavorites = function () {
                             );
 
                             if (!current()) return;
-                            if (!target) {
+                            const retainedLive =
+                                !target &&
+                                sqlite() &&
+                                contentType === 'live' &&
+                                !identity;
+                            const favoriteId = retainedLive
+                                ? await findRetainedLiveFavorite(
+                                      playlistId,
+                                      normalizedXtreamId
+                                  )
+                                : undefined;
+                            if (!current()) return;
+                            if (!target && favoriteId == null) {
+                                if (retainedLive) return;
                                 // A typed identity filter can reject all existing copies.
                                 // Preserve the conflict feedback without mutating a contrary row.
                                 const candidate =
@@ -168,24 +192,39 @@ export const withFavorites = function () {
                                 return false;
                             }
 
-                            const currentStatus = await dataSource.isFavorite(
-                                target,
-                                playlistId
-                            );
+                            const currentStatus =
+                                favoriteId != null ||
+                                (target != null &&
+                                    (await dataSource.isFavorite(
+                                        target,
+                                        playlistId
+                                    )));
                             if (!current()) return;
                             let nextStatus = !currentStatus;
                             try {
-                                if (currentStatus)
-                                    await dataSource.removeFavorite(
-                                        target,
-                                        playlistId
-                                    );
-                                else
-                                    await dataSource.addFavorite(
-                                        target,
-                                        playlistId,
-                                        backdropUrl
-                                    );
+                                if (favoriteId != null) {
+                                    if (
+                                        !(await db.removeFromFavorites(
+                                            { favoriteId },
+                                            playlistId
+                                        ))
+                                    )
+                                        throw new Error(
+                                            'Favorite could not be removed'
+                                        );
+                                } else if (target) {
+                                    if (currentStatus)
+                                        await dataSource.removeFavorite(
+                                            target,
+                                            playlistId
+                                        );
+                                    else
+                                        await dataSource.addFavorite(
+                                            target,
+                                            playlistId,
+                                            backdropUrl
+                                        );
+                                }
                                 if (contentType === 'live' && current())
                                     favoriteMembership.notify({
                                         sourceType: 'xtream',
@@ -268,7 +307,14 @@ export const withFavorites = function () {
                         );
 
                         if (!target) {
-                            publish(owner, false);
+                            const retained =
+                                sqlite() && contentType === 'live' && !identity
+                                    ? await findRetainedLiveFavorite(
+                                          playlistId,
+                                          normalizedXtreamId
+                                      )
+                                    : undefined;
+                            publish(owner, retained != null);
                             return;
                         }
 

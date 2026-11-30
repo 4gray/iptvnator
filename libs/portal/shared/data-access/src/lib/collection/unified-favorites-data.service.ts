@@ -15,6 +15,7 @@ import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { firstValueFrom, map } from 'rxjs';
 import {
     DatabaseService,
+    missingXtreamLiveFavoriteId,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
@@ -237,16 +238,11 @@ export class UnifiedFavoritesDataService {
         // A startup replacement can drop the recent item's Live TV row while
         // retaining its favorite. Use the same filtered source read as Favorites.
         const favorites = await this.dbService.getFavorites(item.playlistId);
-        const saved = favorites.find(
-            (row) =>
-                row.type === 'live' &&
-                row.xtream_id === item.xtreamId &&
-                row.catalog_status === 'missing' &&
-                row.catalog_missing_reason !== 'identity_conflict'
+        const favoriteId = missingXtreamLiveFavoriteId(
+            favorites,
+            item.xtreamId
         );
-        return saved?.favorite_id == null
-            ? null
-            : { favoriteId: saved.favorite_id };
+        return favoriteId == null ? null : { favoriteId };
     }
 
     private async xtreamFavoriteContentId(item: UnifiedCollectionItem) {

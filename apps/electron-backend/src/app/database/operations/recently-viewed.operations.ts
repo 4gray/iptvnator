@@ -207,15 +207,34 @@ export function deferLiveHistory(
             .where(eq(schema.playlists.id, playlistId))
             .get();
         if (playlist?.type !== 'xtream') return { success: false };
+        let liveCategoryXtreamId = Number.isSafeInteger(
+            item.liveCategoryXtreamId
+        )
+            ? item.liveCategoryXtreamId
+            : undefined;
+        if (
+            liveCategoryXtreamId === undefined &&
+            typeof item.categoryRowId === 'number' &&
+            Number.isSafeInteger(item.categoryRowId)
+        ) {
+            liveCategoryXtreamId =
+                tx
+                    .select({ xtreamId: schema.categories.xtreamId })
+                    .from(schema.categories)
+                    .where(
+                        and(
+                            eq(schema.categories.id, item.categoryRowId),
+                            eq(schema.categories.playlistId, playlistId),
+                            eq(schema.categories.type, 'live')
+                        )
+                    )
+                    .get()?.xtreamId ?? undefined;
+        }
         retainDeferredLiveHistory(tx, playlistId, {
             contentType: 'live',
             xtreamId: item.xtreamId,
             viewedAt,
-            liveCategoryXtreamId:
-                typeof item.liveCategoryXtreamId === 'number' &&
-                Number.isSafeInteger(item.liveCategoryXtreamId)
-                    ? item.liveCategoryXtreamId
-                    : undefined,
+            liveCategoryXtreamId,
         });
         return { success: true };
     });

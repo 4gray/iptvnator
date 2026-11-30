@@ -5,6 +5,7 @@ import {
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import {
+    DatabaseService,
     RuntimeCapabilitiesService,
     SourceActivityService,
     type TmdbEnrichmentService,
@@ -49,6 +50,7 @@ describe('withFavorites', () => {
     const snackBar = { open: jest.fn().mockResolvedValue(null) };
     const translate = { instant: jest.fn((key: string) => key) };
     const runtime = { supportsXtreamSqliteDataSource: false };
+    const db = { getFavorites: jest.fn(), removeFromFavorites: jest.fn() };
     let store: InstanceType<typeof TestFavoritesStore>;
     let dataSource: {
         addFavorite: jest.Mock;
@@ -61,6 +63,8 @@ describe('withFavorites', () => {
     beforeEach(() => {
         snackBar.open.mockClear();
         runtime.supportsXtreamSqliteDataSource = false;
+        db.getFavorites.mockReset().mockResolvedValue([]);
+        db.removeFromFavorites.mockReset().mockResolvedValue(true);
         dataSource = {
             addFavorite: jest.fn().mockResolvedValue(undefined),
             getContentByXtreamId: jest.fn(),
@@ -75,6 +79,7 @@ describe('withFavorites', () => {
                 { provide: LazySnackBar, useValue: snackBar },
                 { provide: TranslateService, useValue: translate },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                { provide: DatabaseService, useValue: db },
                 {
                     provide: XTREAM_DATA_SOURCE,
                     useValue: dataSource,
@@ -703,6 +708,54 @@ describe('withFavorites', () => {
             await prepareSourceConnection();
         }
     });
+
+    it.each([true, false])(
+        'keeps the favorite accurate when a queued live removal has no catalog row (%s)',
+        async (removed) => {
+            runtime.supportsXtreamSqliteDataSource = true;
+            dataSource.getContentByXtreamId.mockResolvedValue(null);
+            db.getFavorites.mockResolvedValue([
+                {
+                    favorite_id: 1,
+                    type: 'movie',
+                    xtream_id: 42,
+                    catalog_status: 'missing',
+                },
+                {
+                    favorite_id: 7,
+                    type: 'live',
+                    xtream_id: 42,
+                    catalog_status: 'missing',
+                },
+            ]);
+            db.removeFromFavorites.mockResolvedValue(removed);
+            await store.checkFavoriteStatus(42, 'synthetic-source', 'live');
+            expect(store.isFavorite()).toBe(true);
+
+            const release = TestBed.inject(SourceActivityService).begin([
+                'synthetic-source',
+            ]);
+            const pending = store.toggleFavorite(
+                42,
+                'synthetic-source',
+                'live'
+            );
+            try {
+                await Promise.resolve();
+                expect(db.removeFromFavorites).not.toHaveBeenCalled();
+            } finally {
+                release();
+            }
+
+            await expect(pending).resolves.toBe(!removed);
+            expect(db.removeFromFavorites).toHaveBeenCalledWith(
+                { favoriteId: 7 },
+                'synthetic-source'
+            );
+            expect(store.isFavorite()).toBe(!removed);
+            expect(dataSource.removeFavorite).not.toHaveBeenCalled();
+        }
+    );
 
     it('does not toggle Electron favorites when the cached content is missing', async () => {
         runtime.supportsXtreamSqliteDataSource = true;

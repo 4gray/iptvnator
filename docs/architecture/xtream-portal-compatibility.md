@@ -427,9 +427,9 @@ They hold the source from channel lookup through the write and resolve the
 current row by provider identity. Collection actions also use the row's SQLite
 category, including removals from the Dashboard. If the channel moves, the
 lookup accepts a single typed match. If a live row disappears during
-replacement, removing its favorite from Recently Viewed uses the saved
-favorite ID from the same filtered source. The heart stays set when no
-compatible favorite can be found. Live history keeps one row per source and
+replacement, removing its favorite from Recently Viewed or Live TV uses the
+saved favorite ID from the same filtered source. The heart stays set when no
+compatible favorite can be found or storage rejects the deletion. Live history keeps one row per source and
 provider stream, using the category of its latest confirmed playback. Deleting
 that entry also removes any older category copies. If a channel disappears
 from the replacement, confirmations from the portal player, collections and
@@ -437,8 +437,11 @@ companion streams retain the provider identity, category when known, and
 confirmation time in the SQLite recovery journal. A later catalog with a
 compatible channel replays the watch. When the journal and SQLite hold copies
 of the same watch, recovery keeps the newest timestamp together with its
-category. A queued native removal clears the provider identity from the
-deferred archive and the SQLite journal even if its live row disappeared.
+category. A retained SQLite category supplies the provider ID when a collection
+row only carried the local ID. If a later confirmation has no category, its
+journal entry retains the last known one. A native removal uses the provider
+identity to clear the deferred archive and the SQLite journal whether the live
+row is present or has disappeared.
 Recovery records the newest legacy copy before replacement, prefers its
 original live category and keeps ambiguous moves pending. Source and global history clears wait for the affected
 Xtream catalog replacements to finish recovery. Clears and individual removals

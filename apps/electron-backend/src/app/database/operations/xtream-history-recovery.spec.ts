@@ -206,6 +206,26 @@ it('does not replace a newer deferred watch with an earlier confirmation', () =>
     expect(insertValues).not.toHaveBeenCalled();
 });
 
+it('keeps a previously known live category when a later confirmation has no category', () => {
+    const watched = {
+        contentType: 'live' as const,
+        xtreamId: 42,
+        viewedAt: '2026-01-01',
+        liveCategoryXtreamId: 7,
+    };
+    const { db, insertValues } = createDbMock([
+        [record({ ...state(), recentlyViewed: [watched] })],
+    ]);
+    retainDeferredLiveHistory(db, 'p', {
+        ...watched,
+        viewedAt: laterViewedAt,
+        liveCategoryXtreamId: undefined,
+    });
+    expect(
+        JSON.parse(insertValues.mock.calls[0][0].value).recentlyViewed
+    ).toEqual([{ ...watched, viewedAt: laterViewedAt }]);
+});
+
 it('removes single and batched identities per source, leaving an absent source alone', () => {
     const { db, insertValues } = createDbMock([
         [
