@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { InlinePlaybackPlayer } from '@iptvnator/playback/util';
 import {
     VideoPlayer,
@@ -22,19 +23,29 @@ function setup(
     } = {}
 ) {
     const playback = signal(options.playback ?? MOVIE);
+    const player = signal(VideoPlayer.VideoJs);
     const recovery = new PlaybackRecoverySession();
     const settings = {
         player: signal(options.savedPlayer ?? VideoPlayer.VideoJs),
         updateSettings: jest.fn().mockResolvedValue(undefined),
     };
-    const move = new WebPlayerEmbeddedMpvMove({
-        playback,
-        isLive: signal(options.isLive ?? false),
-        playerOverride: signal(options.playerOverride ?? null),
-        recovery,
-        settings: settings as never,
-    });
-    return { move, playback, recovery, settings };
+    const move = TestBed.runInInjectionContext(
+        () =>
+            new WebPlayerEmbeddedMpvMove({
+                playback,
+                isLive: signal(options.isLive ?? false),
+                player,
+                playerOverride: signal(options.playerOverride ?? null),
+                recovery,
+                settings: settings as never,
+            })
+    );
+    /** Renders `next` in the view and lets the move observe it. */
+    const render = (next: VideoPlayer) => {
+        player.set(next);
+        TestBed.tick();
+    };
+    return { move, playback, recovery, render, settings };
 }
 
 describe('WebPlayerEmbeddedMpvMove', () => {
@@ -89,6 +100,25 @@ describe('WebPlayerEmbeddedMpvMove', () => {
 
         playback.set({ ...MOVIE, streamUrl: 'https://media.example/2.mkv' });
         expect(move.playback().startTime).toBe(120);
+    });
+
+    it('hands the position to the one Embedded MPV run the move starts', () => {
+        const { move, render } = setup();
+        render(VideoPlayer.VideoJs);
+
+        move.move(30);
+        // The web engine is still rendered until the saved player applies.
+        render(VideoPlayer.VideoJs);
+        expect(move.playback().startTime).toBe(30);
+
+        render(VideoPlayer.EmbeddedMpv);
+        expect(move.playback().startTime).toBe(30);
+
+        // Leaving Embedded MPV ends the handoff, so a later return through
+        // the settings starts like any other Embedded MPV run.
+        render(VideoPlayer.Html5Player);
+        render(VideoPlayer.EmbeddedMpv);
+        expect(move.playback()).toBe(MOVIE);
     });
 
     it('keeps the live edge and ignores unusable positions', () => {

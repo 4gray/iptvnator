@@ -2,6 +2,7 @@ import { inject, Injectable, type Type } from '@angular/core';
 import type {
     MatSnackBarConfig,
     MatSnackBarRef,
+    TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { LazySnackBar } from '../lazy-snack-bar/lazy-snack-bar';
@@ -59,6 +60,8 @@ export interface NotificationComponentOptions<D> {
     /** Milliseconds; a component toast keeps its own timer contract. */
     readonly durationMs?: number;
     readonly aboveSaveBar?: boolean;
+    /** Opens nothing when aborted before the snack-bar chunk is ready. */
+    readonly signal?: AbortSignal;
 }
 
 const CLOSE_KEY = 'CLOSE';
@@ -140,6 +143,7 @@ export class NotificationService {
             console.error('Could not open the notification:', error);
             return null;
         }
+        if (options.signal?.aborted) return null;
         return snackBar.openFromComponent(component, {
             ...baseConfig(variant, options.aboveSaveBar === true),
             data: options.data,
@@ -183,17 +187,17 @@ export class NotificationService {
             );
             return;
         }
-        void this.lazySnackBar
-            .open(message, actionLabel, {
-                ...baseConfig(variant, aboveSaveBar),
-                duration,
-            })
-            .then((ref) => {
-                if (ref) dismissOnAbort(ref, signal);
-                if (ref && action) {
-                    ref.onAction().subscribe(() => action.run());
-                }
-            });
+        void this.openText(
+            message,
+            actionLabel,
+            { ...baseConfig(variant, aboveSaveBar), duration },
+            signal
+        ).then((ref) => {
+            if (ref) dismissOnAbort(ref, signal);
+            if (ref && action) {
+                ref.onAction().subscribe(() => action.run());
+            }
+        });
     }
 
     private openTextToast(
@@ -204,16 +208,31 @@ export class NotificationService {
         duration: NotificationDuration,
         signal: AbortSignal | undefined
     ): void {
-        void this.lazySnackBar
-            .open(message, this.translate.instant(action.labelKey), {
+        void this.openText(
+            message,
+            this.translate.instant(action.labelKey),
+            {
                 ...baseConfig(variant, aboveSaveBar),
                 duration: resolveDuration(duration),
-            })
-            .then((ref) => {
-                if (!ref) return;
-                dismissOnAbort(ref, signal);
-                ref.onAction().subscribe(() => action.run());
-            });
+            },
+            signal
+        ).then((ref) => {
+            if (!ref) return;
+            dismissOnAbort(ref, signal);
+            ref.onAction().subscribe(() => action.run());
+        });
+    }
+
+    /** A text toast that opens nothing once its signal has aborted. */
+    private openText(
+        message: string,
+        action: string | undefined,
+        config: MatSnackBarConfig,
+        signal: AbortSignal | undefined
+    ): Promise<MatSnackBarRef<TextOnlySnackBar> | null> {
+        return signal
+            ? this.lazySnackBar.open(message, action, config, signal)
+            : this.lazySnackBar.open(message, action, config);
     }
 
     private async openActionToast(
@@ -249,6 +268,7 @@ export class NotificationService {
         const ref = await this.fromComponent(component, {
             variant,
             aboveSaveBar,
+            signal,
             data: {
                 message,
                 actionLabel: this.translate.instant(action.labelKey),
