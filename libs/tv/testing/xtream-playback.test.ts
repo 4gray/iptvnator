@@ -49,7 +49,7 @@ test('an ordinary Xtream movie can use the format from details with a different 
     }
 });
 
-test('a date-valued catalog release_year stays out of playback and shared favorite identity', async () => {
+test('a date-valued catalog release_year takes precedence over a numeric year hint', async () => {
     const transport = new ProviderTransport('https://backend.invalid');
     transport.request = async () => ({
         info: { tmdb_id: 17, releasedate: '2021-01-01' },
@@ -63,7 +63,7 @@ test('a date-valued catalog release_year stays out of playback and shared favori
         kind: 'movie' as const,
         title: 'Synthetic movie',
         year: '2020',
-        raw: { stream_id: 42, release_year: '2020-01-01' },
+        raw: { stream_id: 42, release_year: '2020-01-01', year: '2019' },
     };
     try {
         const result = await provider.resolve(

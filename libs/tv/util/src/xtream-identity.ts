@@ -349,11 +349,14 @@ export function xtreamCatalogMovieHints(
     row: Record<string, unknown>,
     dates?: XtreamMovieDates
 ) {
+    const catalogYear =
+        normalizeXtreamFavoriteReleaseYear(row.release_year) === undefined
+            ? row.year
+            : row.release_year;
     const hints = xtreamFavoriteHints({
         tmdb_id: row.tmdb_id,
         tmdb: row.tmdb,
-        release_year: normalizeXtreamExplicitReleaseYear(row.release_year),
-        year: normalizeXtreamExplicitReleaseYear(row.year),
+        release_year: normalizeXtreamExplicitReleaseYear(catalogYear),
     });
     if (
         dates &&

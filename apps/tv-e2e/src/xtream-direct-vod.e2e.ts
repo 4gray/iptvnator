@@ -72,6 +72,7 @@ for (const shape of [
                                     }),
                                 ...(dateInCatalogYear && {
                                     release_year: '2020-01-01',
+                                    year: 2019,
                                 }),
                                 ...(catalogFormat && {
                                     container_extension: 'mp4',

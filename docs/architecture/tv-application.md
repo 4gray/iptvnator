@@ -623,10 +623,10 @@ The same rule applies to a complete archived row when provider requests fail.
 If the catalog omits a TMDB ID, a complete TV-only archive can still supply
 the format when verified details confirm its stream and dates and the current
 catalog supplies no contradictory evidence.
-Movie catalog date aliases remain display hints, including full dates placed
-in `release_year` and dates on sources linked to a library. New shared
-snapshots can use a provider's explicit numeric year or the
-year from verified details. A saved movie without a TMDB ID can play from
+Movie catalog date aliases remain display hints, including on sources linked
+to a library. A valid `release_year` takes precedence over `year`, even when
+it holds a full date. New shared snapshots can use an explicit numeric year
+or the year from verified details. A saved movie without a TMDB ID can play from
 fresh details that confirm its known year after the typed catalog is checked.
 The catalog still supplies evidence of explicit year or TMDB conflicts.
 Resumed shared Xtream episodes verify the parent and match current episode
