@@ -142,6 +142,19 @@ describe('PWA cold VOD favorite actions', () => {
                 tmdb_id: 200,
                 release_year: undefined,
             });
+
+            source.clearSessionCache('p1');
+            api.getStreams.mockResolvedValueOnce(
+                reversed ? [matching, conflicting] : [conflicting, matching]
+            );
+            await source.getContent('p1', credentials, 'movie');
+            expect((await source.getFavorites('p1'))[0]).toMatchObject({
+                title: 'Synthetic intended film',
+                category_id: '1',
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_status: 'present',
+            });
         }
     );
 

@@ -269,21 +269,30 @@ export function mergeCollectionItem(
     const hasCatalogDate = hasOnlyCatalogReleaseYear(current);
     const rank = collectionMatchRank(saved, current);
     const confirmed = rank === CONFIRMED_MATCH;
-    if (!rank || (!confirmed && hasCatalogDate && !allowCatalogYear)) {
+    const hint = current.catalog_release_year;
+    const known = normalizeCollectionIdentity(saved);
+    const actual = normalizeCollectionIdentity(current);
+    const sameTmdb = !!known.tmdb_id && known.tmdb_id === actual.tmdb_id;
+    const exactCatalogMatch =
+        hasCatalogDate && sameTmdb && known.release_year === hint;
+    if (
+        !rank ||
+        (!confirmed &&
+            hasCatalogDate &&
+            !allowCatalogYear &&
+            !exactCatalogMatch)
+    ) {
         return {
             ...saved,
             catalog_status: 'missing',
             catalog_missing_reason: 'identity_conflict',
         };
     }
-    const hint = current.catalog_release_year;
-    const known = normalizeCollectionIdentity(saved);
-    const actual = normalizeCollectionIdentity(current);
     if (
         hasCatalogDate &&
         known.release_year &&
         known.release_year !== hint &&
-        (!known.tmdb_id || known.tmdb_id !== actual.tmdb_id) &&
+        !sameTmdb &&
         (saved.catalog_status !== 'present' ||
             saved.catalog_release_year !== hint)
     )
@@ -295,7 +304,8 @@ export function mergeCollectionItem(
     if (!confirmed)
         return {
             ...saved,
-            ...((hasCatalogDate && allowsSparseCollectionMatch(saved)) ||
+            ...(exactCatalogMatch ||
+            (hasCatalogDate && allowsSparseCollectionMatch(saved)) ||
             saved.catalog_missing_reason === 'absent'
                 ? {
                       catalog_status: 'present',

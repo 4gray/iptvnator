@@ -249,7 +249,9 @@ precedence over conflicting rows. Favorite and Recent choose independently.
 Catalog date aliases rank sparse matches through `catalog_release_year`, with
 matching TMDB IDs taking precedence among equally ranked sparse rows. A
 typed row with only a date hint can restore routing for a compatible local
-snapshot while keeping its stored identity. A different date hint can restore
+snapshot while keeping its stored identity. A date alias and TMDB ID that both
+match the saved identity confirm that row through refreshes with conflicting
+duplicates. A different date hint can restore
 availability only with a matching TMDB ID. A confirmed playback can record the
 current hint in its own Recent snapshot for subsequent reads. Conflicting candidates retain the
 missing status until stronger evidence confirms the saved title.
