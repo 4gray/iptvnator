@@ -114,17 +114,12 @@ async function note(db: IDBDatabase, generation: string, header: object) {
     await settled(transaction);
 }
 
-/**
- * Deletes a list database, then its note unless `forget` is false; a database
- * still being deleted keeps its note for the next prune. True once deleted.
- */
-async function drop(db: IDBDatabase, generation: string, forget = true) {
-    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return false;
-    if (!forget) return true;
+/** Deletes a list database, then its note; one still being deleted keeps the note for the next prune. */
+async function drop(db: IDBDatabase, generation: string) {
+    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return;
     const transaction = db.transaction('lists', 'readwrite');
     transaction.objectStore('lists').delete(generation);
     await settled(transaction);
-    return true;
 }
 
 /**
@@ -260,35 +255,50 @@ export async function removeOrphans(db: IDBDatabase, live: Set<string>) {
         if (!kept.has(name)) await deleteDatabaseNamed(name);
 }
 
+/** Runs `change` on one store of the index in a transaction of its own. */
+async function updateIndex(
+    db: IDBDatabase,
+    store: 'headers' | 'lists',
+    change: (records: IDBObjectStore) => void
+) {
+    const transaction = db.transaction(store, 'readwrite');
+    change(transaction.objectStore(store));
+    await settled(transaction);
+}
+
 /**
- * Deletes every stored list. The index stays: it keeps noting a database
- * whose deletion did not finish, and one a write in progress may still
- * create, so a later prune deletes it. True when every list was deleted.
+ * Deletes every stored list. Freeing the space needs no index write, so a
+ * TV too full for one still frees it. The index stays: it keeps noting a
+ * database whose deletion did not finish, and one a write in progress may
+ * still create, so a later prune deletes it. True when every list was deleted.
  */
 export async function deleteStoredLists(db?: IDBDatabase) {
     const index =
         db ??
         (await openCatalogDatabase(() => undefined).catch(() => undefined));
-    let freed = true;
     const named = new Set<string>();
     const noted = new Set<string>();
-    if (index)
-        try {
-            for (const header of await listHeaders(index))
-                named.add(header.generation);
-            for (const generation of await notedGenerations(index))
-                noted.add(generation);
-            // No header names a list from here on.
-            const transaction = index.transaction('headers', 'readwrite');
-            transaction.objectStore('headers').clear();
-            await settled(transaction);
-            for (const generation of new Set([...named, ...noted]))
-                freed =
-                    (await drop(index, generation, named.has(generation))) &&
-                    freed;
-        } catch {
+    if (index) {
+        for (const header of await listHeaders(index).catch(() => []))
+            named.add(header.generation);
+        for (const generation of await notedGenerations(index).catch(() => []))
+            noted.add(generation);
+        // From here on no header names a list, where the TV can still write.
+        await updateIndex(index, 'headers', (headers) => headers.clear()).catch(
+            () => undefined
+        );
+    }
+    let freed = true;
+    const finished: string[] = [];
+    for (const generation of new Set([...named, ...noted]))
+        if (!(await deleteDatabaseNamed(listDatabase(generation))))
             freed = false;
-        }
+        // A write in progress forgets its own note.
+        else if (named.has(generation)) finished.push(generation);
+    if (index && finished.length)
+        await updateIndex(index, 'lists', (lists) =>
+            finished.forEach((generation) => lists.delete(generation))
+        ).catch(() => undefined);
     const known = new Set([...named, ...noted].map(listDatabase));
     for (const name of await reportedListDatabases())
         if (!known.has(name))

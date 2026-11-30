@@ -3,7 +3,9 @@ import type { TestContext } from 'node:test';
 /**
  * The parts of IndexedDB the TV uses, kept in memory: named databases, each
  * reached through connections of its own. A test can hold transactions,
- * requests and deletions open to stand for a slow TV disk.
+ * requests and deletions open to stand for a slow TV disk. Transactions run
+ * at once and see each other's writes before they commit, which browsers do
+ * not allow, so a test must not depend on that order.
  */
 type Key = string | number | Key[];
 type Records = Map<string, { key: Key; value: unknown }>;

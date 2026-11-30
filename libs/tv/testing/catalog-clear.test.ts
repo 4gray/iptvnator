@@ -4,6 +4,7 @@ import { IndexedDbCatalogStore } from '@iptvnator/tv/data-access';
 import { settle } from './catalog-fixtures';
 import { fakeIndexedDb, type FakeIndexedDb } from './fake-idb';
 import {
+    create,
     entry,
     INDEX,
     inList,
@@ -90,25 +91,50 @@ test('a save that starts while every list is being deleted creates nothing', asy
 test('a database a save creates after every list was deleted stays noted until a prune deletes it', async (t) => {
     const db = fakeIndexedDb(t);
     const store = new IndexedDbCatalogStore();
-    // The save has noted its database but not created it yet.
-    db.hold = (transaction) =>
-        transaction.database === INDEX &&
-        transaction.mode === 'readwrite' &&
-        transaction.operations[0] === 'put';
-    const saving = store.write('b', 'vod', 'account', entry(named(2, 'B')));
-    await until(() => db.held.length === 1);
-    db.hold = undefined;
+    await store.prune(new Map());
+    // A save noted its database and has not created it yet.
+    await new Promise<void>((resolve) => {
+        const request = indexedDB.open(INDEX);
+        request.onsuccess = () => {
+            const transaction = request.result.transaction(
+                'lists',
+                'readwrite'
+            );
+            transaction
+                .objectStore('lists')
+                .put({ sourceId: 'b', part: 'vod' }, 'late');
+            transaction.oncomplete = () => {
+                request.result.close();
+                resolve();
+            };
+        };
+    });
     assert.equal(await store.clear(), true);
-    // The save then creates its database and stops, but cannot delete it,
-    // as when the app stops first.
-    db.failDeletion = isList;
-    db.release();
-    assert.equal(await saving, false);
-    assert.equal(lists(db).length, 1);
-    db.failDeletion = undefined;
+    // It creates the database only now, then the app stops.
+    await create(`${PREFIX}late`, 'chunks');
     await new IndexedDbCatalogStore().prune(new Map());
     assert.deepEqual(lists(db), []);
     assert.deepEqual(db.keys('lists'), []);
+});
+
+test('a TV too full to change the index still deletes the stored lists', async (t) => {
+    const db = fakeIndexedDb(t);
+    const store = new IndexedDbCatalogStore();
+    const save = (part: string) =>
+        store.write('a', part, 'account', entry(named(2, part)));
+    assert.equal(await save('vod'), true);
+    assert.equal(await save('series'), true);
+    // Every change to the index fails for space.
+    db.hold = (transaction) =>
+        transaction.database === INDEX && transaction.mode === 'readwrite';
+    let freed: boolean | undefined;
+    void store.clear().then((answer) => (freed = answer));
+    await until(() => {
+        db.release(new DOMException('The disk is full.', 'QuotaExceededError'));
+        return freed !== undefined;
+    });
+    assert.equal(freed, true, 'the space was freed');
+    assert.deepEqual(lists(db), []);
 });
 
 test('a save the TV leaves while its header switches keeps the previous copy', async (t) => {
