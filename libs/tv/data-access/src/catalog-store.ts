@@ -37,6 +37,8 @@ export class IndexedDbCatalogStore implements CatalogStore {
     /** Deletions of every list still running; no list may be saved meanwhile. */
     private clearing = 0;
     private legacy?: Promise<'removed' | 'absent' | 'failed'>;
+    /** Whether deleting the lists of the earlier layout has finished. */
+    private legacyDone = false;
     async read(
         sourceId: string,
         part: string,
@@ -191,12 +193,14 @@ export class IndexedDbCatalogStore implements CatalogStore {
         this.resets++;
         this.clearing++;
         this.full.clear();
-        // Opening the store first deletes lists in the earlier layout, which frees space too.
-        const first = !this.legacy;
+        // Opening the store deletes lists in the earlier layout first; when
+        // that is still to come or running, the space it frees counts too.
+        const legacyPending = !this.legacyDone;
         return this.open()
             .catch(() => undefined)
             .then(async (open) => {
-                const legacy = first && (await this.legacy) === 'removed';
+                const legacy =
+                    legacyPending && (await this.legacy) === 'removed';
                 return (await deleteStoredLists(open)) || legacy;
             })
             .catch(() => false)
@@ -211,7 +215,11 @@ export class IndexedDbCatalogStore implements CatalogStore {
     private open() {
         if (!this.db) {
             // Lists saved in the earlier format go once, freeing their space at once.
-            if (!this.legacy) this.legacy = deleteLegacyLists();
+            if (!this.legacy)
+                this.legacy = deleteLegacyLists().then((outcome) => {
+                    this.legacyDone = true;
+                    return outcome;
+                });
             const opening: Promise<IDBDatabase> = this.legacy.then(() =>
                 openCatalogDatabase(() => {
                     if (this.db === opening) this.db = undefined;

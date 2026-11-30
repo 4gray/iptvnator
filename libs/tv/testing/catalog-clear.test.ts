@@ -129,6 +129,23 @@ test('deleting lists stored in the earlier layout counts as freeing space', asyn
     assert.deepEqual(db.names(), [INDEX]);
 });
 
+test('the earlier layout still being deleted when a full TV clears the lists counts as freed', async (t) => {
+    const db = fakeIndexedDb(t);
+    await create('iptvnator-tv-catalogs', 'chunks');
+    const store = new IndexedDbCatalogStore();
+    // The app's start deletes the earlier layout, which takes a while.
+    let deleted!: () => void;
+    db.deleting = new Promise<void>((resolve) => (deleted = resolve));
+    const pruning = store.prune(new Map());
+    await until(() => db.deletions.includes('iptvnator-tv-catalogs'));
+    db.deleting = undefined;
+    const clearing = store.clear();
+    deleted();
+    await pruning;
+    assert.equal(await clearing, true, 'the save may use the space freed');
+    assert.deepEqual(db.names(), [INDEX]);
+});
+
 test('a clear that cannot read the index keeps the headers and frees nothing', async (t) => {
     const db = fakeIndexedDb(t);
     const store = new IndexedDbCatalogStore();
