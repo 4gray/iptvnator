@@ -320,7 +320,10 @@ left untouched rather than replaced by one resolved catalog object.
 Favorite status and save guards choose raw catalog duplicates against the saved or
 explicitly displayed identity as well. This selection hint cannot create catalog
 evidence when no actual row exists, and an unrelated duplicate cannot veto a
-matching heart action.
+matching heart action. For an explicit new favorite, a catalog date alias and
+TMDB ID that both match the displayed detail can confirm that row even if a
+duplicate has a different identity. Save the selected identity before membership
+when an unqualified catalog lookup would choose a different row.
 Saving a new cold detail favorite may hydrate and enrich its matching catalog
 rows, but does not rewrite independent Recent entries. Optional history
 enrichment cannot block the explicit favorite write when browser storage is full.

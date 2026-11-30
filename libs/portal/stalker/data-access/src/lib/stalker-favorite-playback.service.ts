@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
+import { getStalkerRequestErrorStatus } from './stalker-portal-discovery.utils';
 import { executeStalkerRequest } from './stores/utils/stalker-request.utils';
 import { firstNonBlankStalkerId } from './stalker-vod.utils';
 import {
@@ -77,7 +78,15 @@ export class StalkerFavoritePlaybackResolver {
             reference,
             type,
             requireCommand
-        );
+        ).catch((failure: unknown) => {
+            // The normal request pipeline has already handled session and transport errors.
+            if (
+                type === 'radio' &&
+                getStalkerRequestErrorStatus(failure) === 501
+            )
+                return undefined;
+            throw failure;
+        });
         if (match) return match;
         if (reference.kind === 'radio') {
             const itvRadio = await this.lookupEndpoint(

@@ -100,6 +100,59 @@ describe('receiving-device Stalker favorite playback', () => {
         }
     );
 
+    it.each([
+        { status: 501 },
+        new Error(
+            "Error invoking remote method 'STALKER_REQUEST': Error: HTTP Error 501: Not Implemented"
+        ),
+    ])('tries ITV after an unsupported radio request (%s)', async (failure) => {
+        send.mockImplementation(async (_event, { params }) => {
+            if (params.type === 'radio') throw failure;
+            return {
+                js: {
+                    data: [
+                        {
+                            id: '42',
+                            radio: true,
+                            category_id: '7',
+                            cmd: 'synthetic-radio-command',
+                        },
+                    ],
+                    total_items: 1,
+                },
+            };
+        });
+        await expect(
+            resolver.resolve(playlist, {
+                id: '42',
+                favoriteContentType: 'radio',
+            })
+        ).resolves.toMatchObject({
+            id: '42',
+            favoriteContentType: 'radio',
+            favoritePlaybackType: 'itv',
+            cmd: 'synthetic-radio-command',
+        });
+        expect(locked).toHaveBeenCalledWith(playlist._id, 'itv', '7');
+    });
+
+    it.each([401, 403, 503])(
+        'does not try ITV after radio HTTP %d',
+        async (status) => {
+            const failure = new Error(
+                `HTTP Error ${status}: Synthetic request refusal`
+            );
+            send.mockRejectedValue(failure);
+            await expect(
+                resolver.resolve(playlist, {
+                    id: '42',
+                    favoriteContentType: 'radio',
+                })
+            ).rejects.toBe(failure);
+            expect(send).toHaveBeenCalledTimes(1);
+        }
+    );
+
     it('honors a locked ITV genre when a shared radio row provides category_id', async () => {
         const row = {
             id: '42',

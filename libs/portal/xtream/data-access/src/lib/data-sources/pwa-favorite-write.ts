@@ -173,13 +173,17 @@ export async function savePwaFavorite(
             : catalog;
         if (expected && !candidate)
             throw new Error('XTREAM_FAVORITE_SAVE_FAILED');
+        const resolvesFromCatalog =
+            candidate === catalog &&
+            (!expected ||
+                collectionSnapshotMatchesContent(expected, current(true)));
         prepareReplacement(
             storage,
             playlistId,
             key,
             candidate,
             backdropUrl,
-            candidate === catalog
+            resolvesFromCatalog
         );
         ids.push(key);
     }

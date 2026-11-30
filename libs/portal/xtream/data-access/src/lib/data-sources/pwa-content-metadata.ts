@@ -144,6 +144,13 @@ export function enrichPwaCatalogCache(
                             true
                         )
                 );
+            const confirmsDate = (item: XtreamCachedContentItem) =>
+                canConfirmCatalogDate ||
+                (explicitNewFavorite &&
+                    expected.tmdb_id !== undefined &&
+                    item.tmdb_id === expected.tmdb_id &&
+                    expected.release_year !== undefined &&
+                    item.catalog_release_year === expected.release_year);
             cache.set(
                 cacheKey,
                 content.map((item) =>
@@ -151,7 +158,7 @@ export function enrichPwaCatalogCache(
                         ? enrichPwaCatalogMetadata(
                               item as XtreamContentItem,
                               patch,
-                              canConfirmCatalogDate
+                              confirmsDate(item)
                           )
                         : item
                 )

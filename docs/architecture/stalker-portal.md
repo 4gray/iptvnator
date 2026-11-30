@@ -2180,7 +2180,7 @@ receiving device before movie/live/radio playback. Live lookup first uses
 `get_all_channels`; bounded paged lookup covers unsupported bulk endpoints and
 VOD/radio/series. A title is only a search hint; it never substitutes for ID and
 series-origin equality. Fresh category metadata still passes parental locking.
-Radio favorites whose radio lookup finds no match can use an exact ITV row
+Radio favorites whose lookup finds no match or returns upstream HTTP 501 can use an exact ITV row
 with an explicit radio marker. The receiving device checks that ITV category's
 lock using the same genre fields as browsing. It uses ITV to create the link
 while keeping the collection item typed as radio.

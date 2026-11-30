@@ -101,6 +101,50 @@ describe('PWA cold VOD favorite actions', () => {
         }
     );
 
+    it.each([false, true])(
+        'saves the exact detail identity when a competing catalog row exists (reversed %s)',
+        async (reversed) => {
+            const matching = {
+                stream_id: 42,
+                name: 'Synthetic intended film',
+                category_id: '1',
+                tmdb_id: 100,
+                releaseDate: '2021-01-01',
+            };
+            const conflicting = {
+                ...matching,
+                name: 'Synthetic other film',
+                category_id: '2',
+                tmdb_id: 200,
+            };
+            api.getStreams.mockResolvedValueOnce(
+                reversed ? [conflicting, matching] : [matching, conflicting]
+            );
+            await source.getContent('p1', credentials, 'movie');
+            const ref = {
+                id: 42,
+                type: 'movie' as const,
+                identity: { tmdbId: 100, releaseYear: 2021 },
+            };
+            await source.addFavorite(ref, 'p1');
+            expect((await source.getFavorites('p1'))[0]).toMatchObject({
+                title: 'Synthetic intended film',
+                tmdb_id: 100,
+                release_year: 2021,
+            });
+            expect(await source.isFavorite(ref, 'p1')).toBe(true);
+            expect(
+                await source.getContentByXtreamId(42, 'p1', 'movie', {
+                    tmdbId: 200,
+                })
+            ).toMatchObject({
+                title: 'Synthetic other film',
+                tmdb_id: 200,
+                release_year: undefined,
+            });
+        }
+    );
+
     it('saves a detail-confirmed replacement after removing the old favorite', async () => {
         const ref = { id: 42, type: 'movie' as const };
         api.getStreams.mockResolvedValueOnce([
