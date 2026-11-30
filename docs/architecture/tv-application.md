@@ -167,10 +167,14 @@ has left stops before its next record the same way, and again after each
 storage estimate it waits for and before each deletion, so it deletes no
 further lists of the source the TV opened meanwhile; only a deletion already
 running completes, which costs that source one download. "Left" follows
-`ResidentLists.generation`, which a reconnect to the same source keeps and
-opening another source changes for good, also when the TV returns to the
-first source later. The rows of such a write can then be freed while the next
-source downloads. Pruning, queued behind writes,
+`ResidentLists.departure`, a signal that a reconnect to the same source keeps
+and opening another source aborts for good, also when the TV returns to the
+first source later. At that moment the write lets its rows go and answers
+`false`, even while a record or its cleanup is still being written: only a
+`PendingRows` holder references them, and the next source may build its lists
+at once (a stored list or a server library) rather than after a download. The
+write itself still finishes its cleanup before the next queued one starts.
+Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
 passes 90%, keeping the previous copy, so viewing data keeps room. Over either
@@ -831,7 +835,9 @@ Superseding requests abort transport and lose publication rights, even if a
 transport later delivers a response. Movies, series, search and live lists append
 provider pages near the scroll boundary. A failed append preserves loaded rows
 and exposes Retry loading; repeated/duplicate pages cannot create an endless
-request loop. Source/category/query changes cancel the append lane. Returning
+request loop. Source/category/query changes cancel the append lane; a page or
+failure that arrives after the grid changed but before that cancellation runs
+publishes nothing, so it cannot start a reconnect for the next grid. Returning
 from details retains the active query's loaded items, identity and scroll offset.
 
 `VirtualCollection` windows the DOM with measured row geometry and spacer

@@ -23,8 +23,8 @@ export interface CatalogStore {
         part: string,
         fingerprint: string,
         entry: CatalogEntry,
-        /** True once the TV moved to another source: the write gives up its rows. */
-        abandoned?: () => boolean
+        /** Aborted once the TV moved to another source: the write lets its rows go at once. */
+        abandoned?: AbortSignal
     ): Promise<boolean>;
     /** Keeps only lists whose source ID maps to the fingerprint they were saved with. */
     prune(keep: Map<string, string>): Promise<void>;
@@ -44,11 +44,12 @@ export class ResidentLists {
     private failures = new Map<string, CatalogFailure>();
     private kept = new Map<string, unknown>();
     private unsaved = new Set<string>();
-    /** Changes whenever another source or account takes the lists over. */
-    private owner = 0;
+    /** Aborted whenever another source or account takes the lists over. */
+    private holder = new AbortController();
     claim(sourceId: string, fingerprint: string) {
         if (sourceId !== this.sourceId || fingerprint !== this.fingerprint) {
-            this.owner++;
+            this.holder.abort();
+            this.holder = new AbortController();
             // The previous source's provider may still be referenced while the
             // next one downloads; emptying its maps lets its lists be freed.
             this.current.clear();
@@ -78,12 +79,13 @@ export class ResidentLists {
             this.claim('', '');
     }
     /**
-     * Identifies the current holder of the lists: a reconnect to the same
-     * source keeps it, while opening another source changes it for good, also
-     * when the TV returns to the first source later.
+     * Aborted when the current holder of the lists leaves: a reconnect to the
+     * same source keeps it, while opening another source ends it for good,
+     * also when the TV returns to the first source later. Work for a holder
+     * that left, such as a save, lets its lists go at once.
      */
-    get generation() {
-        return this.owner;
+    get departure() {
+        return this.holder.signal;
     }
 }
 

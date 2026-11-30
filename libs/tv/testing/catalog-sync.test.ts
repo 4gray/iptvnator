@@ -283,21 +283,25 @@ test('a save for a source the TV left gives up its rows; a reconnect keeps savin
     await settle();
     const abandoned = store.abandoned;
     assert.ok(abandoned, 'the save can learn that the source changed');
-    assert.equal(abandoned(), false);
+    assert.equal(abandoned.aborted, false);
     before.client.dispose();
     const again = provider(store, download, resident);
-    assert.equal(abandoned(), false, 'a reconnect to the source keeps saving');
+    assert.equal(
+        abandoned.aborted,
+        false,
+        'a reconnect to the source keeps saving'
+    );
     again.client.dispose();
     const next = provider(store, async () => [], resident, {
         ...source,
         id: 'next',
         name: 'Next',
     });
-    assert.equal(abandoned(), true, 'another source took over');
+    assert.equal(abandoned.aborted, true, 'another source took over');
     next.client.dispose();
     const back = provider(store, download, resident);
     assert.equal(
-        abandoned(),
+        abandoned.aborted,
         true,
         'returning to the source later does not revive the old save'
     );

@@ -146,7 +146,9 @@ export function useCatalog(
             current.reportConnection('');
             if (!page) current.finishFocus();
         } catch (error) {
-            if (lane.current.owns(job)) {
+            // Like a page, a failure that lands after the viewer moved on
+            // belongs to a grid no longer shown: it must not start a reconnect.
+            if (lane.current.owns(job) && current.key === latest.current.key) {
                 tvLog().warn(
                     'catalog',
                     `${current.route.kind} page ${page + 1} did not load: ${describeError(error)}`

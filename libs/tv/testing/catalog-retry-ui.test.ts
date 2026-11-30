@@ -13,6 +13,23 @@ import {
     provider,
     settle,
 } from './catalog-fixtures';
+const route = (kind: 'movie' | 'series') =>
+    ({
+        view: kind === 'movie' ? 'movies' : 'series',
+        kind,
+        category: '',
+        page: 0,
+        query: '',
+    }) as Parameters<typeof useCatalog>[0];
+const titles = (kind: Kind, page: number) =>
+    Array.from({ length: 60 }, (_, i) => ({
+        id: `${kind}-${page * 60 + i}`,
+        kind,
+        title: `Title ${page * 60 + i}`,
+        sourceId: 'source',
+        providerId: String(page * 60 + i),
+        raw: {},
+    }));
 test('Retry loading downloads a list refused for its size once more, one request per press', async (t) => {
     browser(t);
     let reply: 'refuse' | 'fail' | 'list' = 'refuse';
@@ -98,31 +115,17 @@ test('a Retry loading that lands after the viewer left leaves the next grid alon
                 if (refuse) throw sizeRefusal();
             }
             return {
-                items: Array.from({ length: 60 }, (_, i) => ({
-                    id: `${kind}-${page * 60 + i}`,
-                    kind,
-                    title: `Title ${page * 60 + i}`,
-                    sourceId: 'source',
-                    providerId: String(page * 60 + i),
-                    raw: {},
-                })),
+                items: titles(kind, page),
                 total: 600,
                 page,
                 categories: [],
             };
         },
     } as unknown as ProviderClient;
-    const route = (kind: 'movie' | 'series') => ({
-        view: kind === 'movie' ? 'movies' : 'series',
-        kind,
-        category: '',
-        page: 0,
-        query: '',
-    });
     let grid: ReturnType<typeof useCatalog> | undefined;
     function Grid(props: { kind: 'movie' | 'series' }) {
         grid = useCatalog(
-            route(props.kind) as Parameters<typeof useCatalog>[0],
+            route(props.kind),
             { current: client },
             1,
             'source',
@@ -156,5 +159,55 @@ test('a Retry loading that lands after the viewer left leaves the next grid alon
     await flush();
     assert.equal(grid?.catalog.items.length, 120, 'Series keeps its pages');
     assert.ok(grid?.catalog.items.every((item) => item.kind === 'series'));
+    await act(() => render(null, root));
+});
+
+test('a list that fails after the viewer left starts no reconnect', async (t) => {
+    browser(t);
+    let fail!: () => void;
+    const client = {
+        async catalog(kind: Kind, _category: string, page: number) {
+            if (kind === 'movie')
+                await new Promise<void>((_resolve, reject) => {
+                    fail = () => reject(new ProviderRequestError(503, true));
+                });
+            return {
+                items: titles(kind, page),
+                total: 60,
+                page,
+                categories: [],
+            };
+        },
+    } as unknown as ProviderClient;
+    const reports: string[] = [];
+    let grid: ReturnType<typeof useCatalog> | undefined;
+    function Grid(props: { kind: 'movie' | 'series' }) {
+        grid = useCatalog(
+            route(props.kind),
+            { current: client },
+            1,
+            'source',
+            () => undefined,
+            'recent',
+            (message) => {
+                if (message) reports.push(message);
+            }
+        );
+        return null;
+    }
+    const root = document.createElement('div');
+    await act(() => render(h(Grid, { kind: 'movie' }), root));
+    await settle();
+    // The viewer opens Series, and Movies fails before the grid's effects run.
+    render(h(Grid, { kind: 'series' }), root);
+    fail();
+    await settle();
+    await act(() => render(h(Grid, { kind: 'series' }), root));
+    await act(async () => {
+        for (let i = 0; i < 6; i++) await settle();
+    });
+    assert.deepEqual(reports, [], 'Series shows no connection problem');
+    assert.equal(grid?.catalogError, '');
+    assert.equal(grid?.catalog.items[0]?.kind, 'series');
     await act(() => render(null, root));
 });

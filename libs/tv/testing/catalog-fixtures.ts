@@ -35,8 +35,8 @@ export class MemoryStore implements CatalogStore {
     pruned?: Map<string, string>;
     /** Every write reports that the list did not fit. */
     full = false;
-    /** The last write's check whether the TV left its source. */
-    abandoned?: () => boolean;
+    /** The last write's signal that the TV left its source. */
+    abandoned?: AbortSignal;
     private waiting: (() => void)[] = [];
     save(part: string, entry: CatalogEntry, saved = source) {
         this.entries.set(`${saved.id}/${part}`, {
@@ -57,7 +57,7 @@ export class MemoryStore implements CatalogStore {
         part: string,
         fingerprint: string,
         entry: CatalogEntry,
-        abandoned?: () => boolean
+        abandoned?: AbortSignal
     ) {
         this.abandoned = abandoned;
         if (!this.full) {
@@ -74,7 +74,7 @@ export class MemoryStore implements CatalogStore {
 
 /** Serves `list()` for whole-list actions and `categories()` for category actions. */
 export function provider(
-    store: MemoryStore,
+    store: CatalogStore,
     list: (signal: AbortSignal) => Promise<unknown>,
     resident = new ResidentLists(),
     saved = source,

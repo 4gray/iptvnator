@@ -148,19 +148,42 @@ const otherGenerations = (
 ];
 
 /**
+ * The rows a write still has to store. Only this holds them during the write,
+ * so a write for a source the TV left lets them go at once, also while a
+ * chunk or the cleanup is still being written.
+ */
+export class PendingRows {
+    readonly length: number;
+    private rows?: Row[];
+    constructor(rows: Row[]) {
+        this.rows = rows;
+        this.length = rows.length;
+    }
+    release() {
+        this.rows = undefined;
+    }
+    /** A copy of one record's rows; fails once the rows were let go. */
+    chunk(index: number) {
+        if (!this.rows)
+            throw new DOMException('The source changed.', 'AbortError');
+        return this.rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS);
+    }
+}
+
+/**
  * Writes chunks one transaction at a time while `room` allows, then switches
  * the header to them and drops the previous copy atomically.
  */
 export async function writeList(
     db: IDBDatabase,
     saved: Omit<ListHeader, 'generation' | 'chunks' | 'rows'>,
-    rows: Row[],
+    pending: PendingRows,
     room: () => Promise<boolean>
 ) {
     const { sourceId, part } = saved;
     const generation =
         saved.savedAt.toString(36) + Math.random().toString(36).slice(2, 8);
-    const count = Math.ceil(rows.length / CHUNK_ROWS);
+    const count = Math.ceil(pending.length / CHUNK_ROWS);
     try {
         for (let index = 0; index < count; index++) {
             if (!(await room()))
@@ -171,12 +194,7 @@ export async function writeList(
             const transaction = db.transaction('chunks', 'readwrite', RELAXED);
             transaction
                 .objectStore('chunks')
-                .put(rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS), [
-                    sourceId,
-                    part,
-                    generation,
-                    index,
-                ]);
+                .put(pending.chunk(index), [sourceId, part, generation, index]);
             await settled(transaction);
         }
         const transaction = db.transaction(STORES, 'readwrite');
@@ -184,7 +202,7 @@ export async function writeList(
             ...saved,
             generation,
             chunks: count,
-            rows: rows.length,
+            rows: pending.length,
         };
         transaction.objectStore('headers').put(header, [sourceId, part]);
         otherGenerations(sourceId, part, generation).forEach((range) =>

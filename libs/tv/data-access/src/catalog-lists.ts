@@ -65,8 +65,8 @@ export class CatalogLists {
     private refused = new Map<string, unknown>();
     private closed = new AbortController();
     private fingerprint: string;
-    /** The holder of the resident lists this provider claimed. */
-    private generation = 0;
+    /** Aborted once another source takes over the resident lists this provider claimed. */
+    private departure?: AbortSignal;
     private now: () => number;
     private log = tvLog();
     constructor(
@@ -83,7 +83,7 @@ export class CatalogLists {
             kept: new Map<string, unknown>(),
             unsaved: new Set<string>(),
         };
-        this.generation = cache?.resident.generation ?? 0;
+        this.departure = cache?.resident.departure;
         this.memory = lists.current;
         this.staged = lists.next;
         this.failures = lists.failures;
@@ -360,15 +360,13 @@ export class CatalogLists {
             return Promise.resolve(false);
         }
         const started = Date.now();
-        const resident = this.cache.resident;
-        const generation = this.generation;
-        const abandoned = () => resident.generation !== generation;
+        const departure = this.departure;
         return this.cache.store
-            .write(this.source.id, part, this.fingerprint, entry, abandoned)
+            .write(this.source.id, part, this.fingerprint, entry, departure)
             .catch(() => false)
             .then((saved) => {
                 // A source the TV left needs no note about its lists.
-                if (!saved && abandoned()) return false;
+                if (!saved && departure?.aborted) return false;
                 if (saved) {
                     this.unsaved.delete(part);
                     this.log.info(

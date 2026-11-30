@@ -10,6 +10,7 @@ import {
     chunkOwner,
     listHeaders,
     openCatalogDatabase,
+    PendingRows,
     readList,
     removeList,
     removeOrphans,
@@ -37,18 +38,32 @@ export class IndexedDbCatalogStore implements CatalogStore {
         sourceId: string,
         part: string,
         fingerprint: string,
-        { rows, savedAt }: CatalogEntry,
-        abandoned: () => boolean = () => false
+        entry: CatalogEntry,
+        abandoned?: AbortSignal
     ) {
         const key = JSON.stringify([sourceId, part]);
-        if (this.full.has(key)) return Promise.resolve(false);
-        return this.serial(async () => {
+        if (this.full.has(key) || abandoned?.aborted)
+            return Promise.resolve(false);
+        const savedAt = entry.savedAt;
+        // Only `pending` holds the rows: when the TV leaves the source they go
+        // and the caller is answered at once, even while a chunk or the
+        // cleanup is still being written; the next queued write waits for it.
+        const pending = new PendingRows(entry.rows);
+        let leave!: () => void;
+        const left = new Promise<boolean>((resolve) => {
+            leave = () => {
+                pending.release();
+                resolve(false);
+            };
+        });
+        abandoned?.addEventListener('abort', leave);
+        const writing = this.serial(async () => {
             const db = await this.open();
             // A write for a source the TV left stops before its next step,
-            // keeping the previous copy and other sources' lists, and lets
-            // its rows go. Each quota wait is a moment for the TV to leave.
+            // keeping the previous copy and other sources' lists. Each quota
+            // wait is a moment for the TV to leave.
             const stay = () => {
-                if (abandoned())
+                if (abandoned?.aborted)
                     throw new DOMException('The source changed.', 'AbortError');
             };
             const room = async (share: number) => {
@@ -66,7 +81,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
                 await writeList(
                     db,
                     { sourceId, part, fingerprint, savedAt },
-                    rows,
+                    pending,
                     () => room(STOP_SHARE)
                 );
                 return true;
@@ -76,6 +91,11 @@ export class IndexedDbCatalogStore implements CatalogStore {
                 throw error;
             }
         }).catch(() => false);
+        void writing.then(() => {
+            abandoned?.removeEventListener('abort', leave);
+            pending.release();
+        });
+        return Promise.race([writing, left]);
     }
     prune(keep: Map<string, string>) {
         // Queued behind writes, so chunks without a header come from an interrupted write.

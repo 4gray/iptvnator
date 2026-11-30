@@ -20,7 +20,7 @@ export {
     type CatalogStore,
 } from './catalog-cache';
 export { CatalogLists } from './catalog-lists';
-export { pruneStoredCatalogs } from './catalog-store';
+export { IndexedDbCatalogStore, pruneStoredCatalogs } from './catalog-store';
 export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
 export {
     isTvLogEntry,
