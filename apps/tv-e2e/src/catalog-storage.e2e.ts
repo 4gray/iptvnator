@@ -1,0 +1,216 @@
+import { expect, Page, test } from '@playwright/test';
+import { addSource, backend, nav, start, xtream } from './helpers';
+
+const HOUR = 60 * 60 * 1000;
+const title = (page: Page) => page.locator('.poster-card strong').first();
+
+/** Lists the saved whole lists, optionally aging them, without creating the database. */
+function storedLists(page: Page, olderBy = 0) {
+    return page.evaluate(
+        (age) =>
+            new Promise<{ sourceId: string; part: string; savedAt: number }[]>(
+                (resolve, reject) => {
+                    const open = indexedDB.open('iptvnator-tv-catalogs');
+                    open.onupgradeneeded = () => open.transaction?.abort();
+                    open.onerror = () => resolve([]);
+                    open.onsuccess = () => {
+                        const db = open.result;
+                        const transaction = db.transaction(
+                            'headers',
+                            'readwrite'
+                        );
+                        const found: {
+                            sourceId: string;
+                            part: string;
+                            savedAt: number;
+                        }[] = [];
+                        const cursor = transaction
+                            .objectStore('headers')
+                            .openCursor();
+                        cursor.onsuccess = () => {
+                            const current = cursor.result;
+                            if (!current) return;
+                            const header = {
+                                ...current.value,
+                                savedAt: current.value.savedAt - age,
+                            };
+                            if (age) current.update(header);
+                            found.push(header);
+                            current.continue();
+                        };
+                        transaction.oncomplete = () => {
+                            db.close();
+                            resolve(found);
+                        };
+                        transaction.onerror = () => {
+                            db.close();
+                            reject(transaction.error);
+                        };
+                    };
+                }
+            ),
+        olderBy
+    );
+}
+const parts = async (page: Page) =>
+    (await storedLists(page)).map((list) => list.part).sort();
+
+test('Xtream lists open from the TV after a relaunch and an old copy refreshes in the background', async ({
+    page,
+}) => {
+    await start(page);
+    let version = 'First';
+    let downloads = 0;
+    let held = Promise.resolve();
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        const action = new URL(route.request().url()).searchParams.get(
+            'action'
+        );
+        if (action !== 'get_vod_streams') return route.fallback();
+        downloads++;
+        const name = `${version} stored film`;
+        await held;
+        await route.fulfill({
+            json: {
+                payload: [
+                    {
+                        stream_id: 1,
+                        name,
+                        category_id: '1',
+                        added: '1700000000',
+                        container_extension: 'mp4',
+                    },
+                ],
+            },
+        });
+    });
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('First stored film');
+    await expect.poll(() => parts(page)).toEqual(['live', 'series', 'vod']);
+
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('First stored film');
+    expect(downloads).toBe(1);
+
+    await storedLists(page, 7 * HOUR);
+    version = 'Second';
+    let release!: () => void;
+    held = new Promise<void>((resolve) => (release = resolve));
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('First stored film');
+    await expect.poll(() => downloads).toBe(2);
+    release();
+    await expect
+        .poll(
+            async () =>
+                (await storedLists(page)).find((list) => list.part === 'vod')
+                    ?.savedAt ?? 0
+        )
+        .toBeGreaterThan(Date.now() - HOUR);
+    await expect(title(page)).toHaveText('First stored film');
+
+    await nav(page, 'Home');
+    await expect(page.getByText('Second stored film').first()).toBeVisible();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('Second stored film');
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('Second stored film');
+    expect(downloads).toBe(2);
+});
+
+test('an M3U playlist opens from the TV after a relaunch without parsing it again', async ({
+    page,
+}) => {
+    await start(page);
+    let parses = 0;
+    await page.route(`${backend}/parse?**`, (route) => {
+        parses++;
+        return route.fulfill({
+            json: {
+                playlist: {
+                    items: [
+                        {
+                            name: 'Stored playlist film',
+                            url: `${xtream}/movie/stored.mp4`,
+                        },
+                    ],
+                },
+            },
+        });
+    });
+    await addSource(page, 'm3u');
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('Stored playlist film');
+    await expect.poll(() => parts(page)).toEqual(['playlist']);
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('Stored playlist film');
+    expect(parses).toBe(1);
+});
+
+test('removing a source deletes its stored lists', async ({ page }) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await expect.poll(() => parts(page)).toEqual(['live', 'series', 'vod']);
+    page.on('dialog', (dialog) => void dialog.accept());
+    await nav(page, 'Sources');
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect.poll(() => parts(page)).toEqual([]);
+});
+
+test('nearly full storage deletes other sources lists and stores nothing past the limit', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const usage = () => Number(sessionStorage.getItem('fixture-usage'));
+        Object.defineProperty(navigator, 'storage', {
+            configurable: true,
+            value: { estimate: async () => ({ usage: usage(), quota: 100 }) },
+        });
+    });
+    await start(page);
+    await addSource(page, 'xtream', { name: 'First' });
+    await expect.poll(() => parts(page)).toEqual(['live', 'series', 'vod']);
+    await page.evaluate(() => sessionStorage.setItem('fixture-usage', '85'));
+    await addSource(page, 'xtream', {
+        name: 'Second',
+        username: 'marketing',
+        password: 'marketing',
+    });
+    await expect(page.locator('.poster-card').first()).toBeVisible();
+    await expect.poll(() => parts(page)).toEqual([]);
+
+    await page.evaluate(() => sessionStorage.setItem('fixture-usage', '10'));
+    await page.reload();
+    await expect
+        .poll(async () =>
+            (await storedLists(page)).map((list) => list.part).sort()
+        )
+        .toEqual(['live', 'series', 'vod']);
+});
+
+test('the storage switch keeps lists in memory only', async ({ page }) => {
+    await page.addInitScript(() =>
+        localStorage.setItem('iptvnator.tv.disableCatalogStorage', '1')
+    );
+    await start(page);
+    let downloads = 0;
+    page.on('request', (request) => {
+        if (
+            new URL(request.url()).searchParams.get('action') ===
+            'get_vod_streams'
+        )
+            downloads++;
+    });
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toBeVisible();
+    expect(downloads).toBe(2);
+    expect(await parts(page)).toEqual([]);
+});

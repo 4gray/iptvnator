@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+    catalogFingerprint,
     createProvider,
     createProviderGateway,
+    pruneStoredCatalogs,
     ProviderUnavailableError,
     XtreamAccountError,
 } from '@iptvnator/tv/data-access';
@@ -67,6 +69,13 @@ export function useProvider(
         : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
     const enabled = storageReady && !!active;
+    // Stored lists of removed sources, or saved under old credentials, are deleted.
+    const library = data.sources
+        .map((s) => `${s.id}:${catalogFingerprint(s)}`)
+        .join('\n');
+    useEffect(() => {
+        if (storageReady) void pruneStoredCatalogs(data.sources);
+    }, [storageReady, library]);
     const status =
         enabled &&
         result?.key === connectionKey &&

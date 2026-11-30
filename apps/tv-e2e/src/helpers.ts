@@ -155,6 +155,19 @@ export async function addSource(
     if (options.connects !== false)
         await expect(page.locator('.error')).toBeHidden();
 }
+/** Deletes the lists the TV stored, so the next load downloads them again. */
+export async function forgetStoredLists(page: Page) {
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(
+                    'iptvnator-tv-catalogs'
+                );
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            })
+    );
+}
 export async function nav(page: Page, label: string, openAllChannels = true) {
     await page
         .getByRole('navigation')

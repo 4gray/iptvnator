@@ -1,12 +1,25 @@
 import { Source, ProviderClient } from '@iptvnator/tv/util';
 import { ProviderTransport } from './transport';
 import type { ProviderGateway } from './gateway';
+import { catalogFingerprint } from './catalog-lists';
+import { defaultCatalogCache } from './catalog-store';
 import { XtreamProvider } from './xtream';
 import { StalkerProvider } from './stalker';
 import { M3uProvider } from './m3u';
 export * from './storage';
 export * from './player';
 export { ProviderTransport };
+export {
+    CATALOG_REFRESH_MS,
+    CatalogLists,
+    ResidentLists,
+    catalogFingerprint,
+    pruneCatalogs,
+    type CatalogCache,
+    type CatalogEntry,
+    type CatalogStore,
+} from './catalog-lists';
+export { pruneStoredCatalogs } from './catalog-store';
 export { XtreamAccountError } from '@iptvnator/portal/xtream/client';
 export {
     PROVIDER_CLIENT_TIMEOUT_MS,
@@ -36,13 +49,17 @@ export {
 export function createProvider(
     source: Source,
     transport: ProviderGateway,
-    save: (s: Source) => Promise<void>
+    save: (s: Source) => Promise<void>,
+    /** Defaults to the TV's stored lists where IndexedDB is available. */
+    cache = defaultCatalogCache()
 ): ProviderClient {
+    // Only the opened source's whole lists stay in memory, whatever its provider.
+    cache?.resident.retain(new Map([[source.id, catalogFingerprint(source)]]));
     if (source.provider === 'xtream')
-        return new XtreamProvider(source, transport);
+        return new XtreamProvider(source, transport, cache);
     if (source.provider === 'stalker')
         return new StalkerProvider(source, transport, save);
-    return new M3uProvider(source, transport);
+    return new M3uProvider(source, transport, cache);
 }
 
 export { StalkerSession } from './stalker-session';

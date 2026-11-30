@@ -1,0 +1,237 @@
+import type { CatalogEntry } from './catalog-lists';
+
+type Row = Record<string, unknown>;
+const DATABASE = 'iptvnator-tv-catalogs';
+const VERSION = 1;
+const STORES = ['headers', 'chunks'];
+/** Small records keep each write and its memory bounded on Chromium 68 TVs. */
+const CHUNK_ROWS = 10000;
+/** Lists can be downloaded again, so writes need not wait for the disk. */
+const RELAXED = { durability: 'relaxed' } as IDBTransactionOptions;
+
+/** One saved list; its rows live in `chunks` records keyed [source, part, generation, index]. */
+export interface ListHeader {
+    sourceId: string;
+    part: string;
+    fingerprint: string;
+    savedAt: number;
+    generation: string;
+    chunks: number;
+    rows: number;
+}
+
+function isHeader(value: unknown): value is ListHeader {
+    const header = value as ListHeader | undefined;
+    return (
+        !!header &&
+        typeof header.sourceId === 'string' &&
+        typeof header.part === 'string' &&
+        typeof header.fingerprint === 'string' &&
+        typeof header.generation === 'string' &&
+        typeof header.savedAt === 'number' &&
+        typeof header.rows === 'number' &&
+        Number.isInteger(header.chunks) &&
+        header.chunks >= 0
+    );
+}
+
+function settled(transaction: IDBTransaction) {
+    return new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = transaction.onabort = () =>
+            reject(transaction.error ?? new Error('Stored lists failed.'));
+    });
+}
+
+function requested<T>(request: IDBRequest<T>) {
+    return new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+/** Usage as the browser reports it: compressed, but deleted data counts until compaction. */
+export async function usageShare() {
+    try {
+        const estimate = await navigator.storage?.estimate?.();
+        return estimate?.quota ? (estimate.usage ?? 0) / estimate.quota : 0;
+    } catch {
+        return 0;
+    }
+}
+
+export const chunkOwner = (key: unknown[]) => JSON.stringify(key.slice(0, 3));
+
+export function openCatalogDatabase(closed: () => void) {
+    return new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(DATABASE, VERSION);
+        request.onupgradeneeded = () => {
+            STORES.forEach((name) => {
+                if (!request.result.objectStoreNames.contains(name))
+                    request.result.createObjectStore(name);
+            });
+        };
+        request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = db.onclose = () => {
+                db.close();
+                closed();
+            };
+            resolve(db);
+        };
+        request.onerror = () =>
+            reject(request.error ?? new Error('Stored lists failed.'));
+        request.onblocked = () =>
+            reject(new Error('Stored lists are open in another window.'));
+    });
+}
+
+export function readList(
+    db: IDBDatabase,
+    sourceId: string,
+    part: string,
+    fingerprint: string
+) {
+    return new Promise<CatalogEntry | undefined>((resolve, reject) => {
+        const transaction = db.transaction(STORES, 'readonly');
+        let entry: CatalogEntry | undefined;
+        const head = transaction.objectStore('headers').get([sourceId, part]);
+        head.onsuccess = () => {
+            const header = head.result as unknown;
+            if (!isHeader(header) || header.fingerprint !== fingerprint) return;
+            const chunks: unknown[] = new Array(header.chunks);
+            let pending = header.chunks;
+            const finish = () => {
+                const rows: Row[] = [];
+                for (const chunk of chunks) {
+                    if (!Array.isArray(chunk)) return;
+                    for (const row of chunk) rows.push(row as Row);
+                }
+                if (rows.length === header.rows)
+                    entry = { rows, savedAt: header.savedAt };
+            };
+            if (!pending) finish();
+            // Separate requests let input events run between large chunks.
+            for (let index = 0; index < header.chunks; index++) {
+                const request = transaction
+                    .objectStore('chunks')
+                    .get([sourceId, part, header.generation, index]);
+                request.onsuccess = () => {
+                    chunks[index] = request.result;
+                    if (!--pending) finish();
+                };
+            }
+        };
+        transaction.oncomplete = () => resolve(entry);
+        transaction.onerror = transaction.onabort = () =>
+            reject(transaction.error ?? new Error('Stored lists failed.'));
+    });
+}
+
+/** Chunk ranges of a list except one generation. */
+const otherGenerations = (
+    sourceId: string,
+    part: string,
+    generation: string
+) => [
+    IDBKeyRange.bound(
+        [sourceId, part],
+        [sourceId, part, generation],
+        false,
+        true
+    ),
+    IDBKeyRange.bound(
+        [sourceId, part, generation, []],
+        [sourceId, part, []],
+        true
+    ),
+];
+
+/**
+ * Writes chunks one transaction at a time while `room` allows, then switches
+ * the header to them and drops the previous copy atomically.
+ */
+export async function writeList(
+    db: IDBDatabase,
+    saved: Omit<ListHeader, 'generation' | 'chunks' | 'rows'>,
+    rows: Row[],
+    room: () => Promise<boolean>
+) {
+    const { sourceId, part } = saved;
+    const generation =
+        saved.savedAt.toString(36) + Math.random().toString(36).slice(2, 8);
+    const count = Math.ceil(rows.length / CHUNK_ROWS);
+    try {
+        for (let index = 0; index < count; index++) {
+            if (!(await room()))
+                throw new DOMException(
+                    'Too little space for stored lists.',
+                    'QuotaExceededError'
+                );
+            const transaction = db.transaction('chunks', 'readwrite', RELAXED);
+            transaction
+                .objectStore('chunks')
+                .put(rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS), [
+                    sourceId,
+                    part,
+                    generation,
+                    index,
+                ]);
+            await settled(transaction);
+        }
+        const transaction = db.transaction(STORES, 'readwrite');
+        const header: ListHeader = {
+            ...saved,
+            generation,
+            chunks: count,
+            rows: rows.length,
+        };
+        transaction.objectStore('headers').put(header, [sourceId, part]);
+        otherGenerations(sourceId, part, generation).forEach((range) =>
+            transaction.objectStore('chunks').delete(range)
+        );
+        await settled(transaction);
+    } catch (error) {
+        const transaction = db.transaction('chunks', 'readwrite');
+        transaction
+            .objectStore('chunks')
+            .delete(
+                IDBKeyRange.bound(
+                    [sourceId, part, generation],
+                    [sourceId, part, generation, []]
+                )
+            );
+        await settled(transaction).catch(() => undefined);
+        throw error;
+    }
+}
+
+export function removeList(db: IDBDatabase, sourceId: string, part: string) {
+    const transaction = db.transaction(STORES, 'readwrite');
+    transaction.objectStore('headers').delete([sourceId, part]);
+    transaction
+        .objectStore('chunks')
+        .delete(IDBKeyRange.bound([sourceId, part], [sourceId, part, []]));
+    return settled(transaction);
+}
+
+export async function listHeaders(db: IDBDatabase) {
+    const values = await requested(
+        db.transaction('headers', 'readonly').objectStore('headers').getAll()
+    );
+    return values.filter(isHeader);
+}
+
+/** Deletes chunks whose list no saved header names. */
+export async function removeOrphans(db: IDBDatabase, live: Set<string>) {
+    const keys = await requested(
+        db.transaction('chunks', 'readonly').objectStore('chunks').getAllKeys()
+    );
+    const orphans = keys.filter(
+        (key) => !Array.isArray(key) || !live.has(chunkOwner(key))
+    );
+    if (!orphans.length) return;
+    const transaction = db.transaction('chunks', 'readwrite');
+    orphans.forEach((key) => transaction.objectStore('chunks').delete(key));
+    await settled(transaction);
+}

@@ -61,6 +61,10 @@ keep certificates, profiles, credentials and device addresses out of Git.
 - [ ] Without a backend URL, add an Xtream account and an M3U URL: catalogs load
   directly from the providers, including HTTPS and redirected endpoints. The
   Stalker form explains that it needs a home server and does not save without one.
+- [ ] After the first load, a cold relaunch and app return open the Xtream and M3U
+  lists from the TV without downloading them again; with lists aged past six hours,
+  a background refresh replaces them on the next Home or menu visit
+  ([Stored catalogs](../architecture/tv-application.md#stored-catalogs)).
 - [ ] Browse Live, films and regular/embedded/lazy series; search, categories,
   detail Back, episode identity and focus restoration work without autoplay on focus.
 - [ ] Arrows/OK, Back 10009, text entry, pickers, phone dialogs, Settings categories,

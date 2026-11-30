@@ -25,6 +25,10 @@ dependencies were reinstalled after both merges.
   catalog lists have 310 seconds. An explicitly missing backend
   target is registered again once; upstream 404/authentication failures do not
   trigger that repair. Append-page errors retain the loaded catalog.
+- Whole Xtream lists and URL M3U playlists are saved on the TV. Reconnecting or
+  relaunching reads them instead of downloading again; a copy six hours old is
+  refreshed in the background
+  ([Stored catalogs](../architecture/tv-application.md#stored-catalogs)).
 - Recovery buttons retry the failed save, selection or playback operation.
   A progress save can be retried after leaving the player; a newer saved position
   wins over the old retry. Stale playback notices clear when leaving the session.

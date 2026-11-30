@@ -101,6 +101,54 @@ use 35 seconds. The accompanying Docker proxy allows 300 seconds to
 receive the backend's response after a playlist request. The TV transport opts
 into playlist heartbeats when its backend is hosted through Cloudflare.
 
+### Stored catalogs
+
+Xtream whole lists (`get_live_streams`, `get_vod_streams`, `get_series`) and
+URL M3U playlists are kept on the TV in their own IndexedDB database,
+`iptvnator-tv-catalogs` (`libs/tv/data-access/src/catalog-lists.ts`,
+`catalog-store.ts`, `catalog-idb.ts`). A list comes from memory, then from the
+TV, and only then from the provider; a download is saved after it is shown.
+Lists of the last opened source stay in memory when its provider is recreated,
+so returning to the app or reconnecting reads nothing again; opening any other
+source releases them. Requests for one list share a single load. Leaving the
+screen that asked for it, for example opening Movies while Home loads, does not
+stop it: the next screen joins it. Only closing the provider (switching source
+or reconnecting) cancels a download in progress.
+
+A stored list saved six hours ago or more, or later than the TV clock, is shown
+at once and downloaded again in the background, one list at a time. The next
+first-page request (Home, or a grid that is opened, filtered, sorted or
+searched) adopts the refreshed list; appended pages keep the list they started
+with. `ProviderClient.revision` changes on adoption, so a grid entered again
+afterwards reloads instead of reusing its rows. A failed refresh keeps the
+stored list without an error and is not repeated until the provider is
+recreated. As on desktop, only an actual array is a list: an account error
+object or an error page fails the download and is never shown or stored as an
+empty list.
+
+Xtream categories are still requested with every page, so labels stay current,
+and the Xtream account check on connect still needs the provider. Stalker
+catalogs, which the portal pages, and server-library M3U playlists, saved with
+their source, are not stored. Lists are keyed by source ID and a hash of
+provider, URL, username and password: renaming a source keeps its lists, and
+changing its account or removing it deletes them.
+
+Rows are written in 10,000-row records, one transaction each; a final
+transaction switches the list's header to them and deletes the previous copy,
+so an interrupted write leaves that copy in use. Pruning, queued behind writes,
+removes leftovers. A write starts only while `navigator.storage.estimate()`
+reports under 80% of the origin quota and stops before a chunk once usage
+passes 90%, keeping the previous copy, so viewing data keeps room. Over either
+limit, other sources' lists are deleted first; a list that still does not fit
+stays in memory and is retried after the app restarts. Reported usage counts
+deleted data until the browser compacts it, which Chromium 68 does later, so
+there a refreshed list may be saved only in a later session. Measured on the
+emulators: the origin quota was 43 MB on webOS 5 and 80 MB on Tizen 10, where
+a 181,000-movie list used about 12 MB and 56 MB. Storage failures are silent.
+Setting the browser storage key `iptvnator.tv.disableCatalogStorage` to `1`
+keeps lists in memory for the current connection only, as before, from the
+next reload. Retire the switch within two TV releases.
+
 ### Provider gateways
 
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
@@ -288,7 +336,8 @@ idle provider; it never automatically replaces an existing media session.
 Manual retry, a changed source/backend or network/app return resets the budget;
 a healthy minute also resets it. Failed appended pages retain their loaded rows
 and explicit Retry loading action. Reconnection recreates provider transport
-and reloads the current view. Missing backend target registrations are renewed
+and reloads the current view from lists already in memory or on the TV (see
+[Stored catalogs](#stored-catalogs)). Missing backend target registrations are renewed
 once after a backend 404; upstream errors do not trigger target renewal.
 Transport requests use the deadlines above and refuse redirects.
 
@@ -688,7 +737,8 @@ keys all parameters, including sort. This follows the existing Angular Stalker
 request and the middleware's [VOD implementation](https://github.com/iptvhakr/stalker_portal/blob/master/server/lib/vod.class.php).
 Portals that ignore ordering cannot be globally repaired by sorting one page.
 Xtream sorts matching rows before taking a client page and retains one ordered
-list of row references per provider instance. Each page uses the latest category
+list of row references per list type in each provider instance, so Home's
+three rails do not discard each other's order. Each page uses the latest category
 labels and maps only its own rows to media items. The temporary browser storage
 key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
 reload. Remove the key and reload to enable reuse. Retire the switch within two
@@ -702,7 +752,8 @@ keeps playlist order with a visible explanation; alphabetical VOD remains
 available. Live channel order and season/episode numbering are unaffected.
 
 `iptvnator-tv-user-data` is a separate IndexedDB database (schema 1 and payload
-version 1). Sources, active source, backend settings, favorites, history and
+version 1); downloaded lists use `iptvnator-tv-catalogs` instead (see
+[Stored catalogs](#stored-catalogs)). Sources, active source, backend settings, favorites, history and
 positions survive browser relaunch. Updates serialize and become visible only
 when the read/write transaction completes. Quota, open and write failures are
 visible; the application never reports an uncommitted favorite as saved.

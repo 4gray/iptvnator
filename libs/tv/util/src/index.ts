@@ -103,6 +103,8 @@ export interface ProviderClient {
         epg: boolean;
     };
     connect(signal: AbortSignal): Promise<Source>;
+    /** Changes when a refreshed whole list replaced the one a shown grid came from. */
+    revision?(kind: Kind): number;
     catalog(
         kind: Kind,
         category: string,

@@ -133,6 +133,21 @@ test('Xtream catalog pages reuse the row order and expand only the requested pag
     assert.equal(resorted.items[0].title, rows[rows.length - 1].name);
 });
 
+test('Xtream keeps each list order while Home loads the other lists', async () => {
+    const { client, reads } = provider();
+    const signal = new AbortController().signal;
+    await client.catalog('movie', '', 0, '', signal, 'title');
+    await client.catalog('series', '', 0, '', signal, 'title');
+    await client.catalog('live', '', 0, '', signal);
+    reads.title = 0;
+    const second = await client.catalog('movie', '', 1, '', signal, 'title');
+    assert.equal(
+        reads.title,
+        second.items.length,
+        'the movie order survives the series and live pages'
+    );
+});
+
 test('Xtream catalog pages use the latest category names on cached rows', async () => {
     const { client, reads, setCategories } = provider([
         { category_id: '1', category_name: 'A,2B' },

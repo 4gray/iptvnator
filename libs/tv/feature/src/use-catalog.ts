@@ -32,6 +32,7 @@ export function useCatalog(
         busy: false,
         error: '',
         more: false,
+        revision: 0,
     });
     const lane = useRef(new LatestRequest());
     const snapshot = useRef(state);
@@ -104,6 +105,12 @@ export function useCatalog(
                     progressed &&
                     result.items.length > 0 &&
                     (page + 1) * (result.pageSize || 60) < result.total,
+                // A first page may have adopted a refreshed list; appends keep the original.
+                revision: page
+                    ? previous.revision
+                    : (current.provider.current.revision?.(
+                          current.route.kind
+                      ) ?? 0),
             };
             snapshot.current = next;
             setState(next);
@@ -131,7 +138,9 @@ export function useCatalog(
         if (!active || !ready) return;
         if (
             snapshot.current.key === key &&
-            snapshot.current.catalog.items.length
+            snapshot.current.catalog.items.length &&
+            snapshot.current.revision ===
+                (provider.current?.revision?.(route.kind) ?? 0)
         ) {
             setState((s) => ({ ...s, busy: false }));
             finishFocus();
@@ -143,6 +152,7 @@ export function useCatalog(
             busy: true,
             error: '',
             more: false,
+            revision: 0,
         };
         snapshot.current = initial;
         setState(initial);
