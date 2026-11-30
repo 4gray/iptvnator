@@ -7,6 +7,8 @@ const SECRET_PAIR =
     /\b(password|passwd|pwd|username|user|login|token|access_token|api_?key|key|auth|authorization|cookie|mac|mac_?address|serial|serial_?number|sn|device_?id[12]?|signature[12]?)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s&,;]+)/gi;
 const MAC = /\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\b/gi;
 const LONG_TOKEN = /\b[0-9a-z_-]{32,}\b/gi;
+/** Setting names the app's own notices ask a viewer to change. */
+const SETTING_NAMES = ['IPTVNATOR_MAX_PROVIDER_RESPONSE_MB'];
 
 /**
  * Log text as the TV keeps it: the TV never records portal or stream
@@ -23,9 +25,10 @@ export function scrubLogText(text: string): string {
                 `${key}${separator}[hidden]`
         )
         .replace(MAC, '[hidden]')
-        // Setting names such as IPTVNATOR_MAX_PROVIDER_RESPONSE_MB stay readable.
+        // Only the app's own setting names stay readable; a token in
+        // capitals may still be a credential.
         .replace(LONG_TOKEN, (token) =>
-            /^[A-Z][A-Z_]+$/.test(token) ? token : '[hidden]'
+            SETTING_NAMES.includes(token) ? token : '[hidden]'
         )
         .replace(/\s+/g, ' ')
         .trim();

@@ -58,12 +58,15 @@ export class CatalogLists {
     private listeners = new Set<() => void>();
     /**
      * Lists a gateway refused for their size, per provider: every caller would
-     * otherwise download the same oversized list again. Update now, Retry
-     * connection or the next provider try once more.
+     * otherwise download the same oversized list again. Update now (also for
+     * a grid's Retry loading), Retry connection or the next provider try once
+     * more.
      */
     private refused = new Map<string, unknown>();
     private closed = new AbortController();
     private fingerprint: string;
+    /** The holder of the resident lists this provider claimed. */
+    private generation = 0;
     private now: () => number;
     private log = tvLog();
     constructor(
@@ -80,6 +83,7 @@ export class CatalogLists {
             kept: new Map<string, unknown>(),
             unsaved: new Set<string>(),
         };
+        this.generation = cache?.resident.generation ?? 0;
         this.memory = lists.current;
         this.staged = lists.next;
         this.failures = lists.failures;
@@ -353,8 +357,8 @@ export class CatalogLists {
         }
         const started = Date.now();
         const resident = this.cache.resident;
-        const abandoned = () =>
-            !resident.holds(this.source.id, this.fingerprint);
+        const generation = this.generation;
+        const abandoned = () => resident.generation !== generation;
         return this.cache.store
             .write(this.source.id, part, this.fingerprint, entry, abandoned)
             .catch(() => false)

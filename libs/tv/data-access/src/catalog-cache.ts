@@ -44,8 +44,11 @@ export class ResidentLists {
     private failures = new Map<string, CatalogFailure>();
     private kept = new Map<string, unknown>();
     private unsaved = new Set<string>();
+    /** Changes whenever another source or account takes the lists over. */
+    private owner = 0;
     claim(sourceId: string, fingerprint: string) {
         if (sourceId !== this.sourceId || fingerprint !== this.fingerprint) {
+            this.owner++;
             // The previous source's provider may still be referenced while the
             // next one downloads; emptying its maps lets its lists be freed.
             this.current.clear();
@@ -74,9 +77,13 @@ export class ResidentLists {
         if (this.sourceId && keep.get(this.sourceId) !== this.fingerprint)
             this.claim('', '');
     }
-    /** Whether these lists still belong to the source and account. */
-    holds(sourceId: string, fingerprint: string) {
-        return sourceId === this.sourceId && fingerprint === this.fingerprint;
+    /**
+     * Identifies the current holder of the lists: a reconnect to the same
+     * source keeps it, while opening another source changes it for good, also
+     * when the TV returns to the first source later.
+     */
+    get generation() {
+        return this.owner;
     }
 }
 

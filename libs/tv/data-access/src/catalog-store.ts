@@ -44,12 +44,18 @@ export class IndexedDbCatalogStore implements CatalogStore {
         if (this.full.has(key)) return Promise.resolve(false);
         return this.serial(async () => {
             const db = await this.open();
-            // A write for a source the TV left stops before its next chunk,
-            // keeping the previous copy and letting the rows go.
-            const room = (share: number) => {
+            // A write for a source the TV left stops before its next step,
+            // keeping the previous copy and other sources' lists, and lets
+            // its rows go. Each quota wait is a moment for the TV to leave.
+            const stay = () => {
                 if (abandoned())
                     throw new DOMException('The source changed.', 'AbortError');
-                return this.makeRoom(db, sourceId, share);
+            };
+            const room = async (share: number) => {
+                stay();
+                const fits = await this.makeRoom(db, sourceId, share, stay);
+                stay();
+                return fits;
             };
             try {
                 if (!(await room(START_SHARE)))
@@ -93,14 +99,21 @@ export class IndexedDbCatalogStore implements CatalogStore {
     /**
      * Above `share`, deletes other sources' lists. Newer browsers free that
      * space at once; on Chromium 68 reported usage drops only after compaction,
-     * so the write may wait for a later session.
+     * so the write may wait for a later session. `stay` throws once the write
+     * no longer belongs to the shown source, whose lists it must not delete.
      */
-    private async makeRoom(db: IDBDatabase, sourceId: string, share: number) {
+    private async makeRoom(
+        db: IDBDatabase,
+        sourceId: string,
+        share: number,
+        stay: () => void = () => undefined
+    ) {
         const used = await usageShare();
         if (used <= share) return true;
         let removed = 0;
         for (const header of await listHeaders(db))
             if (header.sourceId !== sourceId) {
+                stay();
                 await removeList(db, header.sourceId, header.part);
                 removed++;
             }

@@ -309,6 +309,85 @@ test('nearly full storage deletes other sources lists and stores nothing past th
         .toEqual(['live', 'series', 'vod']);
 });
 
+test('a save for a source the TV left deletes no lists of the source it opened', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const held: (() => void)[] = [];
+        const fixture = window as unknown as {
+            heldEstimates: number;
+            releaseEstimates: () => void;
+        };
+        fixture.heldEstimates = 0;
+        fixture.releaseEstimates = () => {
+            sessionStorage.removeItem('fixture-hold');
+            held.splice(0).forEach((release) => release());
+        };
+        Object.defineProperty(navigator, 'storage', {
+            configurable: true,
+            value: {
+                estimate: async () => {
+                    if (sessionStorage.getItem('fixture-hold')) {
+                        fixture.heldEstimates++;
+                        await new Promise<void>((resolve) =>
+                            held.push(resolve)
+                        );
+                    }
+                    return {
+                        usage: Number(sessionStorage.getItem('fixture-usage')),
+                        quota: 100,
+                    };
+                },
+            },
+        });
+    });
+    await start(page);
+    await addSource(page, 'xtream', { name: 'First' });
+    await expect.poll(() => parts(page)).toEqual(['live', 'series', 'vod']);
+    const first = (await storedLists(page))[0].sourceId;
+    const firstParts = async () =>
+        (await storedLists(page))
+            .filter((list) => list.sourceId === first)
+            .map((list) => list.part)
+            .sort();
+    // Second's save waits for its storage estimate, which reports nearly full storage.
+    await page.evaluate(() => {
+        sessionStorage.setItem('fixture-usage', '85');
+        sessionStorage.setItem('fixture-hold', '1');
+    });
+    await addSource(page, 'xtream', {
+        name: 'Second',
+        username: 'marketing',
+        password: 'marketing',
+    });
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    (window as unknown as { heldEstimates: number })
+                        .heldEstimates
+            )
+        )
+        .toBeGreaterThan(0);
+    // The viewer opens First again while Second's save still waits.
+    await nav(page, 'Sources');
+    await page
+        .locator('.source-row', { hasText: 'First' })
+        .getByRole('button')
+        .first()
+        .click();
+    await expect(
+        page.getByRole('heading', { name: 'Films · First' })
+    ).toBeVisible();
+    await page.evaluate(() =>
+        (
+            window as unknown as { releaseEstimates: () => void }
+        ).releaseEstimates()
+    );
+    // Long enough for the released save to delete lists, had it gone on.
+    await page.waitForTimeout(1500);
+    expect(await firstParts()).toEqual(['live', 'series', 'vod']);
+});
 test('the storage switch keeps lists in memory only', async ({ page }) => {
     await page.addInitScript(() =>
         localStorage.setItem('iptvnator.tv.disableCatalogStorage', '1')

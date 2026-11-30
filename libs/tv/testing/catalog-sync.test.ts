@@ -295,6 +295,13 @@ test('a save for a source the TV left gives up its rows; a reconnect keeps savin
     });
     assert.equal(abandoned(), true, 'another source took over');
     next.client.dispose();
+    const back = provider(store, download, resident);
+    assert.equal(
+        abandoned(),
+        true,
+        'returning to the source later does not revive the old save'
+    );
+    back.client.dispose();
 });
 test('a list refused for its size is not downloaded again until Update now', async () => {
     const store = new MemoryStore();

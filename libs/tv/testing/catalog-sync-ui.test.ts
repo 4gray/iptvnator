@@ -8,11 +8,13 @@ import {
     useReconnect,
 } from '@iptvnator/tv/feature';
 import { VirtualCollection } from '@iptvnator/tv/ui';
+import { ProviderRequestError } from '@iptvnator/tv/data-access';
 import type { Kind, ProviderClient } from '@iptvnator/tv/util';
 import { browser } from './dom';
 import {
     first,
     held,
+    lists,
     MemoryStore,
     movie,
     NOW,
@@ -291,4 +293,59 @@ test('a list that loads for minutes and then fails uses up a retry', async (t) =
     t.mock.timers.tick(61_000);
     await show(true, false);
     assert.match(status, /\(2\/4\)/, 'a minute spent loading is not healthy');
+});
+
+test('Retry loading downloads a list refused for its size once more', async (t) => {
+    browser(t);
+    let refuse = true;
+    const { client, calls } = provider(new MemoryStore(), async () => {
+        if (refuse)
+            throw new ProviderRequestError(
+                413,
+                false,
+                false,
+                false,
+                'PROVIDER_RESPONSE_TOO_LARGE'
+            );
+        return [movie('Fits now', 1)];
+    });
+    let grid: ReturnType<typeof useCatalog> | undefined;
+    function Grid() {
+        grid = useCatalog(
+            {
+                view: 'movies',
+                kind: 'movie',
+                category: '',
+                page: 0,
+                query: '',
+            },
+            { current: client },
+            1,
+            'source',
+            () => undefined,
+            'recent'
+        );
+        return null;
+    }
+    const flush = () =>
+        act(async () => {
+            for (let i = 0; i < 6; i++) await settle();
+        });
+    const root = document.createElement('div');
+    await act(() => render(h(Grid, {}), root));
+    await flush();
+    assert.match(grid?.catalogError ?? '', /too large/);
+    assert.equal(lists(calls).length, 1);
+    // The home server's limit was raised; the viewer presses Retry loading.
+    refuse = false;
+    grid?.loadMore();
+    await flush();
+    assert.equal(lists(calls).length, 2, 'the list is asked for once more');
+    assert.equal(grid?.catalogError, '');
+    assert.deepEqual(
+        grid?.catalog.items.map((item) => item.title),
+        ['Fits now']
+    );
+    await act(() => render(null, root));
+    client.dispose();
 });

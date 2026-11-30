@@ -48,6 +48,8 @@ export function useCatalog(
     const snapshot = useRef(state);
     snapshot.current = state;
     const request = useRef(false);
+    /** The first page failed because a gateway refused the list for its size. */
+    const refused = useRef(false);
     const latest = useRef({
         key,
         route,
@@ -140,6 +142,7 @@ export function useCatalog(
             };
             snapshot.current = next;
             setState(next);
+            if (!page) refused.current = false;
             current.reportConnection('');
             if (!page) current.finishFocus();
         } catch (error) {
@@ -151,7 +154,10 @@ export function useCatalog(
                 // Reconnecting cannot make a list fit under a size limit.
                 const tooLarge = exceedsSizeLimit(error);
                 const message = tooLarge ? SIZE_LIMIT_ADVICE : LOAD_FAILED;
-                if (!append) current.reportConnection(message, !tooLarge);
+                if (!append) {
+                    refused.current = tooLarge;
+                    current.reportConnection(message, !tooLarge);
+                }
                 setState((s) => ({ ...s, busy: false, error: message }));
             }
         } finally {
@@ -194,7 +200,23 @@ export function useCatalog(
         catalogBusy: active && state.busy,
         catalogError: state.key === key ? state.error : '',
         hasMore: state.key === key && state.more,
-        loadMore: () => void load(snapshot.current.catalog.items.length > 0),
+        loadMore: () => {
+            const append = snapshot.current.catalog.items.length > 0;
+            const client = latest.current.provider.current;
+            // Only Retry loading asks again while an error shows: after a
+            // size refusal it downloads the list once more, as Update now
+            // does, where other loads keep the refusal.
+            if (!append && refused.current && client?.update) {
+                refused.current = false;
+                setState((s) => ({ ...s, busy: true, error: '' }));
+                void client
+                    .update(latest.current.route.kind)
+                    .catch(() => false)
+                    .then(() => load(false));
+                return;
+            }
+            void load(append);
+        },
         /**
          * Shows the first page of the newest list in place, keeping the shown
          * titles until it arrives. A grid whose own list was not replaced,

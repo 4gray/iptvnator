@@ -46,6 +46,11 @@ test('log text keeps no address, account, token or device identity', () => {
         'increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it',
         'a setting name is no token'
     );
+    assert.equal(
+        scrubLogText('rejected SYNTHETIC_DEVICE_IDENTITY_TOKEN_VALUE'),
+        'rejected [hidden]',
+        'a token in capitals is still hidden'
+    );
 });
 
 test('an address keeps no account part, even with parentheses or quotes in it', () => {

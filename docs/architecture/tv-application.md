@@ -163,8 +163,14 @@ changing its account or removing it deletes them.
 Rows are written in 10,000-row records, one transaction each; a final
 transaction switches the list's header to them and deletes the previous copy,
 so an interrupted write leaves that copy in use. A write for a source the TV
-has left (`ResidentLists.holds`) stops before its next record the same way, so
-its rows can be freed while the next source downloads. Pruning, queued behind writes,
+has left stops before its next record the same way, and again after each
+storage estimate it waits for and before each deletion, so it deletes no
+further lists of the source the TV opened meanwhile; only a deletion already
+running completes, which costs that source one download. "Left" follows
+`ResidentLists.generation`, which a reconnect to the same source keeps and
+opening another source changes for good, also when the TV returns to the
+first source later. The rows of such a write can then be freed while the next
+source downloads. Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
 passes 90%, keeping the previous copy, so viewing data keeps room. Over either
@@ -305,9 +311,10 @@ other break reads "reply was cut short" (`INTERRUPTED`) without blaming the
 provider and keeps them. Retrying a 128 MiB cut made the 1 GB webOS 5 emulator
 stop the app on the third attempt, as each attempt holds the body it received,
 so a list refused for its size is not downloaded again for other screens,
-categories or searches: Update now, Retry connection or the next start try once
-more (`CatalogLists`). A question that the viewer's cancellation or the
-request's deadline overtakes stays an abort.
+categories or searches: Update now, the grid's Retry loading, Retry connection
+or the next start try once more (`CatalogLists`, `use-catalog.ts`). A question
+that the viewer's cancellation or the request's deadline overtakes stays an
+abort.
 A reply that arrived whole but is not JSON
 rejects with a `SyntaxError` instead and reads "source sent no list"
 (`INVALID_REPLY`); both were checked on the webOS 5 and Tizen 10 engines. The service
@@ -390,8 +397,9 @@ The TV never logs portal or stream addresses, account values, tokens or source
 names. Requests are named by their API action only, and `scrubLogText` removes
 every address, up to the next space, double quote or angle bracket, since
 account names may hold parentheses or quotes, and hides credential-like values,
-MAC addresses and long tokens in any text before it is kept; setting names in
-capitals, such as `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, stay readable. A Stalker portal's
+MAC addresses and long tokens in any text before it is kept; only the setting
+name `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, which the size-limit notice names,
+stays readable. A Stalker portal's
 refusal is logged by its kind only: the portal's own words may name the
 account. Where local storage refuses the log, it stays in memory for the
 session.
