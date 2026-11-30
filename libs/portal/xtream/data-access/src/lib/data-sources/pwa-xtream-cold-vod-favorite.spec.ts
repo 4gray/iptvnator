@@ -43,7 +43,7 @@ describe('PWA cold VOD favorite actions', () => {
         localStorage.clear();
     });
 
-    it.each(['alias', 'explicit-year', 'competing-title'])(
+    it.each(['alias', 'sparse-alias', 'explicit-year', 'competing-title'])(
         'handles a first favorite with a different detail year and %s',
         async (variant) => {
             api.getStreams.mockResolvedValue([
@@ -57,7 +57,7 @@ describe('PWA cold VOD favorite actions', () => {
                     stream_id: 42,
                     name: 'Synthetic film',
                     category_id: '1',
-                    tmdb_id: 100,
+                    tmdb_id: variant === 'sparse-alias' ? undefined : 100,
                     ...(variant === 'explicit-year'
                         ? { release_year: 2020 }
                         : { releaseDate: '2020-01-01' }),
@@ -83,7 +83,7 @@ describe('PWA cold VOD favorite actions', () => {
                 },
                 'p1'
             );
-            if (variant !== 'alias') {
+            if (variant === 'explicit-year' || variant === 'competing-title') {
                 await expect(saved).rejects.toThrow(
                     'XTREAM_FAVORITE_SAVE_FAILED'
                 );
@@ -100,6 +100,31 @@ describe('PWA cold VOD favorite actions', () => {
             ]);
         }
     );
+
+    it('can reopen independently played history when the catalog only supplies a date hint', async () => {
+        api.getStreams.mockResolvedValue([
+            {
+                stream_id: 42,
+                name: 'Synthetic catalog film',
+                category_id: '1',
+                releaseDate: '2020-01-01',
+            },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        await source.addRecentItem({ id: 42, type: 'movie' }, 'p1', undefined, {
+            title: 'Synthetic played film',
+            tmdbId: 100,
+            releaseYear: 2021,
+        });
+        expect(await source.getRecentItems('p1')).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic played film',
+                catalog_status: 'present',
+                tmdb_id: 100,
+                release_year: 2021,
+            }),
+        ]);
+    });
 
     it('leaves catalog metadata unchanged when a detail patch has no usable fields', async () => {
         api.getStreams.mockResolvedValue([

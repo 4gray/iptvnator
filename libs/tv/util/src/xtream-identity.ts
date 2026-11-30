@@ -47,20 +47,26 @@ export function keepsLocalXtreamCatalogYear(
     );
 }
 
-export function confirmsLocalXtreamMovieDetailYear(
+export function ignoresXtreamCatalogMovieYear(
     item: Media,
     details: Record<string, unknown>
 ) {
+    if (
+        item.kind !== 'movie' ||
+        item.raw.sharedReference ||
+        item.raw.sharedFavoriteIncarnation ||
+        item.raw.sharedFavoriteEditIncarnation
+    )
+        return false;
+    const catalogYearIsHint = !releaseYear(item.raw.release_year);
     const saved = savedXtreamFavoriteHints(item);
+    if (!saved) return catalogYearIsHint;
     return (
-        item.kind === 'movie' &&
         !!item.raw.localFavoriteHints &&
-        !item.raw.sharedReference &&
-        !item.raw.sharedFavoriteIncarnation &&
-        !item.raw.sharedFavoriteEditIncarnation &&
-        !!saved?.tmdbId &&
         confirmsXtreamFavoriteIdentity(saved, xtreamDetailHints(details)) &&
-        xtreamFavoriteHints(item.raw).tmdbId === saved.tmdbId
+        (catalogYearIsHint ||
+            (!!saved.tmdbId &&
+                xtreamFavoriteHints(item.raw).tmdbId === saved.tmdbId))
     );
 }
 

@@ -134,6 +134,43 @@ it.each([true, false])(
     }
 );
 
+it.each([true, false])(
+    'projects a shared favorite with a different catalog date hint (SQLite %s)',
+    async (sqlite) => {
+        const f = fixture();
+        f.entry.record.state.snapshot = {
+            title: candidate.title,
+            tmdbId: '100',
+            releaseYear: '2021',
+        };
+        const catalog = {
+            ...candidate,
+            release_year: null,
+            catalog_release_year: 2020,
+        };
+        const raw = {
+            getFavorites: async () => [],
+            getContentByXtreamId: async () => catalog,
+        } as unknown as IXtreamDataSource;
+        const rows = await new FavoritesXtreamAdapter(
+            f.client,
+            () => true,
+            sqlite,
+            unlocked
+        ).project(raw, 'synthetic-source');
+        expect(rows[0]).toMatchObject({
+            id: 77,
+            tmdb_id: 100,
+            release_year: 2021,
+            catalog_status: 'present',
+        });
+        expect(rows[0].catalog_missing_reason).toBeUndefined();
+        expect(xtreamFavoriteSnapshot(catalog)).not.toHaveProperty(
+            'releaseYear'
+        );
+    }
+);
+
 it('keeps compatible retained identity and availability in a backup with shared zero hints', async () => {
     const f = fixture();
     const entry: XtreamPlaylistBackupEntry = {

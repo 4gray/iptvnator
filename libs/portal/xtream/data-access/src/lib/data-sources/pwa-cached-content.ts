@@ -1,5 +1,3 @@
-export const CATALOG_YEAR_FROM_ALIAS = Symbol();
-
 /** Provider catalog shape retained by the session cache before collection mapping. */
 export interface XtreamCachedContentItem {
     readonly added?: string;
@@ -15,6 +13,7 @@ export interface XtreamCachedContentItem {
     readonly poster_url?: string;
     readonly rating?: string | number;
     readonly release_year?: string | number | null;
+    readonly catalog_release_year?: number | null;
     readonly releaseDate?: string;
     readonly releasedate?: string;
     readonly series_id?: number;

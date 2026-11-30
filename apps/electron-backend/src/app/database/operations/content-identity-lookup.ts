@@ -42,7 +42,8 @@ export async function getContentByXtreamId(
         .select({
             ...selectContentFields(),
             tmdb_id: schema.content.tmdbId,
-            release_year: rankedYear,
+            release_year: schema.content.releaseYear,
+            catalog_release_year: schema.content.catalogReleaseYear,
         })
         .from(schema.content)
         .innerJoin(

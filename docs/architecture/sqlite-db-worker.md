@@ -780,9 +780,10 @@ use the selected internal row ID consistently. Import completion reconciles link
 metadata; detail enrichment also updates the snapshot. Known identity conflicts
 remain unresolved. See [Xtream compatibility](./xtream-portal-compatibility.md#durable-electron-favorites).
 
-The lookup returns the catalog row's `tmdb_id` and `release_year` with its
-title and poster. Synchronized Xtream history uses those returned fields to
-confirm the match before showing the catalog title and artwork.
+The lookup returns `tmdb_id`, `release_year` and `catalog_release_year` alongside
+title and poster. Shared Favorites and Recently Viewed use the first two fields
+as identity evidence. The catalog hint remains separate even when it helped
+select the row.
 
 The lookup also accepts an optional local `categoryId` restriction, independent
 of TMDB/year evidence. Cold detail Back uses it to verify route membership before

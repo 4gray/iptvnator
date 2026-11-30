@@ -1,8 +1,5 @@
 import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
-import {
-    CATALOG_YEAR_FROM_ALIAS,
-    type XtreamCachedContentItem,
-} from './pwa-cached-content';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,
     XtreamCollectionRef,
@@ -165,8 +162,8 @@ export function findCollectionItems(
             const previous = candidates.get(key);
             if (
                 !previous ||
-                collectionMatchRank(saved, item, !preferred?.[key]) >=
-                    collectionMatchRank(saved, previous, !preferred?.[key])
+                collectionMatchRank(saved, item) >=
+                    collectionMatchRank(saved, previous)
             )
                 candidates.set(key, item);
         }
@@ -224,15 +221,17 @@ export function findCollectionItems(
 }
 
 /** Compare duplicates against the original snapshot, never an earlier candidate. */
-function collectionMatchRank(
+export function collectionMatchRank(
     saved: CollectionIdentity | undefined,
-    item: XtreamContentItem,
-    allowCatalogYear: boolean
+    item: XtreamContentItem
 ): number {
-    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 3;
-    if (allowCatalogYear && collectionHasAlternateCatalogYear(saved, item))
-        return 2;
-    return collectionSnapshotMatchesContent(saved, item, true) ? 1 : 0;
+    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 4;
+    if (!collectionSnapshotMatchesContent(saved, item, true)) return 0;
+    return hasOnlyCatalogReleaseYear(item) && saved.release_year != null
+        ? item.catalog_release_year === saved.release_year
+            ? 3
+            : 1
+        : 2;
 }
 
 export function collectionRefIdentity(ref: XtreamCollectionRef) {
@@ -248,23 +247,11 @@ export function collectionRefIdentity(ref: XtreamCollectionRef) {
 
 export type CollectionIdentity = Pick<
     XtreamContentItem,
-    'tmdb_id' | 'release_year'
-> & { [CATALOG_YEAR_FROM_ALIAS]?: boolean };
+    'tmdb_id' | 'release_year' | 'catalog_release_year'
+>;
 
-export function collectionHasAlternateCatalogYear(
-    saved: CollectionIdentity,
-    current: CollectionIdentity | undefined
-): boolean {
-    if (!current?.[CATALOG_YEAR_FROM_ALIAS]) return false;
-    const known = normalizeCollectionIdentity(saved);
-    const catalog = normalizeCollectionIdentity(current);
-    return (
-        known.tmdb_id !== undefined &&
-        known.tmdb_id === catalog.tmdb_id &&
-        known.release_year !== undefined &&
-        catalog.release_year !== undefined &&
-        known.release_year !== catalog.release_year
-    );
+export function hasOnlyCatalogReleaseYear(current: CollectionIdentity) {
+    return current.catalog_release_year != null && current.release_year == null;
 }
 
 /** Catalog evidence must confirm every saved identity field before replacing metadata. */
@@ -301,21 +288,21 @@ export function mergeCollectionItem(
     allowCatalogYear: boolean
 ): XtreamContentItem {
     if (!saved) return current;
+    const hasCatalogDate = hasOnlyCatalogReleaseYear(current);
+    const compatible = collectionSnapshotMatchesContent(saved, current, true);
+    const confirmed = collectionSnapshotMatchesContent(saved, current);
     const alternateYear =
         allowCatalogYear &&
-        saved.catalog_missing_reason !== 'identity_conflict' &&
-        collectionHasAlternateCatalogYear(saved, current);
-    if (
-        !alternateYear &&
-        !collectionSnapshotMatchesContent(saved, current, true)
-    ) {
+        allowsSparseCollectionMatch(saved) &&
+        hasCatalogDate;
+    if (!compatible || (!confirmed && hasCatalogDate && !allowCatalogYear)) {
         return {
             ...saved,
             catalog_status: 'missing',
             catalog_missing_reason: 'identity_conflict',
         };
     }
-    if (!collectionSnapshotMatchesContent(saved, current))
+    if (!confirmed)
         return {
             ...saved,
             ...(alternateYear || saved.catalog_missing_reason === 'absent'
@@ -346,6 +333,14 @@ export function mergeCollectionItem(
         added_at: saved.added_at ?? current.added_at,
         position: saved.position ?? current.position,
     };
+}
+
+export function allowsSparseCollectionMatch(saved: XtreamContentItem): boolean {
+    const reason = saved.catalog_missing_reason;
+    return (
+        reason !== 'identity_conflict' &&
+        (saved.catalog_status !== 'missing' || reason === 'absent')
+    );
 }
 
 export function deduplicateRecentItems(

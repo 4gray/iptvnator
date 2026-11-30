@@ -246,6 +246,10 @@ compatible saved metadata; legacy optional-cache-only imports remain optional.
 Duplicate category rows are ranked against the original collection snapshot:
 fully confirming rows take precedence over compatible sparse rows, which take
 precedence over conflicting rows. Favorite and Recent choose independently.
+Catalog date aliases rank sparse matches through `catalog_release_year`. A
+typed row with only a date hint can restore routing for a compatible local
+snapshot while keeping its stored identity. Conflicting candidates retain the
+missing status until stronger evidence confirms the saved title.
 Catalog hydration keeps the saved snapshot separate from current provider rows.
 Only a row confirming every saved TMDB ID/year may refresh that snapshot;
 missing, partially confirmed or conflicting identity retains the original title,
@@ -1232,8 +1236,9 @@ descriptors also fall back to the catalog title and poster after `info` and
 A new PWA favorite from a cold detail hydrates only its typed catalog when
 needed. When the initial detail backfill ran before catalog hydration, the
 explicit save applies that metadata to the compatible current row.
-Catalog date aliases can give way to the detail year on first save when the
-typed provider ID and TMDB ID agree and the catalog has no competing TMDB ID.
+The first save can record the detail year for a typed catalog row with a date
+hint when the known identity fields are compatible and no candidate supplies
+contrary evidence.
 Retained Favorite/Recent snapshots keep the existing identity, conflict and quota
 protection; adding a favorite cannot rewrite an older saved movie implicitly.
 

@@ -63,7 +63,7 @@ it('resolves typed duplicates by source, category and historical identity on SQL
         const identityMatches = [];
         for (const identity of [{ releaseYear: 1895 }, { releaseYear: 1901 }, { releaseYear: 10000, tmdbId: 0 }]) {
             const row = await lookup(db, 42, 'synthetic-import', 'movie', identity);
-            identityMatches.push({ title: row?.title, year: row?.release_year });
+            identityMatches.push({ title: row?.title, year: row?.release_year, catalogYear: row?.catalog_release_year });
         }
         console.log(JSON.stringify({ results, identityMatches }));
         sqlite.close();
@@ -88,8 +88,8 @@ it('resolves typed duplicates by source, category and historical identity on SQL
     );
     expect(results).toEqual([81, null, null, null, 71, null, 81, 71, null, 71]);
     expect(identityMatches).toEqual([
-        { title: 'Synthetic historical film', year: 1895 },
-        { title: 'Synthetic sparse film', year: null },
-        { title: 'Synthetic modern film', year: 2000 },
+        { title: 'Synthetic historical film', year: null, catalogYear: 1895 },
+        { title: 'Synthetic sparse film', year: null, catalogYear: null },
+        { title: 'Synthetic modern film', year: 2000, catalogYear: null },
     ]);
 });

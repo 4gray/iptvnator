@@ -6,7 +6,7 @@ import {
     findEpisode,
     confirmsXtreamFavoriteIdentity,
     confirmXtreamFavoriteDetails,
-    confirmsLocalXtreamMovieDetailYear,
+    ignoresXtreamCatalogMovieYear,
     keepsLocalXtreamCatalogYear,
     shouldCompareXtreamDetailReleaseYear,
     xtreamDetailHints,
@@ -144,15 +144,14 @@ export function validateXtreamFavoriteDetails(
     if (source && source.streamId !== Number(item.providerId)) return false;
     const checkDetailYear = shouldCompareXtreamDetailReleaseYear(item, details);
     let expected = xtreamMediaFavoriteHints(item);
-    const confirmedDetailYear = confirmsLocalXtreamMovieDetailYear(
-        item,
-        details
-    );
+    const ignoreCatalogYear = ignoresXtreamCatalogMovieYear(item, details);
+    if (ignoreCatalogYear && !savedXtreamFavoriteHints(item))
+        expected.releaseYear = undefined;
     for (const row of candidates) {
         const actual = xtreamFavoriteHints(row);
         if (
             (!checkDetailYear && (row !== item.raw || item.kind === 'movie')) ||
-            (confirmedDetailYear && row === item.raw)
+            (ignoreCatalogYear && row === item.raw)
         )
             actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))

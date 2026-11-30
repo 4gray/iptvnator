@@ -594,6 +594,9 @@ catalog identity is confirmed again. First-time movie playback accepts the
 details' playback fields when the provider and TMDB IDs confirm the same movie.
 A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
+Catalog date aliases are hints for ordinary movie playback. A TV-only saved
+movie whose catalog only has a date hint can use fresh details that confirm
+its saved identity even when the catalog omitted the TMDB ID.
 Resumed shared Xtream episodes verify the parent and match current episode
 coordinates before using the provider's current stream ID. Episode lookups
 require confirmation of known parent hints; matching the series

@@ -45,6 +45,7 @@ export interface XtreamContent {
     // opened. See ContentMetadataPatch in @iptvnator/shared/interfaces.
     tmdb_id?: number | null;
     release_year?: number | null;
+    catalog_release_year?: number | null;
     original_title?: string | null;
     epg_channel_id?: string | null;
     tv_archive?: number | null;

@@ -3,7 +3,9 @@ import {
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
 import {
-    collectionHasAlternateCatalogYear,
+    allowsSparseCollectionMatch,
+    hasOnlyCatalogReleaseYear,
+    normalizeCollectionIdentity,
     collectionSnapshotMatchesContent,
     itemCollectionKey,
     type CollectionKey,
@@ -30,6 +32,21 @@ export function isPwaFavorite(
     );
 }
 
+function collectionHasAlternateCatalogYear(
+    saved: CollectionIdentity,
+    current: CollectionIdentity
+): boolean {
+    if (!hasOnlyCatalogReleaseYear(current)) return false;
+    const known = normalizeCollectionIdentity(saved);
+    const catalog = normalizeCollectionIdentity(current);
+    return (
+        known.tmdb_id !== undefined &&
+        known.tmdb_id === catalog.tmdb_id &&
+        known.release_year !== undefined &&
+        known.release_year !== current.catalog_release_year
+    );
+}
+
 function hasFavoriteIdentityConflict(
     storage: PwaCollectionStorage,
     playlistId: string,
@@ -45,22 +62,21 @@ function hasFavoriteIdentityConflict(
     );
     if (!saved) return false;
     const snapshots = { [key]: saved };
-    const compatibleWhenSparse =
-        saved.catalog_missing_reason !== 'identity_conflict' &&
-        !(
-            saved.catalog_status === 'missing' &&
-            saved.catalog_missing_reason !== 'absent'
-        );
+    const compatibleWhenSparse = allowsSparseCollectionMatch(saved);
     const readCatalog = () =>
         storage.resolveItems(playlistId, [key], true, snapshots).get(key);
     const actual = expected ?? readCatalog();
     if (collectionSnapshotMatchesContent(saved, actual, compatibleWhenSparse))
         return false;
-    const catalog = expected ? readCatalog() : actual;
+    if (!compatibleWhenSparse || !expected) return true;
+    const catalog = readCatalog();
     return !(
-        compatibleWhenSparse &&
+        catalog &&
         collectionHasAlternateCatalogYear(saved, catalog) &&
-        (!expected || collectionSnapshotMatchesContent(expected, catalog)) &&
+        collectionSnapshotMatchesContent(expected, {
+            tmdb_id: catalog.tmdb_id,
+            release_year: catalog.catalog_release_year,
+        }) &&
         storage.hasCurrentCatalogEvidence(playlistId, key, saved)
     );
 }

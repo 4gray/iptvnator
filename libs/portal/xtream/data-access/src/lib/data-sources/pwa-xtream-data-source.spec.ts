@@ -157,7 +157,12 @@ describe('PwaXtreamDataSource', () => {
                 )
             ).toMatchObject({
                 title: 'Synthetic confirmed',
-                release_year: releaseYear,
+                ...(kind === 'movie'
+                    ? { release_year: releaseYear }
+                    : {
+                          release_year: undefined,
+                          catalog_release_year: releaseYear,
+                      }),
             });
             expect(
                 await dataSource.getContentByXtreamId(

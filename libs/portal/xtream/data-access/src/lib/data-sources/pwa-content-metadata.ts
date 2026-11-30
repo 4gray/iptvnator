@@ -4,14 +4,14 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     normalizeXtreamCatalogFavoriteIdentity,
-    normalizeXtreamFavoriteIdentity,
     normalizeXtreamFavoriteReleaseYear,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
-    collectionHasAlternateCatalogYear,
+    collectionMatchRank,
     collectionSnapshotMatchesContent,
     collectionKey,
     cachedContentIdentity,
+    hasOnlyCatalogReleaseYear,
     itemCollectionKey,
     mergeCollectionItem,
     normalizeCollectionIdentity,
@@ -23,10 +23,7 @@ import {
     XTREAM_CONTENT_TYPES,
     type XtreamContentItem,
 } from './xtream-data-source.interface';
-import {
-    CATALOG_YEAR_FROM_ALIAS,
-    type XtreamCachedContentItem,
-} from './pwa-cached-content';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
 
 /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
@@ -44,19 +41,30 @@ export function findPwaCachedContent(
     };
     for (const type of types) {
         let compatible: XtreamContentItem | null = null;
+        let bestRank = 0;
+        let conflicting = false;
         for (const item of cache.get(`${playlistId}-${type}-content`) ?? []) {
             if (cachedContentIdentity(item, type) !== xtreamId) continue;
             const candidate = item as XtreamContentItem;
             if (accept && !accept(candidate)) continue;
             if (collectionSnapshotMatchesContent(expected, candidate))
                 return candidate;
-            if (
-                !compatible &&
-                collectionSnapshotMatchesContent(expected, candidate, true)
-            )
+            const rank = collectionMatchRank(expected, candidate);
+            if (rank === 0) conflicting = true;
+            if (rank > bestRank) {
                 compatible = candidate;
+                bestRank = rank;
+            }
         }
-        if (compatible) return compatible;
+        if (
+            compatible &&
+            (!conflicting ||
+                !hasOnlyCatalogReleaseYear(compatible) ||
+                (expected.tmdb_id != null &&
+                    compatible.tmdb_id === expected.tmdb_id &&
+                    compatible.catalog_release_year === expected.release_year))
+        )
+            return compatible;
     }
     return null;
 }
@@ -71,6 +79,9 @@ export function normalizePwaCatalogContent(
         const title = item.title ?? item.name ?? item.stream_display_name ?? '';
         const { tmdbId, releaseYear } =
             normalizeXtreamCatalogFavoriteIdentity(item);
+        const explicitYear = normalizeXtreamFavoriteReleaseYear(
+            item.release_year
+        );
         const posterUrl =
             item.poster_url ??
             item.stream_icon ??
@@ -83,11 +94,9 @@ export function normalizePwaCatalogContent(
         return {
             ...item,
             tmdb_id: tmdbId,
-            release_year: releaseYear,
-            [CATALOG_YEAR_FROM_ALIAS]:
-                releaseYear !== undefined &&
-                normalizeXtreamFavoriteReleaseYear(item.release_year) ===
-                    undefined,
+            release_year: explicitYear,
+            catalog_release_year:
+                explicitYear === undefined ? releaseYear : undefined,
             added: item.added ?? item.last_modified ?? '',
             category_id: item.category_id ?? '',
             id: xtreamId,
@@ -118,16 +127,21 @@ export function enrichPwaCatalogCache(
                     id: cachedContentIdentity(item, type),
                     type,
                 }) === key;
-            const sameTitle =
+            const expected = {
+                tmdb_id: patch.tmdbId,
+                release_year: patch.releaseYear,
+            };
+            const canConfirmCatalogDate =
                 firstFavorite &&
-                patch.tmdbId !== undefined &&
-                !content.some((item) => {
-                    if (!matching(item)) return false;
-                    const { tmdbId } = normalizeXtreamFavoriteIdentity({
-                        tmdbId: item.tmdb_id,
-                    });
-                    return tmdbId !== undefined && tmdbId !== patch.tmdbId;
-                });
+                !content.some(
+                    (item) =>
+                        matching(item) &&
+                        !collectionSnapshotMatchesContent(
+                            expected,
+                            item as XtreamContentItem,
+                            true
+                        )
+                );
             cache.set(
                 cacheKey,
                 content.map((item) =>
@@ -135,7 +149,7 @@ export function enrichPwaCatalogCache(
                         ? enrichPwaCatalogMetadata(
                               item as XtreamContentItem,
                               patch,
-                              sameTitle
+                              canConfirmCatalogDate
                           )
                         : item
                 )
@@ -165,7 +179,7 @@ export function enrichPwaContentMetadata(
         mergeCollectionItem(
             saved,
             enriched,
-            collectionHasAlternateCatalogYear(saved, enriched) &&
+            hasOnlyCatalogReleaseYear(enriched) &&
                 storage.hasCurrentCatalogEvidence(playlistId, key, saved)
         );
     const allSnapshots = storage.getCollectionItemsFromStorage();
@@ -228,22 +242,18 @@ export function enrichPwaCatalogMetadata(
         tmdb_id: normalized.tmdbId,
         release_year: normalized.releaseYear,
     };
-    const confirmsCatalogAlias =
-        allowCatalogYear && collectionHasAlternateCatalogYear(detail, current);
     if (
-        !confirmsCatalogAlias &&
-        !collectionSnapshotMatchesContent(current, detail, true)
+        !collectionSnapshotMatchesContent(current, detail, true) ||
+        (!allowCatalogYear &&
+            hasOnlyCatalogReleaseYear(current) &&
+            normalized.releaseYear !== undefined)
     )
         return current;
     const known = normalizeCollectionIdentity(current);
     return {
         ...current,
         tmdb_id: known.tmdb_id ?? normalized.tmdbId,
-        release_year: confirmsCatalogAlias
-            ? normalized.releaseYear
-            : (known.release_year ?? normalized.releaseYear),
-        [CATALOG_YEAR_FROM_ALIAS]:
-            !confirmsCatalogAlias && current[CATALOG_YEAR_FROM_ALIAS],
+        release_year: known.release_year ?? normalized.releaseYear,
         original_title: current.original_title || normalized.originalTitle,
         backdrop_url: current.backdrop_url || normalized.backdropUrl,
     };

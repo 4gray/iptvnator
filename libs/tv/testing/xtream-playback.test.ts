@@ -43,6 +43,44 @@ test('an ordinary Xtream movie can use the format from details with a different 
     }
 });
 
+for (const saved of [false, true]) {
+    test(`Xtream ${saved ? 'saved' : 'catalog'} playback accepts a catalog date hint without a TMDB ID`, async () => {
+        const transport = new ProviderTransport('https://backend.invalid');
+        transport.request = async () => ({
+            info: { tmdb_id: 17, releaseDate: '2021-01-01' },
+            movie_data: { stream_id: 42, container_extension: 'mp4' },
+        });
+        const provider = createProvider(
+            source,
+            transport,
+            async () => undefined
+        );
+        const item = {
+            id: 'movie',
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'movie' as const,
+            title: 'Synthetic movie',
+            raw: {
+                stream_id: 42,
+                releaseDate: '2020-01-01',
+                ...(saved && {
+                    localFavoriteHints: { tmdbId: '17', releaseYear: '2021' },
+                }),
+            },
+        };
+        try {
+            assert.match(
+                (await provider.resolve(item, new AbortController().signal))
+                    .url,
+                /\/42\.mp4$/
+            );
+        } finally {
+            provider.dispose();
+        }
+    });
+}
+
 for (const { label, raw, expectedRequests } of [
     {
         label: 'loaded details with a playable catalog row',
