@@ -32,6 +32,8 @@ export class IndexedDbCatalogStore implements CatalogStore {
     private queue: Promise<unknown> = Promise.resolve();
     /** Lists that did not fit are tried again only after the app restarts. */
     private full = new Set<string>();
+    /** Counts deletions of every list; a quota answer from before one is stale. */
+    private resets = 0;
     async read(
         sourceId: string,
         part: string,
@@ -64,6 +66,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
         });
         abandoned?.addEventListener('abort', leave);
         const writing = this.serial(async () => {
+            const resets = this.resets;
             const db = await this.open();
             // A write for a source the TV left stops before its next step,
             // keeping the previous copy and other sources' lists. Each quota
@@ -94,10 +97,12 @@ export class IndexedDbCatalogStore implements CatalogStore {
                 this.full.delete(key);
                 return true;
             } catch (error) {
-                // A source the TV left does not decide whether its list fits.
+                // A source the TV left does not decide whether its list fits,
+                // nor does space measured before every list was deleted.
                 if (
                     (error as Error)?.name === 'QuotaExceededError' &&
-                    !abandoned?.aborted
+                    !abandoned?.aborted &&
+                    resets === this.resets
                 )
                     this.full.add(key);
                 throw error;
@@ -163,6 +168,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
     }
     /** Deletes every stored list now; a write running meanwhile fails and keeps nothing. */
     clear() {
+        this.resets++;
         this.full.clear();
         return deleteCatalogDatabase();
     }

@@ -16,22 +16,26 @@ const savedActiveId = (db: FakeDatabase) =>
             { data: UserData } | undefined
     )?.data.activeId;
 
-test('a save that finds the TV full removes the stored lists and saves once more', async (t) => {
-    const db = fakeIndexedDb(t);
-    let freed = 0;
-    const storage = new UserDataStorage(async () => {
-        freed++;
-        return true;
+// Browsers abort a commit over the quota, or fail its request first.
+for (const [how, fromRequest] of [
+    ['its commit', false],
+    ['its request', true],
+] as const)
+    test(`a save whose ${how} finds the TV full removes the stored lists and saves once more`, async (t) => {
+        const db = fakeIndexedDb(t);
+        let freed = 0;
+        const storage = new UserDataStorage(async () => {
+            freed++;
+            return true;
+        });
+        db.hold = (transaction) => transaction.mode === 'readwrite' && !freed;
+        const saving = storage.write({ ...initialData(), activeId: 'kept' });
+        await until(() => db.held.length === 1);
+        db.release(full(), fromRequest);
+        await saving;
+        assert.equal(freed, 1, 'room was made once');
+        assert.equal(savedActiveId(db), 'kept', 'the change is saved');
     });
-    // The first save of the changed sources meets a full TV.
-    db.hold = (transaction) => transaction.mode === 'readwrite' && !freed;
-    const saving = storage.write({ ...initialData(), activeId: 'kept' });
-    await until(() => db.held.length === 1);
-    db.release(full());
-    await saving;
-    assert.equal(freed, 1, 'room was made once');
-    assert.equal(savedActiveId(db), 'kept', 'the change is saved');
-});
 
 for (const [why, error, made] of [
     ['no room could be made', full(), false],
@@ -56,3 +60,19 @@ for (const [why, error, made] of [
         assert.equal(freed, error.name === 'QuotaExceededError' ? 1 : 0);
         assert.equal(savedActiveId(db), undefined, 'nothing is saved');
     });
+
+test('a save that put() refuses at once deletes no stored lists', async (t) => {
+    const db = fakeIndexedDb(t);
+    let freed = 0;
+    const storage = new UserDataStorage(async () => {
+        freed++;
+        return true;
+    });
+    // Browsers never report a full TV this way; the e2e save failures do.
+    db.throwOnPut = full();
+    await assert.rejects(
+        storage.write({ ...initialData(), activeId: 'lost' }),
+        /Local save failed/
+    );
+    assert.equal(freed, 0);
+});

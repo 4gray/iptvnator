@@ -220,3 +220,39 @@ test('a save abandoned at a quota error does not keep that list from later saves
         'later saves of the list still reach the TV'
     );
 });
+
+test('a list that met a full TV is saved once every list was deleted meanwhile', async (t) => {
+    fakeIndexedDb(t);
+    let usage = 95;
+    let measures = 0;
+    let measured!: () => void;
+    const second = new Promise<void>((resolve) => (measured = resolve));
+    Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {
+            async estimate() {
+                // The write waits on its second look at the space.
+                if (++measures === 2) await second;
+                return { usage, quota: 100 };
+            },
+        },
+    });
+    t.after(() => {
+        Reflect.deleteProperty(navigator, 'storage');
+    });
+    const store = new IndexedDbCatalogStore();
+    const entry = () => ({ rows: films(10), savedAt: NOW });
+    const first = store.write('source', 'movies', 'account', entry());
+    await until(() => measures === 2);
+    // A user-data save finds the TV full and every list is deleted.
+    const clearing = store.clear();
+    measured();
+    assert.equal(await first, false, 'the write measured a full TV');
+    assert.equal(await clearing, true);
+    usage = 0;
+    assert.equal(
+        await store.write('source', 'movies', 'account', entry()),
+        true,
+        'the freed space is used'
+    );
+});

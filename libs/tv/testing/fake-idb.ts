@@ -95,15 +95,19 @@ export class FakeTransaction {
         };
         const id = (key: Key) => JSON.stringify(key);
         return {
-            put: (value: unknown, key: Key) =>
-                request('put', () => {
+            put: (value: unknown, key: Key) => {
+                const thrown = this.db.throwOnPut;
+                this.db.throwOnPut = undefined;
+                if (thrown) throw thrown;
+                return request('put', () => {
                     restore(id(key));
                     records.set(id(key), {
                         key,
                         value: structuredClone(value),
                     });
                     return key;
-                }),
+                });
+            },
             // Each read is a new copy, as in browsers.
             get: (key: Key) =>
                 request(
@@ -151,12 +155,15 @@ export class FakeTransaction {
             this.onabort?.();
         }, 0);
     }
-    fail(error: DOMException) {
+    fail(error: DOMException, fromRequest = false) {
         if (this.finished) return;
         this.finished = true;
+        // A failed request's error event comes first, before the reason is set;
+        // a failed commit only aborts.
+        if (fromRequest) this.onerror?.();
         this.error = error;
         this.rollBack();
-        this.onerror?.();
+        this.onabort?.();
     }
     private rollBack() {
         this.undo
@@ -179,6 +186,8 @@ export class FakeDatabase {
     hold?: (transaction: FakeTransaction) => boolean;
     /** Decides which requests never answer; their transaction keeps them. */
     holdRequest?: (operation: string, key: unknown) => boolean;
+    /** The next put() throws this at once, as the e2e save failures do. */
+    throwOnPut?: DOMException;
     readonly held: FakeTransaction[] = [];
     readonly transactions: FakeTransaction[] = [];
     /** The first row of every record read, weakly: what reads still hold. */
@@ -214,12 +223,18 @@ export class FakeDatabase {
             this.readRows.push(new WeakRef(row));
     }
     /** Lets the held transactions complete, or fail with `error`. */
-    release(error?: DOMException) {
+    release(error?: DOMException, fromRequest = false) {
         this.held
             .splice(0)
             .forEach((transaction) =>
-                error ? transaction.fail(error) : transaction.complete()
+                error
+                    ? transaction.fail(error, fromRequest)
+                    : transaction.complete()
             );
+    }
+    /** Deletes every record, as deleting the database would. */
+    clear() {
+        this.stores.forEach((records) => records.clear());
     }
 }
 
@@ -238,6 +253,16 @@ export function fakeIndexedDb(t: TestContext) {
                 request.result = db;
                 (request.onupgradeneeded as (() => void) | undefined)?.();
                 (request.onsuccess as () => void)();
+            }, 0);
+            return request;
+        },
+        /** Closes the open connection, as its version change does, then empties it. */
+        deleteDatabase() {
+            const request: Record<string, unknown> = {};
+            setTimeout(() => {
+                db.onversionchange?.();
+                db.clear();
+                (request.onsuccess as (() => void) | undefined)?.();
             }, 0);
             return request;
         },

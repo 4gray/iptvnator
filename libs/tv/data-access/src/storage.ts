@@ -59,7 +59,8 @@ export class UserDataStorage {
             await this.put(data);
         } catch (error) {
             // Sources, settings and progress come before lists, which the
-            // TV can download again.
+            // TV can download again. Browsers report a full TV only when the
+            // save aborts, never as an exception of put().
             if (
                 (error as Error | null)?.name !== 'QuotaExceededError' ||
                 !(await this.makeRoom().catch(() => false))
@@ -73,12 +74,20 @@ export class UserDataStorage {
     private async put(data: UserData) {
         if (!this.db) await this.open();
         return new Promise<void>((resolve, reject) => {
-            const transaction = this.db!.transaction('state', 'readwrite');
-            transaction
-                .objectStore('state')
-                .put({ version: VERSION, data }, 'user');
+            let transaction: IDBTransaction;
+            try {
+                transaction = this.db!.transaction('state', 'readwrite');
+                transaction
+                    .objectStore('state')
+                    .put({ version: VERSION, data }, 'user');
+            } catch {
+                reject(new Error('The save was refused.'));
+                return;
+            }
             transaction.oncomplete = () => resolve();
-            transaction.onerror = transaction.onabort = () =>
+            // A failed request aborts the save too, and only the abort names
+            // why: during the request's error event the reason is not set yet.
+            transaction.onabort = () =>
                 reject(transaction.error ?? new Error('The save was aborted.'));
         });
     }

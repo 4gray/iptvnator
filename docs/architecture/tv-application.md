@@ -188,12 +188,14 @@ limit, other sources' lists are deleted first; a list that still does not fit
 stays in memory and is retried after the app restarts. A save for a source the
 TV left never marks its list that way, and a save of the list that succeeds
 anyway, already queued, clears the mark. Sources, settings, favorites and
-viewing progress come first: a save of them that finds the origin full
-(`QuotaExceededError`) deletes the stored-lists database, which Chromium 68
+viewing progress come first: a save of them that the browser aborts for space
+(`QuotaExceededError`; `put()` itself never throws for it) deletes the
+stored-lists database, which Chromium 68
 frees at once where deleted records count until compaction (26.5 MB became
 0.2 MB in 0.3 s on the webOS 5 emulator), marks the lists in memory Not saved
 on this TV, logs it and saves once more (`UserDataStorage`,
-`freeStoredCatalogs`). Reported usage counts
+`freeStoredCatalogs`). A list write that measured the space before such a
+deletion does not mark its list as not fitting. Reported usage counts
 deleted data until the browser compacts it, which Chromium 68 does later, so
 there a refreshed list may be saved only in a later session. Measured on the
 emulators: the origin quota was 43 MB on webOS 5 and 80 MB on Tizen 10, where
