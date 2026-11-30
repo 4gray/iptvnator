@@ -37,8 +37,9 @@ export function readMediaDecodeCounters(
 /**
  * Samples the media element inside one web engine's host and reports, once
  * per source, that video decodes while no audio does. A source is identified
- * by `currentSrc`, so a channel change on the same element starts over. It
- * stops for good in a browser without decode counters.
+ * by `currentSrc`: when it changes or goes away (a channel change on the same
+ * element, an unloaded engine) `onSourceEnd` runs and the next source starts
+ * over. It stops for good in a browser without decode counters.
  */
 export class AudioDecodeWatch {
     private sample: SourceSample | null = null;
@@ -46,7 +47,8 @@ export class AudioDecodeWatch {
 
     constructor(
         private readonly host: HTMLElement,
-        private readonly onNoAudio: () => void
+        private readonly onNoAudio: () => void,
+        private readonly onSourceEnd: () => void = () => undefined
     ) {
         this.timer = setInterval(() => this.tick(), AUDIO_DECODE_SAMPLE_MS);
     }
@@ -60,7 +62,12 @@ export class AudioDecodeWatch {
 
     private tick(): void {
         const video = this.host.querySelector('video');
-        if (!video?.currentSrc) {
+        const src = video?.currentSrc ?? '';
+        if (this.sample !== null && this.sample.src !== src) {
+            this.sample = null;
+            this.onSourceEnd();
+        }
+        if (!video || !src) {
             return;
         }
         const counters = readMediaDecodeCounters(video);
@@ -68,7 +75,13 @@ export class AudioDecodeWatch {
             this.stop();
             return;
         }
-        const sample = this.sampleFor(video);
+        this.sample ??= {
+            src,
+            playedSeconds: 0,
+            lastTime: video.currentTime,
+            settled: false,
+        };
+        const sample = this.sample;
         if (sample.settled) {
             return;
         }
@@ -90,17 +103,5 @@ export class AudioDecodeWatch {
         if (verdict === AudioDecodeVerdict.NoAudioDecoded) {
             this.onNoAudio();
         }
-    }
-
-    private sampleFor(video: HTMLVideoElement): SourceSample {
-        if (this.sample?.src !== video.currentSrc) {
-            this.sample = {
-                src: video.currentSrc,
-                playedSeconds: 0,
-                lastTime: video.currentTime,
-                settled: false,
-            };
-        }
-        return this.sample;
     }
 }

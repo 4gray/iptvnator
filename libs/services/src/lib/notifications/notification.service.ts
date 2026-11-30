@@ -45,6 +45,12 @@ export interface NotificationOptions {
      * characters is dropped, so free provider text never reaches the toast.
      */
     readonly code?: string;
+    /**
+     * Ties the toast to something that can end before the user answers it,
+     * such as the playback it describes. Aborting dismisses an open toast,
+     * keeps a pending one from opening and stops its action from running.
+     */
+    readonly signal?: AbortSignal;
 }
 
 export interface NotificationComponentOptions<D> {
@@ -147,8 +153,10 @@ export class NotificationService {
         params: NotificationParams | undefined,
         options: NotificationOptions = {}
     ): void {
+        if (options.signal?.aborted) return;
         const request = ++this.requests;
-        const { action } = options;
+        const { signal } = options;
+        const action = guardAction(options.action, signal);
         const message = withCode(
             this.translate.instant(key, params),
             options.code
@@ -170,7 +178,8 @@ export class NotificationService {
                 variant,
                 message,
                 action,
-                aboveSaveBar
+                aboveSaveBar,
+                signal
             );
             return;
         }
@@ -180,6 +189,7 @@ export class NotificationService {
                 duration,
             })
             .then((ref) => {
+                if (ref) dismissOnAbort(ref, signal);
                 if (ref && action) {
                     ref.onAction().subscribe(() => action.run());
                 }
@@ -191,14 +201,19 @@ export class NotificationService {
         message: string,
         action: NotificationAction,
         aboveSaveBar: boolean,
-        duration: NotificationDuration
+        duration: NotificationDuration,
+        signal: AbortSignal | undefined
     ): void {
         void this.lazySnackBar
             .open(message, this.translate.instant(action.labelKey), {
                 ...baseConfig(variant, aboveSaveBar),
                 duration: resolveDuration(duration),
             })
-            .then((ref) => ref?.onAction().subscribe(() => action.run()));
+            .then((ref) => {
+                if (!ref) return;
+                dismissOnAbort(ref, signal);
+                ref.onAction().subscribe(() => action.run());
+            });
     }
 
     private async openActionToast(
@@ -206,7 +221,8 @@ export class NotificationService {
         variant: NotificationVariant,
         message: string,
         action: NotificationAction,
-        aboveSaveBar: boolean
+        aboveSaveBar: boolean,
+        signal: AbortSignal | undefined
     ): Promise<void> {
         let component;
         try {
@@ -216,7 +232,7 @@ export class NotificationService {
         }
         // A newer toast was requested while the chunk loaded: it wins, so
         // this one must not replace it (a source removal's Undo, say).
-        if (request !== this.requests) return;
+        if (request !== this.requests || signal?.aborted) return;
         if (!component) {
             // Still offer the action, as a text toast that times out, since
             // without the component there is no separate Close button.
@@ -225,7 +241,8 @@ export class NotificationService {
                 message,
                 action,
                 aboveSaveBar,
-                'default'
+                'default',
+                signal
             );
             return;
         }
@@ -238,8 +255,40 @@ export class NotificationService {
                 closeLabel: this.translate.instant(CLOSE_KEY),
             },
         });
-        ref?.onAction().subscribe(() => action.run());
+        if (!ref) return;
+        dismissOnAbort(ref, signal);
+        ref.onAction().subscribe(() => action.run());
     }
+}
+
+function guardAction(
+    action: NotificationAction | undefined,
+    signal: AbortSignal | undefined
+): NotificationAction | undefined {
+    return action && signal
+        ? {
+              ...action,
+              run: () => {
+                  if (!signal.aborted) action.run();
+              },
+          }
+        : action;
+}
+
+function dismissOnAbort(
+    ref: MatSnackBarRef<unknown>,
+    signal: AbortSignal | undefined
+): void {
+    if (!signal) return;
+    if (signal.aborted) {
+        ref.dismiss();
+        return;
+    }
+    const dismiss = () => ref.dismiss();
+    signal.addEventListener('abort', dismiss, { once: true });
+    ref.afterDismissed().subscribe(() =>
+        signal.removeEventListener('abort', dismiss)
+    );
 }
 
 function withCode(message: string, code: string | undefined): string {

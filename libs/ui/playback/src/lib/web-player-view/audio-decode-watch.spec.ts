@@ -100,6 +100,23 @@ describe('AudioDecodeWatch', () => {
         expect(onNoAudio).toHaveBeenCalledTimes(2);
     });
 
+    it('reports the end of a source when it changes or unloads', () => {
+        const state = playingState();
+        const onSourceEnd = jest.fn();
+        watch = new AudioDecodeWatch(createHost(state), jest.fn(), onSourceEnd);
+
+        play(state, 2);
+        expect(onSourceEnd).not.toHaveBeenCalled();
+
+        state.currentSrc = 'https://media.example/next.mkv';
+        play(state, 1);
+        expect(onSourceEnd).toHaveBeenCalledTimes(1);
+
+        state.currentSrc = '';
+        play(state, 2);
+        expect(onSourceEnd).toHaveBeenCalledTimes(2);
+    });
+
     it('stops in a browser without decode counters', () => {
         const state = playingState({
             webkitAudioDecodedByteCount: undefined,

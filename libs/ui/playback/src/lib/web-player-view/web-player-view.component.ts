@@ -106,6 +106,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
             provide: WEB_PLAYER_SHARED_CONTROLS,
             useFactory: resolveWebPlayerSharedControls,
         },
+        PlaybackRecoverySession,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -141,7 +142,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
         optional: true,
     });
-    private readonly recoverySession = new PlaybackRecoverySession();
+    private readonly recoverySession = inject(PlaybackRecoverySession);
     private readonly historyGate = inject(PlaybackHistoryGate);
     private readonly externalRecovery = new ExternalPlaybackRecoveryCoordinator(
         this.externalPlayback,
