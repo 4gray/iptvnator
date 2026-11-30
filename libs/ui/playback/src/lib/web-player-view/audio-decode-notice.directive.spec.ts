@@ -120,6 +120,17 @@ describe('AudioDecodeNoticeDirective', () => {
         expect(media.currentTime).toBe(26);
     });
 
+    it('moves from the start when the engine has unloaded its video', async () => {
+        mount();
+        await playSeconds(6);
+        const action = lastToastOptions()?.action;
+        fixture.nativeElement.querySelector('video').remove();
+
+        action?.run();
+
+        expect(embeddedMpvMove.move).toHaveBeenCalledWith(0);
+    });
+
     it('offers no switch where the view cannot move this playback', async () => {
         embeddedMpvMove.canMove.mockReturnValue(false);
         mount();
