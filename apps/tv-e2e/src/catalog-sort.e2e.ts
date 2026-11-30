@@ -104,8 +104,11 @@ test('Stalker sends server sort through append and changing order starts again a
         const response = await route.fetch();
         const body = await response.json();
         const catalog = body.payload?.js;
-        if (catalog?.total_items != null)
-            catalog.total_items = Number(catalog.total_items).toFixed(1);
+        if (catalog?.total_items != null) {
+            const total = Number(catalog.total_items);
+            catalog.total_items =
+                params.get('p') === '1' ? `+${total.toFixed(1)}` : `${total}e0`;
+        }
         await route.fulfill({ response, json: body });
     });
     const calls: {

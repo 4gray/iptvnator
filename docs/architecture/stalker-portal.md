@@ -2199,7 +2199,8 @@ total remains complete even if the advertised page size is smaller. Without an o
 confirms the end of the scan, including after a short page. Malformed rows
 or a malformed advertised total invalidate the page before it can count
 toward completion. A decimal string with a zero fractional part is an integer
-count. Blank totals are treated as unreported. A coverage gap does
+count. Blank totals are treated as unreported. Ordinary browsing retains its
+legacy numeric count formats independently of favorite coverage. A coverage gap does
 not stop the bounded TV or renderer scan. Later wire pages can validate exact
 matches at their requested offsets even when the first page repeats an identity
 and has not established a verified total. Coverage gaps

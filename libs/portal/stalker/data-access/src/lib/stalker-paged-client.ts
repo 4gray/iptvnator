@@ -115,10 +115,12 @@ type Sender = (
     params: Record<string, string | number>,
     signal: AbortSignal
 ) => Promise<unknown>;
+type StalkerServerPage = { page: StalkerWirePage; reportedTotal: unknown };
+
 /** Maps arbitrary portal page sizes into bounded client pages without skipping rows. */
 export class StalkerPagedCatalog {
     private shapes = new Map<string, number>();
-    private pages = new Map<string, StalkerWirePage>();
+    private pages = new Map<string, StalkerServerPage>();
     constructor(private send: Sender) {}
     private async serverPage(
         params: Record<string, string | number>,
@@ -155,15 +157,18 @@ export class StalkerPagedCatalog {
         };
         const rawTotal = envelope?.total_items;
         const parsedTotal = wireTotal(rawTotal);
-        const result = {
-            data: rows,
-            total: parsedTotal ?? rows.length,
-            totalKnown: parsedTotal !== undefined,
-            pageSize: Number(envelope?.max_page_items) || rows.length || 1,
-            malformed:
-                !Array.isArray(data) ||
-                (hasTotal(rawTotal) && parsedTotal === undefined) ||
-                entries.some((row) => !isWireRow(row)),
+        const result: StalkerServerPage = {
+            reportedTotal: rawTotal,
+            page: {
+                data: rows,
+                total: parsedTotal ?? rows.length,
+                totalKnown: parsedTotal !== undefined,
+                pageSize: Number(envelope?.max_page_items) || rows.length || 1,
+                malformed:
+                    !Array.isArray(data) ||
+                    (hasTotal(rawTotal) && parsedTotal === undefined) ||
+                    entries.some((row) => !isWireRow(row)),
+            },
         };
         if (!signal.aborted && Array.isArray(data)) {
             this.pages.set(key, result);
@@ -180,7 +185,7 @@ export class StalkerPagedCatalog {
         const key = JSON.stringify(params);
         let serverSize = this.shapes.get(key);
         if (!serverSize) {
-            const first = await this.serverPage(params, 1, signal);
+            const { page: first } = await this.serverPage(params, 1, signal);
             serverSize = first.pageSize;
             this.shapes.set(key, serverSize);
             if (this.shapes.size > 8)
@@ -192,12 +197,20 @@ export class StalkerPagedCatalog {
         let total = Infinity;
         while (data.length < pageSize && offset < total) {
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            const response = await this.serverPage(
+            const { page: response, reportedTotal } = await this.serverPage(
                 params,
                 Math.floor(offset / serverSize) + 1,
                 signal
             );
-            total = response.totalKnown ? response.total : Infinity;
+            // Browsing retains the provider's legacy numeric count formats.
+            const count = Number(reportedTotal);
+            total =
+                reportedTotal != null &&
+                reportedTotal !== '' &&
+                Number.isSafeInteger(count) &&
+                count >= 0
+                    ? count
+                    : Infinity;
             const slice = response.data.slice(
                 offset % serverSize,
                 (offset % serverSize) + pageSize - data.length
@@ -216,12 +229,13 @@ export class StalkerPagedCatalog {
     }
 
     // Favorites scan wire pages so a short page without a total can be followed by the next page.
-    loadFavoritePage(
+    async loadFavoritePage(
         params: Record<string, string | number>,
         page: number,
         signal: AbortSignal
     ): Promise<StalkerWirePage> {
-        return this.serverPage(params, page + 1, signal, true);
+        const result = await this.serverPage(params, page + 1, signal, true);
+        return result.page;
     }
     clear() {
         this.pages.clear();

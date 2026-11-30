@@ -8,19 +8,26 @@ import {
 describe('Stalker favorite catalog coverage', () => {
     const row = { id: '42' };
 
-    it('handles malformed favorite replies as coverage gaps without caching them for browsing', async () => {
-        const send = jest.fn(async () => ({ js: { data: null } }));
-        const catalog = new StalkerPagedCatalog(send);
-        const signal = new AbortController().signal;
-        const params = { type: 'vod' };
-        await expect(
-            catalog.loadFavoritePage(params, 0, signal)
-        ).resolves.toMatchObject({ data: [], malformed: true });
-        await expect(catalog.load(params, 0, signal)).rejects.toThrow(
-            'Invalid Stalker catalog response'
-        );
-        expect(send).toHaveBeenCalledTimes(2);
-    });
+    it.each([{ js: { data: null } }, {}])(
+        'handles malformed favorite replies as coverage gaps without caching them for browsing (%j)',
+        async (reply) => {
+            const send = jest.fn(async () => reply);
+            const catalog = new StalkerPagedCatalog(send);
+            const signal = new AbortController().signal;
+            const params = { type: 'vod' };
+            await expect(
+                catalog.loadFavoritePage(params, 0, signal)
+            ).resolves.toMatchObject({
+                data: [],
+                malformed: true,
+                pageSize: 1,
+            });
+            await expect(catalog.load(params, 0, signal)).rejects.toThrow(
+                'Invalid Stalker catalog response'
+            );
+            expect(send).toHaveBeenCalledTimes(2);
+        }
+    );
 
     it('does not count duplicate identities with different names within a reply', () => {
         const data = [row, { id: 42, name: 'Synthetic renamed channel' }];
@@ -250,6 +257,40 @@ describe('Stalker favorite catalog coverage', () => {
             );
             expect(stalkerFavoritePageComplete(page, 0, undefined)).toBe(true);
             expect(completeStalkerBulkRows(reply)).toEqual([row]);
+        }
+    );
+
+    it.each(['+4.0', '4e0'])(
+        'preserves browsing totals that cannot prove favorite completeness (%j)',
+        async (total_items) => {
+            const rows = [1, 2, 3, 4].map((id) => ({ id }));
+            const catalog = new StalkerPagedCatalog(async (params) => ({
+                js: {
+                    data: rows.slice(
+                        (Number(params['p']) - 1) * 2,
+                        Number(params['p']) * 2
+                    ),
+                    max_page_items: 2,
+                    total_items,
+                },
+            }));
+            const params = { type: 'vod' };
+            const signal = new AbortController().signal;
+            expect(await catalog.load(params, 0, signal)).toMatchObject({
+                data: rows.slice(0, 2),
+                total: 4,
+                totalKnown: true,
+            });
+            expect(await catalog.load(params, 1, signal)).toMatchObject({
+                data: rows.slice(2),
+                total: 4,
+                totalKnown: true,
+            });
+            const page = await catalog.loadFavoritePage(params, 0, signal);
+            expect(page).toMatchObject({ totalKnown: false, malformed: true });
+            expect(
+                stalkerFavoritePageComplete(page, 0, undefined)
+            ).toBeUndefined();
         }
     );
 });
