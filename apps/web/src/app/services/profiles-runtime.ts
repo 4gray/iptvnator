@@ -34,6 +34,9 @@ import { PROFILES_REQUEST } from './profiles-request.token';
 import { resolveActiveProfileId } from './profiles-start';
 import { PROFILES_UI_ENABLED_TOKEN } from './profiles-ui-enabled';
 
+/** Moves the personal state to a scope; `moved` runs once the scope has changed. */
+type Mover = (scope: PersonalScope, moved: () => void) => Promise<void>;
+
 export const PROFILES_POLL_MS = 30_000;
 /** A server without profiles may be upgraded later: ask again after this long. */
 export const PROFILES_REPROBE_MS = 5 * 60_000;
@@ -69,6 +72,9 @@ export class ProfilesRuntime {
     /** Bumped when a deletion is learned: a list requested before it is stale. */
     private deletions = 0;
     private profilesClient?: ProfilesClient;
+    private mover?: Mover;
+    /** A restored profile gained a PIN: this profile is shown once the device is on its scope. */
+    private leavingTo?: string;
 
     readonly uiEnabled = inject(PROFILES_UI_ENABLED_TOKEN);
     readonly capable: Signal<boolean> = this.capableState.asReadonly();
@@ -201,6 +207,36 @@ export class ProfilesRuntime {
         }
         if (!selected) await restore();
         return selected;
+    }
+
+    /** The switch registers here; until then automatic changes publish at once. */
+    useMover(mover: Mover): void {
+        this.mover = mover;
+    }
+
+    /**
+     * Leaves a profile that still exists without publishing early: the old
+     * profile stays shown, and writes keep reaching it, until the scope moves.
+     */
+    private leaveLocked(id: string, mover: Mover): void {
+        if (this.leavingTo !== undefined) return;
+        this.leavingTo = id;
+        const epoch = this.activeEpoch;
+        const target = this.listState()?.profiles.find((p) => p.id === id);
+        const scope = this.uiEnabled
+            ? (target?.scope ?? DEFAULT_PERSONAL_SCOPE)
+            : DEFAULT_PERSONAL_SCOPE;
+        const publish = () => {
+            if (this.activeEpoch === epoch && !this.sessionChoice)
+                this.setActive(id);
+        };
+        void mover(scope, publish)
+            .catch(() => undefined)
+            .then(() => {
+                this.leavingTo = undefined;
+                // No `moved` call: the device was already on the scope.
+                if (activePersonalScope() === scope) publish();
+            });
     }
 
     private canSelect(id: string): boolean {
@@ -377,7 +413,18 @@ export class ProfilesRuntime {
         )
             this.sessionChoice = null;
         const id = this.sessionChoice;
-        this.setActive(resolveActiveProfileId(list, id));
+        const next = resolveActiveProfileId(list, id);
+        // The shown profile still exists: it gives way only with its scope.
+        const shown = this.activeIdValue();
+        if (
+            this.mover &&
+            next !== shown &&
+            !id &&
+            list?.enabled &&
+            list.profiles.some((profile) => profile.id === shown)
+        )
+            this.leaveLocked(next, this.mover);
+        else if (next !== this.leavingTo) this.setActive(next);
         if (
             list?.enabled &&
             id &&

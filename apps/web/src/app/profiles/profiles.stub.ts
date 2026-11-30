@@ -79,6 +79,7 @@ export function fakeRuntime(
         refresh: jest.fn(async () => undefined),
         idle: jest.fn(async () => undefined),
         holdDefault: jest.fn(() => undefined),
+        useMover: jest.fn(),
         recheck: jest.fn(async () => undefined),
         select: jest.fn((_id: string) => true),
         /** Publishes at `moved`, or once `move` resolves when it never calls it. */

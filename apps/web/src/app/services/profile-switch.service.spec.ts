@@ -51,7 +51,10 @@ function setup() {
     const scope = signal<PersonalScope>('shared');
     TestBed.configureTestingModule({
         providers: [
-            { provide: ProfilesRuntime, useValue: { scope } },
+            {
+                provide: ProfilesRuntime,
+                useValue: { scope, useMover: jest.fn() },
+            },
             { provide: ActivitySyncRuntime, useValue: activity },
             { provide: FavoritesSyncRuntime, useValue: favorites },
             { provide: HistorySyncRuntime, useValue: history },

@@ -9,6 +9,7 @@ import type {
 import {
     DEFAULT_PROFILE_ID,
     PROFILES_CAPABILITY,
+    type PersonalScope,
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import {
@@ -281,18 +282,16 @@ describe('ProfilesRuntime', () => {
             let release!: () => void;
             let reject!: (error: Error) => void;
             let announce: (() => void) | undefined;
-            const move = jest.fn(
-                (scope: string, moved: () => void) => {
-                    announce = moved;
-                    if (scope === ADULT_SCOPE) {
-                        return new Promise<void>((resolve, fail) => {
-                            release = resolve;
-                            reject = fail;
-                        });
-                    }
-                    return Promise.resolve();
+            const move = jest.fn((scope: string, moved: () => void) => {
+                announce = moved;
+                if (scope === ADULT_SCOPE) {
+                    return new Promise<void>((resolve, fail) => {
+                        release = resolve;
+                        reject = fail;
+                    });
                 }
-            );
+                return Promise.resolve();
+            });
             return {
                 move,
                 release: () => release(),
@@ -385,6 +384,42 @@ describe('ProfilesRuntime', () => {
                 runtime.switchTo(DEFAULT_PROFILE_ID, async () => undefined)
             ).resolves.toBe(true);
             expect(readActiveProfileId(NAS)).toBe(DEFAULT_PROFILE_ID);
+        });
+
+        it('shows Default only with its scope when a restored profile gains a PIN', async () => {
+            writeActiveProfileId(NAS, ADULT);
+            const runtime = await start(true);
+            expect(runtime.activeId()).toBe(ADULT);
+            setActivePersonalScope(ADULT_SCOPE);
+            let release!: () => void;
+            const mover = jest.fn(
+                (scope: PersonalScope, moved: () => void) =>
+                    new Promise<void>(
+                        (resolve) =>
+                            (release = () => {
+                                setActivePersonalScope(scope);
+                                moved();
+                                resolve();
+                            })
+                    )
+            );
+            runtime.useMover(mover);
+            fake.server.profiles = [
+                profile(DEFAULT_PROFILE_ID, 0),
+                { ...profile(ADULT, 1), hasPin: true },
+            ];
+            fake.server.revision = 2;
+            await runtime.refresh();
+            expect(mover).toHaveBeenCalledWith('shared', expect.any(Function));
+            // Draining: the profile still shown is the one writes reach.
+            expect(runtime.activeId()).toBe(ADULT);
+            await runtime.refresh();
+            expect(runtime.activeId()).toBe(ADULT);
+            expect(mover).toHaveBeenCalledTimes(1);
+            release();
+            await Promise.resolve();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(runtime.scope()).toBe('shared');
         });
 
         it('does not publish a profile whose scope the device never reached', async () => {
