@@ -1310,12 +1310,13 @@ export class DashboardDataService {
     private buildM3uFavoritesFingerprint(playlist: PlaylistMeta): string {
         // updateDate changes on refresh (channel list may have changed);
         // favorites JSON changes on add/remove. Together they cover every
-        // way the result could differ.
+        // way the result could differ. The profile epoch keeps a load that
+        // began before a profile switch from serving the next profile.
         const favoritesPart = JSON.stringify(playlist.favorites ?? []);
         const updatePart = String(
             playlist.updateDate ?? playlist.importDate ?? ''
         );
-        return `${updatePart}::${favoritesPart}`;
+        return `${this.profileEpoch()}::${updatePart}::${favoritesPart}`;
     }
 
     private getM3uFavoriteTimestamp(playlist: PlaylistMeta): string | null {

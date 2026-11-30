@@ -9,6 +9,7 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { EMPTY, of, Subject } from 'rxjs';
+import type { M3uFavoriteChannel } from '@iptvnator/shared/interfaces';
 import {
     DatabaseService,
     PlaylistsService,
@@ -467,6 +468,41 @@ describe('DashboardDataService', () => {
                 }),
             ])
         );
+    });
+
+    it('does not serve the next profile M3U favorites cached by a load from before the switch', async () => {
+        const stale = new Subject<M3uFavoriteChannel[] | null>();
+        playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
+            stale.asObservable()
+        );
+        const staleLoad = service.reloadGlobalFavorites();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        stale.next([
+            {
+                favoriteId: 'channel-1',
+                favoriteIndex: 0,
+                channel: playlistMock.playlist.items[0],
+            },
+        ]);
+        stale.complete();
+        await staleLoad;
+
+        playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
+            of([
+                {
+                    favoriteId: 'https://example.com/stream-2.m3u8',
+                    favoriteIndex: 0,
+                    channel: playlistMock.playlist.items[1],
+                },
+            ])
+        );
+        await service.reloadGlobalFavorites();
+
+        const m3uIds = service
+            .globalFavoriteItems()
+            .filter((item) => item.source === 'm3u')
+            .map((item) => item.id);
+        expect(m3uIds).toEqual(['https://example.com/stream-2.m3u8']);
     });
 
     it('keeps initial global favorites loading until playlist-backed favorites finish loading', async () => {
