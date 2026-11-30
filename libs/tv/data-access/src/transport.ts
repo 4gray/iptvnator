@@ -2,6 +2,7 @@ import { PROVIDER_GATEWAY_TOKEN_REJECTED } from '@iptvnator/shared/interfaces/pr
 import { httpUrl, Source } from '@iptvnator/tv/util';
 import {
     PROVIDER_CLIENT_TIMEOUT_MS,
+    providerClientTimeout,
     ProviderGateway,
     ProviderRequestError,
     ProviderRoute,
@@ -109,12 +110,7 @@ export class ProviderTransport implements ProviderGateway {
             result = (await this.json(
                 `${this.backend.replace(/\/$/, '')}/${route}?${query}`,
                 signal,
-                {
-                    timeoutMs:
-                        route === 'parse'
-                            ? PROVIDER_CLIENT_TIMEOUT_MS.playlist
-                            : undefined,
-                }
+                { timeoutMs: providerClientTimeout(route, params) }
             )) as { payload?: unknown };
         } catch (error) {
             if (

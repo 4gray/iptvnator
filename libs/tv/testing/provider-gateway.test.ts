@@ -105,6 +105,18 @@ test('direct Xtream requests use the backend URL rules and return the payload', 
     assert.equal(sent.searchParams.get('vod_id'), '7');
 });
 
+test('direct whole Xtream catalog lists wait through the download budget', async (t) => {
+    const timeout = t.mock.method(globalThis, 'setTimeout');
+    t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+    const transport = new DirectProviderTransport();
+    for (const action of ['get_vod_streams', 'get_vod_info'])
+        await transport.request(xtream, 'xtream', { action }, signal());
+    assert.deepEqual(
+        timeout.mock.calls.map((call) => call.arguments[1]),
+        [310_000, 35_000]
+    );
+});
+
 test('direct failures are provider errors; the caller abort stays an abort', async (t) => {
     const transport = new DirectProviderTransport();
     t.mock.method(

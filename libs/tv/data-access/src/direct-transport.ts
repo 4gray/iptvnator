@@ -5,7 +5,7 @@ import {
 import { createUrlPlaylistImport } from '@iptvnator/shared/m3u-utils/url-playlist';
 import { httpUrl, type Source } from '@iptvnator/tv/util';
 import {
-    PROVIDER_CLIENT_TIMEOUT_MS,
+    providerClientTimeout,
     ProviderGateway,
     ProviderRequestError,
     ProviderRoute,
@@ -80,7 +80,7 @@ export class DirectProviderTransport implements ProviderGateway {
                 await download(
                     target,
                     signal,
-                    PROVIDER_CLIENT_TIMEOUT_MS.playlist
+                    providerClientTimeout(route, params)
                 ),
                 {
                     url: target,
@@ -101,7 +101,7 @@ export class DirectProviderTransport implements ProviderGateway {
         const text = await download(
             url.href,
             signal,
-            PROVIDER_CLIENT_TIMEOUT_MS.portal
+            providerClientTimeout(route, params)
         );
         return xtreamGatewayReply(query, parseBody(text)).payload;
     }

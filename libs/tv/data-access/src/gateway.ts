@@ -30,6 +30,29 @@ export const PROVIDER_CLIENT_TIMEOUT_MS = {
     playlist: 310_000,
 } as const;
 
+/** Xtream actions answering with a whole catalog list. */
+const XTREAM_LIST_ACTIONS = [
+    'get_live_streams',
+    'get_vod_streams',
+    'get_series',
+];
+
+/**
+ * The deadline covers the whole download and its parse on the TV. A playlist
+ * or an Xtream catalog list reaches tens of megabytes, which a slow provider
+ * keeps sending well past the portal deadline, so both get the playlist one.
+ */
+export function providerClientTimeout(
+    route: ProviderRoute,
+    params: Record<string, string | number>
+): number {
+    return route === 'parse' ||
+        (route === 'xtream' &&
+            XTREAM_LIST_ACTIONS.includes(String(params['action'])))
+        ? PROVIDER_CLIENT_TIMEOUT_MS.playlist
+        : PROVIDER_CLIENT_TIMEOUT_MS.portal;
+}
+
 export class ProviderRequestError extends Error {
     constructor(
         readonly status: number,

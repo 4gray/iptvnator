@@ -92,9 +92,12 @@ must allow their actual Origin in the backend's `CLIENT_URL` setting. A backend
 is an explicit credential destination; use one you control. No API response,
 credential, portal URL or resolved stream URL is logged by the TV application.
 
-The TV client allows 310 seconds for an M3U `parse` response, including the
-backend download, parsing and response transfer. Target registration and portal
-requests use 35 seconds. The accompanying Docker proxy allows 300 seconds to
+The TV client allows 310 seconds for an M3U `parse` response and for a whole
+Xtream catalog list (`get_live_streams`, `get_vod_streams`, `get_series`),
+including the backend download, parsing and response transfer: a large
+provider keeps sending such a list well past 35 seconds, and the TV then
+showed "Could not load titles". Target registration and other portal requests
+use 35 seconds. The accompanying Docker proxy allows 300 seconds to
 receive the backend's response after a playlist request. The TV transport opts
 into playlist heartbeats when its backend is hosted through Cloudflare.
 
@@ -287,7 +290,7 @@ a healthy minute also resets it. Failed appended pages retain their loaded rows
 and explicit Retry loading action. Reconnection recreates provider transport
 and reloads the current view. Missing backend target registrations are renewed
 once after a backend 404; upstream errors do not trigger target renewal.
-Transport requests have a 35-second deadline and refuse redirects.
+Transport requests use the deadlines above and refuse redirects.
 
 Sources and Settings offer the selected home server's shared library when its
 public instance endpoint verifies compatibility. The capability probe sends no

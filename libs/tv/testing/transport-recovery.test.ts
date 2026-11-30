@@ -9,7 +9,7 @@ const source: Source = {
     url: 'https://provider.invalid/list.m3u',
 };
 
-test('only playlist parsing waits through the backend download budget', async (t) => {
+test('playlists and whole Xtream catalog lists wait through the download budget', async (t) => {
     const timeout = t.mock.method(globalThis, 'setTimeout');
     const keepAlive: Array<string | null> = [];
     t.mock.method(globalThis, 'fetch', async (url: string) => {
@@ -26,11 +26,18 @@ test('only playlist parsing waits through the backend download budget', async (t
     const signal = new AbortController().signal;
     await transport.request(source, 'parse', {}, signal);
     await transport.request(source, 'xtream', {}, signal);
+    for (const action of [
+        'get_vod_streams',
+        'get_series',
+        'get_live_streams',
+        'get_vod_categories',
+    ])
+        await transport.request(source, 'xtream', { action }, signal);
     assert.deepEqual(
         timeout.mock.calls.map((call) => call.arguments[1]),
-        [35_000, 310_000, 35_000]
+        [35_000, 310_000, 35_000, 310_000, 310_000, 310_000, 35_000]
     );
-    assert.deepEqual(keepAlive, [null, '1', null]);
+    assert.deepEqual(keepAlive, [null, '1', null, null, null, null, null]);
 });
 
 test('backend restart repairs a missing registered target once without changing source credentials', async (t) => {
