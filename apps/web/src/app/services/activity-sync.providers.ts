@@ -12,6 +12,8 @@ import {
     xtreamDataSourceFactory,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { activityEnabled } from './activity-consent';
 import type { ActivitySyncRuntime } from './activity-sync-runtime';
 
@@ -72,7 +74,14 @@ export function activityDataSourceFactory(): IXtreamDataSource {
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
                 const existing = runtimes.get(injector);
-                if (!existing && !activityEnabled()) return local(...args);
+                // The raw store is the household's: another profile takes the
+                // runtime, which gives it no progress without its activity sync.
+                if (
+                    !existing &&
+                    !activityEnabled() &&
+                    activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+                )
+                    return local(...args);
                 const service =
                     existing ?? (await loadActivityRuntime(injector));
                 return service.invoke(target, method, args);
