@@ -274,7 +274,7 @@ test('a list that met a full TV is saved once every list was deleted meanwhile',
     const clearing = store.clear();
     measured();
     assert.equal(await first, false, 'the write measured a full TV');
-    assert.equal(await clearing, true);
+    await clearing;
     usage = 0;
     assert.equal(
         await store.write('source', 'movies', 'account', entry()),

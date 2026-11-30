@@ -270,7 +270,8 @@ async function updateIndex(
  * Deletes every stored list. Freeing the space needs no index write, so a
  * TV too full for one still frees it. The index stays: it keeps noting a
  * database whose deletion did not finish, and one a write in progress may
- * still create, so a later prune deletes it. True when every list was deleted.
+ * still create, so a later prune deletes it. Answers whether it deleted any
+ * list database, so a save that met a full TV may try once more.
  */
 export async function deleteStoredLists(db?: IDBDatabase) {
     const index =
@@ -288,22 +289,22 @@ export async function deleteStoredLists(db?: IDBDatabase) {
             () => undefined
         );
     }
-    let freed = true;
+    let deleted = 0;
     const finished: string[] = [];
     for (const generation of new Set([...named, ...noted]))
-        if (!(await deleteDatabaseNamed(listDatabase(generation))))
-            freed = false;
-        // A write in progress forgets its own note.
-        else if (named.has(generation)) finished.push(generation);
+        if (await deleteDatabaseNamed(listDatabase(generation))) {
+            deleted++;
+            // A write in progress forgets its own note.
+            if (named.has(generation)) finished.push(generation);
+        }
     if (index && finished.length)
         await updateIndex(index, 'lists', (lists) =>
             finished.forEach((generation) => lists.delete(generation))
         ).catch(() => undefined);
     const known = new Set([...named, ...noted].map(listDatabase));
     for (const name of await reportedListDatabases())
-        if (!known.has(name))
-            freed = (await deleteDatabaseNamed(name)) && freed;
-    freed = (await deleteLegacyLists()) && freed;
+        if (!known.has(name) && (await deleteDatabaseNamed(name))) deleted++;
+    await deleteLegacyLists();
     if (!db) index?.close();
-    return freed;
+    return deleted > 0;
 }

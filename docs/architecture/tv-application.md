@@ -206,8 +206,8 @@ anyway, already queued, clears the mark. Sources, settings, favorites and
 viewing progress come first: a save of them that the browser aborts for space
 (`QuotaExceededError`; `put()` itself never throws for it) deletes every list
 database (26.5 MB became 0.2 MB in 0.3 s on the webOS 5 emulator), marks the
-lists in memory Not saved on this TV, logs it and saves once more
-(`UserDataStorage`, `freeStoredCatalogs`). Deleting the databases needs no
+lists in memory Not saved on this TV, logs it and, if it deleted any, saves
+once more (`UserDataStorage`, `freeStoredCatalogs`). Deleting the databases needs no
 write to the index, which a full TV may refuse. The index stays, naming no list:
 it keeps noting a database whose deletion did not finish, or that a write
 still in progress may create, so a later prune deletes it and Chromium 68,

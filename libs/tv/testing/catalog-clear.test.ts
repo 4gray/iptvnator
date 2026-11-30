@@ -40,18 +40,20 @@ test('clearing deletes every list database; the index stays, naming none', async
     assert.equal(await save('a', 'vod'), true, 'lists are saved again later');
 });
 
-test('a list database whose deletion fails stays noted, so a later prune deletes it', async (t) => {
+test('clearing answers whether it freed any space; a list it could not delete stays noted for a later prune', async (t) => {
     const db = fakeIndexedDb(t);
     const store = new IndexedDbCatalogStore();
-    assert.equal(
-        await store.write('a', 'vod', 'account', entry(named(2, 'A'))),
-        true
-    );
+    const save = (part: string) =>
+        store.write('a', part, 'account', entry(named(2, part)));
+    assert.equal(await save('vod'), true);
     const [stuck] = lists(db);
+    assert.equal(await save('series'), true);
     db.failDeletion = (name) => name === stuck;
-    assert.equal(await store.clear(), false, 'not every list was deleted');
+    assert.equal(await store.clear(), true, 'a save may use the space freed');
+    assert.deepEqual(lists(db), [stuck]);
     assert.deepEqual(db.keys('headers'), [], 'no header names it');
     assert.deepEqual(db.keys('lists'), [stuck.slice(PREFIX.length)]);
+    assert.equal(await store.clear(), false, 'nothing more was freed');
     db.failDeletion = undefined;
     // Chromium 68 cannot list databases: only the note finds it.
     await new IndexedDbCatalogStore().prune(new Map());
