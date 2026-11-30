@@ -80,6 +80,10 @@ export class XtreamProvider implements ProviderClient {
         const part = listOf(kind);
         return part ? this.lists.update(part) : Promise.resolve(false);
     }
+    forgetRefusal(kind: Kind) {
+        const part = listOf(kind);
+        if (part) this.lists.forgetRefusal(part);
+    }
     watch(listener: () => void) {
         return this.lists.watch(listener);
     }

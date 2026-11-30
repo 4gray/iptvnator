@@ -311,7 +311,8 @@ other break reads "reply was cut short" (`INTERRUPTED`) without blaming the
 provider and keeps them. Retrying a 128 MiB cut made the 1 GB webOS 5 emulator
 stop the app on the third attempt, as each attempt holds the body it received,
 so a list refused for its size is not downloaded again for other screens,
-categories or searches: Update now, the grid's Retry loading, Retry connection
+categories or searches: Update now, the grid's Retry loading (one request for
+that list, owned by the grid and dropped if the viewer leaves), Retry connection
 or the next start try once more (`CatalogLists`, `use-catalog.ts`). A question
 that the viewer's cancellation or the request's deadline overtakes stays an
 abort.

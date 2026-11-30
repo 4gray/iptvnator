@@ -110,6 +110,8 @@ export interface ProviderClient {
     sync?(kind: Kind): CatalogSync | undefined;
     /** Downloads that list now and shows it; true when the next first page has it. */
     update?(kind: Kind): Promise<boolean>;
+    /** Lets the next request for that list download it again after a size refusal. */
+    forgetRefusal?(kind: Kind): void;
     /** Calls `listener` whenever any list's {@link CatalogSync} changes. */
     watch?(listener: () => void): () => void;
     catalog(

@@ -58,9 +58,9 @@ export class CatalogLists {
     private listeners = new Set<() => void>();
     /**
      * Lists a gateway refused for their size, per provider: every caller would
-     * otherwise download the same oversized list again. Update now (also for
-     * a grid's Retry loading), Retry connection or the next provider try once
-     * more.
+     * otherwise download the same oversized list again. Update now, a grid's
+     * Retry loading ({@link forgetRefusal}), Retry connection or the next
+     * provider try once more.
      */
     private refused = new Map<string, unknown>();
     private closed = new AbortController();
@@ -102,6 +102,10 @@ export class CatalogLists {
     }
     peek(part: string) {
         return this.memory.get(part)?.rows;
+    }
+    /** An explicit retry: the next request downloads a refused list again. */
+    forgetRefusal(part: string) {
+        this.refused.delete(part);
     }
     /** Keeps a small answer, such as categories, for when the provider fails it. */
     remember(key: string, value: unknown) {

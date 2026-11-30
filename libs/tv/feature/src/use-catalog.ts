@@ -202,18 +202,14 @@ export function useCatalog(
         hasMore: state.key === key && state.more,
         loadMore: () => {
             const append = snapshot.current.catalog.items.length > 0;
-            const client = latest.current.provider.current;
             // Only Retry loading asks again while an error shows: after a
-            // size refusal it downloads the list once more, as Update now
-            // does, where other loads keep the refusal.
-            if (!append && refused.current && client?.update) {
+            // size refusal it lets the list be downloaded once more, in one
+            // ordinary request that leaving the grid cancels.
+            if (!append && refused.current) {
                 refused.current = false;
-                setState((s) => ({ ...s, busy: true, error: '' }));
-                void client
-                    .update(latest.current.route.kind)
-                    .catch(() => false)
-                    .then(() => load(false));
-                return;
+                latest.current.provider.current?.forgetRefusal?.(
+                    latest.current.route.kind
+                );
             }
             void load(append);
         },
