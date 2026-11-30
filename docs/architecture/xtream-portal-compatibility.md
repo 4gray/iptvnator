@@ -311,8 +311,10 @@ protected presentation stays unchanged, and known conflicts still block actions.
 Detail metadata fills missing identity and presentation fields in the current PWA
 catalog row and reconciles each compatible saved snapshot separately. Identity-only
 patches also persist, so an initially sparse favorite gains protection before a
-later provider-ID reuse. When the catalog only supplied a date alias, a detail
-response with the same year can fill the missing saved identity. A conflicting detail response cannot enrich another known
+later provider-ID reuse. When the catalog only supplied a date alias, verified
+details can fill the missing identity if no duplicate supplies conflicting
+evidence. With competing rows, the TMDB ID and date alias must both match the
+detail identity. A conflicting detail response cannot enrich another known
 identity; independent Recent snapshots never backfill a retained favorite.
 When a provider ID appears in multiple catalog categories, detail enrichment fills
 only compatible missing metadata in each original row. The initial detail candidate

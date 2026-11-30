@@ -118,8 +118,9 @@ export function enrichPwaCatalogCache(
     playlistId: string,
     key: CollectionKey,
     patch: ContentMetadataPatch,
-    explicitNewFavorite = false
-): void {
+    selected?: XtreamContentItem
+): XtreamContentItem | undefined {
+    let enrichedSelected = selected;
     for (const type of XTREAM_CONTENT_TYPES) {
         const cacheKey = `${playlistId}-${type}-content`;
         const content = cache.get(cacheKey);
@@ -133,57 +134,62 @@ export function enrichPwaCatalogCache(
                 tmdb_id: patch.tmdbId,
                 release_year: patch.releaseYear,
             };
-            const canConfirmCatalogDate =
-                explicitNewFavorite &&
-                !content.some(
-                    (item) =>
-                        matching(item) &&
-                        !collectionSnapshotMatchesContent(
-                            expected,
-                            item as XtreamContentItem,
-                            true
-                        )
-                );
-            const confirmsDate = (item: XtreamCachedContentItem) =>
-                canConfirmCatalogDate ||
-                (explicitNewFavorite &&
-                    expected.tmdb_id !== undefined &&
-                    item.tmdb_id === expected.tmdb_id &&
-                    expected.release_year !== undefined &&
-                    item.catalog_release_year === expected.release_year);
+            const hasCompetingIdentity = content.some(
+                (item) =>
+                    matching(item) &&
+                    !collectionSnapshotMatchesContent(
+                        expected,
+                        item as XtreamContentItem,
+                        true
+                    )
+            );
             cache.set(
                 cacheKey,
-                content.map((item) =>
-                    matching(item)
-                        ? enrichPwaCatalogMetadata(
-                              item as XtreamContentItem,
-                              patch,
-                              confirmsDate(item)
-                          )
-                        : item
-                )
+                content.map((item) => {
+                    if (!matching(item)) return item;
+                    const exactCatalogMatch =
+                        expected.tmdb_id !== undefined &&
+                        item.tmdb_id === expected.tmdb_id &&
+                        expected.release_year !== undefined &&
+                        item.catalog_release_year === expected.release_year;
+                    const enriched = enrichPwaCatalogMetadata(
+                        item as XtreamContentItem,
+                        patch,
+                        !hasCompetingIdentity || exactCatalogMatch
+                    );
+                    if (item === selected) enrichedSelected = enriched;
+                    return enriched;
+                })
             );
         }
     }
+    return enrichedSelected;
 }
 
 /** Detail-only module: catalog evidence and each saved identity retain separate ownership. */
 export function enrichPwaContentMetadata(
     storage: PwaCollectionStorage,
+    cache: Map<string, XtreamCachedContentItem[]>,
     playlistId: string,
     key: CollectionKey,
     current: XtreamContentItem | undefined,
     patch: ContentMetadataPatch
-): XtreamContentItem | undefined {
+): void {
     const normalized = normalizeContentMetadataPatch(patch);
-    if (!normalized) return current;
+    if (!normalized) return;
     if (!current) {
         rememberColdFavoriteMetadata(storage, playlistId, key, normalized);
         enrichColdRecent(storage, playlistId, key, normalized);
-        return undefined;
+        return;
     }
-    const enriched = enrichPwaCatalogMetadata(current, normalized);
-    if (enriched === current) return current;
+    const enriched = enrichPwaCatalogCache(
+        cache,
+        playlistId,
+        key,
+        normalized,
+        current
+    );
+    if (!enriched || enriched === current) return;
     const merge = (saved: XtreamContentItem) =>
         mergeCollectionItem(
             saved,
@@ -236,7 +242,6 @@ export function enrichPwaContentMetadata(
             { userEdit: false }
         );
     }
-    return enriched;
 }
 
 /** Duplicate provider IDs can have distinct category rows; fill metadata in each row. */
@@ -255,8 +260,7 @@ export function enrichPwaCatalogMetadata(
         !collectionSnapshotMatchesContent(current, detail, true) ||
         (!allowCatalogYear &&
             hasOnlyCatalogReleaseYear(current) &&
-            normalized.releaseYear !== undefined &&
-            normalized.releaseYear !== current.catalog_release_year)
+            normalized.releaseYear !== undefined)
     )
         return current;
     const known = normalizeCollectionIdentity(current);

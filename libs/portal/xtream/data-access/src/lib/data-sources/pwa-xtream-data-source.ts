@@ -1090,7 +1090,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<void> {
         const key = await this.resolveCollectionKey(playlistId, contentId);
         if (key == null) return;
-        const { enrichPwaCatalogCache, enrichPwaContentMetadata } =
+        const { enrichPwaContentMetadata } =
             await import('./pwa-content-metadata');
         const current = this.getCollectionItemsById(
             playlistId,
@@ -1104,15 +1104,14 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 }),
             }
         ).get(key);
-        const enriched = enrichPwaContentMetadata(
+        enrichPwaContentMetadata(
             this.collectionStorage,
+            this.contentCache,
             playlistId,
             key,
             current,
             patch
         );
-        if (!enriched) return;
-        enrichPwaCatalogCache(this.contentCache, playlistId, key, patch);
     }
 
     // =========================================================================

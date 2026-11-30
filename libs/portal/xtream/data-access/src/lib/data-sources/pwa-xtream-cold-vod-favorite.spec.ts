@@ -225,34 +225,80 @@ describe('PWA cold VOD favorite actions', () => {
         ]);
     });
 
-    it('protects an existing favorite with detail identity before the provider reuses its ID', async () => {
+    it.each([2021, 2020])(
+        'protects an existing favorite after the provider reuses its ID (catalog date %s)',
+        async (year) => {
+            const ref = { id: 42, type: 'movie' as const };
+            const row = {
+                stream_id: 42,
+                name: 'Synthetic original film',
+                category_id: '1',
+                releaseDate: `${year}-01-01`,
+            };
+            api.getStreams.mockResolvedValueOnce([row]);
+            await source.getContent('p1', credentials, 'movie');
+            await source.addFavorite(ref, 'p1');
+            await source.setContentMetadataIfMissing(ref, 'p1', {
+                tmdbId: 100,
+                releaseYear: 2021,
+            });
+            expect(
+                await source.getContentByXtreamId(42, 'p1', 'movie')
+            ).toMatchObject({
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_release_year: year,
+            });
+
+            source.clearSessionCache('p1');
+            api.getStreams.mockResolvedValueOnce([
+                { ...row, name: 'Synthetic replacement film', tmdb_id: 200 },
+            ]);
+            await source.getContent('p1', credentials, 'movie');
+            expect((await source.getFavorites('p1'))[0]).toMatchObject({
+                title: 'Synthetic original film',
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_status: 'missing',
+                catalog_missing_reason: 'identity_conflict',
+            });
+        }
+    );
+
+    it('keeps a competing catalog identity out of ordinary detail backfill', async () => {
         const ref = { id: 42, type: 'movie' as const };
-        const row = {
+        const original = {
             stream_id: 42,
             name: 'Synthetic original film',
             category_id: '1',
-            releaseDate: '2021-01-01',
+            tmdb_id: 100,
+            releaseDate: '2020-01-01',
         };
-        api.getStreams.mockResolvedValueOnce([row]);
+        api.getStreams.mockResolvedValueOnce([
+            original,
+            {
+                ...original,
+                name: 'Synthetic competing film',
+                category_id: '2',
+                tmdb_id: 200,
+            },
+        ]);
         await source.getContent('p1', credentials, 'movie');
-        await source.addFavorite(ref, 'p1');
+        await source.addFavorite({ ...ref, identity: { tmdbId: 100 } }, 'p1');
         await source.setContentMetadataIfMissing(ref, 'p1', {
             tmdbId: 100,
             releaseYear: 2021,
         });
-
-        source.clearSessionCache('p1');
-        api.getStreams.mockResolvedValueOnce([
-            { ...row, name: 'Synthetic replacement film', tmdb_id: 200 },
-        ]);
-        await source.getContent('p1', credentials, 'movie');
         expect((await source.getFavorites('p1'))[0]).toMatchObject({
             title: 'Synthetic original film',
             tmdb_id: 100,
-            release_year: 2021,
-            catalog_status: 'missing',
-            catalog_missing_reason: 'identity_conflict',
+            release_year: undefined,
         });
+        expect(
+            await source.getContentByXtreamId(42, 'p1', 'movie', {
+                tmdbId: 200,
+            })
+        ).toMatchObject({ tmdb_id: 200, release_year: undefined });
     });
 
     it('leaves catalog metadata unchanged when a detail patch has no usable fields', async () => {
@@ -270,6 +316,31 @@ describe('PWA cold VOD favorite actions', () => {
                 true
             )
         ).toBe(catalog);
+        await source.setContentMetadataIfMissing(
+            { id: 42, type: 'movie' },
+            'p1',
+            { tmdbId: 0, releaseYear: 0 }
+        );
+        expect(await source.getContentByXtreamId(42, 'p1', 'movie')).toBe(
+            catalog
+        );
+    });
+
+    it('requires confirmation to fill an explicit year from details when the row has only a date alias', async () => {
+        api.getStreams.mockResolvedValue([
+            {
+                stream_id: 42,
+                name: 'Synthetic film',
+                category_id: '1',
+                releaseDate: '2020-01-01',
+            },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        const catalog = await source.getContentByXtreamId(42, 'p1', 'movie');
+        if (!catalog) throw new Error('Synthetic film is missing');
+        expect(enrichPwaCatalogMetadata(catalog, { releaseYear: 2021 })).toBe(
+            catalog
+        );
     });
 
     it('saves a favorite without rewriting independent Recent when history storage is full', async () => {
