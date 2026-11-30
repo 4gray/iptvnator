@@ -105,6 +105,30 @@ describe('durable Xtream favorites against initialized SQLite', () => {
             await complete();
             assert.strictEqual((await saved()).catalog_missing_reason, 'identity_conflict');
             assert.strictEqual(await isFavorite(db, 2, 'p'), false);
+            for (const reverse of [false, true]) {
+                await deleteXtreamContent(db, 'p');
+                db.insert(schema.categories).values([8, 9].map((xtreamId) => ({
+                    playlistId: 'p', name: 'Synthetic category', type: 'movies', xtreamId,
+                }))).run();
+                const currentRows = [
+                    { stream_id: 7, category_id: 8, name: 'Synthetic returning title', tmdb_id: 123, releaseDate: '2001-01-01' },
+                    { stream_id: 7, category_id: 9, name: 'Synthetic conflicting title', tmdb_id: 456, releaseDate: '2001-01-01' },
+                ];
+                await saveContent(db, 'p', reverse ? currentRows.reverse() : currentRows, 'movie');
+                await complete();
+                const matching = await getContentByXtreamId(db, 7, 'p', 'movie', { tmdbId: 123, releaseYear: 2001 });
+                const conflicting = await getContentByXtreamId(db, 7, 'p', 'movie', { tmdbId: 456, releaseYear: 2001 });
+                assert.strictEqual(matching.catalog_release_year, 2001);
+                assert.strictEqual(matching.release_year, null);
+                assert.strictEqual((await saved()).catalog_status, 'present');
+                assert.strictEqual((await saved()).id, matching.id);
+                assert.strictEqual((await saved()).title, original.title);
+                assert.strictEqual((await saved()).release_year, 2001);
+                assert.strictEqual((await saved()).favorite_id, original.favorite_id);
+                assert.strictEqual(db.select().from(schema.favorites).get().identityConflict, false);
+                assert.strictEqual(await isFavorite(db, matching.id, 'p'), true);
+                assert.strictEqual(await isFavorite(db, conflicting.id, 'p'), false);
+            }
             await catalog(4, 7, 'Synthetic exact original', 'movie', 'p', { tmdbId: 123, releaseYear: 2001 });
             await complete();
             assert.strictEqual((await saved()).id, 4);

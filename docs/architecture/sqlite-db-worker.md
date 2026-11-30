@@ -774,6 +774,9 @@ Date aliases from catalog imports use the nullable `catalog_release_year` field.
 They can rank candidates and supply a year for display. Explicit provider years
 and details populate `release_year`, which drives durable identity checks and
 accepts detail backfill when an import supplied only a date alias.
+When a row has no explicit year, a date alias and TMDB ID that both match the
+saved identity can clear a conflict and restore the catalog link. This evidence
+preserves the saved snapshot. An explicit year and TMDB match ranks first.
 The lookup excludes known conflicting duplicates, ranks full confirmation first,
 and preserves legacy behavior when evidence is omitted. Favorite status and actions
 use the selected internal row ID consistently. Import completion reconciles links and saved

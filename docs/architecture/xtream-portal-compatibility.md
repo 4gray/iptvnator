@@ -1489,7 +1489,9 @@ years using the same rules as shared favorites, including historical years in
 provider date fields such as `releaseDate`. A valid explicit `release_year`
 takes precedence over `year` and the date aliases.
 Local collections keep their saved detail year when the typed provider ID and
-known TMDB ID still match a refreshed catalog. A different catalog year can
+known TMDB ID still match a refreshed catalog. Electron and PWA can relink the
+exact row among conflicting duplicates when its TMDB ID and date alias both
+match the saved identity. A different catalog year can
 reconnect the favorite only without a competing TMDB ID or a recorded identity
 conflict. In the PWA this applies to years inferred from provider aliases.
 Exact matches rank first and a catalog year never overwrites the

@@ -6,8 +6,15 @@ import { isParentalLockActive } from '../parental-lock-state';
 const candidateMatchesSnapshot = sql`(${schema.favorites.tmdbId} IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
     AND (${schema.favorites.releaseYear} IS NULL OR ${schema.favorites.releaseYear} = candidate.release_year)`;
 
+// Matching TMDB and date evidence can relink the row without replacing saved metadata.
+const candidateMatchesCatalogDate = sql`candidate.release_year IS NULL
+    AND ${schema.favorites.tmdbId} = candidate.tmdb_id
+    AND ${schema.favorites.releaseYear} = candidate.catalog_release_year`;
+
+const candidateConfirmsIdentity = sql`((${candidateMatchesSnapshot}) OR (${candidateMatchesCatalogDate}))`;
+
 const candidateCompatibleWithSnapshot = sql`
-    (${schema.favorites.identityConflict} = 0 OR (${candidateMatchesSnapshot}))
+    (${schema.favorites.identityConflict} = 0 OR ${candidateConfirmsIdentity})
     AND (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
     AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
         OR ${schema.favorites.releaseYear} = candidate.release_year)`;
@@ -21,7 +28,8 @@ export function resolvedFavoriteContentId(includeLocked: boolean) {
           AND owner.playlist_id = ${schema.favorites.playlistId}
           ${!includeLocked && isParentalLockActive() ? sql`AND owner.locked = 0` : sql``}
           AND ${candidateCompatibleWithSnapshot}
-        ORDER BY (${candidateMatchesSnapshot}) DESC,
+        ORDER BY CASE WHEN ${candidateMatchesSnapshot} THEN 2
+            WHEN ${candidateMatchesCatalogDate} THEN 1 ELSE 0 END DESC,
             (${schema.favorites.tmdbId} = candidate.tmdb_id) DESC,
             candidate.id LIMIT 1)`;
 }
@@ -157,7 +165,7 @@ export function reconcileFavoriteIdentity(db: AppDatabase, scope?: SQL) {
         WHERE candidate.xtream_id = ${schema.favorites.xtreamId}
           AND candidate.type = ${schema.favorites.type}
           AND owner.playlist_id = ${schema.favorites.playlistId} AND (${evidence}))`;
-    const confirmed = candidate(candidateMatchesSnapshot);
+    const confirmed = candidate(candidateConfirmsIdentity);
     const conflicting =
         candidate(sql`(${schema.favorites.tmdbId} IS NOT NULL AND candidate.tmdb_id IS NOT NULL AND ${schema.favorites.tmdbId} != candidate.tmdb_id)
         OR (${schema.favorites.releaseYear} IS NOT NULL AND candidate.release_year IS NOT NULL
