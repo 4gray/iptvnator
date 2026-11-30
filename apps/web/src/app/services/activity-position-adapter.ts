@@ -356,7 +356,14 @@ export class ActivityPositionAdapter {
     }
 
     protectLocal(sourceId: string, position: PlaybackPositionData): void {
-        this.localOnly.mark(sourceId, position);
+        // A profile has no raw mirror; its scoped record keeps the committed point.
+        if (!this.householdRaw && !this.localOnly.latest(sourceId, position))
+            this.localOnly.stage(
+                sourceId,
+                localActivityPosition(position),
+                position.activitySessionId
+            );
+        else this.localOnly.mark(sourceId, position);
     }
 
     async keepLocal(raw: IXtreamDataSource, sourceId: string): Promise<void> {

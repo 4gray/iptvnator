@@ -144,4 +144,21 @@ describe('activity position scope', () => {
         )) as PlaybackPositionData[];
         expect(home.map((p) => p.contentXtreamId)).toEqual([7]);
     });
+
+    it('keeps a profile committed position it chose to keep local', async () => {
+        const { raw, source } = rawStore();
+        const { adapter } = setup(KIDS);
+        // Parked activity kept local: the queue is about to be discarded.
+        adapter.protectLocal('src', { ...kidsMovie, activitySessionId: 's1' });
+        const seen = (await adapter.invoke(source, 'getAllPlaybackPositions', [
+            'src',
+        ])) as PlaybackPositionData[];
+        expect(seen).toEqual([
+            expect.objectContaining({
+                contentXtreamId: 42,
+                positionSeconds: 20,
+            }),
+        ]);
+        expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
+    });
 });
