@@ -8,40 +8,6 @@ import type { TestContext } from 'node:test';
 type Key = string | number | Key[];
 type Records = Map<string, { key: Key; value: unknown }>;
 
-const rank = (key: Key) =>
-    Array.isArray(key) ? 3 : typeof key === 'string' ? 2 : 1;
-function compare(a: Key, b: Key): number {
-    if (rank(a) !== rank(b)) return rank(a) - rank(b);
-    if (Array.isArray(a) && Array.isArray(b)) {
-        for (let i = 0; i < Math.min(a.length, b.length); i++) {
-            const order = compare(a[i], b[i]);
-            if (order) return order;
-        }
-        return a.length - b.length;
-    }
-    return a < b ? -1 : a > b ? 1 : 0;
-}
-
-class FakeKeyRange {
-    constructor(
-        private lower: Key,
-        private upper: Key,
-        private lowerOpen = false,
-        private upperOpen = false
-    ) {}
-    static bound(lower: Key, upper: Key, lowerOpen = false, upperOpen = false) {
-        return new FakeKeyRange(lower, upper, lowerOpen, upperOpen);
-    }
-    includes(key: Key) {
-        const low = compare(key, this.lower);
-        const high = compare(key, this.upper);
-        return (
-            (this.lowerOpen ? low > 0 : low >= 0) &&
-            (this.upperOpen ? high < 0 : high <= 0)
-        );
-    }
-}
-
 interface FakeRequest {
     result?: unknown;
     error: null;
@@ -132,19 +98,23 @@ export class FakeTransaction {
                 request('getAllKeys', () =>
                     [...records.values()].map((r) => r.key)
                 ),
-            delete: (key: Key | FakeKeyRange) =>
+            delete: (key: Key) =>
                 request('delete', () => {
-                    for (const [name, record] of records)
-                        if (
-                            key instanceof FakeKeyRange
-                                ? key.includes(record.key)
-                                : id(key) === name
-                        ) {
-                            restore(name);
-                            records.delete(name);
-                        }
+                    restore(id(key));
+                    records.delete(id(key));
+                }),
+            clear: () =>
+                request('clear', () => {
+                    for (const name of [...records.keys()]) {
+                        restore(name);
+                        records.delete(name);
+                    }
                 }),
         };
+    }
+    /** Answers the requests the test held, in order. */
+    deliverHeld() {
+        this.waiting.splice(0).forEach((deliver) => deliver());
     }
     complete() {
         if (this.finished) return;
@@ -173,6 +143,14 @@ export class FakeTransaction {
         this.error = error;
         this.rollBack();
         this.onabort?.();
+    }
+    /** Ends without any event and undoes its changes, as when the app stops. */
+    vanish() {
+        if (this.finished) return;
+        this.finished = true;
+        this.aborted = true;
+        this.waiting.splice(0);
+        this.rollBack();
     }
     private rollBack() {
         this.undo
@@ -226,11 +204,16 @@ export class FakeConnection {
     readonly objectStoreNames = {
         contains: (name: string) => this.db.stores.has(name),
     };
+    private transactions: FakeTransaction[] = [];
     constructor(private db: FakeDatabase) {
         db.connections.add(this);
     }
     get name() {
         return this.db.name;
+    }
+    /** Closed, and every transaction it started has finished. */
+    get gone() {
+        return this.closed && this.transactions.every((t) => t.finished);
     }
     createObjectStore(name: string) {
         this.db.stores.set(name, new Map());
@@ -242,12 +225,13 @@ export class FakeConnection {
                 'InvalidStateError'
             );
         const transaction = new FakeTransaction(this.db, mode);
+        this.transactions.push(transaction);
         this.db.env.transactions.push(transaction);
         return transaction;
     }
+    /** As in browsers, the transactions it started still finish. */
     close() {
         this.closed = true;
-        this.db.connections.delete(this);
     }
 }
 
@@ -265,6 +249,8 @@ export class FakeIndexedDb {
     throwOnPut?: DOMException;
     /** Existing databases whose deletion is asked for now wait for this, as one waiting for transactions does. */
     deleting?: Promise<void>;
+    /** Decides which database deletions fail, leaving the database. */
+    failDeletion?: (name: string) => boolean;
     readonly held: FakeTransaction[] = [];
     readonly transactions: FakeTransaction[] = [];
     /** The first object in the first row of every list record read, weakly: what reads still hold. */
@@ -314,6 +300,14 @@ export class FakeIndexedDb {
                     : transaction.complete()
             );
     }
+    /** Answers every request {@link holdRequest} held. */
+    deliverHeld() {
+        this.transactions.forEach((transaction) => transaction.deliverHeld());
+    }
+    /** The app stops: the transactions the test held end without events, and none of its code runs again. */
+    crash() {
+        this.held.splice(0).forEach((transaction) => transaction.vanish());
+    }
 }
 
 type Handlers = Record<string, unknown>;
@@ -330,10 +324,7 @@ export function fakeIndexedDb(t: TestContext, { listsDatabases = false } = {}) {
     const env = new FakeIndexedDb();
     const deleting = new Map<string, Promise<void>>();
     const scope = globalThis as Record<string, unknown>;
-    const previous = {
-        indexedDB: scope.indexedDB,
-        IDBKeyRange: scope.IDBKeyRange,
-    };
+    const previous = { indexedDB: scope.indexedDB };
     function open(name: string, request: Handlers) {
         let db = env.databases.get(name);
         const created = !db;
@@ -368,12 +359,23 @@ export function fakeIndexedDb(t: TestContext, { listsDatabases = false } = {}) {
         await nextTask();
         const db = env.databases.get(name);
         if (db) {
-            db.connections.forEach((connection) =>
-                connection.onversionchange?.()
-            );
-            if (db.connections.size) call(request, 'onblocked');
+            const open = [...db.connections].filter((c) => !c.closed);
+            open.forEach((connection) => connection.onversionchange?.());
+            if (open.some((connection) => !connection.closed))
+                call(request, 'onblocked');
             await held;
-            db.connections.forEach((connection) => connection.close());
+            // As in browsers, the deletion waits until every connection has
+            // closed and the transactions it started have finished.
+            while ([...db.connections].some((c) => !c.gone)) await nextTask();
+            if (env.failDeletion?.(name)) {
+                request.error = new DOMException(
+                    'Not deleted.',
+                    'UnknownError'
+                );
+                call(request, 'onerror');
+                return;
+            }
+            db.connections.clear();
             if (env.databases.get(name) === db) env.databases.delete(name);
         }
         call(request, 'onsuccess');
@@ -404,7 +406,7 @@ export function fakeIndexedDb(t: TestContext, { listsDatabases = false } = {}) {
     if (listsDatabases)
         factory.databases = async () =>
             env.names().map((name) => ({ name, version: 1 }));
-    Object.assign(scope, { indexedDB: factory, IDBKeyRange: FakeKeyRange });
+    Object.assign(scope, { indexedDB: factory });
     t.after(() => Object.assign(scope, previous));
     return env;
 }

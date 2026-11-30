@@ -1,49 +1,19 @@
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IndexedDbCatalogStore } from '@iptvnator/tv/data-access';
-import { NOW, settle } from './catalog-fixtures';
-import { fakeIndexedDb, type FakeIndexedDb } from './fake-idb';
+import { NOW } from './catalog-fixtures';
+import { fakeIndexedDb } from './fake-idb';
+import {
+    create,
+    entry,
+    lists,
+    named,
+    PREFIX,
+    storage,
+    until,
+} from './list-db-fixtures';
 
 type Row = Record<string, unknown>;
-const PREFIX = 'iptvnator-tv-list-';
-const lists = (db: FakeIndexedDb) =>
-    db.names().filter((name) => name.startsWith(PREFIX));
-const entry = (rows: Row[]) => ({ rows, savedAt: NOW });
-const named = (count: number, label: string) =>
-    Array.from({ length: count }, (_, i) => ({
-        stream_id: i + 1,
-        name: `${label} ${i}`,
-    }));
-const until = async (done: () => boolean) => {
-    for (let i = 0; i < 200 && !done(); i++) await settle();
-    assert.ok(done(), 'timed out');
-};
-/** Reports the space the databases use, against `quota()`. */
-function storage(t: TestContext, db: FakeIndexedDb, quota: () => number) {
-    Object.defineProperty(navigator, 'storage', {
-        configurable: true,
-        value: {
-            estimate: async () => ({ usage: db.usage(), quota: quota() }),
-        },
-    });
-    t.after(() => {
-        Reflect.deleteProperty(navigator, 'storage');
-    });
-}
-/** Creates a database the way another version or app would. */
-const create = (name: string, store: string) =>
-    new Promise<void>((resolve) => {
-        const request = indexedDB.open(name, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(store);
-        request.onsuccess = () => {
-            const transaction = request.result.transaction(store, 'readwrite');
-            transaction.objectStore(store).put({ rows: named(3, 'Old') }, 0);
-            transaction.oncomplete = () => {
-                request.result.close();
-                resolve();
-            };
-        };
-    });
 
 test('a stored list reads back as it was written, also fields only some rows have', async (t) => {
     fakeIndexedDb(t);
@@ -62,6 +32,8 @@ test('a stored list reads back as it was written, also fields only some rows hav
         { stream_id: 2, title: 'Two', 'odd key': 'kept' },
         JSON.parse('{"__proto__": {"polluted": true}, "stream_id": 3}'),
         {},
+        // Rows without it must not store what their prototype has.
+        { stream_id: 5, constructor: 'own field' },
         // Enough rows for several records.
         ...named(25000, 'Film'),
     ];
@@ -152,6 +124,7 @@ test('pruning deletes removed sources’ lists and what an interrupted save wrot
     await until(() => db.held.length === 1);
     assert.equal(lists(db).length, 3);
     db.hold = undefined;
+    db.crash();
     // Chromium 68 cannot list databases: the notes find the interrupted one.
     await new IndexedDbCatalogStore().prune(new Map([['kept', 'account']]));
     assert.equal(lists(db).length, 1);
@@ -206,42 +179,4 @@ test('a TV too full for a list deletes other sources’ lists, then the list’s
         (await store.read('shown', 'vod', 'account'))?.rows,
         named(500, 'Third')
     );
-});
-
-test('clearing deletes every list database and the index', async (t) => {
-    const db = fakeIndexedDb(t);
-    const store = new IndexedDbCatalogStore();
-    const save = (sourceId: string, part: string) =>
-        store.write(sourceId, part, 'account', entry(named(2, sourceId)));
-    assert.equal(await save('a', 'vod'), true);
-    assert.equal(await save('b', 'series'), true);
-    assert.equal(await store.clear(), true);
-    assert.deepEqual(db.names(), []);
-    assert.equal(await save('a', 'vod'), true, 'lists are saved again later');
-});
-
-test('a list saved while every list is being deleted keeps no database', async (t) => {
-    const db = fakeIndexedDb(t);
-    const store = new IndexedDbCatalogStore();
-    assert.equal(
-        await store.write('a', 'vod', 'account', entry(named(2, 'A'))),
-        true
-    );
-    // Deleting that list takes a while; nothing else does.
-    let deleted!: () => void;
-    db.deleting = new Promise<void>((resolve) => (deleted = resolve));
-    const clearing = store.clear();
-    await until(() => db.deletions.some((name) => name.startsWith(PREFIX)));
-    db.deleting = undefined;
-    // This save starts after the deletion listed what to delete.
-    const saved = await store.write(
-        'b',
-        'vod',
-        'account',
-        entry(named(2, 'B'))
-    );
-    deleted();
-    assert.equal(await clearing, true);
-    assert.equal(saved, false, 'the list is not kept');
-    assert.deepEqual(db.names(), [], 'nor is its database');
 });

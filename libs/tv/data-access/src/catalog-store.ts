@@ -73,10 +73,16 @@ export class IndexedDbCatalogStore implements CatalogStore {
             const db = await this.open();
             // A write for a source the TV left stops before its next step,
             // keeping the previous copy and other sources' lists. Each quota
-            // wait is a moment for the TV to leave.
+            // wait is a moment for the TV to leave. A write that meets a
+            // deletion of every list stops the same way and keeps nothing.
             const stay = () => {
                 if (abandoned?.aborted)
                     throw new DOMException('The source changed.', 'AbortError');
+                if (this.clearing || resets !== this.resets)
+                    throw new DOMException(
+                        'Stored lists were deleted.',
+                        'AbortError'
+                    );
             };
             const room = async (share: number) => {
                 stay();
@@ -101,15 +107,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
                     { sourceId, part, fingerprint, savedAt },
                     pending,
                     () => room(STOP_SHARE),
-                    () => {
-                        // Deleting every list may have missed this one, and
-                        // its index with the header goes too.
-                        if (this.clearing || resets !== this.resets)
-                            throw new DOMException(
-                                'Stored lists were deleted.',
-                                'AbortError'
-                            );
-                    }
+                    stay
                 );
                 // A list that fits again may be saved again.
                 this.full.delete(key);
@@ -164,8 +162,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
         const headers = await listHeaders(db);
         for (const header of headers)
             if (header.sourceId !== sourceId) {
-                stay();
-                await removeList(db, header.sourceId, header.part);
+                await removeList(db, header.sourceId, header.part, stay);
                 removed++;
             }
         let after = await usageShare();
@@ -174,8 +171,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
             after > share &&
             headers.some((h) => h.sourceId === sourceId && h.part === part)
         ) {
-            stay();
-            await removeList(db, sourceId, part);
+            await removeList(db, sourceId, part, stay);
             replaced = ' and this list’s previous copy';
             after = await usageShare();
         }
@@ -190,14 +186,13 @@ export class IndexedDbCatalogStore implements CatalogStore {
         this.queue = run.catch(() => undefined);
         return run;
     }
-    /** Deletes every stored list now; a write running meanwhile fails and keeps nothing. */
+    /** Deletes every stored list now; a write running meanwhile stops and keeps nothing. */
     clear() {
         this.resets++;
         this.clearing++;
         this.full.clear();
-        const db =
-            this.db?.catch(() => undefined) ?? Promise.resolve(undefined);
-        return db
+        return this.open()
+            .catch(() => undefined)
             .then((open) => deleteStoredLists(open))
             .catch(() => false)
             .then((freed) => {

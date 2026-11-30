@@ -11,6 +11,7 @@ const STORE = 'chunks';
 const CHUNK_ROWS = 10000;
 /** Lists can be downloaded again, so writes need not wait for the disk. */
 const RELAXED = { durability: 'relaxed' } as IDBTransactionOptions;
+const own = Object.prototype.hasOwnProperty;
 
 export const listDatabase = (generation: string) => PREFIX + generation;
 export const isListDatabase = (name: unknown): name is string =>
@@ -56,7 +57,13 @@ export function toColumns(rows: Row[]): Columns {
                 seen.add(key);
                 keys.push(key);
             }
-    return { keys, values: rows.map((row) => keys.map((key) => row[key])) };
+    // A row without a field reads none, not one its prototype has, such as `constructor`.
+    return {
+        keys,
+        values: rows.map((row) =>
+            keys.map((key) => (own.call(row, key) ? row[key] : undefined))
+        ),
+    };
 }
 
 function fromColumns(record: unknown): Row[] | undefined {

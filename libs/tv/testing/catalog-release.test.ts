@@ -308,7 +308,7 @@ test('a list measured while every list is still being deleted is saved once the 
     assert.equal(
         await store.write('source', 'movies', 'account', entry()),
         false,
-        'the write measured a full TV'
+        'the write meets the deletion and keeps nothing'
     );
     usage = 0;
     deleted();

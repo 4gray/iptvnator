@@ -175,10 +175,11 @@ An Xtream download keeps only the fields the TV reads from a list
 year, genre, country and TMDB ID. Plot text, cast, ratings and the rest come
 with a title's details, which its detail page and Home's featured movie
 request. A write for a source the TV
-has left stops before its next record the same way, and again after each
-storage estimate it waits for and before each deletion, so it deletes no
-further lists of the source the TV opened meanwhile; only a deletion already
-running completes, which costs that source one download. "Left" follows
+has left stops before its next record the same way, again after each storage
+estimate it waits for, and inside each header change just before it, so it
+neither replaces the previous copy nor deletes a list of the source the TV
+opened meanwhile; only a list whose header is already gone is still deleted,
+which costs that source one download. "Left" follows
 `ResidentLists.departure`, a signal that a reconnect to the same source keeps
 and opening another source aborts for good, also when the TV returns to the
 first source later. At that moment the write lets its rows go and answers
@@ -204,20 +205,21 @@ TV left never marks its list that way, and a save of the list that succeeds
 anyway, already queued, clears the mark. Sources, settings, favorites and
 viewing progress come first: a save of them that the browser aborts for space
 (`QuotaExceededError`; `put()` itself never throws for it) deletes every list
-database and the index (26.5 MB became 0.2 MB in 0.3 s on the webOS 5
-emulator), marks the lists in memory Not saved
-on this TV, logs it and saves once more (`UserDataStorage`,
-`freeStoredCatalogs`). A list write that measured the space before such a
-deletion does not mark its list as not fitting, and a list write that runs
-while it deletes keeps nothing, so no list database outlives the index that
-names it. Lists stored by earlier
+database (26.5 MB became 0.2 MB in 0.3 s on the webOS 5 emulator), marks the
+lists in memory Not saved on this TV, logs it and saves once more
+(`UserDataStorage`, `freeStoredCatalogs`). The index stays, naming no list:
+it keeps noting a database whose deletion did not finish, or that a write
+still in progress may create, so a later prune deletes it and Chromium 68,
+which cannot list databases, loses none. A list write that overlaps the
+deletion stops before its next record or header change, keeps nothing and
+does not mark its list as not fitting. Lists stored by earlier
 versions in `iptvnator-tv-catalogs` are deleted when the store first opens and
 download once. Measured on the emulators, the origin quota was 43 MB on
 webOS 5 and 80 MB on Tizen 10. A provider with 201,000 movies, 47,000 series
 and 56,000 channels needed about 92 MB and 133 MB there as whole rows, more
-than either quota; as stored now, about 27 MB and 43 MB, reading the movies
-back in 0.25 s on webOS 5. Storage failures show as Not
-saved on this TV and in the Diagnostics log.
+than either quota. As stored now, the app used 21.6 MB on webOS 5 and 44.7 MB
+on Tizen 10 with those lists saved, and read them back in 0.6 s. Storage
+failures show as Not saved on this TV and in the Diagnostics log.
 Setting the browser storage key `iptvnator.tv.disableCatalogStorage` to `1`
 keeps lists in memory for the current connection only, as before, from the
 next reload. Retire the switch within two TV releases.

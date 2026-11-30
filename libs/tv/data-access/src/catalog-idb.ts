@@ -114,12 +114,53 @@ async function note(db: IDBDatabase, generation: string, header: object) {
     await settled(transaction);
 }
 
-/** Deletes a list database, then its note; one still being deleted keeps the note for the next prune. */
-async function drop(db: IDBDatabase, generation: string) {
-    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return;
+/**
+ * Deletes a list database, then its note unless `forget` is false; a database
+ * still being deleted keeps its note for the next prune. True once deleted.
+ */
+async function drop(db: IDBDatabase, generation: string, forget = true) {
+    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return false;
+    if (!forget) return true;
     const transaction = db.transaction('lists', 'readwrite');
     transaction.objectStore('lists').delete(generation);
     await settled(transaction);
+    return true;
+}
+
+/**
+ * Puts `next` as a list's header, or deletes the header, in one transaction
+ * and answers the generation it named. `allowed` runs just before the change
+ * and stops it by throwing: the TV may have left the source, or every list
+ * been deleted, while the transaction waited.
+ */
+async function changeHeader(
+    db: IDBDatabase,
+    key: [string, string],
+    allowed: () => void,
+    next?: ListHeader
+) {
+    allowed();
+    const transaction = db.transaction('headers', 'readwrite');
+    const headers = transaction.objectStore('headers');
+    const old = headers.get(key);
+    let previous: string | undefined;
+    let refused: unknown;
+    old.onsuccess = () => {
+        try {
+            allowed();
+        } catch (error) {
+            refused = error;
+            transaction.abort();
+            return;
+        }
+        if (isHeader(old.result)) previous = old.result.generation;
+        if (next) headers.put(next, key);
+        else headers.delete(key);
+    };
+    await settled(transaction).catch((error: unknown) => {
+        throw refused ?? error;
+    });
+    return previous;
 }
 
 /**
@@ -153,7 +194,7 @@ export async function readList(
 /**
  * Writes the rows into a new list database while `room` allows, then switches
  * the header to it and deletes the previous copy's database. `current` throws
- * when the write may no longer take effect; it runs just before the switch.
+ * when the write may no longer take effect, which stops it before the switch.
  */
 export async function writeList(
     db: IDBDatabase,
@@ -168,24 +209,22 @@ export async function writeList(
     await note(db, generation, { sourceId, part });
     try {
         await writeChunks(generation, pending, room);
-        // Switching deletes the previous copy, which a source the TV left keeps.
-        pending.stay();
-        current();
         const header: ListHeader = {
             ...saved,
             generation,
             chunks: pending.chunks,
             rows: pending.length,
         };
-        const transaction = db.transaction('headers', 'readwrite');
-        const headers = transaction.objectStore('headers');
-        const old = headers.get([sourceId, part]);
-        let previous: string | undefined;
-        old.onsuccess = () => {
-            if (isHeader(old.result)) previous = old.result.generation;
-            headers.put(header, [sourceId, part]);
-        };
-        await settled(transaction);
+        // Switching deletes the previous copy, which a source the TV left keeps.
+        const previous = await changeHeader(
+            db,
+            [sourceId, part],
+            () => {
+                pending.stay();
+                current();
+            },
+            header
+        );
         if (previous && previous !== generation)
             await drop(db, previous).catch(() => undefined);
     } catch (error) {
@@ -194,20 +233,14 @@ export async function writeList(
     }
 }
 
+/** Deletes a list, unless `stay` throws just before the header goes. */
 export async function removeList(
     db: IDBDatabase,
     sourceId: string,
-    part: string
+    part: string,
+    stay: () => void = () => undefined
 ) {
-    const transaction = db.transaction('headers', 'readwrite');
-    const headers = transaction.objectStore('headers');
-    const old = headers.get([sourceId, part]);
-    let generation: string | undefined;
-    old.onsuccess = () => {
-        if (isHeader(old.result)) generation = old.result.generation;
-        headers.delete([sourceId, part]);
-    };
-    await settled(transaction);
+    const generation = await changeHeader(db, [sourceId, part], stay);
     if (generation) await drop(db, generation);
 }
 
@@ -227,25 +260,40 @@ export async function removeOrphans(db: IDBDatabase, live: Set<string>) {
         if (!kept.has(name)) await deleteDatabaseNamed(name);
 }
 
-/** Deletes every stored list and their index; true when all of it was deleted. */
+/**
+ * Deletes every stored list. The index stays: it keeps noting a database
+ * whose deletion did not finish, and one a write in progress may still
+ * create, so a later prune deletes it. True when every list was deleted.
+ */
 export async function deleteStoredLists(db?: IDBDatabase) {
-    const names = new Set(await reportedListDatabases());
     const index =
         db ??
         (await openCatalogDatabase(() => undefined).catch(() => undefined));
+    let freed = true;
+    const named = new Set<string>();
+    const noted = new Set<string>();
     if (index)
         try {
-            for (const generation of await notedGenerations(index))
-                names.add(listDatabase(generation));
             for (const header of await listHeaders(index))
-                names.add(listDatabase(header.generation));
+                named.add(header.generation);
+            for (const generation of await notedGenerations(index))
+                noted.add(generation);
+            // No header names a list from here on.
+            const transaction = index.transaction('headers', 'readwrite');
+            transaction.objectStore('headers').clear();
+            await settled(transaction);
+            for (const generation of new Set([...named, ...noted]))
+                freed =
+                    (await drop(index, generation, named.has(generation))) &&
+                    freed;
         } catch {
-            // Closed meanwhile; the browser's own list still applies.
+            freed = false;
         }
-    let freed = true;
-    for (const name of names)
-        freed = (await deleteDatabaseNamed(name)) && freed;
-    freed = (await deleteDatabaseNamed(DATABASE)) && freed;
-    await deleteLegacyLists();
+    const known = new Set([...named, ...noted].map(listDatabase));
+    for (const name of await reportedListDatabases())
+        if (!known.has(name))
+            freed = (await deleteDatabaseNamed(name)) && freed;
+    freed = (await deleteLegacyLists()) && freed;
+    if (!db) index?.close();
     return freed;
 }
