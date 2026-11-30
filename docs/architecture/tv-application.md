@@ -104,9 +104,10 @@ into playlist heartbeats when its backend is hosted through Cloudflare.
 ### Stored catalogs
 
 Xtream whole lists (`get_live_streams`, `get_vod_streams`, `get_series`) and
-URL M3U playlists are kept on the TV in their own IndexedDB database,
-`iptvnator-tv-catalogs` (`libs/tv/data-access/src/catalog-lists.ts`,
-`catalog-cache.ts`, `catalog-store.ts`, `catalog-idb.ts`). A list comes from memory, then from the
+URL M3U playlists are kept on the TV in IndexedDB: the index database
+`iptvnator-tv-lists` names each saved list, and each saved copy has a database
+of its own, `iptvnator-tv-list-<generation>` (`libs/tv/data-access/src/catalog-lists.ts`,
+`catalog-cache.ts`, `catalog-store.ts`, `catalog-idb.ts`, `catalog-chunks.ts`). A list comes from memory, then from the
 TV, and only then from the provider; a download is saved after it is shown.
 Lists of the last opened source stay in memory when its provider is recreated,
 so returning to the app or reconnecting reads nothing again; opening any other
@@ -160,9 +161,20 @@ their source, are not stored. Lists are keyed by source ID and a hash of
 provider, URL, username and password: renaming a source keeps its lists, and
 changing its account or removing it deletes them.
 
-Rows are written in 10,000-row records, one transaction each; a final
-transaction switches the list's header to them and deletes the previous copy,
-so an interrupted write leaves that copy in use. A write for a source the TV
+Rows are written in 10,000-row records into the copy's database, one
+transaction each, with the field names once per record and then each row's
+values in that order, a third less to store than whole rows. The index notes
+the database before it is created; a final transaction switches the list's
+header to it, and the previous copy's database is then deleted, so an
+interrupted write leaves that copy in use. Each copy has a database of its own
+because deleting a database frees its space at once, also on Chromium 68,
+where deleted records keep counting toward the quota until a later compaction
+(a deleted list's records still counted 30 s later on the webOS 5 emulator).
+An Xtream download keeps only the fields the TV reads from a list
+(`xtream-rows.ts`): identity and playback, titles, dates, category, artwork,
+year, genre, country and TMDB ID. Plot text, cast, ratings and the rest come
+with a title's details, which its detail page and Home's featured movie
+request. A write for a source the TV
 has left stops before its next record the same way, and again after each
 storage estimate it waits for and before each deletion, so it deletes no
 further lists of the source the TV opened meanwhile; only a deletion already
@@ -180,26 +192,31 @@ Reading a stored list stops when its provider closes, which happens before the
 next source's provider starts, so a list the TV left is not built in memory;
 the records it read so far go at once, not at the abort event a later task
 delivers.
-Pruning, queued behind writes,
-removes leftovers. A write starts only while `navigator.storage.estimate()`
+Pruning, queued behind writes, deletes the databases no header names: those
+the index notes and, where the browser lists its databases (not Chromium 68),
+any other list database. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
 passes 90%, keeping the previous copy, so viewing data keeps room. Over either
-limit, other sources' lists are deleted first; a list that still does not fit
+limit, other sources' lists are deleted first, then the list's own previous
+copy, which the write replaces anyway; a list that still does not fit
 stays in memory and is retried after the app restarts. A save for a source the
 TV left never marks its list that way, and a save of the list that succeeds
 anyway, already queued, clears the mark. Sources, settings, favorites and
 viewing progress come first: a save of them that the browser aborts for space
-(`QuotaExceededError`; `put()` itself never throws for it) deletes the
-stored-lists database, which Chromium 68
-frees at once where deleted records count until compaction (26.5 MB became
-0.2 MB in 0.3 s on the webOS 5 emulator), marks the lists in memory Not saved
+(`QuotaExceededError`; `put()` itself never throws for it) deletes every list
+database and the index (26.5 MB became 0.2 MB in 0.3 s on the webOS 5
+emulator), marks the lists in memory Not saved
 on this TV, logs it and saves once more (`UserDataStorage`,
 `freeStoredCatalogs`). A list write that measured the space before such a
-deletion does not mark its list as not fitting. Reported usage counts
-deleted data until the browser compacts it, which Chromium 68 does later, so
-there a refreshed list may be saved only in a later session. Measured on the
-emulators: the origin quota was 43 MB on webOS 5 and 80 MB on Tizen 10, where
-a 181,000-movie list used about 12 MB and 56 MB. Storage failures show as Not
+deletion does not mark its list as not fitting, and a list write that runs
+while it deletes keeps nothing, so no list database outlives the index that
+names it. Lists stored by earlier
+versions in `iptvnator-tv-catalogs` are deleted when the store first opens and
+download once. Measured on the emulators, the origin quota was 43 MB on
+webOS 5 and 80 MB on Tizen 10. A provider with 201,000 movies, 47,000 series
+and 56,000 channels needed about 92 MB and 133 MB there as whole rows, more
+than either quota; as stored now, about 27 MB and 43 MB, reading the movies
+back in 0.25 s on webOS 5. Storage failures show as Not
 saved on this TV and in the Diagnostics log.
 Setting the browser storage key `iptvnator.tv.disableCatalogStorage` to `1`
 keeps lists in memory for the current connection only, as before, from the
@@ -900,7 +917,8 @@ keeps playlist order with a visible explanation; alphabetical VOD remains
 available. Live channel order and season/episode numbering are unaffected.
 
 `iptvnator-tv-user-data` is a separate IndexedDB database (schema 1 and payload
-version 1); downloaded lists use `iptvnator-tv-catalogs` instead (see
+version 1); downloaded lists use `iptvnator-tv-lists` and a database per saved
+copy instead (see
 [Stored catalogs](#stored-catalogs)). Sources, active source, backend settings, favorites, history and
 positions survive browser relaunch. Updates serialize and become visible only
 when the read/write transaction completes. Quota, open and write failures are

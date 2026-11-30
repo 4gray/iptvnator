@@ -23,6 +23,7 @@ import { CatalogLists } from './catalog-lists';
 import { defaultCatalogCache } from './catalog-store';
 import { tvLog } from './tv-log';
 import { XtreamCatalogOrder } from './xtream-order';
+import { slimXtreamRows } from './xtream-rows';
 
 /** The whole list behind a kind; episodes come from their series. */
 const listOf = (kind: Kind) =>
@@ -49,13 +50,15 @@ export class XtreamProvider implements ProviderClient {
         this.lists = new CatalogLists(
             source,
             async (type, signal) =>
-                validList(
-                    await this.client.request(
-                        type === 'series'
-                            ? 'get_series'
-                            : `get_${type}_streams`,
-                        {},
-                        signal
+                slimXtreamRows(
+                    validList(
+                        await this.client.request(
+                            type === 'series'
+                                ? 'get_series'
+                                : `get_${type}_streams`,
+                            {},
+                            signal
+                        )
                     )
                 ),
             cache

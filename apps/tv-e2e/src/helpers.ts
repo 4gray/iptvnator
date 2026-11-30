@@ -157,16 +157,22 @@ export async function addSource(
 }
 /** Deletes the lists the TV stored, so the next load downloads them again. */
 export async function forgetStoredLists(page: Page) {
-    await page.evaluate(
-        () =>
-            new Promise<void>((resolve, reject) => {
-                const request = indexedDB.deleteDatabase(
-                    'iptvnator-tv-catalogs'
-                );
+    await page.evaluate(async () => {
+        // The index naming the saved lists, and each list's own database.
+        const names = (await indexedDB.databases())
+            .map((database) => database.name ?? '')
+            .filter(
+                (name) =>
+                    name === 'iptvnator-tv-lists' ||
+                    name.startsWith('iptvnator-tv-list-')
+            );
+        for (const name of names)
+            await new Promise<void>((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(name);
                 request.onsuccess = () => resolve();
                 request.onerror = () => reject(request.error);
-            })
-    );
+            });
+    });
 }
 export async function nav(page: Page, label: string, openAllChannels = true) {
     await page

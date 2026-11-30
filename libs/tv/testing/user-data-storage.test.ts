@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { UserDataStorage } from '@iptvnator/tv/data-access';
 import { initialData, type UserData } from '@iptvnator/tv/util';
 import { settle } from './catalog-fixtures';
-import { fakeIndexedDb, type FakeDatabase } from './fake-idb';
+import { fakeIndexedDb, type FakeIndexedDb } from './fake-idb';
 
 const until = async (done: () => boolean) => {
     for (let i = 0; i < 200 && !done(); i++) await settle();
     assert.ok(done(), 'timed out');
 };
 const full = () => new DOMException('The disk is full.', 'QuotaExceededError');
-const savedActiveId = (db: FakeDatabase) =>
+const savedActiveId = (db: FakeIndexedDb) =>
     (
         db.records('state').get(JSON.stringify('user'))?.value as
             { data: UserData } | undefined

@@ -2,8 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    ProviderTransport,
+    ResidentLists,
+} from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
+import { MemoryStore, NOW } from './catalog-fixtures';
 
 const source: Source = {
     id: 'xtream',
@@ -40,6 +45,10 @@ function provider(initialCategories = categories) {
             return undefined;
         },
     }));
+    // A list read from the TV is used as stored, so the counters see every
+    // read a page makes; a downloaded list is copied once to fit on the TV.
+    const store = new MemoryStore();
+    store.save('vod', { rows: movies, savedAt: NOW }, source);
     class Transport extends ProviderTransport {
         async request(
             _source: Source,
@@ -57,10 +66,12 @@ function provider(initialCategories = categories) {
         client: createProvider(
             source,
             new Transport('https://backend.invalid'),
-            async () => undefined
+            async () => undefined,
+            { store, resident: new ResidentLists(), now: () => NOW }
         ),
         actions,
         reads,
+        store,
         setCategories(next: typeof categories) {
             currentCategories = next;
         },
@@ -117,7 +128,7 @@ test('Xtream catalog pages together give the whole sorted, filtered list', async
 });
 
 test('Xtream catalog pages reuse the row order and expand only the requested page', async () => {
-    const { client, actions, reads } = provider();
+    const { client, store, reads } = provider();
     const signal = new AbortController().signal;
     const first = await client.catalog('movie', '', 0, '', signal, 'title');
     assert.equal(reads.artwork, 60, 'only page one reads artwork');
@@ -126,11 +137,7 @@ test('Xtream catalog pages reuse the row order and expand only the requested pag
     assert.equal(reads.artwork, 120);
     assert.equal(reads.title, 60, 'page two reads titles only for its items');
     assert.notEqual(second.items[0].id, first.items[0].id);
-    assert.equal(
-        actions.filter((a) => a === 'get_vod_streams').length,
-        1,
-        'the provider list is fetched once'
-    );
+    assert.equal(store.reads, 1, 'the list is loaded once');
     const resorted = await client.catalog('movie', '', 0, '', signal, 'recent');
     assert.equal(resorted.items[0].title, rows[rows.length - 1].name);
 });

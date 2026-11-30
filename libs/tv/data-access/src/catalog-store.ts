@@ -7,17 +7,17 @@ import {
     type CatalogStore,
 } from './catalog-cache';
 import {
-    chunkOwner,
-    deleteCatalogDatabase,
+    deleteLegacyLists,
+    deleteStoredLists,
     listHeaders,
     openCatalogDatabase,
-    PendingRows,
     readList,
     removeList,
     removeOrphans,
     usageShare,
     writeList,
 } from './catalog-idb';
+import { PendingRows } from './catalog-chunks';
 import { tvLog } from './tv-log';
 
 /** A list write starts only below this share of the origin quota. */
@@ -34,6 +34,9 @@ export class IndexedDbCatalogStore implements CatalogStore {
     private full = new Set<string>();
     /** Counts deletions of every list; a quota answer from before one is stale. */
     private resets = 0;
+    /** Deletions of every list still running; no list may be saved meanwhile. */
+    private clearing = 0;
+    private legacy?: Promise<boolean>;
     async read(
         sourceId: string,
         part: string,
@@ -77,7 +80,13 @@ export class IndexedDbCatalogStore implements CatalogStore {
             };
             const room = async (share: number) => {
                 stay();
-                const fits = await this.makeRoom(db, sourceId, share, stay);
+                const fits = await this.makeRoom(
+                    db,
+                    sourceId,
+                    part,
+                    share,
+                    stay
+                );
                 stay();
                 return fits;
             };
@@ -91,7 +100,16 @@ export class IndexedDbCatalogStore implements CatalogStore {
                     db,
                     { sourceId, part, fingerprint, savedAt },
                     pending,
-                    () => room(STOP_SHARE)
+                    () => room(STOP_SHARE),
+                    () => {
+                        // Deleting every list may have missed this one, and
+                        // its index with the header goes too.
+                        if (this.clearing || resets !== this.resets)
+                            throw new DOMException(
+                                'Stored lists were deleted.',
+                                'AbortError'
+                            );
+                    }
                 );
                 // A list that fits again may be saved again.
                 this.full.delete(key);
@@ -115,49 +133,55 @@ export class IndexedDbCatalogStore implements CatalogStore {
         return Promise.race([writing, left]);
     }
     prune(keep: Map<string, string>) {
-        // Queued behind writes, so chunks without a header come from an interrupted write.
+        // Queued behind writes, so a list database no header names comes from an interrupted write.
         return this.serial(async () => {
             const db = await this.open();
             const live = new Set<string>();
             for (const header of await listHeaders(db)) {
                 if (keep.get(header.sourceId) === header.fingerprint)
-                    live.add(
-                        chunkOwner([
-                            header.sourceId,
-                            header.part,
-                            header.generation,
-                        ])
-                    );
+                    live.add(header.generation);
                 else await removeList(db, header.sourceId, header.part);
             }
             await removeOrphans(db, live);
         });
     }
     /**
-     * Above `share`, deletes other sources' lists. Newer browsers free that
-     * space at once; on Chromium 68 reported usage drops only after compaction,
-     * so the write may wait for a later session. `stay` throws once the write
-     * no longer belongs to the shown source, whose lists it must not delete.
+     * Above `share`, deletes other sources' lists, then this list's previous
+     * copy, which the write replaces anyway. Each list has a database of its
+     * own, so that space is free at once. `stay` throws once the write no
+     * longer belongs to the shown source, whose lists it must not delete.
      */
     private async makeRoom(
         db: IDBDatabase,
         sourceId: string,
+        part: string,
         share: number,
         stay: () => void = () => undefined
     ) {
         const used = await usageShare();
         if (used <= share) return true;
         let removed = 0;
-        for (const header of await listHeaders(db))
+        const headers = await listHeaders(db);
+        for (const header of headers)
             if (header.sourceId !== sourceId) {
                 stay();
                 await removeList(db, header.sourceId, header.part);
                 removed++;
             }
-        const after = await usageShare();
+        let after = await usageShare();
+        let replaced = '';
+        if (
+            after > share &&
+            headers.some((h) => h.sourceId === sourceId && h.part === part)
+        ) {
+            stay();
+            await removeList(db, sourceId, part);
+            replaced = ' and this list’s previous copy';
+            after = await usageShare();
+        }
         tvLog().warn(
             'storage',
-            `Stored lists use ${Math.round(used * 100)}% of the space; removed ${removed} of other sources, now ${Math.round(after * 100)}%`
+            `Stored lists use ${Math.round(used * 100)}% of the space; removed ${removed} of other sources${replaced}, now ${Math.round(after * 100)}%`
         );
         return after <= share;
     }
@@ -169,19 +193,30 @@ export class IndexedDbCatalogStore implements CatalogStore {
     /** Deletes every stored list now; a write running meanwhile fails and keeps nothing. */
     clear() {
         this.resets++;
+        this.clearing++;
         this.full.clear();
-        return deleteCatalogDatabase().then((freed) => {
-            // A write that measured the space while the deletion ran saw it full.
-            this.resets++;
-            this.full.clear();
-            return freed;
-        });
+        const db =
+            this.db?.catch(() => undefined) ?? Promise.resolve(undefined);
+        return db
+            .then((open) => deleteStoredLists(open))
+            .catch(() => false)
+            .then((freed) => {
+                // A write that measured the space while the deletion ran saw it full.
+                this.resets++;
+                this.clearing--;
+                this.full.clear();
+                return freed;
+            });
     }
     private open() {
         if (!this.db) {
-            const opening: Promise<IDBDatabase> = openCatalogDatabase(() => {
-                if (this.db === opening) this.db = undefined;
-            });
+            // Lists saved in the earlier format go once, freeing their space at once.
+            if (!this.legacy) this.legacy = deleteLegacyLists();
+            const opening: Promise<IDBDatabase> = this.legacy.then(() =>
+                openCatalogDatabase(() => {
+                    if (this.db === opening) this.db = undefined;
+                })
+            );
             opening.catch(() => {
                 if (this.db === opening) this.db = undefined;
             });
@@ -231,7 +266,7 @@ export async function freeStoredCatalogs() {
     const freed =
         store instanceof IndexedDbCatalogStore
             ? await store.clear()
-            : await deleteCatalogDatabase();
+            : await deleteStoredLists();
     cache?.resident.unsaveAll();
     tvLog().warn(
         'storage',

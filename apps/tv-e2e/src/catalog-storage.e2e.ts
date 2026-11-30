@@ -4,13 +4,13 @@ import { addSource, backend, nav, start, xtream } from './helpers';
 const HOUR = 60 * 60 * 1000;
 const title = (page: Page) => page.locator('.poster-card strong').first();
 
-/** Lists the saved whole lists, optionally aging them, without creating the database. */
+/** Lists the saved whole lists, optionally aging them, without creating their index. */
 function storedLists(page: Page, olderBy = 0) {
     return page.evaluate(
         (age) =>
             new Promise<{ sourceId: string; part: string; savedAt: number }[]>(
                 (resolve, reject) => {
-                    const open = indexedDB.open('iptvnator-tv-catalogs');
+                    const open = indexedDB.open('iptvnator-tv-lists');
                     open.onupgradeneeded = () => open.transaction?.abort();
                     open.onerror = () => resolve([]);
                     open.onsuccess = () => {
@@ -54,6 +54,13 @@ function storedLists(page: Page, olderBy = 0) {
 }
 const parts = async (page: Page) =>
     (await storedLists(page)).map((list) => list.part).sort();
+/** Each saved list lives in a database of its own. */
+const listDatabases = (page: Page) =>
+    page.evaluate(async () =>
+        (await indexedDB.databases())
+            .map((database) => database.name ?? '')
+            .filter((name) => name.startsWith('iptvnator-tv-list-'))
+    );
 const film = (name: string) => ({
     stream_id: 1,
     name,
@@ -225,6 +232,7 @@ test('Xtream lists open from the TV after a relaunch and an old copy refreshes i
                     ?.savedAt ?? 0
         )
         .toBeGreaterThan(Date.now() - HOUR);
+    await expect.poll(async () => (await listDatabases(page)).length).toBe(3);
     await expect(title(page)).toHaveText('First stored film');
 
     await nav(page, 'Home');
@@ -272,10 +280,12 @@ test('removing a source deletes its stored lists', async ({ page }) => {
     await start(page);
     await addSource(page, 'xtream');
     await expect.poll(() => parts(page)).toEqual(['live', 'series', 'vod']);
+    expect(await listDatabases(page)).toHaveLength(3);
     page.on('dialog', (dialog) => void dialog.accept());
     await nav(page, 'Sources');
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect.poll(() => parts(page)).toEqual([]);
+    await expect.poll(() => listDatabases(page)).toEqual([]);
 });
 
 test('nearly full storage deletes other sources lists and stores nothing past the limit', async ({

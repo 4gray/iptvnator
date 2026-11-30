@@ -1,15 +1,22 @@
 import type { CatalogEntry } from './catalog-cache';
+import {
+    deleteDatabaseNamed,
+    isListDatabase,
+    listDatabase,
+    PendingRows,
+    readChunks,
+    settled,
+    writeChunks,
+} from './catalog-chunks';
 
-type Row = Record<string, unknown>;
-const DATABASE = 'iptvnator-tv-catalogs';
+/** The saved lists' headers, and every list database that may exist. */
+const DATABASE = 'iptvnator-tv-lists';
+/** Lists saved before they had databases of their own; deleted whole, which frees the space at once. */
+const LEGACY = 'iptvnator-tv-catalogs';
 const VERSION = 1;
-const STORES = ['headers', 'chunks'];
-/** Small records keep each write and its memory bounded on Chromium 68 TVs. */
-const CHUNK_ROWS = 10000;
-/** Lists can be downloaded again, so writes need not wait for the disk. */
-const RELAXED = { durability: 'relaxed' } as IDBTransactionOptions;
+const STORES = ['headers', 'lists'];
 
-/** One saved list; its rows live in `chunks` records keyed [source, part, generation, index]. */
+/** One saved list; its records live in the list database of its generation. */
 export interface ListHeader {
     sourceId: string;
     part: string;
@@ -35,14 +42,6 @@ function isHeader(value: unknown): value is ListHeader {
     );
 }
 
-function settled(transaction: IDBTransaction) {
-    return new Promise<void>((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = transaction.onabort = () =>
-            reject(transaction.error ?? new Error('Stored lists failed.'));
-    });
-}
-
 function requested<T>(request: IDBRequest<T>) {
     return new Promise<T>((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
@@ -50,7 +49,7 @@ function requested<T>(request: IDBRequest<T>) {
     });
 }
 
-/** Usage as the browser reports it: compressed, but deleted data counts until compaction. */
+/** Usage as the browser reports it; on Chromium 68 deleted records count until compaction. */
 export async function usageShare() {
     try {
         const estimate = await navigator.storage?.estimate?.();
@@ -58,28 +57,6 @@ export async function usageShare() {
     } catch {
         return 0;
     }
-}
-
-export const chunkOwner = (key: unknown[]) => JSON.stringify(key.slice(0, 3));
-
-/**
- * Deletes every stored list. Chromium 68 frees deleted records' space only at
- * a later compaction, but a deleted database's at once; the app's connection
- * closes on the version change this sends.
- */
-export function deleteCatalogDatabase() {
-    return new Promise<boolean>((resolve) => {
-        const request = indexedDB.deleteDatabase(DATABASE);
-        const timer = setTimeout(() => resolve(false), 5000);
-        request.onsuccess = () => {
-            clearTimeout(timer);
-            resolve(true);
-        };
-        request.onerror = () => {
-            clearTimeout(timer);
-            resolve(false);
-        };
-    });
 }
 
 export function openCatalogDatabase(closed: () => void) {
@@ -106,199 +83,132 @@ export function openCatalogDatabase(closed: () => void) {
     });
 }
 
-const cancelled = () => new DOMException('The provider closed.', 'AbortError');
+export const deleteLegacyLists = () => deleteDatabaseNamed(LEGACY);
+
+/** List databases the browser reports, where it can (not Chromium 68). */
+async function reportedListDatabases() {
+    try {
+        if (typeof indexedDB.databases !== 'function') return [];
+        return (await indexedDB.databases())
+            .map((database) => database.name)
+            .filter(isListDatabase);
+    } catch {
+        return [];
+    }
+}
+
+const notedGenerations = async (db: IDBDatabase) =>
+    (
+        await requested(
+            db
+                .transaction('lists', 'readonly')
+                .objectStore('lists')
+                .getAllKeys()
+        )
+    ).map(String);
+
+/** Notes a list database before it exists, so pruning finds it after an interruption. */
+async function note(db: IDBDatabase, generation: string, header: object) {
+    const transaction = db.transaction('lists', 'readwrite');
+    transaction.objectStore('lists').put(header, generation);
+    await settled(transaction);
+}
+
+/** Deletes a list database, then its note; one still being deleted keeps the note for the next prune. */
+async function drop(db: IDBDatabase, generation: string) {
+    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return;
+    const transaction = db.transaction('lists', 'readwrite');
+    transaction.objectStore('lists').delete(generation);
+    await settled(transaction);
+}
 
 /**
  * Reads a saved list. Aborting `signal` stops the read, so nothing is built
  * for a source the TV left.
  */
-export function readList(
+export async function readList(
     db: IDBDatabase,
     sourceId: string,
     part: string,
     fingerprint: string,
     signal?: AbortSignal
-) {
-    return new Promise<CatalogEntry | undefined>((resolve, reject) => {
-        if (signal?.aborted) {
-            reject(cancelled());
-            return;
-        }
-        const transaction = db.transaction(STORES, 'readonly');
-        let entry: CatalogEntry | undefined;
-        /** Records read so far; only this holds them until the list is built. */
-        let chunks: unknown[] | undefined;
-        const stop = () => {
-            // What was read goes now: the abort event, after which the
-            // transaction lets its requests go, arrives only in a later task,
-            // while the next source may build its lists at once.
-            chunks = undefined;
-            entry = undefined;
-            try {
-                transaction.abort();
-            } catch {
-                // The read already finished.
-            }
-        };
-        signal?.addEventListener('abort', stop);
-        const head = transaction.objectStore('headers').get([sourceId, part]);
-        head.onsuccess = () => {
-            const header = head.result as unknown;
-            if (!isHeader(header) || header.fingerprint !== fingerprint) return;
-            chunks = new Array(header.chunks);
-            let pending = header.chunks;
-            const finish = () => {
-                const read = chunks;
-                chunks = undefined;
-                if (!read) return;
-                const rows: Row[] = [];
-                for (const chunk of read) {
-                    if (!Array.isArray(chunk)) return;
-                    for (const row of chunk) rows.push(row as Row);
-                }
-                if (rows.length === header.rows)
-                    entry = { rows, savedAt: header.savedAt };
-            };
-            if (!pending) finish();
-            // Separate requests let input events run between large chunks.
-            for (let index = 0; index < header.chunks; index++) {
-                const request = transaction
-                    .objectStore('chunks')
-                    .get([sourceId, part, header.generation, index]);
-                request.onsuccess = () => {
-                    if (!chunks) return;
-                    chunks[index] = request.result;
-                    if (!--pending) finish();
-                };
-            }
-        };
-        transaction.oncomplete = () => {
-            signal?.removeEventListener('abort', stop);
-            resolve(entry);
-        };
-        transaction.onerror = transaction.onabort = () => {
-            signal?.removeEventListener('abort', stop);
-            reject(
-                transaction.error ??
-                    (signal?.aborted
-                        ? cancelled()
-                        : new Error('Stored lists failed.'))
-            );
-        };
-    });
-}
-
-/** Chunk ranges of a list except one generation. */
-const otherGenerations = (
-    sourceId: string,
-    part: string,
-    generation: string
-) => [
-    IDBKeyRange.bound(
-        [sourceId, part],
-        [sourceId, part, generation],
-        false,
-        true
-    ),
-    IDBKeyRange.bound(
-        [sourceId, part, generation, []],
-        [sourceId, part, []],
-        true
-    ),
-];
-
-/**
- * The rows a write still has to store. Only this holds them during the write,
- * so a write for a source the TV left lets them go at once, also while a
- * chunk or the cleanup is still being written.
- */
-export class PendingRows {
-    readonly length: number;
-    private rows?: Row[];
-    constructor(rows: Row[]) {
-        this.rows = rows;
-        this.length = rows.length;
-    }
-    release() {
-        this.rows = undefined;
-    }
-    /** Fails once the rows were let go: the TV left their source. */
-    stay() {
-        if (!this.rows)
-            throw new DOMException('The source changed.', 'AbortError');
-    }
-    /** A copy of one record's rows; fails once the rows were let go. */
-    chunk(index: number) {
-        const rows = this.rows;
-        if (!rows) throw new DOMException('The source changed.', 'AbortError');
-        return rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS);
-    }
+): Promise<CatalogEntry | undefined> {
+    const header: unknown = await requested(
+        db
+            .transaction('headers', 'readonly')
+            .objectStore('headers')
+            .get([sourceId, part])
+    );
+    if (!isHeader(header) || header.fingerprint !== fingerprint)
+        return undefined;
+    const rows = await readChunks(
+        header.generation,
+        header.chunks,
+        header.rows,
+        signal
+    );
+    return rows ? { rows, savedAt: header.savedAt } : undefined;
 }
 
 /**
- * Writes chunks one transaction at a time while `room` allows, then switches
- * the header to them and drops the previous copy atomically.
+ * Writes the rows into a new list database while `room` allows, then switches
+ * the header to it and deletes the previous copy's database. `current` throws
+ * when the write may no longer take effect; it runs just before the switch.
  */
 export async function writeList(
     db: IDBDatabase,
     saved: Omit<ListHeader, 'generation' | 'chunks' | 'rows'>,
     pending: PendingRows,
-    room: () => Promise<boolean>
+    room: () => Promise<boolean>,
+    current: () => void = () => undefined
 ) {
     const { sourceId, part } = saved;
     const generation =
         saved.savedAt.toString(36) + Math.random().toString(36).slice(2, 8);
-    const count = Math.ceil(pending.length / CHUNK_ROWS);
+    await note(db, generation, { sourceId, part });
     try {
-        for (let index = 0; index < count; index++) {
-            if (!(await room()))
-                throw new DOMException(
-                    'Too little space for stored lists.',
-                    'QuotaExceededError'
-                );
-            const transaction = db.transaction('chunks', 'readwrite', RELAXED);
-            transaction
-                .objectStore('chunks')
-                .put(pending.chunk(index), [sourceId, part, generation, index]);
-            await settled(transaction);
-        }
-        // The header switch deletes the previous copy, which a source the TV
-        // left keeps.
+        await writeChunks(generation, pending, room);
+        // Switching deletes the previous copy, which a source the TV left keeps.
         pending.stay();
-        const transaction = db.transaction(STORES, 'readwrite');
+        current();
         const header: ListHeader = {
             ...saved,
             generation,
-            chunks: count,
+            chunks: pending.chunks,
             rows: pending.length,
         };
-        transaction.objectStore('headers').put(header, [sourceId, part]);
-        otherGenerations(sourceId, part, generation).forEach((range) =>
-            transaction.objectStore('chunks').delete(range)
-        );
+        const transaction = db.transaction('headers', 'readwrite');
+        const headers = transaction.objectStore('headers');
+        const old = headers.get([sourceId, part]);
+        let previous: string | undefined;
+        old.onsuccess = () => {
+            if (isHeader(old.result)) previous = old.result.generation;
+            headers.put(header, [sourceId, part]);
+        };
         await settled(transaction);
+        if (previous && previous !== generation)
+            await drop(db, previous).catch(() => undefined);
     } catch (error) {
-        const transaction = db.transaction('chunks', 'readwrite');
-        transaction
-            .objectStore('chunks')
-            .delete(
-                IDBKeyRange.bound(
-                    [sourceId, part, generation],
-                    [sourceId, part, generation, []]
-                )
-            );
-        await settled(transaction).catch(() => undefined);
+        await drop(db, generation).catch(() => undefined);
         throw error;
     }
 }
 
-export function removeList(db: IDBDatabase, sourceId: string, part: string) {
-    const transaction = db.transaction(STORES, 'readwrite');
-    transaction.objectStore('headers').delete([sourceId, part]);
-    transaction
-        .objectStore('chunks')
-        .delete(IDBKeyRange.bound([sourceId, part], [sourceId, part, []]));
-    return settled(transaction);
+export async function removeList(
+    db: IDBDatabase,
+    sourceId: string,
+    part: string
+) {
+    const transaction = db.transaction('headers', 'readwrite');
+    const headers = transaction.objectStore('headers');
+    const old = headers.get([sourceId, part]);
+    let generation: string | undefined;
+    old.onsuccess = () => {
+        if (isHeader(old.result)) generation = old.result.generation;
+        headers.delete([sourceId, part]);
+    };
+    await settled(transaction);
+    if (generation) await drop(db, generation);
 }
 
 export async function listHeaders(db: IDBDatabase) {
@@ -308,16 +218,34 @@ export async function listHeaders(db: IDBDatabase) {
     return values.filter(isHeader);
 }
 
-/** Deletes chunks whose list no saved header names. */
+/** Deletes list databases no saved header names, such as those of interrupted writes. */
 export async function removeOrphans(db: IDBDatabase, live: Set<string>) {
-    const keys = await requested(
-        db.transaction('chunks', 'readonly').objectStore('chunks').getAllKeys()
-    );
-    const orphans = keys.filter(
-        (key) => !Array.isArray(key) || !live.has(chunkOwner(key))
-    );
-    if (!orphans.length) return;
-    const transaction = db.transaction('chunks', 'readwrite');
-    orphans.forEach((key) => transaction.objectStore('chunks').delete(key));
-    await settled(transaction);
+    for (const generation of await notedGenerations(db))
+        if (!live.has(generation)) await drop(db, generation);
+    const kept = new Set([...live].map(listDatabase));
+    for (const name of await reportedListDatabases())
+        if (!kept.has(name)) await deleteDatabaseNamed(name);
+}
+
+/** Deletes every stored list and their index; true when all of it was deleted. */
+export async function deleteStoredLists(db?: IDBDatabase) {
+    const names = new Set(await reportedListDatabases());
+    const index =
+        db ??
+        (await openCatalogDatabase(() => undefined).catch(() => undefined));
+    if (index)
+        try {
+            for (const generation of await notedGenerations(index))
+                names.add(listDatabase(generation));
+            for (const header of await listHeaders(index))
+                names.add(listDatabase(header.generation));
+        } catch {
+            // Closed meanwhile; the browser's own list still applies.
+        }
+    let freed = true;
+    for (const name of names)
+        freed = (await deleteDatabaseNamed(name)) && freed;
+    freed = (await deleteDatabaseNamed(DATABASE)) && freed;
+    await deleteLegacyLists();
+    return freed;
 }
