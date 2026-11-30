@@ -3,10 +3,14 @@
  * Operations for managing user's recently viewed content
  */
 
+import type {
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
+} from '@iptvnator/shared/interfaces';
 import { handleWorkerRequest } from './worker-events.utils';
 
-// Renderer clears dormant source/profile history before these native writes.
-// Persist that DOM state before acknowledging a clear without a journal.
+// Persist the renderer's deferred history edits before the native write can
+// acknowledge removals from a source without a recovery journal.
 const flushDeferredHistory = (event: Electron.IpcMainInvokeEvent): void =>
     event.sender.session.flushStorageData();
 
@@ -27,10 +31,16 @@ handleWorkerRequest(
 
 handleWorkerRequest(
     'DB_ADD_RECENT_ITEM',
-    (contentId: number, playlistId: string, backdropUrl?: string) => ({
+    (
+        contentId: number | ElectronBridgeXtreamDeferredLiveHistory,
+        playlistId: string,
+        backdropUrl?: string,
+        viewedAt?: string
+    ) => ({
         contentId,
         playlistId,
         backdropUrl,
+        ...(viewedAt === undefined ? {} : { viewedAt }),
     })
 );
 
@@ -52,7 +62,6 @@ handleWorkerRequest(
 
 handleWorkerRequest(
     'DB_REMOVE_RECENT_ITEMS_BATCH',
-    (items: { contentId: number; playlistId: string }[]) => ({
-        items,
-    })
+    (items: ElectronBridgeRecentItemsBatchItem[]) => ({ items }),
+    flushDeferredHistory
 );

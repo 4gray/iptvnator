@@ -1,4 +1,6 @@
 import type {
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
     ElectronBridgeXtreamFavorite,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -20,6 +22,7 @@ import type {
     XtreamBackupHiddenCategory,
     XtreamBackupRecentlyViewedItem,
     XtreamCategory,
+    XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
 
 export interface XCategoryFromDb {
@@ -76,6 +79,7 @@ type XtreamDatabasePlaylistUpdate = {
     userAgent?: string;
     serverUrl?: string;
     lastUpdated?: string;
+    autoRefresh?: boolean;
     xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
 };
 
@@ -109,6 +113,19 @@ export interface GlobalRecentItem extends XtreamContent {
 }
 
 export type XtreamFavorite = ElectronBridgeXtreamFavorite;
+
+export function missingXtreamLiveFavoriteId(
+    favorites: readonly XtreamFavorite[],
+    xtreamId: number | undefined
+): number | undefined {
+    return favorites.find(
+        (row) =>
+            row.type === 'live' &&
+            row.xtream_id === xtreamId &&
+            row.catalog_status === 'missing' &&
+            row.catalog_missing_reason !== 'identity_conflict'
+    )?.favorite_id;
+}
 
 export interface GlobalFavoriteItem extends XtreamFavorite {
     playlist_id: string;
@@ -156,11 +173,12 @@ export interface GlobalRecentlyAddedItem extends XtreamContent {
 })
 export class DatabaseService {
     private readonly playlistBackend = inject(PlaylistStorageBackend);
-    private async clearDeferredCatalogHistory(playlistId?: string): Promise<void> {
-        const { XtreamDeferredCatalogRestoreService } = await import(
-            './xtream-deferred-catalog-restore.service'
-        );
-        new XtreamDeferredCatalogRestoreService().clearHistory(playlistId);
+    private async updateDeferredHistory(
+        scope?: string | ElectronBridgeRecentItemsBatchItem[]
+    ): Promise<void> {
+        const { updateDeferredHistory } =
+            await import('./xtream-deferred-catalog-restore.service');
+        updateDeferredHistory(scope);
     }
     private buildXtreamImportStateKey(
         playlistId: string,
@@ -294,9 +312,11 @@ export class DatabaseService {
         playlistId: string,
         options?: DbOperationOptions & {
             contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
+            startupCondition?: XtreamStartupRefreshCondition;
         }
     ): Promise<{
         success: boolean;
+        skipped?: true;
         favorites: XtreamBackupFavoriteItem[];
         recentlyViewed: XtreamBackupRecentlyViewedItem[];
         hiddenCategories: XtreamBackupHiddenCategory[];
@@ -308,7 +328,10 @@ export class DatabaseService {
                 window.electron.dbDeleteXtreamContent(
                     playlistId,
                     operationId,
-                    options?.contentTypes
+                    options?.contentTypes,
+                    ...(options?.startupCondition === undefined
+                        ? []
+                        : ([options.startupCondition] as const))
                 ),
             options
         );
@@ -413,6 +436,7 @@ export class DatabaseService {
         userAgent?: string;
         serverUrl?: string;
         updateDate?: number;
+        autoRefresh?: boolean;
         xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
     }): Promise<boolean> {
         try {
@@ -431,6 +455,8 @@ export class DatabaseService {
                 if (playlist[key]) updates[key] = playlist[key];
             if (playlist.userAgent !== undefined)
                 updates.userAgent = playlist.userAgent;
+            if (playlist.autoRefresh !== undefined)
+                updates.autoRefresh = playlist.autoRefresh;
             if (playlist.xtreamContentTypes !== undefined)
                 updates.xtreamContentTypes = playlist.xtreamContentTypes;
             if (playlist.updateDate !== undefined)
@@ -503,14 +529,16 @@ export class DatabaseService {
         categories: XtreamCategory[],
         type: 'live' | 'movies' | 'series',
         hiddenCategoryXtreamIds?: number[],
-        lockedCategoryXtreamIds?: number[]
+        lockedCategoryXtreamIds?: number[],
+        retainedCategoryIds?: [number, number][]
     ): Promise<void> {
         await window.electron.dbSaveCategories(
             playlistId,
             categories,
             type,
             hiddenCategoryXtreamIds,
-            lockedCategoryXtreamIds
+            lockedCategoryXtreamIds,
+            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
         );
     }
 
@@ -839,7 +867,7 @@ export class DatabaseService {
         }
 
         try {
-            await this.clearDeferredCatalogHistory();
+            await this.updateDeferredHistory();
             await window.electron.dbClearRecentlyViewed();
         } catch (error) {
             console.error('Error clearing recently viewed:', error);
@@ -1013,7 +1041,8 @@ export class DatabaseService {
     async addRecentItem(
         contentId: number,
         playlistId: string,
-        backdropUrl?: string
+        backdropUrl?: string,
+        viewedAt?: string
     ): Promise<boolean> {
         if (typeof window.electron?.dbAddRecentItem !== 'function') {
             return false;
@@ -1023,11 +1052,28 @@ export class DatabaseService {
             await window.electron.dbAddRecentItem(
                 contentId,
                 playlistId,
-                backdropUrl
+                backdropUrl,
+                ...(viewedAt === undefined ? [] : [viewedAt])
             );
             return true;
         } catch (error) {
             console.error('Error adding recent item:', error);
+            return false;
+        }
+    }
+
+    async deferLiveHistory(
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean> {
+        try {
+            const result = await window.electron?.dbDeferXtreamLiveHistory?.(
+                playlistId,
+                item
+            );
+            return result?.success === true;
+        } catch {
+            console.error('Could not retain the confirmed live playback.');
             return false;
         }
     }
@@ -1071,7 +1117,7 @@ export class DatabaseService {
         }
 
         try {
-            await this.clearDeferredCatalogHistory(playlistId);
+            await this.updateDeferredHistory(playlistId);
             await window.electron.dbClearPlaylistRecentItems(playlistId);
             return true;
         } catch (error) {
@@ -1101,7 +1147,7 @@ export class DatabaseService {
     }
 
     async removeRecentItemsBatch(
-        items: { contentId: number; playlistId: string }[]
+        items: ElectronBridgeRecentItemsBatchItem[]
     ): Promise<boolean> {
         if (items.length === 0) {
             return true;
@@ -1111,8 +1157,11 @@ export class DatabaseService {
         }
 
         try {
-            await window.electron.dbRemoveRecentItemsBatch(items);
-            return true;
+            if (items.some((item) => 'liveXtreamId' in item))
+                await this.updateDeferredHistory(items);
+            const result =
+                await window.electron.dbRemoveRecentItemsBatch(items);
+            return result?.success !== false;
         } catch (error) {
             console.error('Error removing recent items batch:', error);
             return false;
@@ -1128,7 +1177,8 @@ export class DatabaseService {
         contentType?: 'live' | 'movie' | 'series',
         identity?: ContentMetadataPatch,
         categoryId?: number,
-        excludeLocked?: boolean
+        excludeLocked?: boolean,
+        fallbackToUniqueCategory?: boolean
     ): Promise<XtreamContent | null> {
         if (typeof window.electron?.dbGetContentByXtreamId !== 'function') {
             return null;
@@ -1154,6 +1204,7 @@ export class DatabaseService {
             if (selector) args[3] = selector;
             if (categoryId !== undefined) args[4] = categoryId;
             if (excludeLocked) args[5] = true;
+            if (fallbackToUniqueCategory) args[6] = true;
             return await window.electron.dbGetContentByXtreamId(...args);
         } catch (error) {
             console.error('Error getting content by xtream ID:', error);

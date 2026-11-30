@@ -2,7 +2,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
-import { EpgService } from '@iptvnator/epg/data-access';
+import type { EpgService } from '@iptvnator/epg/data-access';
 import {
     applyPlaylistEpgImportPreference,
     getM3uArchiveDays,
@@ -75,7 +75,6 @@ export class PlaylistEffects {
     private actions$ = inject(Actions);
     private playlistsService = inject(PlaylistsService);
     private dataService = inject(DataService);
-    private epgService = inject(EpgService);
     private router = inject(Router);
     private readonly notifications = inject(NotificationService);
     private readonly favoriteMembership = inject(FavoriteChannelMembershipEvents);
@@ -85,6 +84,7 @@ export class PlaylistEffects {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly injector = inject(Injector);
     private epgSources = inject(EpgSourceSettingsService);
+    private epgService?: Promise<EpgService>;
     private readonly playlistScopedEpgFetchKeys = new Map<string, string>();
 
     updateFavorites$ = createEffect(
@@ -218,14 +218,14 @@ export class PlaylistEffects {
 
                 // Use modern EPG service to get channel programs
                 const channelId = resolveChannelEpgLookupKey(channel);
-                if (channelId) {
-                    this.epgService.getChannelPrograms(
-                        channelId,
-                        getM3uArchiveDays(channel)
-                    );
-                } else {
-                    this.epgService.clearSchedule();
-                }
+                void this.withEpgService((epg) => {
+                    if (channelId)
+                        epg.getChannelPrograms(
+                            channelId,
+                            getM3uArchiveDays(channel)
+                        );
+                    else epg.clearSchedule();
+                });
 
                 void window.electron
                     ?.setUserAgent(
@@ -658,7 +658,7 @@ export class PlaylistEffects {
             return;
         }
 
-        this.epgService.fetchEpg(plan.urls);
+        this.fetchPlaylistEpg(plan.urls);
     }
 
     private hasPlaylistScopedEpgSourceChange(playlist: PlaylistMeta): boolean {
@@ -692,7 +692,43 @@ export class PlaylistEffects {
         }
 
         if (epgUrls.size > 0) {
-            this.epgService.fetchEpg(Array.from(epgUrls));
+            this.fetchPlaylistEpg(Array.from(epgUrls));
+        }
+    }
+
+    private fetchPlaylistEpg(urls: string[]): void {
+        const revision = this.epgSources.revision();
+        void this.withEpgService((epg) => {
+            const current = this.epgSources.retainCurrentSources(
+                urls,
+                revision
+            );
+            return current.length ? epg.fetchEpg(current) : undefined;
+        });
+    }
+
+    private async withEpgService(
+        run: (epg: EpgService) => void | Promise<void>
+    ): Promise<void> {
+        const loading = (this.epgService ??=
+            import('./playlist-epg-service').then(({ getPlaylistEpgService }) =>
+                getPlaylistEpgService(this.injector)
+            ));
+        let epg: EpgService;
+        try {
+            epg = await loading;
+        } catch {
+            if (this.epgService === loading) {
+                this.epgService = undefined;
+                this.playlistScopedEpgFetchKeys.clear();
+            }
+            console.error('Could not load the EPG service.');
+            return;
+        }
+        try {
+            await run(epg);
+        } catch {
+            console.error('Could not run an EPG operation.');
         }
     }
 

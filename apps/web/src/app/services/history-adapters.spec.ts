@@ -6,7 +6,10 @@ import {
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { SourceActivityService } from '@iptvnator/services';
+import { XtreamHistoryOrder } from '@iptvnator/services/history-events';
 import { HistorySyncClient } from '@iptvnator/services/history-sync';
 import {
     emptyHistoryRecord,
@@ -392,6 +395,7 @@ describe('history provider projections', () => {
                 getRecentItems: () => adapter.project(raw as never, 'source'),
                 getContentByXtreamId: jest.fn().mockResolvedValue(null),
                 supportsPortableFavorites: async () => false,
+                supportsPortableHistory: async () => true,
                 addRecentItem: (...args: unknown[]) =>
                     adapter.invoke(raw as never, 'addRecentItem', args),
                 removeRecentItem: (...args: unknown[]) =>
@@ -401,23 +405,18 @@ describe('history provider projections', () => {
                 supportsPortalActivityStorage: true,
                 supportsXtreamSqliteDataSource: true,
             };
+            const activity = new SourceActivityService();
             const recent = Object.assign(
                 Object.create(UnifiedRecentDataService.prototype),
                 {
                     runtime,
+                    historyOrder: TestBed.inject(XtreamHistoryOrder),
                     history: { active: () => true },
                     xtreamDataSource: dataSource,
-                    getPlaylistMeta: async () => ({
-                        _id: 'source',
-                        title: 'Synthetic source',
-                    }),
+                    getPlaylistMeta: async () => ({ _id: 'source' }),
                 }
             ) as UnifiedRecentDataService;
-            const [item] = await recent.getRecentItems(
-                'playlist',
-                'source',
-                'xtream'
-            );
+            const [item] = await recent.getRecentItems('playlist', 'source', 'xtream');
             expect(item).toMatchObject({
                 xtreamId: 42,
                 contentType: kind,
@@ -443,6 +442,7 @@ describe('history provider projections', () => {
                     Object.create(UnifiedFavoritesDataService.prototype),
                     {
                         runtime,
+                        activity,
                         xtreamDataSource: dataSource,
                         dbService: { getContentByXtreamId: lookup },
                     }

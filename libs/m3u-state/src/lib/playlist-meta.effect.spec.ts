@@ -3,11 +3,16 @@ import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { EpgService } from '@iptvnator/epg/data-access';
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
+import {
+    EpgSourceSettingsService,
+    PlaylistsService,
+    SettingsStore,
+} from '@iptvnator/services';
 import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
 import { EMPTY, of, Subject } from 'rxjs';
 import { PlaylistActions } from './actions';
 import { PlaylistEffects } from './effects';
+import * as playlistEpgService from './playlist-epg-service';
 
 describe('PlaylistEffects updatePlaylistMeta$', () => {
     const playlist = {
@@ -21,12 +26,14 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
     let actions$: Subject<unknown>;
     let updatePlaylistMeta: jest.Mock;
     let fetchEpg: jest.Mock;
+    let sourceRevision: number;
     let effects: PlaylistEffects;
 
     beforeEach(() => {
         actions$ = new Subject();
         updatePlaylistMeta = jest.fn(() => of(undefined));
         fetchEpg = jest.fn();
+        sourceRevision = 0;
         const permissiveParent = {
             get: () => ({}),
         } as unknown as Injector;
@@ -40,6 +47,16 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
                     useValue: { updatePlaylistMeta },
                 },
                 { provide: EpgService, useValue: { fetchEpg } },
+                {
+                    provide: EpgSourceSettingsService,
+                    useValue: {
+                        revision: () => sourceRevision,
+                        retainCurrentSources: (
+                            urls: string[],
+                            revision: number
+                        ) => (revision === sourceRevision ? urls : []),
+                    },
+                },
                 { provide: Router, useValue: {} },
                 {
                     provide: SettingsStore,
@@ -69,7 +86,7 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
         expect(updatePlaylistMeta).toHaveBeenCalledWith(playlist);
     });
 
-    it('fetches already-persisted M3U EPG changes without repeating persistence or duplicate fetches', () => {
+    it('fetches already-persisted M3U EPG changes without repeating persistence or duplicate fetches', async () => {
         const guide = 'https://guide.example.test/saved.xml';
         const saved = {
             ...playlist,
@@ -85,6 +102,7 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
             })
         );
         expect(updatePlaylistMeta).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(fetchEpg).toHaveBeenCalledWith([guide]);
         actions$.next(
             PlaylistActions.updatePlaylistMeta({
@@ -92,10 +110,59 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
                 persist: false,
             })
         );
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(fetchEpg).toHaveBeenCalledTimes(1);
     });
 
-    it('does not cancel an older write when an awaited owner publishes saved metadata', () => {
+    it('drops a retired guide while loading the EPG service', async () => {
+        actions$.next(
+            PlaylistActions.updatePlaylistMeta({
+                playlist: {
+                    ...playlist,
+                    portalUrl: undefined,
+                    epgUrls: ['https://guide.example.test/retired.xml'],
+                },
+                persist: false,
+            })
+        );
+        sourceRevision++;
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(fetchEpg).not.toHaveBeenCalled();
+    });
+
+    it('can retry the same guide after the EPG service fails to load', async () => {
+        const load = jest
+            .spyOn(playlistEpgService, 'getPlaylistEpgService')
+            .mockImplementationOnce(() => {
+                throw new Error('Synthetic load error');
+            });
+        const log = jest.spyOn(console, 'error').mockReturnValue(undefined);
+        try {
+            const guide = 'https://guide.example.test/retry.xml';
+            const action = PlaylistActions.updatePlaylistMeta({
+                playlist: {
+                    ...playlist,
+                    portalUrl: undefined,
+                    epgUrls: [guide],
+                },
+                persist: false,
+            });
+
+            actions$.next(action);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(fetchEpg).not.toHaveBeenCalled();
+
+            actions$.next(action);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(fetchEpg).toHaveBeenCalledWith([guide]);
+        } finally {
+            load.mockRestore();
+            log.mockRestore();
+        }
+    });
+
+    it('does not cancel an older write when an awaited owner publishes saved metadata', async () => {
         const write = new Subject<undefined>();
         updatePlaylistMeta.mockReturnValue(write);
         const first = {
@@ -118,6 +185,7 @@ describe('PlaylistEffects updatePlaylistMeta$', () => {
         );
         write.next(undefined);
         write.complete();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(updatePlaylistMeta).toHaveBeenCalledTimes(1);
         expect(fetchEpg).toHaveBeenCalledWith(first.epgUrls);
         expect(fetchEpg).toHaveBeenCalledWith(saved.epgUrls);

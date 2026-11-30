@@ -423,6 +423,10 @@ not the library alias, is the dynamic-import target because
 `@nx/enforce-module-boundaries` forbids static imports of a library the same
 project also loads dynamically.
 
+The eager EPG progress panel imports `@iptvnator/epg/data-access/progress`
+to subscribe before imports start. The full XMLTV service stays behind the
+local dynamic imports for startup refresh and playlist effects.
+
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from
 `@iptvnator/ui/playback/embedded-mpv-player` and re-exports the global

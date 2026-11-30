@@ -157,6 +157,17 @@ describe('database worker IPC contract', () => {
         }
     );
 
+    it('flushes deferred live history removals before writing the native batch', async () => {
+        const event = createIpcEvent();
+        await getHandler('DB_REMOVE_RECENT_ITEMS_BATCH')(event, [
+            { playlistId, liveXtreamId: 42 },
+        ]);
+        expect(event.sender.session.flushStorageData).toHaveBeenCalledTimes(1);
+        expect(
+            event.sender.session.flushStorageData.mock.invocationCallOrder[0]
+        ).toBeLessThan(mockWorkerRequest.mock.invocationCallOrder[0]);
+    });
+
     it.each(['DB_CLEAR_RECENTLY_VIEWED', 'DB_CLEAR_PLAYLIST_RECENT_ITEMS'])(
         '%s does not acknowledge a clear when dormant state cannot be persisted',
         async (channel) => {

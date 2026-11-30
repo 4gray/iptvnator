@@ -44,6 +44,22 @@ export async function beginCatalogHistoryRecovery(
         throw new Error('Could not retain catalog history recovery.');
 }
 
+/** Reports whether this replacement can discard the journal before invalidation. */
+export async function beginReplacementHistoryRecovery(
+    db: Pick<DatabaseService, 'readAppState' | 'setAppState'>,
+    playlistId: string,
+    archivedHistory: XtreamBackupRecentlyViewedItem[]
+): Promise<boolean> {
+    const inherited = await readCatalogHistoryRecovery(db, playlistId);
+    await beginCatalogHistoryRecovery(
+        db,
+        playlistId,
+        XTREAM_CONTENT_TYPES,
+        archivedHistory
+    );
+    return inherited === null;
+}
+
 export async function clearCatalogHistoryRecovery(
     db: Pick<DatabaseService, 'setAppState'>,
     playlistId: string

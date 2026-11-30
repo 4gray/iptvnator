@@ -77,7 +77,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
         effects.setActiveChannel$.subscribe();
     });
 
-    it('reads the schedule with the channel’s advertised archive days', () => {
+    it('reads the schedule with the channel’s advertised archive days', async () => {
         actions$.next(
             ChannelActions.setActiveChannel({
                 channel: {
@@ -89,6 +89,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
             })
         );
 
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(epgService.getChannelPrograms).toHaveBeenCalledWith(
             'news.example',
             7
@@ -96,7 +97,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
         expect(epgService.clearSchedule).not.toHaveBeenCalled();
     });
 
-    it('clears the panel for a channel without one', () => {
+    it('clears the panel for a channel without one', async () => {
         actions$.next(
             ChannelActions.setActiveChannel({
                 channel: {
@@ -106,6 +107,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
             })
         );
 
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(epgService.clearSchedule).toHaveBeenCalled();
         expect(epgService.getChannelPrograms).not.toHaveBeenCalled();
     });
