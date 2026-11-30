@@ -6,6 +6,9 @@ import {
 import { rows, text, type Media } from './index';
 
 type XtreamFavoriteIdentity = Pick<FavoriteSnapshot, 'tmdbId' | 'releaseYear'>;
+export type XtreamMovieDates = Required<XtreamFavoriteIdentity> & {
+    years: readonly (string | undefined)[];
+};
 
 const normalizedHints = (hint?: XtreamFavoriteIdentity) =>
     xtreamFavoriteHints({ tmdb_id: hint?.tmdbId, year: hint?.releaseYear });
@@ -93,6 +96,21 @@ function xtreamMovieDetailIdentity(
     return { tmdbId, years: hints.map((hint) => hint.releaseYear) };
 }
 
+export function confirmedXtreamMovieDates(
+    item: Media,
+    details?: Record<string, unknown>
+): XtreamMovieDates | undefined {
+    if (item.kind !== 'movie' || !details) return;
+    const saved = savedXtreamFavoriteHints(item);
+    if (!saved?.tmdbId || !saved.releaseYear) return;
+    const proof = xtreamMovieDetailIdentity(item, details);
+    if (
+        proof?.tmdbId === saved.tmdbId &&
+        proof.years.includes(saved.releaseYear)
+    )
+        return { ...proof, releaseYear: saved.releaseYear };
+}
+
 /** Accept alternate provider dates only when the same response confirms the saved identity. */
 export function xtreamFavoriteMovieDateAliases(
     item: Media,
@@ -105,12 +123,8 @@ export function xtreamFavoriteMovieDateAliases(
     const catalogYear = xtreamCatalogMovieHints(item.raw).releaseYear;
     for (const response of [details, cached]) {
         if (!response) continue;
-        const proof = xtreamMovieDetailIdentity(item, response);
-        if (
-            proof?.tmdbId !== saved.tmdbId ||
-            !proof.years.includes(saved.releaseYear)
-        )
-            continue;
+        const proof = confirmedXtreamMovieDates(item, response);
+        if (!proof) continue;
         aliases.add(response);
         aliases.add(response.movie_data);
         aliases.add(response.info);
@@ -243,12 +257,23 @@ export function xtreamFavoriteHints(row: Record<string, unknown>) {
 }
 
 /** A movie catalog date is useful for display. Identity needs an explicit year. */
-export function xtreamCatalogMovieHints(row: Record<string, unknown>) {
+export function xtreamCatalogMovieHints(
+    row: Record<string, unknown>,
+    dates?: XtreamMovieDates
+) {
     const year = /^\d{1,4}$/.test(text(row.year).trim()) ? row.year : undefined;
-    return xtreamFavoriteHints({
+    const hints = xtreamFavoriteHints({
         tmdb_id: row.tmdb_id,
         tmdb: row.tmdb,
         release_year: row.release_year,
         year,
     });
+    if (
+        dates &&
+        hints.tmdbId === dates.tmdbId &&
+        hints.releaseYear &&
+        dates.years.includes(hints.releaseYear)
+    )
+        hints.releaseYear = dates.releaseYear;
+    return hints;
 }

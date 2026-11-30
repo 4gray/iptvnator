@@ -24,11 +24,13 @@ import {
     validateXtreamFavoriteDetails,
     verifyXtreamFavoriteCatalog,
     hydrateXtreamFavoriteEpisode,
-    savedXtreamMovieSource,
 } from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
 import { XtreamCatalogOrder } from './xtream-catalog-order';
-import { resolveXtreamMoviePlayback } from './xtream-movie-playback';
+import {
+    resolveXtreamMoviePlayback,
+    savedXtreamMovieSource,
+} from './xtream-movie-playback';
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {

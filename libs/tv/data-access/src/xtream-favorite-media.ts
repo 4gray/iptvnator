@@ -16,6 +16,7 @@ import {
     xtreamId,
     type ProviderClient,
     type Media,
+    type XtreamMovieDates,
 } from '@iptvnator/tv/util';
 import type { XtreamClient } from '@iptvnator/portal/xtream/client';
 import type { FavoriteSnapshot } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -26,9 +27,8 @@ import {
     xtreamFavoriteIdentityConflicts,
     xtreamMediaFavoriteHints,
 } from './favorites-refs';
-import { resolveXtreamMoviePlayback } from './xtream-movie-playback';
 
-function identityConflict() {
+export function xtreamFavoriteIdentityConflict() {
     return new FavoritesError(
         'Favorite no longer matches the provider catalog.',
         'identity_conflict'
@@ -88,18 +88,19 @@ export async function verifyXtreamFavoriteSelection(
 export function checkXtreamFavoriteRows(
     item: Media,
     catalog: Record<string, unknown>[],
-    observed?: FavoriteSnapshot
+    observed?: FavoriteSnapshot,
+    dates?: XtreamMovieDates
 ) {
     let known = xtreamMediaFavoriteHints(item);
     for (const row of catalog) {
         const actual =
             item.kind === 'movie'
-                ? xtreamCatalogMovieHints(row)
+                ? xtreamCatalogMovieHints(row, dates)
                 : xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(observed, actual))
-            throw identityConflict();
+            throw xtreamFavoriteIdentityConflict();
         if (xtreamFavoriteIdentityConflicts(known, actual))
-            throw identityConflict();
+            throw xtreamFavoriteIdentityConflict();
         known = {
             tmdbId: known.tmdbId ?? actual.tmdbId,
             releaseYear: known.releaseYear ?? actual.releaseYear,
@@ -163,78 +164,13 @@ export function validateXtreamFavoriteDetails(
         )
             actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))
-            throw identityConflict();
+            throw xtreamFavoriteIdentityConflict();
         expected = {
             tmdbId: expected.tmdbId ?? actual.tmdbId,
             releaseYear: expected.releaseYear ?? actual.releaseYear,
         };
     }
     return true;
-}
-
-function xtreamFavoriteCatalogSource(
-    client: XtreamClient,
-    item: Media,
-    catalog: Record<string, unknown>[],
-    observed?: FavoriteSnapshot
-) {
-    const expectedId = Number(item.providerId);
-    const matchesId = catalog.filter(
-        (row) => Number(row.stream_id ?? row.id) === expectedId
-    );
-    if (!matchesId.length) return undefined;
-    const expected = xtreamMediaFavoriteHints(item);
-    const otherUrls = new Set<string>();
-    let otherUsesStreamId = false;
-    const candidates = matchesId.filter((row) => {
-        const actual = xtreamCatalogMovieHints(row);
-        if (
-            !expected.tmdbId ||
-            !actual.tmdbId ||
-            actual.tmdbId === expected.tmdbId
-        )
-            return true;
-        const playback = resolveXtreamMoviePlayback(client, {
-            movie_data: row,
-        });
-        if (playback) otherUrls.add(playback.canonicalUrl);
-        otherUsesStreamId ||= !playback?.direct;
-        return false;
-    });
-    const collision = candidates.length !== matchesId.length;
-    const ambiguousStreamId =
-        collision && (otherUsesStreamId || observed !== undefined);
-    checkXtreamFavoriteRows(item, candidates, observed);
-    let confirmsDetails = false;
-    let selected: ReturnType<typeof resolveXtreamMoviePlayback> = null;
-    let selectedObserved = false;
-    for (const row of candidates) {
-        const actual = xtreamCatalogMovieHints(row);
-        confirmsDetails ||= confirmsXtreamFavoriteEvidence(
-            expected,
-            actual,
-            observed
-        );
-        if (!confirmsXtreamFavoriteIdentity(expected, actual)) continue;
-        const source = resolveXtreamMoviePlayback(client, { movie_data: row });
-        if (
-            !source ||
-            (!source.direct && ambiguousStreamId) ||
-            otherUrls.has(source.canonicalUrl)
-        )
-            continue;
-        const confirmsObserved = confirmsXtreamFavoriteIdentity(
-            observed,
-            actual
-        );
-        if (!selected || (confirmsObserved && !selectedObserved)) {
-            selected = source;
-            selectedObserved = confirmsObserved;
-        }
-    }
-    const source = selectedObserved ? selected : null;
-    if (collision && !source) throw identityConflict();
-    return { source, confirmsDetails: !collision && confirmsDetails };
 }
 
 export async function verifyXtreamFavoriteCatalog(
@@ -303,102 +239,4 @@ export async function hydrateXtreamFavoriteEpisode(
     if (!current)
         throw new Error('Saved episode is no longer supplied by this series.');
     return { ...current, id: item.id, viewingBaseId: item.viewingBaseId };
-}
-
-export async function savedXtreamMovieSource(
-    item: Media,
-    signal: AbortSignal,
-    client: XtreamClient,
-    catalogs: ReadonlyMap<string, Record<string, unknown>[]>,
-    verified: WeakSet<object>,
-    revoked: Set<string>,
-    loadDetails: () => Promise<Record<string, unknown>>
-) {
-    const id = xtreamId(item.providerId) ?? item.providerId;
-    const check = <T>(verify: () => T) => {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        try {
-            return verify();
-        } catch (failure) {
-            if (
-                failure instanceof FavoritesError &&
-                failure.code === 'identity_conflict'
-            )
-                revoked.add(id);
-            throw failure;
-        }
-    };
-    const details = await loadDetails().catch((failure: unknown) => {
-        if (signal.aborted) throw failure;
-        return undefined;
-    });
-    const currentMatches =
-        !details || check(() => validateXtreamFavoriteDetails(item, details));
-    if (!currentMatches) revoked.add(id);
-    const fresh =
-        details && currentMatches
-            ? resolveXtreamMoviePlayback(client, details)
-            : null;
-    if (fresh && details && confirmXtreamFavoriteDetails(item, details))
-        return fresh;
-
-    const cached = rows([item.raw.details])[0];
-    const loaded =
-        !revoked.has(id) &&
-        cached &&
-        verified.has(cached) &&
-        validateXtreamFavoriteDetails(item, cached)
-            ? resolveXtreamMoviePlayback(client, cached)
-            : null;
-    const archived =
-        !revoked.has(id) && item.raw.localFavoriteHints
-            ? archivedXtreamMovieSource(client, item)
-            : undefined;
-    const catalog = await client
-        .request('get_vod_streams', {}, signal)
-        .catch((failure: unknown) => {
-            if (signal.aborted || (!loaded && !archived)) throw failure;
-            return undefined;
-        });
-    const detailHints =
-        details && currentMatches ? xtreamDetailHints(details) : undefined;
-    const observed =
-        fresh || detailHints?.tmdbId || detailHints?.releaseYear
-            ? detailHints
-            : undefined;
-    const selected = check(() =>
-        xtreamFavoriteCatalogSource(client, item, rows(catalog), observed)
-    );
-    if (fresh && selected?.confirmsDetails) return fresh;
-    if (selected?.source) return selected.source;
-    if (selected || fresh || loaded || archived)
-        check(() =>
-            xtreamFavoriteCatalogSource(
-                client,
-                item,
-                catalogs.get('vod') ?? [],
-                observed
-            )
-        );
-    return revoked.has(id) ? null : (loaded ?? archived);
-}
-
-function archivedXtreamMovieSource(client: XtreamClient, item: Media) {
-    for (const details of rows([
-        item.raw.localFavoriteDetails,
-        { movie_data: item.raw },
-    ])) {
-        const source = resolveXtreamMoviePlayback(client, details);
-        if (!source || source.streamId !== Number(item.providerId)) continue;
-        try {
-            if (validateXtreamFavoriteDetails(item, details)) return source;
-        } catch (failure) {
-            if (!(
-                failure instanceof FavoritesError &&
-                failure.code === 'identity_conflict'
-            ))
-                throw failure;
-        }
-    }
-    return null;
 }

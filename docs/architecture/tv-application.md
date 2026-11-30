@@ -608,6 +608,9 @@ A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
 The response has to confirm the saved stream and TMDB ID. A saved year
 confirmed in any part of that response takes precedence over alternate dates.
+When verified details lack playback fields, a complete catalog row can supply
+the stream if it has the same provider and TMDB IDs and a confirmed date.
+The same rule applies to a complete archived row when provider requests fail.
 Movie catalog date aliases remain display hints, including on sources linked
 to a library. New shared snapshots can use a provider's explicit year or the
 year from verified details. A saved movie without a TMDB ID can play from

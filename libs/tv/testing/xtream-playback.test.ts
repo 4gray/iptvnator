@@ -56,6 +56,7 @@ const detailDateCases: {
     infoTmdbId?: number;
     savedYear?: string;
     error?: RegExp;
+    catalogPlayback?: boolean;
 }[] = [
     { label: 'sparse catalog' },
     { label: 'catalog with a matching year', catalog: { release_year: 2020 } },
@@ -76,6 +77,16 @@ const detailDateCases: {
     {
         label: 'alternate year at the top level',
         topLevel: { release_year: 2018 },
+    },
+    {
+        label: 'playback format supplied only by the catalog',
+        catalog: {
+            tmdb_id: 17,
+            release_year: 2020,
+            container_extension: 'mp4',
+        },
+        movieData: { tmdb_id: undefined, container_extension: undefined },
+        catalogPlayback: true,
     },
     {
         label: 'catalog with an unrelated year',
@@ -107,17 +118,21 @@ for (const {
     infoTmdbId = 17,
     savedYear,
     error,
+    catalogPlayback,
 } of detailDateCases) {
     test(`Xtream reconciles dates from a single detail response for ${label}`, async () => {
         const transport = new ProviderTransport('https://backend.invalid');
+        let unavailable = false;
+        let currentCatalog = catalog;
         transport.request = async (_source, _route, { action }) => {
+            if (unavailable) throw new Error('Synthetic provider outage');
             if (action === 'get_vod_categories') return [];
             if (action === 'get_vod_streams')
                 return [
                     {
                         stream_id: 42,
                         name: 'Synthetic movie',
-                        ...catalog,
+                        ...currentCatalog,
                     },
                 ];
             assert.equal(action, 'get_vod_info');
@@ -185,6 +200,24 @@ for (const {
                     (await provider.resolve(shared, signal)).url,
                     /\/42\.mp4$/
                 );
+                if (catalogPlayback) {
+                    unavailable = true;
+                    assert.match(
+                        (await provider.resolve(saved, signal)).url,
+                        /\/42\.mp4$/
+                    );
+                    unavailable = false;
+                    for (const replacement of [
+                        { release_year: 2019 },
+                        { tmdb_id: 18 },
+                    ]) {
+                        currentCatalog = { ...catalog, ...replacement };
+                        await assert.rejects(
+                            provider.resolve(saved, signal),
+                            /no longer matches/
+                        );
+                    }
+                }
             }
         } finally {
             provider.dispose();

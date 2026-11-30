@@ -38,10 +38,13 @@ for (const shape of [
     'nested stream',
     'top-level stream',
     'TMDB in info only',
+    'catalog format only',
 ] as const) {
     test(`Xtream plays and reopens a favorite with alternate provider dates (${shape})`, async ({
         page,
     }) => {
+        const catalogFormat = shape === 'catalog format only';
+        const tmdbInInfo = shape === 'TMDB in info only' || catalogFormat;
         await start(page);
         await page.route(`${backend}/xtream?**`, async (route) => {
             const action = new URL(route.request().url()).searchParams.get(
@@ -54,9 +57,12 @@ for (const shape of [
                             {
                                 stream_id: 62000,
                                 name: 'Synthetic movie',
-                                ...(shape === 'TMDB in info only' && {
+                                ...(tmdbInInfo && {
                                     tmdb_id: 17,
                                     release_year: 2020,
+                                }),
+                                ...(catalogFormat && {
+                                    container_extension: 'mp4',
                                 }),
                             },
                         ],
@@ -65,7 +71,10 @@ for (const shape of [
                 return;
             }
             if (action === 'get_vod_info') {
-                const stream = { stream_id: 62000, container_extension: 'mp4' };
+                const stream = {
+                    stream_id: 62000,
+                    ...(!catalogFormat && { container_extension: 'mp4' }),
+                };
                 await route.fulfill({
                     json: {
                         payload: {
@@ -73,7 +82,7 @@ for (const shape of [
                             info: { tmdb_id: 17, releaseDate: '2021-01-01' },
                             movie_data: {
                                 ...(shape !== 'top-level stream' && stream),
-                                ...(shape !== 'TMDB in info only' && {
+                                ...(!tmdbInInfo && {
                                     tmdb_id: 17,
                                 }),
                                 release_year: 2020,
