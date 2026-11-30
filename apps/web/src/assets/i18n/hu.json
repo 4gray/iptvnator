@@ -1162,7 +1162,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnosztika másolása",
         "REPORT_COPIED": "Diagnosztika másolva",
         "COPY_FAILED": "Sikertelen másolás. Próbálja újra.",
-        "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem."
+        "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV le tudja játszani.",
+            "TRY_EXTERNAL": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
+            "SWITCH_TO_EMBEDDED_MPV": "Váltás beágyazott MPV-re"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Csatornalista elrejtése",
