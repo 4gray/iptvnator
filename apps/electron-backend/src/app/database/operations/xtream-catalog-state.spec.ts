@@ -43,7 +43,7 @@ it('completes the live catalog and updates only the date columns in the same tra
         updateDate: timestamp,
         lastUpdated: updatedAt,
     });
-    expect(updateRun).toHaveBeenCalledTimes(1);
+    expect(updateRun).toHaveBeenCalledTimes(4);
     expect(insertValues).toHaveBeenCalledWith({
         key: 'xtream-import-status:synthetic-source:live',
         value: 'completed',
@@ -106,7 +106,7 @@ it('rejects an invalid timestamp before opening a transaction', () => {
     );
     expect(transaction).not.toHaveBeenCalled();
 });
-it('commits the catalog and timestamp together in SQLite', () => {
+it('commits catalog state, timestamp and durable favorites together in SQLite', () => {
     const operation = pathToFileURL(
         resolve(__dirname, 'xtream-catalog-state.ts')
     ).href;
@@ -131,9 +131,19 @@ it('commits the catalog and timestamp together in SQLite', () => {
         const key = 'xtream-import-status:synthetic-source:live';
         db.insert(schema.playlists).values({ ...source, password: 'changed-synthetic-password' }).run();
         db.insert(schema.appState).values({ key, value: 'importing', updatedAt: source.lastUpdated ?? '2025-12-31' }).run();
+        sqlite.pragma('foreign_keys = ON');
+        db.insert(schema.categories).values({ id: 21, playlistId: source.id, xtreamId: 2, name: 'Synthetic live category', type: 'live' }).run();
+        const track = { categoryId: 21, xtreamId: 42, type: 'live' };
+        const previous = 'Synthetic old channel';
+        const latest = 'Synthetic renamed channel';
+        db.insert(schema.content).values({ ...track, id: 11, title: previous }).run();
+        db.insert(schema.favorites).values({ contentId: 11, playlistId: source.id, xtreamId: track.xtreamId, type: track.type, title: previous }).run();
+        db.delete(schema.content).run();
+        db.insert(schema.content).values({ ...track, id: 12, title: latest }).run();
         const read = () => ({
             date: db.select().from(schema.playlists).get().updateDate,
             status: db.select().from(schema.appState).get().value,
+            favorite: db.select({ contentId: schema.favorites.contentId, title: schema.favorites.title }).from(schema.favorites).get(),
         });
         const rejected = !completeXtreamStartupRefresh(db, timestamp, condition).success;
         const afterSourceChange = read();
@@ -144,8 +154,16 @@ it('commits the catalog and timestamp together in SQLite', () => {
         catch (error) { failedWrite = String(error).includes('Synthetic state write failure'); }
         const afterFailedWrite = read();
         sqlite.exec('DROP TRIGGER fail_state');
+        sqlite.exec("CREATE TRIGGER fail_favorite BEFORE UPDATE ON favorites BEGIN SELECT RAISE(ABORT, 'Synthetic favorite reconciliation failure'); END");
+        let failedFavorite = false;
+        try { completeXtreamStartupRefresh(db, timestamp, condition); }
+        catch (error) { failedFavorite = String(error).includes('Synthetic favorite reconciliation failure'); }
+        const afterFailedFavorite = read();
+        sqlite.exec('DROP TRIGGER fail_favorite');
         const committed = completeXtreamStartupRefresh(db, timestamp, condition).success;
-        console.log(JSON.stringify({ rejected, afterSourceChange, failedWrite, afterFailedWrite, committed, afterCommit: read() }));
+        const afterCommit = read();
+        db.delete(schema.content).run();
+        console.log(JSON.stringify({ rejected, afterSourceChange, failedWrite, afterFailedWrite, failedFavorite, afterFailedFavorite, committed, afterCommit, afterDisappearance: read() }));
         sqlite.close();
     `;
     const result = JSON.parse(
@@ -166,12 +184,27 @@ it('commits the catalog and timestamp together in SQLite', () => {
             }
         )
     );
+    const pending = {
+        date: null,
+        status: 'importing',
+        favorite: { contentId: null, title: 'Synthetic old channel' },
+    };
+    const completed = { date: timestamp, status: 'completed' };
     expect(result).toEqual({
         rejected: true,
-        afterSourceChange: { date: null, status: 'importing' },
+        afterSourceChange: pending,
         failedWrite: true,
-        afterFailedWrite: { date: null, status: 'importing' },
+        afterFailedWrite: pending,
+        failedFavorite: true,
+        afterFailedFavorite: pending,
         committed: true,
-        afterCommit: { date: timestamp, status: 'completed' },
+        afterCommit: {
+            ...completed,
+            favorite: { contentId: 12, title: 'Synthetic renamed channel' },
+        },
+        afterDisappearance: {
+            ...completed,
+            favorite: { contentId: null, title: 'Synthetic renamed channel' },
+        },
     });
 });

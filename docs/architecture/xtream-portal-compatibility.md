@@ -407,7 +407,8 @@ selection. The worker checks the connection, preference, live selection and
 previous timestamp again in the transaction that starts invalidation. It drops
 a superseded refresh without touching the saved catalog. Timestamp publication
 and catalog completion share a SQLite transaction through the playlist write
-queue. The worker rechecks the full source condition before committing both.
+queue. The worker rechecks the full source condition, relinks saved live
+favorites and updates their durable metadata in that transaction.
 A superseded replacement clears its newly written cache and keeps user-state
 recovery for the next catalog load. A successful refresh publishes the
 committed timestamp so an open Xtream view can reread live rows and refresh

@@ -10,6 +10,7 @@ import {
     type XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
+import { reconcileFavoriteCatalog } from './favorite-catalog';
 
 function validateCondition(condition: XtreamCatalogStateCondition): void {
     if (
@@ -111,6 +112,7 @@ export function completeXtreamStartupRefresh(
             'completed',
             lastUpdated.toISOString()
         );
+        reconcileFavoriteCatalog(tx, condition.playlistId, 'live');
         return { success: true };
     });
 }
