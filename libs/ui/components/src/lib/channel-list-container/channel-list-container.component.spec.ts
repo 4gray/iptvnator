@@ -74,6 +74,7 @@ describe('ChannelListContainerComponent', () => {
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
         epgAvailable$: BehaviorSubject<boolean>;
+        epgDataRefreshed$: Subject<void>;
         getChannelMetadataForChannels: jest.Mock;
         getCurrentProgramsForChannels: jest.Mock;
     };
@@ -89,6 +90,7 @@ describe('ChannelListContainerComponent', () => {
         globalEpgUrls = signal([]);
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
+            epgDataRefreshed$: new Subject<void>(),
             getChannelMetadataForChannels: jest
                 .fn()
                 .mockReturnValue(of(new Map())),
@@ -638,6 +640,16 @@ describe('ChannelListContainerComponent', () => {
             expect(
                 epgService.getChannelMetadataForChannels
             ).not.toHaveBeenCalled();
+
+            // Background imports or mapping edits notify epgDataRefreshed$, refreshing logo metadata.
+            epgService.epgDataRefreshed$.next();
+            jest.advanceTimersByTime(2_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
         } finally {
             fixture.destroy();
             jest.useRealTimers();

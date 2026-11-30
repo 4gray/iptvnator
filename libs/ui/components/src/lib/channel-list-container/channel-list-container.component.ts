@@ -38,6 +38,7 @@ import {
     forkJoin,
     firstValueFrom,
     map,
+    merge,
     of,
     Subscription,
 } from 'rxjs';
@@ -503,11 +504,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
 
     ngOnInit(): void {
-        this.epgAvailabilitySubscription = this.epgService.epgAvailable$
-            .pipe(
-                filter((available) => available),
-                debounceTime(EPG_AVAILABILITY_REFRESH_DEBOUNCE_MS)
-            )
+        const epgInvalidations$ = [
+            this.epgService.epgAvailable$.pipe(filter((available) => available)),
+            ...(this.epgService.epgDataRefreshed$
+                ? [this.epgService.epgDataRefreshed$]
+                : []),
+        ];
+        this.epgAvailabilitySubscription = merge(...epgInvalidations$)
+            .pipe(debounceTime(EPG_AVAILABILITY_REFRESH_DEBOUNCE_MS))
             .subscribe(() => {
                 this.fetchEpgForChannels(this._channelList);
             });
