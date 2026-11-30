@@ -444,7 +444,8 @@ TV and web write the
 same typed reference, preferring the catalog row ID. Older stream-ID references
 can still be opened or removed from Favorites at their original address. Playback
 and the programme guide use the catalog row ID. A guide request that repairs the
-session rechecks the alias and skips the previous session's bulk cache.
+session rechecks the alias and skips the previous session's bulk cache and
+pending request. Earlier subscribers retry against the repaired session.
 This also keeps series episode
 progress consistent between Favorites and the catalog. Live playback returns the
 hydrated catalog item for History, Recent channels and Previous channel while

@@ -44,28 +44,37 @@ describe('receiving-device Stalker favorite playback', () => {
         });
         resolver = TestBed.inject(StalkerFavoritePlaybackResolver);
     });
-    it('accepts explicit radio with the generic live stream type', async () => {
-        send.mockResolvedValue({
-            js: {
-                data: [
-                    {
-                        id: '42',
-                        radio: 'true',
-                        category_id: 'itv',
-                        stream_type: 'live',
-                        cmd: 'synthetic-radio-command',
-                    },
-                ],
-                total_items: 1,
-            },
-        });
-        expect(
-            await resolver.resolve(playlist, {
-                id: '42',
+    it.each([
+        { radio: 'true', stream_type: 'live' },
+        { stream_type: 'radio' },
+        { favoriteContentType: 'radio' },
+    ])(
+        'accepts explicit radio in the generic ITV category (%j)',
+        async (type) => {
+            send.mockResolvedValue({
+                js: {
+                    data: [
+                        {
+                            id: '42',
+                            category_id: 'itv',
+                            ...type,
+                            cmd: 'synthetic-radio-command',
+                        },
+                    ],
+                    total_items: 1,
+                },
+            });
+            expect(
+                await resolver.resolve(playlist, {
+                    id: '42',
+                    favoriteContentType: 'radio',
+                } as StalkerPortalItem)
+            ).toMatchObject({
                 favoriteContentType: 'radio',
-            } as StalkerPortalItem)
-        ).toMatchObject({ radio: 'true', cmd: 'synthetic-radio-command' });
-    });
+                cmd: 'synthetic-radio-command',
+            });
+        }
+    );
     it.each([true, false])(
         'finds an ITV-only radio favorite only with an explicit radio marker (%s)',
         async (radio) => {

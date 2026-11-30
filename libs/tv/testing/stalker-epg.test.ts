@@ -199,6 +199,92 @@ test('last subscriber cancellation aborts bulk and late completion cannot replac
     }
 });
 
+test('a favorite repairing its session retires older pending bulk guide requests', async () => {
+    const original = deferred();
+    const repairedLookup = deferred();
+    const favorite = {
+        ...channel('42'),
+        raw: {
+            sharedReference: { provider: 'stalker', kind: 'live', id: '42' },
+        },
+    };
+    const transport = new Transport((params) => {
+        const repaired = params.token === 'renewed';
+        switch (params.action) {
+            case 'get_epg_info':
+                return repaired
+                    ? {
+                          js: {
+                              data: {
+                                  a: [programme('Current grid programme')],
+                                  42: [programme('Current favorite programme')],
+                              },
+                          },
+                      }
+                    : original.promise;
+            case 'get_all_channels':
+                return repaired ? { js: [] } : 'Authorization failed.';
+            case 'get_ordered_list':
+                assert.equal(repaired, true);
+                repairedLookup.resolve(undefined);
+                return {
+                    js: {
+                        data: [{ id: '42', cmd: 'https://media.example/live' }],
+                        total_items: 1,
+                    },
+                };
+            case 'handshake':
+                return { js: { token: 'renewed', random: 'synthetic' } };
+            case 'get_profile':
+                return { js: { id: 1, status: 0 } };
+            default:
+                assert.fail(`Unexpected action ${params.action}`);
+        }
+    });
+    const client = createProvider(
+        { ...source, token: 'expired' },
+        transport,
+        async () => undefined
+    );
+    const grid = client.epg(channel('a'), signal());
+    await tick();
+    const favoriteGuide = client.epg(favorite, signal());
+    const guides = Promise.allSettled([grid, favoriteGuide]);
+    try {
+        await Promise.race([repairedLookup.promise, favoriteGuide]);
+        await tick();
+        const bulkCalls = transport.calls.filter(
+            ({ action }) => action === 'get_epg_info'
+        );
+        assert.equal(bulkCalls.length, 2);
+        assert.equal(bulkCalls[0].signal.aborted, true);
+        const results = await guides;
+        assert.deepEqual(
+            results.map((result) =>
+                result.status === 'fulfilled'
+                    ? result.value[0].title
+                    : result.reason
+            ),
+            ['Current grid programme', 'Current favorite programme']
+        );
+        original.resolve(bulk('Stale grid programme'));
+        await tick();
+        assert.equal(
+            (await client.epg(channel('a'), signal()))[0].title,
+            'Current grid programme'
+        );
+        assert.equal(
+            transport.calls.filter(({ action }) => action === 'get_epg_info')
+                .length,
+            2
+        );
+    } finally {
+        original.resolve(bulk('Stale grid programme'));
+        client.dispose();
+        await guides;
+    }
+});
+
 test('dispose immediately rejects all bulk subscribers even when transport ignores cancellation', async () => {
     const pending = deferred();
     const transport = new Transport(() => pending.promise);

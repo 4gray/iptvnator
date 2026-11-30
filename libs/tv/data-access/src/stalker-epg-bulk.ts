@@ -33,6 +33,11 @@ export class StalkerEpgBulk {
             this.cached.expires > Date.now()
         )
             return Promise.resolve(this.cached.value);
+        const stale = this.pending;
+        if (stale && stale.generation !== generation) {
+            this.finish(stale);
+            stale.controller.abort();
+        }
         const flight = this.pending ?? {
             generation,
             controller: new AbortController(),
@@ -48,10 +53,7 @@ export class StalkerEpgBulk {
                 signal.removeEventListener('abort', cancel);
                 flight.subscribers.delete(complete);
                 if (error) reject(error);
-                else
-                    resolve(
-                        generation === flight.generation ? value : undefined
-                    );
+                else resolve(value);
             };
             const cancel = () => {
                 complete(abortError());

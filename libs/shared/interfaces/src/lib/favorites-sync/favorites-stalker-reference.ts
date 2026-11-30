@@ -49,13 +49,19 @@ export function stalkerFavoriteReference(
 
 export function hasStalkerRadioTypeConflict(raw: Record<string, unknown>) {
     const hasRadioFlag = isStalkerRadioItem({ radio: raw['radio'] });
+    const explicitlyRadio =
+        hasRadioFlag ||
+        isStalkerRadioItem({
+            stream_type: raw['stream_type'],
+            favoriteContentType: raw['favoriteContentType'],
+        });
     const category = String(raw['category_id'] ?? '')
         .trim()
         .toLowerCase();
     return !!(
         ['vod', 'movie', 'series'].includes(category) ||
         // Some portals label radio rows with their enclosing live section.
-        (!hasRadioFlag && ['itv', 'tv', 'live'].includes(category)) ||
+        (!explicitlyRadio && ['itv', 'tv', 'live'].includes(category)) ||
         (String(raw['radio'] ?? '').trim() && !hasRadioFlag) ||
         ['stream_type', 'favoriteContentType'].some((field) => {
             const hint = String(raw[field] ?? '')

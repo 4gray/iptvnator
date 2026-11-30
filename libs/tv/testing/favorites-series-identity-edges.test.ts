@@ -387,6 +387,7 @@ for (const temporaryLinkFlag of [1, undefined])
 for (const [radio, response] of [
     [true, 'empty'],
     [false, 'empty'],
+    ['stream type', 'empty'],
     [true, 'method error'],
     [false, 'method error'],
     [true, 'upstream 501'],
@@ -412,7 +413,9 @@ for (const [radio, response] of [
                     ? [
                           {
                               id: '42',
-                              radio,
+                              ...(radio === 'stream type'
+                                  ? { stream_type: 'radio' }
+                                  : { radio }),
                               category_id: 'itv',
                               cmd: 'ffmpeg https://media.example/unconfirmed-radio',
                           },

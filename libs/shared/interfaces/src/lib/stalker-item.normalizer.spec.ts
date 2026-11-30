@@ -49,7 +49,16 @@ describe('isStalkerRadioItem', () => {
         [{ category_id: ' TV ', radio: 'true' }, false],
         [{ category_id: 'live', radio: '1' }, false],
         [{ category_id: 'itv', radio: false }, true],
-        [{ category_id: 'itv', favoriteContentType: 'radio' }, true],
+        [{ category_id: 'itv', favoriteContentType: 'radio' }, false],
+        [{ category_id: 'itv', stream_type: 'radio' }, false],
+        [{ category_id: 'itv', stream_type: 'radio', radio: false }, true],
+        [
+            {
+                category_id: 'itv',
+                cmd: 'https://media.example/?path=udp://radio/synthetic',
+            },
+            true,
+        ],
         [{ category_id: 'vod' }, true],
         [{ category_id: 'vod', radio: true }, true],
         [{ category_id: 'radio' }, false],
