@@ -12,7 +12,7 @@ type Records = Map<string, { key: Key; value: unknown }>;
 
 interface FakeRequest {
     result?: unknown;
-    error: null;
+    error: DOMException | null;
     onsuccess?: () => void;
     onerror?: () => void;
 }
@@ -58,6 +58,13 @@ export class FakeTransaction {
             this.pending++;
             const deliver = () => {
                 if (this.aborted) return;
+                if (env.failRequest?.(operation, this.database)) {
+                    // A failed request fails its transaction too.
+                    request.error = new DOMException('Failed.', 'UnknownError');
+                    request.onerror?.();
+                    this.fail(request.error);
+                    return;
+                }
                 if (operation === 'get') env.noteRead(request.result);
                 request.onsuccess?.();
                 if (!--this.pending) this.settle();
@@ -253,6 +260,8 @@ export class FakeIndexedDb {
     deleting?: Promise<void>;
     /** Decides which database deletions fail, leaving the database. */
     failDeletion?: (name: string) => boolean;
+    /** Decides which requests fail; their transaction fails with them. */
+    failRequest?: (operation: string, database: string) => boolean;
     readonly held: FakeTransaction[] = [];
     readonly transactions: FakeTransaction[] = [];
     /** The first object in the first row of every list record read, weakly: what reads still hold. */
@@ -313,8 +322,8 @@ export class FakeIndexedDb {
 }
 
 type Handlers = Record<string, unknown>;
-const call = (request: Handlers, handler: string) =>
-    (request[handler] as (() => void) | undefined)?.();
+const call = (request: Handlers, handler: string, event?: object) =>
+    (request[handler] as ((event?: object) => void) | undefined)?.(event);
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
@@ -380,7 +389,11 @@ export function fakeIndexedDb(t: TestContext, { listsDatabases = false } = {}) {
             db.connections.clear();
             if (env.databases.get(name) === db) env.databases.delete(name);
         }
-        call(request, 'onsuccess');
+        // As TVs report it: the deleted database's version, 0 when none existed.
+        call(request, 'onsuccess', {
+            oldVersion: db ? 1 : 0,
+            newVersion: null,
+        });
     }
     const factory: Handlers = {
         open(name: string) {

@@ -116,7 +116,8 @@ async function note(db: IDBDatabase, generation: string, header: object) {
 
 /** Deletes a list database, then its note; one still being deleted keeps the note for the next prune. */
 async function drop(db: IDBDatabase, generation: string) {
-    if (!(await deleteDatabaseNamed(listDatabase(generation)))) return;
+    if ((await deleteDatabaseNamed(listDatabase(generation))) === 'failed')
+        return;
     const transaction = db.transaction('lists', 'readwrite');
     transaction.objectStore('lists').delete(generation);
     await settled(transaction);
@@ -271,7 +272,7 @@ async function updateIndex(
  * TV too full for one still frees it. The index stays: it keeps noting a
  * database whose deletion did not finish, and one a write in progress may
  * still create, so a later prune deletes it. Answers whether it deleted any
- * list database, so a save that met a full TV may try once more.
+ * database that existed, so a save that met a full TV may try once more.
  */
 export async function deleteStoredLists(db?: IDBDatabase) {
     const index =
@@ -280,31 +281,35 @@ export async function deleteStoredLists(db?: IDBDatabase) {
     const named = new Set<string>();
     const noted = new Set<string>();
     if (index) {
-        for (const header of await listHeaders(index).catch(() => []))
-            named.add(header.generation);
-        for (const generation of await notedGenerations(index).catch(() => []))
-            noted.add(generation);
+        const headers = await listHeaders(index).catch(() => undefined);
+        const notes = await notedGenerations(index).catch(() => undefined);
+        headers?.forEach((header) => named.add(header.generation));
+        notes?.forEach((generation) => noted.add(generation));
         // From here on no header names a list, where the TV can still write.
-        await updateIndex(index, 'headers', (headers) => headers.clear()).catch(
-            () => undefined
-        );
+        // Headers stay when neither read says which lists go.
+        if (headers || notes)
+            await updateIndex(index, 'headers', (store) => store.clear()).catch(
+                () => undefined
+            );
     }
-    let deleted = 0;
+    let removed = 0;
     const finished: string[] = [];
-    for (const generation of new Set([...named, ...noted]))
-        if (await deleteDatabaseNamed(listDatabase(generation))) {
-            deleted++;
-            // A write in progress forgets its own note.
-            if (named.has(generation)) finished.push(generation);
-        }
+    for (const generation of new Set([...named, ...noted])) {
+        const outcome = await deleteDatabaseNamed(listDatabase(generation));
+        if (outcome === 'removed') removed++;
+        // A write in progress forgets its own note.
+        if (outcome !== 'failed' && named.has(generation))
+            finished.push(generation);
+    }
     if (index && finished.length)
         await updateIndex(index, 'lists', (lists) =>
             finished.forEach((generation) => lists.delete(generation))
         ).catch(() => undefined);
     const known = new Set([...named, ...noted].map(listDatabase));
     for (const name of await reportedListDatabases())
-        if (!known.has(name) && (await deleteDatabaseNamed(name))) deleted++;
-    await deleteLegacyLists();
+        if (!known.has(name) && (await deleteDatabaseNamed(name)) === 'removed')
+            removed++;
+    if ((await deleteLegacyLists()) === 'removed') removed++;
     if (!db) index?.close();
-    return deleted > 0;
+    return removed > 0;
 }

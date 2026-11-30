@@ -25,18 +25,26 @@ export function settled(transaction: IDBTransaction) {
     });
 }
 
-/** False when the deletion failed or still waits after five seconds; it then completes later. */
+/**
+ * Deletes a database: `removed` when it existed, `absent` when it did not, and
+ * `failed` when the deletion failed or still waits after five seconds (it then
+ * completes later).
+ */
 export function deleteDatabaseNamed(name: string) {
-    return new Promise<boolean>((resolve) => {
+    return new Promise<'removed' | 'absent' | 'failed'>((resolve) => {
         const request = indexedDB.deleteDatabase(name);
-        const timer = setTimeout(() => resolve(false), 5000);
-        request.onsuccess = () => {
+        const timer = setTimeout(() => resolve('failed'), 5000);
+        request.onsuccess = (event) => {
             clearTimeout(timer);
-            resolve(true);
+            resolve(
+                (event as IDBVersionChangeEvent).oldVersion > 0
+                    ? 'removed'
+                    : 'absent'
+            );
         };
         request.onerror = () => {
             clearTimeout(timer);
-            resolve(false);
+            resolve('failed');
         };
     });
 }

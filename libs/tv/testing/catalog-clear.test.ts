@@ -25,6 +25,24 @@ const changingHeader = (db: FakeIndexedDb) =>
             transaction.operations.includes('get') &&
             !transaction.finished
     );
+/** Commits a note the way a save does before it creates its database. */
+const noteList = (generation: string) =>
+    new Promise<void>((resolve) => {
+        const request = indexedDB.open(INDEX);
+        request.onsuccess = () => {
+            const transaction = request.result.transaction(
+                'lists',
+                'readwrite'
+            );
+            transaction
+                .objectStore('lists')
+                .put({ sourceId: 'b', part: 'vod' }, generation);
+            transaction.oncomplete = () => {
+                request.result.close();
+                resolve();
+            };
+        };
+    });
 
 test('clearing deletes every list database; the index stays, naming none', async (t) => {
     const db = fakeIndexedDb(t);
@@ -95,28 +113,37 @@ test('a database a save creates after every list was deleted stays noted until a
     const store = new IndexedDbCatalogStore();
     await store.prune(new Map());
     // A save noted its database and has not created it yet.
-    await new Promise<void>((resolve) => {
-        const request = indexedDB.open(INDEX);
-        request.onsuccess = () => {
-            const transaction = request.result.transaction(
-                'lists',
-                'readwrite'
-            );
-            transaction
-                .objectStore('lists')
-                .put({ sourceId: 'b', part: 'vod' }, 'late');
-            transaction.oncomplete = () => {
-                request.result.close();
-                resolve();
-            };
-        };
-    });
-    assert.equal(await store.clear(), true);
+    await noteList('late');
+    assert.equal(await store.clear(), false, 'it frees nothing that exists');
     // It creates the database only now, then the app stops.
     await create(`${PREFIX}late`, 'chunks');
     await new IndexedDbCatalogStore().prune(new Map());
     assert.deepEqual(lists(db), []);
     assert.deepEqual(db.keys('lists'), []);
+});
+
+test('deleting lists stored in the earlier layout counts as freeing space', async (t) => {
+    const db = fakeIndexedDb(t);
+    await create('iptvnator-tv-catalogs', 'chunks');
+    assert.equal(await new IndexedDbCatalogStore().clear(), true);
+    assert.deepEqual(db.names(), [INDEX]);
+});
+
+test('a clear that cannot read the index keeps the headers and frees nothing', async (t) => {
+    const db = fakeIndexedDb(t);
+    const store = new IndexedDbCatalogStore();
+    const save = (part: string) =>
+        store.write('a', part, 'account', entry(named(2, part)));
+    assert.equal(await save('vod'), true);
+    assert.equal(await save('series'), true);
+    db.failRequest = (operation, database) =>
+        database === INDEX && operation.startsWith('getAll');
+    assert.equal(await store.clear(), false);
+    assert.equal(db.keys('headers').length, 2, 'the lists stay readable');
+    assert.equal(lists(db).length, 2);
+    db.failRequest = undefined;
+    assert.equal(await store.clear(), true);
+    assert.deepEqual(lists(db), []);
 });
 
 test('a TV too full to change the index still deletes the stored lists', async (t) => {

@@ -36,7 +36,7 @@ export class IndexedDbCatalogStore implements CatalogStore {
     private resets = 0;
     /** Deletions of every list still running; no list may be saved meanwhile. */
     private clearing = 0;
-    private legacy?: Promise<boolean>;
+    private legacy?: Promise<'removed' | 'absent' | 'failed'>;
     async read(
         sourceId: string,
         part: string,
@@ -191,9 +191,14 @@ export class IndexedDbCatalogStore implements CatalogStore {
         this.resets++;
         this.clearing++;
         this.full.clear();
+        // Opening the store first deletes lists in the earlier layout, which frees space too.
+        const first = !this.legacy;
         return this.open()
             .catch(() => undefined)
-            .then((open) => deleteStoredLists(open))
+            .then(async (open) => {
+                const legacy = first && (await this.legacy) === 'removed';
+                return (await deleteStoredLists(open)) || legacy;
+            })
             .catch(() => false)
             .then((freed) => {
                 // A write that measured the space while the deletion ran saw it full.
