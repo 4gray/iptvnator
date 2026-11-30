@@ -1,7 +1,4 @@
-import {
-    XTREAM_FAVORITE_IDENTITY_CONFLICT,
-    type ContentMetadataPatch,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_FAVORITE_IDENTITY_CONFLICT } from '@iptvnator/shared/interfaces';
 import {
     allowsSparseCollectionMatch,
     hasOnlyCatalogReleaseYear,
@@ -17,6 +14,8 @@ import type {
     XtreamContentItem,
 } from './xtream-data-source.interface';
 import { coldFavoriteCandidate } from './pwa-cold-favorite';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
+import { enrichPwaCatalogCache } from './pwa-content-metadata';
 
 export function collectionRefIdentity(ref: XtreamCollectionRef) {
     if (typeof ref === 'number') return undefined;
@@ -126,44 +125,11 @@ export async function savePwaFavorite(
         identity?: CollectionIdentity
     ) => XtreamContentItem | undefined,
     hydrate: () => Promise<unknown>,
-    enrichCatalog: (patch: ContentMetadataPatch) => Promise<void>,
+    cache: Map<string, XtreamCachedContentItem[]>,
     matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>,
     backdropUrl?: string
 ): Promise<void> {
-    if (
-        expected &&
-        !Object.values(
-            storage.getCollectionItemsFromStorage()[playlistId] ?? {}
-        ).some((item) => itemCollectionKey(item) === key)
-    ) {
-        if (!current()) await hydrate();
-        if (current(true))
-            await enrichCatalog({
-                tmdbId: expected.tmdb_id,
-                releaseYear: expected.release_year,
-            });
-    }
-    addPwaFavorite(
-        storage,
-        playlistId,
-        key,
-        current(true, expected),
-        matchingKeysFor,
-        backdropUrl,
-        expected
-    );
-}
-
-/** Loaded only for an explicit favorite action; all storage writes remain synchronous. */
-function addPwaFavorite(
-    storage: PwaCollectionStorage,
-    playlistId: string,
-    key: CollectionKey,
-    current: XtreamContentItem | undefined,
-    matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>,
-    backdropUrl?: string,
-    expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
-): void {
+    if (expected && !current()) await hydrate();
     if (
         hasFavoriteIdentityConflict(storage, playlistId, key) ||
         hasFavoriteIdentityConflict(storage, playlistId, key, expected)
@@ -174,9 +140,23 @@ function addPwaFavorite(
     const ids = (allFavorites[playlistId] ??= []);
     const matchingKeys = matchingKeysFor(ids);
     if (!ids.some((id) => matchingKeys.has(id))) {
+        // A removed favorite's snapshot can still belong to Recent. Confirm the
+        // current catalog on explicit save, then replace the snapshot separately.
+        if (expected)
+            enrichPwaCatalogCache(
+                cache,
+                playlistId,
+                key,
+                {
+                    tmdbId: expected.tmdb_id,
+                    releaseYear: expected.release_year,
+                },
+                true
+            );
+        const catalog = current(true, expected);
         const candidate = expected
             ? [
-                  current,
+                  catalog,
                   ...(storage
                       .getRecentItemsFromStorage()
                       [playlistId]?.map((entry) => entry.collectionItem) ?? []),
@@ -190,7 +170,7 @@ function addPwaFavorite(
                       itemCollectionKey(item) === key &&
                       collectionSnapshotMatchesContent(expected, item)
               )
-            : current;
+            : catalog;
         if (expected && !candidate)
             throw new Error('XTREAM_FAVORITE_SAVE_FAILED');
         prepareReplacement(
@@ -199,7 +179,7 @@ function addPwaFavorite(
             key,
             candidate,
             backdropUrl,
-            candidate === current
+            candidate === catalog
         );
         ids.push(key);
     }

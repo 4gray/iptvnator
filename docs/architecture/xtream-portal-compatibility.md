@@ -271,7 +271,9 @@ canonical typed snapshot taking precedence; stored copies never count as catalog
 confirmation. Recent collection and dashboard mappings carry the same conflict
 status into their detail guards. Explicit removal remains available. After removal, deliberately
 favoriting the current item may replace the old snapshot (including legacy key
-aliases); that replacement must persist before the new reference is saved, so
+aliases). With no existing membership, an explicit save can use current detail
+identity alongside a compatible catalog date alias. The replacement must persist
+before the new reference is saved, so
 storage failure cannot silently resurrect the old title. Ordinary optional
 snapshot-cache writes retain their existing quota behavior. The explicit browser
 favorite and Recent writers, cold-detail favorite preparation, catalog normalization,

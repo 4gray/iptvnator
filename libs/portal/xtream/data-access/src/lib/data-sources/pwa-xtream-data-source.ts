@@ -660,13 +660,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 this.getCollectionItemsWithHydration(playlistId, [
                     normalizedContentId,
                 ]),
-            (patch) =>
-                this.enrichCatalogMetadata(
-                    normalizedContentId,
-                    playlistId,
-                    patch,
-                    true
-                ),
+            this.contentCache,
             (ids) =>
                 this.getMatchingCollectionKeys(
                     playlistId,
@@ -1096,7 +1090,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<void> {
         const key = await this.resolveCollectionKey(playlistId, contentId);
         if (key == null) return;
-        const { enrichPwaContentMetadata } =
+        const { enrichPwaCatalogCache, enrichPwaContentMetadata } =
             await import('./pwa-content-metadata');
         const current = this.getCollectionItemsById(
             playlistId,
@@ -1118,25 +1112,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             patch
         );
         if (!enriched) return;
-        await this.enrichCatalogMetadata(key, playlistId, patch);
-    }
-
-    /** Explicit Favorite saves must not depend on optional history enrichment. */
-    private async enrichCatalogMetadata(
-        key: CollectionKey,
-        playlistId: string,
-        patch: ContentMetadataPatch,
-        firstFavorite?: boolean
-    ): Promise<void> {
-        const { enrichPwaCatalogCache } =
-            await import('./pwa-content-metadata');
-        enrichPwaCatalogCache(
-            this.contentCache,
-            playlistId,
-            key,
-            patch,
-            firstFavorite
-        );
+        enrichPwaCatalogCache(this.contentCache, playlistId, key, patch);
     }
 
     // =========================================================================

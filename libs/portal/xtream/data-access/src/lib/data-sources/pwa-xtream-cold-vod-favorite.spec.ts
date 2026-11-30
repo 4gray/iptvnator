@@ -101,6 +101,48 @@ describe('PWA cold VOD favorite actions', () => {
         }
     );
 
+    it('saves a detail-confirmed replacement after removing the old favorite', async () => {
+        const ref = { id: 42, type: 'movie' as const };
+        api.getStreams.mockResolvedValueOnce([
+            {
+                stream_id: 42,
+                name: 'Synthetic original film',
+                category_id: '1',
+                tmdb_id: 100,
+                release_year: 2020,
+            },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        await source.addFavorite(ref, 'p1');
+        await source.addRecentItem(ref, 'p1');
+        await source.removeFavorite(ref, 'p1');
+
+        source.clearSessionCache('p1');
+        api.getStreams.mockResolvedValueOnce([
+            {
+                stream_id: 42,
+                name: 'Synthetic replacement film',
+                category_id: '1',
+                tmdb_id: 200,
+                releaseDate: '2021-01-01',
+            },
+        ]);
+        await source.getContent('p1', credentials, 'movie');
+        const identity = { tmdbId: 200, releaseYear: 2021 };
+        await source.setContentMetadataIfMissing(ref, 'p1', identity);
+        await source.addFavorite({ ...ref, identity }, 'p1');
+        expect((await source.getFavorites('p1'))[0]).toMatchObject({
+            title: 'Synthetic replacement film',
+            tmdb_id: 200,
+            release_year: 2021,
+        });
+        expect((await source.getRecentItems('p1'))[0]).toMatchObject({
+            title: 'Synthetic original film',
+            tmdb_id: 100,
+            release_year: 2020,
+        });
+    });
+
     it('can reopen independently played history when the catalog only supplies a date hint', async () => {
         api.getStreams.mockResolvedValue([
             {

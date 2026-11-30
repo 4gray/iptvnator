@@ -118,7 +118,7 @@ export function enrichPwaCatalogCache(
     playlistId: string,
     key: CollectionKey,
     patch: ContentMetadataPatch,
-    firstFavorite = false
+    explicitNewFavorite = false
 ): void {
     for (const type of XTREAM_CONTENT_TYPES) {
         const cacheKey = `${playlistId}-${type}-content`;
@@ -134,7 +134,7 @@ export function enrichPwaCatalogCache(
                 release_year: patch.releaseYear,
             };
             const canConfirmCatalogDate =
-                firstFavorite &&
+                explicitNewFavorite &&
                 !content.some(
                     (item) =>
                         matching(item) &&
