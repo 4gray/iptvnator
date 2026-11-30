@@ -81,6 +81,18 @@ describe('max-lines config', () => {
         }
     });
 
+    it('applies the test ceiling to Node test files from the workspace and project', async () => {
+        const root = fileURLToPath(new URL('../../', import.meta.url));
+        const project = path.join(root, 'libs/tv/testing');
+        for (const cwd of [root, project]) {
+            const eslint = new ESLint({ cwd });
+            const config = await eslint.calculateConfigForFile(
+                path.join(project, 'stalker-epg.test.ts')
+            );
+            assert.equal(config.rules['max-lines'][1].max, MAX_LINES_TEST);
+        }
+    });
+
     it('gives tests more headroom than production code', () => {
         // A spec is a flat list of independent cases; holding it to the
         // production ceiling produces arbitrary `-2.spec.ts` splits.
@@ -100,6 +112,7 @@ describe('max-lines config', () => {
     it('routes specs, e2e specs and e2e apps to the test ceiling', () => {
         for (const glob of [
             '**/*.spec.ts',
+            '**/*.test.ts',
             '**/*.e2e.ts',
             'apps/*-e2e/**/*.ts',
         ]) {
