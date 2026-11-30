@@ -154,4 +154,32 @@ describe('AudioDecodeNoticeDirective', () => {
 
         expect(notifications.info).not.toHaveBeenCalled();
     });
+
+    it('falls back to the external hint when the support query fails', async () => {
+        getEmbeddedMpvSupport.mockRejectedValue(new Error('bridge gone'));
+        mount();
+        await playSeconds(6);
+
+        expect(notifications.info).toHaveBeenCalledWith(
+            'PLAYBACK_DIAGNOSTICS.AUDIO_NOT_DECODED.TRY_EXTERNAL'
+        );
+    });
+
+    it('drops the notice when the engine goes away during the support query', async () => {
+        let answer: (support: { supported: boolean }) => void = () => {};
+        getEmbeddedMpvSupport.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            })
+        );
+        mount();
+        await playSeconds(6);
+        expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
+
+        fixture.destroy();
+        answer({ supported: true });
+        await flushPromises();
+
+        expect(notifications.info).not.toHaveBeenCalled();
+    });
 });
