@@ -162,8 +162,23 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="player-guide"]')).toBeFocused();
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Expand guide' }).click();
+    // Reopen from the preview as soon as it mounts, before the next paint.
+    await page.evaluate(async () => {
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'Escape',
+                bubbles: true,
+                cancelable: true,
+            })
+        );
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
+        const expand = document.querySelector<HTMLButtonElement>(
+            '[data-focus="live-expand-guide"]'
+        );
+        if (!expand) throw new Error('Live preview was not restored');
+        expand.focus();
+        expand.click();
+    });
     await expect(guide).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(

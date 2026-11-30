@@ -1,5 +1,5 @@
 import { isBackKey } from '@iptvnator/tv/util';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { GridGuide } from './grid-guide';
@@ -53,7 +53,8 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
     };
     const latest = useRef({ tv, panel, close, open });
     latest.current = { tv, panel, close, open };
-    useEffect(() => {
+    // Retire the old overlay before the newly visible controls can open one.
+    useLayoutEffect(() => {
         setPanel(undefined);
     }, [tv.data.activeId, tv.route.view, tv.fullscreen, tv.ready]);
     useEffect(() => {

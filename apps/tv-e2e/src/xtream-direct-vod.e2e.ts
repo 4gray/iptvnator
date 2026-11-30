@@ -34,66 +34,88 @@ test('Xtream plays an explicit direct movie address without a detail extension',
         .toBeGreaterThan(0.3);
 });
 
-test('Xtream plays and reopens a favorite when both detail sections identify it with alternate dates', async ({
-    page,
-}) => {
-    await start(page);
-    await page.route(`${backend}/xtream?**`, async (route) => {
-        const action = new URL(route.request().url()).searchParams.get(
-            'action'
-        );
-        if (action === 'get_vod_streams') {
-            await route.fulfill({
-                json: {
-                    payload: [{ stream_id: 62000, name: 'Synthetic movie' }],
-                },
-            });
-            return;
-        }
-        if (action === 'get_vod_info') {
-            await route.fulfill({
-                json: {
-                    payload: {
-                        info: { tmdb_id: 17, releaseDate: '2021-01-01' },
-                        movie_data: {
-                            stream_id: 62000,
-                            container_extension: 'mp4',
-                            tmdb_id: 17,
-                            release_year: 2020,
+for (const shape of [
+    'nested stream',
+    'top-level stream',
+    'TMDB in info only',
+] as const) {
+    test(`Xtream plays and reopens a favorite with alternate provider dates (${shape})`, async ({
+        page,
+    }) => {
+        await start(page);
+        await page.route(`${backend}/xtream?**`, async (route) => {
+            const action = new URL(route.request().url()).searchParams.get(
+                'action'
+            );
+            if (action === 'get_vod_streams') {
+                await route.fulfill({
+                    json: {
+                        payload: [
+                            {
+                                stream_id: 62000,
+                                name: 'Synthetic movie',
+                                ...(shape === 'TMDB in info only' && {
+                                    tmdb_id: 17,
+                                    release_year: 2020,
+                                }),
+                            },
+                        ],
+                    },
+                });
+                return;
+            }
+            if (action === 'get_vod_info') {
+                const stream = { stream_id: 62000, container_extension: 'mp4' };
+                await route.fulfill({
+                    json: {
+                        payload: {
+                            ...(shape === 'top-level stream' && stream),
+                            info: { tmdb_id: 17, releaseDate: '2021-01-01' },
+                            movie_data: {
+                                ...(shape !== 'top-level stream' && stream),
+                                ...(shape !== 'TMDB in info only' && {
+                                    tmdb_id: 17,
+                                }),
+                                release_year: 2020,
+                            },
                         },
                     },
-                },
-            });
-            return;
-        }
-        await route.fallback();
+                });
+                return;
+            }
+            await route.fallback();
+        });
+        await addSource(page, 'xtream');
+        await nav(page, 'Movies');
+        await page.locator('.poster-grid .poster-card').first().click();
+        await page.getByRole('button', { name: 'Watch now' }).click();
+        const video = page.locator('video');
+        await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
+        await expect
+            .poll(() =>
+                video.evaluate(
+                    (element: HTMLVideoElement) => element.currentTime
+                )
+            )
+            .toBeGreaterThan(0.3);
+        await page.keyboard.press('Escape');
+        await page
+            .getByRole('button', { name: '♡ Add to favorites', exact: true })
+            .click();
+        await expect(
+            page.getByRole('button', { name: '♥ Saved', exact: true })
+        ).toBeVisible();
+        await page.reload();
+        await nav(page, 'Favorites');
+        await page.locator('.poster-card').first().click();
+        await page.locator('[data-focus="detail-play"]').click();
+        await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
+        await expect
+            .poll(() =>
+                video.evaluate(
+                    (element: HTMLVideoElement) => element.currentTime
+                )
+            )
+            .toBeGreaterThan(0.3);
     });
-    await addSource(page, 'xtream');
-    await nav(page, 'Movies');
-    await page.locator('.poster-grid .poster-card').first().click();
-    await page.getByRole('button', { name: 'Watch now' }).click();
-    const video = page.locator('video');
-    await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
-    await expect
-        .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime)
-        )
-        .toBeGreaterThan(0.3);
-    await page.keyboard.press('Escape');
-    await page
-        .getByRole('button', { name: '♡ Add to favorites', exact: true })
-        .click();
-    await expect(
-        page.getByRole('button', { name: '♥ Saved', exact: true })
-    ).toBeVisible();
-    await page.reload();
-    await nav(page, 'Favorites');
-    await page.locator('.poster-card').first().click();
-    await page.locator('[data-focus="detail-play"]').click();
-    await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
-    await expect
-        .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.currentTime)
-        )
-        .toBeGreaterThan(0.3);
-});
+}

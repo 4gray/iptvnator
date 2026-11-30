@@ -600,15 +600,14 @@ A TV-only series favorite can tolerate a conflicting detail year when its
 catalog identity is confirmed again. First-time movie playback accepts the
 details' playback fields when the provider and TMDB IDs confirm the same movie,
 including ordinary selections from library-linked sources.
-For a catalog row without a TMDB ID, `movie_data` can confirm the selected
-stream while both detail sections confirm the same TMDB ID. Different dates in
-those sections can coexist when either matches the explicit catalog year or the
-catalog supplies no year.
+For a catalog row without a TMDB ID, the detail response can confirm the
+selected stream through `movie_data` or a top-level stream ID. Its supplied
+TMDB IDs must agree. Alternative dates in that response can coexist when one
+matches the explicit catalog year or the catalog supplies no year.
 A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
-When `movie_data` confirms the stream and both detail sections confirm its saved
-TMDB ID, either section can confirm the saved year while the other reports an
-alternate release date.
+The response has to confirm the saved stream and TMDB ID. A saved year
+confirmed in any part of that response takes precedence over alternate dates.
 Movie catalog date aliases remain display hints, including on sources linked
 to a library. New shared snapshots can use a provider's explicit year or the
 year from verified details. A saved movie without a TMDB ID can play from
@@ -754,6 +753,8 @@ playing channel's source catalog and existing preview without reloading video;
 Back returns to fullscreen, including after category browsing. Modal Back still
 closes its owning overlay or picker first. Back closes the overlay before
 leaving fullscreen; the category header changes groups within the drawer.
+The fullscreen transition clears the old overlay before the preview controls
+can open another, so the guide can reopen as soon as the preview appears.
 The shared browse state retains loaded pages and scroll positions across surfaces.
 Closing an overlay cancels its queued opening focus. Deferred return focus only
 applies while that overlay is closed and the viewer has not focused another control.

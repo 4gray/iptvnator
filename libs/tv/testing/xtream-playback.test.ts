@@ -48,13 +48,66 @@ test('an ordinary Xtream movie can use the format from details with a different 
     }
 });
 
-for (const [label, catalogYear, infoTmdbId, savedYear, playable] of [
-    ['sparse catalog', undefined, 17, undefined, true],
-    ['catalog with a matching year', 2020, 17, undefined, true],
-    ['catalog with an unrelated year', 2019, 17, undefined, false],
-    ['conflicting detail TMDB IDs', undefined, 18, undefined, false],
-    ['saved favorite with an unrelated year', undefined, 17, '2019', false],
-] as const) {
+const detailDateCases: {
+    label: string;
+    catalog?: Record<string, unknown>;
+    movieData?: Record<string, unknown>;
+    topLevel?: Record<string, unknown>;
+    infoTmdbId?: number;
+    savedYear?: string;
+    error?: RegExp;
+}[] = [
+    { label: 'sparse catalog' },
+    { label: 'catalog with a matching year', catalog: { release_year: 2020 } },
+    {
+        label: 'top-level playback fields',
+        movieData: { stream_id: undefined, container_extension: undefined },
+        topLevel: { stream_id: 42, container_extension: 'mp4' },
+    },
+    {
+        label: 'TMDB ID only in info with a sparse catalog',
+        movieData: { tmdb_id: undefined },
+    },
+    {
+        label: 'TMDB ID in catalog and info',
+        catalog: { tmdb_id: 17, release_year: 2020 },
+        movieData: { tmdb_id: undefined },
+    },
+    {
+        label: 'alternate year at the top level',
+        topLevel: { release_year: 2018 },
+    },
+    {
+        label: 'catalog with an unrelated year',
+        catalog: { release_year: 2019 },
+        error: /no longer matches/,
+    },
+    {
+        label: 'conflicting detail TMDB IDs',
+        infoTmdbId: 18,
+        error: /no longer matches/,
+    },
+    {
+        label: 'conflicting detail stream IDs',
+        topLevel: { stream_id: 43, container_extension: 'mp4' },
+        error: /no complete stream/,
+    },
+    {
+        label: 'saved favorite with an unrelated year',
+        savedYear: '2019',
+        error: /no longer matches/,
+    },
+];
+
+for (const {
+    label,
+    catalog,
+    movieData,
+    topLevel,
+    infoTmdbId = 17,
+    savedYear,
+    error,
+} of detailDateCases) {
     test(`Xtream reconciles dates from a single detail response for ${label}`, async () => {
         const transport = new ProviderTransport('https://backend.invalid');
         transport.request = async (_source, _route, { action }) => {
@@ -64,17 +117,19 @@ for (const [label, catalogYear, infoTmdbId, savedYear, playable] of [
                     {
                         stream_id: 42,
                         name: 'Synthetic movie',
-                        release_year: catalogYear,
+                        ...catalog,
                     },
                 ];
             assert.equal(action, 'get_vod_info');
             return {
+                ...topLevel,
                 info: { tmdb_id: infoTmdbId, releaseDate: '2021-01-01' },
                 movie_data: {
                     stream_id: 42,
                     container_extension: 'mp4',
                     tmdb_id: 17,
                     release_year: 2020,
+                    ...movieData,
                 },
             };
         };
@@ -93,7 +148,9 @@ for (const [label, catalogYear, infoTmdbId, savedYear, playable] of [
                     tmdbId: '17',
                     releaseYear: savedYear,
                 };
-            if (playable) {
+            if (error) {
+                await assert.rejects(provider.resolve(item, signal), error);
+            } else {
                 const detail = await provider.details(item, signal);
                 assert.match(
                     (await provider.resolve(detail, signal)).url,
@@ -127,11 +184,6 @@ for (const [label, catalogYear, infoTmdbId, savedYear, playable] of [
                 assert.match(
                     (await provider.resolve(shared, signal)).url,
                     /\/42\.mp4$/
-                );
-            } else {
-                await assert.rejects(
-                    provider.resolve(item, signal),
-                    /no longer matches/
                 );
             }
         } finally {
