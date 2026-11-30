@@ -18,6 +18,11 @@ final class NativeCheckpointMetadata {
 
     private NativeCheckpointMetadata() {}
 
+    /** True for a profile's scope, which namespaces its checkpoint row so another profile cannot replace it. */
+    static boolean ownsKey(String scope) {
+        return scope != null && !"shared".equals(scope) && SCOPE.matcher(scope).matches();
+    }
+
     /** Null for a malformed scope: progress is never kept under a profile it cannot name. */
     static Map<String, Object> copy(Map<?, ?> raw) {
         Object scope = raw.get("personalScope");

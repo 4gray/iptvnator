@@ -28,6 +28,10 @@ public final class NativeCheckpointMetadataTest {
             "profile:11111111-1111-4111-8111-111111111111\n", "PROFILE:11111111-1111-4111-8111-111111111111", "", 7 }) {
             if (NativeCheckpointMetadata.copy(launch(bad)) != null) throw new AssertionError(bad);
         }
+        if (!NativeCheckpointMetadata.ownsKey(kids)) throw new AssertionError("A profile checkpoint gets its own row");
+        if (NativeCheckpointMetadata.ownsKey("shared") || NativeCheckpointMetadata.ownsKey(null))
+            throw new AssertionError("The Default keeps its historic row");
+        if (NativeCheckpointMetadata.ownsKey("profile:bad")) throw new AssertionError("profile:bad");
         System.out.println("Native checkpoint metadata checks passed");
     }
 }
