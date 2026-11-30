@@ -3,7 +3,6 @@ import { firstValueFrom } from 'rxjs';
 import {
     PlaylistMeta,
     XtreamContentType,
-    XTREAM_CONTENT_TYPES,
     xtreamHistoryRecoveryKey,
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService } from './database-electron.service';
@@ -24,7 +23,7 @@ import {
 } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
 import {
-    beginCatalogHistoryRecovery,
+    beginReplacementHistoryRecovery,
     clearCatalogHistoryRecovery,
     completeCatalogHistoryRecovery,
     captureCatalogCacheRecoveryState,
@@ -111,7 +110,7 @@ export class XtreamSelectedCatalogRefreshService {
         const incomplete = new Set<XtreamContentType>();
         const replaced = new Set<XtreamContentType>();
         let snapshot: XtreamPendingRestoreSnapshot | null = null;
-        let historyPrepared = false;
+        let createdHistoryRecovery = false;
         let replacementStarted = false;
         let notifyFailedStartup = false;
         let acceptedConnectionChanged = false;
@@ -165,13 +164,11 @@ export class XtreamSelectedCatalogRefreshService {
             const saved = prepared.state;
             snapshot = this.pending.set(playlist._id, saved);
             if (!snapshot) throw new Error('Could not retain source recovery.');
-            await beginCatalogHistoryRecovery(
+            createdHistoryRecovery = await beginReplacementHistoryRecovery(
                 this.db,
                 playlist._id,
-                [...XTREAM_CONTENT_TYPES],
                 prepared.archivedHistory
             );
-            historyPrepared = true;
             if (beforeReplace)
                 original = await this.commit.readCurrent(playlist._id);
             if (original) {
@@ -383,7 +380,8 @@ export class XtreamSelectedCatalogRefreshService {
                 this.pending.getSnapshotOrThrow(playlist._id)?.revision ===
                     snapshot.revision
             ) {
-                if (historyPrepared)
+                // The merged journal may contain watches from before this attempt.
+                if (createdHistoryRecovery)
                     await clearCatalogHistoryRecovery(this.db, playlist._id);
                 if (!this.pending.clear(playlist._id, snapshot.state))
                     throw new Error('Could not cancel source recovery.');

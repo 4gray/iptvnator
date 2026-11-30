@@ -248,6 +248,41 @@ describe('edit-time Xtream catalog refresh', () => {
         ).not.toHaveBeenCalled();
     });
 
+    it('keeps an inherited native watch journal when startup invalidation is skipped', async () => {
+        const optedIn = { ...playlist, autoRefresh: true };
+        const key = 'xtream-history-recovery:p';
+        await db.setAppState(
+            key,
+            JSON.stringify({
+                version: 1,
+                contentTypes: ['live'],
+                recentlyViewed: [
+                    {
+                        contentType: 'live',
+                        xtreamId: 99,
+                        viewedAt: '2026-01-02T00:00:00.000Z',
+                    },
+                ],
+            })
+        );
+        readCurrent.mockResolvedValue(optedIn);
+        db.deleteXtreamPlaylistContent.mockResolvedValue({
+            success: false,
+            skipped: true,
+        });
+
+        await expect(
+            service.refreshLiveOnStartup(optedIn, {
+                type: 'live',
+                categories: [],
+                content: [],
+            })
+        ).resolves.toBe(false);
+
+        expect(db.setAppState).not.toHaveBeenCalledWith(key, '');
+        expect(pending['clear']).toHaveBeenCalledWith('p', expect.any(Object));
+    });
+
     it('notifies live readers after clearing incomplete rows and releasing the source', async () => {
         const optedIn = { ...playlist, autoRefresh: true };
         readCurrent.mockResolvedValue(optedIn);
