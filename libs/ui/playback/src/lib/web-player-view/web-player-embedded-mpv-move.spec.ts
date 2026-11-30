@@ -107,8 +107,9 @@ describe('WebPlayerEmbeddedMpvMove', () => {
         render(VideoPlayer.VideoJs);
 
         move.move(30);
-        // The web engine is still rendered until the saved player applies.
-        render(VideoPlayer.VideoJs);
+        // Another web engine rendered before Embedded MPV (a recovery switch
+        // settling first) keeps the handoff for the run still to come.
+        render(VideoPlayer.Html5Player);
         expect(move.playback().startTime).toBe(30);
 
         render(VideoPlayer.EmbeddedMpv);
