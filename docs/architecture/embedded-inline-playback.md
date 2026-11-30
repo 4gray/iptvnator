@@ -966,6 +966,40 @@ Copy success/failure is announced accessibly; changing diagnostics refreshes the
 report and clears the prior result. The report contains source facts, not proof
 that a license, codec or stream is playable.
 
+### Silent audio notice
+
+Chromium has no AC-3, E-AC-3 or DTS decoder, and for native files (MKV, MP4)
+it drops such a track without an error: the picture plays and the sound is
+missing. That is not a terminal failure, so it gets no diagnostic and no
+overlay. `AudioDecodeNoticeDirective` (`appAudioDecodeNotice` on the Video.js,
+HTML5 and ArtPlayer engines in `WebPlayerViewComponent`) samples the engine's
+`<video>` once a second through `AudioDecodeWatch` and reads Chromium's
+`webkitAudioDecodedByteCount` / `webkitVideoDecodedByteCount`. The pure
+`evaluateAudioDecode()` in `@iptvnator/playback/util` reports missing audio
+after four seconds of advancing playback (paused time and seek jumps do not
+count) in which video bytes were decoded and not a single audio byte was.
+
+- One verdict per source: `currentSrc` identifies it, so a channel change on
+  the same element starts over, and a decoded audio byte settles it silently.
+- The counters keep counting on a muted element or at volume zero, so the
+  check reports decoding, not audibility; it never reads the volume.
+- A source with no audio track at all is indistinguishable from an
+  undecodable one. The message is therefore conditional ("if this video
+  should have sound").
+- Browsers without the counters (Firefox, Safari) stop the watch on the first
+  sample. Embedded MPV, external players and the Android TV native path are
+  not watched.
+
+The notice is an info toast from `NotificationService`. When
+`RuntimeCapabilitiesService.supportsEmbeddedMpv` holds and
+`getEmbeddedMpvSupport()` answers `supported`, it is sticky and offers
+**Switch to Embedded MPV**, which saves the `player` setting exactly like the
+settings page and the command palette; the mounted view then swaps engines in
+place. Otherwise the toast suggests MPV or VLC and has no action; it shows in
+fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
+`apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
+E-AC-3 and with Opus audio and checks that only the first raises the notice.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports

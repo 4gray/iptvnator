@@ -1150,7 +1150,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Kopiuj diagnostykę",
         "REPORT_COPIED": "Diagnostyka skopiowana",
         "COPY_FAILED": "Kopiowanie nie powiodło się. Spróbuj ponownie.",
-        "REPORT_PRIVACY": "Kopiuje dane techniczne bez adresów strumieni, danych logowania i surowych komunikatów błędów."
+        "REPORT_PRIVACY": "Kopiuje dane techniczne bez adresów strumieni, danych logowania i surowych komunikatów błędów.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Wbudowany MPV go odtworzy.",
+            "TRY_EXTERNAL": "Nie jest dekodowany żaden dźwięk. Jeśli to wideo powinno mieć dźwięk, odtwarzacz przeglądarkowy prawdopodobnie nie obsługuje jego formatu audio (np. Dolby lub DTS). Spróbuj MPV lub VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Przełącz na Wbudowany MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Ukryj listę kanałów",

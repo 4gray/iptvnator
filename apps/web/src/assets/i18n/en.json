@@ -1150,7 +1150,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Copy diagnostics",
         "REPORT_COPIED": "Diagnostics copied",
         "COPY_FAILED": "Copy failed. Try again.",
-        "REPORT_PRIVACY": "Copies technical facts without stream URLs, credentials or raw error messages."
+        "REPORT_PRIVACY": "Copies technical facts without stream URLs, credentials or raw error messages.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Embedded MPV can.",
+            "TRY_EXTERNAL": "No audio is being decoded. If this video should have sound, the browser player probably can't play its audio format (such as Dolby or DTS). Try MPV or VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Switch to Embedded MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Hide channels list",

@@ -1150,7 +1150,12 @@
         "ACTION_COPY_DIAGNOSTIC": "진단 정보 복사",
         "REPORT_COPIED": "진단 정보가 복사되었습니다",
         "COPY_FAILED": "복사하지 못했습니다. 다시 시도하세요.",
-        "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다."
+        "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. 내장 MPV로 재생할 수 있습니다.",
+            "TRY_EXTERNAL": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. MPV 또는 VLC를 사용해 보세요.",
+            "SWITCH_TO_EMBEDDED_MPV": "내장 MPV로 전환"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "채널 목록 숨기기",

@@ -1,5 +1,6 @@
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
+import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -92,6 +93,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         '[attr.data-tv-inline-recovery]': 'androidPlayback.isShell || null',
     },
     imports: [
+        AudioDecodeNoticeDirective,
         SecondStreamComponent,
         SecondStreamFloatingDirective,
         TranslatePipe,

@@ -4,6 +4,7 @@
             @defer (on immediate) {
                 @if (vjsOptions(); as options) {
                     <app-vjs-player
+                        appAudioDecodeNotice
                         [options]="options"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
@@ -35,6 +36,7 @@
             @defer (on immediate) {
                 @if (channel(); as channel) {
                     <app-html-video-player
+                        appAudioDecodeNotice
                         [channel]="$any(channel)"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
@@ -66,6 +68,7 @@
             @defer (on immediate) {
                 @if (channel(); as channel) {
                     <app-art-player
+                        appAudioDecodeNotice
                         [channel]="$any(channel)"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"

@@ -1150,7 +1150,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Copier le diagnostic",
         "REPORT_COPIED": "Diagnostic copié",
         "COPY_FAILED": "Échec de la copie. Réessayez.",
-        "REPORT_PRIVACY": "Copie les données techniques sans URL du flux, identifiants ni messages d’erreur bruts."
+        "REPORT_PRIVACY": "Copie les données techniques sans URL du flux, identifiants ni messages d’erreur bruts.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Le MPV intégré peut le lire.",
+            "TRY_EXTERNAL": "Aucun son n’est décodé. Si cette vidéo doit avoir du son, le lecteur du navigateur ne prend probablement pas en charge son format audio (Dolby ou DTS, par exemple). Essayez MPV ou VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Passer au MPV intégré"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Masquer la liste des chaînes",
