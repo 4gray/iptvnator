@@ -61,8 +61,7 @@ function hasFavoriteIdentityConflict(
         compatibleWhenSparse &&
         collectionHasAlternateCatalogYear(saved, catalog) &&
         (!expected || collectionSnapshotMatchesContent(expected, catalog)) &&
-        storage.resolveItems(playlistId, [key], false, snapshots).get(key)
-            ?.catalog_status === 'present'
+        storage.hasCurrentCatalogEvidence(playlistId, key, saved)
     );
 }
 

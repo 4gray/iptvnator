@@ -298,7 +298,7 @@ export function normalizeCollectionIdentity(
 export function mergeCollectionItem(
     saved: XtreamContentItem | undefined,
     current: XtreamContentItem,
-    allowCatalogYear = false
+    allowCatalogYear: boolean
 ): XtreamContentItem {
     if (!saved) return current;
     const alternateYear =

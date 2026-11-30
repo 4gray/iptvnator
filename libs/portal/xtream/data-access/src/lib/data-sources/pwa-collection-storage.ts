@@ -26,6 +26,19 @@ export class PwaCollectionStorage {
         private readonly storage: UserDataStorage
     ) {}
 
+    hasCurrentCatalogEvidence(
+        playlistId: string,
+        key: CollectionKey,
+        saved: XtreamContentItem
+    ): boolean {
+        const candidates = this.resolveItems(playlistId, [key], false, {
+            [key]: saved,
+        });
+        return [...candidates.values()].some(
+            (item) => item.catalog_status === 'present'
+        );
+    }
+
     getLocalFavorites(playlistId: string, strict = false): XtreamContentItem[] {
         const allFavorites = this.getFavoritesFromStorage(strict);
         const playlistFavorites = allFavorites[playlistId] || [];

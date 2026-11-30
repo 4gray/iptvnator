@@ -110,16 +110,17 @@ describe('PWA collection availability after catalog completion', () => {
                     ? 'identity_conflict'
                     : undefined,
             });
-            expect(
-                await source.isFavorite(
-                    {
-                        id: 42,
-                        type: 'series',
-                        identity: { tmdbId: 100, releaseYear: 2021 },
-                    },
-                    'p'
-                )
-            ).toBe(!competing);
+            for (const releaseYear of [2021, 2020, 2019])
+                expect(
+                    await source.isFavorite(
+                        {
+                            id: 42,
+                            type: 'series',
+                            identity: { tmdbId: 100, releaseYear },
+                        },
+                        'p'
+                    )
+                ).toBe(!competing && releaseYear !== 2019);
             await source.setContentMetadataIfMissing(
                 { id: 42, type: 'series' },
                 'p',
@@ -131,6 +132,29 @@ describe('PWA collection availability after catalog completion', () => {
             });
         }
     );
+
+    it('enriches a recent entry with no stored collection snapshot', async () => {
+        localStorage.setItem(
+            'xtream-recent-items',
+            JSON.stringify({
+                p: [{ id: 'series:42', viewedAt: '2026-10-01T12:00:00.000Z' }],
+            })
+        );
+        api.getStreams.mockResolvedValueOnce([
+            { series_id: 42, category_id: '2', name: 'Synthetic series' },
+        ]);
+        await source.getContent('p', credentials, 'series');
+        const backdropUrl = 'https://art.example/series.jpg';
+        await source.setContentMetadataIfMissing(
+            { id: 42, type: 'series' },
+            'p',
+            { backdropUrl }
+        );
+        expect(
+            JSON.parse(localStorage.getItem('xtream-recent-items') ?? '{}').p[0]
+                .backdropUrl
+        ).toBe(backdropUrl);
+    });
 
     it.each(types)(
         'retains absent %s snapshots with missing status through reload and export',
@@ -196,6 +220,7 @@ describe('PWA collection availability after catalog completion', () => {
                     catalog_missing_reason: 'absent',
                 },
             ]);
+            expect(await source.isFavorite({ id: 42, type }, 'p')).toBe(true);
             expect((await source.getRecentItems('p'))[0]).toMatchObject({
                 title: 'Viewed item',
                 tmdb_id: 950,

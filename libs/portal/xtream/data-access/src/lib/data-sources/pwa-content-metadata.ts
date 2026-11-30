@@ -149,9 +149,7 @@ export function enrichPwaContentMetadata(
             saved,
             enriched,
             collectionHasAlternateCatalogYear(saved, enriched) &&
-                storage
-                    .resolveItems(playlistId, [key], false, { [key]: saved })
-                    .get(key)?.catalog_status === 'present'
+                storage.hasCurrentCatalogEvidence(playlistId, key, saved)
         );
     const allSnapshots = storage.getCollectionItemsFromStorage();
     const snapshots = allSnapshots[playlistId] ?? {};

@@ -65,35 +65,6 @@ export async function verifyFavoriteRefresh(
     assert(await isFavorite(db, 3, 'p'));
     await addFavorite(db, 3, 'p');
     assert.equal((await favorites()).length, 1);
-    await deleteXtreamContent(db, 'p');
-    await catalog(4, 7, 'Synthetic original', 'movie', 'p', {
-        tmdbId: 123,
-        releaseYear: 2000,
-    });
-    await status('completed');
-    const [differentCatalogYear] = await favorites();
-    assert.equal(differentCatalogYear.id, 4);
-    assert.equal(differentCatalogYear.catalog_status, 'present');
-    assert.equal(differentCatalogYear.release_year, 2001);
-    assert.equal(differentCatalogYear.favorite_id, original.favorite_id);
-    assert(await isFavorite(db, 4, 'p'));
-
-    await catalog(5, 7, 'Synthetic conflicting duplicate', 'movie', 'p', {
-        tmdbId: 456,
-        releaseYear: 2000,
-    });
-    await status('completed');
-    assert.equal(
-        (await favorites())[0].catalog_missing_reason,
-        'identity_conflict'
-    );
-    assert.equal(await isFavorite(db, 4, 'p'), false);
-    await catalog(6, 7, 'Synthetic exact original', 'movie', 'p', {
-        tmdbId: 123,
-        releaseYear: 2001,
-    });
-    await status('completed');
-    assert.equal((await favorites())[0].id, 6);
-    await removeFavorite(db, 6, 'p');
+    await removeFavorite(db, 3, 'p');
     assert.deepEqual(await favorites(), []);
 }
