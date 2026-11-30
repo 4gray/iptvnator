@@ -1,18 +1,22 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, Injector, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { isProviderOnlyDetailState } from '@iptvnator/portal/shared/util';
 import {
     resolveXtreamVodPlaybackSource,
+    loadNativeXtreamMovieIdentity,
+    XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     getXtreamVodInfo,
+    type ContentMetadataPatch,
     XtreamCategory,
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     buildXtreamVodFallbackViewModel,
     hasUsableXtreamVodMetadata,
@@ -49,6 +53,8 @@ function resolveVodIdentity(item: XtreamVodDetails): number | null {
 export class VodDetailsSelectionService {
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly injector = inject(Injector);
 
     /**
      * Reactive route params: the component is reused when navigating
@@ -80,6 +86,25 @@ export class VodDetailsSelectionService {
         return item && resolveVodIdentity(item) === this.selectedVodId()
             ? item
             : null;
+    });
+    readonly resolveCollectionPatch = computed(() => {
+        if (!this.runtime.supportsXtreamSqliteDataSource) return;
+        const stream = this.selectedItem()?.movie_data;
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const vodId = this.selectedVodId();
+        if (!stream || !playlistId) return;
+        return async (patch: ContentMetadataPatch) => {
+            const source = this.injector.get(XTREAM_DATA_SOURCE);
+            const { resolveNativeXtreamMovieIdentity } =
+                await loadNativeXtreamMovieIdentity();
+            return resolveNativeXtreamMovieIdentity(
+                source,
+                playlistId,
+                vodId,
+                patch,
+                stream
+            );
+        };
     });
     private readonly scopedVodCategories = computed(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;

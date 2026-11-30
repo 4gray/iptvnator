@@ -17,15 +17,15 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
+    XTREAM_DATA_SOURCE,
     XtreamStore,
-    type IXtreamDataSource,
-    type NativeXtreamFavoriteLookup,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarService,
     type DownloadItem,
     DownloadsService,
     PlaybackPositionRuntimeBridgeService,
+    RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
 import {
@@ -38,6 +38,7 @@ import {
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
+import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 
 @Component({
@@ -106,6 +107,10 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     const playDownload = jest.fn().mockResolvedValue(undefined);
     const revealFile = jest.fn().mockResolvedValue({ success: true });
     const toggleFavorite = jest.fn();
+    const runtimeNative = signal(false);
+    const getContentByXtreamId = jest.fn();
+    const checkFavoriteStatus = jest.fn();
+    const backfillContentMetadata = jest.fn();
     const savePlaybackPositionOrThrow = jest.fn().mockResolvedValue(undefined);
     const loadAllPositions = jest.fn().mockResolvedValue(undefined);
     const sparseItem = (): SparseVodItem => ({
@@ -205,6 +210,10 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         playDownload.mockClear();
         revealFile.mockClear();
         toggleFavorite.mockClear();
+        runtimeNative.set(false);
+        getContentByXtreamId.mockReset();
+        checkFavoriteStatus.mockClear();
+        backfillContentMetadata.mockClear();
         savePlaybackPositionOrThrow.mockClear().mockResolvedValue(undefined);
         loadAllPositions.mockClear();
         await TestBed.configureTestingModule({
@@ -238,6 +247,18 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     },
                 },
                 {
+                    provide: XTREAM_DATA_SOURCE,
+                    useValue: { getContentByXtreamId },
+                },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: {
+                        get supportsXtreamSqliteDataSource() {
+                            return runtimeNative();
+                        },
+                    },
+                },
+                {
                     provide: XtreamStore,
                     useValue: {
                         selectedItem,
@@ -251,12 +272,12 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         vodCategoriesPlaylistId,
                         fetchVodDetailsWithMetadata: jest.fn(),
                         cancelDetailsRequest: jest.fn(),
-                        checkFavoriteStatus: jest.fn(),
+                        checkFavoriteStatus,
                         setSelectedItem: jest.fn(),
                         toggleFavorite,
                         constructVodStreamUrl,
                         addRecentItem: jest.fn(),
-                        backfillContentMetadata: jest.fn(),
+                        backfillContentMetadata,
                         loadAllPositions,
                     },
                 },
@@ -453,11 +474,17 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             host.querySelector('app-portal-detail-shell')?.classList
         ).toContain('shell-host--watch');
     });
-    it('binds the detail heart to the displayed metadata identity', async () => {
-        const item = richItem({ release_year: 2024 });
+    it('uses the confirmed SQLite identity for detail enrichment, status and saves', async () => {
+        runtimeNative.set(true);
+        getContentByXtreamId.mockImplementation(
+            async (_id, _playlist, _type, identity) =>
+                identity.releaseYear === 2024
+                    ? { id: 7, tmdb_id: 200, release_year: 2024 }
+                    : { id: 8, tmdb_id: null, release_year: null }
+        );
+        const item = richItem({ release_year: 2024, tmdb_id: 200 });
         const artwork = 'https://example.com/synthetic-backdrop.jpg';
         if (item.info && !Array.isArray(item.info)) {
-            item.info.tmdb_id = 200;
             item.info.backdrop_path = [artwork];
         }
         selectedItem.set(item);
@@ -467,29 +494,26 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             .querySelector('[data-testid="vod-favorite-toggle"]')
             .click();
         await fixture.whenStable();
+        const identity = {
+            tmdbId: 200,
+            releaseYear: 2024,
+            backdropUrl: artwork,
+        };
+        expect(backfillContentMetadata).toHaveBeenCalledWith(
+            expect.objectContaining({ patch: identity })
+        );
+        expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
+            650020,
+            'playlist-1',
+            'movie',
+            identity
+        );
         expect(toggleFavorite).toHaveBeenCalledWith(
             '650020',
             'playlist-1',
             'movie',
             artwork,
-            expect.objectContaining({ tmdbId: 200, releaseYear: 2025 }),
-            expect.any(Function)
-        );
-        const lookup = toggleFavorite.mock
-            .calls[0][5] as NativeXtreamFavoriteLookup;
-        const movie = { id: 7, tmdb_id: 200, release_year: 2024 };
-        const getContentByXtreamId = jest.fn().mockResolvedValue(movie);
-        await expect(
-            lookup(
-                { getContentByXtreamId } as unknown as IXtreamDataSource,
-                'playlist-1'
-            )
-        ).resolves.toEqual(movie);
-        expect(getContentByXtreamId).toHaveBeenCalledWith(
-            650020,
-            'playlist-1',
-            'movie',
-            { tmdbId: 200, releaseYear: 2024 }
+            identity
         );
     });
 
@@ -502,6 +526,47 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             ['650020', 'playlist-1', 'movie', undefined, undefined],
         ]);
     });
+
+    it('requires both the native playlist and the selected stream for a catalog lookup', () => {
+        runtimeNative.set(true);
+        const selection = fixture.debugElement.injector.get(
+            VodDetailsSelectionService
+        );
+        expect(selection.resolveCollectionPatch()).toBeUndefined();
+        selectedItem.set(richItem());
+        currentPlaylist.set(null);
+        expect(selection.resolveCollectionPatch()).toBeUndefined();
+        expect(getContentByXtreamId).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        'selection changed',
+        'provider conflict',
+        'lookup failure',
+    ] as const)(
+        'leaves the favorite alone when the native identity cannot be used (%s)',
+        async (unavailable) => {
+            runtimeNative.set(true);
+            const item = richItem({ release_year: 2024, tmdb_id: 200 });
+            if (item.info && !Array.isArray(item.info)) {
+                item.info.tmdb_id =
+                    unavailable === 'provider conflict' ? 300 : 200;
+            }
+            selectedItem.set(item);
+            const catalog = { id: 7, tmdb_id: 200, release_year: 2024 };
+            if (unavailable === 'lookup failure')
+                getContentByXtreamId.mockRejectedValue(
+                    new Error('Lookup unavailable')
+                );
+            else getContentByXtreamId.mockResolvedValue(catalog);
+            const toggle = fixture.componentInstance.toggleFavorite();
+            if (unavailable === 'selection changed') {
+                routeParams.next({ vodId: '650021', categoryId: '235' });
+            }
+            await toggle;
+            expect(toggleFavorite).not.toHaveBeenCalled();
+        }
+    );
 
     it('reuses the sparse item for resume, favorite, and download', async () => {
         const item = sparseItem();

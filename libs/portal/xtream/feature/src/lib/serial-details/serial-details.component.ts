@@ -36,10 +36,10 @@ import {
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
 import {
-    registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { registerContentMetadataBackfill } from '../content-metadata-backfill';
 import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,

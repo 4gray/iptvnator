@@ -32,12 +32,10 @@ import {
 } from '@iptvnator/ui/components';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
-    loadNativeXtreamFavoriteLookup,
-    registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
     XtreamStore,
-    type NativeXtreamFavoriteLookup,
 } from '@iptvnator/portal/xtream/data-access';
+import { registerContentMetadataBackfill } from '../content-metadata-backfill';
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
@@ -337,6 +335,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             playlistId: () => this.xtreamStore.currentPlaylist()?.id,
             xtreamId: () => this.selectedVodId(),
             info: () => this.selectedVodInfo(),
+            resolvePatch: this.selection.resolveCollectionPatch,
         });
     }
 
@@ -532,7 +531,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return this.msUi.formatPosition();
     }
 
-    toggleFavorite(): void {
+    async toggleFavorite(): Promise<void> {
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) {
             return;
@@ -540,29 +539,28 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
         const vodId = this.route.snapshot.params['vodId'];
         const info = this.selectedVodInfo();
-        const stream = this.selectedItem()?.movie_data;
-        const identity = xtreamDetailContentMetadata(info) ?? undefined;
-        const nativeLookup: NativeXtreamFavoriteLookup | undefined =
-            stream && identity?.tmdbId && identity.releaseYear
-                ? async (dataSource, playlistId) => {
-                      const { findNativeXtreamFavorite } =
-                          await loadNativeXtreamFavoriteLookup();
-                      return findNativeXtreamFavorite(
-                          dataSource,
-                          playlistId,
-                          vodId,
-                          identity,
-                          stream
-                      );
-                  }
-                : undefined;
+        let identity = xtreamDetailContentMetadata(info);
+        const resolve = this.selection.resolveCollectionPatch();
+        if (identity && resolve) {
+            const selectionKey = this.playbackSessionKey();
+            const confirmed = await resolve(identity).catch(() => undefined);
+            if (this.playbackSessionKey() !== selectionKey) return;
+            if (!confirmed) {
+                this.notifications.error(
+                    confirmed === null
+                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+                );
+                return;
+            }
+            identity = confirmed;
+        }
         this.xtreamStore.toggleFavorite(
             vodId,
             playlist.id,
             'movie',
             info?.backdrop_path?.[0],
-            identity,
-            ...(nativeLookup ? [nativeLookup] : [])
+            identity ?? undefined
         );
 
         this.favoritePulse.set(true);

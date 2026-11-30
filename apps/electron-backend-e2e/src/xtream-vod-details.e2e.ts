@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { navigationPortalResponse } from '@iptvnator/shared/testing';
 import {
@@ -8,6 +10,10 @@ import {
     expect,
     launchElectronApp,
     openGlobalFavorites,
+    openSettings,
+    openSettingsSection,
+    openSources,
+    sourceRowByTitle,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -20,90 +26,168 @@ import {
     pickDistinctTitles,
 } from './portal-mock-fixtures';
 
+import { startSourceSyncServer } from './source-sync-test-server';
+
 const emptyMetadataCredentials = {
     password: 'emptyvod',
     username: 'emptyvod',
 };
 
 test.describe('Xtream VOD Details', () => {
-    test('saves an Electron movie when its detail data confirms both provider years', async ({
-        dataDir,
-    }) => {
-        const movie = {
-            stream_id: 42,
-            name: 'Synthetic alternate date film',
-            category_id: '201',
-            release_year: 2020,
-            tmdb_id: 17,
-            container_extension: 'mp4',
-        };
-        const responses = {
-            get_vod_streams: [movie],
-            get_vod_info: {
-                movie_data: movie,
-                info: {
-                    name: movie.name,
-                    tmdb_id: movie.tmdb_id,
-                    releasedate: '2021-01-01',
-                    plot: 'Synthetic film description.',
+    for (const variant of [
+        'reopening',
+        'sparse duplicate',
+        'TMDB in movie_data',
+        'shared',
+    ] as const)
+        test(`uses the corroborated Electron movie for saving and reopening (${variant})`, async ({
+            dataDir,
+        }) => {
+            const movie = {
+                stream_id: 42,
+                name: 'Synthetic alternate date film',
+                category_id: '201',
+                release_year: 2020,
+                tmdb_id: 17,
+                container_extension: 'mp4',
+            };
+            const portalName = 'Synthetic alternate date source';
+            const favoritesServer =
+                variant === 'shared'
+                    ? await startSourceSyncServer()
+                    : undefined;
+            const responses = {
+                get_vod_categories: [
+                    { category_id: '201', category_name: 'Synthetic Films' },
+                    {
+                        category_id: '202',
+                        category_name: 'Synthetic Other Films',
+                    },
+                ],
+                get_vod_streams:
+                    variant === 'sparse duplicate'
+                        ? [
+                              movie,
+                              {
+                                  ...movie,
+                                  name: 'Synthetic sparse duplicate',
+                                  category_id: '202',
+                                  tmdb_id: undefined,
+                                  release_year: undefined,
+                              },
+                          ]
+                        : [movie],
+                get_vod_info: {
+                    movie_data: movie,
+                    info: {
+                        name: movie.name,
+                        tmdb_id:
+                            variant === 'TMDB in movie_data'
+                                ? undefined
+                                : movie.tmdb_id,
+                        releasedate: '2021-01-01',
+                        plot: 'Synthetic film description.',
+                    },
                 },
-            },
-        };
-        const server = createServer((request, response) => {
-            const { searchParams } = new URL(
-                request.url ?? '/',
-                'http://localhost'
+            };
+            const server = createServer((request, response) => {
+                const { searchParams } = new URL(
+                    request.url ?? '/',
+                    'http://localhost'
+                );
+                const action = searchParams.get(
+                    'action'
+                ) as keyof typeof responses;
+                response.setHeader('content-type', 'application/json');
+                response.end(
+                    JSON.stringify(
+                        responses[action] ??
+                            navigationPortalResponse(searchParams)
+                    )
+                );
+            });
+            await new Promise<void>((resolve) =>
+                server.listen(0, '127.0.0.1', resolve)
             );
-            const action = searchParams.get('action') as keyof typeof responses;
-            response.setHeader('content-type', 'application/json');
-            response.end(
-                JSON.stringify(
-                    responses[action] ?? navigationPortalResponse(searchParams)
-                )
-            );
-        });
-        await new Promise<void>((resolve) =>
-            server.listen(0, '127.0.0.1', resolve)
-        );
-        try {
-            const address = server.address();
-            if (!address || typeof address === 'string')
-                throw new Error('Fixture port missing');
-            const app = await launchElectronApp(dataDir);
             try {
-                const page = app.mainWindow;
-                await addXtreamPortal(page, {
-                    name: 'Synthetic alternate date source',
-                    serverUrl: `http://127.0.0.1:${address.port}`,
-                });
-                await waitForXtreamWorkspaceReady(page);
-                await page
-                    .getByRole('link', { name: 'Movies', exact: true })
-                    .click();
-                await clickCategoryByNameExact(page, 'Synthetic Films');
-                await clickGridListCardByTitle(page, movie.name);
-                await expect(page.locator('app-content-hero')).toContainText(
-                    '2021'
-                );
-                const heart = page
-                    .locator('[data-testid="vod-favorite-toggle"]')
-                    .first();
-                await heart.click();
-                await expect(heart).toHaveAccessibleName(
-                    'Remove from favorites'
-                );
-                await openGlobalFavorites(page);
-                await expect(
-                    page.getByRole('button', { name: movie.name, exact: true })
-                ).toBeEnabled();
+                if (favoritesServer) {
+                    const { instanceId } = await (
+                        await fetch(`${favoritesServer.apiUrl}/v1/instance`)
+                    ).json();
+                    await writeFile(
+                        join(dataDir, 'source-server.json'),
+                        JSON.stringify({
+                            apiUrl: favoritesServer.apiUrl,
+                            instanceId,
+                        })
+                    );
+                }
+                const address = server.address();
+                if (!address || typeof address === 'string')
+                    throw new Error('Fixture port missing');
+                const app = await launchElectronApp(dataDir);
+                try {
+                    const page = app.mainWindow;
+                    await addXtreamPortal(page, {
+                        name: portalName,
+                        serverUrl: `http://127.0.0.1:${address.port}`,
+                    });
+                    await waitForXtreamWorkspaceReady(page);
+                    if (favoritesServer) {
+                        await openSettings(page);
+                        await openSettingsSection(page, 'server');
+                        await page
+                            .getByTestId('favorites-sync-enabled')
+                            .getByRole('checkbox')
+                            .check();
+                        await expect(
+                            page.getByTestId('favorites-sync-state')
+                        ).toContainText('Favorites synchronized');
+                        await openSources(page);
+                        await sourceRowByTitle(page, portalName)
+                            .getByText(portalName, { exact: true })
+                            .click();
+                        await waitForXtreamWorkspaceReady(page);
+                    }
+                    await page
+                        .getByRole('link', { name: 'Movies', exact: true })
+                        .click();
+                    await clickCategoryByNameExact(page, 'Synthetic Films');
+                    await clickGridListCardByTitle(page, movie.name);
+                    await expect(
+                        page.locator('app-content-hero')
+                    ).toContainText('2021');
+                    const heart = page
+                        .locator('[data-testid="vod-favorite-toggle"]')
+                        .first();
+                    await heart.click();
+                    await expect(heart).toHaveAccessibleName(
+                        'Remove from favorites'
+                    );
+                    await openGlobalFavorites(page);
+                    const saved = page.getByRole('button', {
+                        name: movie.name,
+                        exact: true,
+                    });
+                    await expect(saved).toBeEnabled();
+                    await saved.click();
+                    await expect(
+                        page.locator('app-content-hero')
+                    ).toContainText('2021');
+                    await expect(heart).toHaveAccessibleName(
+                        'Remove from favorites'
+                    );
+                } finally {
+                    await closeElectronApp(app);
+                }
             } finally {
-                await closeElectronApp(app);
+                server.closeAllConnections();
+                await new Promise<void>((resolve) =>
+                    server.close(() => resolve())
+                );
+                await favoritesServer?.close();
             }
-        } finally {
-            server.closeAllConnections();
-            await new Promise<void>((resolve) => server.close(() => resolve()));
-        }
-    });
+        });
 
     test('keeps a sparse VOD playable inside the curated fallback', async ({
         dataDir,

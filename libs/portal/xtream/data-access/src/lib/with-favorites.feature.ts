@@ -16,7 +16,6 @@ import {
 } from '@ngrx/signals';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
-import type { NativeXtreamFavoriteLookup } from './data-sources/native-xtream-favorite-lookup';
 
 const favoriteTargetKey = (
     playlistId: string,
@@ -66,8 +65,7 @@ export const withFavorites = function () {
                     id: number,
                     playlist: string,
                     type: 'live' | 'movie' | 'series',
-                    identity?: ContentMetadataPatch,
-                    nativeLookup?: NativeXtreamFavoriteLookup
+                    identity?: ContentMetadataPatch
                 ) => {
                     const content = await dataSource.getContentByXtreamId(
                         id,
@@ -78,11 +76,7 @@ export const withFavorites = function () {
                     const portable =
                         await dataSource.supportsPortableFavorites?.(playlist);
                     const contentId =
-                        content?.id ??
-                        (!sqlite() || portable
-                            ? id
-                            : ((await nativeLookup?.(dataSource, playlist))
-                                  ?.id ?? null));
+                        content?.id ?? (!sqlite() || portable ? id : null);
                     return contentId == null
                         ? null
                         : {
@@ -100,16 +94,14 @@ export const withFavorites = function () {
                         playlistId: string,
                         contentType: 'live' | 'movie' | 'series',
                         backdropUrl?: string,
-                        identity?: ContentMetadataPatch,
-                        nativeLookup?: NativeXtreamFavoriteLookup
+                        identity?: ContentMetadataPatch
                     ) {
                         refresh = () =>
                             methods.checkFavoriteStatus(
                                 xtreamId,
                                 playlistId,
                                 contentType,
-                                identity,
-                                nativeLookup
+                                identity
                             );
                         const owner = ++request;
                         const normalizedXtreamId = Number(xtreamId);
@@ -132,8 +124,7 @@ export const withFavorites = function () {
                             normalizedXtreamId,
                             playlistId,
                             contentType,
-                            identity,
-                            nativeLookup
+                            identity
                         );
 
                         if (!target) {
@@ -204,16 +195,14 @@ export const withFavorites = function () {
                         xtreamId: number | string,
                         playlistId: string,
                         contentType: 'live' | 'movie' | 'series',
-                        identity?: ContentMetadataPatch,
-                        nativeLookup?: NativeXtreamFavoriteLookup
+                        identity?: ContentMetadataPatch
                     ) {
                         refresh = () =>
                             methods.checkFavoriteStatus(
                                 xtreamId,
                                 playlistId,
                                 contentType,
-                                identity,
-                                nativeLookup
+                                identity
                             );
                         const owner = ++request;
                         const normalizedXtreamId = Number(xtreamId);
@@ -237,8 +226,7 @@ export const withFavorites = function () {
                             normalizedXtreamId,
                             playlistId,
                             contentType,
-                            identity,
-                            nativeLookup
+                            identity
                         );
 
                         if (!target) {

@@ -3,6 +3,81 @@ import { TestBed } from '@angular/core/testing';
 import { registerContentMetadataBackfill } from './content-metadata-backfill';
 
 describe('detail metadata favorite status ordering', () => {
+    it('reuses a completed write until the native identity resolver changes', async () => {
+        const info = signal({ tmdb_id: 200 });
+        const currentPlaylist = signal({ id: 'p1' });
+        const store = {
+            currentPlaylist,
+            backfillContentMetadata: jest.fn(),
+            checkFavoriteStatus: jest.fn(),
+        };
+        const resolvePatch = signal(async () => ({
+            tmdbId: 200,
+            releaseYear: 2024,
+        }));
+        TestBed.runInInjectionContext(() =>
+            registerContentMetadataBackfill({
+                store,
+                playlistId: () => 'p1',
+                xtreamId: () => 42,
+                contentType: 'movie',
+                info,
+                resolvePatch,
+            })
+        );
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        info.set({ tmdb_id: 200 });
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.backfillContentMetadata).toHaveBeenCalledTimes(1);
+
+        resolvePatch.set(async () => ({ tmdbId: 200, releaseYear: 2020 }));
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.backfillContentMetadata).toHaveBeenCalledTimes(2);
+        expect(store.checkFavoriteStatus).toHaveBeenLastCalledWith(
+            42,
+            'p1',
+            'movie',
+            { tmdbId: 200, releaseYear: 2020 }
+        );
+    });
+
+    it.each(['playlist', 'item', 'identity conflict'] as const)(
+        'skips enrichment when native identity resolution cannot publish (%s)',
+        async (change) => {
+            let playlistId = 'p1';
+            let xtreamId = 42;
+            const patch = { tmdbId: 200, releaseYear: 2024 };
+            const currentPlaylist = signal({ id: playlistId });
+            const backfillContentMetadata = jest.fn();
+            const checkFavoriteStatus = jest.fn();
+            TestBed.runInInjectionContext(() =>
+                registerContentMetadataBackfill({
+                    store: {
+                        currentPlaylist,
+                        backfillContentMetadata,
+                        checkFavoriteStatus,
+                    },
+                    playlistId: () => playlistId,
+                    xtreamId: () => xtreamId,
+                    contentType: 'movie',
+                    info: () => ({ tmdb_id: 200, releasedate: '2025-01-01' }),
+                    resolvePatch: () => async () => {
+                        if (change === 'playlist') playlistId = 'p2';
+                        if (change === 'item') xtreamId = 43;
+                        return change === 'identity conflict' ? null : patch;
+                    },
+                })
+            );
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(backfillContentMetadata).not.toHaveBeenCalled();
+            expect(checkFavoriteStatus).not.toHaveBeenCalled();
+        }
+    );
+
     it('checks persisted identity after backfill, not the earlier sparse row', async () => {
         let finish!: () => void;
         let persisted = false;
