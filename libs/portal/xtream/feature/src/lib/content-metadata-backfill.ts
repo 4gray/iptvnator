@@ -96,7 +96,16 @@ export function registerContentMetadataBackfill(options: {
                     xtreamId,
                     contentType: options.contentType,
                     playlist: options.store.currentPlaylist,
-                    patch: { ...patch, tmdbId: identity.tmdbId },
+                    patch: {
+                        ...patch,
+                        tmdbId: identity.tmdbId,
+                        ...(selection.corroboratingCatalogYear !== undefined
+                            ? {
+                                  corroboratingCatalogYear:
+                                      selection.corroboratingCatalogYear,
+                              }
+                            : {}),
+                    },
                     ...(row ? { contentId: row.id } : {}),
                 });
             } catch {

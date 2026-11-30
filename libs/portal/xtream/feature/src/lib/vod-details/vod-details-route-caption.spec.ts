@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type {
+    ResolvedPortalPlayback,
+    XtreamVodDetails,
+} from '@iptvnator/shared/interfaces';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
@@ -148,6 +151,15 @@ describe('VodDetailsRouteComponent — source caption', () => {
         const playback = fixture.debugElement.injector.get(
             VodDetailsPlaybackService
         );
+        const details = {
+            movie_data: {
+                stream_id: 650020,
+                name: 'Synthetic film',
+                container_extension: 'mkv',
+            },
+        } as XtreamVodDetails;
+        selectedItem.set(details);
+        const startResolved = jest.spyOn(playback, 'startResolvedPlayback');
         stubs.isEmbeddedPlayer.mockReturnValue(true);
         withActiveSource('playlist-1', 650020);
         playback.inlinePlayback.set({
@@ -163,7 +175,7 @@ describe('VodDetailsRouteComponent — source caption', () => {
         // The exact callback `switchToSource` invokes once it has resolved a
         // new source. Standing up the resolver here would test the host, not
         // the route's half of the seam.
-        await (
+        const { startPlayback: switchSource } = (
             component.multiSource as unknown as {
                 bindings: {
                     startPlayback: (
@@ -171,11 +183,14 @@ describe('VodDetailsRouteComponent — source caption', () => {
                     ) => Promise<boolean>;
                 };
             }
-        ).bindings.startPlayback({
+        ).bindings;
+        const alternate = {
             streamUrl: 'http://example.com/alt.mkv',
             title: 'Example',
             startTime: 3,
-        });
+        };
+        await switchSource(alternate);
+        expect(startResolved.mock.lastCall?.[3]).toBe(details.movie_data);
 
         expect(playback.inlinePlayback()?.streamUrl).toBe(
             'http://example.com/alt.mkv'
@@ -184,6 +199,10 @@ describe('VodDetailsRouteComponent — source caption', () => {
 
         component.handleInlineTimeUpdate({ currentTime: 4, duration: 90 });
         expect(component.activeSourceCaption()).not.toBeNull();
+
+        selectedItem.set(null);
+        await switchSource(alternate);
+        expect(startResolved.mock.lastCall?.[3]).toBeUndefined();
     });
 
     it('says nothing while an external player is still launching', () => {

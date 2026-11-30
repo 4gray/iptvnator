@@ -12,6 +12,7 @@ import type {
 export interface NativeXtreamMovieIdentity {
     identity: ContentMetadataPatch;
     row?: Pick<XtreamContentItem, 'id' | 'release_year'>;
+    corroboratingCatalogYear?: number;
 }
 
 type XtreamMovieIdentityFields = Pick<XtreamVodMovieData, 'stream_id'> & {
@@ -83,6 +84,9 @@ export async function resolveNativeXtreamMovieIdentity(
                   releaseYear: row.release_year ?? detailYear,
               },
               row,
+              ...(row.release_year != null
+                  ? { corroboratingCatalogYear: row.release_year }
+                  : {}),
           }
         : { identity };
 }

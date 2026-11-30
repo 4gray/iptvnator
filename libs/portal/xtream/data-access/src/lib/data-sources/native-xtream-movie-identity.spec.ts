@@ -28,6 +28,7 @@ describe('native Xtream movie identity', () => {
             ).resolves.toEqual({
                 identity: { tmdbId: 100, releaseYear: 2020 },
                 row: { id: 10, release_year: 2020 },
+                corroboratingCatalogYear: 2020,
             });
             expect(getContentByXtreamId.mock.calls).toEqual([
                 [42, 'p', 'movie', patch],

@@ -27,13 +27,17 @@ export async function getContentByXtreamId(
         conditions.push(eq(schema.content.categoryId, categoryId));
     }
     const { tmdbId, releaseYear } = normalizeXtreamFavoriteIdentity(identity);
+    const corroborated =
+        tmdbId != null && releaseYear != null
+            ? sql`${schema.content.tmdbId} = ${tmdbId} AND ${schema.content.corroboratedReleaseYear} = ${releaseYear}`
+            : sql`0`;
     if (tmdbId != null)
         conditions.push(
             sql`(${schema.content.tmdbId} IS NULL OR ${schema.content.tmdbId} = ${tmdbId})`
         );
     if (releaseYear != null)
         conditions.push(
-            sql`(${schema.content.releaseYear} IS NULL OR ${schema.content.releaseYear} = ${releaseYear})`
+            sql`(${schema.content.releaseYear} IS NULL OR ${schema.content.releaseYear} = ${releaseYear} OR (${corroborated}))`
         );
     const rankedYear = sql<
         number | null
@@ -44,6 +48,7 @@ export async function getContentByXtreamId(
             tmdb_id: schema.content.tmdbId,
             release_year: schema.content.releaseYear,
             catalog_release_year: schema.content.catalogReleaseYear,
+            corroborated_release_year: schema.content.corroboratedReleaseYear,
         })
         .from(schema.content)
         .innerJoin(
@@ -68,7 +73,7 @@ export async function getContentByXtreamId(
             (
                 await query
                     .orderBy(
-                        sql`${confirmed} DESC NULLS LAST`,
+                        sql`CASE WHEN ${confirmed} THEN 2 WHEN ${corroborated} THEN 1 ELSE 0 END DESC`,
                         sql`${tmdbMatches} DESC NULLS LAST`,
                         sql`${catalogYearMatches} DESC`,
                         asc(schema.content.id)

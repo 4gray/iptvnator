@@ -95,6 +95,27 @@ export async function persistContentMetadataIfMissing(
     // normalized patch rules out.
     const anyAbsent = or(...columns.map(isAbsent)) as SQL;
 
+    const { corroboratingCatalogYear, releaseYear, tmdbId } = normalized;
+    if (
+        corroboratingCatalogYear !== undefined &&
+        releaseYear !== undefined &&
+        tmdbId !== undefined
+    ) {
+        // Recheck the facts used by the renderer before enriching sparse fields.
+        db.update(schema.content)
+            .set({ corroboratedReleaseYear: releaseYear })
+            .where(
+                and(
+                    eq(schema.content.id, contentId),
+                    eq(schema.content.type, 'movie'),
+                    eq(schema.content.tmdbId, tmdbId),
+                    eq(schema.content.releaseYear, corroboratingCatalogYear),
+                    sql`${schema.content.corroboratedReleaseYear} IS NOT ${releaseYear}`
+                )
+            )
+            .run();
+    }
+
     await db
         .update(schema.content)
         .set(

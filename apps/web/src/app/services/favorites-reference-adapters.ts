@@ -186,7 +186,10 @@ export function hasXtreamFavoriteIdentityConflict(
     snapshot: FavoriteSnapshot | undefined,
     candidate?: Pick<
         XtreamFavoriteItem,
-        'tmdb_id' | 'release_year' | 'catalog_missing_reason'
+        | 'tmdb_id'
+        | 'release_year'
+        | 'corroborated_release_year'
+        | 'catalog_missing_reason'
     > | null,
     requireConfirmation = false
 ): boolean {
@@ -203,6 +206,11 @@ export function hasXtreamFavoriteIdentityConflict(
             expected.tmdbId !== actual?.tmdbId) ||
         (expected?.releaseYear &&
             (requireConfirmation || actual?.releaseYear != null) &&
-            expected.releaseYear !== actual?.releaseYear)
+            expected.releaseYear !== actual?.releaseYear &&
+            !(
+                expected.tmdbId &&
+                expected.tmdbId === actual?.tmdbId &&
+                expected.releaseYear === candidate?.corroborated_release_year
+            ))
     );
 }

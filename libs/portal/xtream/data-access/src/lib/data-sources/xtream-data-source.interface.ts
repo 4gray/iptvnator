@@ -85,6 +85,7 @@ export interface XtreamContentItem {
     release_year?: number | null;
     /** A year inferred from a catalog date, used only as a lookup or display hint. */
     catalog_release_year?: number | null;
+    corroborated_release_year?: number | null;
     original_title?: string | null;
     epg_channel_id?: string | null;
     tv_archive?: number | null;

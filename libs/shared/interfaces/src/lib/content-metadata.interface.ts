@@ -1,4 +1,7 @@
-import { normalizeContentMetadataIdentity } from './content-metadata-identity';
+import {
+    normalizeContentMetadataIdentity,
+    normalizeXtreamFavoriteIdentity,
+} from './content-metadata-identity';
 
 /**
  * Presentation and identity facts an Xtream detail view learns about a
@@ -41,6 +44,8 @@ export interface ContentMetadataPatch {
      * frozen into the row as that film's release year.
      */
     releaseYear?: number;
+    /** Explicit year independently confirmed on the selected SQLite movie row. */
+    corroboratingCatalogYear?: number;
     /** The provider's `o_name`; movies only — series responses carry none */
     originalTitle?: string;
 }
@@ -73,6 +78,17 @@ export function normalizeContentMetadataPatch(
     const { tmdbId, releaseYear } = normalizeContentMetadataIdentity(patch);
     if (tmdbId !== undefined) normalized.tmdbId = tmdbId;
     if (releaseYear !== undefined) normalized.releaseYear = releaseYear;
+    if (
+        tmdbId !== undefined &&
+        releaseYear !== undefined &&
+        patch.corroboratingCatalogYear !== undefined
+    ) {
+        const catalogYear = normalizeXtreamFavoriteIdentity({
+            releaseYear: patch.corroboratingCatalogYear,
+        }).releaseYear;
+        if (catalogYear !== undefined && catalogYear !== releaseYear)
+            normalized.corroboratingCatalogYear = catalogYear;
+    }
     const originalTitle = readText(patch.originalTitle);
     if (originalTitle) normalized.originalTitle = originalTitle;
 

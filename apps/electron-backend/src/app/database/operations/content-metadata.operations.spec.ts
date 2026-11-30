@@ -95,6 +95,27 @@ describe('content-metadata.operations', () => {
         expect(sqlValues(written.releaseYear)).toContain(1999);
     });
 
+    it('records the detail year only for a movie row with matching existing catalog identity', async () => {
+        const { db, set, where } = createDbMock();
+        await setContentMetadataIfMissing(db, 42, {
+            tmdbId: 603,
+            releaseYear: 2001,
+            corroboratingCatalogYear: 2000,
+        });
+        expect(set).toHaveBeenNthCalledWith(1, {
+            corroboratedReleaseYear: 2001,
+        });
+        expect(where.mock.calls[0][0].conditions).toEqual(
+            expect.arrayContaining([
+                eqMock(schema.content.id, 42),
+                eqMock(schema.content.type, 'movie'),
+                eqMock(schema.content.tmdbId, 603),
+                eqMock(schema.content.releaseYear, 2000),
+            ])
+        );
+        expect(sqlValues(set.mock.calls[1][0].releaseYear)).toContain(2001);
+    });
+
     it('preserves a column that already holds a value', async () => {
         const { db, set } = createDbMock();
 

@@ -11,13 +11,17 @@ const candidateMatchesCatalogDate = sql`candidate.release_year IS NULL
     AND ${schema.favorites.tmdbId} = candidate.tmdb_id
     AND ${schema.favorites.releaseYear} = candidate.catalog_release_year`;
 
-const candidateConfirmsIdentity = sql`((${candidateMatchesSnapshot}) OR (${candidateMatchesCatalogDate}))`;
+const candidateMatchesCorroboratedYear = sql`${schema.favorites.tmdbId} = candidate.tmdb_id
+    AND ${schema.favorites.releaseYear} = candidate.corroborated_release_year`;
+
+const candidateConfirmsIdentity = sql`((${candidateMatchesSnapshot}) OR (${candidateMatchesCatalogDate})
+    OR (${candidateMatchesCorroboratedYear}))`;
 
 const candidateCompatibleWithSnapshot = sql`
     (${schema.favorites.identityConflict} = 0 OR ${candidateConfirmsIdentity})
     AND (${schema.favorites.tmdbId} IS NULL OR candidate.tmdb_id IS NULL OR ${schema.favorites.tmdbId} = candidate.tmdb_id)
     AND (${schema.favorites.releaseYear} IS NULL OR candidate.release_year IS NULL
-        OR ${schema.favorites.releaseYear} = candidate.release_year)`;
+        OR ${schema.favorites.releaseYear} = candidate.release_year OR (${candidateMatchesCorroboratedYear}))`;
 
 /** A covering provider-id lookup per favorite, never a scan of the catalog. */
 export function resolvedFavoriteContentId(includeLocked: boolean) {
@@ -28,7 +32,8 @@ export function resolvedFavoriteContentId(includeLocked: boolean) {
           AND owner.playlist_id = ${schema.favorites.playlistId}
           ${!includeLocked && isParentalLockActive() ? sql`AND owner.locked = 0` : sql``}
           AND ${candidateCompatibleWithSnapshot}
-        ORDER BY CASE WHEN ${candidateMatchesSnapshot} THEN 2
+        ORDER BY CASE WHEN ${candidateMatchesSnapshot} THEN 3
+            WHEN ${candidateMatchesCorroboratedYear} THEN 2
             WHEN ${candidateMatchesCatalogDate} THEN 1 ELSE 0 END DESC,
             (${schema.favorites.tmdbId} = candidate.tmdb_id) DESC,
             candidate.id LIMIT 1)`;

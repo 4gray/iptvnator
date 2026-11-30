@@ -265,7 +265,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 const started = await this.playback.startResolvedPlayback(
                     playback,
                     isCurrent,
-                    player
+                    player,
+                    this.selectedItem()?.movie_data
                 );
                 if (started) {
                     // A switch mounts a DIFFERENT stream in the same host, so
@@ -548,7 +549,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 .then(async (selection) => {
                     if (
                         selection?.row &&
-                        selection.row.release_year == null &&
+                        (selection.row.release_year == null ||
+                            selection.corroboratingCatalogYear !== undefined) &&
                         this.playbackSessionKey() === selectionKey
                     ) {
                         await this.xtreamStore.backfillContentMetadata({
@@ -559,6 +561,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                             patch: {
                                 ...patch,
                                 tmdbId: selection.identity.tmdbId,
+                                ...(selection.corroboratingCatalogYear !==
+                                undefined
+                                    ? {
+                                          corroboratingCatalogYear:
+                                              selection.corroboratingCatalogYear,
+                                      }
+                                    : {}),
                             },
                         });
                     }

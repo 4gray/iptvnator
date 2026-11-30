@@ -39,6 +39,9 @@ export function selectFavoriteRows(
                 original_title: sql<
                     string | null
                 >`CASE WHEN ${favoriteSnapshotMatchesContent()} THEN COALESCE(NULLIF(TRIM(${schema.content.originalTitle}), ''), ${schema.favorites.originalTitle}) ELSE ${schema.favorites.originalTitle} END`,
+                corroborated_release_year: sql<number | null>`CASE
+                    WHEN ${schema.favorites.releaseYear} = ${schema.content.corroboratedReleaseYear} THEN ${schema.content.releaseYear}
+                    ELSE ${schema.content.corroboratedReleaseYear} END`,
                 xtream_id: schema.favorites.xtreamId,
                 type: schema.favorites.type,
                 tv_archive: schema.content.tvArchive,

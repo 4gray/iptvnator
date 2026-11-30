@@ -142,6 +142,28 @@ describe('durable Xtream favorites against initialized SQLite', () => {
             assert.strictEqual((await saved()).catalog_status, 'present');
             assert.strictEqual((await saved()).favorite_id, original.favorite_id);
             assert.strictEqual((await saved()).release_year, 2001);
+            await deleteXtreamContent(db, 'p');
+            await catalog(20, 7, 'Synthetic matching film', 'movie', 'p', { tmdbId: 123, releaseYear: 2000 });
+            await catalog(21, 7, 'Synthetic same-TMDB duplicate', 'movie', 'p', { tmdbId: 123, releaseYear: 2002 });
+            await catalog(22, 7, 'Synthetic different-TMDB duplicate', 'movie', 'p', { tmdbId: 456, releaseYear: 2000 });
+            await complete();
+            assert.strictEqual((await saved()).catalog_missing_reason, 'identity_conflict');
+            const proof = { tmdbId: 123, releaseYear: 2001, corroboratingCatalogYear: 2000 };
+            await persistContentMetadataIfMissing(db, 21, proof);
+            await persistContentMetadataIfMissing(db, 22, proof);
+            assert.strictEqual((await saved()).id, null);
+            await persistContentMetadataIfMissing(db, 20, proof);
+            assert.strictEqual((await saved()).id, 20);
+            assert.strictEqual((await saved()).release_year, 2001);
+            assert.strictEqual((await saved()).favorite_id, original.favorite_id);
+            assert.strictEqual(await isFavorite(db, 20, 'p'), true);
+            assert.strictEqual(await isFavorite(db, 21, 'p'), false);
+            assert.strictEqual(await isFavorite(db, 22, 'p'), false);
+            assert.strictEqual((await getContentByXtreamId(db, 7, 'p', 'movie', proof)).id, 20);
+            assert.strictEqual((await getContentByXtreamId(db, 7, 'p', 'movie', { releaseYear: 2001 })), null);
+            await catalog(23, 7, 'Synthetic exact match', 'movie', 'p', { tmdbId: 123, releaseYear: 2001 });
+            assert.strictEqual((await saved()).id, 23);
+            assert.strictEqual((await getContentByXtreamId(db, 7, 'p', 'movie', proof)).id, 23);
             sqlite.close();
         `;
         expect(() =>

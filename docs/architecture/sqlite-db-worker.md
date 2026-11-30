@@ -791,6 +791,12 @@ When a VOD response corroborates both dates, the renderer can use the selected
 row ID for detail backfill and Recently Viewed. Backfill writes the detail year
 when the catalog supplied only a hint, preserving an existing favorite with
 the same saved identity.
+When the selected movie already has an explicit catalog year, SQLite records
+the corroborated detail year separately on that row. The write requires the
+row's existing TMDB ID and explicit year to agree with the detail evidence.
+That year can reconnect a saved favorite for the same TMDB ID without
+rewriting the snapshot. Exact matches still rank first, and replacing the
+catalog row discards its old corroboration.
 
 The lookup also accepts an optional local `categoryId` restriction, independent
 of TMDB/year evidence. Cold detail Back uses it to verify route membership before

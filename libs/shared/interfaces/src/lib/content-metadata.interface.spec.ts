@@ -42,9 +42,9 @@ describe('normalizeContentMetadataPatch', () => {
     });
 
     it('accepts a numeric string id, since providers stringify them', () => {
-        expect(normalizeContentMetadataPatch({ tmdbId: '603' as never })).toEqual(
-            { tmdbId: 603 }
-        );
+        expect(
+            normalizeContentMetadataPatch({ tmdbId: '603' as never })
+        ).toEqual({ tmdbId: 603 });
     });
 
     it.each([
@@ -65,6 +65,30 @@ describe('normalizeContentMetadataPatch', () => {
             releaseYear: year,
         });
     });
+
+    it.each([
+        [
+            { tmdbId: 123, releaseYear: 2001, corroboratingCatalogYear: 1895 },
+            1895,
+        ],
+        [
+            { tmdbId: 123, releaseYear: 2001, corroboratingCatalogYear: 2001 },
+            undefined,
+        ],
+        [
+            { tmdbId: 123, releaseYear: 2001, corroboratingCatalogYear: 0 },
+            undefined,
+        ],
+        [{ releaseYear: 2001, corroboratingCatalogYear: 2000 }, undefined],
+        [{ tmdbId: 123, corroboratingCatalogYear: 2000 }, undefined],
+    ])(
+        'keeps an alternate catalog year only with complete and distinct identity (%j)',
+        (patch, expected) => {
+            expect(
+                normalizeContentMetadataPatch(patch)?.corroboratingCatalogYear
+            ).toBe(expected);
+        }
+    );
 
     it('never emits keys for fields it dropped', () => {
         // Callers spread the result onto an activity item, so a present-but-

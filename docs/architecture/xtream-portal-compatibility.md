@@ -1508,6 +1508,9 @@ identity for backfill, detail heart status, and local and shared favorite writes
 When the detail year has no exact SQLite match, it can use a single catalog
 row whose TMDB ID and alternate year are both corroborated by the selected
 stream details. This also covers a TMDB ID supplied only in `movie_data`.
+An existing Electron favorite can relink to that corroborated movie while
+keeping its saved release year, even when the catalog supplies an explicit
+different year.
 Recently Viewed uses the same confirmed SQLite row after playback. A catalog
 date alias can identify the row for backfill while the provider detail date
 remains the value written to its missing `release_year`.

@@ -47,7 +47,10 @@ test.describe('Xtream VOD Details', () => {
         'TMDB in movie_data',
         'shared',
         'existing favorite year',
+        'existing favorite with explicit catalog year',
         'recent history',
+        'picker history',
+        'pinned history',
     ] as const)
         test(`uses the corroborated Electron movie for saving and reopening (${variant})`, async ({
             dataDir,
@@ -61,6 +64,10 @@ test.describe('Xtream VOD Details', () => {
                 container_extension: 'mp4',
             };
             const portalName = 'Synthetic alternate date source';
+            const priorFavorite = variant.startsWith('existing favorite');
+            const alternatePlayback =
+                variant === 'picker history' || variant === 'pinned history';
+            const alternateName = 'Synthetic other source';
             const favoritesServer =
                 variant === 'shared'
                     ? await startSourceSyncServer()
@@ -111,13 +118,18 @@ test.describe('Xtream VOD Details', () => {
                 response.setHeader('content-type', 'application/json');
                 response.end(
                     JSON.stringify(
-                        variant === 'existing favorite year' &&
-                            action === 'get_vod_streams'
+                        priorFavorite && action === 'get_vod_streams'
                             ? [
                                   {
                                       ...movie,
-                                      release_year: undefined,
-                                      ...(refreshedCatalog
+                                      release_year:
+                                          refreshedCatalog &&
+                                          variant ===
+                                              'existing favorite with explicit catalog year'
+                                              ? 2020
+                                              : undefined,
+                                      ...(refreshedCatalog &&
+                                      variant === 'existing favorite year'
                                           ? { year: 2020 }
                                           : {}),
                                   },
@@ -149,6 +161,15 @@ test.describe('Xtream VOD Details', () => {
                 const app = await launchElectronApp(dataDir);
                 try {
                     const page = app.mainWindow;
+                    if (alternatePlayback) {
+                        await addXtreamPortal(page, {
+                            name: alternateName,
+                            serverUrl: `http://127.0.0.1:${address.port}`,
+                            username: 'synthetic-alternate',
+                            password: 'synthetic-password',
+                        });
+                        await waitForXtreamWorkspaceReady(page);
+                    }
                     await addXtreamPortal(page, {
                         name: portalName,
                         serverUrl: `http://127.0.0.1:${address.port}`,
@@ -185,15 +206,54 @@ test.describe('Xtream VOD Details', () => {
                     await expect(heart).toHaveAccessibleName(
                         'Remove from favorites'
                     );
-                    if (variant === 'recent history') {
+                    if (variant === 'recent history' || alternatePlayback) {
                         await routePlayableStreams(page, [
                             `http://127.0.0.1:${address.port}`,
                         ]);
-                        await startAndConfirmPlayback(page, () =>
-                            page
-                                .locator('[data-testid="vod-primary-action"]')
-                                .click()
+                        const play = page.locator(
+                            '[data-testid="vod-primary-action"]'
                         );
+                        if (alternatePlayback) {
+                            await page
+                                .locator('[data-testid="vod-more-menu"]')
+                                .click();
+                            await page
+                                .locator('[data-test-id="vod-menu-sources"]')
+                                .click();
+                            const alternate = page
+                                .locator('app-vod-source-row')
+                                .filter({ hasText: alternateName });
+                            const alternateStream = page.waitForRequest(
+                                (request) =>
+                                    new URL(request.url()).pathname.startsWith(
+                                        '/movie/synthetic-alternate/'
+                                    )
+                            );
+                            if (variant === 'pinned history') {
+                                await alternate
+                                    .getByRole('button', {
+                                        name: 'Make this the main source',
+                                    })
+                                    .click();
+                                await expect(alternate).toBeHidden();
+                                await startAndConfirmPlayback(page, () =>
+                                    play.click()
+                                );
+                            } else {
+                                await startAndConfirmPlayback(page, () =>
+                                    alternate
+                                        .getByRole('button', {
+                                            name: 'Play from this source',
+                                        })
+                                        .click()
+                                );
+                            }
+                            await alternateStream;
+                        } else {
+                            await startAndConfirmPlayback(page, () =>
+                                play.click()
+                            );
+                        }
                         await openGlobalRecent(page);
                         await expect(
                             page.getByRole('button', {
@@ -203,13 +263,31 @@ test.describe('Xtream VOD Details', () => {
                         ).toBeEnabled();
                         return;
                     }
-                    if (variant === 'existing favorite year') {
+                    if (priorFavorite) {
                         await openSources(page);
                         refreshedCatalog = true;
                         await refreshSource(page, portalName, {
                             confirm: true,
                         });
                         await waitForSourceRowIdle(page, portalName);
+                    }
+                    if (
+                        variant ===
+                        'existing favorite with explicit catalog year'
+                    ) {
+                        await openSources(page);
+                        await sourceRowByTitle(page, portalName)
+                            .getByText(portalName, { exact: true })
+                            .click();
+                        await waitForXtreamWorkspaceReady(page);
+                        await page
+                            .getByRole('link', { name: 'Movies', exact: true })
+                            .click();
+                        await clickCategoryByNameExact(page, 'Synthetic Films');
+                        await clickGridListCardByTitle(page, movie.name);
+                        await expect(heart).toHaveAccessibleName(
+                            'Remove from favorites'
+                        );
                     }
                     await openGlobalFavorites(page);
                     const saved = page.getByRole('button', {

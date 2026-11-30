@@ -509,7 +509,13 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             expect(backfillContentMetadata).toHaveBeenCalledWith(
                 expect.objectContaining({
                     contentId: 7,
-                    patch: { ...identity, releaseYear: 2025 },
+                    patch: {
+                        ...identity,
+                        releaseYear: 2025,
+                        ...(storedYear == null
+                            ? {}
+                            : { corroboratingCatalogYear: storedYear }),
+                    },
                 })
             );
             expect(checkFavoriteStatus).toHaveBeenLastCalledWith(

@@ -191,6 +191,16 @@ export class FavoritesXtreamAdapter {
                 ...(identity?.releaseYear
                     ? { release_year: identity.releaseYear }
                     : {}),
+                ...(candidate?.corroborated_release_year != null
+                    ? {
+                          corroborated_release_year: conflict
+                              ? null
+                              : candidate.corroborated_release_year ===
+                                  identity?.releaseYear
+                                ? candidate.release_year
+                                : candidate.corroborated_release_year,
+                      }
+                    : {}),
                 catalog_status:
                     conflict || !candidate
                         ? 'unknown'
@@ -280,7 +290,12 @@ export class FavoritesXtreamAdapter {
                 !!(
                     identity?.releaseYear &&
                     item.release_year &&
-                    identity.releaseYear !== Number(item.release_year)
+                    identity.releaseYear !== Number(item.release_year) &&
+                    !(
+                        identity.tmdbId &&
+                        identity.tmdbId === item.tmdb_id &&
+                        identity.releaseYear === item.corroborated_release_year
+                    )
                 ));
         if (method === 'isFavorite')
             return (
@@ -314,7 +329,7 @@ export class FavoritesXtreamAdapter {
                       ...(identity?.tmdbId
                           ? { tmdbId: String(identity.tmdbId) }
                           : {}),
-                      ...(identity?.releaseYear
+                      ...(identity?.releaseYear && !current?.release_year
                           ? { releaseYear: String(identity.releaseYear) }
                           : {}),
                   })
