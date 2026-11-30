@@ -162,11 +162,16 @@ export class PendingRows {
     release() {
         this.rows = undefined;
     }
-    /** A copy of one record's rows; fails once the rows were let go. */
-    chunk(index: number) {
+    /** Fails once the rows were let go: the TV left their source. */
+    stay() {
         if (!this.rows)
             throw new DOMException('The source changed.', 'AbortError');
-        return this.rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS);
+    }
+    /** A copy of one record's rows; fails once the rows were let go. */
+    chunk(index: number) {
+        const rows = this.rows;
+        if (!rows) throw new DOMException('The source changed.', 'AbortError');
+        return rows.slice(index * CHUNK_ROWS, (index + 1) * CHUNK_ROWS);
     }
 }
 
@@ -197,6 +202,9 @@ export async function writeList(
                 .put(pending.chunk(index), [sourceId, part, generation, index]);
             await settled(transaction);
         }
+        // The header switch deletes the previous copy, which a source the TV
+        // left keeps.
+        pending.stay();
         const transaction = db.transaction(STORES, 'readwrite');
         const header: ListHeader = {
             ...saved,

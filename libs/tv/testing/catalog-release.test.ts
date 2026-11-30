@@ -6,8 +6,9 @@ import {
     IndexedDbCatalogStore,
     ResidentLists,
     type CatalogEntry,
+    type CatalogStore,
 } from '@iptvnator/tv/data-access';
-import { first, movie, provider, settle } from './catalog-fixtures';
+import { first, movie, OLD, provider, settle } from './catalog-fixtures';
 import { fakeIndexedDb } from './fake-idb';
 
 v8.setFlagsFromString('--expose_gc');
@@ -50,38 +51,98 @@ const freed = async (ref: WeakRef<object>) => {
 const soon = <T>(answer: Promise<T>) =>
     Promise.race([answer, settle().then(() => 'still waiting')]);
 
-test('leaving a source frees a list its save is still writing, and the save still cleans up', async (t) => {
-    const db = fakeIndexedDb(t);
-    const store = new WatchedStore();
+const films = (count: number, name = 'Film') =>
+    Array.from({ length: count }, (_, i) => movie(`${name} ${i}`, i + 1));
+
+for (const [count, step] of [
+    [25000, 'a chunk'],
+    [5000, 'its last chunk'],
+] as const)
+    test(`leaving a source while ${step} is written frees the list; the save writes no more`, async (t) => {
+        const db = fakeIndexedDb(t);
+        const store = new WatchedStore();
+        const resident = new ResidentLists();
+        // A slow TV disk: every list write stays open until the test lets it end.
+        db.hold = (transaction) => transaction.mode === 'readwrite';
+        await (async () => {
+            const { client } = provider(
+                store,
+                async () => films(count),
+                resident
+            );
+            await first(client);
+            client.dispose();
+        })();
+        await until(() => db.held.length === 1);
+        assert.deepEqual(db.held[0].operations, ['put'], 'a chunk is written');
+        const rows = store.given[0];
+        assert.ok(rows?.deref(), 'the save still needs the list');
+        // The viewer opens another source, whose lists may build at once.
+        resident.claim('next', 'next-account');
+        assert.equal(await soon(store.answers[0]), false, 'answered at once');
+        assert.equal(
+            await freed(rows),
+            true,
+            'freed while its chunk is written'
+        );
+        db.release();
+        await until(() => db.held.length === 1);
+        assert.deepEqual(db.held[0].operations, ['delete'], 'its cleanup');
+        assert.equal(await freed(rows), true);
+        db.release();
+        await until(() => db.transactions.every((done) => done.finished));
+        assert.deepEqual(
+            db.keys('chunks'),
+            [],
+            'the written chunks are removed'
+        );
+        assert.deepEqual(db.keys('headers'), [], 'and no list is named');
+    });
+
+/** Keeps a stored list to read once and saves nothing until the TV leaves. */
+class SlowStore implements CatalogStore {
+    given: WeakRef<object>[] = [];
+    constructor(private stored?: CatalogEntry) {}
+    async read() {
+        const stored = this.stored;
+        this.stored = undefined;
+        return stored;
+    }
+    write(
+        _sourceId: string,
+        _part: string,
+        _fingerprint: string,
+        entry: CatalogEntry,
+        abandoned?: AbortSignal
+    ) {
+        this.given.push(new WeakRef(entry.rows));
+        return new Promise<boolean>((resolve) =>
+            abandoned?.addEventListener('abort', () => resolve(false))
+        );
+    }
+    async prune() {
+        return undefined;
+    }
+}
+
+test('leaving a source frees a refreshed list before its refresh resumes', async () => {
     const resident = new ResidentLists();
-    // A slow TV disk: every list write stays open until the test lets it end.
-    db.hold = (transaction) => transaction.mode === 'readwrite';
+    const store = new SlowStore({ rows: films(1, 'Old'), savedAt: OLD });
     await (async () => {
         const { client } = provider(
             store,
-            async () =>
-                Array.from({ length: 25000 }, (_, i) =>
-                    movie(`Film ${i}`, i + 1)
-                ),
+            async () => films(5000, 'New'),
             resident
         );
         await first(client);
+        await until(() => store.given.length === 1);
         client.dispose();
     })();
-    await until(() => db.held.length === 1);
-    assert.deepEqual(db.held[0].operations, ['put'], 'a chunk is written');
+    assert.ok(store.given[0].deref(), 'the refreshed list is being saved');
+    await settle();
     const rows = store.given[0];
-    assert.ok(rows?.deref(), 'the save still needs the list');
-    // The viewer opens another source, whose lists may build at once.
+    // A server-library M3U can build its list in the same task as the switch.
     resident.claim('next', 'next-account');
-    assert.equal(await soon(store.answers[0]), false, 'answered at once');
-    assert.equal(await freed(rows), true, 'freed while its chunk is written');
-    db.release();
-    await until(() => db.held.length === 1);
-    assert.deepEqual(db.held[0].operations, ['delete'], 'its cleanup');
-    assert.equal(await freed(rows), true);
-    db.release();
-    await until(() => db.transactions.every((done) => done.finished));
-    assert.deepEqual(db.keys('chunks'), [], 'the written chunk is removed');
-    assert.deepEqual(db.keys('headers'), [], 'and no list is named');
+    gc();
+    assert.equal(rows.deref(), undefined);
 });

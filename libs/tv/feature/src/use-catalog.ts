@@ -93,6 +93,13 @@ export function useCatalog(
                 ? previous.catalog.page + 1
                 : 0;
         const job = lane.current.start();
+        // A page or failure that lands after the viewer moved on, before the
+        // grid's cleanup cancels it, belongs to a grid no longer shown: it
+        // must neither move focus nor start a reconnect.
+        const owned = () =>
+            lane.current.owns(job) &&
+            current.key === latest.current.key &&
+            latest.current.active;
         request.current = true;
         setState((s) => ({ ...s, busy: true, error: '' }));
         try {
@@ -109,8 +116,7 @@ export function useCatalog(
             // still downloading.
             const used = listRevision(current);
             const result = await pending;
-            if (!lane.current.owns(job) || current.key !== latest.current.key)
-                return;
+            if (!owned()) return;
             const shown = listRevision(current);
             if (used && shown !== used) {
                 // Replaced while this page loaded: show the new list from its start.
@@ -146,9 +152,7 @@ export function useCatalog(
             current.reportConnection('');
             if (!page) current.finishFocus();
         } catch (error) {
-            // Like a page, a failure that lands after the viewer moved on
-            // belongs to a grid no longer shown: it must not start a reconnect.
-            if (lane.current.owns(job) && current.key === latest.current.key) {
+            if (owned()) {
                 tvLog().warn(
                     'catalog',
                     `${current.route.kind} page ${page + 1} did not load: ${describeError(error)}`

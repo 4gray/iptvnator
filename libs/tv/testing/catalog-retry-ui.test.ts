@@ -162,52 +162,58 @@ test('a Retry loading that lands after the viewer left leaves the next grid alon
     await act(() => render(null, root));
 });
 
-test('a list that fails after the viewer left starts no reconnect', async (t) => {
-    browser(t);
-    let fail!: () => void;
-    const client = {
-        async catalog(kind: Kind, _category: string, page: number) {
-            if (kind === 'movie')
-                await new Promise<void>((_resolve, reject) => {
-                    fail = () => reject(new ProviderRequestError(503, true));
-                });
-            return {
-                items: titles(kind, page),
-                total: 60,
-                page,
-                categories: [],
-            };
-        },
-    } as unknown as ProviderClient;
-    const reports: string[] = [];
-    let grid: ReturnType<typeof useCatalog> | undefined;
-    function Grid(props: { kind: 'movie' | 'series' }) {
-        grid = useCatalog(
-            route(props.kind),
-            { current: client },
-            1,
-            'source',
-            () => undefined,
-            'recent',
-            (message) => {
-                if (message) reports.push(message);
-            }
-        );
-        return null;
-    }
-    const root = document.createElement('div');
-    await act(() => render(h(Grid, { kind: 'movie' }), root));
-    await settle();
-    // The viewer opens Series, and Movies fails before the grid's effects run.
-    render(h(Grid, { kind: 'series' }), root);
-    fail();
-    await settle();
-    await act(() => render(h(Grid, { kind: 'series' }), root));
-    await act(async () => {
-        for (let i = 0; i < 6; i++) await settle();
+// Settings keeps the grid's key, so only the grid becoming inactive tells.
+for (const next of ['series', 'settings'] as const)
+    test(`a list that fails after the viewer opened ${next} starts no reconnect`, async (t) => {
+        browser(t);
+        let fail!: () => void;
+        const client = {
+            async catalog(kind: Kind, _category: string, page: number) {
+                if (kind === 'movie')
+                    await new Promise<void>((_resolve, reject) => {
+                        fail = () =>
+                            reject(new ProviderRequestError(503, true));
+                    });
+                return {
+                    items: titles(kind, page),
+                    total: 60,
+                    page,
+                    categories: [],
+                };
+            },
+        } as unknown as ProviderClient;
+        const reports: string[] = [];
+        let grid: ReturnType<typeof useCatalog> | undefined;
+        function Grid(props: { view: 'movies' | 'series' | 'settings' }) {
+            grid = useCatalog(
+                props.view === 'series'
+                    ? route('series')
+                    : { ...route('movie'), view: props.view },
+                { current: client },
+                1,
+                'source',
+                () => undefined,
+                'recent',
+                (message) => {
+                    if (message) reports.push(message);
+                }
+            );
+            return null;
+        }
+        const root = document.createElement('div');
+        await act(() => render(h(Grid, { view: 'movies' }), root));
+        await settle();
+        // Movies fails after the next screen rendered, before the grid's effects run.
+        render(h(Grid, { view: next }), root);
+        fail();
+        await settle();
+        await act(() => render(h(Grid, { view: next }), root));
+        await act(async () => {
+            for (let i = 0; i < 6; i++) await settle();
+        });
+        assert.deepEqual(reports, [], `${next} shows no connection problem`);
+        assert.equal(grid?.catalogError, '');
+        if (next === 'series')
+            assert.equal(grid?.catalog.items[0]?.kind, 'series');
+        await act(() => render(null, root));
     });
-    assert.deepEqual(reports, [], 'Series shows no connection problem');
-    assert.equal(grid?.catalogError, '');
-    assert.equal(grid?.catalog.items[0]?.kind, 'series');
-    await act(() => render(null, root));
-});

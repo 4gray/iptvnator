@@ -326,9 +326,9 @@ export class CatalogLists {
                 'lists',
                 `${this.name(part)}: downloading a newer list`
             );
-            const rows = await this.download(part, signal);
+            let rows: Row[] | undefined = await this.download(part, signal);
             if (signal.aborted) return;
-            const entry = { rows, savedAt: this.now() };
+            let entry: CatalogEntry | undefined = { rows, savedAt: this.now() };
             this.failures.delete(part);
             this.staged.set(part, entry);
             this.log.info(
@@ -337,7 +337,12 @@ export class CatalogLists {
             );
             downloaded();
             this.changed();
-            await this.save(part, entry);
+            const saving = this.save(part, entry);
+            // Only the maps and the save hold the list while it is saved, so
+            // leaving the source frees it at once, not when this resumes.
+            rows = undefined;
+            entry = undefined;
+            await saving;
         } catch (error) {
             // The shown list stays; its header names the failure.
             if (!signal.aborted) this.fail(part, error, started);

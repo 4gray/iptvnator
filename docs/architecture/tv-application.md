@@ -171,9 +171,11 @@ running completes, which costs that source one download. "Left" follows
 and opening another source aborts for good, also when the TV returns to the
 first source later. At that moment the write lets its rows go and answers
 `false`, even while a record or its cleanup is still being written: only a
-`PendingRows` holder references them, and the next source may build its lists
-at once (a stored list or a server library) rather than after a download. The
-write itself still finishes its cleanup before the next queued one starts.
+`PendingRows` holder references them (a background refresh drops its own
+references while its save runs), and the next source may build its lists at
+once (a stored list or a server library) rather than after a download. The
+write itself still finishes its cleanup before the next queued one starts, and
+does not start the header switch, which would delete the previous copy.
 Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
@@ -836,8 +838,9 @@ transport later delivers a response. Movies, series, search and live lists appen
 provider pages near the scroll boundary. A failed append preserves loaded rows
 and exposes Retry loading; repeated/duplicate pages cannot create an endless
 request loop. Source/category/query changes cancel the append lane; a page or
-failure that arrives after the grid changed but before that cancellation runs
-publishes nothing, so it cannot start a reconnect for the next grid. Returning
+failure that arrives after the grid changed or closed (Settings keeps its key)
+but before that cancellation runs publishes nothing, so it can neither move
+focus nor start a reconnect. Returning
 from details retains the active query's loaded items, identity and scroll offset.
 
 `VirtualCollection` windows the DOM with measured row geometry and spacer
