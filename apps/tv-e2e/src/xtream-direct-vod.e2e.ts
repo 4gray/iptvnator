@@ -41,15 +41,18 @@ for (const shape of [
     'catalog format only',
     'both dates in info',
     'catalog format without TMDB ID',
+    'date in catalog release_year',
 ] as const) {
     test(`Xtream plays and reopens a favorite with alternate provider dates (${shape})`, async ({
         page,
     }) => {
         const sameObject = shape === 'both dates in info';
         const noCatalogTmdb = shape === 'catalog format without TMDB ID';
+        const dateInCatalogYear = shape === 'date in catalog release_year';
         const catalogFormat =
             shape === 'catalog format only' || sameObject || noCatalogTmdb;
-        const tmdbInInfo = shape === 'TMDB in info only' || catalogFormat;
+        const tmdbInInfo =
+            shape === 'TMDB in info only' || catalogFormat || dateInCatalogYear;
         await start(page);
         await page.route(`${backend}/xtream?**`, async (route) => {
             const action = new URL(route.request().url()).searchParams.get(
@@ -62,9 +65,13 @@ for (const shape of [
                             {
                                 stream_id: 62000,
                                 name: 'Synthetic movie',
-                                ...(tmdbInInfo && {
-                                    tmdb_id: noCatalogTmdb ? undefined : 17,
-                                    release_year: 2020,
+                                ...(tmdbInInfo &&
+                                    !dateInCatalogYear && {
+                                        tmdb_id: noCatalogTmdb ? undefined : 17,
+                                        release_year: 2020,
+                                    }),
+                                ...(dateInCatalogYear && {
+                                    release_year: '2020-01-01',
                                 }),
                                 ...(catalogFormat && {
                                     container_extension: 'mp4',
@@ -96,7 +103,10 @@ for (const shape of [
                                 ...(!tmdbInInfo && {
                                     tmdb_id: 17,
                                 }),
-                                ...(!sameObject && { release_year: 2020 }),
+                                ...(!sameObject &&
+                                    !dateInCatalogYear && {
+                                        release_year: 2020,
+                                    }),
                             },
                         },
                     },

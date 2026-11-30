@@ -1,5 +1,6 @@
 import {
     normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamExplicitReleaseYear,
     normalizeXtreamFavoriteReleaseYear,
     type FavoriteSnapshot,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -348,12 +349,11 @@ export function xtreamCatalogMovieHints(
     row: Record<string, unknown>,
     dates?: XtreamMovieDates
 ) {
-    const year = /^\d{1,4}$/.test(text(row.year).trim()) ? row.year : undefined;
     const hints = xtreamFavoriteHints({
         tmdb_id: row.tmdb_id,
         tmdb: row.tmdb,
-        release_year: row.release_year,
-        year,
+        release_year: normalizeXtreamExplicitReleaseYear(row.release_year),
+        year: normalizeXtreamExplicitReleaseYear(row.year),
     });
     if (
         dates &&

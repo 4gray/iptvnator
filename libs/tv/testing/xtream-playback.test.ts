@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     createProvider,
     favoriteItems,
+    mediaFavoriteSnapshot,
     ProviderTransport,
     resolveFavoriteMedia,
 } from '@iptvnator/tv/data-access';
@@ -43,6 +44,39 @@ test('an ordinary Xtream movie can use the format from details with a different 
             (await provider.resolve(item, new AbortController().signal)).url,
             /\/42\.mp4$/
         );
+    } finally {
+        provider.dispose();
+    }
+});
+
+test('a date-valued catalog release_year stays out of playback and shared favorite identity', async () => {
+    const transport = new ProviderTransport('https://backend.invalid');
+    transport.request = async () => ({
+        info: { tmdb_id: 17, releasedate: '2021-01-01' },
+        movie_data: { stream_id: 42, container_extension: 'mp4' },
+    });
+    const provider = createProvider(source, transport, async () => undefined);
+    const item = {
+        id: 'movie',
+        sourceId: source.id,
+        providerId: '42',
+        kind: 'movie' as const,
+        title: 'Synthetic movie',
+        year: '2020',
+        raw: { stream_id: 42, release_year: '2020-01-01' },
+    };
+    try {
+        const result = await provider.resolve(
+            item,
+            new AbortController().signal
+        );
+        assert.match(result.url, /\/42\.mp4$/);
+        const snapshot = mediaFavoriteSnapshot(item, {
+            provider: 'xtream',
+            kind: 'movie',
+            id: '42',
+        });
+        assert.equal(snapshot.releaseYear, undefined);
     } finally {
         provider.dispose();
     }
