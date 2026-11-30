@@ -133,6 +133,59 @@ describe('PWA collection availability after catalog completion', () => {
         }
     );
 
+    it.each(['present', 'absent', 'identity_conflict'] as const)(
+        'recognizes the recorded catalog date if the same TMDB film returns (%s)',
+        async (status) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Synthetic saved film',
+                            tmdb_id: 100,
+                            release_year: 2021,
+                            catalog_release_year: 2020,
+                            catalog_status:
+                                status === 'present' ? 'present' : 'missing',
+                            catalog_missing_reason:
+                                status === 'present' ? undefined : status,
+                        },
+                    },
+                })
+            );
+            const film = {
+                stream_id: 42,
+                name: 'Synthetic catalog film',
+                category_id: '1',
+                tmdb_id: 100,
+                releaseDate: '2020-01-01',
+            };
+            api.getStreams.mockResolvedValueOnce([
+                film,
+                { ...film, releaseDate: '2019-01-01', category_id: '2' },
+                { ...film, tmdb_id: 200, category_id: '3' },
+            ]);
+            await source.getContent('p', credentials, 'movie');
+            const saved = (await source.getFavorites('p'))[0];
+            expect(saved).toMatchObject({
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_release_year: 2020,
+                catalog_status:
+                    status === 'identity_conflict' ? 'missing' : 'present',
+            });
+            if (status !== 'identity_conflict')
+                expect(saved.category_id).toBe('1');
+        }
+    );
+
     it.each(['unknown', 'missing'] as const)(
         'leaves a %s favorite unavailable when a different catalog date lacks matching TMDB evidence',
         async (catalogStatus) => {

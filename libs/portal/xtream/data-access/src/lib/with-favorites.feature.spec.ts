@@ -19,6 +19,7 @@ import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore } from '@ngrx/signals';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
 import { withFavorites } from './with-favorites.feature';
+import { findNativeXtreamFavorite } from './data-sources/native-xtream-favorite-lookup';
 
 const ERROR_TOAST = expect.objectContaining({
     politeness: 'assertive',
@@ -115,6 +116,104 @@ describe('withFavorites', () => {
         );
         expect(store.isFavorite()).toBe(false);
     });
+
+    it.each(['exact', 'alias', 'sparse', 'ambiguous', 'portable'])(
+        'uses corroborated alternate detail years only for an exact local row (%s)',
+        async (variant) => {
+            runtime.supportsXtreamSqliteDataSource = true;
+            dataSource.supportsPortableFavorites.mockResolvedValue(
+                variant === 'portable'
+            );
+            dataSource.getContentByXtreamId.mockImplementation(
+                async (_id, _playlist, _type, hint) => {
+                    if (hint?.releaseYear === 2020)
+                        return {
+                            id: 7,
+                            tmdb_id: variant === 'sparse' ? null : 100,
+                            release_year: variant === 'alias' ? null : 2020,
+                            catalog_release_year: 2020,
+                        };
+                    if (hint?.releaseYear === 2019 && variant === 'ambiguous')
+                        return { id: 8, tmdb_id: 100, release_year: 2019 };
+                    return null;
+                }
+            );
+            const identity = { tmdbId: 100, releaseYear: 2021 };
+            await store.toggleFavorite(
+                42,
+                'p1',
+                'movie',
+                undefined,
+                identity,
+                (source, playlistId) =>
+                    findNativeXtreamFavorite(
+                        source,
+                        playlistId,
+                        '42',
+                        identity,
+                        {
+                            stream_id: 42,
+                            tmdb_id: '100',
+                            year: 'unknown',
+                            release_year: 2019,
+                            releaseDate: '2020-01-01',
+                            releasedate: '2021-01-01',
+                        }
+                    )
+            );
+            if (variant === 'exact' || variant === 'alias')
+                expect(dataSource.addFavorite).toHaveBeenCalledWith(
+                    { id: 7, providerId: 42, type: 'movie' },
+                    'p1',
+                    undefined
+                );
+            else if (variant === 'portable') {
+                expect(dataSource.getContentByXtreamId).toHaveBeenCalledTimes(
+                    1
+                );
+                expect(dataSource.addFavorite).toHaveBeenCalledWith(
+                    {
+                        id: 42,
+                        providerId: 42,
+                        type: 'movie',
+                        identity: { tmdbId: 100, releaseYear: 2021 },
+                    },
+                    'p1',
+                    undefined
+                );
+            } else expect(dataSource.addFavorite).not.toHaveBeenCalled();
+        }
+    );
+
+    it.each([
+        { stream: undefined },
+        { stream: { stream_id: 41, year: 2020 } },
+        { stream: { stream_id: 42, tmdb_id: 100, tmdb: 101, year: 2020 } },
+        { stream: { stream_id: 42, year: 2021 } },
+        { stream: { stream_id: 42, year: 2020 }, enriched: true },
+        { stream: { stream_id: 42, year: 2020 }, tmdbId: 0 },
+        { stream: { stream_id: 42, year: 2020 }, tmdbId: 0, enriched: true },
+    ])(
+        'skips the native lookup without corroborating alternate dates (%j)',
+        async ({ stream, enriched, tmdbId }) => {
+            const identity =
+                xtreamDetailContentMetadata({
+                    tmdb_id: tmdbId ?? 100,
+                    releasedate: '2021-01-01',
+                    tmdb_supplied_release_date: enriched,
+                }) ?? undefined;
+            const source = TestBed.inject(XTREAM_DATA_SOURCE);
+            const result = await findNativeXtreamFavorite(
+                source,
+                'p1',
+                42,
+                identity,
+                stream
+            );
+            expect(result).toBeNull();
+            expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();
+        }
+    );
 
     it('refreshes the active heart after a durable favorite change and detaches on destroy', async () => {
         dataSource.getContentByXtreamId.mockResolvedValue({ id: 42 });

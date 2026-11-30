@@ -116,6 +116,17 @@ describe('PWA cold VOD favorite actions', () => {
                     release_year: 2021,
                 }),
             ]);
+            if (variant === 'competing-title') {
+                source.clearSessionCache('p1');
+                await source.getContent('p1', credentials, 'movie');
+                expect((await source.getFavorites('p1'))[0]).toMatchObject({
+                    title: 'Synthetic film',
+                    tmdb_id: 100,
+                    release_year: 2021,
+                    catalog_release_year: 2020,
+                    catalog_status: 'present',
+                });
+            }
         }
     );
 

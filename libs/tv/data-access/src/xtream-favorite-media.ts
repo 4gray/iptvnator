@@ -8,6 +8,7 @@ import {
     confirmsXtreamFavoriteIdentity,
     confirmsXtreamFavoriteEvidence,
     confirmXtreamFavoriteDetails,
+    confirmedXtreamMovieDates,
     confirmsLocalXtreamMovieDetailYear,
     keepsLocalXtreamCatalogYear,
     shouldCompareXtreamDetailReleaseYear,
@@ -197,16 +198,18 @@ export async function verifyXtreamFavoriteCatalog(
         xtreamId((series ? row.series_id : row.stream_id) ?? row.id) === id;
     const catalog = rows(response).filter(matches);
     const observed = xtreamDetailHints(details);
-    if (keepsLocalXtreamCatalogYear(item, observed))
+    const dates = confirmedXtreamMovieDates(item, details);
+    if (dates) observed.releaseYear = dates.releaseYear;
+    else if (keepsLocalXtreamCatalogYear(item, observed))
         observed.releaseYear = undefined;
-    checkXtreamFavoriteRows(item, catalog, observed);
+    checkXtreamFavoriteRows(item, catalog, observed, dates);
     const matched = catalog.length > 0;
     const expected = xtreamMediaFavoriteHints(item);
     if (
         catalog.some((row) => {
             const actual = series
                 ? xtreamFavoriteHints(row)
-                : xtreamCatalogMovieHints(row);
+                : xtreamCatalogMovieHints(row, dates);
             return (
                 !!(
                     series ||
@@ -221,7 +224,8 @@ export async function verifyXtreamFavoriteCatalog(
     checkXtreamFavoriteRows(
         item,
         (catalogs.get(type) ?? []).filter(matches),
-        observed
+        observed,
+        dates
     );
     return { matched, confirmed: false };
 }

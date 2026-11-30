@@ -179,6 +179,7 @@ for (const tmdbId of [17, undefined])
                                 movie_data: {
                                     stream_id: 62000,
                                     release_year: 2020,
+                                    container_extension: 'mp4',
                                 },
                             },
                         },
@@ -201,6 +202,15 @@ for (const tmdbId of [17, undefined])
                 page.getByRole('heading', { name: 'Synthetic detail title' })
             ).toBeVisible();
             await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+            await page.reload();
+            await nav(page, 'Favorites');
+            await page.locator('.poster-card').first().click();
+            await page.locator('[data-focus="detail-play"]').click();
+            await expect(page.locator('video')).toHaveAttribute(
+                'src',
+                /\/62000\.mp4$/
+            );
+            await page.keyboard.press('Escape');
             await favorite.click();
             await expect(favorite).toHaveAttribute('aria-pressed', 'false');
             await page.reload();

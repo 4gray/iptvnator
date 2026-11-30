@@ -6,6 +6,7 @@ import {
 } from './xtream-data-source.interface';
 
 const CONFIRMED_MATCH = 8;
+const CONFIRMED_CATALOG_DATE_MATCH = 7;
 
 export type CollectionKey = number | string;
 
@@ -210,26 +211,45 @@ export function collectionMatchRank(
     if (!saved || collectionSnapshotMatchesContent(saved, item))
         return CONFIRMED_MATCH;
     if (!collectionSnapshotMatchesContent(saved, item, true)) return 0;
+    const known = normalizeCollectionIdentity(saved);
+    const sameTmdb =
+        !!known.tmdb_id &&
+        known.tmdb_id === normalizeCollectionIdentity(item).tmdb_id;
     const rank =
-        hasOnlyCatalogReleaseYear(item) && saved.release_year != null
-            ? item.catalog_release_year === saved.release_year
+        hasOnlyCatalogReleaseYear(item) && known.release_year != null
+            ? item.catalog_release_year === known.release_year ||
+              (sameTmdb &&
+                  matchesRecordedCatalogYear(saved, item.catalog_release_year))
                 ? 6
                 : 2
             : 4;
-    const tmdbId = normalizeCollectionIdentity(saved).tmdb_id;
     // A matching TMDB ID breaks ties between sparse rows without overriding date rank.
-    return tmdbId && tmdbId === normalizeCollectionIdentity(item).tmdb_id
-        ? rank + 1
-        : rank;
+    return sameTmdb ? rank + 1 : rank;
 }
 
 export type CollectionIdentity = Pick<
     XtreamContentItem,
-    'tmdb_id' | 'release_year' | 'catalog_release_year'
+    | 'tmdb_id'
+    | 'release_year'
+    | 'catalog_release_year'
+    | 'catalog_status'
+    | 'catalog_missing_reason'
 >;
 
 export function hasOnlyCatalogReleaseYear(current: CollectionIdentity) {
     return current.catalog_release_year != null && current.release_year == null;
+}
+
+function matchesRecordedCatalogYear(
+    saved: CollectionIdentity,
+    year: number | null | undefined
+): boolean {
+    return (
+        saved.catalog_release_year === year &&
+        (saved.catalog_status === 'present' ||
+            (saved.catalog_status === 'missing' &&
+                saved.catalog_missing_reason === 'absent'))
+    );
 }
 
 /** Catalog evidence must confirm every saved identity field before replacing metadata. */
@@ -273,8 +293,7 @@ export function mergeCollectionItem(
     const known = normalizeCollectionIdentity(saved);
     const actual = normalizeCollectionIdentity(current);
     const sameTmdb = !!known.tmdb_id && known.tmdb_id === actual.tmdb_id;
-    const exactCatalogMatch =
-        hasCatalogDate && sameTmdb && known.release_year === hint;
+    const exactCatalogMatch = rank === CONFIRMED_CATALOG_DATE_MATCH;
     if (
         !rank ||
         (!confirmed &&

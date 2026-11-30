@@ -107,4 +107,16 @@ test('@xtream @collections a first PWA favorite uses the uniquely matched detail
             )
         )
         .toMatchObject({ title, tmdb_id: 17, release_year: 2021 });
+
+    await page.reload();
+    await expect(
+        page.getByRole('heading', { name: title, exact: true })
+    ).toBeVisible();
+    await page.goto('/workspace/global-favorites');
+    const saved = page.getByRole('button', { name: title, exact: true });
+    await expect(saved).toBeEnabled();
+    await saved.click();
+    await expect(
+        page.getByRole('heading', { name: title, exact: true })
+    ).toBeVisible();
 });

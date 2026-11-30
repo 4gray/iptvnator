@@ -615,6 +615,8 @@ The response has to confirm the saved stream and TMDB ID. A saved year
 confirmed in any part of that response takes precedence over alternate dates.
 TV retains all valid release-date fields within each verified detail object
 when checking the saved year and the dates of playable catalog rows.
+If a favorite was saved with a year before the details supplied a TMDB ID,
+the current catalog must also corroborate the saved movie on reopening.
 When verified details lack playback fields, a complete catalog row can supply
 the stream if it has the same provider and TMDB IDs and a confirmed date.
 The same rule applies to a complete archived row when provider requests fail.

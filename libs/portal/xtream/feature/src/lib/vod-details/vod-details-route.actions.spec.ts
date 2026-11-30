@@ -16,7 +16,11 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamStore,
+    type IXtreamDataSource,
+    type NativeXtreamFavoriteLookup,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarService,
     type DownloadItem,
@@ -111,7 +115,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         name: 'Catalog movie',
         stream_icon: 'https://example.com/catalog-poster.jpg',
     });
-    const richItem = (): XtreamVodDetails =>
+    const richItem = (movieData?: Record<string, unknown>): XtreamVodDetails =>
         ({
             info: {
                 name: 'Metadata movie',
@@ -123,6 +127,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 stream_id: 650020,
                 name: 'Metadata movie',
                 container_extension: 'mp4',
+                ...movieData,
             },
         }) as XtreamVodDetails;
     const unplayableRichItem = (): XtreamVodDetails =>
@@ -449,8 +454,12 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         ).toContain('shell-host--watch');
     });
     it('binds the detail heart to the displayed metadata identity', async () => {
-        const item = richItem();
-        if (item.info && !Array.isArray(item.info)) item.info.tmdb_id = 200;
+        const item = richItem({ release_year: 2024 });
+        const artwork = 'https://example.com/synthetic-backdrop.jpg';
+        if (item.info && !Array.isArray(item.info)) {
+            item.info.tmdb_id = 200;
+            item.info.backdrop_path = [artwork];
+        }
         selectedItem.set(item);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -462,9 +471,36 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '650020',
             'playlist-1',
             'movie',
-            undefined,
-            expect.objectContaining({ tmdbId: 200, releaseYear: 2025 })
+            artwork,
+            expect.objectContaining({ tmdbId: 200, releaseYear: 2025 }),
+            expect.any(Function)
         );
+        const lookup = toggleFavorite.mock
+            .calls[0][5] as NativeXtreamFavoriteLookup;
+        const movie = { id: 7, tmdb_id: 200, release_year: 2024 };
+        const getContentByXtreamId = jest.fn().mockResolvedValue(movie);
+        await expect(
+            lookup(
+                { getContentByXtreamId } as unknown as IXtreamDataSource,
+                'playlist-1'
+            )
+        ).resolves.toEqual(movie);
+        expect(getContentByXtreamId).toHaveBeenCalledWith(
+            650020,
+            'playlist-1',
+            'movie',
+            { tmdbId: 200, releaseYear: 2024 }
+        );
+    });
+
+    it('uses the route to toggle a favorite before provider metadata is available', () => {
+        fixture.componentInstance.toggleFavorite();
+        selectedItem.set({ ...richItem(), info: [] });
+        fixture.componentInstance.toggleFavorite();
+        expect(toggleFavorite.mock.calls).toEqual([
+            ['650020', 'playlist-1', 'movie', undefined, undefined],
+            ['650020', 'playlist-1', 'movie', undefined, undefined],
+        ]);
     });
 
     it('reuses the sparse item for resume, favorite, and download', async () => {

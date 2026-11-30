@@ -183,10 +183,11 @@ export function confirmedXtreamMovieDates(
 ): XtreamMovieDates | undefined {
     if (item.kind !== 'movie' || !details) return;
     const saved = savedXtreamFavoriteHints(item);
-    if (!saved?.tmdbId || !saved.releaseYear) return;
+    if (!saved?.releaseYear) return;
     const proof = xtreamMovieDetailIdentity(item, details);
     if (
-        proof?.tmdbId === saved.tmdbId &&
+        proof &&
+        (!saved.tmdbId || proof.tmdbId === saved.tmdbId) &&
         proof.years.includes(saved.releaseYear)
     )
         return { ...proof, releaseYear: saved.releaseYear };
@@ -199,7 +200,7 @@ export function xtreamFavoriteMovieDateAliases(
     cached?: Record<string, unknown>
 ) {
     const saved = savedXtreamFavoriteHints(item);
-    if (item.kind !== 'movie' || !saved?.tmdbId || !saved.releaseYear) return;
+    if (item.kind !== 'movie' || !saved?.releaseYear) return;
     const aliases = new Set<unknown>();
     const catalogYear = xtreamCatalogMovieHints(item.raw).releaseYear;
     for (const response of [details, cached]) {
@@ -285,7 +286,11 @@ export function confirmXtreamFavoriteDetails(
     item: Media,
     details: Record<string, unknown>
 ): boolean {
-    if (confirmedXtreamMovieDates(item, details)) return true;
+    if (
+        savedXtreamFavoriteHints(item)?.tmdbId &&
+        confirmedXtreamMovieDates(item, details)
+    )
+        return true;
     const expected = xtreamMediaFavoriteHints(item);
     const observed = rows([details, details.movie_data, details.info]).map(
         xtreamFavoriteHints

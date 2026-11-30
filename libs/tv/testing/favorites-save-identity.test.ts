@@ -93,10 +93,22 @@ for (const tmdbId of [100, undefined])
             true
         ).data;
         const transport = new ProviderTransport('https://backend.example');
-        transport.request = async () => ({
-            movie_data: { stream_id: 42, release_year: 2020 },
-            info: { tmdb_id: 100, releaseDate: '2021-01-01' },
-        });
+        let catalogRequests = 0;
+        let reopenedCatalog = catalog;
+        transport.request = async (_source, _route, params) => {
+            if (params.action === 'get_vod_streams') {
+                catalogRequests++;
+                return [reopenedCatalog];
+            }
+            return {
+                movie_data: {
+                    stream_id: 42,
+                    release_year: 2020,
+                    container_extension: 'mp4',
+                },
+                info: { tmdb_id: 100, releaseDate: '2021-01-01' },
+            };
+        };
         const provider = createProvider(
             source,
             transport,
@@ -109,6 +121,19 @@ for (const tmdbId of [100, undefined])
                 data
             );
             assert(isFavoriteIn(favoriteItems(data), detailed, data.sources));
+            const [saved] = favoriteItems(data);
+            const beforeReopen = catalogRequests;
+            assert.match(
+                (await provider.resolve(saved, signal)).url,
+                /\/42\.mp4$/
+            );
+            if (!tmdbId) {
+                assert.equal(catalogRequests, beforeReopen + 1);
+                reopenedCatalog = { ...catalog, tmdb_id: 101 };
+                await assert.rejects(provider.resolve(saved, signal), {
+                    code: 'identity_conflict',
+                });
+            }
             const verified = await verifyXtreamFavoriteSelection(
                 detailed,
                 { ...known, tmdbId: tmdbId?.toString() },

@@ -32,9 +32,11 @@ import {
 } from '@iptvnator/ui/components';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
+    loadNativeXtreamFavoriteLookup,
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
     XtreamStore,
+    type NativeXtreamFavoriteLookup,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     type PlaybackFallbackRequest,
@@ -536,12 +538,31 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             return;
         }
 
+        const vodId = this.route.snapshot.params['vodId'];
+        const info = this.selectedVodInfo();
+        const stream = this.selectedItem()?.movie_data;
+        const identity = xtreamDetailContentMetadata(info) ?? undefined;
+        const nativeLookup: NativeXtreamFavoriteLookup | undefined =
+            stream && identity?.tmdbId && identity.releaseYear
+                ? async (dataSource, playlistId) => {
+                      const { findNativeXtreamFavorite } =
+                          await loadNativeXtreamFavoriteLookup();
+                      return findNativeXtreamFavorite(
+                          dataSource,
+                          playlistId,
+                          vodId,
+                          identity,
+                          stream
+                      );
+                  }
+                : undefined;
         this.xtreamStore.toggleFavorite(
-            this.route.snapshot.params['vodId'],
+            vodId,
             playlist.id,
             'movie',
-            this.selectedVodInfo()?.backdrop_path?.[0],
-            xtreamDetailContentMetadata(this.selectedVodInfo()) ?? undefined
+            info?.backdrop_path?.[0],
+            identity,
+            ...(nativeLookup ? [nativeLookup] : [])
         );
 
         this.favoritePulse.set(true);

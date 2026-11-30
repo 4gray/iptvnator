@@ -1501,8 +1501,11 @@ Exact matches rank first and a catalog year never overwrites the
 original snapshot in this fallback.
 An explicit PWA favorite save can use the verified detail year for a catalog
 date alias when exactly one row for that typed provider ID carries the selected
-TMDB ID. Ordinary detail backfill and relinking of existing snapshots still
-require their existing evidence.
+TMDB ID. Reloading the catalog can reuse that recorded alias for the same TMDB
+ID while the saved snapshot carries no identity conflict. Ordinary detail
+backfill still requires its existing evidence. An Electron local favorite save
+can also use the catalog year if the selected stream details corroborate it
+and the typed SQLite lookup returns the same TMDB ID and year.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity

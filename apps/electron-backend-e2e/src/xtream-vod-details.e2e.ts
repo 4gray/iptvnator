@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { navigationPortalResponse } from '@iptvnator/shared/testing';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -5,6 +7,7 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    openGlobalFavorites,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -23,6 +26,85 @@ const emptyMetadataCredentials = {
 };
 
 test.describe('Xtream VOD Details', () => {
+    test('saves an Electron movie when its detail data confirms both provider years', async ({
+        dataDir,
+    }) => {
+        const movie = {
+            stream_id: 42,
+            name: 'Synthetic alternate date film',
+            category_id: '201',
+            release_year: 2020,
+            tmdb_id: 17,
+            container_extension: 'mp4',
+        };
+        const responses = {
+            get_vod_streams: [movie],
+            get_vod_info: {
+                movie_data: movie,
+                info: {
+                    name: movie.name,
+                    tmdb_id: movie.tmdb_id,
+                    releasedate: '2021-01-01',
+                    plot: 'Synthetic film description.',
+                },
+            },
+        };
+        const server = createServer((request, response) => {
+            const { searchParams } = new URL(
+                request.url ?? '/',
+                'http://localhost'
+            );
+            const action = searchParams.get('action') as keyof typeof responses;
+            response.setHeader('content-type', 'application/json');
+            response.end(
+                JSON.stringify(
+                    responses[action] ?? navigationPortalResponse(searchParams)
+                )
+            );
+        });
+        await new Promise<void>((resolve) =>
+            server.listen(0, '127.0.0.1', resolve)
+        );
+        try {
+            const address = server.address();
+            if (!address || typeof address === 'string')
+                throw new Error('Fixture port missing');
+            const app = await launchElectronApp(dataDir);
+            try {
+                const page = app.mainWindow;
+                await addXtreamPortal(page, {
+                    name: 'Synthetic alternate date source',
+                    serverUrl: `http://127.0.0.1:${address.port}`,
+                });
+                await waitForXtreamWorkspaceReady(page);
+                await page
+                    .getByRole('link', { name: 'Movies', exact: true })
+                    .click();
+                await clickCategoryByNameExact(page, 'Synthetic Films');
+                await clickGridListCardByTitle(page, movie.name);
+                await expect(page.locator('app-content-hero')).toContainText(
+                    '2021'
+                );
+                const heart = page
+                    .locator('[data-testid="vod-favorite-toggle"]')
+                    .first();
+                await heart.click();
+                await expect(heart).toHaveAccessibleName(
+                    'Remove from favorites'
+                );
+                await openGlobalFavorites(page);
+                await expect(
+                    page.getByRole('button', { name: movie.name, exact: true })
+                ).toBeEnabled();
+            } finally {
+                await closeElectronApp(app);
+            }
+        } finally {
+            server.closeAllConnections();
+            await new Promise<void>((resolve) => server.close(() => resolve()));
+        }
+    });
+
     test('keeps a sparse VOD playable inside the curated fallback', async ({
         dataDir,
         request,
