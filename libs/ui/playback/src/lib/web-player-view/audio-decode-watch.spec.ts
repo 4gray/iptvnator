@@ -113,4 +113,19 @@ describe('AudioDecodeWatch', () => {
         expect(jest.getTimerCount()).toBe(0);
         expect(onNoAudio).not.toHaveBeenCalled();
     });
+
+    it('keeps waiting while the engine has no loaded video yet', () => {
+        const host = document.createElement('div');
+        const onNoAudio = jest.fn();
+        watch = new AudioDecodeWatch(host, onNoAudio);
+
+        jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS * 3);
+        const state = playingState();
+        const video = createHost(state).querySelector('video');
+        host.appendChild(video as HTMLVideoElement);
+        play(state, 6);
+
+        expect(onNoAudio).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(1);
+    });
 });
