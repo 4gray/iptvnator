@@ -1,3 +1,11 @@
+import type {
+    FavoriteAddress,
+    FavoriteLocalRecord,
+    FavoritePending,
+    FavoriteSourceContext,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
+import { preserveViewingIdentity } from './series-context';
 import {
     CatalogSort,
     CatalogSortPreferences,
@@ -50,6 +58,8 @@ export interface Media {
     seriesYear?: string;
     /** Exact parent for Home details; excludes cached episode lists. */
     parentSeries?: Media;
+    viewingBaseId?: string;
+    ambiguousEpisodeCoordinates?: boolean;
     metadata?: {
         tmdbId: number;
         cast: {
@@ -91,6 +101,7 @@ export interface Program {
 }
 export interface Playback {
     url: string;
+    item?: Media;
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {
@@ -134,9 +145,38 @@ export interface LibrarySettings {
     token: string;
     instanceId: string;
     lastSync: number;
+    favoritesAccessRefused?: boolean;
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
 }
+/** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
+export interface SharedFavoriteEntry {
+    address: FavoriteAddress;
+    record: Omit<FavoriteLocalRecord, 'pending'> & {
+        pending: (FavoritePending & { media?: Media })[];
+    };
+    /** Resolved TV item for display/playback; absent until resolvable. */
+    media?: Media;
+    /** A successful playlist read found no row for the favorite URL hash. */
+    m3uMissing?: boolean;
+    /** Exact URL-hash match in the archive, used only to hide a missing shared card. */
+    archiveMedia?: Media;
+    /** The TV item selected for an optimistic edit, independently of the server snapshot. */
+    editMedia?: Media | null;
+    /** Import adds accept a conflict receipt without replacing server choices. */
+    importOperations?: string[];
+    /** Paused manual edits retained for local replay while a fresh choice is delivered. */
+    localEdits?: SharedFavoriteEntry['record']['pending'];
+}
+export function favoriteSourceContext(data: UserData, sourceId: string) {
+    return Object.prototype.hasOwnProperty.call(
+        data.sharedFavoriteContexts,
+        sourceId
+    )
+        ? data.sharedFavoriteContexts[sourceId]
+        : undefined;
+}
+
 export interface UserData {
     library?: LibrarySettings;
     sources: Source[];
@@ -145,6 +185,15 @@ export interface UserData {
     backendToken: string;
     favorites: Media[];
     favoriteScope: 'all' | 'current';
+    /** Local favorites stay untouched in every mode; switching never merges or deletes them. */
+    favoritesMode: 'local' | 'shared';
+    /** Consent generation of the current shared opt-in; empty while local-only. */
+    favoritesConsent: string;
+    /** Stable device identity attached to shared favorite operations. */
+    favoritesDeviceId: string;
+    sharedFavorites: Record<string, SharedFavoriteEntry>;
+    /** Verified source contexts keyed by server playlist id. */
+    sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
     history: Progress[];
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;
@@ -163,6 +212,11 @@ export const initialData = (): UserData => ({
     backendToken: '',
     favorites: [],
     favoriteScope: 'all',
+    favoritesMode: 'local',
+    favoritesConsent: '',
+    favoritesDeviceId: '',
+    sharedFavorites: {},
+    sharedFavoriteContexts: {},
     history: [],
     positions: {},
     catalogSort: { movie: 'recent', series: 'recent' },
@@ -232,6 +286,14 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
                         previous.watchedUpdated >= progress.updated))))
     )
         return data;
+    const item = preserveViewingIdentity(
+        progress.item,
+        previous?.item ??
+            data.favorites.find((item) => item.id === progress.item.id),
+        data.sources.find((source) => source.id === progress.item.sourceId)
+            ?.provider
+    );
+    if (item !== progress.item) progress = { ...progress, item };
     return {
         ...data,
         history: [
@@ -241,9 +303,82 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
         positions: { ...data.positions, [progress.item.id]: progress },
     };
 }
+
+function migrateStalkerRadioIdentity(data: UserData): UserData {
+    const sources = new Map(
+        data.sources
+            .filter((source) => source.provider === 'stalker')
+            .map((source) => [source.id, source])
+    );
+    if (!sources.size) return data;
+    const migrated = new Set<string>();
+    const rekeyMedia = (item: Media): Media => {
+        const source = sources.get(item.sourceId);
+        if (
+            !source ||
+            item.kind !== 'live' ||
+            !isStalkerRadioItem(item.raw) ||
+            item.id !== identity(source, 'live', `live:${item.providerId}`)
+        )
+            return item;
+        const id = identity(source, 'live', `radio:${item.providerId}`);
+        migrated.add(id);
+        return { ...item, id };
+    };
+    const rekey = (progress: Progress): Progress => {
+        const item = rekeyMedia(progress.item);
+        return item === progress.item ? progress : { ...progress, item };
+    };
+    const positions = { ...data.positions };
+    for (const [key, progress] of Object.entries(data.positions)) {
+        const upgraded = rekey(progress);
+        if (upgraded === progress) continue;
+        delete positions[key];
+        const current = positions[upgraded.item.id];
+        if (!current || current.updated < upgraded.updated)
+            positions[upgraded.item.id] = upgraded;
+    }
+    const history = data.history.map(rekey);
+    const favorites = data.favorites.map(rekeyMedia);
+    if (!migrated.size) return data;
+    const unique = () => {
+        const seen = new Set<string>();
+        return (item: Media) => {
+            if (!migrated.has(item.id)) return true;
+            if (seen.has(item.id)) return false;
+            seen.add(item.id);
+            return true;
+        };
+    };
+    const uniqueHistory = unique();
+    return {
+        ...data,
+        positions,
+        history: history.filter(({ item }) => uniqueHistory(item)),
+        favorites: favorites.filter(unique()),
+    };
+}
 export function hydrateUserData(saved: Partial<UserData>): UserData {
     const data = { ...initialData(), ...saved };
     data.favoriteScope = saved.favoriteScope === 'current' ? 'current' : 'all';
+    data.favoritesConsent =
+        typeof saved.favoritesConsent === 'string'
+            ? saved.favoritesConsent
+            : '';
+    data.favoritesMode =
+        saved.favoritesMode === 'shared' && data.favoritesConsent
+            ? 'shared'
+            : 'local';
+    if (data.favoritesMode !== 'shared') data.favoritesConsent = '';
+    if (typeof saved.favoritesDeviceId !== 'string')
+        data.favoritesDeviceId = '';
+    if (!saved.sharedFavorites || typeof saved.sharedFavorites !== 'object')
+        data.sharedFavorites = {};
+    if (
+        !saved.sharedFavoriteContexts ||
+        typeof saved.sharedFavoriteContexts !== 'object'
+    )
+        data.sharedFavoriteContexts = {};
     data.catalogSort = {
         movie: normalizeCatalogSort(saved.catalogSort?.movie),
         series: normalizeCatalogSort(saved.catalogSort?.series),
@@ -257,7 +392,7 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
             data.positions[progress.item.id] = progress;
         });
     }
-    return data;
+    return migrateStalkerRadioIdentity(data);
 }
 export function removeSourceData(data: UserData, sourceId: string): UserData {
     const positions = { ...data.positions };
@@ -290,3 +425,5 @@ export * from './up-next';
 export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
+
+export * from './xtream-identity';

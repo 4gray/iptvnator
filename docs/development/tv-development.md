@@ -37,8 +37,8 @@ on TV. Build the matching TV branch until its backend changes are published;
 verify `/api/tv/connection` reports protocol 1 and pairing support, and include
 `file://com.iptvnator.tv.prototype-webos` alongside the NAS web origin in
 `CLIENT_URL`. The existing Compose restart policy is `unless-stopped`.
-TV favorites/progress remain local. Sources can optionally connect through
-Settings → Server library, independently from the provider backend URL. See the
+TV progress stays local. Enable shared favorites in Settings → Library & sync.
+The server library can connect independently from the provider backend. See the
 [server source library contract](../architecture/tv-application.md#optional-server-source-library)
 and [companion container instructions](../../docker/tv/README.md).
 
@@ -53,7 +53,8 @@ and [companion container instructions](../../docker/tv/README.md).
 - [x] Add optional TV server sources: M3U/Xtream/Stalker, explicit copy of a
   local source, cached reads, refresh/status, instance checks and identity-safe
   disconnect. See the server library contract above for conflict/deletion rules.
-- [ ] Add shared favorites, history and resume, with provider-specific mapping
+- [x] Add shared favorites with provider-specific mapping.
+- [ ] Add shared history and resume, with provider-specific mapping
   and conflict/offline tests; these remain local on TV.
 
 Server sources and NAS deployment are verified in 0.1.9. Cross-device viewing
@@ -65,6 +66,12 @@ Connected is a backend health/auth check, not proof that the portal has
 reconnected. See the architecture contract for retry and playback ownership.
 
 `tv-e2e` owns isolated ports 4311, 3433, 3434, 3420 and 3421.
+Keep its configured single worker. Cases share and reset one library server;
+overriding `--workers` allows concurrent cases to delete each other’s sources.
+Each run uses a UUID-scoped backend data directory so recycled process IDs
+cannot reopen an older test store. Scope repeated fixture operation IDs by source incarnation.
+Historical IndexedDB fixtures retire the app before replacing saved history,
+then reload it; live background saves must not race fixture preparation.
 Concurrent worktrees can set `TV_E2E_PORT_OFFSET=10000` to move these servers
 and the shared test helpers together without stopping an existing run. It starts the built TV
 client, actual web backend, and existing Stalker/Xtream mocks. Its explicit Nx

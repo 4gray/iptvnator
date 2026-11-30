@@ -60,7 +60,8 @@ import {
 
 function createDbMock(result: unknown[] = []) {
     const limit = jest.fn().mockResolvedValue(result);
-    const where = jest.fn().mockReturnValue({ limit });
+    const orderBy = jest.fn().mockReturnValue({ limit });
+    const where = jest.fn().mockReturnValue({ limit, orderBy });
     const innerJoin = jest.fn().mockReturnValue({ where });
     const from = jest.fn().mockReturnValue({ innerJoin });
     const select = jest.fn().mockReturnValue({ from });
@@ -71,6 +72,7 @@ function createDbMock(result: unknown[] = []) {
         } as unknown as AppDatabase,
         innerJoin,
         limit,
+        orderBy,
         select,
         where,
     };
@@ -170,6 +172,43 @@ describe('content.operations', () => {
         expect(eqMock).not.toHaveBeenCalledWith(schema.content.type, 'series');
         expect(where.mock.calls[0][0].conditions).toHaveLength(2);
     });
+
+    it.each([
+        [{ releaseYear: 1895 }, [[schema.content.releaseYear, 1895]]],
+        [{ tmdbId: 100 }, [[schema.content.tmdbId, 100]]],
+        [
+            { tmdbId: 100, releaseYear: 1895 },
+            [
+                [schema.content.tmdbId, 100],
+                [schema.content.releaseYear, 1895],
+            ],
+        ],
+        [{ tmdbId: 0, releaseYear: 10000 }, []],
+    ] as const)(
+        'selects typed Xtream duplicates using the valid fields in %j',
+        async (identity, expected) => {
+            const { db, orderBy } = createDbMock();
+            await expect(
+                getContentByXtreamId(
+                    db,
+                    42,
+                    'synthetic-source',
+                    'movie',
+                    identity
+                )
+            ).resolves.toBeNull();
+            const filters = sqlMock.mock.calls
+                .filter(
+                    ([template, column]) =>
+                        template[1]?.includes('IS NULL OR') &&
+                        (column === schema.content.tmdbId ||
+                            column === schema.content.releaseYear)
+                )
+                .map(([, column, , value]) => [column, value]);
+            expect(filters).toEqual(expected);
+            expect(orderBy).toHaveBeenCalledTimes(expected.length ? 1 : 0);
+        }
+    );
 
     it('uses a synchronous better-sqlite transaction callback when saving content', async () => {
         const existingContentWhere = jest
@@ -305,12 +344,15 @@ describe('content.operations', () => {
                         category_id: '201',
                         name: 'Fresh Movie',
                         stream_id: '101',
+                        release_year: 2004,
+                        releaseDate: '2003-12-31',
                     },
                     {
                         category_id: '201',
                         last_modified: '1778976000',
                         name: 'Modified Movie',
                         stream_id: '102',
+                        release_year: '2003-12-31',
                     },
                 ],
                 'movie'
@@ -324,9 +366,13 @@ describe('content.operations', () => {
                 expect.objectContaining({
                     title: 'Fresh Movie',
                     added: '1779062400',
+                    releaseYear: 2004,
+                    catalogReleaseYear: undefined,
                 }),
                 expect.objectContaining({
                     title: 'Modified Movie',
+                    releaseYear: undefined,
+                    catalogReleaseYear: 2003,
                     added: '1778976000',
                 }),
             ]);
@@ -898,10 +944,7 @@ describe('content.operations', () => {
             .mockResolvedValueOnce([makeRow(1, 'A&E')])
             // FTS arm: compound substring matches, overlapping with the
             // prefix arm to prove candidates are deduplicated.
-            .mockResolvedValueOnce([
-                makeRow(2, 'US: A&E'),
-                makeRow(1, 'A&E'),
-            ]);
+            .mockResolvedValueOnce([makeRow(2, 'US: A&E'), makeRow(1, 'A&E')]);
         const select = jest.fn();
         const db = {
             all,
@@ -1019,7 +1062,9 @@ describe('content.operations', () => {
         const all = jest
             .fn()
             .mockResolvedValueOnce([globRow])
-            .mockRejectedValueOnce(new Error('no such table: content_title_fts'));
+            .mockRejectedValueOnce(
+                new Error('no such table: content_title_fts')
+            );
         const limit = jest.fn().mockResolvedValue([globRow, scanRow]);
         const orderBy = jest.fn().mockReturnValue({ limit });
         const where = jest.fn().mockReturnValue({ orderBy });

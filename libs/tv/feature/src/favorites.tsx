@@ -1,4 +1,7 @@
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
+import {
+    favoriteDisplayKey,
+    storedMediaPoster,
+} from '@iptvnator/tv/data-access';
 import {
     Empty,
     Poster,
@@ -9,13 +12,15 @@ import {
 import { Kind, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 export function favoritesFor(tv: TvModel, kind: Kind) {
-    return tv.data.favorites.filter(
-        (item) =>
-            (tv.data.favoriteScope === 'all' ||
-                item.sourceId === tv.data.activeId) &&
-            (item.kind === kind ||
-                (kind === 'series' && item.kind === 'episode'))
-    );
+    return tv
+        .favoriteItems()
+        .filter(
+            (item) =>
+                (tv.data.favoriteScope === 'all' ||
+                    item.sourceId === tv.data.activeId) &&
+                (item.kind === kind ||
+                    (kind === 'series' && item.kind === 'episode'))
+        );
 }
 const tabs = [
     ['movie', 'Movies'],
@@ -86,7 +91,13 @@ export function Favorites({
     actions: { open: (item: Media) => void; leave: () => void };
 }) {
     const kind = tv.route.kind;
-    const items = favoritesFor(tv, kind);
+    const sources = new Map(
+        tv.data.sources.map((source) => [source.id, source])
+    );
+    const items = favoritesFor(tv, kind).map((item) => ({
+        id: favoriteDisplayKey(item, sources.get(item.sourceId)?.provider),
+        item,
+    }));
     return (
         <>
             <div class="favorite-types" role="group" aria-label="Favorite type">
@@ -113,8 +124,9 @@ export function Favorites({
                 layout={kind === 'live' ? 'stations' : 'posters'}
                 restoreKey={tv.restoreKey}
                 restoreScroll={tv.restoreScroll}
-                render={(item) => (
+                render={({ id, item }) => (
                     <Poster
+                        focusKey={id}
                         item={{
                             ...item,
                             poster: storedMediaPoster(

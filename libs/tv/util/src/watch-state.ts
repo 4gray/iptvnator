@@ -4,6 +4,7 @@ import {
     type Progress,
     type UserData,
 } from './index';
+import { seriesForEpisode, withSeriesContext } from './series-context';
 
 /** Browser-only equivalent of desktop's rounded 90 percent watched policy. */
 export function watchPercent(p?: Progress): number {
@@ -105,6 +106,26 @@ export function progressLabel(progress: Progress): string {
 
 export type WatchAction = 'watched' | 'unwatched' | 'reset';
 
+function watchOwner(item: Media, previous: Media) {
+    const episode = item.kind === 'episode';
+    const selected = episode ? seriesForEpisode(item) : item;
+    const saved = episode ? seriesForEpisode(previous) : previous;
+    const incarnation =
+        selected?.raw.sharedFavoriteIncarnation ??
+        selected?.raw.sharedFavoriteEditIncarnation;
+    if (
+        !saved ||
+        saved.raw.sharedFavoriteIncarnation != null ||
+        typeof incarnation !== 'string'
+    )
+        return previous;
+    const verified = {
+        ...saved,
+        raw: { ...saved.raw, sharedFavoriteIncarnation: incarnation },
+    };
+    return episode ? withSeriesContext(previous, verified) : verified;
+}
+
 /** A revision fences every checkpoint (and retry) from an older player session. */
 export function setWatchState(
     data: UserData,
@@ -119,7 +140,7 @@ export function setWatchState(
         return data;
     const progress = {
         ...old,
-        item: old?.item ?? item,
+        item: old ? watchOwner(item, old.item) : item,
         seconds: old?.seconds ?? 0,
         duration: old?.duration ?? 0,
         watched: action === 'watched',

@@ -34,3 +34,19 @@ export { findParentSeries } from './parent-series';
 
 export * from './library';
 export * from './library-sources';
+export * from './favorites-projection';
+export { matchesFavoriteIncarnation } from './favorites-viewing-identity';
+export {
+    scopeFavoriteViewing,
+    scopeViewingItems,
+    requiresMovieViewingIdentity,
+    hasAmbiguousXtreamIdentity,
+    hasRetiredViewingSource,
+} from './favorites-viewing';
+export * from './favorites-archive';
+export * from './favorites-refs';
+export * from './favorites-sync';
+export { verifyXtreamFavoriteSelection } from './xtream-favorite-media';
+export * from './favorites-conflicts';
+export * from './server-favorites';
+export { FavoriteHydrationQueue } from './favorite-hydration-queue';

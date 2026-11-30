@@ -1,3 +1,9 @@
+import { favoriteSourceContext } from '@iptvnator/tv/util';
+import {
+    pruneReplacedFavorites,
+    restoreLocalFavoriteEdits,
+    retireFavoriteContexts,
+} from './favorites-archive';
 import { sourceIdentity, type Playlist } from '@iptvnator/shared/interfaces';
 import {
     httpUrl,
@@ -118,7 +124,8 @@ export function sameLibrarySource(a: Source, b: Source): boolean {
 export function mergeLibrary(
     data: UserData,
     settings: LibrarySettings,
-    incoming: Source[]
+    incoming: Source[],
+    verifiedViewingContexts?: UserData['sharedFavoriteContexts']
 ): UserData {
     const originals = { ...settings.originals };
     let activeId = data.activeId;
@@ -184,10 +191,58 @@ export function mergeLibrary(
             delete originals[old.id];
         }
     }
+    const previous = new Map(data.sources.map((source) => [source.id, source]));
+    const sharedFavoriteContexts: UserData['sharedFavoriteContexts'] =
+        Object.create(null);
+    if (verifiedViewingContexts) {
+        Object.assign(sharedFavoriteContexts, verifiedViewingContexts);
+    } else if (data.library?.instanceId === settings.instanceId) {
+        for (const source of sources) {
+            const old = previous.get(source.id);
+            const id = source.libraryId;
+            if (
+                !id ||
+                !old ||
+                old.libraryId !== id ||
+                old.m3uItems !== source.m3uItems
+            )
+                continue;
+            const context = favoriteSourceContext(data, id);
+            if (context) sharedFavoriteContexts[id] = context;
+        }
+    }
+    const archived = retireFavoriteContexts(
+        data,
+        Object.keys(data.sharedFavoriteContexts).filter(
+            (id) =>
+                favoriteSourceContext(data, id)?.sourceIncarnation !==
+                sharedFavoriteContexts[id]?.sourceIncarnation
+        )
+    );
+    const sharedFavorites = verifiedViewingContexts
+        ? { ...archived.sharedFavorites }
+        : archived.sharedFavorites;
+    if (verifiedViewingContexts)
+        pruneReplacedFavorites(
+            sharedFavorites,
+            verifiedViewingContexts,
+            settings.instanceId
+        );
     return {
-        ...data,
+        ...archived,
         sources,
-        library: { ...settings, originals, lastSync: Date.now() },
+        sharedFavorites,
+        sharedFavoriteContexts,
+        library: {
+            ...settings,
+            originals,
+            lastSync: Date.now(),
+            favoritesAccessRefused:
+                data.library?.url === settings.url &&
+                data.library.instanceId === settings.instanceId &&
+                data.library.token === settings.token &&
+                data.library.favoritesAccessRefused === true,
+        },
         activeId: sources.some((s) => s.id === activeId)
             ? activeId
             : (sources[0]?.id ?? ''),
@@ -197,8 +252,12 @@ export function mergeLibrary(
 /** Disconnect keeps downloaded sources and viewing data; linked locals regain their config. */
 export function disconnectLibrary(data: UserData): UserData {
     return {
-        ...data,
+        ...restoreLocalFavoriteEdits(data),
         library: undefined,
+        favoritesMode: 'local',
+        favoritesConsent: '',
+        sharedFavorites: {},
+        sharedFavoriteContexts: {},
         sources: data.sources.map((s) => {
             const original = data.library?.originals[s.id];
             if (original) return original;

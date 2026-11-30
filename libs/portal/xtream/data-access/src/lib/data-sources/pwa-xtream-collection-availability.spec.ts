@@ -68,6 +68,231 @@ describe('PWA collection availability after catalog completion', () => {
         TestBed.resetTestingModule();
     });
 
+    it.each([false, true])(
+        'preserves saved detail years when catalog dates differ (conflicting duplicate %s)',
+        async (competing) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['series:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'series:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'series',
+                            title: 'Synthetic saved series',
+                            tmdb_id: 100,
+                            release_year: 2021,
+                        },
+                    },
+                })
+            );
+            const row = {
+                series_id: 42,
+                name: 'Synthetic catalog series',
+                category_id: '2',
+                tmdb: 100,
+                releaseDate: '2020-01-01',
+            };
+            api.getStreams.mockResolvedValueOnce(
+                competing ? [row, { ...row, tmdb: 200 }] : [row]
+            );
+            await source.getContent('p', credentials, 'series');
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                title: 'Synthetic saved series',
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_status: competing ? 'missing' : 'present',
+                catalog_missing_reason: competing
+                    ? 'identity_conflict'
+                    : undefined,
+            });
+            for (const releaseYear of [2021, 2020, 2019])
+                expect(
+                    await source.isFavorite(
+                        {
+                            id: 42,
+                            type: 'series',
+                            identity: { tmdbId: 100, releaseYear },
+                        },
+                        'p'
+                    )
+                ).toBe(!competing && releaseYear !== 2019);
+            await source.setContentMetadataIfMissing(
+                { id: 42, type: 'series' },
+                'p',
+                { tmdbId: 100, backdropUrl: 'https://art.example/series.jpg' }
+            );
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                catalog_status: competing ? 'missing' : 'present',
+                release_year: 2021,
+            });
+        }
+    );
+
+    it.each(['present', 'absent', 'identity_conflict'] as const)(
+        'recognizes the recorded catalog date if the same TMDB film returns (%s)',
+        async (status) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Synthetic saved film',
+                            tmdb_id: 100,
+                            release_year: 2021,
+                            catalog_release_year: 2020,
+                            catalog_status:
+                                status === 'present' ? 'present' : 'missing',
+                            catalog_missing_reason:
+                                status === 'present' ? undefined : status,
+                        },
+                    },
+                })
+            );
+            const film = {
+                stream_id: 42,
+                name: 'Synthetic catalog film',
+                category_id: '1',
+                tmdb_id: 100,
+                releaseDate: '2020-01-01',
+            };
+            api.getStreams.mockResolvedValueOnce([
+                film,
+                { ...film, releaseDate: '2019-01-01', category_id: '2' },
+                { ...film, tmdb_id: 200, category_id: '3' },
+            ]);
+            await source.getContent('p', credentials, 'movie');
+            const saved = (await source.getFavorites('p'))[0];
+            expect(saved).toMatchObject({
+                tmdb_id: 100,
+                release_year: 2021,
+                catalog_release_year: 2020,
+                catalog_status:
+                    status === 'identity_conflict' ? 'missing' : 'present',
+            });
+            if (status !== 'identity_conflict')
+                expect(saved.category_id).toBe('1');
+        }
+    );
+
+    it.each(['unknown', 'missing'] as const)(
+        'leaves a %s favorite unavailable when a different catalog date lacks matching TMDB evidence',
+        async (catalogStatus) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Synthetic favorite',
+                            category_id: '1',
+                            release_year: 2021,
+                            tmdb_id: 100,
+                            catalog_status: catalogStatus,
+                            ...(catalogStatus === 'missing' && {
+                                catalog_missing_reason: 'absent',
+                            }),
+                        },
+                    },
+                })
+            );
+            api.getStreams.mockResolvedValueOnce([
+                { stream_id: 42, category_id: '2', releaseDate: '2020-01-01' },
+            ]);
+            await source.getContent('p', credentials, 'movie');
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                catalog_status: catalogStatus,
+                category_id: '1',
+                tmdb_id: 100,
+                release_year: 2021,
+            });
+        }
+    );
+
+    it.each([false, true])(
+        'restores an absent favorite from the duplicate with a matching TMDB ID (reversed %s)',
+        async (reversed) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Synthetic favorite',
+                            category_id: '1',
+                            release_year: 2021,
+                            tmdb_id: 100,
+                            catalog_status: 'missing',
+                            catalog_missing_reason: 'absent',
+                        },
+                    },
+                })
+            );
+            const sparse = {
+                stream_id: 42,
+                category_id: '3',
+                releaseDate: '2020-01-01',
+            };
+            const matching = { ...sparse, category_id: '2', tmdb: 100 };
+            api.getStreams.mockResolvedValueOnce(
+                reversed ? [sparse, matching] : [matching, sparse]
+            );
+            await source.getContent('p', credentials, 'movie');
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                catalog_status: 'present',
+                category_id: '2',
+                tmdb_id: 100,
+                release_year: 2021,
+            });
+        }
+    );
+
+    it('enriches a recent entry with no stored collection snapshot', async () => {
+        localStorage.setItem(
+            'xtream-recent-items',
+            JSON.stringify({
+                p: [{ id: 'series:42', viewedAt: '2026-10-01T12:00:00.000Z' }],
+            })
+        );
+        api.getStreams.mockResolvedValueOnce([
+            { series_id: 42, category_id: '2', name: 'Synthetic series' },
+        ]);
+        await source.getContent('p', credentials, 'series');
+        const backdropUrl = 'https://art.example/series.jpg';
+        await source.setContentMetadataIfMissing(
+            { id: 42, type: 'series' },
+            'p',
+            { backdropUrl }
+        );
+        expect(
+            JSON.parse(localStorage.getItem('xtream-recent-items') ?? '{}').p[0]
+                .backdropUrl
+        ).toBe(backdropUrl);
+    });
+
     it.each(types)(
         'retains absent %s snapshots with missing status through reload and export',
         async (type) => {
@@ -132,6 +357,7 @@ describe('PWA collection availability after catalog completion', () => {
                     catalog_missing_reason: 'absent',
                 },
             ]);
+            expect(await source.isFavorite({ id: 42, type }, 'p')).toBe(true);
             expect((await source.getRecentItems('p'))[0]).toMatchObject({
                 title: 'Viewed item',
                 tmdb_id: 950,

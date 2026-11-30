@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
-import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
+import {
+    favoriteSourceContext,
+    type ProviderClient,
+    type Source,
+    type UserData,
+} from '@iptvnator/tv/util';
 
 export function useProvider(
     data: UserData,
@@ -16,16 +21,47 @@ export function useProvider(
         key: string;
         retry: number;
         items: Source['m3uItems'];
-        status: 'ready' | 'failed';
+        status: number | 'failed';
     }>();
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
+    const connected = useRef(0);
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
+    const context = active?.libraryId
+        ? favoriteSourceContext(data, active.libraryId)
+        : undefined;
+    const incarnation = context
+        ? JSON.stringify([
+              data.library?.instanceId,
+              context.sourceId,
+              context.sourceIncarnation,
+          ])
+        : undefined;
+    const scope = useRef({
+        sourceId: active?.id,
+        incarnation,
+        verified: !!incarnation,
+        revision: 0,
+    });
+    if (scope.current.sourceId !== active?.id)
+        scope.current = {
+            ...scope.current,
+            sourceId: active?.id,
+            incarnation,
+            verified: !!incarnation,
+        };
+    if (scope.current.incarnation !== incarnation) {
+        // First verification keeps current playback; replacement retires cached rows.
+        if (scope.current.verified) scope.current.revision++;
+        scope.current.incarnation = incarnation;
+        scope.current.verified ||= !!incarnation;
+    }
     const fingerprint = active
         ? JSON.stringify([
               active.id,
+              scope.current.revision,
               active.provider,
               active.url,
               active.username,
@@ -88,7 +124,7 @@ export function useProvider(
             .then(() => {
                 if (!abort.signal.aborted) {
                     callbacks.current.report('');
-                    setResult({ ...attempt, status: 'ready' });
+                    setResult({ ...attempt, status: ++connected.current });
                 }
             })
             .catch(() => {
@@ -116,7 +152,7 @@ export function useProvider(
     ]);
     return {
         provider,
-        ready: status === 'ready' ? retry + 1 : 0,
+        ready: typeof status === 'number' ? status : 0,
         providerFailed: status === 'failed',
         busy,
         connectionKey,

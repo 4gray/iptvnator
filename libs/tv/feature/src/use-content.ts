@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'preact/hooks';
 import {
     Kind,
     CatalogSortPreferences,
@@ -6,10 +12,13 @@ import {
     Media,
     Program,
     ProviderClient,
+    UserData,
 } from '@iptvnator/tv/util';
 import { restoreFocus } from '@iptvnator/tv/ui';
+import { scopeFavoriteSelection } from '@iptvnator/tv/data-access';
 import type { Route } from './navigation';
 import { useCatalog } from './use-catalog';
+import { useViewingContent } from './use-viewing-content';
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -21,8 +30,13 @@ export function useContent(
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    data: UserData
 ) {
+    const latestData = useRef(data);
+    latestData.current = data;
+    const selection = useRef({ route, item: selected });
+    selection.current = { route, item: selected };
     const key = JSON.stringify([
         sourceId,
         route.view,
@@ -36,7 +50,10 @@ export function useContent(
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
+    const home = useMemo(
+        () => (homeState.key === key ? homeState.value : []),
+        [homeState, key]
+    );
     const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [guideState, setGuideState] = useState<{
@@ -120,7 +137,10 @@ export function useContent(
                             .catch(() => undefined);
                 }
             } else if (route.view === 'detail' && route.item) {
-                const detail = await client.details(route.item, job.signal);
+                const detail = scopeFavoriteSelection(
+                    await client.details(route.item, job.signal),
+                    latestData.current
+                );
                 if (lane.owns(job)) setSelected(detail);
                 if (detail.kind === 'series') {
                     const items = await client.episodes(detail, job.signal);
@@ -202,14 +222,31 @@ export function useContent(
             : 'provider',
         setError
     );
-    return {
-        ...catalog,
-        finishFocus,
-        cancelBrowse: () => browse.current.cancel(),
-        home,
-        episodes,
-        epg,
-        epgError,
-        busy: busy || catalog.catalogBusy,
-    };
+    return useViewingContent(
+        {
+            ...catalog,
+            finishFocus,
+            adopt: (before: Media, after: Media) => {
+                if (
+                    route.view !== 'detail' ||
+                    selection.current.route !== route ||
+                    selection.current.item?.raw !== before.raw
+                )
+                    return;
+                selection.current.item = after;
+                browse.current.cancel();
+                setBusy(false);
+                pendingFocus.current = '';
+                pendingScroll.current = undefined;
+                setSelected(after);
+            },
+            cancelBrowse: () => browse.current.cancel(),
+            home,
+            episodes,
+            epg,
+            epgError,
+            busy: busy || catalog.catalogBusy,
+        },
+        data
+    );
 }

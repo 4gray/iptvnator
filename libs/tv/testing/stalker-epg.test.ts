@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    mediaFavoriteReference,
+    ProviderTransport,
+} from '@iptvnator/tv/data-access';
 import { Media, Source } from '@iptvnator/tv/util';
 
 const source: Source = {
@@ -63,6 +67,75 @@ const provider = (transport: Transport) =>
     createProvider({ ...source }, transport, async () => undefined);
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+for (const liveBulk of [true, false])
+    test(`legacy favorites use the catalog channel for ${liveBulk ? 'bulk' : 'short'} EPG`, async () => {
+        const reference = {
+            provider: 'stalker',
+            kind: 'live',
+            id: '42',
+        } as const;
+        const favorite = {
+            ...channel('42'),
+            title: 'live 42',
+            raw: { sharedReference: reference },
+        };
+        const transport = new Transport((params) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            if (params.action === 'get_ordered_list')
+                return {
+                    js: {
+                        total_items: 1,
+                        data: [
+                            {
+                                id: '1042',
+                                stream_id: '42',
+                                cmd: 'https://media.example/live',
+                                use_http_tmp_link: 0,
+                                wowza_tmp_link: 0,
+                            },
+                        ],
+                    },
+                };
+            if (params.action === 'get_epg_info')
+                return {
+                    js: {
+                        data: {
+                            '42': [programme('Other programme')],
+                            ...(liveBulk
+                                ? { '1042': [programme('Synthetic programme')] }
+                                : {}),
+                        },
+                    },
+                };
+            assert.equal(params.action, 'get_short_epg');
+            assert.equal(params.ch_id, '1042');
+            return { js: [programme('Synthetic programme')] };
+        });
+        const client = provider(transport);
+        assert.equal(
+            (await client.resolve(favorite, signal())).url,
+            'https://media.example/live'
+        );
+        assert.equal(
+            (await client.epg(favorite, signal()))[0].title,
+            'Synthetic programme'
+        );
+        assert.equal(
+            transport.calls.filter(
+                ({ action }) => action === 'get_ordered_list'
+            ).length,
+            1
+        );
+        assert.deepEqual(
+            await mediaFavoriteReference(favorite, {
+                ...source,
+                libraryId: 'source',
+            }),
+            reference
+        );
+        client.dispose();
+    });
+
 test('concurrent grid and preview share bulk; cancelling preview keeps grid request alive', async () => {
     const pending = deferred();
     const transport = new Transport(() => pending.promise);
@@ -123,6 +196,92 @@ test('last subscriber cancellation aborts bulk and late completion cannot replac
         assert.equal(requests, 2);
     } finally {
         client.dispose();
+    }
+});
+
+test('a favorite repairing its session retires older pending bulk guide requests', async () => {
+    const original = deferred();
+    const repairedLookup = deferred();
+    const favorite = {
+        ...channel('42'),
+        raw: {
+            sharedReference: { provider: 'stalker', kind: 'live', id: '42' },
+        },
+    };
+    const transport = new Transport((params) => {
+        const repaired = params.token === 'renewed';
+        switch (params.action) {
+            case 'get_epg_info':
+                return repaired
+                    ? {
+                          js: {
+                              data: {
+                                  a: [programme('Current grid programme')],
+                                  42: [programme('Current favorite programme')],
+                              },
+                          },
+                      }
+                    : original.promise;
+            case 'get_all_channels':
+                return repaired ? { js: [] } : 'Authorization failed.';
+            case 'get_ordered_list':
+                assert.equal(repaired, true);
+                repairedLookup.resolve(undefined);
+                return {
+                    js: {
+                        data: [{ id: '42', cmd: 'https://media.example/live' }],
+                        total_items: 1,
+                    },
+                };
+            case 'handshake':
+                return { js: { token: 'renewed', random: 'synthetic' } };
+            case 'get_profile':
+                return { js: { id: 1, status: 0 } };
+            default:
+                assert.fail(`Unexpected action ${params.action}`);
+        }
+    });
+    const client = createProvider(
+        { ...source, token: 'expired' },
+        transport,
+        async () => undefined
+    );
+    const grid = client.epg(channel('a'), signal());
+    await tick();
+    const favoriteGuide = client.epg(favorite, signal());
+    const guides = Promise.allSettled([grid, favoriteGuide]);
+    try {
+        await Promise.race([repairedLookup.promise, favoriteGuide]);
+        await tick();
+        const bulkCalls = transport.calls.filter(
+            ({ action }) => action === 'get_epg_info'
+        );
+        assert.equal(bulkCalls.length, 2);
+        assert.equal(bulkCalls[0].signal.aborted, true);
+        const results = await guides;
+        assert.deepEqual(
+            results.map((result) =>
+                result.status === 'fulfilled'
+                    ? result.value[0].title
+                    : result.reason
+            ),
+            ['Current grid programme', 'Current favorite programme']
+        );
+        original.resolve(bulk('Stale grid programme'));
+        await tick();
+        assert.equal(
+            (await client.epg(channel('a'), signal()))[0].title,
+            'Current grid programme'
+        );
+        assert.equal(
+            transport.calls.filter(({ action }) => action === 'get_epg_info')
+                .length,
+            2
+        );
+    } finally {
+        original.resolve(bulk('Stale grid programme'));
+        client.dispose();
+        await guides;
     }
 });
 

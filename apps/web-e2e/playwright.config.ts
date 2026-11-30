@@ -1,4 +1,5 @@
 import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
@@ -20,10 +21,10 @@ const webServerCommand = isStaticPwaE2E
 const reuseExistingWebServer = isStaticPwaE2E ? false : !process.env['CI'];
 const webBackendPort = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const storageBackendPort = process.env['STORAGE_BACKEND_PORT'] ?? '3334';
-// Path only; the backend creates it. A new pid gives every run an empty store.
+// Path only; the backend creates it. PIDs can be reused between runs.
 const storageBackendDataDir = join(
     tmpdir(),
-    `iptvnator-web-e2e-storage-${process.pid}`
+    `iptvnator-web-e2e-storage-${randomUUID()}`
 );
 
 /**

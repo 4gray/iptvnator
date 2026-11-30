@@ -3,6 +3,7 @@ import {
     isStalkerRadioItem,
     normalizeStalkerDate,
 } from './stalker-item.normalizer';
+import { hasStalkerRadioTypeConflict } from './favorites-sync/favorites-stalker-reference';
 
 describe('extractStalkerItemType', () => {
     it('treats Stalker radio stations as live collection items', () => {
@@ -39,14 +40,54 @@ describe('extractStalkerItemType', () => {
 });
 
 describe('isStalkerRadioItem', () => {
-    it('does not infer radio from a generic HTTP path segment', () => {
+    it.each([
+        [{ radio: false }, true],
+        [{ radio: 0, favoriteContentType: 'radio' }, true],
+        [{ stream_type: 'itv' }, true],
+        [{ category_id: ' ITV ' }, true],
+        [{ category_id: 'itv', radio: true }, false],
+        [{ category_id: ' TV ', radio: 'true' }, false],
+        [{ category_id: 'live', radio: '1' }, false],
+        [{ category_id: 'itv', radio: false }, true],
+        [{ category_id: 'itv', favoriteContentType: 'radio' }, false],
+        [{ category_id: 'itv', stream_type: 'radio' }, false],
+        [{ category_id: 'itv', stream_type: 'radio', radio: false }, true],
+        [
+            {
+                category_id: 'itv',
+                cmd: 'https://media.example/?path=udp://radio/synthetic',
+            },
+            true,
+        ],
+        [{ category_id: 'vod' }, true],
+        [{ category_id: 'vod', radio: true }, true],
+        [{ category_id: 'radio' }, false],
+        [{ category_id: 8 }, false],
+        [{ favoriteContentType: 'itv' }, true],
+        [{ radio: '', stream_type: ' ', favoriteContentType: 'radio' }, false],
+        [{ radio: 'true', stream_type: 'radio' }, false],
+        [{ radio: 'true', stream_type: 'live' }, false],
+        [{ favoriteContentType: 'radio', stream_type: 'live' }, false],
+        [{ stream_type: 'live' }, true],
+        [{ radio: 'true', stream_type: 'itv' }, true],
+        [{ radio: 'true', favoriteContentType: 'itv' }, true],
+        [{}, false],
+    ])('checks raw radio endpoint type information (%j)', (row, conflict) => {
         expect(
-            isStalkerRadioItem({
-                id: '77',
-                title: 'News Channel',
-                cmd: 'https://media.example.com/live/radio/news/index.m3u8',
-            })
-        ).toBe(false);
+            hasStalkerRadioTypeConflict(row as Record<string, unknown>)
+        ).toBe(conflict);
+    });
+    it('recognizes an explicit radio favorite content type without inferring television rows', () => {
+        expect(isStalkerRadioItem({ favoriteContentType: 'radio' })).toBe(true);
+        expect(isStalkerRadioItem({ favoriteContentType: 'itv' })).toBe(false);
+    });
+    it.each([
+        ['ffrt4://radio/42/index.mp3', true],
+        [' ffmpeg FFRT4://RADIO/42/index.mp3 ', true],
+        ['https://media.example/live/radio/42/index.m3u8', false],
+        ['https://media.example/?path=udp://radio/42', false],
+    ])('checks the authority of the command URL (%s)', (cmd, isRadio) => {
+        expect(isStalkerRadioItem({ cmd })).toBe(isRadio);
     });
 });
 

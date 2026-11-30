@@ -17,7 +17,7 @@ import { XtreamContentItem } from './xtream-data-source.interface';
 /** Synchronous persistence and migration using only snapshots and cached identity evidence. */
 export class PwaCollectionStorage {
     constructor(
-        private readonly resolveItems: (
+        readonly resolveItems: (
             playlistId: string,
             ids: readonly CollectionKey[],
             catalogOnly?: boolean,
@@ -25,6 +25,19 @@ export class PwaCollectionStorage {
         ) => Map<CollectionKey, XtreamContentItem>,
         private readonly storage: UserDataStorage
     ) {}
+
+    hasCurrentCatalogEvidence(
+        playlistId: string,
+        key: CollectionKey,
+        saved: XtreamContentItem
+    ): boolean {
+        const candidates = this.resolveItems(playlistId, [key], false, {
+            [key]: saved,
+        });
+        return [...candidates.values()].some(
+            (item) => item.catalog_status === 'present'
+        );
+    }
 
     getLocalFavorites(playlistId: string, strict = false): XtreamContentItem[] {
         const allFavorites = this.getFavoritesFromStorage(strict);
@@ -74,41 +87,6 @@ export class PwaCollectionStorage {
             XTREAM_USER_DATA_KEYS.favorites,
             favorites,
             options
-        );
-    }
-
-    private savedFavorite(
-        playlistId: string,
-        key: CollectionKey
-    ): XtreamContentItem | undefined {
-        return [
-            ...this.resolveItems(
-                playlistId,
-                this.getFavoritesFromStorage()[playlistId] ?? []
-            ).values(),
-        ].find((item) => itemCollectionKey(item) === key);
-    }
-
-    hasFavoriteIdentityConflict(
-        playlistId: string,
-        key: CollectionKey,
-        expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
-    ): boolean {
-        const saved = this.savedFavorite(playlistId, key);
-        return (
-            !!saved &&
-            !collectionSnapshotMatchesContent(
-                saved,
-                expected ??
-                    this.resolveItems(playlistId, [key], true, {
-                        [key]: saved,
-                    }).get(key),
-                saved.catalog_missing_reason !== 'identity_conflict' &&
-                    !(
-                        saved.catalog_status === 'missing' &&
-                        saved.catalog_missing_reason !== 'absent'
-                    )
-            )
         );
     }
 

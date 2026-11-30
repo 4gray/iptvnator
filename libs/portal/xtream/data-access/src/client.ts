@@ -57,12 +57,13 @@ export class XtreamClient extends XtreamEpgNormalizer {
         }
         throw new Error('Xtream did not return account information.');
     }
-    request(
+    async request(
         action: string,
         params: Record<string, string | number>,
         signal: AbortSignal
     ) {
-        return this.send(
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const response = await this.send(
             {
                 ...(action ? { action } : {}),
                 username: this.connection.username?.trim() ?? '',
@@ -71,6 +72,8 @@ export class XtreamClient extends XtreamEpgNormalizer {
             },
             signal
         );
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        return response;
     }
     stream(
         kind: 'live' | 'movie' | 'series',

@@ -3,7 +3,10 @@ import type {
     XtreamPendingRestoreState,
     XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
-import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
+import {
+    normalizeXtreamPendingRestoreState,
+    xtreamFavoritesForLegacyReceipt,
+} from '@iptvnator/shared/interfaces/xtream-restore-state';
 import type { UserDataStorage } from './user-data-storage';
 import {
     XTREAM_RESTORE_RECEIPTS,
@@ -29,10 +32,18 @@ export class PwaXtreamRestoreProgress {
         private readonly playlistId: string,
         private readonly state: XtreamPendingRestoreState
     ) {
-        // Old parked states have no explicit ID. Canonical normalized state is an exact receipt.
-        this.id =
-            state.favoritesRestoreId ??
-            JSON.stringify(normalizeXtreamPendingRestoreState(state));
+        // Parked states without an ID keep the receipt used by every legacy restore step.
+        if (state.favoritesRestoreId !== undefined) {
+            this.id = state.favoritesRestoreId;
+        } else {
+            const normalized = normalizeXtreamPendingRestoreState(state);
+            this.id = JSON.stringify({
+                ...normalized,
+                favorites: xtreamFavoritesForLegacyReceipt(
+                    normalized.favorites
+                ),
+            });
+        }
     }
 
     hasApplied(name: ListName): boolean {

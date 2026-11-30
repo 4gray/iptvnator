@@ -246,6 +246,15 @@ compatible saved metadata; legacy optional-cache-only imports remain optional.
 Duplicate category rows are ranked against the original collection snapshot:
 fully confirming rows take precedence over compatible sparse rows, which take
 precedence over conflicting rows. Favorite and Recent choose independently.
+Catalog date aliases rank sparse matches through `catalog_release_year`, with
+matching TMDB IDs taking precedence among equally ranked sparse rows. A
+typed row with only a date hint can restore routing for a compatible local
+snapshot while keeping its stored identity. A date alias and TMDB ID that both
+match the saved identity confirm that row through refreshes with conflicting
+duplicates. A different date hint can restore
+availability only with a matching TMDB ID. A confirmed playback can record the
+current hint in its own Recent snapshot for subsequent reads. Conflicting candidates retain the
+missing status until stronger evidence confirms the saved title.
 Catalog hydration keeps the saved snapshot separate from current provider rows.
 Only a row confirming every saved TMDB ID/year may refresh that snapshot;
 missing, partially confirmed or conflicting identity retains the original title,
@@ -264,7 +273,9 @@ canonical typed snapshot taking precedence; stored copies never count as catalog
 confirmation. Recent collection and dashboard mappings carry the same conflict
 status into their detail guards. Explicit removal remains available. After removal, deliberately
 favoriting the current item may replace the old snapshot (including legacy key
-aliases); that replacement must persist before the new reference is saved, so
+aliases). With no existing membership, an explicit save can use current detail
+identity alongside a compatible catalog date alias. The replacement must persist
+before the new reference is saved, so
 storage failure cannot silently resurrect the old title. Ordinary optional
 snapshot-cache writes retain their existing quota behavior. The explicit browser
 favorite and Recent writers, cold-detail favorite preparation, catalog normalization,
@@ -300,7 +311,10 @@ protected presentation stays unchanged, and known conflicts still block actions.
 Detail metadata fills missing identity and presentation fields in the current PWA
 catalog row and reconciles each compatible saved snapshot separately. Identity-only
 patches also persist, so an initially sparse favorite gains protection before a
-later provider-ID reuse. A conflicting detail response cannot enrich another known
+later provider-ID reuse. When the catalog only supplied a date alias, verified
+details can fill the missing identity if no duplicate supplies conflicting
+evidence. With competing rows, the TMDB ID and date alias must both match the
+detail identity. A conflicting detail response cannot enrich another known
 identity; independent Recent snapshots never backfill a retained favorite.
 When a provider ID appears in multiple catalog categories, detail enrichment fills
 only compatible missing metadata in each original row. The initial detail candidate
@@ -311,7 +325,10 @@ left untouched rather than replaced by one resolved catalog object.
 Favorite status and save guards choose raw catalog duplicates against the saved or
 explicitly displayed identity as well. This selection hint cannot create catalog
 evidence when no actual row exists, and an unrelated duplicate cannot veto a
-matching heart action.
+matching heart action. For an explicit new favorite, a catalog date alias and
+TMDB ID that both match the displayed detail can confirm that row even if a
+duplicate has a different identity. Save the selected identity before membership
+when an unqualified catalog lookup would choose a different row.
 Saving a new cold detail favorite may hydrate and enrich its matching catalog
 rows, but does not rewrite independent Recent entries. Optional history
 enrichment cannot block the explicit favorite write when browser storage is full.
@@ -335,6 +352,8 @@ Each browser list write stores its restore receipt in the same JSON blob, under
 `__iptvnator_xtream_restore_receipts__` outside the playlist arrays. Ordinary
 list edits preserve that internal metadata, so retries skip completed list writes
 and cannot undo later removals, reordering, history updates or playback progress.
+Parked browser restores without an explicit ID reuse their historical receipt
+for lists and category visibility, while restoring the full normalized favorite metadata.
 A bounded per-playlist receipt remembers the imported keys still owned by the
 archive. Explicit removal shrinks that set atomically, requiring no extra quota
 space for a tombstone; a later re-add owns its current snapshot. Catalog hydration and
@@ -1229,8 +1248,11 @@ descriptors also fall back to the catalog title and poster after `info` and
 
 A new PWA favorite from a cold detail hydrates only its typed catalog when
 needed. When the initial detail backfill ran before catalog hydration, the
-explicit save applies that metadata to the compatible current row. Retained
-Favorite/Recent snapshots keep the existing identity, conflict and quota
+explicit save applies that metadata to the compatible current row.
+The first save can record the detail year for a typed catalog row with a date
+hint when the known identity fields are compatible and no candidate supplies
+contrary evidence.
+Retained Favorite/Recent snapshots keep the existing identity, conflict and quota
 protection; adding a favorite cannot rewrite an older saved movie implicitly.
 
 Provider stand-ins in `get_vod_info` / `get_series_info` (`N/A`, `-`, an
@@ -1465,6 +1487,36 @@ failure so a later read can retry. Re-read membership after catalog loading and
 discard results from retired source incarnations. Membership writes stay cache-only.
 SQLite lookups retain saved/requested TMDB and provider-year hints when selecting
 between duplicate rows; a compatible row does not erase an explicit identity conflict.
+Electron import and PWA catalog caching preserve supplied TMDB IDs and release
+years using the same rules as shared favorites, including historical years in
+provider date fields such as `releaseDate`. A bare numeric `release_year`
+provides an identity year. A date-valued `release_year` remains a catalog hint
+with precedence over `year` and the other date aliases.
+Local collections keep their saved detail year when the typed provider ID and
+known TMDB ID still match a refreshed catalog. Electron and PWA can relink the
+exact row among conflicting duplicates when its TMDB ID and date alias both
+match the saved identity. A different catalog year can
+reconnect the favorite only without a competing TMDB ID or a recorded identity
+conflict. In the PWA this applies to years inferred from provider aliases.
+Exact matches rank first and a catalog year never overwrites the
+original snapshot in this fallback.
+An explicit PWA favorite save can use the verified detail year for a catalog
+date alias when exactly one row for that typed provider ID carries the selected
+TMDB ID. Reloading the catalog can reuse that recorded alias for the same TMDB
+ID while the saved snapshot carries no identity conflict. Ordinary detail
+backfill still requires its existing evidence. Electron resolves the same movie
+identity for backfill, detail heart status, and local and shared favorite writes.
+When the detail year has no exact SQLite match, it can use a single catalog
+row whose TMDB ID and alternate year are both corroborated by the selected
+stream details. This also covers a TMDB ID supplied only in `movie_data`.
+An existing Electron favorite can relink to that corroborated movie while
+keeping its saved release year, even when the catalog supplies an explicit
+different year.
+Recently Viewed uses the same confirmed SQLite row after playback. A catalog
+date alias can identify the row for backfill while the provider detail date
+remains the value written to its missing `release_year`.
+Catalog and backup identity normalization lives with content metadata, so the
+startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity
 lookups used by the PIN guard remain unfiltered. While locked, unresolved category
 ownership is withheld too. Unreadable lock state or a lock version change during

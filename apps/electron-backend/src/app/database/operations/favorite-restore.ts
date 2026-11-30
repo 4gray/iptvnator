@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     normalizeContentMetadataPatch,
+    xtreamFavoritesForLegacyReceipt,
     type XtreamBackupFavoriteItem,
 } from '@iptvnator/shared/interfaces';
+import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces/favorites-sync';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import type { AppDatabase } from '../database.types';
 import {
@@ -72,22 +74,23 @@ function favoriteValue(
         .limit(1)
         .get()?.content;
     const metadata = normalizeContentMetadataPatch(item.snapshot);
+    const identity = normalizeXtreamFavoriteIdentity(item.snapshot);
     const conflicts =
         candidate &&
-        ((metadata?.tmdbId != null &&
+        ((identity.tmdbId != null &&
             candidate.tmdbId != null &&
-            metadata.tmdbId !== candidate.tmdbId) ||
-            (metadata?.releaseYear != null &&
+            identity.tmdbId !== candidate.tmdbId) ||
+            (identity.releaseYear != null &&
                 candidate.releaseYear != null &&
-                metadata.releaseYear !== candidate.releaseYear));
+                identity.releaseYear !== candidate.releaseYear));
     const content = conflicts ? undefined : candidate;
     // Keep a compatible provider link, but do not mix a saved identity with
     // metadata from a returning row that has not confirmed it yet.
     const snapshotContent =
         content &&
-        (metadata?.tmdbId == null || metadata.tmdbId === content.tmdbId) &&
-        (metadata?.releaseYear == null ||
-            metadata.releaseYear === content.releaseYear)
+        (identity.tmdbId == null || identity.tmdbId === content.tmdbId) &&
+        (identity.releaseYear == null ||
+            identity.releaseYear === content.releaseYear)
             ? content
             : undefined;
     return {
@@ -103,8 +106,8 @@ function favoriteValue(
             `Saved ${item.contentType} #${item.xtreamId}`,
         posterUrl: item.snapshot?.posterUrl ?? snapshotContent?.posterUrl,
         backdropUrl: metadata?.backdropUrl ?? snapshotContent?.backdropUrl,
-        tmdbId: metadata?.tmdbId ?? snapshotContent?.tmdbId,
-        releaseYear: metadata?.releaseYear ?? snapshotContent?.releaseYear,
+        tmdbId: identity.tmdbId ?? snapshotContent?.tmdbId,
+        releaseYear: identity.releaseYear ?? snapshotContent?.releaseYear,
         originalTitle:
             metadata?.originalTitle ?? snapshotContent?.originalTitle,
         addedAt: item.addedAt ?? new Date().toISOString(),
@@ -128,12 +131,20 @@ export async function restoreXtreamFavorites(
     if (favorites.length === 0) return { success: true };
     await checkpointOperation(control);
     const key = restoreReceiptKey(playlistId, favorites, restoreId);
+    const keys = [key];
+    if (restoreId === undefined) {
+        const legacyKey = restoreReceiptKey(
+            playlistId,
+            xtreamFavoritesForLegacyReceipt(favorites)
+        );
+        if (legacyKey !== key) keys.push(legacyKey);
+    }
     db.transaction((tx) => {
         if (
             tx
                 .select({ key: schema.appState.key })
                 .from(schema.appState)
-                .where(eq(schema.appState.key, key))
+                .where(inArray(schema.appState.key, keys))
                 .get()
         )
             return;

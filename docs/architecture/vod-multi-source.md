@@ -697,7 +697,8 @@ naming an alternative that is no longer running. That hand-back also
 invalidates a switch still resolving — the user chose the route stream, and an
 older resolution arriving afterwards would replace what they just asked for. And a source started through
 the picker or a pin is recorded in Recently Viewed exactly as an ordinary Play
-is — it is the same film, watched.
+is. The history write carries the route film's detail evidence when the selected
+catalog copy uses a corroborated alternate year.
 
 Stop then has to win over the pin. The primary action consults the pin first —
 that is what makes "make this the main source" decide where playback starts —

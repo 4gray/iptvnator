@@ -7,7 +7,7 @@ import { checkHorizontalRail } from './horizontal-rail';
 const artwork =
     '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="#234039"/><circle cx="300" cy="300" r="140" fill="#7cad98"/></svg>';
 
-async function setup(page: Page) {
+async function setup(page: Page, year = '2020') {
     await start(page);
     await page.route('**/xtream?**', async (route) => {
         const action = new URL(route.request().url()).searchParams.get(
@@ -15,7 +15,7 @@ async function setup(page: Page) {
         );
         const info = {
             name: 'Fixture Title',
-            releasedate: '2020-01-01',
+            releasedate: `${year}-01-01`,
             genre: 'Provider Adventure',
             country: 'Provider Country',
             tmdb_id: 701,
@@ -25,7 +25,7 @@ async function setup(page: Page) {
                 {
                     stream_id: 41,
                     name: 'Fixture Movie',
-                    year: '2020',
+                    year,
                     country: 'Provider Country',
                     category_id: 'fixture-category',
                     container_extension: 'mkv',
@@ -35,7 +35,7 @@ async function setup(page: Page) {
                 {
                     series_id: 51,
                     name: 'Fixture Series',
-                    year: '2020',
+                    year,
                     category_id: 'fixture-category',
                 },
             ],
@@ -278,7 +278,7 @@ for (const kind of ['movie', 'series'] as const) {
 test('provider-only details show supplied chips without requesting TMDB or rendering empty credits', async ({
     page,
 }) => {
-    await setup(page);
+    await setup(page, '1895');
     await page.route('**/xtream?**', (route) => {
         if (
             new URL(route.request().url()).searchParams.get('action') !==

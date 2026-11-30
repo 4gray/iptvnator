@@ -1,12 +1,12 @@
 import { isBackKey } from '@iptvnator/tv/util';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { GridGuide } from './grid-guide';
 import { ProgrammeGuide } from './programme-guide';
 import { isProgressSaveNoticeFocused } from './progress-save-notice';
 import type { TvModel } from './use-tv';
-import type { useLiveBrowse } from './use-live-browse';
+import { canRestoreChannelFocus, type useLiveBrowse } from './use-live-browse';
 
 type Browse = ReturnType<typeof useLiveBrowse>;
 type Panel = 'channels' | 'guide' | 'grid' | undefined;
@@ -15,15 +15,22 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
     const [panel, setPanel] = useState<Panel>();
     const origin = useRef('');
     const close = () => {
+        const focused = document.activeElement;
         if (panel === 'channels') browse.remember();
         setPanel(undefined);
         restoreFocus(
             origin.current,
-            tv.fullscreen ? 'player-channels' : 'live-expand-guide'
+            tv.fullscreen ? 'player-channels' : 'live-expand-guide',
+            undefined,
+            () =>
+                !latest.current.panel &&
+                (document.activeElement === focused ||
+                    document.activeElement === document.body)
         );
     };
     const open = (next: Exclude<Panel, undefined>) => {
         if (tv.route.view !== 'live') return;
+        const focused = document.activeElement;
         if (panel === 'channels') browse.remember();
         if (!panel) origin.current = focusKey();
         if (next === 'channels') browse.showPlaying();
@@ -35,12 +42,19 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                 : next === 'guide'
                   ? 'guide-close'
                   : (tv.playing?.id ?? ''),
-            'channels-close'
+            'channels-close',
+            undefined,
+            () =>
+                latest.current.panel === next &&
+                (document.activeElement === focused ||
+                    document.activeElement === document.body) &&
+                (next !== 'channels' || canRestoreChannelFocus())
         );
     };
     const latest = useRef({ tv, panel, close, open });
     latest.current = { tv, panel, close, open };
-    useEffect(() => {
+    // Retire the old overlay before the newly visible controls can open one.
+    useLayoutEffect(() => {
         setPanel(undefined);
     }, [tv.data.activeId, tv.route.view, tv.fullscreen, tv.ready]);
     useEffect(() => {

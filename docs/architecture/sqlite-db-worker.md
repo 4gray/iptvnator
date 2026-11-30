@@ -759,23 +759,44 @@ is unavailable or the SQLite playlist migration has not completed.
 Xtream favorites persist known provider-ID conflicts in `identity_conflict`; a later
 sparse refresh cannot clear them. Full saved TMDB/year confirmation may clear the flag,
 while absence alone does not set it. The flag is migrated on existing durable tables
-and included as identity-conflict evidence in backup snapshots.
+and included as identity-conflict evidence in backup snapshots. Favorite restore
+keeps valid historical release years from backup validation through comparison
+with the catalog identity.
 Xtream favorites survive catalog/category deletion through nullable `content_id`
 links and independent typed provider identities plus display snapshots. Reads
 return the durable `favorite_id`, nullable catalog IDs and `catalog_status`;
 remove accepts `{ favoriteId }` and reorder accepts `favorite_id` without a
 catalog row. Legacy content-ID callers resolve playlist/type/provider identity,
 including duplicate category rows. `DB_GET_CONTENT_BY_XTREAM_ID` accepts optional
-normalized TMDB/year evidence from the displayed detail or played item. It excludes
-known conflicting duplicates, ranks full confirmation first, and preserves legacy
-lookup behavior when evidence is omitted. Favorite status/actions use the selected
-internal row ID consistently. Import completion reconciles links and saved
+normalized TMDB/year evidence from the displayed detail or played item. Renderer
+IPC uses the same favorite identity rules as the worker, including historical years.
+Date aliases from catalog imports use the nullable `catalog_release_year` field.
+They can rank candidates and supply a year for display. Explicit provider years
+and details populate `release_year`, which drives durable identity checks and
+accepts detail backfill when an import supplied only a date alias.
+When a row has no explicit year, a date alias and TMDB ID that both match the
+saved identity can clear a conflict and restore the catalog link. This evidence
+preserves the saved snapshot. An explicit year and TMDB match ranks first.
+The lookup excludes known conflicting duplicates, ranks full confirmation first,
+and preserves legacy behavior when evidence is omitted. Favorite status and actions
+use the selected internal row ID consistently. Import completion reconciles links and saved
 metadata; detail enrichment also updates the snapshot. Known identity conflicts
 remain unresolved. See [Xtream compatibility](./xtream-portal-compatibility.md#durable-electron-favorites).
 
-The lookup returns the catalog row's `tmdb_id` and `release_year` with its
-title and poster. Synchronized Xtream history uses those returned fields to
-confirm the match before showing the catalog title and artwork.
+The lookup returns `tmdb_id`, `release_year` and `catalog_release_year` alongside
+title and poster. Shared Favorites and Recently Viewed use the first two fields
+as identity evidence. The catalog hint remains separate even when it helped
+select the row.
+When a VOD response corroborates both dates, the renderer can use the selected
+row ID for detail backfill and Recently Viewed. Backfill writes the detail year
+when the catalog supplied only a hint, preserving an existing favorite with
+the same saved identity.
+When the selected movie already has an explicit catalog year, SQLite records
+the corroborated detail year separately on that row. The write requires the
+row's existing TMDB ID and explicit year to agree with the detail evidence.
+That year can reconnect a saved favorite for the same TMDB ID without
+rewriting the snapshot. Exact matches still rank first, and replacing the
+catalog row discards its old corroboration.
 
 The lookup also accepts an optional local `categoryId` restriction, independent
 of TMDB/year evidence. Cold detail Back uses it to verify route membership before
@@ -790,7 +811,9 @@ The renderer also rejects unreadable or changed lock state around these reads.
 online catalog. Inserts and their replay receipt share one synchronous worker
 transaction, so retry after removal does not resurrect an item. Explicit backup
 imports supply a fresh restore ID; legacy pending payloads use a canonical
-hash. `DB_DELETE_XTREAM_CONTENT` returns no canonical favorites to replay.
+hash. Retries still recognize receipts written before historical favorite years
+were preserved in pending snapshots. `DB_DELETE_XTREAM_CONTENT` returns no
+canonical favorites to replay.
 `DB_GET_FAVORITES_FOR_BACKUP` deliberately includes locked/unresolved rows;
 ordinary UI reads preserve parental-lock filtering. A failed export read must
 propagate to the caller.

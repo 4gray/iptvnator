@@ -1,27 +1,14 @@
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
 import {
     TypedXtreamCollectionRef,
-    XtreamCollectionRef,
     XTREAM_CONTENT_TYPES,
     XtreamContentItem,
 } from './xtream-data-source.interface';
 
-export type CollectionKey = number | string;
+const CONFIRMED_MATCH = 8;
+const CONFIRMED_CATALOG_DATE_MATCH = 7;
 
-export function cachedContentIdentity(
-    item: XtreamCachedContentItem,
-    type?: 'live' | 'movie' | 'series'
-): number {
-    const preferredId =
-        item.xtream_id ??
-        (type === 'series' ? item.series_id : item.stream_id) ??
-        item.stream_id ??
-        item.series_id ??
-        item.id;
-    const numericId = Number(preferredId);
-    return Number.isFinite(numericId) && numericId > 0 ? numericId : -1;
-}
+export type CollectionKey = number | string;
 
 export interface StoredRecentItem {
     readonly id: CollectionKey;
@@ -125,7 +112,7 @@ export function normalizeRecentStorage(
 /** Never infer a legacy number from a partially loaded catalog. */
 export function findCollectionItems(
     ids: readonly CollectionKey[],
-    cached: readonly XtreamContentItem[],
+    requestedCatalogRows: readonly XtreamContentItem[],
     snapshots: Record<string, XtreamContentItem>,
     completeCatalog: boolean,
     preferred?: Record<string, CollectionIdentity>
@@ -148,12 +135,17 @@ export function findCollectionItems(
         ? new Set(typedItems.keys())
         : undefined;
     const candidates = new Map<CollectionKey, XtreamContentItem>();
-    for (const item of cached) {
-        if (!item || !wantedIds.has(item.xtream_id)) continue;
+    const competingIdentities = new Set<CollectionKey>();
+    const uniqueIds = new Map<number, XtreamContentItem | null>();
+    for (const item of requestedCatalogRows) {
         const key = itemCollectionKey(item);
         if (key !== null) {
             missingKeys?.delete(key);
             const saved = preferred?.[key] ?? typedItems.get(key);
+            const expectedTmdb = normalizeCollectionIdentity(saved).tmdb_id;
+            const catalogTmdb = normalizeCollectionIdentity(item).tmdb_id;
+            if (expectedTmdb && catalogTmdb && expectedTmdb !== catalogTmdb)
+                competingIdentities.add(key);
             const previous = candidates.get(key);
             if (
                 !previous ||
@@ -162,9 +154,23 @@ export function findCollectionItems(
             )
                 candidates.set(key, item);
         }
+        const previous = uniqueIds.get(item.xtream_id);
+        uniqueIds.set(
+            item.xtream_id,
+            previous === null || (previous && previous.type !== item.type)
+                ? null
+                : item
+        );
     }
     for (const [key, item] of candidates)
-        typedItems.set(key, mergeCollectionItem(typedItems.get(key), item));
+        typedItems.set(
+            key,
+            mergeCollectionItem(
+                typedItems.get(key),
+                item,
+                !competingIdentities.has(key)
+            )
+        );
     for (const key of missingKeys ?? []) {
         const item = typedItems.get(key);
         if (item)
@@ -177,17 +183,6 @@ export function findCollectionItems(
                         ? item.catalog_missing_reason
                         : 'absent',
             });
-    }
-    const uniqueIds = new Map<number, XtreamContentItem | null>();
-    for (const item of cached) {
-        if (!wantedIds.has(item.xtream_id)) continue;
-        const previous = uniqueIds.get(item.xtream_id);
-        uniqueIds.set(
-            item.xtream_id,
-            previous === null || (previous && previous.type !== item.type)
-                ? null
-                : item
-        );
     }
     const results = new Map<CollectionKey, XtreamContentItem>();
     for (const key of ids) {
@@ -209,29 +204,53 @@ export function findCollectionItems(
 }
 
 /** Compare duplicates against the original snapshot, never an earlier candidate. */
-function collectionMatchRank(
+export function collectionMatchRank(
     saved: CollectionIdentity | undefined,
     item: XtreamContentItem
 ): number {
-    if (!saved || collectionSnapshotMatchesContent(saved, item)) return 2;
-    return collectionSnapshotMatchesContent(saved, item, true) ? 1 : 0;
-}
-
-export function collectionRefIdentity(ref: XtreamCollectionRef) {
-    const identity =
-        typeof ref === 'number'
-            ? null
-            : normalizeContentMetadataPatch(ref.identity);
-    return identity &&
-        (identity.tmdbId !== undefined || identity.releaseYear !== undefined)
-        ? { tmdb_id: identity.tmdbId, release_year: identity.releaseYear }
-        : undefined;
+    if (!saved || collectionSnapshotMatchesContent(saved, item))
+        return CONFIRMED_MATCH;
+    if (!collectionSnapshotMatchesContent(saved, item, true)) return 0;
+    const known = normalizeCollectionIdentity(saved);
+    const sameTmdb =
+        !!known.tmdb_id &&
+        known.tmdb_id === normalizeCollectionIdentity(item).tmdb_id;
+    const rank =
+        hasOnlyCatalogReleaseYear(item) && known.release_year != null
+            ? item.catalog_release_year === known.release_year ||
+              (sameTmdb &&
+                  matchesRecordedCatalogYear(saved, item.catalog_release_year))
+                ? 6
+                : 2
+            : 4;
+    // A matching TMDB ID breaks ties between sparse rows without overriding date rank.
+    return sameTmdb ? rank + 1 : rank;
 }
 
 export type CollectionIdentity = Pick<
     XtreamContentItem,
-    'tmdb_id' | 'release_year'
+    | 'tmdb_id'
+    | 'release_year'
+    | 'catalog_release_year'
+    | 'catalog_status'
+    | 'catalog_missing_reason'
 >;
+
+export function hasOnlyCatalogReleaseYear(current: CollectionIdentity) {
+    return current.catalog_release_year != null && current.release_year == null;
+}
+
+function matchesRecordedCatalogYear(
+    saved: CollectionIdentity,
+    year: number | null | undefined
+): boolean {
+    return (
+        saved.catalog_release_year === year &&
+        (saved.catalog_status === 'present' ||
+            (saved.catalog_status === 'missing' &&
+                saved.catalog_missing_reason === 'absent'))
+    );
+}
 
 /** Catalog evidence must confirm every saved identity field before replacing metadata. */
 export function collectionSnapshotMatchesContent(
@@ -253,30 +272,60 @@ export function collectionSnapshotMatchesContent(
 export function normalizeCollectionIdentity(
     item: CollectionIdentity | undefined
 ) {
-    const identity = normalizeContentMetadataPatch({
-        tmdbId: item?.tmdb_id ?? undefined,
-        releaseYear: item?.release_year ?? undefined,
+    const identity = normalizeXtreamFavoriteIdentity({
+        tmdbId: item?.tmdb_id,
+        releaseYear: item?.release_year,
     });
-    return { tmdb_id: identity?.tmdbId, release_year: identity?.releaseYear };
+    return { tmdb_id: identity.tmdbId, release_year: identity.releaseYear };
 }
 
 /** Keep the durable snapshot separate until the actual catalog row confirms it. */
 export function mergeCollectionItem(
     saved: XtreamContentItem | undefined,
-    current: XtreamContentItem
+    current: XtreamContentItem,
+    allowCatalogYear: boolean
 ): XtreamContentItem {
     if (!saved) return current;
-    if (!collectionSnapshotMatchesContent(saved, current, true)) {
+    const hasCatalogDate = hasOnlyCatalogReleaseYear(current);
+    const rank = collectionMatchRank(saved, current);
+    const confirmed = rank === CONFIRMED_MATCH;
+    const hint = current.catalog_release_year;
+    const known = normalizeCollectionIdentity(saved);
+    const actual = normalizeCollectionIdentity(current);
+    const sameTmdb = !!known.tmdb_id && known.tmdb_id === actual.tmdb_id;
+    const exactCatalogMatch = rank === CONFIRMED_CATALOG_DATE_MATCH;
+    if (
+        !rank ||
+        (!confirmed &&
+            hasCatalogDate &&
+            !allowCatalogYear &&
+            !exactCatalogMatch)
+    ) {
         return {
             ...saved,
             catalog_status: 'missing',
             catalog_missing_reason: 'identity_conflict',
         };
     }
-    if (!collectionSnapshotMatchesContent(saved, current))
+    if (
+        hasCatalogDate &&
+        known.release_year &&
+        known.release_year !== hint &&
+        !sameTmdb &&
+        (saved.catalog_status !== 'present' ||
+            saved.catalog_release_year !== hint)
+    )
         return {
             ...saved,
-            ...(saved.catalog_missing_reason === 'absent'
+            catalog_status:
+                saved.catalog_status === 'missing' ? 'missing' : 'unknown',
+        };
+    if (!confirmed)
+        return {
+            ...saved,
+            ...(exactCatalogMatch ||
+            (hasCatalogDate && allowsSparseCollectionMatch(saved)) ||
+            saved.catalog_missing_reason === 'absent'
                 ? {
                       catalog_status: 'present',
                       catalog_missing_reason: undefined,
@@ -293,17 +342,21 @@ export function mergeCollectionItem(
         title: current.title || saved.title,
         poster_url: current.poster_url || saved.poster_url,
         backdrop_url: current.backdrop_url || saved.backdrop_url,
-        tmdb_id:
-            normalizeCollectionIdentity(current).tmdb_id ??
-            normalizeCollectionIdentity(saved).tmdb_id,
-        release_year:
-            normalizeCollectionIdentity(current).release_year ??
-            normalizeCollectionIdentity(saved).release_year,
+        tmdb_id: actual.tmdb_id ?? known.tmdb_id,
+        release_year: actual.release_year ?? known.release_year,
         original_title: current.original_title || saved.original_title,
         // Provider metadata never owns the user's favorite date/order.
         added_at: saved.added_at ?? current.added_at,
         position: saved.position ?? current.position,
     };
+}
+
+export function allowsSparseCollectionMatch(saved: XtreamContentItem): boolean {
+    const reason = saved.catalog_missing_reason;
+    return (
+        reason !== 'identity_conflict' &&
+        (saved.catalog_status !== 'missing' || reason === 'absent')
+    );
 }
 
 export function deduplicateRecentItems(

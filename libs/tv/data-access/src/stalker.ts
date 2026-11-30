@@ -1,13 +1,10 @@
 import {
-    resolveStalkerStaticPlaybackUrl,
-    resolveStalkerPlaybackUrl,
-    shouldResolveMovieFileId,
     StalkerPagedCatalog,
     resolveStalkerArtwork,
 } from '@iptvnator/portal/stalker/client';
 import {
     isStalkerSeriesItem,
-    isStalkerStreamCredentialSafe,
+    isStalkerRadioItem,
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
@@ -19,14 +16,18 @@ import {
     rows,
     text,
     identity,
+    seriesForEpisode,
 } from '@iptvnator/tv/util';
-import { StalkerSession } from './stalker-session';
-import { StalkerEpgBulk } from './stalker-epg-bulk';
 import {
-    stalkerEpisodeCommand,
-    stalkerEpisodes,
-    unwrap,
-} from './stalker-series';
+    StalkerSession,
+    StalkerSessionError,
+    type StalkerRequests,
+} from './stalker-session';
+import { resolveStalkerMedia } from './stalker-playback';
+import { normalizePrograms, StalkerEpgBulk } from './stalker-epg-bulk';
+import { stalkerEpisodes, unwrap } from './stalker-series';
+import { hydrateSharedStalker } from './stalker-favorite-media';
+import { stalkerMediaReference } from './favorites-refs';
 import { ProviderTransport } from './transport';
 export class StalkerProvider implements ProviderClient {
     readonly capabilities = {
@@ -39,6 +40,11 @@ export class StalkerProvider implements ProviderClient {
     private session: StalkerSession;
     private pages: StalkerPagedCatalog;
     private bulk: StalkerEpgBulk;
+    private verifiedFavorites = new WeakMap<object, number>();
+    private verifiedChannelIds = new WeakMap<
+        object,
+        { id: string; generation: number }
+    >();
     constructor(
         private source: Source,
         transport: ProviderTransport,
@@ -53,18 +59,19 @@ export class StalkerProvider implements ProviderClient {
     connect(signal: AbortSignal) {
         return this.session.discover(signal);
     }
-    private media(
-        raw: Record<string, unknown>,
-        kind: Kind,
-        categoryName?: string
-    ): Media {
-        const id = [raw.id, raw.stream_id, raw.movie_id].find(
+    private media(raw: Record<string, unknown>, kind: Kind): Media {
+        const id = [raw.id, raw.stream_id, raw.series_id, raw.movie_id].find(
             (v) => v != null && String(v).trim()
         );
         const actualKind =
             kind === 'movie' && isStalkerSeriesItem(raw) ? 'series' : kind;
+        const radio = kind === 'live' && isStalkerRadioItem(raw);
         return {
-            id: identity(this.source, actualKind, `${kind}:${id}`),
+            id: identity(
+                this.source,
+                actualKind,
+                `${radio ? 'radio' : kind}:${id}`
+            ),
             sourceId: this.source.id,
             providerId: text(id),
             kind: actualKind,
@@ -81,10 +88,12 @@ export class StalkerProvider implements ProviderClient {
             ),
             description: text(raw.description),
             year: text(raw.year),
-            category: text(raw.category_id),
-            categoryName,
+            category:
+                (kind === 'live' ? text(raw.tv_genre_id).trim() : '') ||
+                text(raw.category_id),
             raw: {
                 ...raw,
+                ...(radio ? { radio: 'true' } : {}),
                 origin:
                     kind === 'movie'
                         ? 'vod'
@@ -131,16 +140,90 @@ export class StalkerProvider implements ProviderClient {
         );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
-            items: response.data.map((r) =>
-                this.media(r, kind, categoryNames.get(text(r.category_id)))
-            ),
+            items: response.data.map((row) => {
+                const item = this.media(row, kind);
+                return {
+                    ...item,
+                    categoryName: categoryNames.get(item.category ?? ''),
+                };
+            }),
             page,
             pageSize: response.pageSize,
             total: response.total,
             categories,
         };
     }
-    async details(item: Media) {
+    private async hydrateShared(
+        item: Media,
+        signal: AbortSignal,
+        retry = true,
+        requests: StalkerRequests = this.session
+    ): Promise<Media> {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (this.verifiedFavorites.get(item.raw) === this.session.generation)
+            return item;
+        const parent = seriesForEpisode(item);
+        if (parent?.raw.sharedReference) {
+            const episodes = await this.episodes(
+                parent,
+                signal,
+                true,
+                requests
+            );
+            const reference = stalkerMediaReference(parent);
+            const embedded =
+                reference?.kind === 'series' && reference.mode === 'embedded';
+            const matches = episodes.filter(
+                (candidate) =>
+                    (embedded || candidate.providerId === item.providerId) &&
+                    (!(embedded || item.raw.lazyEpisode) ||
+                        candidate.season === item.season) &&
+                    candidate.episode === item.episode
+            );
+            if (matches.length !== 1)
+                throw new Error(
+                    'Saved episode is no longer supplied by this series.'
+                );
+            return { ...matches[0], id: item.id };
+        }
+        this.verifiedChannelIds.delete(item.raw);
+        const generation = this.session.generation;
+        let hydrated: Media;
+        try {
+            hydrated = await hydrateSharedStalker(
+                item,
+                signal,
+                requests,
+                (raw, kind) => this.media(raw, kind)
+            );
+        } catch (failure) {
+            if (
+                !signal.aborted &&
+                retry &&
+                !(failure instanceof StalkerSessionError) &&
+                generation !== this.session.generation
+            )
+                return this.hydrateShared(item, signal, false, requests);
+            throw failure;
+        }
+        if (generation !== this.session.generation) {
+            if (retry) return this.hydrateShared(item, signal, false, requests);
+            throw new Error('Stalker session changed during favorite lookup.');
+        }
+        if (hydrated !== item && !signal.aborted) {
+            this.verifiedFavorites.set(hydrated.raw, this.session.generation);
+            if (hydrated.kind === 'live')
+                this.verifiedChannelIds.set(item.raw, {
+                    id: hydrated.providerId,
+                    generation: this.session.generation,
+                });
+        }
+        return hydrated;
+    }
+
+    async details(item: Media, signal = new AbortController().signal) {
+        if (item.kind === 'movie' || item.kind === 'series')
+            item = await this.hydrateShared(item, signal);
         return {
             ...item,
             poster:
@@ -154,145 +237,133 @@ export class StalkerProvider implements ProviderClient {
                 ),
         };
     }
-    episodes(item: Media, signal: AbortSignal) {
-        return stalkerEpisodes(this.session, this.source, item, signal);
+    async episodes(
+        item: Media,
+        signal: AbortSignal,
+        retry = true,
+        requests: StalkerRequests = this.session
+    ): Promise<Media[]> {
+        const parent = await this.hydrateShared(item, signal, true, requests);
+        const generation = this.session.generation;
+        let episodes: Media[];
+        try {
+            episodes = await stalkerEpisodes(
+                requests,
+                this.source,
+                parent,
+                signal
+            );
+        } catch (failure) {
+            if (
+                !signal.aborted &&
+                retry &&
+                !(failure instanceof StalkerSessionError) &&
+                generation !== this.session.generation
+            )
+                return this.episodes(item, signal, false, requests);
+            throw failure;
+        }
+        if (
+            parent.raw.sharedReference &&
+            generation !== this.session.generation
+        ) {
+            if (retry) return this.episodes(item, signal, false, requests);
+            throw new Error('Stalker session changed during episode lookup.');
+        }
+        if (parent.raw.sharedReference)
+            for (const episode of episodes)
+                this.verifiedFavorites.set(episode.raw, generation);
+        return episodes;
     }
     async epg(item: Media, signal: AbortSignal) {
-        let bulk: Record<string, unknown> = {};
+        if (stalkerMediaReference(item)?.kind === 'radio') return [];
+        const requests = this.session.playbackRequests();
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const generation = this.session.generation;
+            const verified = this.verifiedChannelIds.get(item.raw);
+            const channelId =
+                verified?.generation === generation
+                    ? verified.id
+                    : (await this.hydrateShared(item, signal, true, requests))
+                          .providerId;
+            if (generation !== this.session.generation) continue;
+            const guide = await this.channelEpg(
+                channelId,
+                generation,
+                requests,
+                signal
+            );
+            if (generation === this.session.generation && guide !== undefined)
+                return guide;
+        }
+        throw new Error('Stalker session changed during guide lookup.');
+    }
+
+    private async channelEpg(
+        channelId: string,
+        generation: number,
+        requests: StalkerRequests,
+        signal: AbortSignal
+    ) {
+        let bulk: Record<string, unknown> | undefined;
         try {
-            bulk = await this.bulk.get(signal);
+            bulk = await this.bulk.get(signal, requests);
         } catch (error) {
             if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw new DOMException('Aborted', 'AbortError');
+            bulk = {};
         }
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        const primary = normalizePrograms(rows(bulk[item.providerId]));
+        if (!bulk || generation !== this.session.generation) return undefined;
+        const primary = normalizePrograms(rows(bulk[channelId]));
         const now = Date.now();
         if (primary.some((p) => p.start <= now && p.end > now)) return primary;
         try {
             const short = normalizePrograms(
                 rows(
                     unwrap(
-                        await this.session.request(
+                        await requests.request(
                             {
                                 type: 'itv',
                                 action: 'get_short_epg',
-                                ch_id: item.providerId,
+                                ch_id: channelId,
                                 size: 12,
                             },
-                            signal
+                            signal,
+                            async () => undefined
                         )
                     )
                 )
             );
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            if (generation !== this.session.generation) return undefined;
             // Keep the longer bulk schedule; it owns exact start-time collisions.
             const merged = new Map(
                 [...short, ...primary].map((p) => [p.start, p])
             );
             return [...merged.values()].sort((a, b) => a.start - b.start);
         } catch (error) {
-            if (
-                signal.aborted ||
-                (error as Error)?.name === 'AbortError' ||
-                !primary.length
-            )
+            if (signal.aborted || (error as Error)?.name === 'AbortError')
                 throw error;
+            if (generation !== this.session.generation) return undefined;
+            if (!primary.length) throw error;
             return primary;
         }
     }
 
-    async resolve(item: Media, signal: AbortSignal) {
-        let cmd =
-            item.kind === 'episode'
-                ? await stalkerEpisodeCommand(
-                      this.session,
-                      this.source,
-                      item,
-                      signal
-                  )
-                : text(item.raw.cmd);
-        if (!cmd) throw new Error('Provider supplied no playback command.');
-        if (shouldResolveMovieFileId(item.raw, cmd)) {
-            const files = rows(
-                unwrap(
-                    await this.session.request(
-                        {
-                            type: 'vod',
-                            action: 'get_ordered_list',
-                            movie_id: item.providerId,
-                            p: 1,
-                        },
-                        signal
-                    )
-                )
-            );
-            if (!files[0]?.id) throw new Error('Movie has no playable file.');
-            cmd = `/media/file_${files[0].id}.mpg`;
-        }
-        let url =
-            item.kind !== 'episode'
-                ? resolveStalkerStaticPlaybackUrl(item.raw, cmd)
-                : undefined;
-        if (!url) {
-            const result = (await this.session.request(
-                {
-                    type:
-                        item.kind === 'live'
-                            ? 'itv'
-                            : item.raw.origin === 'series'
-                              ? 'series'
-                              : 'vod',
-                    action: 'create_link',
-                    cmd,
-                    disable_ad: '0',
-                    download: '0',
-                    ...(item.raw.series && item.kind === 'episode'
-                        ? { type: 'vod', series: Number(item.raw.series) }
-                        : {}),
-                },
-                signal
-            )) as { js?: { cmd?: string } };
-            url = resolveStalkerPlaybackUrl(
-                this.source.endpoint ?? this.source.url,
-                cmd,
-                result?.js?.cmd ?? ''
-            );
-        }
-        if (!url || !/^https?:\/\//i.test(url))
-            throw new Error('No playable HTTP stream was returned.');
-        return {
-            url,
-            requiresHeaders: isStalkerStreamCredentialSafe(
-                this.source.endpoint ?? this.source.url,
-                url
-            ),
-        };
+    resolve(item: Media, signal: AbortSignal) {
+        return resolveStalkerMedia(
+            this.source,
+            this.session,
+            item,
+            signal,
+            (item, signal, requests) =>
+                this.hydrateShared(item, signal, true, requests)
+        );
     }
     dispose() {
         this.bulk.dispose();
         this.session.dispose();
         this.pages.clear();
     }
-}
-
-/** TV view-model timestamps; normalize before deciding whether bulk answers now. */
-function normalizePrograms(data: Record<string, unknown>[]) {
-    return data
-        .map((p) => ({
-            title: text(p.name ?? p.title),
-            description: text(p.descr),
-            start:
-                Number(p.start_timestamp) * 1000 ||
-                Date.parse(text(p.time).replace(' ', 'T')),
-            end:
-                Number(p.stop_timestamp) * 1000 ||
-                Date.parse(text(p.time_to).replace(' ', 'T')),
-        }))
-        .filter(
-            (p) =>
-                Number.isFinite(p.start) &&
-                Number.isFinite(p.end) &&
-                p.end > p.start
-        );
 }

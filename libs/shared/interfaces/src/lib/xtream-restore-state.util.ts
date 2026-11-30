@@ -6,7 +6,10 @@ import {
     XtreamBackupSourcePin,
 } from './playlist-backup.interface';
 import { PlaybackPositionData } from './playback-position.interface';
-import { normalizeContentMetadataIdentity } from './content-metadata-identity';
+import {
+    normalizeContentMetadataIdentity,
+    normalizeXtreamFavoriteIdentity,
+} from './content-metadata-identity';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 
 export interface XtreamPendingRestoreState {
@@ -30,6 +33,21 @@ export interface XtreamPendingRestoreState {
 
 export function getXtreamPendingRestoreStorageKey(playlistId: string): string {
     return `xtream-restore-${playlistId}`;
+}
+
+/** The legacy receipt omitted years outside the provider metadata range. */
+export function xtreamFavoritesForLegacyReceipt(
+    items: XtreamBackupFavoriteItem[]
+): XtreamBackupFavoriteItem[] {
+    return items.map((item) => {
+        const snapshot = item.snapshot;
+        if (
+            snapshot?.releaseYear == null ||
+            normalizeContentMetadataIdentity(snapshot).releaseYear !== undefined
+        )
+            return item;
+        return { ...item, snapshot: { ...snapshot, releaseYear: undefined } };
+    });
 }
 
 const XTREAM_BACKUP_CATEGORY_TYPES: readonly XtreamBackupCategoryType[] = [
@@ -242,7 +260,7 @@ function normalizeFavorites(
             const snapshot = normalizeFavoriteSnapshot(item.snapshot);
             const stored = cache.get(`${item.contentType}:${item.xtreamId}`);
             if (snapshot && !snapshot.catalogStatus && stored) {
-                const identity = normalizeContentMetadataIdentity({
+                const identity = normalizeXtreamFavoriteIdentity({
                     tmdbId: stored['tmdb_id'],
                     releaseYear: stored['release_year'],
                 });
@@ -291,13 +309,10 @@ function normalizeFavoriteSnapshot(
         if (typeof field === 'string') snapshot[key] = field;
         else if (field === null) snapshot[key] = null;
     }
-    const identity = normalizeContentMetadataIdentity(value);
+    const identity = normalizeXtreamFavoriteIdentity(value);
     for (const key of ['tmdbId', 'releaseYear'] as const) {
         const field = value[key];
-        const normalized =
-            typeof field === 'number' || typeof field === 'string'
-                ? identity[key]
-                : undefined;
+        const normalized = identity[key];
         if (normalized !== undefined) snapshot[key] = normalized;
         else if (field === null) snapshot[key] = null;
     }

@@ -1,20 +1,29 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useProgressSaveNotice } from './use-notice';
-import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
+import { installTvScreensaver } from '@iptvnator/tv/ui';
 import {
     NativePlayer,
+    editLocalFavorite,
+    FavoritesError,
+    hasRetiredViewingSource,
+    scopeFavoriteSelection,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
 import {
     ConfirmedLiveChannels,
     initialData,
+    favoriteSourceContext,
     recordProgress,
     setWatchState,
     type WatchAction,
     UserData,
     Media,
 } from '@iptvnator/tv/util';
+import {
+    favoriteSelectionIncarnation,
+    staleFavoriteEdit,
+} from './favorites-network';
 /** Persisted state is published only after its transaction commits. */
 export function useUserData(
     video: { current: HTMLVideoElement | null },
@@ -49,8 +58,18 @@ export function useUserData(
             repo.current?.data.positions[itemId]
         );
     }
-    const saveWatch = (item: Media, action: WatchAction) =>
-        updateProgress(item.id, (d) => setWatchState(d, item, action));
+    const saveWatch = (item: Media, action: WatchAction, start: UserData) =>
+        updateProgress(item.id, (d) => {
+            if (
+                hasRetiredViewingSource(item, d, start) ||
+                scopeFavoriteSelection(item, d).id !== item.id
+            )
+                throw new FavoritesError(
+                    'The saved source is no longer current.',
+                    'source_changed'
+                );
+            return setWatchState(d, item, action);
+        });
     async function retryStorage() {
         if (loading.current || storageReady) return;
         loading.current = true;
@@ -85,8 +104,7 @@ export function useUserData(
                     retry,
                     progress
                 ),
-            (item) =>
-                liveChannels.current.confirm(item, repo.current!.data.sources)
+            (item) => liveChannels.current.confirm(item, repo.current!.data)
         );
         return () => {
             player.current?.dispose();
@@ -94,49 +112,50 @@ export function useUserData(
             storage.current.close();
         };
     }, []);
-    async function favorite(item: Media) {
+    async function favorite(
+        item: Media,
+        member: boolean,
+        start = repo.current!.data
+    ) {
         try {
-            await update((d) => ({
-                ...d,
-                favorites: d.favorites.some((m) => m.id === item.id)
-                    ? d.favorites.filter((m) => m.id !== item.id)
-                    : [...d.favorites, item],
-            }));
+            await update((d) => {
+                if (!member) return editLocalFavorite(d, item, false).data;
+                if (hasRetiredViewingSource(item, d, start))
+                    throw staleFavoriteEdit();
+                const source = d.sources.find(({ id }) => id === item.sourceId);
+                const incarnation = favoriteSelectionIncarnation(item);
+                if (source?.libraryId) {
+                    const current = favoriteSourceContext(d, source.libraryId);
+                    if (
+                        typeof incarnation === 'string' &&
+                        current?.sourceIncarnation !== incarnation
+                    )
+                        throw staleFavoriteEdit();
+                    if (
+                        source.provider === 'm3u' &&
+                        source.m3uItems &&
+                        !source.m3uItems.some(
+                            (row) => row.url === item.providerId
+                        )
+                    )
+                        throw staleFavoriteEdit();
+                }
+                return editLocalFavorite(d, item, true).data;
+            });
             favoriteNotice.clearError('Retry saving favorite');
-        } catch {
+        } catch (failure) {
+            if (
+                failure instanceof FavoritesError &&
+                failure.code === 'stale_edit'
+            ) {
+                favoriteNotice.setError(failure.message);
+                return;
+            }
             favoriteNotice.setError(
                 'Favorite was not saved. Free TV storage and retry.',
-                () => void favorite(item),
+                () => void favorite(item, member, start),
                 'Retry saving favorite'
             );
-        }
-    }
-    async function watch(
-        item: Media,
-        action: WatchAction,
-        returnFocus?: string
-    ) {
-        const retryLabel = 'Retry viewing status';
-        try {
-            await saveWatch(item, action);
-            favoriteNotice.clearError(retryLabel);
-            favoriteNotice.clearError('Retry start over');
-            return true;
-        } catch {
-            favoriteNotice.setError(
-                'Viewing status was not saved. Free TV storage and retry.',
-                () =>
-                    void watch(item, action, returnFocus).then((saved) => {
-                        if (
-                            saved &&
-                            returnFocus &&
-                            document.activeElement === document.body
-                        )
-                            restoreFocus(returnFocus, 'hero-resume');
-                    }),
-                retryLabel
-            );
-            return false;
         }
     }
     return {
@@ -149,8 +168,8 @@ export function useUserData(
         player,
         update,
         favorite,
-        watch,
+        favoriteNotice,
         saveWatch,
-        previousChannel: liveChannels.current.previous(data.sources),
+        previousChannel: liveChannels.current.previous(data),
     };
 }

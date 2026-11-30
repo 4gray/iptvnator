@@ -1,13 +1,10 @@
 import {
     XtreamClient,
     xtreamCatalogTimestamp,
-    resolveXtreamVodPlaybackSource,
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
     CatalogSort,
-    sortCatalog,
-    catalogTitleMatcher,
     Kind,
     Media,
     Source,
@@ -17,22 +14,23 @@ import {
     artwork,
     identity,
     withSeriesContext,
+    seriesForEpisode,
+    xtreamId,
 } from '@iptvnator/tv/util';
-import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import { FavoritesError } from './favorites-error';
+import { savedXtreamFavoriteHints } from './favorites-refs';
+import {
+    checkXtreamFavoriteRows,
+    validateXtreamFavoriteDetails,
+    verifyXtreamFavoriteCatalog,
+    hydrateXtreamFavoriteEpisode,
+} from './xtream-favorite-media';
 import { ProviderTransport } from './transport';
-
-function isCatalogOrderCacheEnabled(): boolean {
-    try {
-        return (
-            typeof window === 'undefined' ||
-            window.localStorage.getItem(
-                'iptvnator.tv.disableXtreamCatalogOrderCache'
-            ) !== '1'
-        );
-    } catch {
-        return true;
-    }
-}
+import { XtreamCatalogOrder } from './xtream-catalog-order';
+import {
+    resolveXtreamMoviePlayback,
+    savedXtreamMovieSource,
+} from './xtream-movie-playback';
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -42,13 +40,14 @@ export class XtreamProvider implements ProviderClient {
         epg: true,
     };
     private client: XtreamClient;
+    private verifiedFavoriteDetails = new WeakSet<object>();
+    private revokedMovieIds = new Set<string>();
+    private verifiedEpisodes = new WeakMap<object, object>();
+    private seriesProofs = new Map<string, { request: number }>();
+    private seriesRequest = 0;
+    private detailProofs = new WeakMap<object, object>();
     private catalogs = new Map<string, Record<string, unknown>[]>();
-    private readonly reuseCatalogOrder = isCatalogOrderCacheEnabled();
-    private sortedRows?: {
-        key: string;
-        data: Record<string, unknown>[];
-        order: Record<string, unknown>[];
-    };
+    private readonly catalogOrder = new XtreamCatalogOrder();
     constructor(
         private source: Source,
         transport: ProviderTransport
@@ -115,37 +114,14 @@ export class XtreamProvider implements ProviderClient {
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const order = kind === 'live' ? 'provider' : sort;
-        const listKey = JSON.stringify([kind, category, query, order]);
-        const cached = this.sortedRows;
-        let sorted =
-            cached?.data === data && cached.key === listKey
-                ? cached.order
-                : undefined;
-        if (!sorted) {
-            const matchesTitle = catalogTitleMatcher(query);
-            const matching = [];
-            for (const raw of data) {
-                if (category && text(raw.category_id) !== category) continue;
-                const title = text(raw.name ?? raw.title);
-                if (!matchesTitle(title)) continue;
-                matching.push({
-                    raw,
-                    title,
-                    addedAt:
-                        order === 'recent'
-                            ? xtreamCatalogTimestamp(raw, kind === 'series')
-                            : undefined,
-                });
-            }
-            sorted = sortCatalog(matching, order).map(({ raw }) => raw);
-            if (
-                this.reuseCatalogOrder &&
-                !signal.aborted &&
-                this.catalogs.get(type) === data
-            )
-                this.sortedRows = { key: listKey, data, order: sorted };
-        }
+        const sorted = this.catalogOrder.rows(
+            data,
+            kind,
+            category,
+            query,
+            sort,
+            !signal.aborted && this.catalogs.get(type) === data
+        );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
             items: sorted
@@ -162,9 +138,8 @@ export class XtreamProvider implements ProviderClient {
             categories,
         };
     }
-    async details(item: Media, signal: AbortSignal): Promise<Media> {
-        if (item.kind === 'episode') return item;
-        const result = (await this.client.request(
+    private async loadDetails(item: Media, signal: AbortSignal) {
+        return (await this.client.request(
             item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
             {
                 [item.kind === 'series' ? 'series_id' : 'vod_id']:
@@ -172,9 +147,69 @@ export class XtreamProvider implements ProviderClient {
             },
             signal
         )) as Record<string, unknown>;
+    }
+
+    async details(item: Media, signal: AbortSignal): Promise<Media> {
+        if (item.kind === 'episode') return item;
+        const request = item.kind === 'series' ? ++this.seriesRequest : 0;
+        const result = await this.loadDetails(item, signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const id = xtreamId(item.providerId) ?? item.providerId;
+        const cached = rows([item.raw.details])[0];
+        if (request) {
+            if ((this.seriesProofs.get(id)?.request ?? 0) > request)
+                return item;
+            const proof = { request };
+            this.seriesProofs.set(id, proof);
+            this.detailProofs.set(result, proof);
+            if (cached) this.verifiedFavoriteDetails.delete(cached);
+        }
+        const saved = savedXtreamFavoriteHints(item);
+        const linked = !!this.source.libraryId;
+        let confirmed = !saved;
+        try {
+            if (!validateXtreamFavoriteDetails(item, result, linked)) {
+                if (saved && item.kind === 'movie')
+                    this.revokedMovieIds.add(id);
+                return item;
+            }
+            if (saved) {
+                const proof = await verifyXtreamFavoriteCatalog(
+                    item,
+                    result,
+                    signal,
+                    this.client,
+                    this.catalogs
+                );
+                confirmed = proof.confirmed;
+                if (
+                    !proof.matched ||
+                    (!confirmed &&
+                        cached &&
+                        this.verifiedFavoriteDetails.has(cached))
+                )
+                    return item;
+            }
+        } catch (failure) {
+            if (
+                saved &&
+                failure instanceof FavoritesError &&
+                failure.code === 'identity_conflict'
+            ) {
+                if (item.kind === 'movie') this.revokedMovieIds.add(id);
+                return item;
+            }
+            throw failure;
+        }
+        if (saved && confirmed) this.verifiedFavoriteDetails.add(result);
         const info = (result.info ?? {}) as Record<string, unknown>;
+        const seriesTitle =
+            item.kind === 'series' && item.title !== `series ${item.providerId}`
+                ? item.title
+                : '';
         return {
             ...item,
+            title: seriesTitle || text(info.name ?? info.title) || item.title,
             raw: { ...item.raw, details: result },
             description: text(info.plot ?? info.description),
             year: text(info.releasedate ?? info.releaseDate),
@@ -186,17 +221,35 @@ export class XtreamProvider implements ProviderClient {
             ),
         };
     }
+    private currentSeriesDetails(item: Media, details?: object) {
+        if (!details) return false;
+        const proof = this.detailProofs.get(details);
+        return (
+            !!proof &&
+            this.verifiedFavoriteDetails.has(details) &&
+            this.seriesProofs.get(
+                xtreamId(item.providerId) ?? item.providerId
+            ) === proof
+        );
+    }
     async episodes(item: Media, signal: AbortSignal): Promise<Media[]> {
-        const detail = item.raw.details
-            ? item
-            : await this.details(item, signal);
-        const data = detail.raw.details as {
+        const original = rows([item.raw.details])[0];
+        const saved = savedXtreamFavoriteHints(item);
+        const detail =
+            original && (!saved || this.currentSeriesDetails(item, original))
+                ? item
+                : await this.details(item, signal);
+        const reply = rows([detail.raw.details])[0];
+        if (!reply || (saved && !this.currentSeriesDetails(item, reply)))
+            throw new Error('Favorite is unavailable from its provider.');
+        const data = reply as {
             episodes?: Record<string, unknown>;
         };
         const result: Media[] = [];
         Object.keys(data.episodes ?? {}).forEach((season) =>
             rows(data.episodes?.[season]).forEach((r) => {
                 const providerId = text(r.id);
+                const number = Number(r.episode_num);
                 const info = (r.info ?? {}) as Record<string, unknown>;
                 result.push(
                     withSeriesContext(
@@ -216,7 +269,10 @@ export class XtreamProvider implements ProviderClient {
                             description: text(info.plot ?? info.description),
                             backdrop: detail.backdrop,
                             season: Number(r.season ?? season),
-                            episode: Number(r.episode_num),
+                            episode:
+                                Number.isInteger(number) && number > 0
+                                    ? number
+                                    : undefined,
                             title: text(r.title) || `Episode ${r.episode_num}`,
                             raw: r,
                         },
@@ -225,6 +281,10 @@ export class XtreamProvider implements ProviderClient {
                 );
             })
         );
+        const proof = this.detailProofs.get(reply);
+        if (proof)
+            for (const episode of result)
+                this.verifiedEpisodes.set(episode.raw, proof);
         return result;
     }
     async epg(item: Media, signal: AbortSignal) {
@@ -235,8 +295,25 @@ export class XtreamProvider implements ProviderClient {
             end: Date.parse(p.stop),
         }));
     }
+
     async resolve(item: Media, signal: AbortSignal) {
-        if (item.kind === 'live')
+        if (item.kind === 'live') {
+            if (item.raw.sharedFavoriteHints) {
+                const streams = rows(
+                    await this.client.request('get_live_streams', {}, signal)
+                );
+                const id = xtreamId(item.providerId);
+                const matching = streams.filter(
+                    (stream) =>
+                        id !== undefined &&
+                        xtreamId(stream.stream_id ?? stream.id) === id
+                );
+                if (!matching.length)
+                    throw new Error(
+                        'Favorite is unavailable from its provider.'
+                    );
+                checkXtreamFavoriteRows(item, matching);
+            }
             return {
                 url: this.client.stream(
                     'live',
@@ -247,43 +324,78 @@ export class XtreamProvider implements ProviderClient {
                         : this.client.formats[0]
                 ),
             };
-        if (item.kind === 'episode')
+        }
+        if (item.kind === 'episode') {
+            item = await hydrateXtreamFavoriteEpisode(
+                item,
+                signal,
+                (raw) => {
+                    const parent = seriesForEpisode(item);
+                    const proof = this.verifiedEpisodes.get(raw);
+                    return (
+                        !!parent &&
+                        !!proof &&
+                        this.seriesProofs.get(
+                            xtreamId(parent.providerId) ?? parent.providerId
+                        ) === proof
+                    );
+                },
+                (parent, signal) => this.episodes(parent, signal)
+            );
             return {
+                item,
                 url: this.client.stream(
                     'series',
                     item.providerId,
                     text(item.raw.container_extension)
                 ),
             };
-        let source =
-            resolveXtreamVodPlaybackSource(
-                item.raw.details as XtreamVodDetails
-            ) ??
-            resolveXtreamVodPlaybackSource({
-                movie_data: item.raw,
-            } as unknown as XtreamVodDetails);
-        if (!source) {
+        }
+        const saved = savedXtreamFavoriteHints(item);
+        const cached = rows([item.raw.details])[0];
+        const linked = !!this.source.libraryId;
+        if (
+            !saved &&
+            cached &&
+            !validateXtreamFavoriteDetails(item, cached, linked)
+        )
+            throw new Error(
+                'Movie stream identity does not match the selected title.'
+            );
+        let source = saved
+            ? await savedXtreamMovieSource(
+                  item,
+                  signal,
+                  this.client,
+                  this.catalogs,
+                  this.verifiedFavoriteDetails,
+                  this.revokedMovieIds,
+                  () => this.loadDetails(item, signal)
+              )
+            : (resolveXtreamMoviePlayback(this.client, item.raw.details) ??
+              resolveXtreamMoviePlayback(this.client, {
+                  movie_data: item.raw,
+              }));
+        if (!source && !saved) {
             const detail = await this.details(item, signal);
-            source = resolveXtreamVodPlaybackSource(
-                detail.raw.details as XtreamVodDetails
+            source = resolveXtreamMoviePlayback(
+                this.client,
+                detail.raw.details
             );
         }
         if (!source)
             throw new Error(
                 'This movie has no complete stream ID and file extension or direct address.'
             );
-        return {
-            url:
-                source.directSource ??
-                this.client.stream(
-                    'movie',
-                    source.streamId,
-                    source.containerExtension
-                ),
-        };
+        if (source.streamId !== Number(item.providerId))
+            throw new Error(
+                'Movie stream identity does not match the selected title.'
+            );
+        return { url: source.url };
     }
     dispose() {
         this.catalogs.clear();
-        this.sortedRows = undefined;
+        this.seriesProofs.clear();
+        this.catalogOrder.clear();
     }
 }

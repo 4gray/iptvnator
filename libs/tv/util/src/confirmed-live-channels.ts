@@ -1,4 +1,4 @@
-import type { Media, Source } from './index';
+import type { Media, Source, UserData } from './index';
 import { availableChannel } from './recent-channels';
 
 /** Connection identity stays in memory and must never be logged or persisted. */
@@ -29,18 +29,18 @@ interface ConfirmedChannel {
 export class ConfirmedLiveChannels {
     private current?: ConfirmedChannel;
     private prior?: ConfirmedChannel;
-    private valid(channel: ConfirmedChannel | undefined, sources: Source[]) {
-        const source = channel && availableChannel(channel.item, sources);
+    private valid(channel: ConfirmedChannel | undefined, data: UserData) {
+        const source = channel && availableChannel(channel.item, data);
         return source && connection(source) === channel?.connection
             ? channel
             : undefined;
     }
-    confirm(item: Media, sources: Source[]) {
-        const source = availableChannel(item, sources);
+    confirm(item: Media, data: UserData) {
+        const source = availableChannel(item, data);
         if (!source) return;
         const next = { item, connection: connection(source) };
-        this.prior = this.valid(this.prior, sources);
-        this.current = this.valid(this.current, sources);
+        this.prior = this.valid(this.prior, data);
+        this.current = this.valid(this.current, data);
         if (this.current?.item.id === item.id) {
             this.current = next;
             return;
@@ -49,7 +49,7 @@ export class ConfirmedLiveChannels {
         this.prior = previous?.item.id === item.id ? undefined : previous;
         this.current = next;
     }
-    previous(sources: Source[]): Media | undefined {
-        return this.valid(this.prior, sources)?.item;
+    previous(data: UserData): Media | undefined {
+        return this.valid(this.prior, data)?.item;
     }
 }

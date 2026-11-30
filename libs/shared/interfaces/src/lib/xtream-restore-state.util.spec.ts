@@ -1,4 +1,38 @@
-import { normalizeXtreamPendingRestoreState } from './xtream-restore-state.util';
+import {
+    normalizeXtreamPendingRestoreState,
+    xtreamFavoritesForLegacyReceipt,
+} from './xtream-restore-state.util';
+
+it('derives the old receipt payload without discarding restored metadata', () => {
+    const state = normalizeXtreamPendingRestoreState({
+        favorites: [
+            { contentType: 'movie', xtreamId: 1 },
+            {
+                contentType: 'movie',
+                xtreamId: 2,
+                snapshot: { title: 'Synthetic one', releaseYear: null },
+            },
+            {
+                contentType: 'movie',
+                xtreamId: 3,
+                snapshot: { title: 'Synthetic two', releaseYear: 2020 },
+            },
+            {
+                contentType: 'movie',
+                xtreamId: 4,
+                snapshot: { title: 'Synthetic three', releaseYear: 1895 },
+            },
+        ],
+    });
+    const legacy = xtreamFavoritesForLegacyReceipt(state.favorites);
+    expect(legacy.map(({ snapshot }) => snapshot?.releaseYear)).toEqual([
+        undefined,
+        null,
+        2020,
+        undefined,
+    ]);
+    expect(state.favorites[3].snapshot?.releaseYear).toBe(1895);
+});
 
 describe('normalizeXtreamPendingRestoreState', () => {
     it.each([
@@ -9,8 +43,10 @@ describe('normalizeXtreamPendingRestoreState', () => {
         ['0', '1995', { releaseYear: 1995 }],
         [null, null, { tmdbId: null, releaseYear: null }],
         ['', '0', {}],
-        [-1, 1899, {}],
-        [1.5, 2100, {}],
+        [-1, 1895, { releaseYear: 1895 }],
+        [1.5, '1895', { releaseYear: 1895 }],
+        [-1, -1895, {}],
+        [1.5, 10000, {}],
         [true, ['1995'], {}],
         [{ value: 949 }, Infinity, {}],
     ])(

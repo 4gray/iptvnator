@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fillTvField, addSource, backend, nav, start } from './helpers';
 import { playLive, prepareLiveMedia } from './live-media';
+import { holdAnimationFrames } from './focus-frames';
 
 const recents = (page: Page) =>
     page.getByRole('region', { name: 'Recent channels', exact: true });
@@ -40,6 +41,64 @@ async function switchInDrawer(page: Page, index: number) {
     await page.keyboard.press('Escape');
     return { id, title };
 }
+
+test('Stalker radio stays in Recent channels and Previous without merging with TV', async ({
+    page,
+}) => {
+    await start(page);
+    await page.route(`${backend}/stalker?**`, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('action') !== 'get_ordered_list' ||
+            params.get('type') !== 'itv'
+        )
+            return route.fallback();
+        return route.fulfill({
+            json: {
+                payload: {
+                    js: {
+                        total_items: 2,
+                        max_page_items: 2,
+                        data: [
+                            {
+                                id: '42',
+                                name: 'Synthetic radio',
+                                radio: 'true',
+                                cmd: 'https://media.example/radio',
+                                use_http_tmp_link: 0,
+                            },
+                            {
+                                id: '43',
+                                name: 'Synthetic television',
+                                cmd: 'https://media.example/television',
+                                use_http_tmp_link: 0,
+                            },
+                        ],
+                    },
+                },
+            },
+        });
+    });
+    await addSource(page, 'stalker', { name: 'Synthetic radio portal' });
+    await playLive(page);
+    const station = await switchInDrawer(page, 0);
+    expect(JSON.parse(station.id)[3]).toBe('radio:42');
+    await switchInDrawer(page, 1);
+    await expect(previous(page)).toContainText(station.title);
+    await previous(page).click();
+    await confirmed(page, station.id);
+    await page.keyboard.press('Escape');
+    await nav(page, 'Home');
+    await expect(recents(page).locator('.channel-card')).toHaveCount(2);
+    await page.reload();
+    await expect(recents(page).locator('.channel-card')).toHaveCount(2);
+    await prepareLiveMedia(page);
+    await nav(page, 'Home');
+    await recents(page)
+        .getByRole('button', { name: /Synthetic radio Synthetic radio portal/ })
+        .click();
+    await confirmed(page, station.id);
+});
 
 test('TV Live comfort recent channels use confirmed activity, restore after reload and activate an exact source', async ({
     page,
@@ -126,6 +185,54 @@ test('TV Live comfort previous toggles confirmed channels and preserves drawer, 
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
 });
+
+for (const channels of [false, true])
+    test(`closing a ${channels ? 'channel browser' : 'guide'} before its focus frame preserves a later Previous selection`, async ({
+        page,
+    }) => {
+        await start(page);
+        await addSource(page, 'xtream');
+        await playLive(page);
+        const a = await switchInDrawer(page, 0);
+        await switchInDrawer(page, 1);
+        const release = await holdAnimationFrames(page);
+        try {
+            const guide = page.getByRole('dialog', {
+                name: channels
+                    ? 'Channel browser'
+                    : 'Multi-channel programme guide',
+            });
+            await page
+                .getByRole('button', {
+                    name: channels ? 'Channels' : 'TV Guide',
+                    exact: true,
+                })
+                .evaluate((button) => (button as HTMLButtonElement).click());
+            await expect(guide).toBeVisible();
+            if (channels)
+                await guide
+                    .getByRole('button', { name: 'Back to categories' })
+                    .evaluate((button) =>
+                        (button as HTMLButtonElement).click()
+                    );
+            await page.keyboard.press('Escape');
+            await expect(guide).toBeHidden();
+            await previous(page).focus();
+            await release();
+            await page.evaluate(async () => {
+                for (let frame = 0; frame < 3; frame++)
+                    await new Promise<void>((resolve) =>
+                        requestAnimationFrame(() => resolve())
+                    );
+            });
+            await expect(previous(page)).toBeFocused();
+            await page.keyboard.press('Enter');
+            await confirmed(page, a.id);
+            await expect(guide).toBeHidden();
+        } finally {
+            await release();
+        }
+    });
 
 test('TV Live comfort failed native previous can resolve a fresh link on repeated activation', async ({
     page,

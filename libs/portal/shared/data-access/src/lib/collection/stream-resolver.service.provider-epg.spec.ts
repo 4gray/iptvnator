@@ -188,6 +188,33 @@ describe('StreamResolverService provider EPG', () => {
         service = TestBed.inject(StreamResolverService);
     });
 
+    it('uses the ITV link endpoint for an explicitly marked radio favorite without requesting EPG', async () => {
+        const cmd = 'ffmpeg https://media.example/synthetic-placeholder.mp3';
+        const detail = await service.resolveLiveDetail({
+            ...stalkerItem,
+            name: 'Synthetic radio station',
+            radio: 'true',
+            stalkerCmd: cmd,
+            stalkerItem: { favoritePlaybackType: 'itv' },
+        });
+        expect(dataService.sendIpcEvent).toHaveBeenCalledTimes(1);
+        expect(dataService.sendIpcEvent).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    action: 'create_link',
+                    type: 'itv',
+                    cmd,
+                }),
+            })
+        );
+        expect(detail.channel).toMatchObject({ radio: 'true' });
+        expect(detail.epgItems).toEqual([]);
+        expect(detail.playback.streamUrl).toBe(
+            'http://cdn.example.com/tmp/77.m3u8'
+        );
+    });
+
     it('reloads collection programmes after a global off/on cycle', async () => {
         await service.loadEpgForItems([xtreamItem]);
         const preferences = TestBed.inject(EpgPreferencesService);

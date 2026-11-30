@@ -89,6 +89,29 @@ describe('DatabaseService browser guards', () => {
         );
     });
 
+    it.each([{ releaseYear: 1895 }, { tmdbId: 1042 }])(
+        'forwards the available Xtream identity evidence %p',
+        async (identity) => {
+            const lookup = jest.fn().mockResolvedValue(null);
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: { dbGetContentByXtreamId: lookup },
+            });
+            await service.getContentByXtreamId(
+                42,
+                'synthetic-source',
+                'movie',
+                identity
+            );
+            expect(lookup).toHaveBeenCalledWith(
+                42,
+                'synthetic-source',
+                'movie',
+                identity
+            );
+        }
+    );
+
     it('does not report success when the favorites worker rejects a conflicting identity', async () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,

@@ -33,7 +33,7 @@ export const MAX_LINES_OPTIONS = {
 };
 
 /**
- * Specs, E2E specs, and everything inside the E2E apps — the latter covers
+ * Unit tests, E2E specs, and everything inside the E2E apps — the latter covers
  * fixtures, harnesses and performance capture helpers, which are test
  * infrastructure even though they carry no `.spec`/`.e2e` suffix.
  * `.spec-data.ts` files are the unit-test counterpart of those fixtures:
@@ -42,6 +42,7 @@ export const MAX_LINES_OPTIONS = {
  */
 export const TEST_FILE_GLOBS = [
     '**/*.spec.ts',
+    '**/*.test.ts',
     '**/*.spec-data.ts',
     '**/*.e2e.ts',
     'apps/*-e2e/**/*.ts',

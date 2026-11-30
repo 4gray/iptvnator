@@ -71,7 +71,9 @@ test('known Home episode lists advance completion without reviving earlier gaps 
     ];
     data = save(data, episodes[1], 20, 1);
     data = save(data, episodes[2], 90, 2);
-    const lists = new Map([[parent.id, episodes]]);
+    const lists = new Map([
+        [tv.seriesListKey(episodes[0], parent, data)!, episodes],
+    ]);
     const next = tv.continueWatching(data, 8, lists);
     assert.equal(next[0]?.item.id, 'c');
     assert.equal(next[0]?.seconds, 0);
@@ -120,7 +122,9 @@ test('reset clears only the selected episode while Home can continue the remaini
     data = save(data, episodes[2], 90, 1);
     data = save(data, episodes[3], 20, 2);
     data = tv.setWatchState(data, episodes[3], 'reset', 3);
-    const lists = new Map([[parent.id, episodes]]);
+    const lists = new Map([
+        [tv.seriesListKey(episodes[0], parent, data)!, episodes],
+    ]);
     assert.equal(tv.seriesAction(parent, episodes, data)?.item.id, 'c');
     assert.equal(tv.continueWatching(data, 8, lists)[0]?.item.id, 'c');
     const single = tv.setWatchState(

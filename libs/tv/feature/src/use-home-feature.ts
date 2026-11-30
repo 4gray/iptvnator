@@ -15,15 +15,14 @@ export function useHomeFeature(
     lists = new Map<string, Media[]>(),
     revision = 0
 ) {
+    const favorites = tv.favoriteItems();
     const history = useMemo(
         () =>
             continueWatching(tv.data, 8, lists).map((progress) => {
                 const item = withSeriesContext(
                     progress.item,
-                    seriesForEpisode(progress.item, [
-                        ...tv.home,
-                        ...tv.data.favorites,
-                    ])
+                    seriesForEpisode(progress.item, [...tv.home, ...favorites]),
+                    true
                 );
                 return item === progress.item
                     ? progress
@@ -34,7 +33,7 @@ export function useHomeFeature(
             tv.data.positions,
             tv.data.activeId,
             tv.home,
-            tv.data.favorites,
+            favorites,
             revision,
         ]
     );
@@ -47,15 +46,15 @@ export function useHomeFeature(
     const progress = slides[index];
     const original =
         progress?.item ??
-        tv.data.favorites.find(
-            (m) => m.kind === 'movie' || m.kind === 'series'
-        ) ??
-        tv.data.favorites[0] ??
+        favorites.find((m) => m.kind === 'movie' || m.kind === 'series') ??
+        favorites[0] ??
         tv.home.find((m) => m.kind === 'movie') ??
         tv.home[0];
-    const parent =
-        original &&
-        seriesForEpisode(original, [...tv.home, ...tv.data.favorites]);
+    const parent = useMemo(
+        () =>
+            original && seriesForEpisode(original, [...tv.home, ...favorites]),
+        [original, tv.home, favorites]
+    );
     const source = tv.data.sources.find((s) => s.id === original?.sourceId);
     const item = useMemo<Media | undefined>(() => {
         if (!original) return undefined;
@@ -65,7 +64,7 @@ export function useHomeFeature(
             ...featured,
             poster: storedMediaPoster(original, source, [
                 ...tv.home,
-                ...tv.data.favorites,
+                ...favorites,
             ]),
             backdrop: featured.backdrop || saved?.backdrop,
             year: featured.year || saved?.year,

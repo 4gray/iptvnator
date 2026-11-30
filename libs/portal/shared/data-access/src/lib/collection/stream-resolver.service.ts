@@ -492,6 +492,10 @@ export class StreamResolverService {
         // verdict — except radio, whose directly usable commands have always
         // played as-is, so it keeps behaving like a row without flags.
         const snapshot = item.stalkerItem as StalkerLinkFlagSource | undefined;
+        const itvRadio =
+            item.radio === 'true' &&
+            (item.stalkerItem as StalkerPortalItem | undefined)
+                ?.favoritePlaybackType === 'itv';
         // Radio keeps its historical rule: a directly usable command plays as
         // as-is. That has to key off flag EVIDENCE, not merely a present
         // snapshot — a radio row persisted before the flags were carried has a
@@ -499,7 +503,9 @@ export class StreamResolverService {
         // fallback and start minting for exactly those rows. Mirrors
         // `withStalkerPlayer`'s radio branch; the two must not drift.
         const linkFlags =
-            item.radio === 'true' && !hasStalkerLinkFlagEvidence(snapshot)
+            item.radio === 'true' &&
+            !itvRadio &&
+            !hasStalkerLinkFlagEvidence(snapshot)
                 ? {
                       ...(snapshot ?? {}),
                       use_http_tmp_link: '0',
@@ -548,7 +554,8 @@ export class StreamResolverService {
             }
         }
 
-        const contentType = item.radio === 'true' ? 'radio' : 'itv';
+        const contentType =
+            item.radio === 'true' && !itvRadio ? 'radio' : 'itv';
         const params = {
             action: StalkerPortalActions.CreateLink,
             cmd: item.stalkerCmd ?? '',

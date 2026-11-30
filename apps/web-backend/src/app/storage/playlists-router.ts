@@ -42,7 +42,8 @@ export function createPlaylistsRouter(
             res.status(304).end();
             return;
         }
-        const document = playlists.get(id);
+        const meta = req.query['view'] === 'meta';
+        const document = meta ? playlists.getMeta(id) : playlists.get(id);
         if (!document) {
             throw new StorageRequestError(
                 404,
@@ -50,7 +51,7 @@ export function createPlaylistsRouter(
                 'Playlist not found.'
             );
         }
-        res.json(legacySourceDocument(document));
+        res.json(meta ? document : legacySourceDocument(document));
     });
 
     router.put('/playlists/:id', json, (req, res) => {

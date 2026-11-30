@@ -1,11 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { findParentSeries } from '@iptvnator/tv/data-access';
+import { findParentSeries, scopeViewingItems } from '@iptvnator/tv/data-access';
 import {
     LatestRequest,
     Media,
     nextEpisode,
+    findEpisode,
     recoverSeriesContext,
     seriesForEpisode,
+    seriesListKey,
+    xtreamMediaFavoriteHints,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -42,11 +45,12 @@ export function useVodSequence(tv: TvModel) {
                     )
                     .map(({ progress }) => progress.item)
               : [];
-        const parents = [...tv.home, ...tv.data.favorites];
+        const parents = [...tv.home, ...tv.favoriteItems()];
         if (tv.selected) parents.push(tv.selected);
         const result = new Map<string, { episode: Media; parent?: Media }>();
         for (const episode of candidates) {
-            const id = episode.parentId;
+            const parent = seriesForEpisode(episode, parents);
+            const id = seriesListKey(episode, parent, tv.data);
             if (
                 episode.kind !== 'episode' ||
                 episode.sourceId !== tv.data.activeId ||
@@ -56,20 +60,13 @@ export function useVodSequence(tv: TvModel) {
                 continue;
             result.set(id, {
                 episode,
-                parent: seriesForEpisode(episode, parents),
+                parent,
             });
             if (result.size === 3) break;
         }
         return result;
-    }, [
-        current,
-        home,
-        tv.data.history,
-        tv.data.activeId,
-        tv.home,
-        tv.data.favorites,
-        tv.selected,
-    ]);
+    }, [current, home, tv.data, tv.home, tv.selected]);
+    const currentKey = current ? targets.keys().next().value : undefined;
     // A delayed catalog can make an exact parent available without changing the episode.
     const key = JSON.stringify(
         Array.from(targets, ([id, { episode, parent }]) => [
@@ -77,6 +74,8 @@ export function useVodSequence(tv: TvModel) {
             episode.id,
             episode.seriesTitle,
             parent?.id,
+            parent?.raw.sharedFavoriteIncarnation,
+            parent && xtreamMediaFavoriteHints(parent),
         ])
     );
     useLayoutEffect(() => {
@@ -96,21 +95,22 @@ export function useVodSequence(tv: TvModel) {
         }, 15000);
         if (
             current &&
-            tv.episodes.some(
-                (e) =>
-                    e.id === current.id &&
-                    e.sourceId === current.sourceId &&
-                    e.parentId === current.parentId
-            )
+            currentKey &&
+            findEpisode(current, tv.episodes, source.provider)
         ) {
-            cache.current.lists.set(current.parentId!, tv.episodes);
+            cache.current.lists.set(currentKey, tv.episodes);
             if (cache.current.lists.size > 12)
                 cache.current.lists.delete(
                     cache.current.lists.keys().next().value!
                 );
         }
         const missing = Array.from(targets).filter(
-            ([id]) => !cache.current.lists.has(id)
+            ([id, { episode }]) =>
+                !findEpisode(
+                    episode,
+                    cache.current.lists.get(id) ?? [],
+                    source.provider
+                )
         );
         setBusy(!!missing.length);
         // Sequential loading bounds provider pressure; duplicate parents share one request.
@@ -129,17 +129,13 @@ export function useVodSequence(tv: TvModel) {
                         );
                     if (!parent) throw Error('Exact parent unavailable');
                     const detail = await client.details(parent, job.signal);
-                    const episodes = await client.episodes(detail, job.signal);
+                    const episodes = scopeViewingItems(
+                        await client.episodes(detail, job.signal),
+                        latest.current.data
+                    );
                     if (!lane.current.owns(job)) break;
                     // Require the exact current identity before accepting a successor.
-                    if (
-                        !episodes.some(
-                            (e) =>
-                                e.id === episode.id &&
-                                e.sourceId === source.id &&
-                                e.parentId === id
-                        )
-                    )
+                    if (!findEpisode(episode, episodes, source.provider))
                         throw Error('Episode unavailable');
                     cache.current.lists.set(id, episodes);
                     if (cache.current.lists.size > 12)
@@ -192,11 +188,14 @@ export function useVodSequence(tv: TvModel) {
         cache.current.client === tv.guideClient
             ? cache.current.lists
             : new Map<string, Media[]>();
+    const provider = tv.data.sources.find(
+        (source) => source.id === current?.sourceId
+    )?.provider;
     const supplied =
-        current && tv.episodes.some((e) => e.id === current.id)
+        current && findEpisode(current, tv.episodes, provider)
             ? tv.episodes
-            : (lists.get(current?.parentId ?? '') ?? []);
-    const next = current && nextEpisode(current, supplied);
+            : (lists.get(currentKey ?? '') ?? []);
+    const next = current && nextEpisode(current, supplied, provider);
     return {
         lists,
         revision,

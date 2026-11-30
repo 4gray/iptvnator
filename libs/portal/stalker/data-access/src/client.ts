@@ -13,7 +13,10 @@ export type {
     VodSeriesSeasonVm,
     StalkerMappedEpisode,
 } from './lib/stalker-series.adapters';
-export { resolveStalkerStaticPlaybackUrl } from './lib/stores/utils/stalker-link-semantics.utils';
+export {
+    resolveStalkerStaticPlaybackUrl,
+    hasStalkerLinkFlagEvidence,
+} from './lib/stores/utils/stalker-link-semantics.utils';
 export {
     resolveStalkerPlaybackUrl,
     shouldResolveMovieFileId,
@@ -23,7 +26,12 @@ export {
     sortVodSeriesSeasonsByNumber,
     sortEpisodesByNumber,
 } from './lib/stores/utils/stalker-sorting';
-export { StalkerPagedCatalog } from './lib/stalker-paged-client';
+export {
+    completeStalkerBulkRows,
+    stalkerBulkRows,
+    stalkerFavoritePageComplete,
+    StalkerPagedCatalog,
+} from './lib/stalker-paged-client';
 export { resolveStalkerArtwork } from './lib/stalker-artwork.utils';
 export { resolveStalkerEpisodeCommand } from './lib/stalker-episode-command';
 export type { StalkerEpisodeCommand } from './lib/stalker-episode-command';

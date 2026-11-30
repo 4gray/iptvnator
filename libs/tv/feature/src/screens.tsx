@@ -1,6 +1,9 @@
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
+import {
+    favoriteDisplayKey,
+    storedMediaPoster,
+} from '@iptvnator/tv/data-access';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
     Empty,
@@ -39,12 +42,16 @@ export function Home({
         [
             'favorite-channels',
             'Favorite channels',
-            tv.data.favorites.filter((m) => m.kind === 'live').slice(0, 8),
+            tv
+                .favoriteItems()
+                .filter((m) => m.kind === 'live')
+                .slice(0, 8),
         ],
         [
             'saved-movies',
             'Saved films',
-            tv.data.favorites
+            tv
+                .favoriteItems()
                 .filter((m) => m.kind === 'movie')
                 .slice(-12)
                 .reverse(),
@@ -52,7 +59,8 @@ export function Home({
         [
             'saved-series',
             'Saved series',
-            tv.data.favorites
+            tv
+                .favoriteItems()
                 .filter((m) => m.kind === 'series' || m.kind === 'episode')
                 .slice(-12)
                 .reverse(),
@@ -112,39 +120,48 @@ export function Home({
                         <h2>{title}</h2>
                         <HorizontalRail label={title}>
                             <div class="rail" data-tv-horizontal>
-                                {list.map((item) => (
-                                    <Poster
-                                        key={item.id}
-                                        focusKey={JSON.stringify([
-                                            'home',
-                                            railId,
-                                            item.id,
-                                        ])}
-                                        item={{
-                                            ...item,
-                                            title: mediaTitle(item),
-                                            poster: storedMediaPoster(
-                                                item,
-                                                tv.data.sources.find(
-                                                    (s) =>
-                                                        s.id === item.sourceId
+                                {list.map((item) => {
+                                    const source = tv.data.sources.find(
+                                        (candidate) =>
+                                            candidate.id === item.sourceId
+                                    );
+                                    const key = railId.startsWith('catalog-')
+                                        ? item.id
+                                        : favoriteDisplayKey(
+                                              item,
+                                              source?.provider
+                                          );
+                                    return (
+                                        <Poster
+                                            key={key}
+                                            focusKey={JSON.stringify([
+                                                'home',
+                                                railId,
+                                                key,
+                                            ])}
+                                            item={{
+                                                ...item,
+                                                title: mediaTitle(item),
+                                                poster: storedMediaPoster(
+                                                    item,
+                                                    source,
+                                                    [
+                                                        ...tv.home,
+                                                        ...tv.favoriteItems(),
+                                                    ]
                                                 ),
-                                                [
-                                                    ...tv.home,
-                                                    ...tv.data.favorites,
-                                                ]
-                                            ),
-                                        }}
-                                        open={() => actions.open(item)}
-                                        sourceName={sourceName(item)}
-                                    />
-                                ))}
+                                            }}
+                                            open={() => actions.open(item)}
+                                            sourceName={sourceName(item)}
+                                        />
+                                    );
+                                })}
                             </div>
                         </HorizontalRail>
                     </section>
                 ))}
             {!history.length &&
-            !tv.data.favorites.length &&
+            !tv.favoriteItems().length &&
             !tv.home.length &&
             !tv.busy ? (
                 <Empty>

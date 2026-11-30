@@ -1,5 +1,8 @@
 import { extractStalkerItemId } from '../stalker-item.normalizer';
-import { stalkerFavoriteReference } from './favorites-stalker-reference';
+import {
+    hasStalkerRadioTypeConflict,
+    stalkerFavoriteReference,
+} from './favorites-stalker-reference';
 
 describe('historical Stalker favorite references', () => {
     it('uses the displayed provider ID when an alternative stream ID differs', () => {
@@ -68,4 +71,18 @@ describe('historical Stalker favorite references', () => {
             })
         ).toEqual({ provider: 'stalker', kind: 'radio', id: '42' });
     });
+});
+
+it('accepts radio commands in generic live rows while rejecting explicit type conflicts', () => {
+    const row = { category_id: 'itv', stream_type: 'live' };
+    const radio = { ...row, cmd: 'ffrt4://radio/42/index.mp3' };
+    expect(hasStalkerRadioTypeConflict(row)).toBe(true);
+    expect(hasStalkerRadioTypeConflict(radio)).toBe(false);
+    expect(hasStalkerRadioTypeConflict({ ...radio, radio: false })).toBe(true);
+    expect(
+        hasStalkerRadioTypeConflict({ ...radio, stream_type: 'movie' })
+    ).toBe(true);
+    expect(hasStalkerRadioTypeConflict({ ...radio, category_id: 'vod' })).toBe(
+        true
+    );
 });

@@ -10,8 +10,13 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { Source } from '@iptvnator/tv/util';
 import { ProviderRequestError, ProviderTransport } from './transport';
+export type StalkerRequests = Pick<StalkerSession, 'request'>;
+export class StalkerSessionError extends Error {}
+export class StalkerUnsupportedMethodError extends Error {}
 /** One source, one serialized repair. Credentials never leave this configured backend. */
 export class StalkerSession {
+    generation = 0;
+    private repairAttempts = 0;
     private repair?: Promise<void>;
     private watchdog?: ReturnType<typeof setInterval>;
     private livePreparation?: Promise<void>;
@@ -134,17 +139,22 @@ export class StalkerSession {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
         this.source.token = result.token;
+        this.generation++;
         await this.save({ ...this.source });
         if (this.watchdog) clearInterval(this.watchdog);
         this.watchdog = undefined;
         this.liveInitialized = false;
     }
-    private async prepareLive(signal: AbortSignal): Promise<void> {
+    private async prepareLive(
+        signal: AbortSignal,
+        repairBudget: number | false = this.repairBudgetStart
+    ): Promise<void> {
         if (!this.source.full) return;
         if (!this.livePreparation) {
             this.livePreparation = this.pingLive(
                 this.liveInitialized ? '0' : '1',
-                this.lifetime.signal
+                this.lifetime.signal,
+                repairBudget
             )
                 .then((ok) => {
                     if (!ok || this.lifetime.signal.aborted) return;
@@ -166,7 +176,8 @@ export class StalkerSession {
     }
     private async pingLive(
         init: '0' | '1',
-        signal: AbortSignal
+        signal: AbortSignal,
+        repairBudget: number | false
     ): Promise<boolean> {
         const token = this.source.token;
         try {
@@ -178,10 +189,12 @@ export class StalkerSession {
                     cur_play_type: '0',
                     init,
                 },
-                signal
+                signal,
+                undefined,
+                repairBudget
             );
             if (init === '0' && token !== this.source.token)
-                return this.pingLive('1', signal);
+                return this.pingLive('1', signal, false);
             return true;
         } catch {
             // Compatible portals may not implement watchdog; playback remains authoritative.
@@ -189,15 +202,32 @@ export class StalkerSession {
         }
     }
 
+    private get repairBudgetStart() {
+        return this.repairAttempts - (this.repair ? 1 : 0);
+    }
+
+    private canStartOrJoinRepair(budget: number | false) {
+        return (
+            budget !== false &&
+            (this.repairAttempts === budget ||
+                (!!this.repair && this.repairAttempts === budget + 1))
+        );
+    }
+
     async request(
         params: Record<string, string | number>,
-        signal: AbortSignal
+        signal: AbortSignal,
+        afterRepair?: () => Promise<unknown>,
+        repairBudget: number | false = this.repairBudgetStart
     ): Promise<unknown> {
         if (signal.aborted || this.lifetime.signal.aborted)
             throw new DOMException('Aborted', 'AbortError');
         const liveLink =
             params.type === 'itv' && params.action === 'create_link';
-        if (liveLink) await this.prepareLive(signal);
+        const generation = this.generation;
+        if (liveLink) await this.prepareLive(signal, repairBudget);
+        if (afterRepair && generation !== this.generation) return afterRepair();
+        const couldRepair = this.canStartOrJoinRepair(repairBudget);
         const failedToken = this.source.token;
         let result;
         try {
@@ -212,29 +242,68 @@ export class StalkerSession {
             else throw error;
         }
         if (isStalkerAuthFailureResponse(result)) {
+            if (
+                repairBudget !== false &&
+                couldRepair &&
+                this.repairAttempts <= repairBudget + 1 &&
+                generation !== this.generation
+            )
+                return afterRepair
+                    ? afterRepair()
+                    : this.request(params, signal, undefined, false);
+            if (!this.canStartOrJoinRepair(repairBudget))
+                throw new StalkerSessionError(
+                    'Stalker rejected the repaired playback session.'
+                );
             if (this.source.token && this.source.token !== failedToken)
-                return this.request(params, signal);
+                return afterRepair
+                    ? afterRepair()
+                    : this.request(params, signal, undefined, false);
             if (!this.repair)
                 this.repair = (async () => {
+                    this.repairAttempts++;
                     this.source.token = undefined;
                     this.source.full = true;
                     await this.authenticate(this.lifetime.signal);
                 })().finally(() => {
                     this.repair = undefined;
                 });
-            await this.repair;
-            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            if (liveLink) await this.prepareLive(signal);
-            result = await this.raw(params, signal);
-            if (isStalkerAuthFailureResponse(result))
-                throw new Error(
-                    'Stalker rejected the session. Check account access and device identity.'
+            try {
+                await this.repair;
+            } catch (failure) {
+                if (
+                    signal.aborted ||
+                    this.lifetime.signal.aborted ||
+                    (failure as Error)?.name === 'AbortError'
+                )
+                    throw failure;
+                throw new StalkerSessionError(
+                    'Stalker could not repair the session. Check account access and retry.'
                 );
+            }
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            if (afterRepair) return afterRepair();
+            return this.request(params, signal, undefined, false);
         }
         const js = (result as { js?: { error?: unknown } })?.js;
-        if (js && typeof js === 'object' && js.error)
+        if (js && typeof js === 'object' && js.error) {
+            if (
+                typeof js.error === 'string' &&
+                /^method (?:is )?not supported[.!]?$/i.test(js.error.trim())
+            )
+                throw new StalkerUnsupportedMethodError(
+                    'Stalker could not complete this request.'
+                );
             throw new Error('Stalker could not complete this request.');
+        }
         return result;
+    }
+    playbackRequests(): StalkerRequests {
+        const repairBudget = this.repairBudgetStart;
+        return {
+            request: (params, signal, afterRepair) =>
+                this.request(params, signal, afterRepair, repairBudget),
+        };
     }
     dispose() {
         this.lifetime.abort();

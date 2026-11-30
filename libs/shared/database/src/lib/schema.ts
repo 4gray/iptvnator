@@ -116,6 +116,8 @@ export const content = sqliteTable(
         // display title. See ContentMetadataPatch in @iptvnator/shared/interfaces.
         tmdbId: integer('tmdb_id'),
         releaseYear: integer('release_year'),
+        catalogReleaseYear: integer('catalog_release_year'),
+        corroboratedReleaseYear: integer('corroborated_release_year'),
         originalTitle: text('original_title'),
         epgChannelId: text('epg_channel_id'),
         tvArchive: integer('tv_archive'),

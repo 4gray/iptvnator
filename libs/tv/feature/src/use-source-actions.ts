@@ -2,6 +2,10 @@ import { isCollectionView, isSavedView } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
 import { isBackKey, type Media, type Source } from '@iptvnator/tv/util';
+import {
+    isSharedFavorite,
+    scopeFavoriteSelection,
+} from '@iptvnator/tv/data-access';
 import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
 
@@ -109,7 +113,8 @@ export function useSourceActions(
         if (
             job.intent !== 'open' ||
             (job.item.kind === 'live' &&
-                isCollectionView(current.tv.route.view))
+                (isCollectionView(current.tv.route.view) ||
+                    isSharedFavorite(current.tv.data, job.item)))
         ) {
             const owned = { job, controller: new AbortController() };
             playback.current = owned;
@@ -189,7 +194,7 @@ export function useSourceActions(
         }
         current.setError('');
         const job: SourceRequest = {
-            item,
+            item: scopeFavoriteSelection(item, current.data),
             intent,
             origin,
             source: connection(source),
@@ -355,7 +360,18 @@ export function useSourceActions(
         )
             tv.setError('');
     }, [tv.route.view, tv.errorRetryLabel]);
+    const failed = playback.current?.job.item;
+    const unavailableFavorite =
+        !pending &&
+        tv.errorRetryLabel === 'Retry playback' &&
+        isSavedView(tv.route.view) &&
+        failed?.kind === 'live' &&
+        tv.data.favoritesMode === 'shared' &&
+        tv.isFavorite(failed)
+            ? failed
+            : undefined;
     return {
+        unavailableFavorite,
         open: (item: Media, origin?: NavigationOrigin) =>
             start(item, 'open', origin),
         play: (item: Media, origin?: NavigationOrigin) =>

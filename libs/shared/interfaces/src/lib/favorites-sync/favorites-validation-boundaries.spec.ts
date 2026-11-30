@@ -1,10 +1,57 @@
 import {
+    normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamExplicitReleaseYear,
+    normalizeXtreamFavoriteIdentity,
+    normalizeXtreamFavoriteReleaseYear,
+} from '../../favorites-sync';
+import {
     assertFavoriteLocalRecord,
     assertFavoriteState,
     parseFavoriteAddress,
     parseFavoriteReference,
     parseFavoriteSnapshot,
 } from './favorites-sync.validation';
+
+it('normalizes Xtream catalog date aliases without accepting placeholder years', () => {
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({
+            tmdb_id: '0',
+            tmdb: '00123',
+            year: 0,
+            release_year: '10000',
+            releasedate: '0000-00-00',
+            releaseDate: ' 1895-12-28 ',
+        })
+    ).toEqual({ tmdbId: 123, releaseYear: 1895 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '2000/03/19' })
+    ).toEqual({ tmdbId: undefined, releaseYear: 2000 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '31/12/2020' })
+    ).toEqual({ tmdbId: undefined, releaseYear: 2020 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releasedate: '31/12/20' })
+    ).toEqual({ tmdbId: undefined, releaseYear: undefined });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({
+            year: 1996,
+            releaseDate: '2021-01-01',
+        })
+    ).toEqual({ tmdbId: undefined, releaseYear: 1996 });
+    expect(
+        normalizeXtreamCatalogFavoriteIdentity({ releaseDate: false })
+    ).toEqual({ tmdbId: undefined, releaseYear: undefined });
+    expect(normalizeXtreamFavoriteReleaseYear('1895-12-28')).toBe(1895);
+});
+
+it('requires a bare numeric value for an explicit Xtream year', () => {
+    expect(normalizeXtreamExplicitReleaseYear(1895)).toBe(1895);
+    expect(normalizeXtreamExplicitReleaseYear(' 2020 ')).toBe(2020);
+    expect(normalizeXtreamExplicitReleaseYear('2020-01-01')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear('31/12/2020')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear('0')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear(undefined)).toBeUndefined();
+});
 import type {
     FavoriteLocalRecord,
     FavoriteSnapshot,
@@ -20,6 +67,35 @@ const address = {
 };
 
 describe('favorites protocol trust boundaries', () => {
+    it.each([
+        [undefined, { releaseYear: undefined, tmdbId: undefined }],
+        [
+            { releaseYear: '1895', tmdbId: '00042' },
+            { releaseYear: 1895, tmdbId: 42 },
+        ],
+        [
+            { releaseYear: 2101, tmdbId: 0 },
+            { releaseYear: 2101, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: true, tmdbId: {} },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: '10000', tmdbId: '9007199254740992' },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+        [
+            { releaseYear: '0000', tmdbId: '1e2' },
+            { releaseYear: undefined, tmdbId: undefined },
+        ],
+    ])(
+        'normalizes only supported favorite identity hints (%j)',
+        (input, expected) => {
+            expect(normalizeXtreamFavoriteIdentity(input)).toEqual(expected);
+        }
+    );
+
     it.each([
         null,
         {},

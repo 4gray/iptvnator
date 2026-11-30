@@ -1483,9 +1483,19 @@ The Stalker live route and radio route intentionally share
 - Radio always uses the inline audio player. External player settings are
   ignored for Stalker radio, matching M3U radio behavior.
 - Radio stations opened from favorites or recently viewed remain live
-  collection items with `radio: 'true'`; the shared collection resolver uses
-  `create_link` with `type=radio`, skips EPG loading, and renders the same
+  collection items with `radio: 'true'`. The shared collection resolver uses
+  the endpoint that confirmed the station for `create_link`, skips EPG loading,
+  and renders the same
   `AudioPlayerComponent` layout instead of the Stalker VOD detail layout.
+  The shared radio classifier recognizes `favoriteContentType: 'radio'`, keeping
+  hydrated radio IDs distinct from TV IDs. Receiving lookups in TV and Electron/PWA
+  reject explicit non-radio type information before adding endpoint-inferred flags.
+  The shared radio classifier allows a generic live category or stream type
+  when a positive `radio` flag, a radio type or a recognized radio command
+  marks the row. In a command URL, `radio` must be the authority. The provider
+  ID must still match the saved station. Negative radio flags and conflicting
+  explicit stream or favorite types reject the row.
+  Numeric category IDs carry no radio or TV type information.
 - Some Stalker portals do not expose radio categories. Radio category loading
   falls back to a synthetic every-item category (`category_id: '*'`,
   `labelKey: 'PORTALS.ALL_RADIO'`) so the station list can still be loaded.
@@ -2174,15 +2184,45 @@ receiving device before movie/live/radio playback. Live lookup first uses
 `get_all_channels`; bounded paged lookup covers unsupported bulk endpoints and
 VOD/radio/series. A title is only a search hint; it never substitutes for ID and
 series-origin equality. Fresh category metadata still passes parental locking.
+Radio favorites whose lookup finds no match or returns upstream HTTP 501 can use an exact ITV row
+with an explicit radio marker. The receiving device checks that ITV category's
+lock using the same genre fields as browsing. It uses ITV to create the link
+while keeping the collection item typed as radio.
 Command lookup also reads `info.name` from normalized VOD selections, retaining
 the saved title search before the bounded unfiltered scan.
-It accepts both the persisted stream-first ID and the legacy row ID, preserving
+It accepts both row IDs and historical stream-ID aliases, preserving
 kind and series-origin checks. Matching rows across the searched pages must agree
 on one provider identity and command; conflicting aliases are unavailable. The
 resolved item retains the requested favorite ID and rechecks local parental locks.
 An ID matching only a legacy row alias cannot be accepted from a title-filtered
 result: its unfiltered scan must finish within the existing 20-page bound. An
 incomplete scan or a conflicting canonical stream identity remains unavailable.
+TV and the renderer both verify the advertised row count before treating a
+bulk or ordered result as complete. A first response containing the full declared
+total remains complete even if the advertised page size is smaller. Without an ordered count, an empty page
+confirms the end of the scan, including after a short page. Malformed rows
+or a malformed advertised total invalidate the page before it can count
+toward completion. A decimal string with a zero fractional part is an integer
+count. Blank totals are treated as unreported. Ordinary browsing retains its
+legacy numeric count formats independently of favorite coverage. A coverage gap does
+not stop the bounded TV or renderer scan. Later wire pages can validate exact
+matches at their requested offsets even when the first page repeats an identity
+and has not established a verified total. Coverage gaps
+still prevent legacy alias acceptance.
+Missing or non-array favorite-page data leaves coverage incomplete while ordinary
+catalog loads still report the invalid reply. Repeated provider identities across
+pages leave coverage incomplete even when display fields or optional type labels
+differ. Coverage uses the same endpoint-specific references as favorite matching,
+including distinct series modes. An ITV row's own type determines its identity
+when a live channel and a radio station share an ID. Both TV and Electron/PWA
+retain the observed rows as collision evidence.
+The same rule applies within an ordered page or a bulk reply with an advertised
+row count. An uncounted bulk list can retain unrelated duplicates for an exact match.
+Valid rows from incomplete or partly malformed replies still establish command
+collision evidence in TV and Electron/PWA. They cannot become playback
+candidates until their response passes completeness validation.
+Ordinary browsing retains ID-less objects in their wire positions; favorite
+completeness validation does not filter them ahead of client-page slicing.
 Resolved commands remain local and never enter a shared snapshot. The global
 collection detail host reuses an open detail for the same item during polling,
 so background membership updates cannot cancel an in-flight playback request.

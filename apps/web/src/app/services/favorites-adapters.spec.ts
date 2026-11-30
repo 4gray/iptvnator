@@ -440,6 +440,96 @@ describe('favorite provider references and projections', () => {
         expect(projected.favorites).toEqual([]);
         expect(source.favorites).toEqual(['one']);
     });
+    it('keeps and removes a native shared favorite using its corroborated catalog copy', async () => {
+        const ref = { provider: 'xtream', kind: 'movie', id: '42' } as const;
+        const snapshot = {
+            title: 'Synthetic saved film',
+            tmdbId: '77',
+            releaseYear: '2001',
+        };
+        const state = { revision: 1, member: true, snapshot };
+        const entry: FavoriteEntry = {
+            address: {
+                instanceId: 'nas',
+                scope: 'shared',
+                sourceId: 'source',
+                sourceIncarnation: 'first',
+                content: ref,
+            },
+            record: { base: state, state, pending: [] },
+        };
+        const set = jest.fn();
+        const client = {
+            contexts: new Map(),
+            options: { consent: () => 'consent' },
+            entries: async () => [entry],
+            set,
+        } as unknown as FavoritesSyncClient;
+        const catalog = {
+            id: 10,
+            title: snapshot.title,
+            category_id: 8,
+            tmdb_id: 77,
+            release_year: 2000,
+            corroborated_release_year: 2001,
+            xtream_id: 42,
+            type: 'movie',
+        };
+        const raw = {
+            getFavorites: async () => [],
+            getContentByXtreamId: async () => catalog,
+        } as unknown as IXtreamDataSource;
+        const adapter = new FavoritesXtreamAdapter(
+            client,
+            () => true,
+            true,
+            unlocked
+        );
+        expect((await adapter.project(raw, 'source'))[0]).toMatchObject({
+            id: 10,
+            category_id: 8,
+            release_year: 2001,
+            corroborated_release_year: 2000,
+            catalog_status: 'present',
+        });
+        const selected = {
+            id: 10,
+            providerId: 42,
+            type: 'movie',
+            identity: { tmdbId: 77, releaseYear: 2000 },
+        };
+        expect(
+            await adapter.invoke(raw, 'isFavorite', [selected, 'source'])
+        ).toBe(true);
+        const unrelated = {
+            ...selected,
+            identity: { ...selected.identity, releaseYear: 2002 },
+        };
+        expect(
+            await adapter.invoke(raw, 'isFavorite', [unrelated, 'source'])
+        ).toBe(false);
+        await adapter.invoke(raw, 'removeFavorite', [selected, 'source']);
+        expect(set).toHaveBeenCalledWith('source', ref, false, snapshot);
+
+        snapshot.releaseYear = '2000';
+        expect((await adapter.project(raw, 'source'))[0]).toMatchObject({
+            id: 10,
+            release_year: 2000,
+            corroborated_release_year: 2001,
+        });
+
+        snapshot.releaseYear = '2001';
+        Object.assign(snapshot, { tmdbId: undefined });
+        expect((await adapter.project(raw, 'source'))[0]).toMatchObject({
+            id: null,
+            catalog_missing_reason: 'identity_conflict',
+            corroborated_release_year: null,
+        });
+        expect(
+            await adapter.invoke(raw, 'isFavorite', [selected, 'source'])
+        ).toBe(false);
+    });
+
     it('does not promote an incompatible native catalog row or nullable SQLite optionals', async () => {
         const ref = {
             provider: 'xtream' as const,

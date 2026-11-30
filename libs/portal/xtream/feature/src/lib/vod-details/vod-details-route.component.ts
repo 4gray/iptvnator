@@ -32,10 +32,10 @@ import {
 } from '@iptvnator/ui/components';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
-    registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { registerContentMetadataBackfill } from '../content-metadata-backfill';
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
@@ -265,7 +265,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 const started = await this.playback.startResolvedPlayback(
                     playback,
                     isCurrent,
-                    player
+                    player,
+                    this.selectedItem()?.movie_data
                 );
                 if (started) {
                     // A switch mounts a DIFFERENT stream in the same host, so
@@ -335,6 +336,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             playlistId: () => this.xtreamStore.currentPlaylist()?.id,
             xtreamId: () => this.selectedVodId(),
             info: () => this.selectedVodInfo(),
+            resolvePatch: this.selection.resolveCollectionPatch,
         });
     }
 
@@ -530,18 +532,65 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return this.msUi.formatPosition();
     }
 
-    toggleFavorite(): void {
+    async toggleFavorite(): Promise<void> {
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) {
             return;
         }
 
+        const vodId = this.route.snapshot.params['vodId'];
+        const info = this.selectedVodInfo();
+        let identity = xtreamDetailContentMetadata(info);
+        const resolve = this.selection.resolveCollectionPatch();
+        if (identity && resolve) {
+            const selectionKey = this.playbackSessionKey();
+            const patch = identity;
+            const confirmed = await resolve(patch)
+                .then(async (selection) => {
+                    if (
+                        selection?.row &&
+                        (selection.row.release_year == null ||
+                            selection.corroboratingCatalogYear !== undefined) &&
+                        this.playbackSessionKey() === selectionKey
+                    ) {
+                        await this.xtreamStore.backfillContentMetadata({
+                            xtreamId: vodId,
+                            contentType: 'movie',
+                            playlist: this.xtreamStore.currentPlaylist,
+                            contentId: selection.row.id,
+                            patch: {
+                                ...patch,
+                                tmdbId: selection.identity.tmdbId,
+                                ...(selection.corroboratingCatalogYear !==
+                                undefined
+                                    ? {
+                                          corroboratingCatalogYear:
+                                              selection.corroboratingCatalogYear,
+                                      }
+                                    : {}),
+                            },
+                        });
+                    }
+                    return selection;
+                })
+                .catch(() => undefined);
+            if (this.playbackSessionKey() !== selectionKey) return;
+            if (!confirmed) {
+                this.notifications.error(
+                    confirmed === null
+                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+                );
+                return;
+            }
+            identity = confirmed.identity;
+        }
         this.xtreamStore.toggleFavorite(
-            this.route.snapshot.params['vodId'],
+            vodId,
             playlist.id,
             'movie',
-            this.selectedVodInfo()?.backdrop_path?.[0],
-            xtreamDetailContentMetadata(this.selectedVodInfo()) ?? undefined
+            info?.backdrop_path?.[0],
+            identity ?? undefined
         );
 
         this.favoritePulse.set(true);

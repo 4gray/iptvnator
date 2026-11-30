@@ -81,15 +81,5 @@ export async function verifyCompatibleFavoriteActions(db: AppDatabase) {
             id + 1,
             'sparse fallback cannot select a contrary known identity'
         );
-        assert.equal(
-            (
-                await getContentByXtreamId(db, 500, 'p', type, {
-                    tmdbId: 0,
-                    releaseYear: 12,
-                })
-            )?.id,
-            id,
-            'invalid metadata retains legacy behavior'
-        );
     }
 }

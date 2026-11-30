@@ -13,6 +13,16 @@ async function editSaved(
     page: Page,
     edit: 'complete' | 'historical' | 'historical-complete'
 ) {
+    // Retire the app before replacing persisted history so background saves cannot overwrite the fixture.
+    const address = page.url();
+    await page.route(address, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+    );
+    try {
+        await page.goto(address);
+    } finally {
+        await page.unroute(address);
+    }
     await page.evaluate(
         (action) =>
             new Promise<void>((resolve, reject) => {

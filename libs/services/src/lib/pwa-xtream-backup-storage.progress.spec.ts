@@ -628,20 +628,43 @@ describe('PWA restore list receipts', () => {
 
     it('uses canonical receipts for legacy pending state without an ID', async () => {
         const { storage, read, deny } = fixture();
-        const legacy = { ...state };
+        const legacy: XtreamPendingRestoreState = {
+            ...state,
+            hiddenCategories: [{ categoryType: 'movies', xtreamId: 7 }],
+        };
         delete legacy.favoritesRestoreId;
+        const [original] = legacy.favorites;
+        legacy.favorites = [
+            { ...original, snapshot: { title: 'Synthetic archived movie' } },
+        ];
         deny(KEYS.collectionItems);
-        await expect(
-            new PwaXtreamBackupStorage(storage).restore('p', legacy)
-        ).rejects.toThrow();
+        const backup = new PwaXtreamBackupStorage(storage);
+        await expect(backup.restore('p', legacy)).rejects.toThrow();
+        expect(backup.exportInto(entry).userState.hiddenCategories).toEqual(
+            legacy.hiddenCategories
+        );
         writeXtreamUserDataMap(storage, KEYS.favorites, { p: [] });
+        editPwaXtreamVisibility(storage, 'p', 'movies', new Map([[7, true]]));
         deny();
-        await new PwaXtreamBackupStorage(storage).restore('p', {
-            playbackPositions: legacy.playbackPositions,
-            recentlyViewed: legacy.recentlyViewed,
-            favorites: legacy.favorites,
-            hiddenCategories: [],
-        });
+        const pending = {
+            ...legacy,
+            favorites: [
+                {
+                    ...original,
+                    snapshot: {
+                        title: 'Synthetic archived movie',
+                        releaseYear: 1895,
+                    },
+                },
+            ],
+        };
+        expect(
+            backup.exportInto(entry, pending).userState.hiddenCategories
+        ).toEqual([]);
+        await backup.restore('p', pending);
         expect(read(KEYS.favorites).p).toEqual([]);
+        expect(
+            backup.exportInto(entry, pending).userState.hiddenCategories
+        ).toEqual([]);
     });
 });

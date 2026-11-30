@@ -131,6 +131,10 @@ function playedSnapshot(
         poster_url: played.posterUrl || compatible?.poster_url || '',
         rating: compatible?.rating ?? '',
         added: compatible?.added ?? '',
+        ...(compatible && {
+            catalog_status: 'present',
+            catalog_release_year: compatible.catalog_release_year,
+        }),
         ...identity,
         backdrop_url: patch?.backdropUrl || compatible?.backdrop_url,
         original_title: patch?.originalTitle || compatible?.original_title,

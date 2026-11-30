@@ -8,6 +8,19 @@ function visibleChannels() {
     );
 }
 export const categoryKey = (id: string) => `live-category:${id}`;
+export const canRestoreChannelFocus = () => {
+    const modal = document.querySelector('[data-tv-modal]');
+    const surface = modal
+        ? modal.closest('.channels-overlay')
+        : !document.querySelector('.native-player.fullscreen') &&
+          document.querySelector('main .live-layout .channel-pane');
+    return (
+        !!surface &&
+        !document.activeElement?.matches(
+            '[data-focus="channels-close"], [data-tv-modal] button:active'
+        )
+    );
+};
 export function useLiveBrowse(tv: TvModel) {
     const [categoriesOpen, setCategoriesOpen] = useState(true);
     const source = useRef(tv.data.activeId);
@@ -56,7 +69,12 @@ export function useLiveBrowse(tv: TvModel) {
             if (changed && tv.route.view === 'live') {
                 tv.setRoute({ ...tv.route, category: '', query: '', page: 0 });
                 if (focusKey() !== 'source-picker')
-                    restoreFocus(categoryKey(''));
+                    restoreFocus(
+                        categoryKey(''),
+                        '',
+                        undefined,
+                        canRestoreChannelFocus
+                    );
             }
         }
     }, [tv.data.activeId, tv.route.view]);
@@ -90,7 +108,9 @@ export function useLiveBrowse(tv: TvModel) {
         )
             restoreFocus(
                 pending.current || tv.catalog.items[0]?.id || '',
-                'live-categories'
+                'live-categories',
+                undefined,
+                canRestoreChannelFocus
             );
         pending.current = null;
     }, [categoriesOpen, tv.catalog.items, tv.catalogError]);
@@ -98,11 +118,18 @@ export function useLiveBrowse(tv: TvModel) {
         if (!categoriesOpen)
             restoreFocus(
                 pending.current || 'live-categories',
-                'live-categories'
+                'live-categories',
+                undefined,
+                canRestoreChannelFocus
             );
         if (categoriesOpen && returning.current) {
             returning.current = false;
-            restoreFocus(categoryKey(tv.route.category), categoryKey(''));
+            restoreFocus(
+                categoryKey(tv.route.category),
+                categoryKey(''),
+                undefined,
+                canRestoreChannelFocus
+            );
         }
     }, [categoriesOpen]);
     return {

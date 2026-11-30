@@ -13,6 +13,7 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     ContentMetadataPatch,
     PortalRecentItem,
+    type XtreamVodMovieData,
 } from '@iptvnator/shared/interfaces';
 import {
     XTREAM_DATA_SOURCE,
@@ -24,7 +25,8 @@ export interface RecentlyViewedItem extends PortalRecentItem {
     content_id: number | string | null;
 }
 
-const recentOperations = () => import('./xtream-recent-operations');
+export const loadXtreamRecentOperations = () =>
+    import('./xtream-recent-operations');
 const captureRecentOwner = (playlistId: string) =>
     captureHistoryOwner(
         sourceConnection()?.instanceId,
@@ -53,7 +55,8 @@ export const withRecentItems = function () {
                         refresh = () => {
                             if (current()) loadRecentItems(playlist);
                         };
-                        const { loadXtreamRecent } = await recentOperations();
+                        const { loadXtreamRecent } =
+                            await loadXtreamRecentOperations();
                         const items = await loadXtreamRecent(
                             dataSource,
                             playlist.id
@@ -69,7 +72,7 @@ export const withRecentItems = function () {
             return {
                 loadRecentItems,
                 async prepareRecentActions(): Promise<void> {
-                    await recentOperations();
+                    await loadXtreamRecentOperations();
                 },
             };
         }),
@@ -85,6 +88,7 @@ export const withRecentItems = function () {
                     playlist: Signal<{ id: string } | null | undefined>;
                     backdropUrl?: string;
                     playedContent?: XtreamPlayedContent;
+                    movieData?: XtreamVodMovieData;
                 }>(
                     pipe(
                         switchMap(async ({ playlist, ...item }) => {
@@ -92,7 +96,7 @@ export const withRecentItems = function () {
                             if (!playlistId) return;
                             const current = captureRecentOwner(playlistId);
                             const { recordXtreamRecent } =
-                                await recentOperations();
+                                await loadXtreamRecentOperations();
                             if (!current()) return;
                             const items = await recordXtreamRecent(
                                 dataSource,
@@ -108,30 +112,27 @@ export const withRecentItems = function () {
                     )
                 ),
                 async backfillContentMetadata({
-                    xtreamId,
-                    contentType,
                     playlist,
-                    patch,
+                    ...target
                 }: {
                     xtreamId: number | string;
                     contentType: 'live' | 'movie' | 'series';
                     playlist: Signal<{ id: string } | null | undefined>;
                     patch: ContentMetadataPatch;
+                    contentId?: number;
                 }): Promise<void> {
                     const playlistId = playlist()?.id;
                     if (!playlistId) return;
                     const current = captureRecentOwner(playlistId);
                     const { backfillXtreamRecentMetadata } =
-                        await recentOperations();
+                        await loadXtreamRecentOperations();
                     if (!current()) return;
                     await backfillXtreamRecentMetadata(
                         dataSource,
                         runtime.supportsXtreamSqliteDataSource,
                         {
                             playlistId,
-                            xtreamId,
-                            contentType,
-                            patch,
+                            ...target,
                         },
                         current
                     );
@@ -152,7 +153,7 @@ export const withRecentItems = function () {
                     pipe(
                         switchMap(async (item) => {
                             const { removeXtreamRecent } =
-                                await recentOperations();
+                                await loadXtreamRecentOperations();
                             const items = await removeXtreamRecent(
                                 dataSource,
                                 item

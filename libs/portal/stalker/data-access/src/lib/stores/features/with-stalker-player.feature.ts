@@ -399,13 +399,16 @@ export function withStalkerPlayer() {
                     // rather than start minting, or a portal whose radio
                     // `create_link` never worked would lose playback it has.
                     // ITV and VOD have no such history and stay conservative.
-                    const radioLinkFlags = hasStalkerLinkFlagEvidence(item)
-                        ? item
-                        : {
-                              ...item,
-                              use_http_tmp_link: '0',
-                              use_load_balancing: '0',
-                          };
+                    const playbackType = item.favoritePlaybackType ?? 'radio';
+                    const radioLinkFlags =
+                        playbackType === 'itv' ||
+                        hasStalkerLinkFlagEvidence(item)
+                            ? item
+                            : {
+                                  ...item,
+                                  use_http_tmp_link: '0',
+                                  use_load_balancing: '0',
+                              };
                     const streamUrl = await fetchStalkerPlaybackLink(
                         requestDeps,
                         {
@@ -413,7 +416,7 @@ export function withStalkerPlayer() {
                             selectedContentType:
                                 storeState.selectedContentType(),
                             cmd: item.cmd,
-                            forcedContentType: 'radio',
+                            forcedContentType: playbackType,
                             linkFlags: radioLinkFlags,
                         }
                     );

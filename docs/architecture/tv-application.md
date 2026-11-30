@@ -247,8 +247,9 @@ apply. Navigating away during a write waits for its outcome before acknowledging
 Settings can connect independently to the self-hosted `/v1` server-storage API.
 The client verifies service, API version, storage mode and instance identity before
 sending a saved token or writes. Redirects are refused. A changed instance requires
-an explicit reconnect; a failed/aborted/invalid read never replaces the cached
-sources. A snapshot becomes visible only after the TV IndexedDB transaction commits.
+an explicit reconnect; a failed, aborted or invalid read never replaces the cached
+sources. A TV-only refresh that cannot confirm source identity keeps the previous
+source list and its contexts together for offline playback. A snapshot becomes visible only after the TV IndexedDB transaction commits.
 Startup, visible app return and a 60-second foreground timer refresh sources while
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
@@ -270,11 +271,428 @@ The server controls linked source configuration. Edit/delete happen in the PWA;
 refresh applies changes and removes missing server entries, retaining local viewing
 data and restoring an original local source when one was linked. Disconnect restores
 original local configurations and keeps other downloaded sources as local copies.
-Favorites, history, progress and TV preferences are not synchronized in this phase.
+History, progress and TV preferences stay on the TV.
 Source credentials are cached locally just like manually entered TV sources.
 Custom header fields are retained for copying; only the existing M3U parser's
 User-Agent option is applied here. Native video still cannot attach arbitrary
 provider headers, and this change does not add Xtream header handling.
+
+### Shared favorites
+
+Library & sync offers a separate opt-in for favorites when the server advertises
+`favorites-v1`. The TV verifies the server instance and source incarnation,
+receives current memberships, and then sends queued edits for verified sources.
+A source that fails to refresh keeps its own edits queued while healthy sources
+can synchronize. An instance change or rejected access stops refresh. Operations and their
+optimistic projection commit together in IndexedDB. A conflicting receipt
+retires the queued sequence if the server already matches the TV's final choice.
+Each queued edit uses the preceding operation's revision while its receipt is
+pending, including when a refresh has already seen the server apply it.
+Clicks capture their desired membership from the current projection and earlier
+pending local clicks. Server refreshes cannot invert that intention. Identity
+preparation is ordered per provider address; unrelated addresses remain independent.
+Xtream IDs with leading zeros share the same pending projection and edit queue.
+Retries join that order and retain their source and consent guards. Pending
+clicks from a retired source incarnation cannot affect a new selection’s desired
+membership.
+That check includes the selection’s captured edit scope, even when a stale
+card is clicked after the replacement context has already arrived.
+Divergent edits pause for an explicit choice in Library & sync, retaining
+the unsent Xtream sequence for local replay. Confirming the TV choice retains
+that sequence locally until the fresh operation settles. This includes
+two Xtream saves with contradictory identity hints at the same provider ID.
+Confirming the TV choice sends a fresh operation against the received server
+revision.
+For a confirmed Xtream removal, the operation uses the current server identity
+while its local replay retains the originally selected title.
+Disconnecting or changing consent ends the old scope. The TV retains the selected
+item for an unsent edit independently
+of the server's projection. Disconnect restores those edits and drops the shared
+projection. Choosing **This TV only** during server verification cancels
+the pending enable and its confirmed upload. Turning sharing off restores the local archive and
+applies unsent Xtream edits in order, even when successive edits use the same
+provider ID for different titles. Removing a TV-only
+favorite requires no server connection, including on a linked source.
+Replacing a stored M3U payload retires its favorite context and applies its
+unsent manual edits to the local archive in the same update.
+Catalog and favorite selections keep the source incarnation from when they
+were opened. An old selection cannot edit a replacement source, even when the
+account configuration matches. Bulk upload keeps archived favorites with a known
+retired incarnation local, even if the archive was reopened for viewing.
+Archived and shared membership remain separate when the new source reuses a
+provider ID. An archived favorite with a verified retired incarnation cannot
+resolve playback through its replacement. Removing that archive card changes
+only the local archive.
+Shared Stalker removals hide matching local cards by their typed provider
+reference, including archives saved before verification of the current source.
+URL-based M3U removal and replay are scoped to the verified incarnation. Replayed
+saves stamp the queued address's incarnation on the matching archive copy or
+the newly saved entry. Disconnecting preserves that
+scope for archive edits and allows playback through the local source.
+Retiring or replacing a verified source incarnation recreates its provider and invalidates
+catalog/Home caches. First verification keeps current playback; each completed
+connection has a new catalog generation so cached rows cannot survive replacement.
+Verification after retirement also reloads rows fetched during the unverified interval.
+A confirmed replacement drops shared projections from older incarnations after
+restoring unsent manual edits to the local archive.
+Archived viewing aliases capture that edit scope separately from their original
+checkpoint identity. Reopening a private archive captures the current source;
+an already open selection retains its original scope.
+Offline edits require a previously verified context. An access refusal survives
+restart and disables offline edits and queued conflict choices until the app
+verifies the instance and gets a valid authenticated source context again.
+Both requests must start after the latest refusal.
+Both conflict choices verify the instance and obtain a fresh authenticated source
+context before changing the outbox. Cached revisions cannot discard unresolved
+edits after refusal, replacement or an unverified connection.
+
+Enabling sharing can import TV favorites with explicit confirmation. Previously
+recorded server choices are preserved. Import skips any favorite removed from the
+TV while the server list is loading. Episodes and favorites on unlinked sources
+stay local. M3U URL sources use the provider parser to match exact URL hashes.
+Delivery leaves a failed source queued and continues with other verified sources;
+access refusal, instance replacement and cancellation stop the whole pass.
+Sources retired before membership lookup or during delivery count as unrefreshed; status asks for
+a library-source refresh instead of reporting a successful synchronization.
+This includes linked sources replaced while an earlier source lookup is pending.
+URL-valued display fields stay out of shared favorite snapshots. Invalid
+category IDs are omitted while valid identity hints are kept.
+Bulk import prepares references before writing the outbox in one update. The
+update indexes the current archive and reuses one private copy of the outbox.
+Membership refresh and delivery finish before loading provider playlists for
+display. A new edit can start delivery during that load. Background refreshes
+hydrate cold URL playlists sequentially, bounding in-flight download and hashing
+work without holding membership delivery. Removed or disconnected sources are skipped.
+Each favorites playlist download has a 35-second deadline so later sources can
+refresh even when an earlier playlist stalls. Source activation keeps its longer
+download budget.
+Membership polls keep an active hydration batch running and coalesce waiting
+batches to the latest one. A waiting manual refresh retains its reload request.
+Hydration queues before delivery releases its lane, so a follow-up edit cannot
+drop an explicit playlist reload.
+Accepting a manual refresh also retires older in-flight M3U cache and availability
+writes; an obsolete response cannot offer removal before the forced read finishes.
+Each deferred source captures its generation when queued, including sources
+waiting behind the current download, so they cannot adopt the newer generation.
+Playback and disconnection cancel pending work. Consent and connection changes
+retire the hydration scope; retired results cannot merge into a replacement.
+Completed availability updates use the latest successful membership summary,
+so slow batches cannot leave status blank or overwrite a newer sync failure.
+Delivery errors publish immediately even while an older playlist batch is pending.
+Received memberships still hydrate after an unrelated delivery failure, without
+replacing its error status with a successful availability summary.
+Unknown M3U availability displays “Loading favorites” until a lookup completes.
+Background refreshes reuse up to eight URL indexes for five minutes. Scanning
+more sources downloads the overflow without evicting the active indexes.
+URL index keys include the verified server, library source and source incarnation;
+recreating a playlist at the same URL cannot reuse its retired availability.
+A manual refresh or an explicit channel save reloads the playlist and retires
+in-flight cache and availability writes
+before queueing its intent. A deferred lookup can update availability only in
+the generation it started in. A successful lookup can still update availability
+after a newer membership ACK without reverting that ACK or resurrecting a removal.
+That lookup updates availability only for hashes its original member list checked;
+an older tombstone cannot hide a save acknowledged during the lookup.
+An explicit save from the exact URL selection clears an older missing result
+immediately, including offline; importing the archive alone does not. A later
+successful playlist read can confirm that the URL is missing again.
+Library & sync offers removal after a successful playlist read confirms the
+favorite URL hash is missing. The last successful lookup stays in effect
+through a failed or truncated playlist refresh. A row without a stream URL
+invalidates the new favorite index. A queued removal also applies to an archived
+copy if the TV switches back to local mode before delivery.
+Failed refresh status counts only previously confirmed missing hashes; cached
+playable favorites stay available while the source error is reported separately.
+A confirmed missing hash hides exact archived URL copies while shared mode is
+active; the archive remains available after switching back to TV-only mode.
+Shared Stalker snapshots carry no playback commands. The TV confirms one
+unambiguous provider row in the current provider session before playback or
+episode lookup, including for edits just acknowledged by the server and saved
+items resumed after restart. Resuming a shared series episode verifies the
+parent and matches the episode against the current provider response. Repairs
+to parent presentation match and preserve this typed reference and source
+incarnation, including colliding embedded and lazy series IDs. Legacy local
+parents retain the mode encoded in their provider row. A repaired provider
+session retires commands verified with its earlier token. A repair triggered by
+link creation restarts the shared lookup before retrying the command.
+A regular Stalker episode resumes by its provider episode ID and number even when
+an earlier season changes its displayed slot. Embedded episodes stay scoped to
+their single verified parent row. Episode progress scoping and Next use the same
+regular episode identity.
+Playback allows one session repair, then reports another rejection. Lookups
+discard pages and episodes collected across a repair before caching commands,
+including when mixed-session rows caused an ambiguity error during the scan.
+The repair budget covers catalog, episode, file, watchdog and link requests for
+the whole playback attempt.
+Joining an already active repair also consumes that budget, including across
+later lookup or link calls in the same playback. Failed handshakes consume it too.
+Delayed responses use the repair budget captured for the playback, even after
+an active handshake has failed and cleared. A completed concurrent repair is
+recognized by session generation even when the portal reuses its token.
+Successful link replies also recheck that generation before playback.
+Selecting an already verified episode preserves its raw object and inherits
+the shared source scope from its parent, keeping verification session-bound.
+Authentication failures stop
+catalog fallbacks, while unsupported catalog endpoints may still use a fresh
+bulk exact match after the bounded unfiltered collision check.
+Repeated provider identities across pages do not count toward complete catalog
+coverage when display fields change. Their valid rows still establish collision
+evidence. Regular, lazy and embedded series count as distinct identities.
+Both the initial request and its single repaired retry classify HTTP 401/403;
+a second rejection stops the lookup without another catalog fallback.
+TV and web write the
+same typed reference, preferring the catalog row ID. Older stream-ID references
+can still be opened or removed from Favorites at their original address. Playback
+and the programme guide use the catalog row ID. A guide request that repairs the
+session rechecks the alias and skips the previous session's bulk cache and
+pending request. Earlier subscribers retry against the repaired session.
+This also keeps series episode
+progress consistent between Favorites and the catalog. Live playback returns the
+hydrated catalog item for History, Recent channels and Previous channel while
+retaining the original shared reference for edits. Favorite cards
+use the typed reference, including the series mode. A complete title-filtered
+lookup can confirm an exact ID after the bounded unfiltered scan checks for
+legacy collisions. Matches by stream alias require a complete
+global unfiltered scan within 20 pages using the catalog's `genre=*` selector.
+Every exact candidate completes that bounded collision scan before opening.
+Repeated or invalid-coverage pages do not end the unfiltered collision check:
+later pages are still inspected within its bound before a bulk match can open.
+An invalid final wire page keeps earlier confirmed exact matches eligible. After
+a coverage gap, later exact rows can validate at their requested page offset.
+An empty final page cannot close an earlier coverage gap for an alias-only match.
+Rows from rejected pages supply collision evidence only; a validated response
+must confirm a row before it becomes a playback candidate.
+Observed collisions survive incomplete scans and genre or title fallbacks.
+That evidence includes conflicting nonempty commands for the same typed row.
+Valid rows in an incomplete or partly malformed bulk reply still establish
+collision evidence; only a complete bulk reply can supply a playback candidate.
+Bulk and saved-genre lookups can
+confirm exact IDs, including channels whose live genre is given as `tv_genre_id`.
+Radio and TV
+memberships stay separate. Older
+saved radio items use the same radio identity in Favorites and History. A
+station listed through ITV requests its link through ITV when the portal omits
+the temporary-link flags. The flagless static shortcut applies to stations
+listed by the radio endpoint. A radio catalog with no match or an explicit
+unsupported-method response (including upstream HTTP 501) sends the shared
+favorite lookup to ITV. TV checks
+the exact ID and an explicit radio marker. The result retains
+its radio identity and uses ITV for link creation. After
+a shared channel fails to open from Home or Favorites, it can be removed
+directly from the error message.
+Embedded series stay local if they have no valid episode numbers or more than
+2,000. Settings shows unresolved conflicts by their saved title or typed
+reference. Shared Xtream playback checks provider IDs and identity metadata
+before selecting a playable row. A shared live favorite checks the current
+catalog when opened. Sparse movie and series details also check the catalog for conflicting
+identity metadata. Catalog identity can confirm complete details without
+supplying its own playback fields. A single typed catalog row and fresh details
+can confirm complementary fields of the saved identity. Complete verified
+details take priority over a sparse playable row that cannot confirm their
+identity. A playable catalog candidate carries its own
+identity confirmation; sparse duplicates cannot bypass another row's conflict.
+When saved hints match several playable rows, contradictory candidate identities
+remain ambiguous rather than choosing by catalog order.
+Live and series catalog checks also compare matching rows with one another.
+Year-only fresh details still check the catalog; a year cannot distinguish two
+contradictory same-ID titles.
+Catalog fallbacks also compare validated fresh detail hints with catalog rows;
+a sparse saved snapshot cannot hide disagreement between those endpoints.
+An ambiguous same-ID movie catalog cannot confirm playback, even when one row
+matches the saved year and the conflicting row lacks a TMDB ID.
+With a saved TMDB ID, an independently matching catalog row can supply its own
+direct URL if the other title does not advertise that URL.
+When details are unavailable or refer to another stream, a matching row can
+use the provider stream URL if competing rows supply their own direct URLs.
+Empty details and replies without identity or a playable URL count as unavailable.
+TV checks that each candidate yields a playable URL before ranking it and
+compares the resulting URLs across titles, regardless of how they were supplied.
+When available, a playable row confirming the fresh detail identity takes
+priority over a sparse row, regardless of catalog order.
+Live checks every same-ID row for conflicts. TV-only and shared movies with contradictory identity hints
+remain distinct in Favorites even if they share a numeric provider ID. An
+identity conflict also gives the replacement its own viewing key while retaining
+the original movie's progress. Provider IDs and shared membership keys stay stable.
+A verified detail response can tie the catalog and detail years to the same
+stream and TMDB ID. The existing favorite stays selected and edits retain its
+saved year when that response confirms both years.
+This also applies to a year-only favorite when the details supply a TMDB ID
+and confirm both years for the selected stream.
+When identity metadata becomes sparse, a uniquely compatible saved key retains
+the replacement's progress. Conflicting saved identities do not establish an alias,
+including parent identities saved under other episode coordinates. Replacement
+keys include the source incarnation; unresolved keys cannot overwrite a saved
+identity after metadata enrichment. Catalog selections capture the verified
+incarnation before choosing progress keys. Private archive keys stay local;
+portable imports resolve progress again against their receiving incarnation.
+Archive checkpoints preserve their original incarnation after the archive entry is removed.
+Replaying a disconnected archive records its captured incarnation even when the
+older checkpoint predates library verification. Stalker hydration retains that
+capture, and episode checkpoints record it on the parent series. Compatible
+Stalker catalog replays keep a previously verified parent scope after disconnect.
+Scoped keys recheck enriched identity metadata before selecting or writing
+progress. Movie playback, watch and reset actions await missing provider details
+before committing a borrowed key; playback retains the revision captured at intent.
+A failed or unconfirmed lookup leaves a borrowed movie key read-only for playback,
+watch and reset actions. Explicit identified archives and unowned first playback
+keep their existing offline and optional-metadata behavior.
+Compatible movie and episode checkpoints retain previously known title or parent
+identity hints when the current catalog is sparse, without adding shared-playback markers.
+An unverified `null` incarnation stays unknown for viewing matches, so first
+verification keeps compatible local resume progress. Captured edit scopes still
+compare `null` strictly; distinct verified incarnations remain isolated.
+Playback, watch and reset reject a captured retired source before resolution and
+recheck it after asynchronous work, including inside serialized watch/reset writes.
+An open detail also uses the incarnation captured for favorite edits when it
+borrows a checkpoint written before source verification.
+A checkpoint's known incarnation also fences
+an unverified selection borrowing its key. New playback uses a separate key across
+Stalker, M3U and Xtream replacements; compatible writes retain known provenance.
+Episode parent repair preserves a known incarnation when the candidate is still
+unverified (`null` or absent), keeping a replacement from borrowing its checkpoint.
+Compatible movie writes preserve that known incarnation too, including replay to
+the original checkpoint key while its current source is unverified.
+Successful playback also binds a legacy checkpoint to the verified source
+captured when its favorite was selected.
+Watch-state writes re-scope the selected key inside the serialized update. A key
+claimed by another identity while the action waited is rejected; Retry resolves
+the replacement key and preserves the original owner's checkpoint.
+Fresh movie details validate provider IDs and all identity evidence even for
+ordinary catalog selections, before a borrowed progress key becomes writable.
+Selected catalog and cached hints remain binding across incoming details. A new
+catalog selection can establish a replacement identity; a contradictory details
+response cannot redefine the selected title or its shared snapshot.
+Saved selections also retain identity learned from their opened details, so a
+stale catalog row cannot override a contradictory subsequent detail response.
+Cached ordinary movie details receive the same validation before playback.
+Identity hints choose the first valid provider alias; an empty or zero placeholder
+cannot hide a valid TMDB ID or release date supplied in another alias.
+Saved shared hints use the same normalization: zero IDs and zero years are missing
+metadata rather than confirmed identity. Positive zero-padded IDs canonicalize
+to their decimal representation before identity comparisons, including episode
+streams with missing episode numbers. The saved checkpoint keeps its key.
+Zero years, including `0000-00-00`, are excluded from display-year fallbacks.
+Shared identity retains valid historical years in TV, Electron and PWA.
+Viewing source provenance is captured for linked sources in both shared and
+TV-only mode. On a TV-only library refresh, verified source contexts publish with
+the source list, including when reconnecting through a different library URL
+returns to TV-only mode. That refresh does not read membership or send edits.
+If a previously verified instance stops advertising favorites support, TV
+keeps the last checked source list and its contexts until verification succeeds.
+A fresh unverified catalog selection cannot borrow a checkpoint
+from a retired verified source; explicit archive aliases retain their own keys.
+Archive removal also requires an unambiguous identity match.
+Membership compares content hints within the separately verified source scope.
+Sparse shared edits preserve known identity hints and cannot choose between
+contradictory local and shared titles at the same provider ID. Imports count a
+conflicting local title as kept local even if an earlier item in that import
+already queued membership for the same provider ID.
+An ambiguous TV-only movie save also requires fresh provider proof before any
+archive edit. Unresolved selections leave the existing entries unchanged rather
+than adding another unverified copy. This does not gate unowned first playback.
+Removing a movie from a sparse catalog selection first confirms every known
+identity hint against current provider details. An explicit saved selection with
+those hints can still be removed offline. A conflicting or unconfirmed lookup
+retains both the local archive and shared membership and offers a retry.
+Unavailable optional details do not block complete archived playback fields.
+First-time playback with complete catalog fields also skips optional detail
+lookups; the extra identity lookup is reserved for possible saved-key reuse.
+Ordinary Xtream series browsing tolerates differing catalog and detail release
+years while still checking the provider and TMDB identifiers.
+The catalog year stays part of the episode's parent identity when available,
+preserving older local checkpoints, while detail dates stay visible in the UI.
+A TV-only series favorite can tolerate a conflicting detail year when its
+catalog identity is confirmed again. First-time movie playback accepts the
+details' playback fields when the provider and TMDB IDs confirm the same movie,
+including ordinary selections from library-linked sources.
+For a catalog row without a TMDB ID, the detail response can confirm the
+selected stream through `movie_data` or a top-level stream ID. Its supplied
+TMDB IDs must agree. Alternative dates in that response can coexist when one
+matches the explicit catalog year or the catalog supplies no year.
+A TV-only saved movie can keep a different detail year when fresh details
+confirm its saved identity and the archived catalog row has the same TMDB ID.
+The response has to confirm the saved stream and TMDB ID. A saved year
+confirmed in any part of that response takes precedence over alternate dates.
+TV retains all valid release-date fields within each verified detail object
+when checking the saved year and the dates of playable catalog rows.
+If a favorite was saved with a year before the details supplied a TMDB ID,
+the current catalog must also corroborate the saved movie on reopening.
+When verified details lack playback fields, a complete catalog row can supply
+the stream if it has the same provider and TMDB IDs and a confirmed date.
+The same rule applies to a complete archived row when provider requests fail.
+If the catalog omits a TMDB ID, a complete TV-only archive can still supply
+the format when verified details confirm its stream and dates and the current
+catalog supplies no contradictory evidence.
+Movie catalog date aliases remain display hints, including on sources linked
+to a library. A valid `release_year` takes precedence over `year`, even when
+it holds a full date. New shared snapshots can use an explicit numeric year
+or the year from verified details. A saved movie without a TMDB ID can play from
+fresh details that confirm its known year after the typed catalog is checked.
+The catalog still supplies evidence of explicit year or TMDB conflicts.
+Resumed shared Xtream episodes verify the parent and match current episode
+coordinates before using the provider's current stream ID. Episode lookups
+require confirmation of known parent hints; matching the series
+ID alone does not verify a saved shared episode. Checkpoints retain the verified
+current episode stream ID under the original progress key, so subsequent resumes
+can prefer that exact stream when coordinates collide. Catalog, Home and
+episode lists receive their viewing keys before watch actions run. An episode
+whose stream ID changes keeps its compatible saved progress key and successor
+only when the current parent confirms the saved Xtream identity hints.
+Different episode coordinates sharing one stream ID keep distinct rows and keys,
+including when the parent has no display title.
+Typed compatible parent identity survives a changed private parent key, including
+episodes whose coordinates are not yet known.
+Ambiguous coordinates cannot borrow another stream's key. An exact surviving
+stream keeps its own progress even if a removed duplicate was watched later.
+Resuming also prefers a unique exact stream ID before an unambiguous coordinate match.
+An original progress key cannot override the checkpoint's verified current stream ID.
+An open selection rechecks a borrowed episode key after an exact stream gains
+its own checkpoint. A watch edit on a compatible pre-verification checkpoint
+records the verified incarnation while preserving its saved playback metadata.
+Checkpoint ownership also selects the matching stream before its former key.
+Coordinate fallback cannot borrow a different stream if either the saved or
+current coordinates are known to be ambiguous.
+Ordinary Xtream episodes can also use a viewing-key alias already proven by
+checkpoint scoping, after exact-stream matching and the ambiguity checks.
+An exact stream can resume with unknown episode numbering; coordinate fallbacks
+require a valid episode number and never guess a different stream from missing data.
+Unknown numbering still checks key ownership and conflicting parent identities.
+The receiving client
+indexes saved episode coordinates once per data revision, preserving the archive.
+Historical episodes without parent snapshots keep their key when source, parent,
+provider stream and known coordinates still match; parent repair is additive.
+Local Stalker series IDs that cannot be shared retain private typed viewing keys;
+an unrelated provider's index never applies shared wire validation to that archive.
+Parent snapshots retain normalized identity hints before trimming detail payloads.
+Those hints stay provider metadata and do not opt ordinary episodes into shared playback.
+Home memoizes its recovered parent for the current history, catalog and favorite
+selection so metadata completion cannot restart enrichment on every render.
+Empty Home results also keep a stable reference while a new route loads.
+An archived TV favorite keeps its saved detail and can be removed when Xtream
+reuses that ID. Details verified during the current provider session can cover a
+temporary lookup failure if fresh data shows no identity conflict. Once a movie
+ID has conflicting evidence, playback requires fresh proof for that provider
+session, even on a subsequent outage.
+An unconfirmed movie refresh retains the previously verified details for playback.
+Positive catalog identity metadata can verify complete movie details for that
+cache; a same-ID row without identity metadata cannot.
+Fresh movie details and a confirming current catalog take precedence over the
+older browse cache. A verified detail year can also confirm a saved series when
+its current catalog rows identify the same series and contain no conflict.
+Fresh conflicting series details revoke the previous
+payload's verification, including for selections that still retain that object.
+Episode proof follows the current parent response, including across different
+selections of that parent. A late older request cannot restore proof after a
+newer response for the same canonical ID. Refreshing another series retains its
+own proof.
+Zero or blank detail stream IDs are missing evidence; conflicting positive IDs
+still invalidate the response before any fallback source can play.
+Parent repair uses the same
+pure identity rules for catalog rows and persisted hints, and retains saved hints
+when fresh rows lack them, before requesting series details. TV-only
+copies can also use complete saved playback fields. When browsing a reused ID,
+remove the unavailable shared favorite
+before adding the replacement.
 
 Copy to server is an explicit per-source action. It re-reads the library, keeps an
 existing provider account unchanged and creates missing records with stable IDs and
@@ -307,6 +725,8 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Delayed channel-list focus restoration does not move focus away from a dialog
+button while its native keyboard or pointer activation is held.
 Failed fullscreen stream re-resolution retains the player surface and recovery
 controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's
@@ -349,11 +769,20 @@ playing channel's source catalog and existing preview without reloading video;
 Back returns to fullscreen, including after category browsing. Modal Back still
 closes its owning overlay or picker first. Back closes the overlay before
 leaving fullscreen; the category header changes groups within the drawer.
+The fullscreen transition clears the old overlay before the preview controls
+can open another, so the guide can reopen as soon as the preview appears.
 The shared browse state retains loaded pages and scroll positions across surfaces.
+Closing an overlay cancels its queued opening focus. Deferred return focus only
+applies while that overlay is closed and the viewer has not focused another control.
+Channel-list focus belongs to a visible channel pane; other dialogs, fullscreen
+controls and later views keep their focus.
 
 Home's Recent channels rail derives up to twelve unique Live entries from the
 existing confirmed history, newest first, retaining exact source/provider/media
-keys (including Stalker's Live prefix) and excluding unavailable sources.
+keys (including Stalker's separate Live and radio prefixes) and excluding unavailable sources.
+Replacement channels validate their catalog identity through `viewingBaseId`
+while retaining their private viewing key. Recents and Previous exclude known
+retired source incarnations even if the account and catalog ID were reused.
 Focus only browses; OK activates the exact saved source and resolves a fresh link.
 Back returns to the opening Home card. Reload restores recents without starting
 video; the history cap, favorites and VOD positions keep their existing storage.
@@ -469,7 +898,19 @@ cannot overwrite a manual action committed while resolution was pending.
 Start over uses the normal fresh playback resolver after the reset commits.
 Retry start over repeats both steps. Leaving the player or opening another
 title retires that retry. A stale watch action cannot recreate viewing records
-after its source is deleted.
+after its source is deleted. Linked actions capture their source link, provider,
+inline M3U payload and library instance at the initiating click. The serialized
+write checks that scope again, and Retry retains it after removal, disconnect
+or restoration of a local original. A new offline archive action has a new scope.
+TV-only saves recheck linked source provenance and current inline playlist URLs
+inside the storage update. Removing an existing local archive remains available.
+Watch and reset intents, including retries, run in order for the same provider
+title even when their metadata lookups finish out of order. Positive Xtream
+provider IDs share that queue after decimal normalization; other providers retain
+their opaque IDs. A newer action's
+verified details update the selection and retire its older pending detail request
+while the initiating detail screen remains active. A delayed watch update keeps
+its storage write and leaves the next screen's catalog request running.
 
 Series Details focuses a primary Start/Resume/Continue action naming the actual
 season/episode. Detail actions stay on one row: play (a movie in progress names
@@ -493,8 +934,10 @@ visibility independently. Autoplay waits for both the end of playback and the
 provider's successor, including when the episode list arrives after playback
 ends. Autoplay waits while the app is hidden and cancels a pending stream
 resolution on app hide. Returning to the app retries the ended episode's
-successor. A replay intent owns playback while its saved-position reset is
-pending. An in-flight Series details lookup also holds autoplay until its
+successor. A replay intent owns playback while identity verification, its
+saved-position reset or fresh playback resolution is pending, including retries.
+The viewing-action hook owns this pending state with the same request signal.
+An in-flight Series details lookup also holds autoplay until its
 navigation settles. Committing the autoplay successor preserves its consecutive-episode
 count. With autoplay off, the Next episode button receives focus at the end.
 Manual Next and autoplay both resolve a fresh link, retain the mounted video
@@ -509,6 +952,8 @@ Live returns to the ongoing preview instead.
 
 Lazy Stalker episodes retain provider movie/season/episode coordinates and use
 the shared framework-free episode command resolver before `create_link`.
+Their viewing checkpoints and successor lookup also require the provider
+episode ID when the playlist reuses the same season and episode number.
 An episode ID is never invented as a media-file ID. Old saved TV episodes without
 these coordinates refresh their exact parent-scoped episode from the provider;
 their persisted identity and progress remain intact. Missing/ambiguous saved
@@ -522,10 +967,11 @@ physical-device check.
 
 Separate request lanes own catalog/detail, EPG and playback resolution.
 Superseding requests abort transport and lose publication rights, even if a
-transport later delivers a response. Movies, series, search and live lists append
-provider pages near the scroll boundary. A failed append preserves loaded rows
-and exposes Retry loading; repeated/duplicate pages cannot create an endless
-request loop. Source/category/query changes cancel the append lane. Returning
+transport later delivers a response. Xtream live favorite playback verifies
+fresh rows without replacing the browse catalog. Movies, series, search and live
+lists append provider pages near the scroll boundary. A failed append preserves
+loaded rows and exposes Retry loading. Repeated or duplicate pages cannot create
+an endless request loop. Source/category/query changes cancel the append lane. Returning
 from details retains the active query's loaded items, identity and scroll offset.
 
 `VirtualCollection` windows the DOM with measured row geometry and spacer
@@ -574,6 +1020,9 @@ when the read/write transaction completes. Quota, open and write failures are
 visible; the application never reports an uncommitted favorite as saved.
 Until the initial snapshot is successfully read, the repository rejects all
 writes and editing/navigation is hidden behind a storage recovery screen.
+An unchanged repository update does not write or publish another snapshot.
+Equal favorite refreshes retain existing entry references; only changed favorite
+data or source contexts trigger persistence, without serializing unrelated playlists.
 Retry reading saved data reloads the original snapshot without clearing it.
 Aborted read transactions reject instead of leaving startup pending.
 Playback history begins on `playing`, then saves every 10 seconds, on pause/leave/hide.
@@ -658,7 +1107,11 @@ sources. Its saved-title and favorite-channel rails also combine sources, and
 cards and the featured title show the source name. Each saved-title rail previews
 the twelve most recently saved entries; favorite channels remain capped at eight.
 Home focus keys include the rail identity, so copies of a title in different rails
-restore to the initiating placement. Catalog preview rails remain
+restore to the initiating placement. Shared Xtream cards key by source incarnation
+and canonical provider address, so enriched metadata does not replace a focused
+button. Conflicting local archives retain their hint discriminator.
+Re-saving a removed shared title moves it to the most recent saved position.
+Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
 The source picker belongs to catalog/detail/settings screens, while Home displays
 All sources. A series contributes one continuation derived from its latest
@@ -685,7 +1138,20 @@ source/parent identity can open; title similarity never synthesizes a parent.
 Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
-route/source/provider changes cancel the lane. Named historical entries can use
+route/source/provider changes cancel the lane.
+Typed Stalker series key the cache, parent hint deduplication and Home grouping
+by source, provider parent and regular/embedded/lazy identity. Home validates the saved episode against a supplied
+sequence before suggesting a successor; malformed saved references cannot borrow
+another series' cache.
+Xtream series with reused provider IDs stay separate when saved parent hints
+contradict; compatible sparse parents share one list. Parent evidence is indexed
+once per data revision, and ambiguous sparse parents cannot borrow either list.
+Private viewing aliases do not split otherwise compatible parent lists. Callers
+use `seriesListKey` rather than a private parent checkpoint ID for cached sequences.
+Xtream parent comparisons and episode checkpoint scopes normalize positive numeric
+parent IDs, retaining original checkpoint keys. Callers pass the actual provider;
+Stalker parent IDs retain their typed and opaque identity.
+Named historical entries can use
 exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure
@@ -882,8 +1348,8 @@ Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 - Focus is the only use of the mint ring (5px outline, 5px offset). Action
   buttons also take a mint fill; cards scale to 1.06; list rows and grid cells
   use an inset ring on their own fill.
-- Selected (current nav item, settings category, tab, category, day) is a mint
-  bar, never a ring.
+- Selected (current nav item, settings category, tab, category, day) uses a tinted
+  fill or a bottom indicator.
 - On toggles (`.tv-toggle`, such as Saved) show a filled glyph and no border.
   Primary buttons are light at rest, so mint never suggests a second focus.
 

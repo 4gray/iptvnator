@@ -430,6 +430,14 @@ test('a retained series-details retry cannot reopen the previous source', async 
     page,
 }) => {
     await start(page);
+    let suspendParents = false;
+    await page.route('**/xtream?**', (route) =>
+        suspendParents &&
+        new URL(route.request().url()).searchParams.get('action') ===
+            'get_series'
+            ? route.abort()
+            : route.fallback()
+    );
     await addSource(page, 'xtream');
     await watch(page, 13, true);
     await addSource(page, 'm3u');
@@ -445,6 +453,48 @@ test('a retained series-details retry cannot reopen the previous source', async 
         exact: true,
     });
     async function failDetails() {
+        suspendParents = true;
+        // A historical record needs a real repair write; unchanged updates deliberately skip persistence.
+        const address = page.url();
+        await page.route(address, (route) =>
+            route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+        );
+        try {
+            await page.goto(address);
+        } finally {
+            await page.unroute(address);
+        }
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve, reject) => {
+                    const open = indexedDB.open('iptvnator-tv-user-data');
+                    open.onsuccess = () => {
+                        const db = open.result;
+                        const tx = db.transaction('state', 'readwrite');
+                        const store = tx.objectStore('state');
+                        const read = store.get('user');
+                        read.onsuccess = () => {
+                            const saved = read.result;
+                            for (const progress of [
+                                ...saved.data.history,
+                                ...Object.values(saved.data.positions),
+                            ] as { item: Record<string, unknown> }[])
+                                if (progress.item.kind === 'episode')
+                                    delete progress.item.parentSeries;
+                            store.put(saved, 'user');
+                        };
+                        tx.oncomplete = () => {
+                            db.close();
+                            resolve();
+                        };
+                        tx.onerror = () => {
+                            db.close();
+                            reject(Error('Synthetic history save failed'));
+                        };
+                    };
+                })
+        );
+        await page.reload();
         await page.locator('[data-focus="hero-resume"]').click();
         await expect(
             page.locator('[data-focus="player-series-details"]')
@@ -462,6 +512,7 @@ test('a retained series-details retry cannot reopen the previous source', async 
                 throw new DOMException('Fixture quota', 'QuotaExceededError');
             };
         });
+        suspendParents = false;
         await page.locator('[data-focus="player-series-details"]').click();
         await expect(retry).toBeVisible();
         await page.evaluate(() =>
@@ -497,7 +548,10 @@ test('a retained series-details retry cannot reopen the previous source', async 
     await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('.detail-hero')).toHaveCount(0);
     await expect(retry).toHaveCount(0);
-    await expect(page.locator('.error')).toBeHidden();
+    // Stopping playback under the fixture quota can also fail its checkpoint write.
+    await expect(
+        page.locator('.error:not([data-progress-save-notice])')
+    ).toBeHidden();
 });
 
 test('Home retains saved series-wide artwork without using episode stills and prefers a current parent backdrop', async ({

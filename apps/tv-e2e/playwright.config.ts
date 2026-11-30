@@ -1,4 +1,5 @@
 import { tvOrigins, tvPorts } from './ports';
+import { randomUUID } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
@@ -26,7 +27,7 @@ export default defineConfig({
                 CLIENT_URL: `${tvOrigins.app},null`,
                 IPTVNATOR_STORAGE: 'server',
                 IPTVNATOR_ACCESS_TOKEN: 'tv-library-test',
-                IPTVNATOR_DATA_DIR: `${workspaceRoot}/tmp/tv-library-e2e-${process.pid}`,
+                IPTVNATOR_DATA_DIR: `${workspaceRoot}/tmp/tv-library-e2e-${randomUUID()}`,
                 TSX_TSCONFIG_PATH: 'tsconfig.base.json',
             },
             url: `${tvOrigins.library}/health`,

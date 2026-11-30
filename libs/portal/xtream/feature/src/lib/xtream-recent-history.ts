@@ -1,11 +1,12 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import type { XtreamVodMovieData } from '@iptvnator/shared/interfaces';
 import { inject, Injector, signal } from '@angular/core';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     type IXtreamDataSource,
+    loadXtreamRecentOperations,
     type XtreamPlayedContent,
     type XtreamDetailMetadataSource,
     xtreamDetailContentMetadata,
@@ -18,6 +19,7 @@ export interface XtreamRecentItemRequest {
     readonly contentType: 'live' | 'movie' | 'series';
     readonly backdropUrl?: string;
     readonly playedContent?: XtreamPlayedContent;
+    readonly movieData?: XtreamVodMovieData;
 }
 
 /**
@@ -51,6 +53,9 @@ export function injectXtreamRecentHistory(): (
             ...(request.playedContent
                 ? { playedContent: { ...request.playedContent } }
                 : {}),
+            ...(request.movieData
+                ? { movieData: { ...request.movieData } }
+                : {}),
         };
         gate.defer(
             {
@@ -68,7 +73,7 @@ export function injectXtreamRecentHistory(): (
                         injector.get(XTREAM_DATA_SOURCE),
                         // The data source factory picks SQLite by this contract,
                         // not by a generic Electron bridge.
-                        !injector.get(RuntimeCapabilitiesService)
+                        injector.get(RuntimeCapabilitiesService)
                             .supportsXtreamSqliteDataSource,
                         playlistId,
                         captured
@@ -79,60 +84,25 @@ export function injectXtreamRecentHistory(): (
     };
 }
 
-/**
- * The save half of `withRecentItems.addRecentItem` (same content lookup;
- * the API-only data source keys cold content by its Xtream id), without
- * reloading the store's recent list. Kept here rather than shared with the store: the
- * store and its library barrel ship in the initial bundle, this path is
- * only reached from lazy detail pages.
- */
+/** Save a confirmed view without replacing the current playlist's recent list. */
 async function saveWithoutListRefresh(
     dataSource: IXtreamDataSource,
-    keysByXtreamId: boolean,
+    sqlite: boolean,
     playlistId: string,
-    {
-        xtreamId,
-        contentType,
-        backdropUrl,
-        playedContent,
-    }: XtreamRecentItemRequest
+    request: XtreamRecentItemRequest
 ): Promise<void> {
-    const id = Number(xtreamId);
-    if (!Number.isFinite(id) || id <= 0) {
-        return;
-    }
-    const identity = playedContent
-        ? normalizeContentMetadataPatch({
-              tmdbId: playedContent.tmdbId ?? undefined,
-              releaseYear: playedContent.releaseYear ?? undefined,
-          })
-        : null;
     const current = captureHistoryOwner(
         sourceConnection()?.instanceId,
         playlistId,
         () => sourceConnection()?.instanceId
     );
-    const content = await dataSource.getContentByXtreamId(
-        id,
-        playlistId,
-        contentType,
-        ...(!keysByXtreamId && identity ? [identity] : [])
+    const { writeXtreamRecent } = await loadXtreamRecentOperations();
+    await writeXtreamRecent(
+        dataSource,
+        sqlite,
+        { ...request, playlistId },
+        current
     );
-    const contentId =
-        content?.id ??
-        (keysByXtreamId ||
-        (await dataSource.supportsPortableHistory?.(playlistId))
-            ? id
-            : null);
-    if (!current()) return;
-    if (contentId != null) {
-        await dataSource.addRecentItem(
-            { id: contentId, type: contentType, providerId: id },
-            playlistId,
-            backdropUrl,
-            ...(playedContent ? ([playedContent] as const) : [])
-        );
-    }
 }
 
 /** Capture displayed detail metadata before playback confirmation or navigation. */

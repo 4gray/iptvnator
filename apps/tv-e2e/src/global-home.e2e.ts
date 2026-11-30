@@ -585,11 +585,18 @@ test('cross-source playback retry restores the complete Home origin', async ({
             });
         return route.fallback();
     });
+    const originCard = resume(page, sourceA);
     await page.locator('main').evaluate((e) => (e.scrollTop = 400));
-    await resume(page, sourceA).focus();
+    // Measure the visible card's position before the remote opens its menu.
+    await originCard.scrollIntoViewIfNeeded();
+    await originCard.focus();
     const scroll = await page.locator('main').evaluate((e) => e.scrollTop);
     expect(scroll).toBeGreaterThan(0);
-    await cardAction(page, resume(page, sourceA));
+    await page.keyboard.press('Enter');
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Resume', exact: true })
+        .press('Enter');
     const retry = page.getByRole('button', {
         name: 'Retry playback',
         exact: true,
@@ -606,7 +613,7 @@ test('cross-source playback retry restores the complete Home origin', async ({
         )
         .toBeGreaterThan(7);
     await page.keyboard.press('Escape');
-    await expect(resume(page, sourceA)).toBeFocused();
+    await expect(originCard).toBeFocused();
     expect(
         Math.abs(
             (await page.locator('main').evaluate((e) => e.scrollTop)) - scroll

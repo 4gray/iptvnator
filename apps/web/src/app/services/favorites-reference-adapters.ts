@@ -6,6 +6,7 @@ import type { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import {
     m3uFavoriteReference,
     favoriteReferenceKey,
+    normalizeXtreamFavoriteIdentity,
     parseFavoriteSnapshot,
     stalkerFavoriteReference,
     type FavoriteReference,
@@ -163,12 +164,18 @@ export function xtreamFavoriteSnapshot(
         'title' | 'tmdb_id' | 'release_year' | 'catalog_missing_reason'
     >
 ) {
+    const identity = normalizeXtreamFavoriteIdentity({
+        tmdbId: item.tmdb_id ?? undefined,
+        releaseYear: item.release_year ?? undefined,
+    });
     return parseFavoriteSnapshot({
         title: normalizeFavoriteTitle(item.title),
-        ...(item.tmdb_id == null ? {} : { tmdbId: String(item.tmdb_id) }),
-        ...(item.release_year == null
+        ...(identity?.tmdbId == null
             ? {}
-            : { releaseYear: String(item.release_year) }),
+            : { tmdbId: String(identity.tmdbId) }),
+        ...(identity?.releaseYear == null
+            ? {}
+            : { releaseYear: String(identity.releaseYear) }),
         ...(item.catalog_missing_reason === 'identity_conflict'
             ? { identityConflict: true }
             : {}),
@@ -179,18 +186,31 @@ export function hasXtreamFavoriteIdentityConflict(
     snapshot: FavoriteSnapshot | undefined,
     candidate?: Pick<
         XtreamFavoriteItem,
-        'tmdb_id' | 'release_year' | 'catalog_missing_reason'
+        | 'tmdb_id'
+        | 'release_year'
+        | 'corroborated_release_year'
+        | 'catalog_missing_reason'
     > | null,
     requireConfirmation = false
 ): boolean {
+    const expected = normalizeXtreamFavoriteIdentity(snapshot);
+    const actual = normalizeXtreamFavoriteIdentity({
+        tmdbId: candidate?.tmdb_id ?? undefined,
+        releaseYear: candidate?.release_year ?? undefined,
+    });
     return !!(
         snapshot?.identityConflict ||
         candidate?.catalog_missing_reason === 'identity_conflict' ||
-        (snapshot?.tmdbId &&
-            (requireConfirmation || candidate?.tmdb_id != null) &&
-            snapshot.tmdbId !== String(candidate?.tmdb_id)) ||
-        (snapshot?.releaseYear &&
-            (requireConfirmation || candidate?.release_year != null) &&
-            snapshot.releaseYear !== String(candidate?.release_year))
+        (expected?.tmdbId &&
+            (requireConfirmation || actual?.tmdbId != null) &&
+            expected.tmdbId !== actual?.tmdbId) ||
+        (expected?.releaseYear &&
+            (requireConfirmation || actual?.releaseYear != null) &&
+            expected.releaseYear !== actual?.releaseYear &&
+            !(
+                expected.tmdbId &&
+                expected.tmdbId === actual?.tmdbId &&
+                expected.releaseYear === candidate?.corroborated_release_year
+            ))
     );
 }

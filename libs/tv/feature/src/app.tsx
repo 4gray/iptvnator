@@ -207,6 +207,19 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                                 {tv.errorRetryLabel}
                             </button>
                         ) : null}
+                        {homeActions.unavailableFavorite && (
+                            <button
+                                onClick={() => {
+                                    const item =
+                                        homeActions.unavailableFavorite;
+                                    if (!item) return;
+                                    tv.setError('');
+                                    void tv.removeFavorite(item);
+                                }}
+                            >
+                                Remove from favorites
+                            </button>
+                        )}
                         <button onClick={() => tv.setError('')}>Dismiss</button>
                         <button
                             onClick={() => {

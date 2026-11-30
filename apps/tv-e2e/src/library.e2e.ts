@@ -1,10 +1,4 @@
-import { tvOrigins } from '../ports';
-import {
-    test,
-    expect,
-    type Page,
-    type APIRequestContext,
-} from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import {
     fillTvField,
     chooseTv,
@@ -15,67 +9,706 @@ import {
     start,
     xtream,
 } from './helpers';
-import type { UserData } from '@iptvnator/tv/util';
-const server = tvOrigins.library;
-const headers = { Authorization: 'Bearer tv-library-test' };
-const libraryDocument = (id: string, fields: Record<string, unknown> = {}) => ({
-    _id: id,
-    title: `Shared ${id}`,
-    importDate: '',
-    lastUsage: '',
-    autoRefresh: false,
-    count: 0,
-    ...fields,
-});
-async function put(
-    request: APIRequestContext,
-    id: string,
-    fields: Record<string, unknown>
-) {
-    const response = await request.put(`${server}/v1/playlists/${id}`, {
-        headers,
-        data: libraryDocument(id, fields),
-    });
-    expect(response.ok()).toBeTruthy();
-}
-async function connect(page: Page) {
-    await nav(page, 'Settings');
-    await page
-        .getByRole('tab', { name: 'Library & sync', exact: false })
-        .click();
-    const pane = page.getByRole('region', { name: 'Server library' });
-    await fillTvField(pane.getByLabel('Library server URL'), server);
-    await fillTvField(
-        pane.getByLabel('Library access token (if required)'),
-        'tv-library-test'
-    );
-    await pane
-        .getByRole('button', { name: 'Connect library', exact: true })
-        .click();
-    await expect(pane.getByRole('status')).toContainText('Connected');
-    return pane;
-}
-async function snapshot(page: Page) {
-    return page.evaluate(
-        async () =>
-            new Promise<UserData>((resolve) => {
-                const req = indexedDB.open('iptvnator-tv-user-data');
-                req.onsuccess = () => {
-                    const db = req.result;
-                    const tx = db.transaction('state');
-                    const item = tx.objectStore('state').get('user');
-                    tx.oncomplete = () => {
-                        resolve(item.result?.data);
-                        db.close();
-                    };
-                };
-            })
-    );
-}
+import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    connect,
+    headers,
+    libraryDocument,
+    put,
+    server,
+    snapshot,
+} from './library-fixtures';
+
 test.beforeEach(async ({ request }) => {
     expect(
         (await request.delete(`${server}/v1/playlists`, { headers })).ok()
     ).toBeTruthy();
+});
+for (const reused of [false, true])
+    test(
+        reused
+            ? 'a TV-only Xtream favorite remains removable when the server keeps a different title'
+            : 'a TV-only favorite on a linked source can be removed when server access is denied',
+        async ({ page, request }) => {
+            await put(request, 'local-favorites', {
+                serverUrl: xtream,
+                username: 'user1',
+                password: 'pass1',
+            });
+            await start(page);
+            let replaced = false;
+            if (reused) {
+                await page.route('**/xtream?*', (route) => {
+                    const action = new URL(
+                        route.request().url()
+                    ).searchParams.get('action');
+                    if (action === 'get_vod_streams')
+                        return route.fulfill({
+                            json: {
+                                payload: [
+                                    {
+                                        stream_id: 42,
+                                        name: 'Synthetic local film',
+                                        tmdb_id: 100,
+                                        container_extension: 'mp4',
+                                    },
+                                ],
+                            },
+                        });
+                    if (action === 'get_vod_info')
+                        return route.fulfill({
+                            json: {
+                                payload: {
+                                    info: replaced
+                                        ? {
+                                              name: 'Synthetic server film',
+                                              tmdb_id: 200,
+                                          }
+                                        : {
+                                              name: 'Synthetic local film',
+                                              tmdb_id: 100,
+                                          },
+                                    movie_data: { stream_id: 42 },
+                                },
+                            },
+                        });
+                    return route.continue();
+                });
+                const { instanceId } = await (
+                    await request.get(`${server}/v1/instance`)
+                ).json();
+                const favoriteHeaders = {
+                    ...headers,
+                    'x-iptvnator-instance-id': instanceId,
+                };
+                const context = await (
+                    await request.get(
+                        `${server}/v1/favorites/sources/local-favorites`,
+                        { headers: favoriteHeaders }
+                    )
+                ).json();
+                const seeded = await request.post(
+                    `${server}/v1/favorites/operations`,
+                    {
+                        headers: favoriteHeaders,
+                        data: {
+                            address: {
+                                instanceId,
+                                scope: 'shared',
+                                sourceId: 'local-favorites',
+                                sourceIncarnation: context.sourceIncarnation,
+                                content: {
+                                    provider: 'xtream',
+                                    kind: 'movie',
+                                    id: '42',
+                                },
+                            },
+                            operation: {
+                                operationId: `synthetic-unavailable-${context.sourceIncarnation}`,
+                                deviceId: 'synthetic-web-device',
+                                expectedRevision: 0,
+                                member: true,
+                                snapshot: {
+                                    title: 'Synthetic server film',
+                                    tmdbId: '200',
+                                },
+                            },
+                        },
+                    }
+                );
+                expect(seeded.ok()).toBeTruthy();
+            }
+            await addSource(page, 'xtream');
+            await nav(page, 'Movies');
+            await page.locator('.poster-card').first().click();
+            await page
+                .getByRole('button', { name: '♡ Add to favorites' })
+                .click();
+            await expect
+                .poll(async () => (await snapshot(page)).favorites.length)
+                .toBe(1);
+            if (reused)
+                expect((await snapshot(page)).favorites[0]).toMatchObject({
+                    providerId: '42',
+                    title: 'Synthetic local film',
+                    raw: { tmdb_id: 100 },
+                });
+
+            const pane = await connect(page);
+            await chooseTv(page, 'Favorites', 'shared');
+            await page
+                .getByRole('button', { name: 'Enable without uploading' })
+                .click();
+            await expect(
+                pane
+                    .getByRole('region', { name: 'Shared favorites' })
+                    .getByRole('status')
+            ).toContainText('Synced');
+            await nav(page, 'Favorites');
+            const cards = page.locator('.poster-card');
+            if (reused)
+                await expect(
+                    cards.filter({ hasText: 'Synthetic server film' })
+                ).toBeVisible();
+            replaced = true;
+            const detail = reused
+                ? page.waitForResponse(
+                      (response) =>
+                          new URL(response.url()).searchParams.get('action') ===
+                          'get_vod_info'
+                  )
+                : undefined;
+            await (
+                reused
+                    ? cards.filter({ hasText: 'Synthetic local film' })
+                    : cards.first()
+            ).click();
+            if (detail) {
+                await detail;
+                await expect(
+                    page.getByRole('heading', { name: 'Synthetic local film' })
+                ).toBeVisible();
+            }
+            let requests = 0;
+            await page.route(`${server}/v1/favorites/**`, (route) => {
+                requests++;
+                return route.fulfill({
+                    status: 401,
+                    json: { code: 'access_denied' },
+                });
+            });
+            await page.getByRole('button', { name: '♥ Saved' }).click();
+            await expect(
+                page.getByRole('button', { name: '♡ Add to favorites' })
+            ).toBeVisible();
+            const saved = await snapshot(page);
+            expect(saved.favorites).toEqual([]);
+            const records = Object.values(saved.sharedFavorites);
+            expect(records.map(({ record }) => record.state.member)).toEqual(
+                reused ? [true] : []
+            );
+            expect(records.every(({ record }) => !record.pending.length)).toBe(
+                true
+            );
+            expect(requests).toBe(0);
+        }
+    );
+test('Home opens after a local favorite is uploaded', async ({
+    page,
+    request,
+}) => {
+    await put(request, 'home-upload', {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).favorites.length)
+        .toBe(1);
+    const title = (await snapshot(page)).favorites[0].title;
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await page.getByRole('button', { name: 'Upload TV favorites' }).click();
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    await nav(page, 'Home');
+    await expect(page.locator('.hero')).toContainText(title);
+    await expect(
+        page.getByRole('heading', { name: 'Saved films' })
+    ).toBeVisible();
+});
+
+test('upload skips a TV-only favorite removed while the server list is loading', async ({
+    page,
+    request,
+}) => {
+    const source = 'upload-fixture';
+    await put(request, source, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).favorites.length)
+        .toBe(1);
+
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    await page
+        .getByRole('button', { name: 'Enable without uploading' })
+        .click();
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    const listUrl = `**/v1/favorites/sources/${source}/items`;
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+        resume = resolve;
+    });
+    await page.route(listUrl, async (route) => {
+        await paused;
+        await route.continue();
+    });
+    try {
+        const requested = page.waitForRequest(listUrl);
+        await sharing
+            .getByRole('button', { name: 'Upload TV favorites' })
+            .click();
+        await requested;
+        await nav(page, 'Favorites');
+        await page.locator('.poster-card').first().click();
+        await page.getByRole('button', { name: '♥ Saved' }).click();
+        await expect
+            .poll(async () => (await snapshot(page)).favorites.length)
+            .toBe(0);
+    } finally {
+        resume();
+    }
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    expect((await snapshot(page)).sharedFavorites).toEqual({});
+});
+test('TV shared favorites receive and write membership, then disconnect to the local archive', async ({
+    page,
+    request,
+}) => {
+    const sourceId = 'favorites-fixture';
+    await put(request, sourceId, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    const info = await (await request.get(`${server}/v1/instance`)).json();
+    const favoriteHeaders = {
+        ...headers,
+        'x-iptvnator-instance-id': info.instanceId,
+    };
+    const sourceContext = await (
+        await request.get(`${server}/v1/favorites/sources/${sourceId}`, {
+            headers: favoriteHeaders,
+        })
+    ).json();
+    const address = {
+        scope: 'shared',
+        instanceId: info.instanceId,
+        sourceId,
+        sourceIncarnation: sourceContext.sourceIncarnation,
+        content: { provider: 'xtream', kind: 'movie', id: '1' },
+    };
+    const seeded = await request.post(`${server}/v1/favorites/operations`, {
+        headers: favoriteHeaders,
+        data: {
+            address,
+            operation: {
+                operationId: `synthetic-add-${address.sourceIncarnation}`,
+                deviceId: 'synthetic-web-device',
+                expectedRevision: 0,
+                member: true,
+                snapshot: { title: 'Synthetic Shared Movie' },
+            },
+        },
+    });
+    expect(seeded.ok()).toBeTruthy();
+
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+    await nav(page, 'Favorites');
+    const shared = page
+        .locator('.poster-card')
+        .filter({ hasText: 'Synthetic Shared Movie' });
+    await expect(shared).toBeVisible();
+    await shared.click();
+    const saved = page.getByRole('button', { name: '♥ Saved', exact: true });
+    const contextUrl = `**/v1/favorites/sources/${sourceId}`;
+    await page.route(contextUrl, (route) =>
+        route.fulfill({ status: 401, body: '{}' })
+    );
+    await saved.click();
+    const retry = page.getByRole('button', {
+        name: 'Retry saving shared favorite',
+    });
+    await expect(retry).toBeVisible();
+    expect((await snapshot(page)).library?.favoritesAccessRefused).toBe(true);
+    await page.unroute(contextUrl);
+    await page.route(contextUrl, (route) => route.abort());
+    await page.reload();
+    await nav(page, 'Favorites');
+    await shared.click();
+    await saved.click();
+    await expect(retry).toBeVisible();
+    await expect(saved).toBeVisible();
+    expect(
+        Object.values((await snapshot(page)).sharedFavorites)[0]?.record.pending
+    ).toEqual([]);
+    await page.unroute(contextUrl);
+    await saved.click();
+    await expect
+        .poll(async () => {
+            const list = await request.get(
+                `${server}/v1/favorites/sources/${sourceId}/items`,
+                {
+                    headers: favoriteHeaders,
+                }
+            );
+            return (await list.json()).entries[0]?.state;
+        })
+        .toMatchObject({ member: false, revision: 2 });
+    expect((await snapshot(page)).favorites).toEqual([]);
+    expect((await snapshot(page)).library?.favoritesAccessRefused).toBe(false);
+
+    const addedAgain = await request.post(`${server}/v1/favorites/operations`, {
+        headers: favoriteHeaders,
+        data: {
+            address,
+            operation: {
+                operationId: `synthetic-add-again-${address.sourceIncarnation}`,
+                deviceId: 'synthetic-web-device',
+                expectedRevision: 2,
+                member: true,
+                snapshot: { title: 'Synthetic Shared Movie' },
+            },
+        },
+    });
+    expect(addedAgain.ok()).toBeTruthy();
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await sharing
+        .getByRole('button', { name: 'Refresh favorites now' })
+        .click();
+    await expect
+        .poll(async () => {
+            const rows = Object.values((await snapshot(page)).sharedFavorites);
+            return rows[0]?.record.state.member;
+        })
+        .toBe(true);
+    await pane.getByRole('button', { name: 'Disconnect library' }).click();
+    await expect
+        .poll(async () => (await snapshot(page)).library)
+        .toBeUndefined();
+    expect((await snapshot(page)).favoritesMode).toBe('local');
+    await nav(page, 'Favorites');
+    await expect(shared).toHaveCount(0);
+});
+for (const flow of ['favorites', 'home', 'recreated', 'archive'] as const)
+    test(
+        flow === 'recreated'
+            ? 'an old shared channel selection cannot change a recreated source'
+            : `an unavailable shared channel can be removed from ${flow} without starting playback`,
+        async ({ page, request }) => {
+            const recreate = flow === 'recreated';
+            const sourceId = 'stalker-unavailable';
+            const source = {
+                portalUrl: `${stalker}/server/load.php`,
+                macAddress: '00:1a:79:00:00:03',
+            };
+            await put(request, sourceId, source);
+            const { instanceId } = await (
+                await request.get(`${server}/v1/instance`)
+            ).json();
+            const favoriteHeaders = {
+                ...headers,
+                'x-iptvnator-instance-id': instanceId,
+            };
+            const context = await (
+                await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}`,
+                    {
+                        headers: favoriteHeaders,
+                    }
+                )
+            ).json();
+            const seeded = await request.post(
+                `${server}/v1/favorites/operations`,
+                {
+                    headers: favoriteHeaders,
+                    data: {
+                        address: {
+                            instanceId,
+                            scope: 'shared',
+                            sourceId,
+                            sourceIncarnation: context.sourceIncarnation,
+                            content: {
+                                provider: 'stalker',
+                                kind: 'live',
+                                id: '37199999',
+                            },
+                        },
+                        operation: {
+                            operationId: `synthetic-missing-${context.sourceIncarnation}`,
+                            deviceId: 'synthetic-web-device',
+                            expectedRevision: 0,
+                            member: true,
+                            snapshot: {
+                                title: 'Synthetic unavailable channel',
+                            },
+                        },
+                    },
+                }
+            );
+            expect(seeded.ok()).toBe(true);
+            await start(page);
+            await fillTvField(
+                page.getByLabel('IPTVnator backend URL'),
+                backend
+            );
+            await page
+                .getByRole('button', { name: 'Check and connect' })
+                .click();
+            const pane = await connect(page);
+            if (flow === 'archive') {
+                const linked = (await snapshot(page)).sources.find(
+                    (item) => item.libraryId === sourceId
+                );
+                if (!linked)
+                    throw new Error('Synthetic linked source is missing');
+                const address = page.url();
+                await page.route(address, (route) =>
+                    route.fulfill({
+                        contentType: 'text/html',
+                        body: '<!doctype html>',
+                    })
+                );
+                try {
+                    await page.reload();
+                } finally {
+                    await page.unroute(address);
+                }
+                await page.evaluate(async (localId) => {
+                    await new Promise<void>((resolve, reject) => {
+                        const open = indexedDB.open('iptvnator-tv-user-data');
+                        open.onsuccess = () => {
+                            const db = open.result;
+                            const tx = db.transaction('state', 'readwrite');
+                            const store = tx.objectStore('state');
+                            const read = store.get('user');
+                            read.onsuccess = () => {
+                                const saved = read.result;
+                                saved.data.favorites.push({
+                                    id: 'synthetic-legacy-archive',
+                                    sourceId: localId,
+                                    kind: 'live',
+                                    title: 'Synthetic unavailable channel',
+                                    providerId: '37199999',
+                                    raw: { id: '37199999', origin: 'itv' },
+                                });
+                                store.put(saved, 'user');
+                            };
+                            tx.oncomplete = () => {
+                                db.close();
+                                resolve();
+                            };
+                            tx.onerror = () => reject(tx.error);
+                        };
+                        open.onerror = () => reject(open.error);
+                    });
+                }, linked.id);
+                await page.reload();
+                await nav(page, 'Settings');
+                await page.getByRole('tab', { name: 'Library & sync' }).click();
+            }
+            await chooseTv(page, 'Favorites', 'shared');
+            if (flow === 'archive')
+                await page
+                    .getByRole('button', { name: 'Enable without uploading' })
+                    .click();
+            await expect(
+                pane
+                    .getByRole('region', { name: 'Shared favorites' })
+                    .getByRole('status')
+            ).toHaveText('Synced');
+            if (flow === 'home') await nav(page, 'Home');
+            else {
+                await nav(page, 'Favorites');
+                await page
+                    .getByRole('group', { name: 'Favorite type' })
+                    .getByRole('button', { name: /^TV/ })
+                    .click();
+            }
+            const card = page.getByRole('button', {
+                name: /Synthetic unavailable channel/,
+            });
+            await card.click();
+            const remove = page.getByRole('button', {
+                name: 'Remove from favorites',
+                exact: true,
+            });
+            await expect(remove).toBeVisible();
+            if (recreate) {
+                expect(
+                    (
+                        await request.delete(
+                            `${server}/v1/playlists/${sourceId}`,
+                            { headers }
+                        )
+                    ).ok()
+                ).toBe(true);
+                await put(request, sourceId, source);
+            }
+            await remove.click();
+            if (recreate) {
+                await expect(
+                    page.getByText(
+                        'The server source changed. Refresh favorites and select the item again.'
+                    )
+                ).toBeVisible();
+                const list = await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}/items`,
+                    { headers: favoriteHeaders }
+                );
+                expect((await list.json()).entries).toEqual([]);
+                return;
+            }
+            await expect(card).toHaveCount(0);
+            await expect
+                .poll(async () => {
+                    const list = await request.get(
+                        `${server}/v1/favorites/sources/${sourceId}/items`,
+                        { headers: favoriteHeaders }
+                    );
+                    return (await list.json()).entries[0]?.state.member;
+                })
+                .toBe(false);
+            await expect(card).toHaveCount(0);
+        }
+    );
+
+test('shared Xtream edits reach the server while an unrelated M3U catalog is loading', async ({
+    page,
+    request,
+}) => {
+    const sourceId = 'xtream-queue';
+    const m3uId = 'stalled-m3u';
+    await put(request, sourceId, {
+        serverUrl: xtream,
+        username: 'user1',
+        password: 'pass1',
+    });
+    await put(request, m3uId, { url: `${xtream}/playlist.m3u` });
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const pane = await connect(page);
+    await chooseTv(page, 'Favorites', 'shared');
+    const sharing = pane.getByRole('region', { name: 'Shared favorites' });
+    await expect(sharing.getByRole('status')).toHaveText('Synced');
+
+    const { instanceId } = await (
+        await request.get(`${server}/v1/instance`)
+    ).json();
+    const favoriteHeaders = {
+        ...headers,
+        'x-iptvnator-instance-id': instanceId,
+    };
+    const m3uContext = await (
+        await request.get(`${server}/v1/favorites/sources/${m3uId}`, {
+            headers: favoriteHeaders,
+        })
+    ).json();
+    await nav(page, 'Sources');
+    await page
+        .locator('.source-row')
+        .filter({ hasText: `Shared ${sourceId}` })
+        .getByRole('button')
+        .first()
+        .click();
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+        resume = resolve;
+    });
+    const parseUrl = '**/parse?*';
+    let loading = false;
+    await page.route(parseUrl, async (route) => {
+        loading = true;
+        await paused;
+        await route.continue().catch(() => undefined);
+    });
+    try {
+        const seeded = await request.post(`${server}/v1/favorites/operations`, {
+            headers: favoriteHeaders,
+            data: {
+                address: {
+                    instanceId,
+                    scope: 'shared',
+                    sourceId: m3uId,
+                    sourceIncarnation: m3uContext.sourceIncarnation,
+                    content: await m3uFavoriteReference(
+                        'https://media.example/stalled'
+                    ),
+                },
+                operation: {
+                    operationId: `synthetic-m3u-${m3uContext.sourceIncarnation}`,
+                    deviceId: 'synthetic-web-device',
+                    expectedRevision: 0,
+                    member: true,
+                    snapshot: { title: 'Synthetic missing playlist channel' },
+                },
+            },
+        });
+        expect(seeded.ok()).toBe(true);
+        await nav(page, 'Settings');
+        await page.getByRole('tab', { name: 'Library & sync' }).click();
+        await sharing
+            .getByRole('button', { name: 'Refresh favorites now' })
+            .click();
+        await expect.poll(() => loading).toBe(true);
+        await expect(
+            sharing.getByRole('button', { name: 'Remove unavailable favorite' })
+        ).toHaveCount(0);
+        await nav(page, 'Movies');
+        await page.locator('.poster-card').first().click();
+        await page.getByRole('button', { name: '♡ Add to favorites' }).click();
+        await expect
+            .poll(async () => {
+                const list = await request.get(
+                    `${server}/v1/favorites/sources/${sourceId}/items`,
+                    { headers: favoriteHeaders }
+                );
+                return (await list.json()).entries[0]?.state.member;
+            })
+            .toBe(true);
+    } finally {
+        resume();
+    }
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(sharing.getByRole('status')).toContainText(
+        '1 server favorites unavailable'
+    );
+    await page.unroute(parseUrl);
+    await page.route(parseUrl, (route) => route.fulfill({ status: 503 }));
+    const failed = page.waitForResponse(parseUrl);
+    await sharing
+        .getByRole('button', { name: 'Refresh favorites now' })
+        .click();
+    expect((await failed).status()).toBe(503);
+    await sharing
+        .getByRole('group', { name: 'Synthetic missing playlist channel' })
+        .getByRole('button', { name: 'Remove unavailable favorite' })
+        .click();
+    await expect
+        .poll(async () => {
+            const response = await request.get(
+                `${server}/v1/favorites/sources/${m3uId}/items`,
+                { headers: favoriteHeaders }
+            );
+            return (await response.json()).entries[0]?.state;
+        })
+        .toMatchObject({ member: false, revision: 2 });
 });
 test('source replacement leaves stale details and keeps new playback under the replacement identity', async ({
     page,
@@ -530,8 +1163,8 @@ test('repointing a server row separates old favorites and resume from the new ac
     const savedFavorite = (await snapshot(page)).favorites[0];
     await put(request, 'account', {
         serverUrl: xtream,
-        username: 'large',
-        password: 'large',
+        username: 'minimal',
+        password: 'minimal',
     });
     await page.evaluate(() =>
         document.dispatchEvent(new Event('visibilitychange'))

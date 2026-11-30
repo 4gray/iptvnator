@@ -48,6 +48,15 @@ async function refresh(page: Page) {
     await settings(page);
     await page.getByTestId('favorites-sync-refresh').click();
 }
+async function expectEmptyFavorites(page: Page) {
+    await expect(
+        page.getByRole('region', { name: 'Channels' }).getByRole('heading', {
+            name: 'No live TV favorites yet',
+            exact: true,
+        })
+    ).toBeVisible();
+    await expect(page.locator('.content-toggle')).toHaveCount(0);
+}
 async function detail(page: Page, provider: 'xtream' | 'stalker') {
     await openSources(page);
     await sourceRowByTitle(page, 'Synthetic shared favorites')
@@ -92,7 +101,7 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await expect(dialog).toBeHidden();
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
-    await expect(page.locator('app-state-view')).toBeVisible();
+    await expectEmptyFavorites(page);
     await expect(contentCardByTitle(page, title)).toHaveCount(0);
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -195,12 +204,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             expect(await list()).toHaveLength(0);
             await settings(desktop.mainWindow, true);
             await openGlobalFavorites(desktop.mainWindow);
-            await expect(
-                desktop.mainWindow.getByRole('heading', {
-                    name: 'No favorites yet',
-                    exact: true,
-                })
-            ).toBeVisible();
+            await expectEmptyFavorites(desktop.mainWindow);
             await page.getByTestId('favorites-import-preview').click();
             await expect(
                 page.getByTestId('favorites-import-confirm')
@@ -624,6 +628,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                                 contentType: 'movie',
                                 snapshot: {
                                     title: 'Synthetic local unlinked favorite',
+                                    releaseYear: 1895,
                                 },
                             },
                         ]);
@@ -631,7 +636,11 @@ for (const provider of ['xtream', 'stalker'] as const)
                         throw new Error('Synthetic favorite restore failed');
                     const [row] =
                         await window.electron.dbGetFavoritesForBackup(id);
-                    if (row.id !== null || !row.favorite_id)
+                    if (
+                        row.id !== null ||
+                        !row.favorite_id ||
+                        row.release_year !== 1895
+                    )
                         throw new Error(
                             'Expected a synthetic unlinked SQLite favorite'
                         );

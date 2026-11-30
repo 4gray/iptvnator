@@ -1,19 +1,27 @@
-import { identity, type Media, type Source, type UserData } from './index';
+import {
+    favoriteSourceContext,
+    identity,
+    type Media,
+    type UserData,
+} from './index';
+import { isStalkerRadioItem } from '@iptvnator/shared/interfaces';
 
-export function availableChannel(
-    item: Media,
-    sources: Source[]
-): Source | undefined {
+export function availableChannel(item: Media, data: UserData) {
     return item.kind === 'live'
-        ? sources.find(
+        ? data.sources.find(
               (source) =>
                   source.id === item.sourceId &&
-                  item.id ===
+                  (!source.libraryId ||
+                      typeof item.raw.sharedFavoriteIncarnation !== 'string' ||
+                      favoriteSourceContext(data, source.libraryId)
+                          ?.sourceIncarnation ===
+                          item.raw.sharedFavoriteIncarnation) &&
+                  (item.viewingBaseId ?? item.id) ===
                       identity(
                           source,
                           'live',
                           source.provider === 'stalker'
-                              ? `live:${item.providerId}`
+                              ? `${isStalkerRadioItem(item.raw) ? 'radio' : 'live'}:${item.providerId}`
                               : item.providerId
                       )
           )
@@ -25,7 +33,7 @@ export function recentChannels(data: UserData): Media[] {
     const seen = new Set<string>();
     return data.history
         .map((progress, ordinal) => ({ progress, ordinal }))
-        .filter(({ progress }) => availableChannel(progress.item, data.sources))
+        .filter(({ progress }) => availableChannel(progress.item, data))
         .sort(
             (a, b) =>
                 b.progress.updated - a.progress.updated || a.ordinal - b.ordinal

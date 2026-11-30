@@ -1,11 +1,58 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     disconnectLibrary,
+    FavoritesError,
     LibraryError,
     mergeLibrary,
+    ServerFavorites,
     ServerLibrary,
 } from '@iptvnator/tv/data-access';
-import { LatestRequest, type UserData } from '@iptvnator/tv/util';
+import {
+    LatestRequest,
+    type LibrarySettings,
+    type UserData,
+} from '@iptvnator/tv/util';
+import { contextFor } from './favorites-network';
+
+function sameLibrary(
+    current: UserData['library'],
+    settings: Pick<LibrarySettings, 'instanceId' | 'url'>
+) {
+    return (
+        current?.instanceId === settings.instanceId &&
+        current.url === settings.url
+    );
+}
+
+async function verifyLocalViewingSources(
+    result: Awaited<ReturnType<ServerLibrary['read']>>,
+    start: UserData,
+    signal: AbortSignal
+) {
+    const contexts: UserData['sharedFavoriteContexts'] = Object.create(null);
+    if (!result.sources.length) return contexts;
+    const { url, token, instanceId } = result.settings;
+    const server = new ServerFavorites(url, token, instanceId);
+    try {
+        await server.verify(signal);
+        for (const source of result.sources) {
+            const context = await contextFor(server, start, source, signal);
+            contexts[context.sourceId] = context;
+        }
+    } catch (failure) {
+        if (
+            failure instanceof FavoritesError &&
+            failure.code === 'unsupported_capability' &&
+            (start.library?.instanceId !== instanceId ||
+                !Object.keys(start.sharedFavoriteContexts).length)
+        )
+            return contexts;
+        throw new LibraryError(
+            'Source identities could not be checked. Saved sources are unchanged. Refresh the library to retry.'
+        );
+    }
+    return contexts;
+}
 
 export function useLibrary(
     data: UserData,
@@ -48,6 +95,16 @@ export function useLibrary(
             const result = source
                 ? await client.upload(source, job.signal)
                 : await client.read(job.signal);
+            const latestData = latest.current.data;
+            const contexts =
+                latestData.favoritesMode === 'local' ||
+                !sameLibrary(latestData.library, result.settings)
+                    ? await verifyLocalViewingSources(
+                          result,
+                          latestData,
+                          job.signal
+                      )
+                    : undefined;
             if (!lane.current.owns(job)) return;
             await latest.current.update((current) => {
                 if (!lane.current.owns(job)) throw new Error('Cancelled');
@@ -55,17 +112,16 @@ export function useLibrary(
                     throw new LibraryError(
                         'Library refresh deferred while playing. Saved sources are unchanged.'
                     );
-                const same =
-                    current.library?.instanceId ===
-                        result.settings.instanceId &&
-                    current.library.url === result.settings.url;
+                const same = sameLibrary(current.library, result.settings);
+                const next = same ? current : disconnectLibrary(current);
                 return mergeLibrary(
-                    same ? current : disconnectLibrary(current),
+                    next,
                     {
                         ...result.settings,
                         originals: same ? current.library!.originals : {},
                     },
-                    result.sources
+                    result.sources,
+                    next.favoritesMode === 'local' ? contexts : undefined
                 );
             });
             if (lane.current.owns(job))

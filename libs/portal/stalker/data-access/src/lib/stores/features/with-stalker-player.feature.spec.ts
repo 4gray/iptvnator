@@ -563,7 +563,7 @@ describe('withStalkerPlayer', () => {
             }
         );
 
-        it('mints a temporary link for a flagged radio station with a playable cmd', async () => {
+        it.each(['radio', 'itv'])('mints %s radio links', async (type) => {
             // Before the flags were read, a directly playable radio command
             // always bypassed create_link — a proxied station then played a
             // URL the portal never intended to serve.
@@ -579,7 +579,9 @@ describe('withStalkerPlayer', () => {
                 o_name: 'Jazz FM',
                 logo: 'jazz.png',
                 category_id: '4001',
-                use_http_tmp_link: '1',
+                ...(type === 'radio'
+                    ? { use_http_tmp_link: '1' }
+                    : { favoritePlaybackType: 'itv' as const }),
             });
 
             expect(dataService.sendIpcEvent).toHaveBeenCalledWith(
@@ -587,7 +589,7 @@ describe('withStalkerPlayer', () => {
                 expect.objectContaining({
                     params: expect.objectContaining({
                         action: StalkerPortalActions.CreateLink,
-                        type: 'radio',
+                        type,
                     }),
                 })
             );

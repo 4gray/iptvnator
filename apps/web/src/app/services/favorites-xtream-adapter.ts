@@ -7,6 +7,7 @@ import type {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     favoriteReferenceKey,
+    normalizeXtreamFavoriteIdentity,
     parseFavoriteSnapshot,
     type FavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -19,10 +20,7 @@ import {
     xtreamFavoriteSnapshot,
     hasXtreamFavoriteIdentityConflict,
 } from './favorites-reference-adapters';
-import {
-    normalizeContentMetadataPatch,
-    XTREAM_FAVORITE_IDENTITY_CONFLICT,
-} from '@iptvnator/shared/interfaces';
+import { XTREAM_FAVORITE_IDENTITY_CONFLICT } from '@iptvnator/shared/interfaces';
 
 type XtreamRef = Extract<FavoriteReference, { provider: 'xtream' }>;
 export class FavoritesXtreamAdapter {
@@ -130,12 +128,7 @@ export class FavoritesXtreamAdapter {
                 continue;
             }
             const snapshot = state.snapshot;
-            const identity = normalizeContentMetadataPatch({
-                tmdbId: snapshot?.tmdbId ? Number(snapshot.tmdbId) : undefined,
-                releaseYear: snapshot?.releaseYear
-                    ? Number(snapshot.releaseYear)
-                    : undefined,
-            });
+            const identity = normalizeXtreamFavoriteIdentity(snapshot);
             const existing = mapped.get(key);
             let candidate = existing ?? null;
             if (!candidate && hydrate && !this.sqlite) {
@@ -194,11 +187,19 @@ export class FavoritesXtreamAdapter {
                     : (candidate?.title ?? snapshot?.title ?? ''),
                 xtream_id: Number(ref.id),
                 type: ref.kind,
-                ...(snapshot?.tmdbId
-                    ? { tmdb_id: Number(snapshot.tmdbId) }
+                ...(identity?.tmdbId ? { tmdb_id: identity.tmdbId } : {}),
+                ...(identity?.releaseYear
+                    ? { release_year: identity.releaseYear }
                     : {}),
-                ...(snapshot?.releaseYear
-                    ? { release_year: Number(snapshot.releaseYear) }
+                ...(candidate?.corroborated_release_year != null
+                    ? {
+                          corroborated_release_year: conflict
+                              ? null
+                              : candidate.corroborated_release_year ===
+                                  identity?.releaseYear
+                                ? candidate.release_year
+                                : candidate.corroborated_release_year,
+                      }
                     : {}),
                 catalog_status:
                     conflict || !candidate
@@ -277,7 +278,7 @@ export class FavoritesXtreamAdapter {
         );
         const identity =
             typeof target !== 'number' && target.identity
-                ? normalizeContentMetadataPatch(target.identity)
+                ? normalizeXtreamFavoriteIdentity(target.identity)
                 : null;
         const conflictsWith = (item?: XtreamFavoriteItem | null) =>
             !!item &&
@@ -289,7 +290,12 @@ export class FavoritesXtreamAdapter {
                 !!(
                     identity?.releaseYear &&
                     item.release_year &&
-                    identity.releaseYear !== Number(item.release_year)
+                    identity.releaseYear !== Number(item.release_year) &&
+                    !(
+                        identity.tmdbId &&
+                        identity.tmdbId === item.tmdb_id &&
+                        identity.releaseYear === item.corroborated_release_year
+                    )
                 ));
         if (method === 'isFavorite')
             return (
@@ -323,7 +329,7 @@ export class FavoritesXtreamAdapter {
                       ...(identity?.tmdbId
                           ? { tmdbId: String(identity.tmdbId) }
                           : {}),
-                      ...(identity?.releaseYear
+                      ...(identity?.releaseYear && !current?.release_year
                           ? { releaseYear: String(identity.releaseYear) }
                           : {}),
                   })

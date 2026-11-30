@@ -18,7 +18,7 @@ import {
     rows,
     withSeriesContext,
 } from '@iptvnator/tv/util';
-import { StalkerSession } from './stalker-session';
+import type { StalkerRequests } from './stalker-session';
 export function unwrap(value: unknown): unknown {
     const js = (value as { js?: unknown })?.js;
     return js && typeof js === 'object' && 'data' in js
@@ -26,7 +26,7 @@ export function unwrap(value: unknown): unknown {
         : js;
 }
 export async function stalkerEpisodeCommand(
-    session: StalkerSession,
+    session: StalkerRequests,
     source: Source,
     item: Media,
     signal: AbortSignal
@@ -82,7 +82,7 @@ export async function stalkerEpisodeCommand(
           : '';
 }
 async function orderedRows(
-    session: StalkerSession,
+    session: StalkerRequests,
     params: Record<string, string | number>,
     signal: AbortSignal
 ) {
@@ -112,7 +112,7 @@ async function orderedRows(
     return result;
 }
 export async function stalkerEpisodes(
-    session: StalkerSession,
+    session: StalkerRequests,
     source: Source,
     item: Media,
     signal: AbortSignal

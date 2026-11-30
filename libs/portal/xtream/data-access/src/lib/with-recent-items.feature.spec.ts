@@ -6,10 +6,20 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
+import type { XtreamVodMovieData } from '@iptvnator/shared/interfaces';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
 import { withRecentItems } from './with-recent-items';
 
 const TestRecentItemsStore = signalStore(withRecentItems());
+const providerMovie: XtreamVodMovieData = {
+    stream_id: 42,
+    name: 'Synthetic movie',
+    added: '',
+    category_id: '7',
+    container_extension: 'mp4',
+    custom_sid: null,
+    direct_source: '',
+};
 
 describe('withRecentItems', () => {
     const originalElectron = window.electron;
@@ -72,6 +82,74 @@ describe('withRecentItems', () => {
             writable: true,
             value: originalElectron,
         });
+    });
+
+    it('prepares lazy history operations without reading a catalog', async () => {
+        await store.prepareRecentActions();
+        expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();
+    });
+
+    it('does not record playback without a valid provider ID', async () => {
+        store.addRecentItem({
+            xtreamId: 0,
+            contentType: 'movie',
+            playlist: signal({ id: 'p' }),
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(dataSource.addRecentItem).not.toHaveBeenCalled();
+    });
+
+    it('can use a matching provider movie-data TMDB ID when the display has no identity', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        dataSource.getContentByXtreamId.mockResolvedValue({ id: 7 });
+        const movieData = { ...providerMovie, tmdb_id: 100 };
+        store.addRecentItem({
+            xtreamId: 42,
+            contentType: 'movie',
+            playlist: signal({ id: 'p' }),
+            movieData,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.getContentByXtreamId).toHaveBeenCalledWith(
+            42,
+            'p',
+            'movie',
+            { tmdbId: 100 }
+        );
+        expect(dataSource.addRecentItem).toHaveBeenCalledWith(
+            { id: 7, type: 'movie', providerId: 42 },
+            'p',
+            undefined
+        );
+    });
+
+    it('backfills the confirmed native row without treating a missing SQLite row as a provider key', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        const input = {
+            xtreamId: 42,
+            contentType: 'movie' as const,
+            playlist: signal({ id: 'p' }),
+            patch: {
+                backdropUrl: 'https://example.com/synthetic-backdrop.jpg',
+            },
+        };
+        await store.backfillContentMetadata(input);
+        expect(dataSource.getContentByXtreamId).toHaveBeenCalledWith(
+            42,
+            'p',
+            'movie'
+        );
+        expect(dataSource.setContentMetadataIfMissing).not.toHaveBeenCalled();
+        dataSource.getContentByXtreamId.mockClear();
+        await store.backfillContentMetadata({ ...input, contentId: 7 });
+        expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(dataSource.setContentMetadataIfMissing).toHaveBeenCalledWith(
+            { id: 7, type: 'movie' },
+            'p',
+            input.patch
+        );
     });
 
     it('refreshes the loaded source after history changes and detaches on destroy', async () => {
@@ -215,6 +293,67 @@ describe('withRecentItems', () => {
                 );
         }
     );
+    it.each([false, true])(
+        'records confirmed native movie history across alternate provider dates (catalog alias %s)',
+        async (alias) => {
+            runtime.supportsXtreamSqliteDataSource = true;
+            dataSource.getContentByXtreamId
+                .mockResolvedValueOnce({ id: 1, tmdb_id: null })
+                .mockResolvedValueOnce({
+                    id: 2,
+                    tmdb_id: 100,
+                    release_year: alias ? null : 2020,
+                    catalog_release_year: alias ? 2020 : null,
+                });
+            const playedContent = {
+                title: 'Synthetic movie',
+                tmdbId: 100,
+                releaseYear: 2021,
+            };
+            const movieData = { ...providerMovie, release_year: 2020 };
+            store.addRecentItem({
+                xtreamId: 42,
+                contentType: 'movie',
+                playlist: signal({ id: 'p' }),
+                playedContent,
+                movieData,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.addRecentItem).toHaveBeenCalledWith(
+                { id: 2, type: 'movie', providerId: 42 },
+                'p',
+                undefined,
+                {
+                    ...playedContent,
+                    releaseYear: alias ? 2021 : 2020,
+                }
+            );
+        }
+    );
+
+    it('ignores conflicting native provider evidence instead of selecting a sparse duplicate', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        const movieData = {
+            ...providerMovie,
+            tmdb_id: 200,
+            release_year: 2020,
+        };
+        store.addRecentItem({
+            xtreamId: 42,
+            contentType: 'movie',
+            playlist: signal({ id: 'p' }),
+            playedContent: {
+                title: 'Synthetic film',
+                tmdbId: 100,
+                releaseYear: 2021,
+            },
+            movieData,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(dataSource.addRecentItem).not.toHaveBeenCalled();
+    });
+
     it('records the played SQLite duplicate using its displayed identity', async () => {
         runtime.supportsXtreamSqliteDataSource = true;
         dataSource.getContentByXtreamId.mockImplementation(

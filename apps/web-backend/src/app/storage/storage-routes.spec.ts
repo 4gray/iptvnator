@@ -171,6 +171,10 @@ describe('server storage routes', () => {
                     await fetch(`${baseUrl}/v1/playlists?view=meta`)
                 ).json()) as Record<string, unknown>[];
                 expect(metas[0]['playlist']).toBeUndefined();
+                const single = await fetch(
+                    `${baseUrl}/v1/playlists/p1?view=meta`
+                );
+                await expect(single.json()).resolves.toEqual(metas[0]);
 
                 await fetch(`${baseUrl}/v1/playlists/p1`, {
                     method: 'DELETE',

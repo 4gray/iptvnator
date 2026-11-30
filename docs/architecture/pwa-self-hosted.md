@@ -322,7 +322,8 @@ remain compatible but do not enable viewing-activity synchronization:
 - `GET /v1/instance` (always public): `{ service, apiVersion, instanceId,
   storage: 'server' | 'none', auth: 'none' | 'token' }`
 - `GET /v1/instance/status`: playlist count, database size and path
-- `GET /v1/playlists[?view=meta]`, `GET|PUT|DELETE /v1/playlists/:id`,
+- `GET /v1/playlists[?view=meta]`, `GET /v1/playlists/:id[?view=meta]`,
+  `PUT|DELETE /v1/playlists/:id`,
   `DELETE /v1/playlists`: whole playlist documents; `GET` sends an `ETag`
   and answers `304` to a matching `If-None-Match`, and
   `PUT ...?keepPayload=1` keeps the stored `playlist`, `items` and
@@ -1508,8 +1509,10 @@ Clients resolve legacy IDs only through their local
 catalog; title and tvg-id never establish identity. Raw stream URLs stay in local
 catalogs, outside the favorites wire reference. Changed URLs and ambiguous legacy
 IDs remain unresolved rather than matching by title. Xtream references carry the
-provider ID and normalized live/movie/series kind, never a SQLite row ID. Stalker
-also preserves radio and regular/embedded/lazy series origins. Allowlisted display
+provider ID and normalized live/movie/series kind, never a SQLite row ID.
+TV canonicalizes positive decimal Xtream IDs with leading zeros at this boundary
+and during provider lookup; existing local media and checkpoint keys are preserved.
+Stalker also preserves radio and regular/embedded/lazy series origins. Allowlisted display
 snapshots contain title, optional metadata and embedded episode numbers, without
 cmd, media URLs, credentials, session tokens or full provider objects. Display
 snapshots do not bypass known catalog identity conflicts.
@@ -1534,6 +1537,8 @@ For matching keys, shared state projects over local favorites; local-only entrie
 stay local. Explicit preview/import reports source and unresolved counts. Import
 uses conditional per-item adds and presents existing server choices as conflicts.
 Absence from a local archive is never a remove operation.
+TV bulk upload keeps a saved favorite local when its stored source incarnation
+differs from the verified server incarnation.
 
 Projection and intent commit together in a separate instance-scoped IndexedDB
 store or the Electron database worker. SQLite uses fixed `DB_FAVORITES_LOCAL`
@@ -1668,6 +1673,9 @@ a later polling result; either conflict choice starts from that newest copy.
 Xtream backup projection overlays shared identity and conflict metadata on
 existing typed archive entries too, preserving local order and timestamps.
 The same identity-compatibility helper guards both visible projection and export.
+Zero-valued shared TMDB IDs and years are missing metadata. Projection and backup
+retain valid provider/archive hints, and new snapshots omit these placeholders.
+Explicit identity-conflict flags still block a candidate.
 
 
 ## Recently Viewed synchronization
