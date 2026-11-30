@@ -77,7 +77,7 @@ function hasTotal(value: unknown) {
 
 function wireTotal(value: unknown): number | undefined {
     const total =
-        typeof value === 'string' && /^\d+$/.test(value.trim())
+        typeof value === 'string' && /^\d+(?:\.0+)?$/.test(value.trim())
             ? Number(value)
             : value;
     return typeof total === 'number' &&

@@ -94,6 +94,20 @@ test('Stalker sends server sort through append and changing order starts again a
     page,
 }) => {
     await start(page);
+    await page.route(`${backend}/stalker?**`, async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('type') !== 'vod' ||
+            params.get('action') !== 'get_ordered_list'
+        )
+            return route.fallback();
+        const response = await route.fetch();
+        const body = await response.json();
+        const catalog = body.payload?.js;
+        if (catalog?.total_items != null)
+            catalog.total_items = Number(catalog.total_items).toFixed(1);
+        await route.fulfill({ response, json: body });
+    });
     const calls: {
         sort: string | null;
         page: string | null;

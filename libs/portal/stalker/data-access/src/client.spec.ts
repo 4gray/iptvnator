@@ -216,9 +216,9 @@ describe('Stalker favorite catalog coverage', () => {
     );
 
     it.each(
-        ['unavailable', -1, 1.5, true, '0x1', '1e0', [1]].map((total) => [
-            total,
-        ])
+        ['unavailable', -1, 1.5, '1.5', true, '0x1', '1e0', [1]].map(
+            (total) => [total]
+        )
     )(
         'retains rows but cannot prove coverage with an invalid total (%j)',
         async (total_items) => {
@@ -238,15 +238,18 @@ describe('Stalker favorite catalog coverage', () => {
         }
     );
 
-    it('accepts a decimal count advertised as a padded string', async () => {
-        const reply = { js: { data: [row], total_items: ' 01 ' } };
-        const catalog = new StalkerPagedCatalog(async () => reply);
-        const page = await catalog.loadFavoritePage(
-            { type: 'itv' },
-            0,
-            new AbortController().signal
-        );
-        expect(stalkerFavoritePageComplete(page, 0, undefined)).toBe(true);
-        expect(completeStalkerBulkRows(reply)).toEqual([row]);
-    });
+    it.each([' 01 ', '1.0', '1.00'])(
+        'accepts a whole decimal count advertised as a string (%j)',
+        async (total_items) => {
+            const reply = { js: { data: [row], total_items } };
+            const catalog = new StalkerPagedCatalog(async () => reply);
+            const page = await catalog.loadFavoritePage(
+                { type: 'itv' },
+                0,
+                new AbortController().signal
+            );
+            expect(stalkerFavoritePageComplete(page, 0, undefined)).toBe(true);
+            expect(completeStalkerBulkRows(reply)).toEqual([row]);
+        }
+    );
 });
