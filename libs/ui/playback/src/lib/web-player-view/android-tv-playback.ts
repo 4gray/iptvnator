@@ -14,6 +14,7 @@ import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { activePersonalScope } from '@iptvnator/services/profiles';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     createRandomId,
     type ResolvedPortalPlayback,
@@ -68,6 +69,7 @@ export class AndroidTvPlayback {
         readonly id: string;
         readonly owner: string;
         readonly profile: string;
+        readonly personalScope: PersonalScope;
         readonly token: symbol;
         readonly pending: boolean;
         readonly live: boolean;
@@ -264,10 +266,13 @@ export class AndroidTvPlayback {
             0.5;
         const id = createRandomId();
         const profile = sourceProfileName();
+        // Taken with the launch, so a later profile switch cannot restamp it.
+        const personalScope = activePersonalScope();
         this.session.set({
             id,
             owner: this.currentOwner(),
             profile,
+            personalScope,
             token: this.currentToken(),
             pending: true,
             live,
@@ -292,7 +297,7 @@ export class AndroidTvPlayback {
         // Let Angular destroy the previous engine before the provider sees a new request.
         afterNextRender(
             async () => {
-                if (this.ownedSession()?.id !== id) return;
+                if (this.ownedSession()?.id !== id) return this.abandon(id);
                 try {
                     const beginning = this.waitForActivity?.(
                         contentInfo?.activitySessionId
@@ -302,7 +307,7 @@ export class AndroidTvPlayback {
                         this.ownedSession()?.id !== id ||
                         this.parentalLock?.enabled()
                     )
-                        return;
+                        return this.abandon(id);
                     const message = JSON.stringify([
                         'playNative',
                         id,
@@ -324,9 +329,9 @@ export class AndroidTvPlayback {
                             checkpoint: contentInfo && {
                                 profile,
                                 // The Default's launches stay byte-identical: no scope is sent.
-                                ...(activePersonalScope() === 'shared'
+                                ...(personalScope === 'shared'
                                     ? {}
-                                    : { personalScope: activePersonalScope() }),
+                                    : { personalScope }),
                                 playlistId: contentInfo.playlistId,
                                 contentXtreamId: contentInfo.contentXtreamId,
                                 contentType: contentInfo.contentType,
@@ -401,11 +406,19 @@ export class AndroidTvPlayback {
         }
     }
 
+    /** Release a launch its deferred post gave up on: a scope or source-profile change signals nothing, so no effect would. */
+    private abandon(id: string): void {
+        if (this.session()?.id !== id) return;
+        this.cancel(id);
+        this.session.set(null);
+    }
+
     private ownedSession() {
         const session = this.session();
         return session?.token === this.currentToken() &&
             session.owner === this.currentOwner() &&
-            session.profile === sourceProfileName()
+            session.profile === sourceProfileName() &&
+            session.personalScope === activePersonalScope()
             ? session
             : null;
     }
