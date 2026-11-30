@@ -362,11 +362,27 @@ test('Xtream shared favorites refuse contradictory fresh and cached metadata', a
     };
     const local = resolveFavoriteMedia(source, movieAddress);
     assert(local);
+    const catalog = {
+        tmdb_id: 0,
+        tmdb: 123,
+        year: '',
+        releaseDate: '2020-03-01',
+    };
+    assert.deepEqual(
+        mediaFavoriteSnapshot(
+            { ...local, title: 'Synthetic movie', raw: catalog },
+            movieAddress.content
+        ),
+        {
+            title: 'Synthetic movie',
+            tmdbId: '123',
+        }
+    );
     const snapshot = mediaFavoriteSnapshot(
         {
             ...local,
             title: 'Synthetic movie',
-            raw: { tmdb_id: 0, tmdb: 123, year: '', releaseDate: '2021-03-01' },
+            raw: { ...catalog, release_year: 2021 },
         },
         movieAddress.content
     );

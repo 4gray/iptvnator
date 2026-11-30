@@ -43,13 +43,30 @@ test('an ordinary Xtream movie can use the format from details with a different 
     }
 });
 
-for (const saved of [false, true]) {
-    test(`Xtream ${saved ? 'saved' : 'catalog'} playback accepts a catalog date hint without a TMDB ID`, async () => {
+for (const selection of [
+    'catalog',
+    'linked catalog',
+    'saved',
+    'saved without TMDB',
+]) {
+    test(`Xtream ${selection} playback accepts a catalog date hint without a catalog TMDB ID`, async () => {
         const transport = new ProviderTransport('https://backend.invalid');
-        transport.request = async () => ({
-            info: { tmdb_id: 17, releaseDate: '2021-01-01' },
-            movie_data: { stream_id: 42, container_extension: 'mp4' },
-        });
+        const saved = selection.startsWith('saved');
+        const tmdbId = selection === 'saved without TMDB' ? undefined : '17';
+        let explicitYear: number | undefined;
+        transport.request = async (_source, _route, { action }) =>
+            action === 'get_vod_streams'
+                ? [
+                      {
+                          stream_id: 42,
+                          releaseDate: '2020-01-01',
+                          release_year: explicitYear,
+                      },
+                  ]
+                : {
+                      info: { tmdb_id: tmdbId, releaseDate: '2021-01-01' },
+                      movie_data: { stream_id: 42, container_extension: 'mp4' },
+                  };
         const provider = createProvider(
             source,
             transport,
@@ -64,8 +81,11 @@ for (const saved of [false, true]) {
             raw: {
                 stream_id: 42,
                 releaseDate: '2020-01-01',
+                ...(selection === 'linked catalog' && {
+                    sharedFavoriteIncarnation: 'synthetic-linked-source',
+                }),
                 ...(saved && {
-                    localFavoriteHints: { tmdbId: '17', releaseYear: '2021' },
+                    localFavoriteHints: { tmdbId, releaseYear: '2021' },
                 }),
             },
         };
@@ -75,6 +95,13 @@ for (const saved of [false, true]) {
                     .url,
                 /\/42\.mp4$/
             );
+            if (!tmdbId) {
+                explicitYear = 2020;
+                await assert.rejects(
+                    provider.resolve(item, new AbortController().signal),
+                    /no longer matches/
+                );
+            }
         } finally {
             provider.dispose();
         }

@@ -6,9 +6,10 @@ import {
     findEpisode,
     confirmsXtreamFavoriteIdentity,
     confirmXtreamFavoriteDetails,
-    ignoresXtreamCatalogMovieYear,
+    confirmsLocalXtreamMovieDetailYear,
     keepsLocalXtreamCatalogYear,
     shouldCompareXtreamDetailReleaseYear,
+    xtreamCatalogMovieHints,
     xtreamDetailHints,
     xtreamId,
     type ProviderClient,
@@ -98,7 +99,10 @@ export function checkXtreamFavoriteRows(
 ) {
     let known = xtreamMediaFavoriteHints(item);
     for (const row of catalog) {
-        const actual = xtreamFavoriteHints(row);
+        const actual =
+            item.kind === 'movie'
+                ? xtreamCatalogMovieHints(row)
+                : xtreamFavoriteHints(row);
         if (xtreamFavoriteIdentityConflicts(observed, actual))
             throw identityConflict();
         if (xtreamFavoriteIdentityConflicts(known, actual))
@@ -144,14 +148,18 @@ export function validateXtreamFavoriteDetails(
     if (source && source.streamId !== Number(item.providerId)) return false;
     const checkDetailYear = shouldCompareXtreamDetailReleaseYear(item, details);
     let expected = xtreamMediaFavoriteHints(item);
-    const ignoreCatalogYear = ignoresXtreamCatalogMovieYear(item, details);
-    if (ignoreCatalogYear && !savedXtreamFavoriteHints(item))
-        expected.releaseYear = undefined;
+    const confirmedDetailYear = confirmsLocalXtreamMovieDetailYear(
+        item,
+        details
+    );
     for (const row of candidates) {
-        const actual = xtreamFavoriteHints(row);
+        const actual =
+            row === item.raw && item.kind === 'movie'
+                ? xtreamCatalogMovieHints(row)
+                : xtreamFavoriteHints(row);
         if (
             (!checkDetailYear && (row !== item.raw || item.kind === 'movie')) ||
-            (ignoreCatalogYear && row === item.raw)
+            (confirmedDetailYear && row === item.raw)
         )
             actual.releaseYear = undefined;
         if (xtreamFavoriteIdentityConflicts(expected, actual))
@@ -179,7 +187,7 @@ function xtreamFavoriteCatalogSource(
     const otherUrls = new Set<string>();
     let otherUsesStreamId = false;
     const candidates = matchesId.filter((row) => {
-        const actual = xtreamFavoriteHints(row);
+        const actual = xtreamCatalogMovieHints(row);
         if (
             !expected.tmdbId ||
             !actual.tmdbId ||
@@ -201,7 +209,7 @@ function xtreamFavoriteCatalogSource(
     let selected: ReturnType<typeof resolveXtreamMoviePlayback> = null;
     let selectedObserved = false;
     for (const row of candidates) {
-        const actual = xtreamFavoriteHints(row);
+        const actual = xtreamCatalogMovieHints(row);
         if (!confirmsXtreamFavoriteIdentity(expected, actual)) continue;
         confirmed = true;
         const source = resolveXtreamMoviePlayback(client, { movie_data: row });
@@ -260,7 +268,9 @@ export async function verifyXtreamFavoriteCatalog(
     if (
         (matched && matchesXtreamFavoriteYear(item, observed)) ||
         catalog.some((row) => {
-            const actual = xtreamFavoriteHints(row);
+            const actual = series
+                ? xtreamFavoriteHints(row)
+                : xtreamCatalogMovieHints(row);
             return (
                 !!(series || actual.tmdbId || actual.releaseYear) &&
                 confirmsXtreamFavoriteIdentity(

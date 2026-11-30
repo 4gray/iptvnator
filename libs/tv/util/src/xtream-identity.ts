@@ -47,26 +47,18 @@ export function keepsLocalXtreamCatalogYear(
     );
 }
 
-export function ignoresXtreamCatalogMovieYear(
+export function confirmsLocalXtreamMovieDetailYear(
     item: Media,
     details: Record<string, unknown>
 ) {
-    if (
-        item.kind !== 'movie' ||
-        item.raw.sharedReference ||
-        item.raw.sharedFavoriteIncarnation ||
-        item.raw.sharedFavoriteEditIncarnation
-    )
-        return false;
-    const catalogYearIsHint = !releaseYear(item.raw.release_year);
     const saved = savedXtreamFavoriteHints(item);
-    if (!saved) return catalogYearIsHint;
     return (
+        item.kind === 'movie' &&
         !!item.raw.localFavoriteHints &&
+        !item.raw.sharedFavoriteHints &&
+        !!saved?.tmdbId &&
         confirmsXtreamFavoriteIdentity(saved, xtreamDetailHints(details)) &&
-        (catalogYearIsHint ||
-            (!!saved.tmdbId &&
-                xtreamFavoriteHints(item.raw).tmdbId === saved.tmdbId))
+        xtreamCatalogMovieHints(item.raw).tmdbId === saved.tmdbId
     );
 }
 
@@ -98,12 +90,14 @@ export function shouldCompareXtreamDetailReleaseYear(
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
     const details = rows([item.raw.details])[0];
     const saved = savedXtreamFavoriteHints(item);
-    const provider = rows([
-        details?.info,
-        details?.movie_data,
-        details,
-        item.raw,
-    ]).map(xtreamFavoriteHints);
+    const provider = rows([details?.info, details?.movie_data, details]).map(
+        xtreamFavoriteHints
+    );
+    provider.push(
+        item.kind === 'movie'
+            ? xtreamCatalogMovieHints(item.raw)
+            : xtreamFavoriteHints(item.raw)
+    );
     const catalogYear =
         item.kind === 'series' && item.raw.series_id != null
             ? xtreamFavoriteHints(item.raw).releaseYear
@@ -114,7 +108,7 @@ export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
             saved?.releaseYear ??
             catalogYear ??
             provider.find((hint) => hint.releaseYear)?.releaseYear ??
-            releaseYear(item.year),
+            (item.kind === 'movie' ? undefined : releaseYear(item.year)),
     };
 }
 
@@ -172,4 +166,15 @@ export function xtreamFavoriteHints(row: Record<string, unknown>) {
         tmdbId: tmdbId?.toString(),
         releaseYear: releaseYear?.toString().padStart(4, '0'),
     };
+}
+
+/** A movie catalog date is useful for display. Identity needs an explicit year. */
+export function xtreamCatalogMovieHints(row: Record<string, unknown>) {
+    const year = /^\d{1,4}$/.test(text(row.year).trim()) ? row.year : undefined;
+    return xtreamFavoriteHints({
+        tmdb_id: row.tmdb_id,
+        tmdb: row.tmdb,
+        release_year: row.release_year,
+        year,
+    });
 }
