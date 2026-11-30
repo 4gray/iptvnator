@@ -589,6 +589,90 @@ describe.each(['browser', 'electron'])(
                 expect(service.folders()).toEqual([]);
                 expect(documents.has(scopedKey)).toBe(false);
             });
+
+            it('files no favorite anywhere when the profile changes during the membership read', async () => {
+                const service = open();
+                await service.load();
+                saved = [];
+                let answer!: (rows: UnifiedCollectionItem[]) => void;
+                getFavorites.mockImplementationOnce(
+                    () => new Promise((resolve) => (answer = resolve))
+                );
+                const before = documents.get(folderKey);
+                const move = service.move(
+                    [channel],
+                    { name: 'Late folder' },
+                    { add: true }
+                );
+                while (!answer) await new Promise((r) => setTimeout(r));
+                setActivePersonalScope(scope);
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                answer([]);
+                await expect(move).rejects.toThrow('The profile changed');
+                expect(addFavorite).not.toHaveBeenCalled();
+                expect(documents.get(folderKey)).toBe(before);
+                expect(documents.has(scopedKey)).toBe(false);
+            });
+
+            it('settles only after a move has added its favorite and filed it', async () => {
+                const service = open();
+                await service.load();
+                saved = [];
+                let added!: () => void;
+                addFavorite.mockImplementationOnce(
+                    (item: UnifiedCollectionItem) =>
+                        new Promise<void>(
+                            (resolve) =>
+                                (added = () => {
+                                    saved.push(item);
+                                    resolve();
+                                })
+                        )
+                );
+                const move = service.move(
+                    [channel],
+                    { name: 'Synthetic folder' },
+                    { add: true }
+                );
+                while (!added) await new Promise((r) => setTimeout(r));
+                let settled = false;
+                const settle = service.settle().then(() => (settled = true));
+                await new Promise((r) => setTimeout(r));
+                expect(settled).toBe(false);
+                // A write queued meanwhile is waited for too.
+                const later = service.create('Later folder');
+                added();
+                await Promise.all([move, later, settle]);
+                expect(service.folders().map(({ name }) => name)).toEqual([
+                    'Synthetic folder',
+                    'Later folder',
+                ]);
+                expect(service.folderOf(channel)).toBe(service.folders()[0].id);
+            });
+
+            it('reads no membership for a move still queued when the profile changes', async () => {
+                const service = open();
+                await service.load();
+                const folder = await service.create('Household folder');
+                let release!: () => void;
+                requestLock.mockImplementationOnce(
+                    (_key: string, operation: () => Promise<unknown>) =>
+                        new Promise<void>(
+                            (resolve) => (release = resolve)
+                        ).then(operation)
+                );
+                const blocker = service.create('Blocking folder');
+                const move = service.move([channel], folder);
+                while (!release) await new Promise((r) => setTimeout(r));
+                setActivePersonalScope(scope);
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                getFavorites.mockClear();
+                release();
+                await blocker;
+                await expect(move).rejects.toThrow('The profile changed');
+                expect(getFavorites).not.toHaveBeenCalled();
+                expect(addFavorite).not.toHaveBeenCalled();
+            });
         });
 
         it('opens independent folder documents and lock scopes for each server profile', async () => {

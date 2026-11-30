@@ -1,6 +1,7 @@
 import { EnvironmentInjector, Injectable, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistsService } from '@iptvnator/services';
 import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import {
@@ -115,5 +116,8 @@ export class ProfileSwitchService {
         await favorites.client?.flush().catch(noop);
         for (const sourceId of history.client?.contexts.keys() ?? [])
             await history.client?.flush(sourceId).catch(noop);
+        // Last, with nothing awaited after it before the scope moves: a folder
+        // move adds its favorite through the active profile's favorites.
+        await this.injector.get(FavoriteChannelFoldersService).settle();
     }
 }

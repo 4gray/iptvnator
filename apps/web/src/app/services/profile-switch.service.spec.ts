@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistsService } from '@iptvnator/services';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
@@ -46,6 +47,7 @@ function setup() {
         },
     };
     const dispatch = jest.fn();
+    const folders = { settle: jest.fn(note('folders.settle')) };
     const scope = signal<PersonalScope>('shared');
     TestBed.configureTestingModule({
         providers: [
@@ -53,6 +55,7 @@ function setup() {
             { provide: ActivitySyncRuntime, useValue: activity },
             { provide: FavoritesSyncRuntime, useValue: favorites },
             { provide: HistorySyncRuntime, useValue: history },
+            { provide: FavoriteChannelFoldersService, useValue: folders },
             { provide: PlaylistsService, useValue: {} },
             { provide: Router, useValue: { url: '/workspace' } },
             { provide: Store, useValue: { dispatch } },
@@ -77,6 +80,7 @@ function setup() {
         dispatch,
         scope,
         activity,
+        folders,
         stop,
     };
 }
@@ -101,6 +105,7 @@ describe('ProfileSwitchService', () => {
             'favorites.flush@shared',
             'history.flush.a@shared',
             'history.flush.b@shared',
+            'folders.settle@shared',
         ];
         // Everything owed under the old scope is sent before the scope moves.
         expect(log.slice(0, 3)).toEqual(
@@ -173,6 +178,23 @@ describe('ProfileSwitchService', () => {
         release();
         await done;
         expect(seen).toEqual([`moved@${KIDS}`, 'relisted:false']);
+        stop();
+    });
+
+    it('moves the scope only once a folder move still adding its favorite is done', async () => {
+        const { service, folders, stop } = setup();
+        TestBed.tick();
+        let release!: () => void;
+        folders.settle.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (release = resolve))
+        );
+        const done = service.apply(KIDS);
+        while (!release) await new Promise((r) => setTimeout(r));
+        // The favorite it adds still reaches the profile its folder is in.
+        expect(activePersonalScope()).toBe('shared');
+        release();
+        await done;
+        expect(activePersonalScope()).toBe(KIDS);
         stop();
     });
 

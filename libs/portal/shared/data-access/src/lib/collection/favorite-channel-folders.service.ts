@@ -121,6 +121,17 @@ export class FavoriteChannelFoldersService {
         }));
     }
 
+    /**
+     * Resolves once no folder write is queued or running. A profile switch
+     * waits for it, so a move never sees the scope change mid-write.
+     */
+    async settle(): Promise<void> {
+        for (let queued = this.queue; ; queued = this.queue) {
+            await queued;
+            if (queued === this.queue) return;
+        }
+    }
+
     canFile(item: FolderChannel): boolean {
         return channelReference(item) !== null;
     }
@@ -198,8 +209,16 @@ export class FavoriteChannelFoldersService {
                 throw new Error('Missing favorite channel identity');
             }
 
+            // Membership goes through the active profile's favorites, while the
+            // document stays bound to `key`: stop if they no longer agree.
+            const fence = () => {
+                if (key !== this.currentKey())
+                    throw new Error('The profile changed during the move');
+            };
+            fence();
             const favorites = this.injector.get(UnifiedFavoritesDataService);
             const members = await this.membershipKeys(favorites, items, digest);
+            fence();
             const missing = keys.some(
                 (key) => key !== null && !members.has(key)
             );
@@ -236,6 +255,7 @@ export class FavoriteChannelFoldersService {
                     pendingAdd: keys[0] ?? undefined,
                 });
                 try {
+                    fence();
                     await favorites.addFavorite(items[0]);
                 } catch (error) {
                     await this.write(key, current).catch(() => undefined);
