@@ -1,6 +1,29 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    createProvider,
+    createProviderGateway,
+    ProviderUnavailableError,
+    XtreamAccountError,
+} from '@iptvnator/tv/data-access';
 import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
+
+const ACCOUNT_ADVICE: Record<XtreamAccountError['reason'], string> = {
+    expired:
+        'This Xtream subscription has expired. Renew it with your provider, then retry.',
+    disabled:
+        'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.',
+    rejected:
+        'The provider did not accept this username and password. Check them in Sources, or ask your provider whether the account is active.',
+};
+
+function failureMessage(error: unknown, backend: string) {
+    if (error instanceof ProviderUnavailableError) return error.message;
+    if (error instanceof XtreamAccountError)
+        return ACCOUNT_ADVICE[error.reason];
+    return backend
+        ? 'The request failed. Check your source and backend, then retry.'
+        : 'The request failed. Check your source and this TV’s network, then retry.';
+}
 
 export function useProvider(
     data: UserData,
@@ -8,7 +31,8 @@ export function useProvider(
     retry: number,
     options: {
         reset: () => void;
-        report: (message: string) => void;
+        /** `retryable: false` keeps the notice but skips automatic reconnects. */
+        report: (message: string, retryable?: boolean) => void;
         update: (change: (data: UserData) => UserData) => Promise<void>;
     }
 ) {
@@ -42,7 +66,7 @@ export function useProvider(
           ])
         : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
-    const enabled = storageReady && !!active && !!data.backend;
+    const enabled = storageReady && !!active;
     const status =
         enabled &&
         result?.key === connectionKey &&
@@ -55,7 +79,7 @@ export function useProvider(
 
         callbacks.current.reset();
         provider.current?.dispose();
-        if (!storageReady || !active || !data.backend) {
+        if (!storageReady || !active) {
             setBusy(false);
             return;
         }
@@ -63,7 +87,7 @@ export function useProvider(
         const snapshot = { ...active };
         const client = createProvider(
             snapshot,
-            new ProviderTransport(data.backend, data.backendToken),
+            createProviderGateway(data),
             (source) =>
                 callbacks.current.update((d) => ({
                     ...d,
@@ -91,11 +115,17 @@ export function useProvider(
                     setResult({ ...attempt, status: 'ready' });
                 }
             })
-            .catch(() => {
+            .catch((error) => {
                 if (!abort.signal.aborted) {
                     setResult({ ...attempt, status: 'failed' });
+                    // A refused account or a missing home server stays so until someone acts.
                     callbacks.current.report(
-                        'The request failed. Check your source and backend, then retry.'
+                        failureMessage(error, data.backend),
+                        !(error instanceof XtreamAccountError) &&
+                            !(
+                                error instanceof ProviderUnavailableError &&
+                                !error.retryable
+                            )
                     );
                 }
             })

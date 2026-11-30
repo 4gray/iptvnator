@@ -249,6 +249,9 @@
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"
             ],
+            "@iptvnator/shared/interfaces/provider-gateway": [
+                "libs/shared/interfaces/src/lib/provider-gateway/index.ts"
+            ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"
             ],
@@ -317,6 +320,9 @@
             ],
             "@iptvnator/shared/m3u-utils/favorites": [
                 "libs/shared/m3u-utils/src/favorites.ts"
+            ],
+            "@iptvnator/shared/m3u-utils/url-playlist": [
+                "libs/shared/m3u-utils/src/url-playlist.ts"
             ],
             "@iptvnator/services/favorites-events": [
                 "libs/services/src/favorites-events.ts"

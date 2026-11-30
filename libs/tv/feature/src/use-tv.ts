@@ -320,7 +320,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     });
     async function saveSource(source: Source, address: string) {
         try {
-            if (!(await backend.connect(address))) return;
+            // An empty server address saves the source for this TV's own connection.
+            if (
+                !(await (address ? backend.connect(address) : backend.forget()))
+            )
+                return;
             await update((d) => ({
                 ...d,
                 sources: [

@@ -16,14 +16,18 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
   preview, detail/episode navigation, and selection/request ownership.
 - `tv-ui`: poster/hero primitives, directional geometry, stable focus keys and
   platform Back. Pointer movement focuses controls without starting streams.
-- `tv-data-access`: provider adapters, backend transport, TV storage, explicit
-  direct-access diagnostics and the single native video adapter.
+- `tv-data-access`: provider adapters, provider gateways (home server, device
+  service, direct), TV storage, explicit direct-access diagnostics and the
+  single native video adapter.
 - `tv-util`: provider, source, catalog and playback contracts. A media key is a
   JSON tuple containing source identity, provider, content type and provider ID.
   Episode keys additionally preserve parent and season/episode coordinates.
 - Framework-free clients live in their provider domains and are exposed via
   `@iptvnator/portal/xtream/client` and `@iptvnator/portal/stalker/client`.
   Angular imports must continue to use the existing data-access wrappers.
+- `tv-webos-service` (`apps/tv-webos-service`): the webOS JS service packaged
+  with the LG app. It serves the provider routes on loopback; see
+  [Provider gateways](#provider-gateways).
 
 The Vite build targets `chrome68`, emits a single classic deferred IIFE and
 relative assets for packaged `file://` launch. Runtime module inspection rejects
@@ -47,10 +51,12 @@ external Tizen CLI using a local `TIZEN_SIGNING_PROFILE`; signing material and
 WGT output stay outside Git. The neutral widget ID is
 `https://github.com/4gray/iptvnator/tv`, package `IPTVnatorT` and app ID
 `IPTVnatorT.TV`; the maintainer may change these before distribution.
-Internet permits configured backends/media/artwork; `tv.inputdevice` permits
+Internet permits configured backends, providers, media and artwork; `tv.inputdevice` permits
 remote media-key registration. No other platform privilege is requested.
-The wildcard access policy permits user-selected HTTP(S) endpoints; it does not
-replace backend Origin admission. webOS network-service discovery stays LG-only;
+The wildcard access policy permits user-selected HTTP(S) endpoints, including
+direct Xtream and M3U requests without a home server; it does not replace
+backend Origin admission. The Samsung TV web service needs partner-level
+certification, so Tizen has no device provider service. webOS network-service discovery stays LG-only;
 Tizen keeps the existing hostname discovery and manual backend entry.
 
 `libs/tv/util/src/platform.ts` owns detection and key mapping;
@@ -76,8 +82,8 @@ Actual Auto Protection Time behavior remains an unchecked hardware requirement.
 ## Provider contract
 
 `ProviderClient` implements connection, paged catalogs/categories, metadata,
-episodes, EPG and fresh playback resolution. Transport is explicitly configured
-by the user; it never silently falls back from backend to direct access.
+episodes, EPG and fresh playback resolution. Provider adapters send their
+requests through one `ProviderGateway`; see [Provider gateways](#provider-gateways).
 
 The backend's existing `provider-targets`, `xtream`, `stalker` and `parse` routes
 retain URL admission, redirect, host-guard and MAG-header policies. Backend URL
@@ -91,6 +97,118 @@ backend download, parsing and response transfer. Target registration and portal
 requests use 35 seconds. The accompanying Docker proxy allows 300 seconds to
 receive the backend's response after a playlist request. The TV transport opts
 into playlist heartbeats when its backend is hosted through Cloudflare.
+
+### Provider gateways
+
+`createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
+the gateway from the saved settings:
+
+| Mode | When | Requests |
+| --- | --- | --- |
+| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
+| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+
+A saved backend is never replaced silently. When it fails, requests fail and
+recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
+only **Stop using home server**, or saving a source with an empty server
+address, changes the mode. `device` and `direct` keep credentials on the TV.
+
+Request building and reply shapes are shared, framework-free routines:
+`@iptvnator/shared/interfaces/provider-gateway` (Xtream/Stalker requests,
+control parameters, timeouts, replies and failures) and
+`@iptvnator/shared/m3u-utils/url-playlist` (the `parse` playlist document,
+kept out of the m3u-utils barrel so eager bundles do not load the parser). The
+web backend, the webOS service and the direct gateway all use them, so each
+returns the same values for the same provider response.
+
+Direct requests omit cookies, follow provider redirects in the web runtime and
+use the same 35/310-second deadlines. A web runtime cannot send Stalker's MAG
+Cookie and User-Agent or a source's custom User-Agent. Stalker therefore needs
+a home server on such a TV. The Stalker form says so as soon as it is chosen
+with an empty server address and does not save a portal without one; a saved
+portal whose server was removed fails with the same explanation, which the
+connection panel shows as well. M3U downloads omit a source User-Agent. Direct
+mode relies on reading cross-origin responses. Packaged apps on the LG webOS 5
+and Samsung Tizen 10 emulators read provider responses that carry no CORS
+headers; they send no Origin header and no preflight, send `X-User-Agent`,
+`Authorization` and `SN`, and drop `Cookie` and a custom `User-Agent`. A desktop
+browser needs providers that send CORS headers.
+
+The webOS service (`apps/tv-webos-service`) has the app ID plus `.service` as
+its ID; `tv:package` packs it with the app. esbuild bundles it for Node 8.12,
+the JS service runtime of webOS 5 and 6, with polyfills for missing globals.
+The service registers under the `name` in its _package.json_, and the app
+subscribes once per launch to `luna://<app ID>.service/start`, reading its own
+app ID from `webOSSystem.identifier` (or `PalmSystem.identifier`). A package
+whose app and service IDs are both renamed therefore uses its own service.
+The reply `{ returnValue, protocol: 1, port, token }` locates an HTTP server
+bound to `127.0.0.1` that requires a random 32-byte Bearer token. The open
+subscription holds a keepAlive activity; 60 seconds after the last subscription
+ends, the server closes. A request that cannot reach the service, or that the
+service refuses with its token-rejected code, locates the service again once
+and retries; concurrent failures of the same service share one replacement. A
+provider's own failure, including a reply that breaks off, keeps the service.
+The service
+implements the `provider-targets`, `xtream`, `stalker` and `parse` routes used
+by the TV with the web backend's request and reply shapes: at most five
+redirects, no cycles, no credential headers across origins, gzip/deflate as
+lenient as the web backend's axios (a missing gzip trailer, raw deflate), a
+64 MiB response cap and the shared per-route timeouts. Without a User-Agent
+override, Xtream requests send `XTREAM_CLIENT_USER_AGENT`, as Electron does:
+Node sends none, and some panels challenge generic clients. A redirect or failure
+answer is closed as soon as its status and location are read. The server has
+no idle socket timeout, which Node 8 otherwise sets to two minutes and which
+would cut a reply still waiting for a slow provider. It does not apply the
+web backend's private-network admission or host guard, because the TV user is
+its only client and providers on the home network must stay reachable.
+
+The `xtream` and `stalker` routes relay a provider's JSON object or array into
+the reply's `payload` byte for byte as it arrives, instead of parsing and
+serializing it again. Catalog lists and a portal's weekly guide reach tens of
+megabytes: holding a 62 MiB movie list
+parsed took the service to about 600 MB on the 1 GB webOS 5 emulator, where the
+kernel stopped it, and the app then showed "Could not load titles". Relayed,
+the service stays near 50 MB at any list size. The reply parses to the same
+value as the web backend's; any other body (HTML, a JSON scalar, an empty body)
+is parsed as before, up to 4 MiB, after which the request fails with 413 and
+its download stops. A body that starts like JSON but is not valid fails on the
+TV instead of arriving as text. Stalker endpoint discovery probes
+(`skipConnectionGuard`) are still parsed whole, as the web backend does,
+which drops a portal-page marker sent by the portal itself; the TV reads no
+marker from any other answer.
+
+The `parse` route converts a playlist into its document while it arrives
+(`createUrlPlaylistImportStream` in `@iptvnator/shared/m3u-utils/url-playlist`):
+whole entries are parsed in batches of 500, or fewer once a batch holds 1 MiB
+of text (inline artwork), and their JSON is sent before the next batch
+arrives. On the emulator a 100,000-entry playlist (18 MB) took the
+service to 356 MB converted whole and 51 MB converted this way. The document
+parses to the one `createUrlPlaylistImport` builds, apart from key order:
+`count` follows the playlist. The first non-blank line still decides the
+status, so a body that is not a playlist answers 502 without being downloaded
+in full.
+
+Once a streamed reply has started, a provider failure or the size cap can only
+end it early, which the app reports like a dropped connection. The service
+signals these failures with an `error` event and no `end`, not with
+`destroy(error)`: on Node 8 a destroyed `PassThrough` ends first, which passed
+a cut body off as complete.
+
+LG's access control (ACG) applies to the app and its in-app service together:
+webOS TV 26 Re:New enforces `requiredACG` once _appinfo.json_ declares it, and
+webOS TV 27 requires it. The app declares `network.query` for the connection
+manager's network status (discovery) and `activity.operation` for the service's
+keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
+a Luna service whose group is not declared; calls to the app's own service need
+none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
+device. The webOS TV 26 Simulator runs the app and its service (with its own
+Node, a no-op activity manager and no ACG), which covers the app–service
+handshake only.
+
+Another TV shell adds its `DeviceServiceLocator` to `deviceServiceLocator()`.
+An Android TV variant can reuse the Android shell's embedded Java backend, which
+already serves these routes on loopback.
 
 Xtream retains URL normalization, account status, complete VOD stream-ID and
 extension or explicit HTTP(S) direct-address candidates, Unicode/base64 EPG and
@@ -124,7 +242,8 @@ predicate. Lazy playback retains original file IDs, parent and season coordinate
 Relative commands, file lookup and static/temporary link flags retain provider
 semantics. Bulk provider EPG falls back to short EPG independently of playback.
 
-M3U URL imports use the existing backend parser and shared VOD detection.
+M3U URL imports use the shared playlist parser on the selected gateway and
+shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
@@ -136,7 +255,8 @@ checked on launch and every 30 seconds while visible. Editing either address or
 token invalidates the indicator and cancels stale checks. This TV package needs
 the matching backend version; older backends without these routes must be updated.
 
-With no saved address, the TV reads its current network through the read-only
+During first setup, with no saved address and no sources, the TV reads its
+current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
 ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
@@ -145,10 +265,21 @@ A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
 subnets, IPv6, unavailable platform APIs, custom ports and failed searches keep
 manual entry available. This is bounded HTTP discovery, not universal mDNS/SSDP.
+A TV that already has sources never searches by itself: it may run without a
+home server. **Stop using home server** clears the saved address and token,
+and saving a source with an empty address does the same; sources then use the
+device or direct gateway.
 
-The 30-second backend check updates connection status independently. Failed
-provider initialization and initial catalog/detail loads retry after 2, 5, 10
-and 30 seconds, then stop with a manual recovery action. Retries pause while
+The 30-second backend check updates connection status independently. Its
+failures read as advice: an offline TV, an unreachable or silent server, an
+address without `http://` and an incompatible reply each have their own status;
+raw browser errors such as "Failed to fetch" never reach the status line.
+Failed provider initialization and initial catalog/detail loads retry after 2, 5, 10
+and 30 seconds, then stop with a manual recovery action. An Xtream account the
+provider reports as expired, disabled or refused names that cause instead and
+gets no timed retries, as does a Stalker source on a TV without a home server;
+returning to the app or the network checks it once more, and Retry connection
+remains. Retries pause while
 hidden, offline or in a playback session. Network/app return reinitializes an
 idle provider; it never automatically replaces an existing media session.
 Manual retry, a changed source/backend or network/app return resets the budget;
@@ -915,7 +1046,9 @@ covers HLS playback and seek on one model. Other codecs, models and app
 visibility transitions still need device testing.
 
 Settings exposes an opt-in direct catalog request and a separate media HEAD
-probe. A readable HEAD response establishes HTTP reachability only, not native
+probe. While it runs, the check button stays focusable and marked
+`aria-disabled`; disabling a focused button would drop remote focus to the page.
+A readable HEAD response establishes HTTP reachability only, not native
 codec, audio, seek or HLS support. A failed CORS probe does not prove native
 video failure. Real subscription credentials must be entered through Sources.
 

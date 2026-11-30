@@ -19,7 +19,7 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
 
 function isCatalogOrderCacheEnabled(): boolean {
     try {
@@ -51,7 +51,7 @@ export class XtreamProvider implements ProviderClient {
     };
     constructor(
         private source: Source,
-        transport: ProviderTransport
+        transport: ProviderGateway
     ) {
         this.client = new XtreamClient(source, (params, signal) =>
             transport.request(source, 'xtream', params, signal)

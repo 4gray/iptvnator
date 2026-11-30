@@ -15,6 +15,7 @@ import {
     ProviderTransport,
 } from '@iptvnator/tv/data-access';
 import {
+    XtreamAccountError,
     XtreamClient,
     resolveXtreamVodPlaybackSource,
 } from '@iptvnator/portal/xtream/client';
@@ -99,6 +100,51 @@ test('Xtream stream construction and complete source candidates preserve credent
             container_extension: 'mp4',
         } as Parameters<typeof resolveXtreamVodPlaybackSource>[0]),
         null
+    );
+});
+test('Xtream names why an answering account cannot stream', async () => {
+    const account = (user_info: Record<string, unknown>) =>
+        new XtreamClient(source, async () => ({ user_info })).account(
+            new AbortController().signal
+        );
+    const reason = (value: XtreamAccountError['reason']) => ({
+        name: 'XtreamAccountError',
+        reason: value,
+    });
+    await assert.rejects(
+        account({ auth: 1, status: 'Active', exp_date: '1577836800' }),
+        reason('expired')
+    );
+    await assert.rejects(
+        account({ auth: 1, status: 'Expired' }),
+        reason('expired')
+    );
+    await assert.rejects(
+        account({ auth: 1, status: 'Disabled' }),
+        reason('disabled')
+    );
+    await assert.rejects(
+        account({ auth: '1', status: 'Banned' }),
+        reason('disabled')
+    );
+    await assert.rejects(account({ auth: 0 }), reason('rejected'));
+    await assert.rejects(
+        account({ auth: 0, status: 'Active' }),
+        reason('rejected')
+    );
+    // A stated state wins over the auth 0 some panels add to it.
+    await assert.rejects(
+        account({ auth: '0', status: 'Expired' }),
+        reason('expired')
+    );
+    await assert.rejects(
+        account({ auth: 0, status: 'Disabled' }),
+        reason('disabled')
+    );
+    await assert.rejects(
+        account({}),
+        (error: unknown) =>
+            error instanceof Error && !(error instanceof XtreamAccountError)
     );
 });
 test('extracted EPG normalization accepts object rows, Unicode base64 and provider-local time', () => {

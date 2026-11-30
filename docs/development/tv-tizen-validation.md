@@ -19,6 +19,35 @@ MPEG-TS, M3U and Stalker sources, other remote types, a long playback session pa
 the TV's screensaver interval, reinstall/update, quota failure and app hide/return
 still need hardware testing.
 
+## Emulator check
+
+On 2026-11-29 the WGT 0.1.25 from the provider-gateway change, signed with a
+Samsung TV certificate profile, ran on the Samsung TV 10.0 emulator (Tizen
+Studio 10, Chromium 130) against the local mock providers. Verified:
+
+- Install, cold launch, About (installed application ID), arrows and OK, Return
+  (10009) navigation, root exit, and sources and connection setting kept across
+  a cold relaunch.
+- Without a home server: Xtream and M3U loaded through a proxy that removes all
+  CORS headers; a Stalker source shows that it needs a home server, and the
+  Stalker form refuses to save one without a server address.
+- Without a home server, large lists: a 180,000-movie Xtream list (62 MB) and a
+  100,000-entry M3U (18 MB) open Movies in about 3 and 2 seconds; the app keeps
+  about 75 MB of JavaScript heap for either list.
+- With a home server: the Stalker catalog loads through the web backend, and
+  Stop using home server returns Xtream to direct requests.
+- A header probe app: no Origin header or preflight; `X-User-Agent`,
+  `Authorization` and `SN` are sent; `Cookie` is dropped and a custom
+  `User-Agent` is replaced by the TV's.
+
+Media playback could not be checked: the repository's synthetic WebM fixtures
+reach `playing` and stall at 0 seconds, even in a bare `<video>` element. The
+emulator rejects a WGT signed with a plain Tizen certificate ("Invalid
+certificate chain"); it needs a Samsung certificate profile whose distributor
+certificate lists the emulator's DUID. The Tizen CLI names its output after the
+widget name, and `tizen install` failed on its space; `tv:package-tizen` now
+copies it to `IPTVnatorT.TV_<version>.wgt`.
+
 ## Device checklist
 
 Record model, firmware, Tizen/browser version, tested commit, WGT version and
@@ -29,6 +58,9 @@ keep certificates, profiles, credentials and device addresses out of Git.
 - [ ] About reports Samsung Tizen TV and the installed application ID; layout fits the TV.
 - [ ] Add M3U, Xtream and Stalker sources through manual/phone entry; verify backend
   connectivity and the actual packaged Origin allowlist. Test source-library refresh.
+- [ ] Without a backend URL, add an Xtream account and an M3U URL: catalogs load
+  directly from the providers, including HTTPS and redirected endpoints. The
+  Stalker form explains that it needs a home server and does not save without one.
 - [ ] Browse Live, films and regular/embedded/lazy series; search, categories,
   detail Back, episode identity and focus restoration work without autoplay on focus.
 - [ ] Arrows/OK, Back 10009, text entry, pickers, phone dialogs, Settings categories,

@@ -104,6 +104,10 @@ export async function addSource(
         username?: string;
         password?: string;
         mac?: string;
+        /** Home server address; empty saves the source for direct/device requests. */
+        backend?: string;
+        /** False when the provider is expected to refuse the account. */
+        connects?: boolean;
     } = {}
 ) {
     await page
@@ -113,7 +117,10 @@ export async function addSource(
     await page
         .getByRole('button', { name: type.toUpperCase(), exact: true })
         .click();
-    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await fillTvField(
+        page.getByLabel('IPTVnator backend URL'),
+        options.backend ?? backend
+    );
     await fillTvField(
         page.getByLabel('Name', { exact: true }),
         options.name ?? `TV ${type}`
@@ -145,7 +152,8 @@ export async function addSource(
     await page.getByRole('button', { name: 'Save and connect' }).click();
     await expect(page.locator('.source-form')).toHaveCount(0);
     await expect(page.locator('.loading')).toBeHidden({ timeout: 25000 });
-    await expect(page.locator('.error')).toBeHidden();
+    if (options.connects !== false)
+        await expect(page.locator('.error')).toBeHidden();
 }
 export async function nav(page: Page, label: string, openAllChannels = true) {
     await page

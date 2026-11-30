@@ -12,13 +12,18 @@ pnpm nx run tv-setup:typecheck
 pnpm nx run tv:typecheck
 pnpm nx run tv-tests:typecheck
 pnpm nx run tv-e2e:typecheck
+pnpm nx run tv-webos-service:typecheck
 pnpm nx test tv
-pnpm nx run-many -t lint -p tv,tv-setup,tv-feature,tv-ui,tv-data-access,tv-util,tv-tests,tv-e2e,web-backend
+pnpm nx test tv-webos-service
+pnpm nx run-many -t lint -p tv,tv-setup,tv-feature,tv-ui,tv-data-access,tv-util,tv-tests,tv-e2e,tv-webos-service,web-backend
 pnpm nx e2e tv-e2e
 pnpm nx run tv:package
 ```
 
-The app serves on port 4310. Configure the backend origin explicitly; the
+The app serves on port 4310. Without a backend URL, the browser uses the
+direct gateway: Xtream and M3U providers must then send CORS headers (the local
+mocks do), and Stalker needs a backend. To develop against a home server,
+configure the backend origin explicitly; the
 existing backend development target permits localhost:4200 by default, so for
 TV development set `CLIENT_URL=http://localhost:4310` (or the exact origin used
 on your LAN) when starting the backend process. The URL entered on the TV must
@@ -60,7 +65,8 @@ Server sources and NAS deployment are verified in 0.1.9. Cross-device viewing
 state remains a separate follow-up.
 
 After a temporary backend failure, the TV retries an idle failed connection
-four times with increasing delays. Retry connection starts a new budget.
+four times with increasing delays. Retry connection starts a new budget. An
+expired, disabled or refused Xtream account is named and gets no timed retries.
 Connected is a backend health/auth check, not proof that the portal has
 reconnected. See the architecture contract for retry and playback ownership.
 
@@ -69,7 +75,10 @@ Concurrent worktrees can set `TV_E2E_PORT_OFFSET=10000` to move these servers
 and the shared test helpers together without stopping an existing run. It starts the built TV
 client, actual web backend, and existing Stalker/Xtream mocks. Its explicit Nx
 dependencies include these projects and the phone setup application. Provider catalog/auth/EPG requests go
-through the actual backend. The isolated test backend also permits the `null`
+through the actual backend. `standalone.e2e.ts` saves sources without a backend:
+Xtream and M3U requests go directly to the mocks, and a stubbed Luna bus points
+the device gateway at the test backend, which serves the same provider routes
+as the webOS service. The isolated test backend also permits the `null`
 Origin for the packaged `file://` connection test; a real deployment must allow
 the actual TV app Origin explicitly. Synthetic media is local WebM, redirected from
 mock stream addresses. These tests verify application behavior and native
@@ -79,12 +88,52 @@ BX's Chromium 68 engine, native HLS, transport stream decoding or MAG headers.
 
 The package target produces
 `dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk` with the pinned webOS
-CLI. Inspect it with:
+CLI. It contains the app and its provider service
+(`com.iptvnator.tv.prototype.service`). Inspect it with:
 
 ```sh
 pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
 pnpm exec ares-setup-device --list
 ```
+
+To install a test build next to an existing one, copy `dist/apps/tv` and
+`dist/apps/tv-webos-service`, give the copies a new app ID (`id`, and a
+distinguishable `title`, in _appinfo.json_) and the matching `<app ID>.service`
+(`name` in the service's _package.json_; `id` and `services[].name` in
+_services.json_), then package both copies with `ares-package`. The app and its
+service read their Luna IDs from these files, and webOS keeps each app's data
+separate. A home server with a restricted `CLIENT_URL` must also allow
+`file://<app ID>-webos`.
+
+### webOS provider service
+
+`pnpm nx test tv-webos-service` runs the service's source tests, builds the
+Node 8 bundle and starts it in a child Node process with a stand-in
+`webos-service` module, then checks Luna `start`, the token and the provider
+routes against a local provider. The child runs with a 64 MiB JavaScript heap,
+like a TV with little memory: it relays a 45 MiB synthetic movie list and
+converts a 100,000-entry playlist, which only fit when neither is held whole.
+It also checks that a provider body cut off partway never reaches the app as
+complete. To run that check on the TV's runtime, point `WEBOS_NODE` at a
+Node 8.12.0 binary from `nodejs.org/dist/v8.12.0/` (verify its
+`SHASUMS256.txt` entry):
+
+```sh
+pnpm nx build tv-webos-service
+WEBOS_NODE=/path/to/node-v8.12.0/bin/node node apps/tv-webos-service/verify-runtime.mjs
+```
+
+The LG webOS TV Emulator 5.0 runs the same Node 8.12 service runtime. In the
+emulator, the host computer is `10.0.2.2`; start the mocks with a host-reachable
+bind address and add sources without a backend URL. The emulator decodes the
+WebM test media but not HLS or MPEG-TS, and it does not prove Chromium 68
+behavior on a TV.
+
+The webOS TV 22–26 Simulators run the app and its service. Copy
+`dist/apps/tv-webos-service` to a folder under your home directory, add it with
+**File › Add Service**, then launch `dist/apps/tv`. A Simulator runs the service
+on its own Node with a no-op activity manager and does not enforce ACG, so it
+checks the app–service handshake, not Node 8 or access control.
 
 Only after the user supplies an enabled Developer Mode target and pairing:
 
@@ -119,7 +168,8 @@ corepack pnpm nx run tv:verify-build
 This leaves LG input in `dist/apps/tv` and verified Samsung input in
 `dist/tv-tizen-input`. The latter reuses `icon.png` and the TV version from
 `appinfo.json`, excludes the LG manifest/large icon, and receives `config.xml`.
-The existing LG `package` target is unchanged.
+The LG `package` target packs `dist/apps/tv` with the webOS provider service;
+Samsung input never contains that service.
 
 Sign and package with an existing local profile (replace the placeholder):
 
@@ -129,8 +179,9 @@ TIZEN_SIGNING_PROFILE='<local-profile>' corepack pnpm nx run tv:package-tizen
 
 On PowerShell set `$env:TIZEN_SIGNING_PROFILE = '<local-profile>'` before running
 that Nx target. It runs `tizen package -t wgt -s <profile> -- dist/tv-tizen-input`.
-The CLI emits its signed WGT in the staging directory; the target copies the
-single emitted WGT to `dist/tv-tizen-package`.
+The CLI emits its signed WGT in the staging directory, named after the widget;
+the target copies it to `dist/tv-tizen-package/IPTVnatorT.TV_<version>.wgt`
+because `tizen install` cannot take a file name with a space.
 No profile is selected implicitly; a missing profile stops packaging. The external
 CLI must be installed; it is not an npm dependency. Inspect the emitted WGT as a
 ZIP, including its config/version/icon and absence of `appinfo.json`.
@@ -140,13 +191,21 @@ Only with an owner-authorized Developer Mode target and matching certificate:
 ```sh
 sdb connect <device-host>:26101
 sdb devices
-tizen install -s <device-serial> -n "<emitted-file>.wgt" -- dist/tv-tizen-package
+tizen install -s <device-serial> -n IPTVnatorT.TV_<version>.wgt -- dist/tv-tizen-package
 tizen run -s <device-serial> -p IPTVnatorT.TV
 ```
 
-Use the serial printed by `sdb devices` and the actual emitted filename. Samsung
+Use the serial printed by `sdb devices`. Samsung
 TV `run -p` takes the application ID. See the [Samsung CLI guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html)
 and [certificate guide](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html).
+
+The Samsung TV emulator also needs a Samsung certificate profile; add the DUID
+from `sdb -s <serial> shell 0 getduid` to its distributor certificate. If
+`tizen install` fails without a reason, install a copy of the WGT whose file name
+has no spaces. `sdb -s <serial> shell 0 debug IPTVnatorT.TV` starts the app with
+a DevTools port to forward with `sdb forward`. The emulator could not play the
+repository's synthetic media; see the [emulator check](tv-tizen-validation.md#emulator-check).
+
 Configure the backend's `CLIENT_URL` for the actual packaged Samsung Origin;
 do not assume the webOS Origin applies. Without the webOS network-service API,
 Tizen discovery can probe the existing hostname but cannot derive a subnet;
@@ -200,8 +259,10 @@ ship that directory alongside `main.cjs`. Nx serve/test targets also build the
 phone assets. Direct `node --import tsx` launches need the explicit build above.
 For a packaged TV, allow `file://com.iptvnator.tv.prototype-webos` in `CLIENT_URL`.
 
-Sources automatically looks for a backend if none is saved. Settings and Sources
-also expose Find backend, manual URL/token entry, and a verified connection
+During first setup (no backend and no sources), Sources automatically looks for
+a backend. Settings and Sources
+also expose Find backend, manual URL/token entry, Stop using home server and a
+verified connection
 indicator. A Docker/reverse-proxy address can include `/api`; QR form assets and
 requests resolve relative to that backend prefix. See the architecture contract
 for discovery limits. Discovery does not start or install a backend.

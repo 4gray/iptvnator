@@ -13,7 +13,7 @@ import {
     artwork,
     identity,
 } from '@iptvnator/tv/util';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
 export class M3uProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -24,7 +24,7 @@ export class M3uProvider implements ProviderClient {
     private items: Media[] = [];
     constructor(
         private source: Source,
-        private transport: ProviderTransport
+        private transport: ProviderGateway
     ) {}
     async connect(signal: AbortSignal) {
         const result = this.source.m3uItems

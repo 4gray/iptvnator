@@ -38,8 +38,8 @@ export function connectionNotice(
     failed: (value: boolean) => void,
     retry: () => void
 ) {
-    return (message: string) => {
-        failed(!!message);
+    return (message: string, retryable = true) => {
+        failed(!!message && retryable);
         if (message) notice.setError(message, retry, 'Retry connection', true);
         else notice.clearError('Retry connection');
     };

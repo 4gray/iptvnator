@@ -133,6 +133,41 @@ test('temporary startup outage reconnects automatically without losing the saved
     await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('an expired or disabled Xtream account names the cause and gets no timed retries', async ({
+    page,
+}) => {
+    await start(page);
+    const alert = page.getByRole('alert');
+    const reconnecting = page
+        .getByRole('status')
+        .filter({ hasText: 'Reconnecting in' });
+    await addSource(page, 'xtream', {
+        name: 'Expired',
+        username: 'expired',
+        password: 'expired',
+        connects: false,
+    });
+    await expect(alert).toContainText(
+        'This Xtream subscription has expired. Renew it with your provider, then retry.'
+    );
+    // Past the first automatic retry (2 s), which an account refusal must not schedule.
+    await page.waitForTimeout(2500);
+    await expect(reconnecting).toHaveCount(0);
+    await expect(alert).toContainText('subscription has expired');
+    await addSource(page, 'xtream', {
+        name: 'Disabled',
+        username: 'inactive',
+        password: 'inactive',
+        connects: false,
+    });
+    await expect(alert).toContainText(
+        'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.'
+    );
+    await expect(reconnecting).toHaveCount(0);
+    await alert.getByRole('button', { name: 'Retry connection' }).click();
+    await expect(alert).toContainText('disabled this Xtream account');
+});
+
 test('settings write failure retries the save and never reconnects the provider', async ({
     page,
 }) => {

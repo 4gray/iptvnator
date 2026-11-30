@@ -1,14 +1,13 @@
+import { PROVIDER_GATEWAY_TOKEN_REJECTED } from '@iptvnator/shared/interfaces/provider-gateway';
 import { httpUrl, Source } from '@iptvnator/tv/util';
-export class ProviderRequestError extends Error {
-    constructor(
-        readonly status: number,
-        readonly upstream = false,
-        readonly missingTarget = false
-    ) {
-        super('Provider request failed. Check the source and backend.');
-    }
-}
-export class ProviderTransport {
+import {
+    PROVIDER_CLIENT_TIMEOUT_MS,
+    ProviderGateway,
+    ProviderRequestError,
+    ProviderRoute,
+} from './gateway';
+/** Provider routes of an IPTVnator backend: a home server or a device service. */
+export class ProviderTransport implements ProviderGateway {
     private targets = new Map<string, string>();
     constructor(
         readonly backend: string,
@@ -20,7 +19,7 @@ export class ProviderTransport {
         url: string,
         signal: AbortSignal,
         {
-            timeoutMs = 35_000,
+            timeoutMs = PROVIDER_CLIENT_TIMEOUT_MS.portal,
             ...init
         }: RequestInit & { timeoutMs?: number } = {}
     ): Promise<unknown> {
@@ -43,16 +42,21 @@ export class ProviderTransport {
             });
             if (!response.ok) {
                 const body =
-                    response.status === 404
+                    response.status === 404 || response.status === 401
                         ? await response.json().catch(() => null)
                         : null;
                 throw new ProviderRequestError(
                     response.status,
                     false,
-                    body?.message === 'Provider target not found'
+                    body?.message === 'Provider target not found',
+                    body?.code === PROVIDER_GATEWAY_TOKEN_REJECTED.code
                 );
             }
-            const value = await response.json();
+            const value = await response.json().catch((error: unknown) => {
+                if (controller.signal.aborted) throw error;
+                // The reply broke off: the provider failed, not the gateway.
+                throw new ProviderRequestError(502, true);
+            });
             if (
                 value?.type === 'ERROR' ||
                 value?.status >= 400 ||
@@ -86,7 +90,7 @@ export class ProviderTransport {
     }
     async request(
         source: Source,
-        route: 'xtream' | 'stalker' | 'parse',
+        route: ProviderRoute,
         params: Record<string, string | number>,
         signal: AbortSignal,
         endpoint = source.endpoint ?? source.url,
@@ -105,7 +109,12 @@ export class ProviderTransport {
             result = (await this.json(
                 `${this.backend.replace(/\/$/, '')}/${route}?${query}`,
                 signal,
-                { timeoutMs: route === 'parse' ? 310_000 : undefined }
+                {
+                    timeoutMs:
+                        route === 'parse'
+                            ? PROVIDER_CLIENT_TIMEOUT_MS.playlist
+                            : undefined,
+                }
             )) as { payload?: unknown };
         } catch (error) {
             if (
