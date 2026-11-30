@@ -105,6 +105,43 @@ test('the Movies header shows when its list was updated, why an update failed, a
     await expect(update).toBeFocused();
 });
 
+test('a list larger than the server allows names the limit and gets no timed reconnects', async ({
+    page,
+}) => {
+    await start(page);
+    let downloads = 0;
+    await page.route(`${backend}/xtream?**`, (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_vod_streams'
+        )
+            return route.fallback();
+        downloads++;
+        return route.fulfill({
+            json: {
+                message: 'Provider response exceeds the configured size limit',
+                status: 413,
+                code: 'PROVIDER_RESPONSE_TOO_LARGE',
+            },
+        });
+    });
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await expect(page.locator('.error')).toContainText(
+        'increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB'
+    );
+    await expect(page.locator('.catalog-sync')).toContainText(
+        'Update failed: list is too large'
+    );
+    const seen = downloads;
+    // Past the first automatic retry (2 s), which a size limit must not schedule.
+    await page.waitForTimeout(2500);
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Reconnecting in' })
+    ).toHaveCount(0);
+    expect(downloads).toBe(seen);
+});
+
 test('Xtream lists open from the TV after a relaunch and an old copy refreshes in the background', async ({
     page,
 }) => {

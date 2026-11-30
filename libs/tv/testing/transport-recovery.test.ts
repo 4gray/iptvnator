@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ProviderTransport } from '@iptvnator/tv/data-access';
-import type { Source } from '@iptvnator/tv/util';
+import {
+    failureOf,
+    ProviderRequestError,
+    ProviderTransport,
+} from '@iptvnator/tv/data-access';
+import { failureLabel, type Source } from '@iptvnator/tv/util';
 const source: Source = {
     id: 'test',
     provider: 'm3u',
@@ -115,4 +119,34 @@ test('a repeatedly missing registered target stops after one repair', async (t) 
         )
     );
     assert.equal(registrations, 2);
+});
+
+test('a reply that breaks off or exceeds a size limit is named as such, not as a provider error', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+        if (url.endsWith('/provider-targets'))
+            return Response.json({ targetId: 'synthetic-target' });
+        return new URL(url).searchParams.get('action') === 'get_series'
+            ? Response.json({
+                  message:
+                      'Provider response exceeds the configured size limit',
+                  status: 413,
+                  code: 'PROVIDER_RESPONSE_TOO_LARGE',
+              })
+            : new Response(
+                  '{"action":"get_vod_streams","payload":[{"stream_id":1},'
+              );
+    });
+    const transport = new ProviderTransport('https://backend.invalid');
+    const failure = async (action: string) => {
+        const error = await transport
+            .request(source, 'xtream', { action }, new AbortController().signal)
+            .then(
+                () => undefined,
+                (reason: unknown) => reason
+            );
+        assert(error instanceof ProviderRequestError);
+        return failureLabel(failureOf(error, 0));
+    };
+    assert.equal(await failure('get_vod_streams'), 'reply was cut short');
+    assert.equal(await failure('get_series'), 'list is too large');
 });

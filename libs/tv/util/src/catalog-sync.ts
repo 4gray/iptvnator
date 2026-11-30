@@ -5,6 +5,8 @@ export type CatalogFailureReason =
     | 'invalid'
     | 'refused'
     | 'unreachable'
+    | 'interrupted'
+    | 'too-large'
     | 'service'
     | 'provider'
     | 'server';
@@ -40,6 +42,8 @@ const FAILURE_LABELS: Record<CatalogFailureReason, string> = {
     invalid: 'source sent no list',
     refused: 'access refused',
     unreachable: 'couldn’t connect',
+    interrupted: 'reply was cut short',
+    'too-large': 'list is too large',
     service: 'TV service didn’t start',
     provider: 'provider error',
     server: 'server error',

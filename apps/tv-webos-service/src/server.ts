@@ -45,7 +45,12 @@ const ROUTES: Record<string, ProviderRoute> = {
 };
 const MAX_TARGETS = 256;
 const MAX_TARGET_BODY_BYTES = 16 * 1024;
-export const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024 * 1024;
+/**
+ * Lists are relayed, not held here, so this bounds what the TV app must
+ * parse. A 200,000-title Xtream movie list is about 80 MB; on webOS 5 one
+ * adds about 52 MB to the app's 273 MB heap beside the other lists.
+ */
+export const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024 * 1024;
 const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',

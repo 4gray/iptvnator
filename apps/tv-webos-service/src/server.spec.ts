@@ -443,6 +443,15 @@ test('a provider failure after the Xtream relay started ends the reply early', a
     }
     const health = await fetch(`${service.base}/health`, { headers: auth });
     assert.equal(health.status, 200, 'the service keeps serving');
+    const { entries } = (await (
+        await fetch(`${service.base}/log`, { headers: auth })
+    ).json()) as { entries: { text: string }[] };
+    const texts = entries.map((entry) => entry.text).join('\n');
+    assert.match(
+        texts,
+        /^xtream oversized: cut short at this service's size limit after /m
+    );
+    assert.match(texts, /^xtream dropped: the provider stopped after /m);
 });
 
 test('the log route names each provider request, its size and failure, never its address or account', async (t) => {
@@ -608,4 +617,49 @@ test('a client that leaves cancels its provider request', async (t) => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(service.calls[0].options.cancel.cancelled, true);
     release();
+});
+
+test('a whole list larger than 64 MiB reaches the TV complete', async (t) => {
+    const element = (i: number) =>
+        `{"stream_id":${i},"name":"${'x'.repeat(200)}"}`;
+    const total = 300_000;
+    const target = await provider(t, (_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        let i = 0;
+        const write = () => {
+            let open = true;
+            while (open && i < total) {
+                const batch: string[] = [];
+                const first = i === 0;
+                for (let k = 0; k < 1000 && i < total; k++)
+                    batch.push(element(i++));
+                open = res.write((first ? '[' : ',') + batch.join(','));
+            }
+            if (i < total) res.once('drain', write);
+            else res.end(']');
+        };
+        write();
+    });
+    const service = await start(t, undefined, { real: true });
+    const query = new URLSearchParams({
+        targetId: await service.register(target),
+        action: 'get_vod_streams',
+    });
+    const response = await fetch(`${service.base}/xtream?${query}`, {
+        headers: auth,
+    });
+    assert.equal(response.status, 200);
+    let bytes = 0;
+    let tail = '';
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    for (
+        let chunk = await reader.read();
+        !chunk.done;
+        chunk = await reader.read()
+    ) {
+        bytes += chunk.value.length;
+        tail = (tail + Buffer.from(chunk.value).toString('latin1')).slice(-2);
+    }
+    assert.ok(bytes > 64 * 1024 * 1024, `${bytes} bytes`);
+    assert.equal(tail, ']}', 'the reply ends with the whole list');
 });

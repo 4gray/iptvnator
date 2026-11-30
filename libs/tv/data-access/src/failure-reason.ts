@@ -37,6 +37,10 @@ export function failureOf(
             return { reason: 'refused', status, at };
         if (code && UNREACHABLE_CODES.includes(code))
             return { reason: 'unreachable', status, at };
+        if (code === 'INTERRUPTED') return { reason: 'interrupted', at };
+        // Both gateways name their size limit; a provider's own 413 is its error.
+        if (code === 'PROVIDER_RESPONSE_TOO_LARGE')
+            return { reason: 'too-large', at };
         return { reason: error.upstream ? 'provider' : 'server', status, at };
     }
     if (error instanceof ProviderUnavailableError)
@@ -58,7 +62,12 @@ export function describeError(error: unknown, cancelled = false): string {
     if (error instanceof ProviderRequestError)
         return `${label} (${[
             `HTTP ${error.status}`,
-            error.upstream ? 'from the provider' : 'from the gateway',
+            // A broken-off reply may come from the provider or a size limit.
+            error.code === 'INTERRUPTED'
+                ? ''
+                : error.upstream
+                  ? 'from the provider'
+                  : 'from the gateway',
             error.code,
         ]
             .filter(Boolean)

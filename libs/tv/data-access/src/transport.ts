@@ -56,8 +56,14 @@ export class ProviderTransport implements ProviderGateway {
             }
             const value = await response.json().catch((error: unknown) => {
                 if (controller.signal.aborted) throw error;
-                // The reply broke off: the provider failed, not the gateway.
-                throw new ProviderRequestError(502, true);
+                // The reply broke off: the provider failed or a size limit cut it.
+                throw new ProviderRequestError(
+                    502,
+                    true,
+                    false,
+                    false,
+                    'INTERRUPTED'
+                );
             });
             if (
                 value?.type === 'ERROR' ||

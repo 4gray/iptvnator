@@ -79,13 +79,18 @@ export function requestRecord(log: ServiceLog, name: string) {
             );
         },
         stopped(bytes: number, error: unknown) {
-            if (failureName(error) === 'CANCELLED')
+            const reason = failureName(error);
+            if (reason === 'CANCELLED')
                 log.info(
                     `${name}: the app left after ${megabytes(bytes)}, ${elapsed()}`
                 );
+            else if (reason === 'PROVIDER_RESPONSE_TOO_LARGE')
+                log.warn(
+                    `${name}: cut short at this service's size limit after ${megabytes(bytes)}, ${elapsed()} · ${memoryUse()}`
+                );
             else
                 log.warn(
-                    `${name}: the provider stopped after ${megabytes(bytes)}, ${elapsed()} (${failureName(error)}) · ${memoryUse()}`
+                    `${name}: the provider stopped after ${megabytes(bytes)}, ${elapsed()} (${reason}) · ${memoryUse()}`
                 );
         },
         answered(status: number, body: unknown) {

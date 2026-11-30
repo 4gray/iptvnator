@@ -135,7 +135,8 @@ downloaded ("Last updated today, 14:05", "yesterday" or a date), its state and
 Update now. The states are Downloading…, Updating…, New list ready, Up to date,
 Not saved on this TV, and Update failed with a short reason from
 `failureOf` (`failure-reason.ts`): TV is offline, took too long, source sent no
-list, access refused, couldn’t connect, TV service didn’t start, provider error
+list, access refused, couldn’t connect, reply was cut short, list is too large,
+TV service didn’t start, provider error
 or server error with its HTTP status. Raw error text is never shown. Update now
 shows a ready list at once; otherwise it downloads the list, joining a refresh
 already running and queued behind other lists, then reloads the grid's first
@@ -226,7 +227,7 @@ implements the `provider-targets`, `xtream`, `stalker` and `parse` routes used
 by the TV with the web backend's request and reply shapes: at most five
 redirects, no cycles, no credential headers across origins, gzip/deflate as
 lenient as the web backend's axios (a missing gzip trailer, raw deflate), a
-64 MiB response cap and the shared per-route timeouts. Without a User-Agent
+128 MiB response cap (see below) and the shared per-route timeouts. Without a User-Agent
 override, Xtream requests send `XTREAM_CLIENT_USER_AGENT`, as Electron does:
 Node sends none, and some panels challenge generic clients. A redirect or failure
 answer is closed as soon as its status and location are read. The server has
@@ -250,6 +251,17 @@ TV instead of arriving as text. Stalker endpoint discovery probes
 which drops a portal-page marker sent by the portal itself; the TV reads no
 marker from any other answer.
 
+Because the service relays, its cap bounds what the app parses, not the
+service's own memory. Large panels exceed 64 MiB: a list of about 200,000
+movies is about 80 MB, sent chunked, uncompressed and without a length, and the
+earlier 64 MiB cap cut it short on every download. On the webOS 5 emulator
+(273 MB JavaScript heap limit) such a panel's three lists, the movie list
+downloaded beside about 70 MB of series and channels, peaked at 148 MB of app
+heap and kept 113 MB; Update now on Movies peaked at 139 MB, while the service
+stayed under 70 MB. The cap is therefore 128 MiB. The home server keeps its
+64 MiB default (`IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, see the
+[PWA contract](pwa-self-hosted.md)), and direct mode has no cap.
+
 The `parse` route converts a playlist into its document while it arrives
 (`createUrlPlaylistImportStream` in `@iptvnator/shared/m3u-utils/url-playlist`):
 whole entries are parsed in batches of 500, or fewer once a batch holds 1 MiB
@@ -262,7 +274,9 @@ status, so a body that is not a playlist answers 502 without being downloaded
 in full.
 
 Once a streamed reply has started, a provider failure or the size cap can only
-end it early, which the app reports like a dropped connection. The service
+end it early. The app cannot tell the two apart, so it reports "reply was cut
+short" (`INTERRUPTED`) without blaming the provider; the service's log names
+the size limit when that was the cause. The service
 signals these failures with an `error` event and no `end`, not with
 `destroy(error)`: on Node 8 a destroyed `PassThrough` ends first, which passed
 a cut body off as complete.
@@ -382,6 +396,8 @@ Failed provider initialization and initial catalog/detail loads retry after 2, 5
 and 30 seconds, then stop with a manual recovery action. An Xtream account the
 provider reports as expired, disabled or refused names that cause instead and
 gets no timed retries, as does a Stalker source on a TV without a home server;
+so does a whole list over a gateway's size limit (`PROVIDER_RESPONSE_TOO_LARGE`),
+whose message names `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`;
 returning to the app or the network checks it once more, and Retry connection
 remains. Retries pause while
 hidden, offline or in a playback session. Network/app return reinitializes an
