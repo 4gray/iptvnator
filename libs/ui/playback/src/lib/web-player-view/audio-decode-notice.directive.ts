@@ -1,17 +1,17 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { AudioDecodeWatch } from './audio-decode-watch';
-import { PlaybackRecoverySession } from './playback-recovery-session';
+import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 
 /**
  * Placed on a web engine (Video.js, HTML5, ArtPlayer) inside the web player
  * view. When its video decodes but no audio does — typically AC-3, E-AC-3 or
  * DTS audio, which Chromium cannot decode — it tells the user once per
- * source instead of letting playback stay silent. With Embedded MPV
- * available the toast offers to switch to it; the switch saves the player
- * setting, which the mounted view applies in place.
+ * source instead of letting playback stay silent. When Embedded MPV is
+ * available and the view can move this playback to it, the toast offers the
+ * switch; the view saves the player and a VOD continues from the engine's
+ * position.
  *
  * The notice belongs to the source it describes: a source change on the
  * element or the engine's teardown dismisses it and disarms its action.
@@ -19,17 +19,17 @@ import { PlaybackRecoverySession } from './playback-recovery-session';
 @Directive({ selector: '[appAudioDecodeNotice]' })
 export class AudioDecodeNoticeDirective {
     private readonly notifications = inject(NotificationService);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly recovery = inject(PlaybackRecoverySession, {
+    private readonly embeddedMpvMove = inject(WEB_PLAYER_EMBEDDED_MPV_MOVE, {
         optional: true,
     });
+    private readonly host =
+        inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private notice: AbortController | null = null;
 
     constructor() {
-        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
         const watch = new AudioDecodeWatch(
-            host,
+            this.host,
             () => void this.notify(this.beginNotice()),
             () => this.endNotice()
         );
@@ -51,7 +51,9 @@ export class AudioDecodeNoticeDirective {
     }
 
     private async notify(signal: AbortSignal): Promise<void> {
-        const canSwitch = await this.isEmbeddedMpvAvailable();
+        const canSwitch =
+            this.embeddedMpvMove?.canMove() === true &&
+            (await this.isEmbeddedMpvAvailable());
         if (signal.aborted) {
             return;
         }
@@ -79,14 +81,8 @@ export class AudioDecodeNoticeDirective {
     }
 
     private switchToEmbeddedMpv(): void {
-        // The store applies the patch synchronously; clearing a recovery
-        // switch's temporary player in the same turn lets the view move
-        // straight to Embedded MPV instead of first back to the saved
-        // web player.
-        void this.settingsStore.updateSettings({
-            player: VideoPlayer.EmbeddedMpv,
-        });
-        this.recovery?.clearTemporaryPlayerOverride();
+        const position = this.host.querySelector('video')?.currentTime ?? 0;
+        this.embeddedMpvMove?.move(position);
     }
 
     private async isEmbeddedMpvAvailable(): Promise<boolean> {

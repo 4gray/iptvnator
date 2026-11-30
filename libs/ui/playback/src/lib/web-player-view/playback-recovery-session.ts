@@ -1,4 +1,4 @@
-import { Injectable, signal, type Signal } from '@angular/core';
+import { signal, type Signal } from '@angular/core';
 import type {
     InlinePlaybackPlayer,
     PlaybackRecommendationTarget,
@@ -14,11 +14,6 @@ export interface PlaybackBinding {
     readonly target: InlinePlaybackPlayer;
 }
 
-/**
- * Provided by `WebPlayerViewComponent`, so engine-level directives in its
- * template share the mounted view's recovery session.
- */
-@Injectable()
 export class PlaybackRecoverySession {
     private readonly attemptedTargetsState = signal<
         ReadonlySet<PlaybackRecommendationTarget>

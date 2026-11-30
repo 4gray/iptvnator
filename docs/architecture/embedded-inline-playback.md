@@ -1014,13 +1014,21 @@ count) in which video bytes were decoded and not a single audio byte was.
   sample. Embedded MPV, external players and the Android TV native path are
   not watched.
 
-The notice is an info toast from `NotificationService`. When
-`RuntimeCapabilitiesService.supportsEmbeddedMpv` holds and
-`getEmbeddedMpvSupport()` answers `supported`, it is sticky and offers
-**Switch to Embedded MPV**, which saves the `player` setting exactly like the
-settings page and the command palette and, in the same turn, clears a
-recovery switch's temporary player (`PlaybackRecoverySession`, which the view
-provides to its template), so the mounted view swaps straight to Embedded MPV.
+The notice is an info toast from `NotificationService`. It is sticky and
+offers **Switch to Embedded MPV** only when three things hold:
+`RuntimeCapabilitiesService.supportsEmbeddedMpv`, a `supported` answer from
+`getEmbeddedMpvSupport()`, and `WebPlayerEmbeddedMpvMove.canMove()` for the
+view's playback. The last one fails for DASH and DRM sources, which hosts keep
+on Shaka engines, and while a host's `playerOverride` pins a player other
+than the saved one, because saving the player is what moves the playback.
+The action saves the `player` setting like the settings page and the command
+palette, and in the same turn clears a recovery switch's temporary player,
+so the mounted view swaps straight to Embedded MPV. A VOD continues from the
+engine's current time: the move hands that position to Embedded MPV as the
+`startTime` of this exact playback object only, so a later source never
+inherits it; live playback starts at the live edge. A player switch from the
+settings page or the command palette still reopens Embedded MPV at the
+playback's own start time.
 Otherwise the toast suggests MPV or VLC and has no action; it shows in
 fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
 The toast is tied to its source through the `signal` notification option: a

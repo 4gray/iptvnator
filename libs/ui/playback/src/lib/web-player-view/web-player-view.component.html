@@ -170,7 +170,7 @@
                 "
                 [retryEnabled]="!companion.busy()"
                 [(liveSubtitlesOff)]="embeddedMpvLiveSubtitlesOff"
-                [playback]="resolvedPlayback()"
+                [playback]="embeddedMpvMove.playback()"
                 [fullscreenTarget]="fullscreenSurface"
                 [mediaTitle]="resolvedMediaTitle()"
                 [upNext]="companion.active() ? null : upNext()"
