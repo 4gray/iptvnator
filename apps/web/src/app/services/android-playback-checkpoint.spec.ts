@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import {
     prepareSourceConnection,
@@ -242,6 +244,38 @@ describe('restoring Android playback checkpoints', () => {
                 }),
             });
             expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('keeps a profile checkpoint through the Android shell metadata copy', async () => {
+        // The keys the shell keeps from the launch's checkpoint, as it saves them.
+        const java = readFileSync(
+            resolve(
+                process.cwd(),
+                'tv-shell/android/app/src/main/java/org/tvshell/iptvnator/ui/NativeCheckpointMetadata.java'
+            ),
+            'utf8'
+        );
+        const list = /KEYS = Arrays\.asList\(([^)]*)\)/.exec(java)?.[1] ?? '';
+        const keys = [...list.matchAll(/"(\w+)"/g)].map(([, key]) => key);
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        const launch: Record<string, unknown> = {
+            profile: 'iptvnator',
+            personalScope: kids,
+            ...content,
+            seasonGroup: 1,
+        };
+        expect(keys).toEqual(expect.arrayContaining(Object.keys(launch)));
+        const returned = Object.fromEntries(
+            keys.filter((key) => key in launch).map((key) => [key, launch[key]])
+        );
+        try {
+            setActivePersonalScope(kids);
+            await deliver({ content: JSON.stringify(returned) });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
         } finally {
             setActivePersonalScope('shared');
         }
