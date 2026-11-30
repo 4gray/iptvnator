@@ -178,6 +178,42 @@ describe('NotificationService', () => {
         expect(run).not.toHaveBeenCalled();
     });
 
+    it('opens no action toast whose signal aborted while the snack-bar loaded', async () => {
+        let ready!: (snackBar: unknown) => void;
+        lazySnackBar.resolve.mockReturnValue(
+            new Promise((resolve) => (ready = resolve))
+        );
+        service.loadActionToast = jest.fn(
+            async () => ToastBodyComponent
+        ) as never;
+        const controller = new AbortController();
+
+        service.info('NO_AUDIO', undefined, {
+            action: { labelKey: 'SWITCH', run: jest.fn() },
+            duration: 'sticky',
+            signal: controller.signal,
+        });
+        await flush();
+        controller.abort();
+        ready(snackBar);
+        await flush();
+
+        expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+    });
+
+    it('hands the signal to the text toast loader', async () => {
+        const controller = new AbortController();
+
+        service.info('HINT', undefined, { signal: controller.signal });
+
+        expect(lazySnackBar.open).toHaveBeenCalledWith(
+            'HINT',
+            undefined,
+            expect.any(Object),
+            controller.signal
+        );
+    });
+
     it('drops a pending action toast whose signal aborted while it loaded', async () => {
         let loaded!: (component: unknown) => void;
         service.loadActionToast = jest.fn(

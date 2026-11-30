@@ -1,4 +1,11 @@
-import { computed, InjectionToken, signal, type Signal } from '@angular/core';
+import {
+    computed,
+    effect,
+    InjectionToken,
+    signal,
+    untracked,
+    type Signal,
+} from '@angular/core';
 import type { SettingsStore } from '@iptvnator/services';
 import { isDashStreamUrl } from '@iptvnator/shared/m3u-utils';
 import {
@@ -10,11 +17,15 @@ import type { PlaybackRecoverySession } from './playback-recovery-session';
 interface PositionHandoff {
     readonly playback: ResolvedPortalPlayback;
     readonly startTime: number;
+    /** The view has rendered Embedded MPV since the move. */
+    reached: boolean;
 }
 
 export interface WebPlayerEmbeddedMpvMoveDeps {
     readonly playback: Signal<ResolvedPortalPlayback>;
     readonly isLive: Signal<boolean>;
+    /** The player the view renders now. */
+    readonly player: Signal<VideoPlayer>;
     readonly playerOverride: Signal<VideoPlayer | null>;
     readonly recovery: PlaybackRecoverySession;
     readonly settings: Pick<
@@ -29,8 +40,11 @@ export interface WebPlayerEmbeddedMpvMoveDeps {
  * so the move is offered only where the saved player governs this playback:
  * not for DASH or DRM sources, which hosts keep on Shaka engines, and not
  * while a host pins a player other than the saved one. A VOD continues from
- * the engine's position, handed to Embedded MPV for this playback object only,
- * so a later source never inherits it.
+ * the engine's position, handed to Embedded MPV for this playback object and
+ * for the one Embedded MPV run the move starts: a later source, or a later
+ * return to Embedded MPV through the settings, never inherits it.
+ *
+ * Construct it in an injection context; it watches the rendered player.
  */
 export class WebPlayerEmbeddedMpvMove {
     private readonly handoff = signal<PositionHandoff | null>(null);
@@ -44,7 +58,18 @@ export class WebPlayerEmbeddedMpvMove {
             : playback;
     });
 
-    constructor(private readonly deps: WebPlayerEmbeddedMpvMoveDeps) {}
+    constructor(private readonly deps: WebPlayerEmbeddedMpvMoveDeps) {
+        effect(() => {
+            const onEmbeddedMpv = deps.player() === VideoPlayer.EmbeddedMpv;
+            const handoff = untracked(this.handoff);
+            if (!handoff) return;
+            if (onEmbeddedMpv) {
+                handoff.reached = true;
+            } else if (handoff.reached) {
+                this.handoff.set(null);
+            }
+        });
+    }
 
     canMove(): boolean {
         const playback = this.deps.playback();
@@ -64,7 +89,11 @@ export class WebPlayerEmbeddedMpvMove {
             Number.isFinite(positionSeconds) &&
             positionSeconds > 0
         ) {
-            this.handoff.set({ playback, startTime: positionSeconds });
+            this.handoff.set({
+                playback,
+                startTime: positionSeconds,
+                reached: false,
+            });
         }
         // The store patches synchronously, so clearing a recovery switch's
         // temporary player in the same turn moves the view straight to

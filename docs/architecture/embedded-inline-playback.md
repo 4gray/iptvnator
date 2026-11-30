@@ -1001,8 +1001,10 @@ The action saves the `player` setting like the settings page and the command
 palette, and in the same turn clears a recovery switch's temporary player,
 so the mounted view swaps straight to Embedded MPV. A VOD continues from the
 engine's current time: the move hands that position to Embedded MPV as the
-`startTime` of this exact playback object only, so a later source never
-inherits it; live playback starts at the live edge. A player switch from the
+`startTime` of this exact playback object, for the one Embedded MPV run the
+move starts. A later source never inherits it, and once the view has left
+Embedded MPV again a return through the settings starts like any other run;
+live playback starts at the live edge. A player switch from the
 settings page or the command palette still reopens Embedded MPV at the
 playback's own start time.
 Otherwise the toast suggests MPV or VLC and has no action; it shows in
@@ -1010,7 +1012,8 @@ fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
 The toast is tied to its source through the `signal` notification option: a
 source change on the element or the engine's teardown aborts it, which
 dismisses the toast and disarms its action, so a later channel never shows a
-stale notice.
+stale notice. The signal is checked again after the snack-bar chunk loads, so
+a notice aborted during that load never opens.
 `apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
 E-AC-3 and with Opus audio and checks that only the first raises the notice.
 

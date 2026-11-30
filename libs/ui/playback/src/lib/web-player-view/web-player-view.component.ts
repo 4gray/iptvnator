@@ -262,6 +262,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly embeddedMpvMove = new WebPlayerEmbeddedMpvMove({
         playback: this.resolvedPlayback,
         isLive: this.resolvedIsLive,
+        player: this.selectedPlayer,
         playerOverride: this.playerOverride,
         recovery: this.recoverySession,
         settings: this.settingsStore,
