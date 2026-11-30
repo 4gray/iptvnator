@@ -246,7 +246,8 @@ compatible saved metadata; legacy optional-cache-only imports remain optional.
 Duplicate category rows are ranked against the original collection snapshot:
 fully confirming rows take precedence over compatible sparse rows, which take
 precedence over conflicting rows. Favorite and Recent choose independently.
-Catalog date aliases rank sparse matches through `catalog_release_year`. A
+Catalog date aliases rank sparse matches through `catalog_release_year`, with
+matching TMDB IDs taking precedence among equally ranked sparse rows. A
 typed row with only a date hint can restore routing for a compatible local
 snapshot while keeping its stored identity. A different date hint can restore
 availability only with a matching TMDB ID. A confirmed playback can record the

@@ -473,7 +473,8 @@ saved radio items use the same radio identity in Favorites and History. A
 station listed through ITV requests its link through ITV when the portal omits
 the temporary-link flags. The flagless static shortcut applies to stations
 listed by the radio endpoint. A radio catalog with no match or an explicit
-unsupported-method response sends the shared favorite lookup to ITV. TV checks
+unsupported-method response (including upstream HTTP 501) sends the shared
+favorite lookup to ITV. TV checks
 the exact ID and an explicit radio marker. The result retains
 its radio identity and uses ITV for link creation. After
 a shared channel fails to open from Home or Favorites, it can be removed

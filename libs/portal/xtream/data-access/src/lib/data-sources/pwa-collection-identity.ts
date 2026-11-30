@@ -1,28 +1,13 @@
 import { normalizeXtreamFavoriteIdentity } from '@iptvnator/shared/interfaces';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     TypedXtreamCollectionRef,
     XTREAM_CONTENT_TYPES,
     XtreamContentItem,
 } from './xtream-data-source.interface';
 
-const CONFIRMED_MATCH = 4;
+const CONFIRMED_MATCH = 8;
 
 export type CollectionKey = number | string;
-
-export function cachedContentIdentity(
-    item: XtreamCachedContentItem,
-    type?: 'live' | 'movie' | 'series'
-): number {
-    const preferredId =
-        item.xtream_id ??
-        (type === 'series' ? item.series_id : item.stream_id) ??
-        item.stream_id ??
-        item.series_id ??
-        item.id;
-    const numericId = Number(preferredId);
-    return Number.isFinite(numericId) && numericId > 0 ? numericId : -1;
-}
 
 export interface StoredRecentItem {
     readonly id: CollectionKey;
@@ -225,11 +210,17 @@ export function collectionMatchRank(
     if (!saved || collectionSnapshotMatchesContent(saved, item))
         return CONFIRMED_MATCH;
     if (!collectionSnapshotMatchesContent(saved, item, true)) return 0;
-    return hasOnlyCatalogReleaseYear(item) && saved.release_year != null
-        ? item.catalog_release_year === saved.release_year
-            ? 3
-            : 1
-        : 2;
+    const rank =
+        hasOnlyCatalogReleaseYear(item) && saved.release_year != null
+            ? item.catalog_release_year === saved.release_year
+                ? 6
+                : 2
+            : 4;
+    const tmdbId = normalizeCollectionIdentity(saved).tmdb_id;
+    // A matching TMDB ID breaks ties between sparse rows without overriding date rank.
+    return tmdbId && tmdbId === normalizeCollectionIdentity(item).tmdb_id
+        ? rank + 1
+        : rank;
 }
 
 export type CollectionIdentity = Pick<

@@ -173,6 +173,50 @@ describe('PWA collection availability after catalog completion', () => {
         }
     );
 
+    it.each([false, true])(
+        'restores an absent favorite from the duplicate with a matching TMDB ID (reversed %s)',
+        async (reversed) => {
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Synthetic favorite',
+                            category_id: '1',
+                            release_year: 2021,
+                            tmdb_id: 100,
+                            catalog_status: 'missing',
+                            catalog_missing_reason: 'absent',
+                        },
+                    },
+                })
+            );
+            const sparse = {
+                stream_id: 42,
+                category_id: '3',
+                releaseDate: '2020-01-01',
+            };
+            const matching = { ...sparse, category_id: '2', tmdb: 100 };
+            api.getStreams.mockResolvedValueOnce(
+                reversed ? [sparse, matching] : [matching, sparse]
+            );
+            await source.getContent('p', credentials, 'movie');
+            expect((await source.getFavorites('p'))[0]).toMatchObject({
+                catalog_status: 'present',
+                category_id: '2',
+                tmdb_id: 100,
+                release_year: 2021,
+            });
+        }
+    );
+
     it('enriches a recent entry with no stored collection snapshot', async () => {
         localStorage.setItem(
             'xtream-recent-items',

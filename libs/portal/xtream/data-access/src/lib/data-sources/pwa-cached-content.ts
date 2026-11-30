@@ -28,3 +28,17 @@ export interface XtreamCachedContentItem {
     readonly xtream_id?: number | string;
     readonly year?: string | number;
 }
+
+export function cachedContentIdentity(
+    item: XtreamCachedContentItem,
+    type: 'live' | 'movie' | 'series'
+): number {
+    const preferredId =
+        item.xtream_id ??
+        (type === 'series' ? item.series_id : item.stream_id) ??
+        item.stream_id ??
+        item.series_id ??
+        item.id;
+    const numericId = Number(preferredId);
+    return Number.isFinite(numericId) && numericId > 0 ? numericId : -1;
+}

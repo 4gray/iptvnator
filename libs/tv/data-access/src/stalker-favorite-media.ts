@@ -19,6 +19,7 @@ import {
     StalkerUnsupportedMethodError,
     type StalkerRequests,
 } from './stalker-session';
+import { ProviderRequestError } from './transport';
 
 export function stalkerStaticPlaybackUrl(item: Media, cmd: string) {
     const flags =
@@ -214,7 +215,10 @@ async function findSharedStalker(
                         if (
                             !signal.aborted &&
                             type === 'radio' &&
-                            failure instanceof StalkerUnsupportedMethodError
+                            (failure instanceof StalkerUnsupportedMethodError ||
+                                (failure instanceof ProviderRequestError &&
+                                    failure.upstream &&
+                                    failure.status === 501))
                         )
                             return 'unsupported' as const;
                         if (

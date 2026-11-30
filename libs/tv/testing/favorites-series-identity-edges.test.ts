@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     createProvider,
+    ProviderRequestError,
     ProviderTransport,
     resolveFavoriteMedia,
     scopeViewingItems,
@@ -383,13 +384,15 @@ for (const temporaryLinkFlag of [1, undefined])
         }
     });
 
-for (const [radio, unsupported] of [
-    [true, false],
-    [false, false],
-    [true, true],
-    [false, true],
-]) {
-    test(`shared Stalker radio checks ITV for radio evidence (${radio}, radio endpoint unsupported ${unsupported})`, async () => {
+for (const [radio, response] of [
+    [true, 'empty'],
+    [false, 'empty'],
+    [true, 'method error'],
+    [false, 'method error'],
+    [true, 'upstream 501'],
+    [false, 'upstream 501'],
+] as const) {
+    test(`shared Stalker radio checks ITV for radio evidence (${radio}, radio response: ${response})`, async () => {
         const stalker: Source = { ...source, provider: 'stalker', full: false };
         const transport = new ProviderTransport('https://backend.example');
         const linkTypes: unknown[] = [];
@@ -398,8 +401,12 @@ for (const [radio, unsupported] of [
                 linkTypes.push(type);
                 return { js: { cmd: 'https://media.example/confirmed-radio' } };
             }
-            if (type === 'radio' && unsupported)
-                return { js: { error: 'Method not supported' } };
+            if (type === 'radio') {
+                if (response === 'method error')
+                    return { js: { error: 'Method not supported' } };
+                if (response === 'upstream 501')
+                    throw new ProviderRequestError(501, true);
+            }
             const rows =
                 type === 'itv'
                     ? [

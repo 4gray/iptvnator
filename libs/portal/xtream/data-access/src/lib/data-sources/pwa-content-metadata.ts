@@ -10,7 +10,6 @@ import {
     collectionMatchRank,
     collectionSnapshotMatchesContent,
     collectionKey,
-    cachedContentIdentity,
     hasOnlyCatalogReleaseYear,
     itemCollectionKey,
     mergeCollectionItem,
@@ -23,7 +22,10 @@ import {
     XTREAM_CONTENT_TYPES,
     type XtreamContentItem,
 } from './xtream-data-source.interface';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import {
+    cachedContentIdentity,
+    type XtreamCachedContentItem,
+} from './pwa-cached-content';
 import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
 
 /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
