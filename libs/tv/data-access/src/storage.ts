@@ -1,8 +1,20 @@
 import { initialData, hydrateUserData, UserData } from '@iptvnator/tv/util';
+import { freeStoredCatalogs } from './catalog-store';
 const DATABASE = 'iptvnator-tv-user-data';
 const VERSION = 1;
+const saveFailed = () =>
+    new Error(
+        'Local save failed. Free TV storage and retry; this change was not saved.'
+    );
 export class UserDataStorage {
     private db?: IDBDatabase;
+    /**
+     * `makeRoom` frees space that can be filled again, the stored lists, when a
+     * save finds the TV full; it answers whether it freed any.
+     */
+    constructor(
+        private makeRoom: () => Promise<boolean> = freeStoredCatalogs
+    ) {}
     async open(): Promise<void> {
         this.db = await new Promise<IDBDatabase>((resolve, reject) => {
             const request = indexedDB.open(DATABASE, VERSION);
@@ -43,19 +55,31 @@ export class UserDataStorage {
         });
     }
     async write(data: UserData): Promise<void> {
+        try {
+            await this.put(data);
+        } catch (error) {
+            // Sources, settings and progress come before lists, which the
+            // TV can download again.
+            if (
+                (error as Error | null)?.name !== 'QuotaExceededError' ||
+                !(await this.makeRoom().catch(() => false))
+            )
+                throw saveFailed();
+            await this.put(data).catch(() => {
+                throw saveFailed();
+            });
+        }
+    }
+    private async put(data: UserData) {
         if (!this.db) await this.open();
-        return new Promise((resolve, reject) => {
+        return new Promise<void>((resolve, reject) => {
             const transaction = this.db!.transaction('state', 'readwrite');
             transaction
                 .objectStore('state')
                 .put({ version: VERSION, data }, 'user');
             transaction.oncomplete = () => resolve();
             transaction.onerror = transaction.onabort = () =>
-                reject(
-                    new Error(
-                        'Local save failed. Free TV storage and retry; this change was not saved.'
-                    )
-                );
+                reject(transaction.error ?? new Error('The save was aborted.'));
         });
     }
     close() {

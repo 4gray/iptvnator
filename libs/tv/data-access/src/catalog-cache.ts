@@ -80,6 +80,11 @@ export class ResidentLists {
         if (this.sourceId && keep.get(this.sourceId) !== this.fingerprint)
             this.claim('', '');
     }
+    /** The TV's copies are gone: the lists in memory are no longer saved. */
+    unsaveAll() {
+        this.current.forEach((_entry, part) => this.unsaved.add(part));
+        this.next.forEach((_entry, part) => this.unsaved.add(part));
+    }
     /**
      * Aborted when the current holder of the lists leaves: a reconnect to the
      * same source keeps it, while opening another source ends it for good,

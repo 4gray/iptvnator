@@ -8,6 +8,7 @@ import {
 } from './catalog-cache';
 import {
     chunkOwner,
+    deleteCatalogDatabase,
     listHeaders,
     openCatalogDatabase,
     PendingRows,
@@ -160,6 +161,11 @@ export class IndexedDbCatalogStore implements CatalogStore {
         this.queue = run.catch(() => undefined);
         return run;
     }
+    /** Deletes every stored list now; a write running meanwhile fails and keeps nothing. */
+    clear() {
+        this.full.clear();
+        return deleteCatalogDatabase();
+    }
     private open() {
         if (!this.db) {
             const opening: Promise<IDBDatabase> = openCatalogDatabase(() => {
@@ -200,4 +206,27 @@ export function defaultCatalogCache(): CatalogCache | undefined {
 
 export function pruneStoredCatalogs(sources: Source[]) {
     return pruneCatalogs(defaultCatalogCache(), sources);
+}
+
+/**
+ * Gives the stored lists' space to viewing data when a save finds the TV
+ * full: they can be downloaded again, sources and settings cannot. True when
+ * the space was freed.
+ */
+export async function freeStoredCatalogs() {
+    if (typeof indexedDB === 'undefined') return false;
+    const cache = defaultCatalogCache();
+    const store = cache?.store;
+    const freed =
+        store instanceof IndexedDbCatalogStore
+            ? await store.clear()
+            : await deleteCatalogDatabase();
+    cache?.resident.unsaveAll();
+    tvLog().warn(
+        'storage',
+        freed
+            ? 'The TV was full: stored lists were removed so your change could be saved'
+            : 'The TV was full and stored lists could not be removed'
+    );
+    return freed;
 }

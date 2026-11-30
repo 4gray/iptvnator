@@ -62,6 +62,26 @@ export async function usageShare() {
 
 export const chunkOwner = (key: unknown[]) => JSON.stringify(key.slice(0, 3));
 
+/**
+ * Deletes every stored list. Chromium 68 frees deleted records' space only at
+ * a later compaction, but a deleted database's at once; the app's connection
+ * closes on the version change this sends.
+ */
+export function deleteCatalogDatabase() {
+    return new Promise<boolean>((resolve) => {
+        const request = indexedDB.deleteDatabase(DATABASE);
+        const timer = setTimeout(() => resolve(false), 5000);
+        request.onsuccess = () => {
+            clearTimeout(timer);
+            resolve(true);
+        };
+        request.onerror = () => {
+            clearTimeout(timer);
+            resolve(false);
+        };
+    });
+}
+
 export function openCatalogDatabase(closed: () => void) {
     return new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(DATABASE, VERSION);

@@ -60,6 +60,8 @@ export class FakeTransaction {
     private pending = 0;
     /** Requests the test holds; the transaction keeps them, as browsers do. */
     private waiting: (() => void)[] = [];
+    /** Undoes the transaction's changes when it fails or aborts. */
+    private undo: (() => void)[] = [];
     constructor(
         private db: FakeDatabase,
         readonly mode: string
@@ -68,6 +70,14 @@ export class FakeTransaction {
     }
     objectStore(name: string) {
         const records = this.db.records(name);
+        const restore = (recordId: string) => {
+            const before = records.get(recordId);
+            this.undo.push(() =>
+                before
+                    ? records.set(recordId, before)
+                    : records.delete(recordId)
+            );
+        };
         const request = (operation: string, run: () => unknown, key?: Key) => {
             this.operations.push(operation);
             const request: FakeRequest = { error: null, result: run() };
@@ -87,6 +97,7 @@ export class FakeTransaction {
         return {
             put: (value: unknown, key: Key) =>
                 request('put', () => {
+                    restore(id(key));
                     records.set(id(key), {
                         key,
                         value: structuredClone(value),
@@ -115,8 +126,10 @@ export class FakeTransaction {
                             key instanceof FakeKeyRange
                                 ? key.includes(record.key)
                                 : id(key) === name
-                        )
+                        ) {
+                            restore(name);
                             records.delete(name);
+                        }
                 }),
         };
     }
@@ -130,6 +143,7 @@ export class FakeTransaction {
             throw new DOMException('It finished.', 'InvalidStateError');
         this.finished = true;
         this.aborted = true;
+        this.rollBack();
         // As in browsers, the transaction lets its requests go and fires its
         // abort event only in a later task.
         setTimeout(() => {
@@ -141,7 +155,14 @@ export class FakeTransaction {
         if (this.finished) return;
         this.finished = true;
         this.error = error;
+        this.rollBack();
         this.onerror?.();
+    }
+    private rollBack() {
+        this.undo
+            .splice(0)
+            .reverse()
+            .forEach((undo) => undo());
     }
     /** Completes once its requests are done, unless the test holds it. */
     private settle() {
