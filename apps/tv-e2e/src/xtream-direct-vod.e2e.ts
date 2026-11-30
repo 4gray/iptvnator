@@ -33,3 +33,50 @@ test('Xtream plays an explicit direct movie address without a detail extension',
         )
         .toBeGreaterThan(0.3);
 });
+
+test('Xtream plays a sparse movie when both detail sections identify it with alternate dates', async ({
+    page,
+}) => {
+    await start(page);
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        const action = new URL(route.request().url()).searchParams.get(
+            'action'
+        );
+        if (action === 'get_vod_streams') {
+            await route.fulfill({
+                json: {
+                    payload: [{ stream_id: 62000, name: 'Synthetic movie' }],
+                },
+            });
+            return;
+        }
+        if (action === 'get_vod_info') {
+            await route.fulfill({
+                json: {
+                    payload: {
+                        info: { tmdb_id: 17, releaseDate: '2021-01-01' },
+                        movie_data: {
+                            stream_id: 62000,
+                            container_extension: 'mp4',
+                            tmdb_id: 17,
+                            release_year: 2020,
+                        },
+                    },
+                },
+            });
+            return;
+        }
+        await route.fallback();
+    });
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-grid .poster-card').first().click();
+    await page.getByRole('button', { name: 'Watch now' }).click();
+    const video = page.locator('video');
+    await expect(video).toHaveAttribute('src', /\/62000\.mp4$/);
+    await expect
+        .poll(() =>
+            video.evaluate((element: HTMLVideoElement) => element.currentTime)
+        )
+        .toBeGreaterThan(0.3);
+});

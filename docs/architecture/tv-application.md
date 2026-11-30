@@ -600,6 +600,9 @@ A TV-only series favorite can tolerate a conflicting detail year when its
 catalog identity is confirmed again. First-time movie playback accepts the
 details' playback fields when the provider and TMDB IDs confirm the same movie,
 including ordinary selections from library-linked sources.
+For a catalog row without a TMDB ID, both detail sections can confirm the same
+TMDB ID and the selected stream. Different dates in those sections can coexist
+when either matches the explicit catalog year or the catalog supplies no year.
 A TV-only saved movie can keep a different detail year when fresh details
 confirm its saved identity and the archived catalog row has the same TMDB ID.
 Movie catalog date aliases remain display hints, including on sources linked

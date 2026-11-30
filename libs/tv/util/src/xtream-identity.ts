@@ -76,17 +76,35 @@ export function confirmsLocalXtreamMovieDetailYear(
 
 function matchesOrdinaryXtreamMovieTmdb(
     item: Media,
-    current: XtreamFavoriteIdentity,
+    details: Record<string, unknown>,
     linkedSource: boolean
 ) {
+    if (
+        item.kind !== 'movie' ||
+        savedXtreamFavoriteHints(item) ||
+        (!linkedSource &&
+            (item.raw.sharedFavoriteIncarnation ||
+                item.raw.sharedFavoriteEditIncarnation))
+    )
+        return false;
+
+    const catalog = xtreamCatalogMovieHints(item.raw);
+    if (catalog.tmdbId)
+        return catalog.tmdbId === xtreamDetailHints(details).tmdbId;
+
+    const [movie, info] = rows([details.movie_data, details.info]);
+    if (!movie || !info) return false;
+    const streamId = xtreamId(movie.stream_id);
+    const movieHints = xtreamFavoriteHints(movie);
+    const infoHints = xtreamFavoriteHints(info);
     return (
-        item.kind === 'movie' &&
-        (linkedSource ||
-            (!item.raw.sharedFavoriteIncarnation &&
-                !item.raw.sharedFavoriteEditIncarnation)) &&
-        !savedXtreamFavoriteHints(item) &&
-        !!current.tmdbId &&
-        xtreamFavoriteHints(item.raw).tmdbId === current.tmdbId
+        !!streamId &&
+        streamId === xtreamId(item.providerId) &&
+        !!movieHints.tmdbId &&
+        movieHints.tmdbId === infoHints.tmdbId &&
+        (!catalog.releaseYear ||
+            catalog.releaseYear === movieHints.releaseYear ||
+            catalog.releaseYear === infoHints.releaseYear)
     );
 }
 
@@ -95,11 +113,10 @@ export function shouldCompareXtreamDetailReleaseYear(
     details: Record<string, unknown>,
     linkedSource: boolean
 ) {
-    const hint = xtreamDetailHints(details);
     return item.kind === 'series'
         ? !!savedXtreamFavoriteHints(item) &&
-              !keepsLocalXtreamCatalogYear(item, hint)
-        : !matchesOrdinaryXtreamMovieTmdb(item, hint, linkedSource);
+              !keepsLocalXtreamCatalogYear(item, xtreamDetailHints(details))
+        : !matchesOrdinaryXtreamMovieTmdb(item, details, linkedSource);
 }
 
 export function xtreamMediaFavoriteHints(item: Media): XtreamFavoriteIdentity {
