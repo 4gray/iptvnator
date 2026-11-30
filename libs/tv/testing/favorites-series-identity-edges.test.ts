@@ -413,6 +413,7 @@ for (const [radio, response] of [
                           {
                               id: '42',
                               radio,
+                              category_id: 'itv',
                               cmd: 'ffmpeg https://media.example/unconfirmed-radio',
                           },
                       ]

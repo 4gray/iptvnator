@@ -51,6 +51,7 @@ describe('receiving-device Stalker favorite playback', () => {
                     {
                         id: '42',
                         radio: 'true',
+                        category_id: 'itv',
                         stream_type: 'live',
                         cmd: 'synthetic-radio-command',
                     },
@@ -75,6 +76,7 @@ describe('receiving-device Stalker favorite playback', () => {
                               {
                                   id: '42',
                                   radio,
+                                  category_id: 'itv',
                                   tv_genre_id: '7',
                                   cmd: 'synthetic-radio-command',
                               },

@@ -1483,14 +1483,16 @@ The Stalker live route and radio route intentionally share
 - Radio always uses the inline audio player. External player settings are
   ignored for Stalker radio, matching M3U radio behavior.
 - Radio stations opened from favorites or recently viewed remain live
-  collection items with `radio: 'true'`; the shared collection resolver uses
-  `create_link` with `type=radio`, skips EPG loading, and renders the same
+  collection items with `radio: 'true'`. The shared collection resolver uses
+  the endpoint that confirmed the station for `create_link`, skips EPG loading,
+  and renders the same
   `AudioPlayerComponent` layout instead of the Stalker VOD detail layout.
   The shared radio classifier recognizes `favoriteContentType: 'radio'`, keeping
   hydrated radio IDs distinct from TV IDs. Receiving lookups in TV and Electron/PWA
   reject explicit non-radio type information before adding endpoint-inferred flags.
-  An explicit radio marker can coexist with the generic `stream_type: 'live'`;
-  explicit ITV category types and negative radio flags still reject the row.
+  A positive `radio` flag can coexist with generic live category labels such
+  as `category_id: 'itv'` and `stream_type: 'live'`. Negative radio flags and
+  conflicting explicit stream or favorite types still reject the row.
   Numeric category IDs carry no radio or TV type information.
 - Some Stalker portals do not expose radio categories. Radio category loading
   falls back to a synthetic every-item category (`category_id: '*'`,
