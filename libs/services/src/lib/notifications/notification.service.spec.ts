@@ -213,6 +213,100 @@ describe('NotificationService', () => {
         expect(textRef.dismiss).toHaveBeenCalledTimes(1);
     });
 
+    it('runs the action of a toast whose signal is still live', async () => {
+        const run = jest.fn();
+        const dismissed$ = new Subject<void>();
+        const textRef = {
+            onAction: () => action$.asObservable(),
+            afterDismissed: () => dismissed$.asObservable(),
+            dismiss: jest.fn(),
+        };
+        lazySnackBar.open.mockResolvedValue(textRef);
+        const controller = new AbortController();
+
+        service.info('HINT', undefined, {
+            action: { labelKey: 'OPEN', run },
+            signal: controller.signal,
+        });
+        await flush();
+        action$.next();
+
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(textRef.dismiss).not.toHaveBeenCalled();
+    });
+
+    it('dismisses at once a toast whose signal aborted while it opened', async () => {
+        const textRef = {
+            onAction: () => action$.asObservable(),
+            afterDismissed: () => new Subject<void>().asObservable(),
+            dismiss: jest.fn(),
+        };
+        lazySnackBar.open.mockResolvedValue(textRef);
+        const controller = new AbortController();
+
+        service.info('HINT', undefined, { signal: controller.signal });
+        controller.abort();
+        await flush();
+
+        expect(textRef.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops listening to the signal once the toast is dismissed', async () => {
+        const dismissed$ = new Subject<void>();
+        const textRef = {
+            onAction: () => action$.asObservable(),
+            afterDismissed: () => dismissed$.asObservable(),
+            dismiss: jest.fn(),
+        };
+        lazySnackBar.open.mockResolvedValue(textRef);
+        const controller = new AbortController();
+
+        service.info('HINT', undefined, { signal: controller.signal });
+        await flush();
+        dismissed$.next();
+        controller.abort();
+
+        expect(textRef.dismiss).not.toHaveBeenCalled();
+    });
+
+    it('keeps quiet when the snack-bar chunk fails for a tied action toast', async () => {
+        service.loadActionToast = jest.fn(
+            async () => ToastBodyComponent
+        ) as never;
+        lazySnackBar.resolve.mockRejectedValue(new Error('offline'));
+        const error = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+
+        service.info('NO_AUDIO', undefined, {
+            action: { labelKey: 'SWITCH', run: jest.fn() },
+            duration: 'sticky',
+            signal: new AbortController().signal,
+        });
+        await flush();
+
+        expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+
+    it('keeps quiet when the fallback text toast cannot open', async () => {
+        service.loadActionToast = jest.fn(async () => {
+            throw new Error('chunk');
+        }) as never;
+        lazySnackBar.open.mockResolvedValue(null);
+        const error = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+
+        service.error('FAILED', undefined, {
+            action: { labelKey: 'RETRY', run: jest.fn() },
+        });
+        await flush();
+
+        expect(lazySnackBar.open).toHaveBeenCalledTimes(1);
+        error.mockRestore();
+    });
+
     it('falls back to a timed text toast with the action when its chunk failed to load', async () => {
         const error = jest
             .spyOn(console, 'error')
