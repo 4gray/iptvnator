@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { describeError, tvLog } from '@iptvnator/tv/data-access';
 import {
     Catalog,
     CatalogSort,
@@ -58,6 +59,9 @@ export function useCatalog(
         sort,
         reportConnection,
     };
+    /** Changes when the whole list behind the shown kind was replaced. */
+    const listRevision = (current: typeof latest.current) =>
+        current.provider.current?.revision?.(current.route.kind) ?? 0;
     async function load(append: boolean) {
         const current = latest.current;
         if (
@@ -68,15 +72,20 @@ export function useCatalog(
         )
             return;
         const previous = snapshot.current;
+        // Pages never mix two lists: once the shown list was replaced, for
+        // example by Update now on another screen, loading more starts again
+        // at the first page of the new one.
         const page =
-            append && previous.key === current.key
+            append &&
+            previous.key === current.key &&
+            previous.revision === listRevision(current)
                 ? previous.catalog.page + 1
                 : 0;
         const job = lane.current.start();
         request.current = true;
         setState((s) => ({ ...s, busy: true, error: '' }));
         try {
-            const result = await current.provider.current.catalog(
+            const pending = current.provider.current.catalog(
                 current.route.kind,
                 current.route.category,
                 page,
@@ -84,8 +93,20 @@ export function useCatalog(
                 job.signal,
                 current.sort
             );
+            // Providers adopt a refreshed list as a first page starts, so this
+            // is the revision of the rows this page uses; 0 while the list is
+            // still downloading.
+            const used = listRevision(current);
+            const result = await pending;
             if (!lane.current.owns(job) || current.key !== latest.current.key)
                 return;
+            const shown = listRevision(current);
+            if (used && shown !== used) {
+                // Replaced while this page loaded: show the new list from its start.
+                request.current = false;
+                void load(false);
+                return;
+            }
             const items = page ? [...previous.catalog.items] : [];
             const seen = new Set(items.map((x) => x.id));
             result.items.forEach((item) => {
@@ -105,19 +126,19 @@ export function useCatalog(
                     progressed &&
                     result.items.length > 0 &&
                     (page + 1) * (result.pageSize || 60) < result.total,
-                // A first page may have adopted a refreshed list; appends keep the original.
-                revision: page
-                    ? previous.revision
-                    : (current.provider.current.revision?.(
-                          current.route.kind
-                      ) ?? 0),
+                // The list these rows came from; appends never change it.
+                revision: used || shown,
             };
             snapshot.current = next;
             setState(next);
             current.reportConnection('');
             if (!page) current.finishFocus();
-        } catch {
+        } catch (error) {
             if (lane.current.owns(job)) {
+                tvLog().warn(
+                    'catalog',
+                    `${current.route.kind} page ${page + 1} did not load: ${describeError(error)}`
+                );
                 if (!append)
                     current.reportConnection(
                         'Could not load titles. Check the connection and retry.'
@@ -169,6 +190,23 @@ export function useCatalog(
         catalogError: state.key === key ? state.error : '',
         hasMore: state.key === key && state.more,
         loadMore: () => void load(snapshot.current.catalog.items.length > 0),
+        /**
+         * Shows the first page of the newest list in place, keeping the shown
+         * titles until it arrives. A grid whose own list was not replaced,
+         * such as Series after Update now on Movies, keeps its pages.
+         */
+        reloadCatalog: () => {
+            const current = latest.current;
+            if (
+                !current.active ||
+                snapshot.current.key !== current.key ||
+                snapshot.current.revision === listRevision(current)
+            )
+                return;
+            lane.current.cancel();
+            request.current = false;
+            void load(false);
+        },
         catalogKey: key,
     };
 }

@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogFingerprint,
     createProvider,
-    createProviderGateway,
+    describeError,
+    loggedProviderGateway,
+    providerGatewayMode,
     pruneStoredCatalogs,
     ProviderUnavailableError,
+    tvLog,
     XtreamAccountError,
 } from '@iptvnator/tv/data-access';
 import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
@@ -16,6 +19,12 @@ const ACCOUNT_ADVICE: Record<XtreamAccountError['reason'], string> = {
         'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.',
     rejected:
         'The provider did not accept this username and password. Check them in Sources, or ask your provider whether the account is active.',
+};
+const PROVIDER_NAMES = { xtream: 'Xtream', stalker: 'Stalker', m3u: 'M3U' };
+const GATEWAY_NAMES = {
+    server: 'home server',
+    device: 'TV service',
+    direct: 'this TV',
 };
 
 function failureMessage(error: unknown, backend: string) {
@@ -96,7 +105,7 @@ export function useProvider(
         const snapshot = { ...active };
         const client = createProvider(
             snapshot,
-            createProviderGateway(data),
+            loggedProviderGateway(data),
             (source) =>
                 callbacks.current.update((d) => ({
                     ...d,
@@ -116,16 +125,27 @@ export function useProvider(
         setBusy(true);
         callbacks.current.report('');
         const attempt = { key: connectionKey, retry, items: active.m3uItems };
+        const started = Date.now();
+        const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
+        tvLog().info(
+            'source',
+            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data)]})`
+        );
         client
             .connect(abort.signal)
             .then(() => {
                 if (!abort.signal.aborted) {
+                    tvLog().info('source', `Connected in ${elapsed()}`);
                     callbacks.current.report('');
                     setResult({ ...attempt, status: 'ready' });
                 }
             })
             .catch((error) => {
                 if (!abort.signal.aborted) {
+                    tvLog().warn(
+                        'source',
+                        `Connection failed after ${elapsed()}: ${describeError(error)}`
+                    );
                     setResult({ ...attempt, status: 'failed' });
                     // A refused account or a missing home server stays so until someone acts.
                     callbacks.current.report(

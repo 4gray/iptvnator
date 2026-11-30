@@ -1,7 +1,7 @@
 import { Source, ProviderClient } from '@iptvnator/tv/util';
 import { ProviderTransport } from './transport';
 import type { ProviderGateway } from './gateway';
-import { catalogFingerprint } from './catalog-lists';
+import { catalogFingerprint } from './catalog-cache';
 import { defaultCatalogCache } from './catalog-store';
 import { XtreamProvider } from './xtream';
 import { StalkerProvider } from './stalker';
@@ -11,15 +11,28 @@ export * from './player';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,
-    CatalogLists,
+    InvalidCatalogError,
     ResidentLists,
     catalogFingerprint,
     pruneCatalogs,
     type CatalogCache,
     type CatalogEntry,
     type CatalogStore,
-} from './catalog-lists';
+} from './catalog-cache';
+export { CatalogLists } from './catalog-lists';
 export { pruneStoredCatalogs } from './catalog-store';
+export { describeError, failureOf } from './failure-reason';
+export {
+    isTvLogEntry,
+    startTvLog,
+    TV_LOG_LIMIT,
+    TvLog,
+    tvLog,
+    type TvLogEntry,
+    type TvLogLevel,
+} from './tv-log';
+export { LoggedGateway } from './logged-gateway';
+export { readDeviceServiceLog } from './device-log';
 export { XtreamAccountError } from '@iptvnator/portal/xtream/client';
 export {
     PROVIDER_CLIENT_TIMEOUT_MS,
@@ -43,6 +56,7 @@ export {
 export {
     createProviderGateway,
     deviceServiceLocator,
+    loggedProviderGateway,
     providerGatewayMode,
     type ProviderGatewayMode,
 } from './provider-gateway';

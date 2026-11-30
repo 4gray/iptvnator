@@ -1,103 +1,36 @@
-import { rows, type Source } from '@iptvnator/tv/util';
+import type { CatalogFailure, CatalogSync, Source } from '@iptvnator/tv/util';
+import {
+    CATALOG_REFRESH_MS,
+    catalogFingerprint,
+    CLOCK_SKEW_MS,
+    type CatalogCache,
+    type CatalogEntry,
+} from './catalog-cache';
+import { describeError, failureOf } from './failure-reason';
+import { tvLog } from './tv-log';
 
 type Row = Record<string, unknown>;
 
-/** A stored whole list this old is still shown, then replaced in the background. */
-export const CATALOG_REFRESH_MS = 6 * 60 * 60 * 1000;
-/** A save time this far ahead means the TV clock moved back; treat the list as old. */
-const CLOCK_SKEW_MS = 5 * 60 * 1000;
+const PROVIDER_NAMES: Record<string, string> = {
+    xtream: 'Xtream',
+    m3u: 'M3U',
+    stalker: 'Stalker',
+};
+const PART_NAMES: Record<string, string> = {
+    vod: 'movie list',
+    series: 'series list',
+    live: 'channel list',
+    playlist: 'playlist',
+};
 
-export interface CatalogEntry {
-    rows: Row[];
-    savedAt: number;
-}
+const seconds = (since: number) =>
+    `${((Date.now() - since) / 1000).toFixed(1)} s`;
+const entries = (list: Row[]) =>
+    `${list.length.toLocaleString()} ${list.length === 1 ? 'entry' : 'entries'}`;
 
-export interface CatalogStore {
-    read(
-        sourceId: string,
-        part: string,
-        fingerprint: string
-    ): Promise<CatalogEntry | undefined>;
-    write(
-        sourceId: string,
-        part: string,
-        fingerprint: string,
-        entry: CatalogEntry
-    ): Promise<boolean>;
-    /** Keeps only lists whose source ID maps to the fingerprint they were saved with. */
-    prune(keep: Map<string, string>): Promise<void>;
-}
-
-/** Lists of the last opened source outlive its provider, so returning to the app reads nothing again. */
-export class ResidentLists {
-    private sourceId = '';
-    private fingerprint = '';
-    private current = new Map<string, CatalogEntry>();
-    private next = new Map<string, CatalogEntry>();
-    claim(sourceId: string, fingerprint: string) {
-        if (sourceId !== this.sourceId || fingerprint !== this.fingerprint) {
-            this.sourceId = sourceId;
-            this.fingerprint = fingerprint;
-            this.current = new Map();
-            this.next = new Map();
-        }
-        return { current: this.current, next: this.next };
-    }
-    retain(keep: Map<string, string>) {
-        if (this.sourceId && keep.get(this.sourceId) !== this.fingerprint)
-            this.claim('', '');
-    }
-}
-
-export interface CatalogCache {
-    store: CatalogStore;
-    resident: ResidentLists;
-    now?: () => number;
-}
-
-/** Identifies the account a list came from without keeping its password in the key. */
-export function catalogFingerprint(source: Source): string {
-    const text = JSON.stringify([
-        source.provider,
-        source.url,
-        source.username ?? '',
-        source.password ?? '',
-    ]);
-    let a = 0xdeadbeef;
-    let b = 0x41c6ce57;
-    for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        a = Math.imul(a ^ code, 2654435761);
-        b = Math.imul(b ^ code, 1597334677);
-    }
-    a =
-        Math.imul(a ^ (a >>> 16), 2246822507) ^
-        Math.imul(b ^ (b >>> 13), 3266489909);
-    b =
-        Math.imul(b ^ (b >>> 16), 2246822507) ^
-        Math.imul(a ^ (a >>> 13), 3266489909);
-    return (b >>> 0).toString(36) + (a >>> 0).toString(36);
-}
-
-/** Sources whose whole lists are kept on the TV. */
-export function storesCatalogs(source: Source) {
-    return (
-        source.provider === 'xtream' ||
-        (source.provider === 'm3u' && !source.m3uItems)
-    );
-}
-
-export function pruneCatalogs(
-    cache: CatalogCache | undefined,
-    sources: Source[]
-) {
-    if (!cache) return Promise.resolve();
-    const keep = new Map<string, string>();
-    sources
-        .filter(storesCatalogs)
-        .forEach((source) => keep.set(source.id, catalogFingerprint(source)));
-    cache.resident.retain(keep);
-    return cache.store.prune(keep).catch(() => undefined);
+function age(ms: number) {
+    const minutes = Math.round(Math.max(0, ms) / 60000);
+    return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
 function cancelled() {
@@ -107,29 +40,26 @@ function cancelled() {
 }
 
 /**
- * Only an actual array proves a list, as on desktop: an error object or page
- * must fail the download, never be shown or stored as an empty list.
- */
-export function validList(value: unknown) {
-    if (!Array.isArray(value))
-        throw new Error('The source did not return a valid catalog.');
-    return rows(value);
-}
-
-/**
  * Whole provider lists: memory first, then the TV's stored copy, then the provider.
  * An old stored copy is shown at once and replaced in the background. A refreshed
- * list is adopted only by a first-page request, so later pages never mix two lists.
+ * list is adopted only by a first-page request or {@link update}, so later pages
+ * never mix two lists.
  */
 export class CatalogLists {
     private memory: Map<string, CatalogEntry>;
     private staged: Map<string, CatalogEntry>;
+    private failures: Map<string, CatalogFailure>;
+    private kept: Map<string, unknown>;
+    private unsaved: Set<string>;
     private loading = new Map<string, Promise<Row[]>>();
+    private refreshing = new Map<string, Promise<void>>();
     private checked = new Set<string>();
     private refreshes = Promise.resolve();
+    private listeners = new Set<() => void>();
     private closed = new AbortController();
     private fingerprint: string;
     private now: () => number;
+    private log = tvLog();
     constructor(
         private source: Source,
         private download: (part: string, signal: AbortSignal) => Promise<Row[]>,
@@ -140,16 +70,18 @@ export class CatalogLists {
         const lists = cache?.resident.claim(source.id, this.fingerprint) ?? {
             current: new Map<string, CatalogEntry>(),
             next: new Map<string, CatalogEntry>(),
+            failures: new Map<string, CatalogFailure>(),
+            kept: new Map<string, unknown>(),
+            unsaved: new Set<string>(),
         };
         this.memory = lists.current;
         this.staged = lists.next;
+        this.failures = lists.failures;
+        this.kept = lists.kept;
+        this.unsaved = lists.unsaved;
     }
     async get(part: string, adopt: boolean, signal: AbortSignal) {
-        const next = adopt ? this.staged.get(part) : undefined;
-        if (next) {
-            this.staged.delete(part);
-            this.memory.set(part, next);
-        }
+        if (adopt) this.adopt(part);
         const held = this.memory.get(part);
         if (held) {
             this.check(part, held.savedAt);
@@ -160,17 +92,94 @@ export class CatalogLists {
     peek(part: string) {
         return this.memory.get(part)?.rows;
     }
+    /** Keeps a small answer, such as categories, for when the provider fails it. */
+    remember(key: string, value: unknown) {
+        this.kept.set(key, value);
+    }
+    recall(key: string): unknown {
+        return this.kept.get(key);
+    }
     /** Changes when a different whole list replaced the one earlier pages came from. */
     revision(part: string) {
         return this.memory.get(part)?.savedAt ?? 0;
     }
+    sync(part: string): CatalogSync | undefined {
+        const held = this.memory.get(part);
+        const failure = this.failures.get(part);
+        const state = this.staged.has(part)
+            ? 'ready'
+            : this.refreshing.has(part)
+              ? 'updating'
+              : !held && this.loading.has(part)
+                ? 'loading'
+                : failure
+                  ? 'failed'
+                  : held
+                    ? 'current'
+                    : undefined;
+        if (!state) return undefined;
+        return {
+            savedAt: held?.savedAt ?? 0,
+            state,
+            failure,
+            saved: !!held && !!this.cache && !this.unsaved.has(part),
+        };
+    }
+    watch(listener: () => void) {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+    /**
+     * Shows the newest list now: a ready one at once, otherwise after
+     * downloading it, joining a download already running. True when the next
+     * first page shows a list that was not shown before.
+     */
+    async update(part: string): Promise<boolean> {
+        const signal = this.closed.signal;
+        if (signal.aborted) return false;
+        this.checked.add(part);
+        this.log.info('lists', `${this.name(part)}: Update now`);
+        if (!this.memory.has(part)) {
+            try {
+                await this.join(part, signal);
+                return !signal.aborted;
+            } catch {
+                return false;
+            }
+        }
+        if (!this.staged.has(part)) await this.queueRefresh(part);
+        return !signal.aborted && this.adopt(part);
+    }
     dispose() {
         this.closed.abort();
         this.loading.clear();
+        this.refreshing.clear();
+        this.listeners.clear();
         if (!this.cache) {
             this.memory.clear();
             this.staged.clear();
+            this.failures.clear();
+            this.kept.clear();
+            this.unsaved.clear();
         }
+    }
+    private name(part: string) {
+        return `${PROVIDER_NAMES[this.source.provider] ?? 'Source'} ${
+            PART_NAMES[part] ?? 'list'
+        }`;
+    }
+    private changed() {
+        this.listeners.forEach((listener) => listener());
+    }
+    private adopt(part: string) {
+        const next = this.staged.get(part);
+        if (!next) return false;
+        this.staged.delete(part);
+        this.memory.set(part, next);
+        this.changed();
+        return true;
     }
     /**
      * A caller that leaves stops waiting, but the download goes on until the
@@ -181,11 +190,13 @@ export class CatalogLists {
         if (!load) {
             const started = this.load(part);
             const forget = () => {
-                if (this.loading.get(part) === started)
-                    this.loading.delete(part);
+                if (this.loading.get(part) !== started) return;
+                this.loading.delete(part);
+                this.changed();
             };
             started.then(forget, forget);
             this.loading.set(part, started);
+            this.changed();
             load = started;
         }
         const shared = load;
@@ -219,6 +230,7 @@ export class CatalogLists {
     }
     private async load(part: string) {
         const signal = this.closed.signal;
+        const started = Date.now();
         const stored = this.cache
             ? await this.cache.store
                   .read(this.source.id, part, this.fingerprint)
@@ -227,15 +239,32 @@ export class CatalogLists {
         if (stored) {
             if (!signal.aborted) {
                 this.memory.set(part, stored);
+                this.log.info(
+                    'lists',
+                    `${this.name(part)}: ${entries(stored.rows)} read from this TV in ${seconds(
+                        started
+                    )}, saved ${age(this.now() - stored.savedAt)} ago`
+                );
                 this.check(part, stored.savedAt);
             }
             return stored.rows;
         }
         if (signal.aborted) throw cancelled();
-        const rows = await this.download(part, signal);
+        let rows: Row[];
+        try {
+            rows = await this.download(part, signal);
+        } catch (error) {
+            if (!signal.aborted) this.fail(part, error, started);
+            throw error;
+        }
         if (!signal.aborted) {
             const entry = { rows, savedAt: this.now() };
+            this.failures.delete(part);
             this.memory.set(part, entry);
+            this.log.info(
+                'lists',
+                `${this.name(part)}: ${entries(rows)} downloaded in ${seconds(started)}`
+            );
             void this.save(part, entry);
         }
         return rows;
@@ -246,27 +275,93 @@ export class CatalogLists {
         const age = this.now() - savedAt;
         if (age < CATALOG_REFRESH_MS && age > -CLOCK_SKEW_MS) return;
         this.checked.add(part);
-        // One list at a time bounds the memory a refresh needs beside the shown lists.
-        this.refreshes = this.refreshes.then(() => this.refresh(part));
+        void this.queueRefresh(part);
     }
-    private async refresh(part: string) {
+    /**
+     * One list at a time bounds the memory a refresh needs beside the shown
+     * lists. The returned promise settles once the download is staged or
+     * failed; saving it goes on in the queue.
+     */
+    private queueRefresh(part: string) {
+        const running = this.refreshing.get(part);
+        if (running) return running;
+        let downloaded!: () => void;
+        const fetched = new Promise<void>((resolve) => {
+            downloaded = resolve;
+        });
+        this.refreshes = this.refreshes.then(() =>
+            this.refresh(part, downloaded)
+        );
+        this.refreshing.set(part, fetched);
+        void fetched.then(() => {
+            if (this.refreshing.get(part) !== fetched) return;
+            this.refreshing.delete(part);
+            this.changed();
+        });
+        this.changed();
+        return fetched;
+    }
+    private async refresh(part: string, downloaded: () => void) {
         const signal = this.closed.signal;
-        if (signal.aborted) return;
+        const started = Date.now();
         try {
+            if (signal.aborted) return;
+            this.log.info(
+                'lists',
+                `${this.name(part)}: downloading a newer list`
+            );
             const rows = await this.download(part, signal);
             if (signal.aborted) return;
             const entry = { rows, savedAt: this.now() };
+            this.failures.delete(part);
             this.staged.set(part, entry);
+            this.log.info(
+                'lists',
+                `${this.name(part)}: ${entries(rows)} updated in ${seconds(started)}`
+            );
+            downloaded();
+            this.changed();
             await this.save(part, entry);
-        } catch {
-            // The stored list stays in use; the next session tries again.
+        } catch (error) {
+            // The shown list stays; its header names the failure.
+            if (!signal.aborted) this.fail(part, error, started);
+        } finally {
+            downloaded();
         }
     }
+    private fail(part: string, error: unknown, started: number) {
+        this.failures.set(part, failureOf(error, this.now()));
+        this.log.warn(
+            'lists',
+            `${this.name(part)}: download failed after ${seconds(started)}: ${describeError(error)}`
+        );
+        this.changed();
+    }
     private save(part: string, entry: CatalogEntry) {
-        return this.cache
-            ? this.cache.store
-                  .write(this.source.id, part, this.fingerprint, entry)
-                  .catch(() => false)
-            : Promise.resolve(false);
+        if (!this.cache) {
+            this.unsaved.add(part);
+            return Promise.resolve(false);
+        }
+        const started = Date.now();
+        return this.cache.store
+            .write(this.source.id, part, this.fingerprint, entry)
+            .catch(() => false)
+            .then((saved) => {
+                if (saved) {
+                    this.unsaved.delete(part);
+                    this.log.info(
+                        'lists',
+                        `${this.name(part)}: saved on this TV in ${seconds(started)}`
+                    );
+                } else {
+                    this.unsaved.add(part);
+                    this.log.warn(
+                        'lists',
+                        `${this.name(part)}: not saved on this TV; the next start downloads it again`
+                    );
+                }
+                this.changed();
+                return saved;
+            });
     }
 }

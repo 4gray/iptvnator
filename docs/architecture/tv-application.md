@@ -106,7 +106,7 @@ into playlist heartbeats when its backend is hosted through Cloudflare.
 Xtream whole lists (`get_live_streams`, `get_vod_streams`, `get_series`) and
 URL M3U playlists are kept on the TV in their own IndexedDB database,
 `iptvnator-tv-catalogs` (`libs/tv/data-access/src/catalog-lists.ts`,
-`catalog-store.ts`, `catalog-idb.ts`). A list comes from memory, then from the
+`catalog-cache.ts`, `catalog-store.ts`, `catalog-idb.ts`). A list comes from memory, then from the
 TV, and only then from the provider; a download is saved after it is shown.
 Lists of the last opened source stay in memory when its provider is recreated,
 so returning to the app or reconnecting reads nothing again; opening any other
@@ -118,16 +118,36 @@ or reconnecting) cancels a download in progress.
 A stored list saved six hours ago or more, or later than the TV clock, is shown
 at once and downloaded again in the background, one list at a time. The next
 first-page request (Home, or a grid that is opened, filtered, sorted or
-searched) adopts the refreshed list; appended pages keep the list they started
-with. `ProviderClient.revision` changes on adoption, so a grid entered again
-afterwards reloads instead of reusing its rows. A failed refresh keeps the
-stored list without an error and is not repeated until the provider is
-recreated. As on desktop, only an actual array is a list: an account error
-object or an error page fails the download and is never shown or stored as an
+searched) adopts the refreshed list; appended pages come from the list the
+grid's first page used. `ProviderClient.revision` changes on adoption, so a grid entered again
+afterwards reloads instead of reusing its rows, and a grid whose list was
+replaced meanwhile (by Update now or another screen's first page, also while
+one of its pages loads) starts again at the new list's first page instead of
+appending from it (`libs/tv/feature/src/use-catalog.ts`). A failed refresh keeps the
+stored list and is not repeated until the provider is recreated or a viewer
+presses Update now. As on desktop, only an actual array is a list: an account error
+object or an error page fails the download (`InvalidCatalogError`) and is never shown or stored as an
 empty list.
 
-Xtream categories are still requested with every page, so labels stay current,
-and the Xtream account check on connect still needs the provider. Stalker
+The Movies, Series and TV page headers show the list behind the page
+(`ProviderClient.sync`, `libs/tv/feature/src/use-catalog-sync.ts`): when it was
+downloaded ("Last updated today, 14:05", "yesterday" or a date), its state and
+Update now. The states are Downloading…, Updating…, New list ready, Up to date,
+Not saved on this TV, and Update failed with a short reason from
+`failureOf` (`failure-reason.ts`): TV is offline, took too long, source sent no
+list, access refused, couldn’t connect, TV service didn’t start, provider error
+or server error with its HTTP status. Raw error text is never shown. Update now
+shows a ready list at once; otherwise it downloads the list, joining a refresh
+already running and queued behind other lists, then reloads the grid's first
+page in place, keeping the titles until the new page arrives and focus on the
+button. Each page's button is busy only for its own list, so Series can be
+updated while Movies downloads, and only a grid whose list changed reloads. A failure stays with the source's resident lists, so a reconnect still
+names it, until a download succeeds. So does Not saved on this TV. Stalker and server-library playlists have
+no whole list and show no status; below 1100 px wide the status is hidden.
+
+Xtream categories are still requested with every page, so labels stay current;
+when that request fails, the page uses the categories this source answered
+last in the session, or none, and the log notes it. The Xtream account check on connect still needs the provider. Stalker
 catalogs, which the portal pages, and server-library M3U playlists, saved with
 their source, are not stored. Lists are keyed by source ID and a hash of
 provider, URL, username and password: renaming a source keeps its lists, and
@@ -144,7 +164,8 @@ stays in memory and is retried after the app restarts. Reported usage counts
 deleted data until the browser compacts it, which Chromium 68 does later, so
 there a refreshed list may be saved only in a later session. Measured on the
 emulators: the origin quota was 43 MB on webOS 5 and 80 MB on Tizen 10, where
-a 181,000-movie list used about 12 MB and 56 MB. Storage failures are silent.
+a 181,000-movie list used about 12 MB and 56 MB. Storage failures show as Not
+saved on this TV and in the Diagnostics log.
 Setting the browser storage key `iptvnator.tv.disableCatalogStorage` to `1`
 keeps lists in memory for the current connection only, as before, from the
 next reload. Retire the switch within two TV releases.
@@ -297,6 +318,38 @@ M3U URL imports use the shared playlist parser on the selected gateway and
 shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
+
+### Diagnostics log
+
+Settings › Diagnostics shows what the TV did recently, newest first, so a tester
+can read or photograph it on the screen; there is no other log collection.
+`tvLog()` (`libs/tv/data-access/src/tv-log.ts`) keeps the newest 400 entries
+and saves them in local storage (`iptvnator.tv.log`) two seconds after a change
+and when the app is hidden, so they survive a restart. Clear log empties it and
+hides older TV service entries. Entries record:
+
+- the app start (version, platform, engine, viewport), uncaught errors, and
+  network and visibility changes;
+- every provider request's API action, gateway, duration and outcome
+  (`LoggedGateway`, which `loggedProviderGateway` wraps around the selected
+  gateway); quick detail requests that succeed are skipped;
+- list reads, downloads, saves and refreshes, and storage clean-up;
+- connection attempts, automatic retries, TV service start and restart, and
+  banners shown to the viewer;
+- playback start and media errors.
+
+The TV never logs portal or stream addresses, account values, tokens or source
+names. Requests are named by their API action only, and `scrubLogText` removes
+every address and hides credential-like values, MAC addresses and long tokens
+in any text before it is kept.
+
+In `device` mode the panel also reads the TV service's log from its
+token-protected `GET /log` route (`apps/tv-webos-service/src/service-log.ts`):
+the newest 300 events with route, API action, relayed size, duration, failure
+code and the service's memory, plus listen, connect and idle-close events. It
+holds no provider address, account or target ID and lives until the service
+stops. The panel also shows the connection mode, network state, origin storage
+use and, where Chromium reports it, JavaScript heap use.
 
 ## Backend discovery and phone setup
 

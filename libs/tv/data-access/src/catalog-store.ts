@@ -5,7 +5,7 @@ import {
     type CatalogCache,
     type CatalogEntry,
     type CatalogStore,
-} from './catalog-lists';
+} from './catalog-cache';
 import {
     chunkOwner,
     listHeaders,
@@ -16,6 +16,7 @@ import {
     usageShare,
     writeList,
 } from './catalog-idb';
+import { tvLog } from './tv-log';
 
 /** A list write starts only below this share of the origin quota. */
 const START_SHARE = 0.8;
@@ -88,11 +89,20 @@ export class IndexedDbCatalogStore implements CatalogStore {
      * so the write may wait for a later session.
      */
     private async makeRoom(db: IDBDatabase, sourceId: string, share: number) {
-        if ((await usageShare()) <= share) return true;
+        const used = await usageShare();
+        if (used <= share) return true;
+        let removed = 0;
         for (const header of await listHeaders(db))
-            if (header.sourceId !== sourceId)
+            if (header.sourceId !== sourceId) {
                 await removeList(db, header.sourceId, header.part);
-        return (await usageShare()) <= share;
+                removed++;
+            }
+        const after = await usageShare();
+        tvLog().warn(
+            'storage',
+            `Stored lists use ${Math.round(used * 100)}% of the space; removed ${removed} of other sources, now ${Math.round(after * 100)}%`
+        );
+        return after <= share;
     }
     private serial<T>(task: () => Promise<T>) {
         const run = this.queue.then(task);

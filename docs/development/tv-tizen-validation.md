@@ -65,6 +65,11 @@ keep certificates, profiles, credentials and device addresses out of Git.
   lists from the TV without downloading them again; with lists aged past six hours,
   a background refresh replaces them on the next Home or menu visit
   ([Stored catalogs](../architecture/tv-application.md#stored-catalogs)).
+- [ ] The Movies, Series and TV headers show Last updated, Up to date or a failed
+  update's reason, and Update now reloads the grid while focus stays on it.
+- [ ] Settings › Diagnostics lists the loads above, newest first, after a cold
+  relaunch too, without provider addresses or account values
+  ([Diagnostics log](../architecture/tv-application.md#diagnostics-log)).
 - [ ] Browse Live, films and regular/embedded/lazy series; search, categories,
   detail Back, episode identity and focus restoration work without autoplay on focus.
 - [ ] Arrows/OK, Back 10009, text entry, pickers, phone dialogs, Settings categories,

@@ -3,101 +3,21 @@ import assert from 'node:assert/strict';
 import {
     CATALOG_REFRESH_MS,
     catalogFingerprint,
-    createProvider,
+    ProviderRequestError,
     pruneCatalogs,
-    ProviderTransport,
     ResidentLists,
-    type CatalogEntry,
-    type CatalogStore,
 } from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
-
-const NOW = Date.UTC(2026, 0, 10, 20);
-const source: Source = {
-    id: 'stored',
-    provider: 'xtream',
-    name: 'Stored',
-    url: 'https://provider.invalid',
-    username: 'user',
-    password: 'password',
-};
-const movie = (name: string, id: number) => ({
-    stream_id: id,
-    name,
-    category_id: '1',
-    added: String(1700000000 + id),
-});
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-class MemoryStore implements CatalogStore {
-    entries = new Map<string, { fingerprint: string; entry: CatalogEntry }>();
-    reads = 0;
-    writes: CatalogEntry[] = [];
-    pruned?: Map<string, string>;
-    private waiting: (() => void)[] = [];
-    save(part: string, entry: CatalogEntry, saved = source) {
-        this.entries.set(`${saved.id}/${part}`, {
-            fingerprint: catalogFingerprint(saved),
-            entry,
-        });
-    }
-    written() {
-        return new Promise<void>((resolve) => this.waiting.push(resolve));
-    }
-    async read(sourceId: string, part: string, fingerprint: string) {
-        this.reads++;
-        const saved = this.entries.get(`${sourceId}/${part}`);
-        return saved?.fingerprint === fingerprint ? saved.entry : undefined;
-    }
-    async write(
-        sourceId: string,
-        part: string,
-        fingerprint: string,
-        entry: CatalogEntry
-    ) {
-        this.entries.set(`${sourceId}/${part}`, { fingerprint, entry });
-        this.writes.push(entry);
-        this.waiting.splice(0).forEach((resolve) => resolve());
-        return true;
-    }
-    async prune(keep: Map<string, string>) {
-        this.pruned = keep;
-    }
-}
-
-/** Serves `list()` for whole-list actions; `pending` holds them until released. */
-function provider(
-    store: MemoryStore,
-    list: (signal: AbortSignal) => Promise<unknown>,
-    resident = new ResidentLists(),
-    saved = source
-) {
-    const calls: string[] = [];
-    class Transport extends ProviderTransport {
-        async request(
-            _source: Source,
-            route: 'xtream' | 'stalker' | 'parse',
-            params: Record<string, string | number>,
-            signal?: AbortSignal
-        ) {
-            const action = route === 'parse' ? 'parse' : String(params.action);
-            calls.push(action);
-            if (action.endsWith('_categories')) return [];
-            return list(signal ?? new AbortController().signal);
-        }
-    }
-    const client = createProvider(
-        saved,
-        new Transport('https://backend.invalid'),
-        async () => undefined,
-        { store, resident, now: () => NOW }
-    );
-    return { client, calls, resident };
-}
-const lists = (calls: string[]) =>
-    calls.filter((call) => call === 'get_vod_streams' || call === 'parse');
-const first = async (client: ReturnType<typeof provider>['client'], page = 0) =>
-    client.catalog('movie', '', page, '', new AbortController().signal);
+import {
+    first,
+    lists,
+    MemoryStore,
+    movie,
+    NOW,
+    provider,
+    settle,
+    source,
+} from './catalog-fixtures';
 
 for (const [label, savedAt] of [
     ['more than six hours ago', NOW - CATALOG_REFRESH_MS - 1],
@@ -338,4 +258,61 @@ test('an M3U playlist connects from its stored copy without parsing it again', a
     assert.equal((await first(client)).items[0].title, 'Stored film');
     assert.deepEqual(lists(calls), []);
     client.dispose();
+});
+
+test('a stored list still opens when the provider fails its categories, with the ones it answered last', async () => {
+    const store = new MemoryStore();
+    store.save('vod', { rows: [movie('Stored', 1)], savedAt: NOW });
+    let failing = false;
+    const categories = async () => {
+        if (failing)
+            throw new ProviderRequestError(
+                502,
+                true,
+                false,
+                false,
+                'ECONNREFUSED'
+            );
+        return [{ category_id: '1', category_name: 'Drama' }];
+    };
+    const resident = new ResidentLists();
+    const one = provider(
+        store,
+        async () => [],
+        resident,
+        source,
+        () => NOW,
+        categories
+    );
+    assert.deepEqual((await first(one.client)).categories, [
+        { id: '1', name: 'Drama' },
+    ]);
+    one.client.dispose();
+    failing = true;
+    // A reconnect creates the next provider for the same source.
+    const two = provider(
+        store,
+        async () => [],
+        resident,
+        source,
+        () => NOW,
+        categories
+    );
+    const page = await first(two.client);
+    assert.equal(page.items[0].title, 'Stored');
+    assert.equal(page.items[0].categoryName, 'Drama');
+    assert.deepEqual(page.categories, [{ id: '1', name: 'Drama' }]);
+    two.client.dispose();
+    const cold = provider(
+        store,
+        async () => [],
+        new ResidentLists(),
+        source,
+        () => NOW,
+        categories
+    );
+    const unlabelled = await first(cold.client);
+    assert.equal(unlabelled.items[0].title, 'Stored');
+    assert.deepEqual(unlabelled.categories, []);
+    cold.client.dispose();
 });

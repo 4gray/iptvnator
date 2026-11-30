@@ -54,6 +54,56 @@ function storedLists(page: Page, olderBy = 0) {
 }
 const parts = async (page: Page) =>
     (await storedLists(page)).map((list) => list.part).sort();
+const film = (name: string) => ({
+    stream_id: 1,
+    name,
+    category_id: '1',
+    added: '1700000000',
+    container_extension: 'mp4',
+});
+
+test('the Movies header shows when its list was updated, why an update failed, and Update now replaces it in place', async ({
+    page,
+}) => {
+    await start(page);
+    let version = 'First';
+    let failing = false;
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        const action = new URL(route.request().url()).searchParams.get(
+            'action'
+        );
+        if (action !== 'get_vod_streams') return route.fallback();
+        if (failing)
+            return route.fulfill({
+                json: { message: 'Service Unavailable', status: 503 },
+            });
+        await route.fulfill({
+            json: { payload: [film(`${version} header film`)] },
+        });
+    });
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('First header film');
+    const sync = page.locator('.catalog-sync');
+    await expect(sync).toContainText('Last updated today');
+    await expect(sync).toContainText('Up to date');
+
+    await storedLists(page, 7 * HOUR);
+    failing = true;
+    await page.reload();
+    await nav(page, 'Movies');
+    await expect(title(page)).toHaveText('First header film');
+    await expect(sync).toContainText('Update failed: provider error 503');
+
+    failing = false;
+    version = 'Second';
+    const update = page.getByRole('button', { name: 'Update now' });
+    await update.focus();
+    await page.keyboard.press('Enter');
+    await expect(title(page)).toHaveText('Second header film');
+    await expect(sync).toContainText('Up to date');
+    await expect(update).toBeFocused();
+});
 
 test('Xtream lists open from the TV after a relaunch and an old copy refreshes in the background', async ({
     page,
@@ -145,6 +195,7 @@ test('an M3U playlist opens from the TV after a relaunch without parsing it agai
     await addSource(page, 'm3u');
     await nav(page, 'Movies');
     await expect(title(page)).toHaveText('Stored playlist film');
+    await expect(page.locator('.catalog-sync')).toContainText('Up to date');
     await expect.poll(() => parts(page)).toEqual(['playlist']);
     await page.reload();
     await nav(page, 'Movies');

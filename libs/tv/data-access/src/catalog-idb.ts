@@ -1,4 +1,4 @@
-import type { CatalogEntry } from './catalog-lists';
+import type { CatalogEntry } from './catalog-cache';
 
 type Row = Record<string, unknown>;
 const DATABASE = 'iptvnator-tv-catalogs';

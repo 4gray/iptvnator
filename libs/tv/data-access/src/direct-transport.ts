@@ -37,9 +37,13 @@ async function download(
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (error instanceof ProviderRequestError) throw error;
         // Network, TLS, cross-origin refusal or the deadline.
+        const late = deadline.signal.aborted;
         throw new ProviderRequestError(
-            deadline.signal.aborted ? 504 : 502,
-            true
+            late ? 504 : 502,
+            true,
+            false,
+            false,
+            late ? 'ETIMEDOUT' : 'NETWORK'
         );
     } finally {
         clearTimeout(timer);

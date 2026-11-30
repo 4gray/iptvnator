@@ -59,10 +59,19 @@ export class ProviderRequestError extends Error {
         readonly upstream = false,
         readonly missingTarget = false,
         /** The gateway refused this client's token; no provider answered. */
-        readonly tokenRejected = false
+        readonly tokenRejected = false,
+        /** The gateway's failure code, such as `ETIMEDOUT` or `ECONNRESET`. */
+        readonly code?: string
     ) {
         super('Provider request failed. Check the source and backend.');
     }
+}
+
+/** Gateway failure codes are constants; anything else is not kept. */
+export function failureCode(value: unknown): string | undefined {
+    return typeof value === 'string' && /^[A-Z][A-Z0-9_]{1,39}$/.test(value)
+        ? value
+        : undefined;
 }
 
 /** The selected gateway cannot carry this request. The message is shown to the user. */

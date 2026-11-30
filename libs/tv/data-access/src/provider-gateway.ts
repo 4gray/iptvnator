@@ -6,6 +6,7 @@ import {
 } from './device-service';
 import { DirectProviderTransport } from './direct-transport';
 import type { ProviderGateway } from './gateway';
+import { LoggedGateway } from './logged-gateway';
 import { hasLunaBus } from './luna';
 import { ProviderTransport } from './transport';
 
@@ -44,4 +45,12 @@ export function createProviderGateway(
     return locator
         ? new DeviceServiceTransport(locator)
         : new DirectProviderTransport();
+}
+
+/** {@link createProviderGateway} with every request recorded in the TV log. */
+export function loggedProviderGateway(settings: GatewaySettings) {
+    return new LoggedGateway(
+        createProviderGateway(settings),
+        providerGatewayMode(settings)
+    );
 }

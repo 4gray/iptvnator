@@ -14,7 +14,8 @@ import {
     identity,
 } from '@iptvnator/tv/util';
 import type { ProviderGateway } from './gateway';
-import { CatalogLists, validList, type CatalogCache } from './catalog-lists';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
 import { defaultCatalogCache } from './catalog-store';
 
 const PLAYLIST = 'playlist';
@@ -63,6 +64,20 @@ export class M3uProvider implements ProviderClient {
     }
     revision() {
         return this.source.m3uItems ? 0 : this.lists.revision(PLAYLIST);
+    }
+    /** Live channels and movies share one playlist; a server library keeps it. */
+    sync(kind: Kind) {
+        return this.source.m3uItems || (kind !== 'live' && kind !== 'movie')
+            ? undefined
+            : this.lists.sync(PLAYLIST);
+    }
+    update(kind: Kind) {
+        return this.sync(kind)
+            ? this.lists.update(PLAYLIST)
+            : Promise.resolve(false);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
     }
     private build(data: Record<string, unknown>[]) {
         if (data === this.built) return;

@@ -28,7 +28,12 @@ dependencies were reinstalled after both merges.
 - Whole Xtream lists and URL M3U playlists are saved on the TV. Reconnecting or
   relaunching reads them instead of downloading again; a copy six hours old is
   refreshed in the background
-  ([Stored catalogs](../architecture/tv-application.md#stored-catalogs)).
+  ([Stored catalogs](../architecture/tv-application.md#stored-catalogs)). The
+  Movies, Series and TV headers show the last update, a failed update's reason
+  and Update now.
+- Settings › Diagnostics lists recent provider, list, service, notice and
+  playback events, kept across restarts and free of addresses and sign-in
+  details ([Diagnostics log](../architecture/tv-application.md#diagnostics-log)).
 - Recovery buttons retry the failed save, selection or playback operation.
   A progress save can be retried after leaving the player; a newer saved position
   wins over the old retry. Stale playback notices clear when leaving the session.

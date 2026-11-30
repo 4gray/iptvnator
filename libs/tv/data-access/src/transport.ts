@@ -1,6 +1,7 @@
 import { PROVIDER_GATEWAY_TOKEN_REJECTED } from '@iptvnator/shared/interfaces/provider-gateway';
 import { httpUrl, Source } from '@iptvnator/tv/util';
 import {
+    failureCode,
     PROVIDER_CLIENT_TIMEOUT_MS,
     providerClientTimeout,
     ProviderGateway,
@@ -65,7 +66,10 @@ export class ProviderTransport implements ProviderGateway {
             )
                 throw new ProviderRequestError(
                     Number(value?.status) || 502,
-                    true
+                    true,
+                    false,
+                    false,
+                    failureCode(value?.code)
                 );
             return value;
         } finally {

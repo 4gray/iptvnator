@@ -18,9 +18,15 @@ import {
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import type { ProviderGateway } from './gateway';
-import { CatalogLists, validList, type CatalogCache } from './catalog-lists';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
 import { defaultCatalogCache } from './catalog-store';
+import { tvLog } from './tv-log';
 import { XtreamCatalogOrder } from './xtream-order';
+
+/** The whole list behind a kind; episodes come from their series. */
+const listOf = (kind: Kind) =>
+    kind === 'movie' ? 'vod' : kind === 'episode' ? undefined : kind;
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -62,6 +68,42 @@ export class XtreamProvider implements ProviderClient {
     revision(kind: Kind) {
         return this.lists.revision(kind === 'movie' ? 'vod' : kind);
     }
+    sync(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.sync(part) : undefined;
+    }
+    update(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.update(part) : Promise.resolve(false);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
+    }
+    /**
+     * Categories are asked for with every page, so labels stay current. When
+     * the provider fails them, a stored list still opens with the categories
+     * it answered last, or none.
+     */
+    private async categories(type: string, signal: AbortSignal) {
+        const key = `${type}:categories`;
+        try {
+            const value = await this.client.request(
+                `get_${type}_categories`,
+                {},
+                signal
+            );
+            this.lists.remember(key, value);
+            return value;
+        } catch (error) {
+            if (signal.aborted) throw error;
+            const kept = this.lists.recall(key);
+            tvLog().warn(
+                'lists',
+                `Xtream ${type} categories did not load; showing ${kept ? 'the last ones received' : 'none'}`
+            );
+            return kept ?? [];
+        }
+    }
     private media(
         raw: Record<string, unknown>,
         kind: Kind,
@@ -102,7 +144,7 @@ export class XtreamProvider implements ProviderClient {
         // A first page may adopt a list refreshed in the background; later pages keep theirs.
         const [data, categoryRows] = await Promise.all([
             this.lists.get(type, page === 0, signal),
-            this.client.request(`get_${type}_categories`, {}, signal),
+            this.categories(type, signal),
         ]);
         const categories = rows(categoryRows).map((r) => ({
             id: text(r.category_id),

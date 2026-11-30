@@ -19,6 +19,12 @@ import {
     UpstreamFetch,
     UpstreamOpen,
 } from './upstream';
+import {
+    failureName,
+    requestName,
+    requestRecord,
+    ServiceLog,
+} from './service-log';
 
 export interface ProviderServiceOptions {
     /** Every request must present it as a Bearer token. */
@@ -28,6 +34,8 @@ export interface ProviderServiceOptions {
     readonly maxBytes?: number;
     readonly guid?: () => string;
     readonly now?: () => Date;
+    /** Recent events, served at `/log` for the app's Diagnostics. */
+    readonly log?: ServiceLog;
 }
 
 const ROUTES: Record<string, ProviderRoute> = {
@@ -63,12 +71,28 @@ function send(res: http.ServerResponse, status: number, body: unknown) {
 }
 
 /** A provider failure after the reply started can only end it early. */
-function relay(res: http.ServerResponse, reply: StreamedRouteReply) {
+function relay(
+    res: http.ServerResponse,
+    reply: StreamedRouteReply,
+    record: ReturnType<typeof requestRecord>
+) {
+    let bytes = 0;
     res.writeHead(reply.status, JSON_HEADERS);
     res.write(reply.prefix);
-    reply.payload.on('error', () => res.destroy());
-    reply.payload.on('end', () => res.end(reply.suffix));
+    reply.payload.on('error', (error) => {
+        record.stopped(bytes, error);
+        res.destroy();
+    });
+    reply.payload.on('end', () => {
+        record.relayed(bytes);
+        res.end(reply.suffix);
+    });
     reply.payload.pipe(res, { end: false });
+    // Counted after piping, so the count never starts the flow on its own.
+    reply.payload.on('data', (chunk: Buffer | string) => {
+        bytes +=
+            typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.length;
+    });
 }
 
 function authorized(header: string | undefined, token: Buffer) {
@@ -141,6 +165,7 @@ export function createProviderService(
     const open = options.open ?? openUpstream;
     const guid = options.guid ?? (() => randomBytes(8).toString('hex'));
     const now = options.now ?? (() => new Date());
+    const log = options.log ?? new ServiceLog();
     async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         if (req.method === 'OPTIONS') {
             res.writeHead(204, {
@@ -153,12 +178,17 @@ export function createProviderService(
             return;
         }
         if (!authorized(req.headers.authorization, token)) {
+            log.warn('Refused a request without this start’s token');
             send(res, 401, PROVIDER_GATEWAY_TOKEN_REJECTED);
             return;
         }
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         if (req.method === 'GET' && url.pathname === '/health') {
             send(res, 200, { status: 'ok', service: 'iptvnator-tv-service' });
+            return;
+        }
+        if (req.method === 'GET' && url.pathname === '/log') {
+            send(res, 200, { entries: log.list() });
             return;
         }
         if (req.method === 'POST' && url.pathname === '/provider-targets') {
@@ -194,14 +224,20 @@ export function createProviderService(
         }
         const target = targets.get(targetId);
         if (!target) {
+            log.info('Unknown provider target; the app registers it again');
             send(res, 404, PROVIDER_TARGET_NOT_FOUND);
             return;
         }
+        const query = queryOf(url);
+        const record = requestRecord(
+            log,
+            requestName(url.pathname.slice(1), query)
+        );
         const cancel = new Cancellation();
         const disconnected = () => cancel.cancel();
         res.on('close', disconnected);
         const reply = await route({
-            query: queryOf(url),
+            query,
             target,
             cancel,
             fetch,
@@ -212,6 +248,7 @@ export function createProviderService(
         });
         if ('prefix' in reply) {
             if (cancel.cancelled) {
+                record.left();
                 // The client left: the cancelled provider stream ends with an error nobody reads.
                 reply.payload.on('error', () => undefined);
                 reply.payload.resume();
@@ -219,16 +256,24 @@ export function createProviderService(
             }
             // Leaving mid-relay still cancels the provider request.
             res.on('finish', () => res.removeListener('close', disconnected));
-            relay(res, reply);
+            relay(res, reply, record);
             return;
         }
         res.removeListener('close', disconnected);
-        if (!cancel.cancelled) send(res, reply.status, reply.body);
+        if (cancel.cancelled) {
+            record.left();
+            return;
+        }
+        record.answered(reply.status, reply.body);
+        send(res, reply.status, reply.body);
     }
     const server = http.createServer((req, res) => {
-        handle(req, res).catch(() =>
-            send(res, 500, { message: 'Internal error', status: 500 })
-        );
+        handle(req, res).catch((error) => {
+            log.error(
+                `A request failed inside the service (${failureName(error)})`
+            );
+            send(res, 500, { message: 'Internal error', status: 500 });
+        });
     });
     // Node 8 closes a socket after two idle minutes, even while its reply
     // waits for a slow provider. Provider inactivity, the client deadline

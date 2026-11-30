@@ -445,6 +445,57 @@ test('a provider failure after the Xtream relay started ends the reply early', a
     assert.equal(health.status, 200, 'the service keeps serving');
 });
 
+test('the log route names each provider request, its size and failure, never its address or account', async (t) => {
+    const target = await provider(t, (req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        if (req.url?.includes('action=dropped')) {
+            res.write('[{"stream_id":1},');
+            setTimeout(() => res.socket?.destroy(), 50);
+        } else res.end('[{"stream_id":1}]');
+    });
+    const service = await start(t, undefined, { real: true });
+    const targetId = await service.register(target);
+    for (const action of ['get_vod_streams', 'dropped']) {
+        const query = new URLSearchParams({
+            targetId,
+            action,
+            username: 'synthetic-user',
+            password: 'synthetic-secret',
+        });
+        const response = await fetch(`${service.base}/xtream?${query}`, {
+            headers: auth,
+        });
+        await response.text().catch(() => undefined);
+    }
+    assert.equal((await fetch(`${service.base}/log`)).status, 401);
+    const { entries } = (await (
+        await fetch(`${service.base}/log`, { headers: auth })
+    ).json()) as { entries: { at: number; level: string; text: string }[] };
+    const texts = entries.map((entry) => entry.text).join('\n');
+    assert.match(
+        texts,
+        /^xtream get_vod_streams: relayed 0\.0 MB in \d+\.\d s · memory /m
+    );
+    assert.ok(
+        entries.some(
+            (entry) =>
+                entry.level === 'warn' &&
+                /^xtream dropped: the provider stopped after 0\.0 MB, \d+\.\d s \(ECONNRESET\)/.test(
+                    entry.text
+                )
+        ),
+        texts
+    );
+    const logged = JSON.stringify(entries);
+    for (const secret of [
+        '127.0.0.1',
+        'synthetic-user',
+        'synthetic-secret',
+        targetId,
+    ])
+        assert.ok(!logged.includes(secret), `the log holds ${secret}`);
+});
+
 test('a playlist reaches the TV as its document while the provider is still sending', async (t) => {
     // "Café" is split inside its two-byte "é" across the two writes.
     const head = Buffer.concat([

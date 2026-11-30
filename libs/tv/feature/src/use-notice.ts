@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import { tvLog } from '@iptvnator/tv/data-access';
 import type { Progress } from '@iptvnator/tv/util';
 
 /** A notice owns its recovery action; a storage failure must never reconnect a portal. */
@@ -8,12 +9,17 @@ export function useNotice() {
         retry?: () => void;
         label?: string;
     }>({ message: '' });
+    const logged = useRef('');
     function setError(
         message: string,
         retry?: () => void,
         label = 'Retry',
         background = false
     ) {
+        // Background retries repeat their notice; the log keeps one line.
+        if (message && message !== logged.current)
+            tvLog().warn('notice', `Shown: ${message}`);
+        logged.current = message;
         setNotice((current) =>
             background && current.retry && current.label !== label
                 ? current
@@ -21,10 +27,12 @@ export function useNotice() {
         );
     }
     return {
-        clearError: (label: string) =>
+        clearError: (label: string) => {
+            logged.current = '';
             setNotice((current) =>
                 current.label === label ? { message: '' } : current
-            ),
+            );
+        },
         error: notice.message,
         errorRetry: notice.retry,
         errorRetryLabel: notice.label,

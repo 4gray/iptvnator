@@ -7,6 +7,7 @@ import {
 } from './gateway';
 import { lunaSubscribe, type LunaReply } from './luna';
 import { ProviderTransport } from './transport';
+import { tvLog } from './tv-log';
 
 /** A provider service on this device that serves the backend provider routes over loopback. */
 export interface DeviceService {
@@ -102,6 +103,11 @@ export class WebOsDeviceService implements DeviceServiceLocator {
     invalidate(failed?: DeviceService) {
         // Another request already replaced the service that failed here.
         if (failed && failed !== this.located) return;
+        if (this.located)
+            tvLog().warn(
+                'service',
+                'The TV service stopped answering; the next request starts it again'
+            );
         const close = this.close;
         this.close = undefined;
         this.current = undefined;
@@ -109,19 +115,35 @@ export class WebOsDeviceService implements DeviceServiceLocator {
         close?.();
     }
     private start() {
+        const started = Date.now();
+        const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
+        tvLog().info('service', 'Starting the TV service');
         return new Promise<DeviceService>((resolve, reject) => {
             let settled = false;
             let located: DeviceService | undefined;
-            const settle = (service?: DeviceService) => {
+            const settle = (service?: DeviceService, reply?: LunaReply) => {
                 if (settled) return;
                 settled = true;
                 located = service;
                 clearTimeout(timer);
-                if (service) resolve(service);
-                else
-                    reject(
-                        new ProviderUnavailableError(DEVICE_SERVICE_UNAVAILABLE)
-                    );
+                if (service) {
+                    tvLog().info('service', `TV service ready in ${elapsed()}`);
+                    resolve(service);
+                    return;
+                }
+                const detail =
+                    typeof reply?.errorText === 'string'
+                        ? `: ${reply.errorText}`
+                        : reply
+                          ? ''
+                          : ' (no reply)';
+                tvLog().error(
+                    'service',
+                    `TV service did not start after ${elapsed()}${detail}`
+                );
+                reject(
+                    new ProviderUnavailableError(DEVICE_SERVICE_UNAVAILABLE)
+                );
             };
             const timer = setTimeout(() => settle(), START_TIMEOUT_MS);
             let close: (() => void) | undefined = undefined;
@@ -130,7 +152,7 @@ export class WebOsDeviceService implements DeviceServiceLocator {
                 { subscribe: true },
                 (reply) => {
                     const service = deviceService(reply);
-                    if (!settled) settle(service);
+                    if (!settled) settle(service, reply);
                     else if (!service && close && this.close === close)
                         this.invalidate();
                 }

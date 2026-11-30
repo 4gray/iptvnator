@@ -1,5 +1,6 @@
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
+import { ServiceLog } from './service-log';
 
 /** The part of webOS `webos-service` this service uses. */
 export interface LunaMessage {
@@ -23,6 +24,7 @@ export interface LifecycleOptions {
     readonly createServer: (token: string) => Server;
     /** Grace after the last subscriber leaves, covering app reloads. */
     readonly idleMs?: number;
+    readonly log?: ServiceLog;
 }
 
 /** Version of the `start` reply: `{ port, token }` for the backend provider routes. */
@@ -43,6 +45,7 @@ export function runLunaService(
     let activity: unknown;
     let idle: ReturnType<typeof setTimeout> | undefined;
     const subscribers: LunaMessage[] = [];
+    const log = options.log ?? new ServiceLog();
     function listen(): Promise<number> {
         if (!listening)
             listening = new Promise<number>((resolve, reject) => {
@@ -50,9 +53,14 @@ export function runLunaService(
                 next.once('error', reject);
                 next.listen(0, '127.0.0.1', () => {
                     server = next;
-                    resolve((next.address() as AddressInfo).port);
+                    const port = (next.address() as AddressInfo).port;
+                    log.info(`Listening on loopback port ${port}`);
+                    resolve(port);
                 });
             }).catch((error) => {
+                log.error(
+                    `Could not listen on loopback (${(error as { code?: string }).code ?? 'error'})`
+                );
                 listening = undefined;
                 throw error;
             });
@@ -76,7 +84,10 @@ export function runLunaService(
             const closing = server;
             server = undefined;
             listening = undefined;
-            if (closing) closing.close();
+            if (closing) {
+                log.info('Closed: the app is no longer open');
+                closing.close();
+            }
             held = false;
             if (activity) service.activityManager.complete(activity);
             activity = undefined;
@@ -87,6 +98,7 @@ export function runLunaService(
         (message) => {
             if (message.isSubscription) {
                 subscribers.push(message);
+                log.info(`The app connected (${subscribers.length} open)`);
                 hold();
             }
             listen().then(
@@ -108,6 +120,7 @@ export function runLunaService(
         (message) => {
             const index = subscribers.indexOf(message);
             if (index >= 0) subscribers.splice(index, 1);
+            log.info(`The app disconnected (${subscribers.length} open)`);
             if (!subscribers.length) release();
         }
     );

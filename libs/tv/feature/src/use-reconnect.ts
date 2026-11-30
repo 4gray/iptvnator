@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { tvLog } from '@iptvnator/tv/data-access';
 
 export const RECONNECT_DELAYS = [2000, 5000, 10000, 30000];
 
@@ -82,6 +83,10 @@ export function useReconnect(options: {
             )
                 return;
             attempts.current++;
+            tvLog().info(
+                'source',
+                `Automatic retry ${attempts.current}/${RECONNECT_DELAYS.length}`
+            );
             current.retry();
         }, delay);
         return () => clearTimeout(timer);
