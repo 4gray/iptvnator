@@ -249,7 +249,7 @@ export class CatalogLists {
         const started = Date.now();
         const stored = this.cache
             ? await this.cache.store
-                  .read(this.source.id, part, this.fingerprint)
+                  .read(this.source.id, part, this.fingerprint, signal)
                   .catch(() => undefined)
             : undefined;
         if (stored) {

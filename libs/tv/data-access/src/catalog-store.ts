@@ -31,8 +31,13 @@ export class IndexedDbCatalogStore implements CatalogStore {
     private queue: Promise<unknown> = Promise.resolve();
     /** Lists that did not fit are tried again only after the app restarts. */
     private full = new Set<string>();
-    async read(sourceId: string, part: string, fingerprint: string) {
-        return readList(await this.open(), sourceId, part, fingerprint);
+    async read(
+        sourceId: string,
+        part: string,
+        fingerprint: string,
+        signal?: AbortSignal
+    ) {
+        return readList(await this.open(), sourceId, part, fingerprint, signal);
     }
     write(
         sourceId: string,
@@ -84,9 +89,15 @@ export class IndexedDbCatalogStore implements CatalogStore {
                     pending,
                     () => room(STOP_SHARE)
                 );
+                // A list that fits again may be saved again.
+                this.full.delete(key);
                 return true;
             } catch (error) {
-                if ((error as Error)?.name === 'QuotaExceededError')
+                // A source the TV left does not decide whether its list fits.
+                if (
+                    (error as Error)?.name === 'QuotaExceededError' &&
+                    !abandoned?.aborted
+                )
                     this.full.add(key);
                 throw error;
             }

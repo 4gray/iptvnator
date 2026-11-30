@@ -52,10 +52,11 @@ export class FakeTransaction {
     oncomplete?: () => void;
     onerror?: () => void;
     onabort?: () => void;
-    error = null;
+    error: DOMException | null = null;
     /** What the transaction did, such as `put` or `delete`, in order. */
     readonly operations: string[] = [];
     finished = false;
+    aborted = false;
     private pending = 0;
     constructor(
         private db: FakeDatabase,
@@ -70,6 +71,7 @@ export class FakeTransaction {
             const request: FakeRequest = { error: null, result: run() };
             this.pending++;
             setTimeout(() => {
+                if (this.aborted) return;
                 request.onsuccess?.();
                 if (!--this.pending) this.settle();
             }, 0);
@@ -112,6 +114,19 @@ export class FakeTransaction {
         this.finished = true;
         this.oncomplete?.();
     }
+    abort() {
+        if (this.finished)
+            throw new DOMException('It finished.', 'InvalidStateError');
+        this.finished = true;
+        this.aborted = true;
+        this.onabort?.();
+    }
+    fail(error: DOMException) {
+        if (this.finished) return;
+        this.finished = true;
+        this.error = error;
+        this.onerror?.();
+    }
     /** Completes once its requests are done, unless the test holds it. */
     private settle() {
         setTimeout(() => {
@@ -152,9 +167,13 @@ export class FakeDatabase {
     keys(name: string) {
         return [...this.records(name).values()].map((record) => record.key);
     }
-    /** Lets the held transactions complete. */
-    release() {
-        this.held.splice(0).forEach((transaction) => transaction.complete());
+    /** Lets the held transactions complete, or fail with `error`. */
+    release(error?: DOMException) {
+        this.held
+            .splice(0)
+            .forEach((transaction) =>
+                error ? transaction.fail(error) : transaction.complete()
+            );
     }
 }
 

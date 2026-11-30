@@ -176,12 +176,16 @@ references while its save runs), and the next source may build its lists at
 once (a stored list or a server library) rather than after a download. The
 write itself still finishes its cleanup before the next queued one starts, and
 does not start the header switch, which would delete the previous copy.
+Reading a stored list stops when its provider closes, which happens before the
+next source's provider starts, so a list the TV left is not built in memory.
 Pruning, queued behind writes,
 removes leftovers. A write starts only while `navigator.storage.estimate()`
 reports under 80% of the origin quota and stops before a chunk once usage
 passes 90%, keeping the previous copy, so viewing data keeps room. Over either
 limit, other sources' lists are deleted first; a list that still does not fit
-stays in memory and is retried after the app restarts. Reported usage counts
+stays in memory and is retried after the app restarts. A save for a source the
+TV left never marks its list that way, and a save of the list that succeeds
+anyway, already queued, clears the mark. Reported usage counts
 deleted data until the browser compacts it, which Chromium 68 does later, so
 there a refreshed list may be saved only in a later session. Measured on the
 emulators: the origin quota was 43 MB on webOS 5 and 80 MB on Tizen 10, where

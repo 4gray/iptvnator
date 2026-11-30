@@ -16,7 +16,9 @@ export interface CatalogStore {
     read(
         sourceId: string,
         part: string,
-        fingerprint: string
+        fingerprint: string,
+        /** Aborted once the provider closed: the read stops, building nothing. */
+        signal?: AbortSignal
     ): Promise<CatalogEntry | undefined>;
     write(
         sourceId: string,

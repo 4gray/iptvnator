@@ -8,7 +8,7 @@ import {
     type CatalogEntry,
     type CatalogStore,
 } from '@iptvnator/tv/data-access';
-import { first, movie, OLD, provider, settle } from './catalog-fixtures';
+import { first, movie, NOW, OLD, provider, settle } from './catalog-fixtures';
 import { fakeIndexedDb } from './fake-idb';
 
 v8.setFlagsFromString('--expose_gc');
@@ -145,4 +145,60 @@ test('leaving a source frees a refreshed list before its refresh resumes', async
     resident.claim('next', 'next-account');
     gc();
     assert.equal(rows.deref(), undefined);
+});
+
+test('a provider that closes stops reading its stored list', async (t) => {
+    const db = fakeIndexedDb(t);
+    const store = new IndexedDbCatalogStore();
+    await (async () => {
+        const { client } = provider(store, async () => films(25000));
+        await first(client);
+        await until(
+            () =>
+                db.keys('headers').length === 1 &&
+                db.transactions.every((done) => done.finished)
+        );
+        client.dispose();
+    })();
+    // The app starts again on that source and reads the list from the TV.
+    db.hold = (transaction) => transaction.mode === 'readonly';
+    const { client } = provider(store, async () => films(25000));
+    const page = first(client).then(
+        () => 'shown',
+        () => 'cancelled'
+    );
+    await until(() => db.held.length === 1);
+    const reading = db.held[0];
+    // The viewer opens another source before the read finished.
+    client.dispose();
+    assert.equal(reading.aborted, true, 'the read stops');
+    assert.equal(await page, 'cancelled');
+});
+
+test('a save abandoned at a quota error does not keep that list from later saves', async (t) => {
+    const db = fakeIndexedDb(t);
+    const store = new IndexedDbCatalogStore();
+    const entry = () => ({ rows: films(10), savedAt: NOW });
+    db.hold = (transaction) => transaction.mode === 'readwrite';
+    const leaving = new AbortController();
+    const left = store.write(
+        'source',
+        'movies',
+        'account',
+        entry(),
+        leaving.signal
+    );
+    await until(() => db.held.length === 1);
+    // The TV leaves the source, then returns and saves the list again.
+    leaving.abort();
+    const back = store.write('source', 'movies', 'account', entry());
+    db.hold = undefined;
+    db.release(new DOMException('The disk is full.', 'QuotaExceededError'));
+    assert.equal(await left, false);
+    assert.equal(await back, true);
+    assert.equal(
+        await store.write('source', 'movies', 'account', entry()),
+        true,
+        'later saves of the list still reach the TV'
+    );
 });

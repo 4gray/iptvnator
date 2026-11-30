@@ -86,14 +86,33 @@ export function openCatalogDatabase(closed: () => void) {
     });
 }
 
+const cancelled = () => new DOMException('The provider closed.', 'AbortError');
+
+/**
+ * Reads a saved list. Aborting `signal` stops the read, so nothing is built
+ * for a source the TV left.
+ */
 export function readList(
     db: IDBDatabase,
     sourceId: string,
     part: string,
-    fingerprint: string
+    fingerprint: string,
+    signal?: AbortSignal
 ) {
     return new Promise<CatalogEntry | undefined>((resolve, reject) => {
+        if (signal?.aborted) {
+            reject(cancelled());
+            return;
+        }
         const transaction = db.transaction(STORES, 'readonly');
+        const stop = () => {
+            try {
+                transaction.abort();
+            } catch {
+                // The read already finished.
+            }
+        };
+        signal?.addEventListener('abort', stop);
         let entry: CatalogEntry | undefined;
         const head = transaction.objectStore('headers').get([sourceId, part]);
         head.onsuccess = () => {
@@ -122,9 +141,19 @@ export function readList(
                 };
             }
         };
-        transaction.oncomplete = () => resolve(entry);
-        transaction.onerror = transaction.onabort = () =>
-            reject(transaction.error ?? new Error('Stored lists failed.'));
+        transaction.oncomplete = () => {
+            signal?.removeEventListener('abort', stop);
+            resolve(entry);
+        };
+        transaction.onerror = transaction.onabort = () => {
+            signal?.removeEventListener('abort', stop);
+            reject(
+                transaction.error ??
+                    (signal?.aborted
+                        ? cancelled()
+                        : new Error('Stored lists failed.'))
+            );
+        };
     });
 }
 
