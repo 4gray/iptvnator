@@ -10,6 +10,7 @@ import {
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
@@ -29,6 +30,7 @@ import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-de
         CommonModule,
         MatButtonModule,
         MatFormFieldModule,
+        MatInputModule,
         MatSelectModule,
         MatSlideToggleModule,
         ReactiveFormsModule,

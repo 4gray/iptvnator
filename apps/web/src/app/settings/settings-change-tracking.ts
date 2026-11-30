@@ -15,6 +15,8 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     stripCountryPrefix: 'general',
     portalConnectivityGuard: 'general',
     couchMode: 'general',
+    couchChannelOffset: 'general',
+    couchResumeLastChannel: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',

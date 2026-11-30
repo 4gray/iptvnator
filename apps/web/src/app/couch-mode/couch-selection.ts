@@ -18,15 +18,54 @@ const LIST_FALLBACKS = [
     'button.category-item',
     '#live-channels',
 ];
-const RAIL_SELECTED =
-    '.app-rail [aria-current="page"], .app-rail .portal-rail-link.active';
+/**
+ * The side menu's icon of the section on screen, best first. The provider's
+ * own sections come before the workspace icons above them, one of which can
+ * still be marked as current after the page has moved on.
+ */
+const RAIL_SELECTED = [
+    '.app-rail .rail-context-region .portal-rail-link.is-active',
+    '.app-rail .rail-context-region [aria-current="page"]',
+    '.app-rail .portal-rail-link.is-active',
+    '.app-rail .portal-rail-link.active',
+    '.app-rail [aria-current="page"]',
+];
+
+export function sectionLink(doc: Document): HTMLElement | null {
+    return RAIL_SELECTED.reduce<HTMLElement | null>(
+        (found, selector) => found ?? doc.querySelector<HTMLElement>(selector),
+        null
+    );
+}
+
+/**
+ * An item to come back to. Lists recycle their rows, so the element is checked
+ * against its text and looked up again; kept in memory only.
+ */
+export class RememberedItem {
+    private readonly text: string;
+
+    constructor(private readonly element: HTMLElement) {
+        this.text = element.textContent ?? '';
+    }
+
+    find(doc: Document): HTMLElement | null {
+        const { element, text } = this;
+        if (element.isConnected && element.textContent === text) return element;
+        if (!text.trim()) return null;
+        return (
+            Array.from(
+                doc.getElementsByTagName(
+                    element.tagName
+                ) as HTMLCollectionOf<HTMLElement>
+            ).find((candidate) => candidate.textContent === text) ?? null
+        );
+    }
+}
 
 export class CouchSelection {
-    /**
-     * The list item left last. Lists recycle their rows, so the element is
-     * checked against its text and looked up again; kept in memory only.
-     */
-    private last: { element: HTMLElement; text: string } | null = null;
+    /** The list item left last. */
+    private last: RememberedItem | null = null;
 
     constructor(private readonly doc: Document) {}
 
@@ -51,7 +90,7 @@ export class CouchSelection {
     /** The icon of the section on screen. */
     selectSectionIcon(): void {
         const link =
-            this.doc.querySelector<HTMLElement>(RAIL_SELECTED) ??
+            sectionLink(this.doc) ??
             this.doc.querySelector<HTMLElement>('.app-rail .portal-rail-link');
         link?.focus();
     }
@@ -64,14 +103,14 @@ export class CouchSelection {
             !this.isPicture(element) &&
             element.closest(LIST_ITEMS)
         ) {
-            this.last = { element, text: element.textContent ?? '' };
+            this.last = new RememberedItem(element);
         }
     }
 
     /** The item left last; otherwise the playing channel or a list. */
     returnToList(): void {
         const item =
-            this.findLast() ??
+            this.last?.find(this.doc) ??
             LIST_FALLBACKS.reduce<HTMLElement | null>(
                 (found, selector) =>
                     found ?? this.doc.querySelector<HTMLElement>(selector),
@@ -94,20 +133,6 @@ export class CouchSelection {
             element.tagName === 'MAIN' ||
             this.isPicture(element) ||
             element.closest(PLAYER_PARTS) !== null
-        );
-    }
-
-    private findLast(): HTMLElement | null {
-        if (!this.last) return null;
-        const { element, text } = this.last;
-        if (element.isConnected && element.textContent === text) return element;
-        if (!text.trim()) return null;
-        return (
-            Array.from(
-                this.doc.getElementsByTagName(
-                    element.tagName
-                ) as HTMLCollectionOf<HTMLElement>
-            ).find((candidate) => candidate.textContent === text) ?? null
         );
     }
 }

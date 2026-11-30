@@ -1,5 +1,6 @@
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { COUCH_TIMINGS, CouchController } from './couch-controller';
+import { CHANNEL_TIMINGS, CouchChannels } from './couch-channels';
 import { CouchSelection } from './couch-selection';
 
 describe('CouchController', () => {
@@ -7,6 +8,7 @@ describe('CouchController', () => {
     let selection: CouchSelection;
     let seekBy: jest.Mock;
     let tvBack: jest.Mock;
+    let tune: jest.Mock;
     let fullscreen: Element | null;
     let exitFullscreen: jest.Mock;
     let fullscreenClicks: jest.Mock;
@@ -53,9 +55,14 @@ describe('CouchController', () => {
         selection = new CouchSelection(document);
         seekBy = jest.fn();
         tvBack = jest.fn(() => true);
-        controller = new CouchController(document, selection, seekBy, () => ({
-            back: tvBack,
-        }));
+        tune = jest.fn();
+        controller = new CouchController(
+            document,
+            selection,
+            seekBy,
+            () => ({ back: tvBack }),
+            new CouchChannels(document, tune, () => 0)
+        );
         controller.attach();
     });
 
@@ -80,24 +87,33 @@ describe('CouchController', () => {
         return event;
     }
 
+    /** A short press of OK: it acts once released. */
+    function ok() {
+        const target = document.activeElement ?? document.body;
+        press('Enter', {}, target);
+        target.dispatchEvent(
+            new KeyboardEvent('keyup', { key: 'Enter', bubbles: true })
+        );
+    }
+
     /** A Home press far enough from the previous one to count alone. */
     function home() {
-        jest.advanceTimersByTime(COUCH_TIMINGS.homeDoublePressMs + 1);
+        jest.advanceTimersByTime(1000);
         return press('BrowserHome');
     }
 
     describe('Home', () => {
-        it('goes to the picture and back to the item left', () => {
+        it('goes from the list to the picture, then to the side menu', () => {
             channel().focus();
 
             expect(home().defaultPrevented).toBe(true);
             expect(document.activeElement).toBe(picture());
 
             home();
-            expect(document.activeElement).toBe(channel());
+            expect(document.activeElement).toBe(element('.portal-rail-link'));
         });
 
-        it('goes to the section icon when pressed twice quickly', () => {
+        it('moves one area per press, however quick', () => {
             channel().focus();
 
             home();
@@ -106,7 +122,7 @@ describe('CouchController', () => {
             expect(document.activeElement).toBe(element('.portal-rail-link'));
         });
 
-        it('goes to the section icon when nothing is playing', () => {
+        it('skips the picture when nothing is playing', () => {
             element('app-embedded-mpv-player').remove();
             channel().focus();
 
@@ -127,7 +143,7 @@ describe('CouchController', () => {
             );
         });
 
-        it('leaves fullscreen first and returns to the list', async () => {
+        it('leaves fullscreen first and goes on from the picture', async () => {
             channel().focus();
             home();
             fullscreen = element('app-embedded-mpv-player');
@@ -136,7 +152,7 @@ describe('CouchController', () => {
             await Promise.resolve();
 
             expect(exitFullscreen).toHaveBeenCalled();
-            expect(document.activeElement).toBe(channel());
+            expect(document.activeElement).toBe(element('.portal-rail-link'));
         });
     });
 
@@ -171,10 +187,10 @@ describe('CouchController', () => {
         });
 
         it('toggles fullscreen on a double OK only', () => {
-            press('Enter');
+            ok();
             expect(fullscreenClicks).not.toHaveBeenCalled();
 
-            press('Enter');
+            ok();
             expect(fullscreenClicks).toHaveBeenCalledTimes(1);
         });
 
@@ -185,7 +201,7 @@ describe('CouchController', () => {
             retry.addEventListener('click', clicked);
             element('app-embedded-mpv-player').appendChild(retry);
 
-            press('Enter');
+            ok();
 
             expect(clicked).toHaveBeenCalledTimes(1);
         });
@@ -203,7 +219,10 @@ describe('CouchController', () => {
             channel().focus();
 
             expect(press('ArrowRight').defaultPrevented).toBe(false);
-            expect(press('Enter').defaultPrevented).toBe(false);
+            const clicked = jest.fn();
+            channel().addEventListener('click', clicked);
+            ok();
+            expect(clicked).toHaveBeenCalledTimes(1);
             jest.advanceTimersByTime(1000);
             expect(seekBy).not.toHaveBeenCalled();
         });
@@ -233,6 +252,22 @@ describe('CouchController', () => {
             press('MediaTrackPrevious');
 
             expect(seekBy.mock.calls).toEqual([[60], [-60]]);
+        });
+
+        it('plays or pauses the embedded player with the media key', () => {
+            const shortcut = jest.fn();
+            const listener = (event: KeyboardEvent) => {
+                if (event.key === 'k') shortcut();
+            };
+            document.addEventListener('keydown', listener);
+
+            expect(press('MediaPlayPause').defaultPrevented).toBe(true);
+            press('MediaPlayPause', { repeat: true });
+            expect(shortcut).toHaveBeenCalledTimes(1);
+
+            element('app-embedded-mpv-player').remove();
+            expect(press('MediaPlayPause').defaultPrevented).toBe(false);
+            document.removeEventListener('keydown', listener);
         });
 
         it('toggles fullscreen with Menu and drops the context menu', () => {
@@ -312,14 +347,16 @@ describe('CouchController', () => {
         });
 
         it('keeps the new picture selected', () => {
-            expect(press('PageDown').defaultPrevented).toBe(false);
+            expect(press('PageDown').defaultPrevented).toBe(true);
             rebuildPlayer();
             element('#pause').focus();
 
             jest.advanceTimersByTime(250);
 
             expect(document.activeElement).toBe(picture());
-            home();
+            document.dispatchEvent(
+                new Event(BACK_REQUEST_EVENT, { cancelable: true })
+            );
             expect(document.activeElement).toBe(channel());
         });
 
@@ -406,7 +443,10 @@ describe('CouchController', () => {
                 element('#choice').focus();
 
                 expect(press('ArrowRight').defaultPrevented).toBe(false);
-                expect(press('Enter').defaultPrevented).toBe(false);
+                const clicked = jest.fn();
+                element('#choice').addEventListener('click', clicked);
+                ok();
+                expect(clicked).toHaveBeenCalledTimes(1);
                 jest.advanceTimersByTime(1000);
                 expect(seekBy).not.toHaveBeenCalled();
             }
@@ -435,8 +475,12 @@ describe('CouchController', () => {
         it('keeps another player button its single OK in fullscreen', () => {
             fullscreen = element('app-embedded-mpv-player');
             element('#pause').focus();
+            const clicked = jest.fn();
+            element('#pause').addEventListener('click', clicked);
 
-            expect(press('Enter').defaultPrevented).toBe(false);
+            ok();
+
+            expect(clicked).toHaveBeenCalledTimes(1);
         });
 
         it('does not let one OK press the fullscreen button', () => {
@@ -458,12 +502,15 @@ describe('CouchController', () => {
         it('lets a second Home win over the fullscreen exit in progress', async () => {
             channel().focus();
             fullscreen = element('app-embedded-mpv-player');
+            // The browser leaves fullscreen after both presses.
+            exitFullscreen.mockImplementation(async () => undefined);
             home();
             press('BrowserHome');
 
             await Promise.resolve();
             await Promise.resolve();
 
+            expect(exitFullscreen).toHaveBeenCalledTimes(2);
             expect(document.activeElement).toBe(element('.portal-rail-link'));
         });
 
@@ -495,6 +542,171 @@ describe('CouchController', () => {
             const back = new Event(BACK_REQUEST_EVENT, { cancelable: true });
 
             expect(document.dispatchEvent(back)).toBe(true);
+        });
+    });
+
+    describe('channel keys and numbers', () => {
+        const digit = (value: number) => press('&', { code: `Digit${value}` });
+
+        beforeEach(() => channel().focus());
+
+        it.each([
+            ['PageUp', 1],
+            ['PageDown', -1],
+        ])('takes %s as a step of %i channel', (key, step) => {
+            expect(press(key).defaultPrevented).toBe(true);
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.zapSettleMs);
+
+            expect(tune.mock.calls).toEqual([[{ step }]]);
+        });
+
+        it('leaves the channel keys to the lists without a player', () => {
+            element('app-embedded-mpv-player').remove();
+
+            expect(press('PageDown').defaultPrevented).toBe(false);
+        });
+
+        it('reads digits by physical key and confirms them with OK', () => {
+            expect(digit(1).defaultPrevented).toBe(true);
+            digit(2);
+            expect(press('Enter').defaultPrevented).toBe(true);
+
+            expect(tune.mock.calls).toEqual([[{ number: 12 }]]);
+        });
+
+        it('counts a held digit once', () => {
+            digit(4);
+            press('4', { code: 'Digit4', repeat: true });
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.digitTimeoutMs);
+
+            expect(tune.mock.calls).toEqual([[{ number: 4 }]]);
+        });
+
+        it('leaves digits to a text field, a dialog and shortcuts', () => {
+            expect(
+                press('1', { code: 'Digit1', ctrlKey: true }).defaultPrevented
+            ).toBe(false);
+            element('#search').focus();
+            expect(digit(1).defaultPrevented).toBe(false);
+            channel().focus();
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div class="cdk-overlay-pane"><div role="dialog"></div></div>'
+            );
+            expect(digit(1).defaultPrevented).toBe(false);
+            expect(press('PageDown').defaultPrevented).toBe(false);
+        });
+    });
+
+    describe('a held OK', () => {
+        const release = () =>
+            document.activeElement?.dispatchEvent(
+                new KeyboardEvent('keyup', { key: 'Enter', bubbles: true })
+            );
+
+        it('puts the player in fullscreen from a list, and only that', () => {
+            channel().focus();
+            const clicked = jest.fn();
+            channel().addEventListener('click', clicked);
+
+            expect(press('Enter').defaultPrevented).toBe(true);
+            expect(press('Enter', { repeat: true }).defaultPrevented).toBe(
+                true
+            );
+            jest.advanceTimersByTime(COUCH_TIMINGS.okHoldMs);
+            release();
+
+            expect(fullscreenClicks).toHaveBeenCalledTimes(1);
+            expect(clicked).not.toHaveBeenCalled();
+        });
+
+        it('leaves fullscreen', () => {
+            fullscreen = element('app-embedded-mpv-player');
+
+            press('Enter', {}, fullscreen);
+            jest.advanceTimersByTime(COUCH_TIMINGS.okHoldMs);
+
+            expect(exitFullscreen).toHaveBeenCalledTimes(1);
+        });
+
+        it('is an ordinary OK when released early', () => {
+            channel().focus();
+            const clicked = jest.fn();
+            channel().addEventListener('click', clicked);
+
+            press('Enter');
+            expect(clicked).not.toHaveBeenCalled();
+            release();
+            jest.advanceTimersByTime(COUCH_TIMINGS.okHoldMs);
+
+            expect(clicked).toHaveBeenCalledTimes(1);
+            expect(fullscreenClicks).not.toHaveBeenCalled();
+        });
+
+        it('acts at once while nothing plays', () => {
+            element('app-embedded-mpv-player').remove();
+            channel().focus();
+
+            expect(press('Enter').defaultPrevented).toBe(false);
+        });
+
+        it('stays an ordinary key in a text field or a dialog', () => {
+            element('#search').focus();
+            press('Enter');
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div class="cdk-overlay-pane"><div role="dialog"></div></div>'
+            );
+            channel().focus();
+            press('Enter');
+            expect(press('Enter', { repeat: true }).defaultPrevented).toBe(
+                false
+            );
+            jest.advanceTimersByTime(COUCH_TIMINGS.okHoldMs);
+
+            expect(fullscreenClicks).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('entering the rail', () => {
+        const other = () => element('#other');
+
+        beforeEach(() => {
+            element('.app-rail').insertAdjacentHTML(
+                'afterbegin',
+                '<a class="portal-rail-link" href="#home" id="other">Home</a>'
+            );
+            channel().focus();
+        });
+
+        it('selects the section on screen when Left leads there', () => {
+            press('ArrowLeft');
+            other().focus();
+            jest.advanceTimersByTime(0);
+
+            expect(document.activeElement).toBe(
+                element('.portal-rail-link[aria-current="page"]')
+            );
+        });
+
+        it('leaves the arrows free inside the rail', () => {
+            press('ArrowLeft');
+            other().focus();
+            jest.advanceTimersByTime(0);
+            press('ArrowUp');
+            other().focus();
+            jest.advanceTimersByTime(0);
+
+            expect(document.activeElement).toBe(other());
+        });
+
+        it('leaves a click or a later focus where it went', () => {
+            press('ArrowLeft');
+            jest.advanceTimersByTime(COUCH_TIMINGS.railEntryMs + 1);
+            other().focus();
+            jest.advanceTimersByTime(0);
+
+            expect(document.activeElement).toBe(other());
         });
     });
 

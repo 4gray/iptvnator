@@ -106,17 +106,11 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
         const selectedName = await focusedChannel(page);
         expect(selectedName).not.toBeNull();
 
-        // Home goes to the picture, then back to the row left.
+        // Home goes from the list to the picture.
         await page.keyboard.press('Control+Home');
         await expect.poll(() => pictureFocused(page)).toBe(true);
-        await page.waitForTimeout(700);
-        await page.keyboard.press('Control+Home');
-        await expect.poll(() => focusedChannel(page)).toBe(selectedName);
 
         // Back on the picture returns to the list instead of leaving the page.
-        await page.waitForTimeout(700);
-        await page.keyboard.press('Control+Home');
-        await expect.poll(() => pictureFocused(page)).toBe(true);
         const url = page.url();
         await app.electronApp.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].emit(
@@ -130,8 +124,13 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
 
         // Channel keys zap even while a list row holds the focus.
         const before = await playingChannel(page).textContent();
-        await page.keyboard.press('PageDown');
+        await page.keyboard.press('PageUp');
         await expect(playingChannel(page)).not.toHaveText(before ?? '');
+
+        // With the default offset of -1, number 0 is the first of the list.
+        await page.keyboard.press('Digit0');
+        await page.keyboard.press('Enter');
+        await expect(playingChannel(page)).toContainText(firstName ?? '');
     } finally {
         await closeElectronApp(app);
     }

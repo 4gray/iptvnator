@@ -1,6 +1,9 @@
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
+import { CouchChannels } from './couch-channels';
+import { CouchOkPress } from './couch-ok-press';
 import { CouchArrowPresses } from './couch-seek';
 import { CouchSelection } from './couch-selection';
+import { CouchZones } from './couch-zones';
 
 export const COUCH_TIMINGS = {
     /** Jump of the remote's previous / next keys, in seconds. */
@@ -8,8 +11,11 @@ export const COUCH_TIMINGS = {
     /** Jumps of one, two and three quick presses of left or right. */
     arrowJumpSeconds: [10, 60, 600],
     arrowMultiPressMs: 400,
-    homeDoublePressMs: 500,
     okDoublePressMs: 350,
+    /** OK held this long toggles fullscreen. */
+    okHoldMs: 450,
+    /** How soon after Left a focus reaching the rail comes from that key. */
+    railEntryMs: 500,
     /** How long the picture stays selected while a new channel loads. */
     pictureHoldMs: 5000,
 };
@@ -22,7 +28,8 @@ export interface CouchTvShell {
 const FULLSCREEN_BUTTON = '[data-player-fullscreen-toggle]';
 const RETRY_BUTTON =
     'app-embedded-mpv-player .embedded-mpv-player__retry:not([disabled])';
-const PLAYER = 'app-embedded-mpv-player, app-web-player-view';
+const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
+const PLAYER = `${EMBEDDED_PLAYER}, app-web-player-view`;
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
     '.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane mat-bottom-sheet-container';
@@ -42,14 +49,20 @@ function consume(event: Event): void {
 
 /**
  * What a TV remote needs on top of the spatial navigation of `tv.js`: Home,
- * Back from the picture, jumps while watching, and fullscreen.
+ * Back from the picture, channel keys and numbers, jumps while watching, and
+ * fullscreen.
  */
 export class CouchController {
     private readonly arrows: CouchArrowPresses;
     private lastOkAt = -Infinity;
-    private lastHomeAt = -Infinity;
+    private readonly zones: CouchZones;
     private homePresses = 0;
     private menuHandledAt = -Infinity;
+    private leftAt = -Infinity;
+    private readonly okPress = new CouchOkPress(COUCH_TIMINGS.okHoldMs, () => {
+        this.lastOkAt = -Infinity;
+        this.toggleFullscreen();
+    });
     private pictureHold: ReturnType<typeof setInterval> | undefined;
     private detachers: (() => void)[] = [];
 
@@ -57,8 +70,10 @@ export class CouchController {
         private readonly doc: Document,
         private readonly selection: CouchSelection,
         private readonly seekBy: (seconds: number) => void,
-        private readonly tvShell: () => CouchTvShell | undefined
+        private readonly tvShell: () => CouchTvShell | undefined,
+        private readonly channels: CouchChannels
     ) {
+        this.zones = new CouchZones(doc, selection);
         this.arrows = new CouchArrowPresses(
             COUCH_TIMINGS.arrowJumpSeconds,
             COUCH_TIMINGS.arrowMultiPressMs,
@@ -78,7 +93,17 @@ export class CouchController {
         this.listen(this.doc, 'focusin', (event) => {
             if (!this.doc.fullscreenElement) {
                 this.selection.remember(event.target as Element);
+                this.zones.remember(event.target as Element);
             }
+            this.onRailEntry(event as FocusEvent);
+        });
+        this.listen(view, 'keyup', (event) => {
+            if ((event as KeyboardEvent).key === 'Enter') {
+                this.okPress.release();
+            }
+        });
+        this.listen(view, 'blur', (event) => {
+            if (event.target === view) this.okPress.cancel();
         });
         this.listen(this.doc, 'fullscreenchange', () =>
             this.onFullscreenChange()
@@ -89,10 +114,18 @@ export class CouchController {
         );
     }
 
+    /** The Home key, when the application receives it instead of the page. */
+    pressHome(): void {
+        this.releasePicture();
+        this.goHome();
+    }
+
     detach(): void {
         this.detachers.forEach((detach) => detach());
         this.detachers = [];
         this.arrows.cancel();
+        this.channels.cancel();
+        this.okPress.cancel();
         this.releasePicture();
     }
 
@@ -118,10 +151,8 @@ export class CouchController {
         ) {
             return;
         }
-        // The live view takes the channel keys; the player it rebuilds must
-        // not lose the selection.
         if (event.key === 'PageUp' || event.key === 'PageDown') {
-            if (this.isWatching(target)) this.holdPicture();
+            if (!event.ctrlKey) this.onChannelKey(event, target);
             return;
         }
         this.releasePicture();
@@ -135,6 +166,13 @@ export class CouchController {
             return;
         }
         if (event.ctrlKey) return;
+        // By physical key: unshifted digits are symbols on some layouts.
+        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
+        if (digit !== undefined && this.takesChannelInput(target)) {
+            consume(event);
+            if (!event.repeat) this.channels.addDigit(digit);
+            return;
+        }
         switch (event.key) {
             case 'MediaTrackNext':
             case 'MediaTrackPrevious':
@@ -148,6 +186,14 @@ export class CouchController {
                     );
                 }
                 return;
+            case 'MediaPlayPause':
+                // Web players follow the media key by themselves; the embedded
+                // one does not, so it gets its own shortcut, which unlike
+                // Space never presses the focused button.
+                if (!this.doc.querySelector(EMBEDDED_PLAYER)) return;
+                consume(event);
+                if (!event.repeat) this.pressShortcut('k');
+                return;
             case 'ContextMenu':
                 if (event.repeat || !this.toggleFullscreen()) return;
                 consume(event);
@@ -155,7 +201,10 @@ export class CouchController {
                 return;
             case 'ArrowLeft':
             case 'ArrowRight':
-                if (!this.isWatching(target)) return;
+                if (!this.isWatching(target)) {
+                    if (event.key === 'ArrowLeft') this.leftAt = Date.now();
+                    return;
+                }
                 consume(event);
                 // A held key counts once.
                 if (!event.repeat) {
@@ -163,9 +212,88 @@ export class CouchController {
                 }
                 return;
             case 'Enter':
-                if (this.isWatching(target)) this.onOk(event, target);
+                this.onEnter(event, target);
                 return;
         }
+    }
+
+    /**
+     * While something plays, a held OK toggles fullscreen and nothing else, so
+     * a press only acts once released early.
+     */
+    private onEnter(event: KeyboardEvent, target: Element): void {
+        if (this.okPress.isReplay(event)) {
+            if (this.isWatching(target)) this.onOk(event, target);
+            return;
+        }
+        const holdable =
+            this.takesChannelInput(target) &&
+            (!!this.doc.fullscreenElement || !!this.doc.querySelector(PLAYER));
+        // A held OK acts once: its repeats must not start the channel again.
+        if (event.repeat) {
+            if (holdable || this.okPress.pending || this.isWatching(target)) {
+                consume(event);
+            }
+            return;
+        }
+        // OK confirms a channel number being typed.
+        if (this.channels.typing) {
+            consume(event);
+            this.channels.submit();
+            return;
+        }
+        if (holdable) {
+            consume(event);
+            this.okPress.start(target);
+            return;
+        }
+        if (this.isWatching(target)) this.onOk(event, target);
+    }
+
+    /** Left into the rail lands on the section on screen, not the nearest icon. */
+    private onRailEntry(event: FocusEvent): void {
+        const from = event.relatedTarget as Element | null;
+        if (
+            Date.now() - this.leftAt > COUCH_TIMINGS.railEntryMs ||
+            !(event.target as Element).closest('.app-rail') ||
+            from?.closest('.app-rail')
+        ) {
+            return;
+        }
+        this.leftAt = -Infinity;
+        // After the layer that is moving the focus has finished.
+        setTimeout(() => this.selection.selectSectionIcon());
+    }
+
+    private pressShortcut(key: string): void {
+        this.doc.body.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true,
+            })
+        );
+    }
+
+    /** Text fields and open dialogs keep their keys. */
+    private takesChannelInput(target: Element): boolean {
+        return !isTextField(target) && !this.doc.querySelector(OPEN_OVERLAY);
+    }
+
+    /** The remote's CH+ (`PageUp`) is the next channel, CH- the previous one. */
+    private onChannelKey(event: KeyboardEvent, target: Element): void {
+        // Without a player, the keys keep paging through the lists.
+        if (
+            !this.doc.querySelector(PLAYER) ||
+            !this.takesChannelInput(target)
+        ) {
+            return;
+        }
+        // The player rebuilt for the new channel must not lose the selection.
+        if (this.isWatching(target)) this.holdPicture();
+        else this.releasePicture();
+        consume(event);
+        this.channels.zap(event.key === 'PageUp' ? 1 : -1);
     }
 
     /**
@@ -189,10 +317,6 @@ export class CouchController {
      * that it must not press the fullscreen button.
      */
     private onOk(event: KeyboardEvent, target: Element): void {
-        if (event.repeat) {
-            consume(event);
-            return;
-        }
         const retry = this.doc.querySelector<HTMLButtonElement>(RETRY_BUTTON);
         if (retry) {
             consume(event);
@@ -223,32 +347,20 @@ export class CouchController {
         return button !== null;
     }
 
-    /** Once: list and picture swap. Twice quickly: the icon rail. */
+    /** Each press goes to the next area of the page, in a loop. */
     private goHome(): void {
-        const now = Date.now();
-        const double = now - this.lastHomeAt < COUCH_TIMINGS.homeDoublePressMs;
-        this.lastHomeAt = double ? -Infinity : now;
         const press = ++this.homePresses;
-        const act = (fromPicture: boolean) => {
-            if (double) {
-                this.selection.selectSectionIcon();
-            } else if (fromPicture) {
-                this.selection.returnToList();
-            } else {
-                this.selection.remember(this.doc.activeElement);
-                if (!this.selection.selectPicture()) {
-                    this.selection.selectSectionIcon();
-                }
-            }
-        };
         if (!this.doc.fullscreenElement) {
-            act(this.selection.isPicture(this.doc.activeElement));
+            this.zones.selectNext(this.zones.zoneOf(this.doc.activeElement));
             return;
         }
+        // Fullscreen shows the picture: leave it and go to what follows.
         void this.doc
             .exitFullscreen()
             .then(() => {
-                if (press === this.homePresses) act(true);
+                if (press === this.homePresses) {
+                    this.zones.selectNext('picture');
+                }
             })
             .catch(() => undefined);
     }

@@ -8,7 +8,10 @@ import {
     untracked,
 } from '@angular/core';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
+import {
+    COUCH_MODE_CLASS,
+    DEFAULT_COUCH_CHANNEL_OFFSET,
+} from '@iptvnator/shared/interfaces';
 
 /** The TV shell's remote-control layer, copied into the web build. */
 export const TV_LAYER_SRC = 'tvshell/tv.js';
@@ -57,7 +60,17 @@ export class CouchModeService {
                 import('./couch-runtime'),
                 this.loadTvLayer(),
             ]);
-            this.destroyRef.onDestroy(startCouchRuntime(this.document));
+            this.destroyRef.onDestroy(
+                startCouchRuntime(this.document, {
+                    channelOffset: () =>
+                        Number(
+                            this.settings.couchChannelOffset?.() ??
+                                DEFAULT_COUCH_CHANNEL_OFFSET
+                        ) || 0,
+                    resumeLastChannel:
+                        this.settings.couchResumeLastChannel?.() !== false,
+                })
+            );
         } catch {
             // Saving the setting again tries once more.
             this.running = false;

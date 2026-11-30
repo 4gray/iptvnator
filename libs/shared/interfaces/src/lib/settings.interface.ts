@@ -251,6 +251,13 @@ export interface Settings {
      * Switching it on applies at once, switching it off at the next start.
      */
     couchMode?: boolean;
+    /**
+     * Couch mode: typed channel number = position in the live list + offset.
+     * -1 when the list starts with an entry that is not channel 1.
+     */
+    couchChannelOffset?: number;
+    /** Couch mode: play the last live channel again at start. On by default. */
+    couchResumeLastChannel?: boolean;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
     /** Custom live recording folder path (uses system Downloads folder if not set) */

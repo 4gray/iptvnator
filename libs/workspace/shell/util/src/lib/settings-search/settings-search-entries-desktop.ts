@@ -11,6 +11,22 @@ export const DESKTOP_WINDOW_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['couch-mode'],
     },
     {
+        id: 'couch-channel-offset',
+        section: 'general',
+        labelKey: 'SETTINGS.COUCH_CHANNEL_OFFSET',
+        descriptionKey: 'SETTINGS.COUCH_CHANNEL_OFFSET_DESCRIPTION',
+        keywords: ['remote control', 'channel number', 'digits'],
+        requires: ['couch-mode'],
+    },
+    {
+        id: 'couch-resume',
+        section: 'general',
+        labelKey: 'SETTINGS.COUCH_RESUME',
+        descriptionKey: 'SETTINGS.COUCH_RESUME_DESCRIPTION',
+        keywords: ['remote control', 'resume', 'last channel', 'startup'],
+        requires: ['couch-mode'],
+    },
+    {
         id: 'startup-window-mode',
         section: 'general',
         labelKey: 'SETTINGS.STARTUP_WINDOW_MODE',

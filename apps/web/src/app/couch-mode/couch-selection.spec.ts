@@ -53,6 +53,31 @@ describe('CouchSelection', () => {
         expect(document.activeElement).toBe(element('#playing'));
     });
 
+    it('selects the section on screen, not a stale workspace icon', () => {
+        document.body.innerHTML = `<aside class="app-rail">
+            <a class="portal-rail-link" href="#dashboard" aria-current="page">d</a>
+            <div class="rail-context-region">
+                <a class="portal-rail-link" href="#films">f</a>
+                <a class="portal-rail-link is-active" href="#live" id="live">l</a>
+            </div>
+        </aside>`;
+
+        selection.selectSectionIcon();
+
+        expect(document.activeElement?.id).toBe('live');
+    });
+
+    it('selects the current workspace icon outside a provider', () => {
+        document.body.innerHTML = `<aside class="app-rail">
+            <a class="portal-rail-link" href="#dashboard">d</a>
+            <a class="portal-rail-link is-active" href="#favorites" id="favorites">f</a>
+        </aside>`;
+
+        selection.selectSectionIcon();
+
+        expect(document.activeElement?.id).toBe('favorites');
+    });
+
     it('selects a web player video as the picture', () => {
         document.body.insertAdjacentHTML(
             'beforeend',

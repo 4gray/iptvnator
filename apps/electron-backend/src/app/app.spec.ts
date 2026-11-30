@@ -31,6 +31,14 @@ jest.mock('electron', () => ({
     },
 }));
 
+// The couch mode's remote keys have their own specs and need a native window.
+jest.mock('./services/window-couch-voice', () => ({
+    attachCouchVoiceButton: jest.fn(),
+}));
+jest.mock('./services/window-couch-home', () => ({
+    attachCouchHomeKey: jest.fn(),
+}));
+
 jest.mock('./services/store.service', () => ({
     store: {
         get: jest.fn(),
