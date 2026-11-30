@@ -4,7 +4,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     normalizeXtreamCatalogFavoriteIdentity,
-    normalizeXtreamFavoriteReleaseYear,
+    normalizeXtreamExplicitReleaseYear,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     collectionMatchRank,
@@ -81,7 +81,7 @@ export function normalizePwaCatalogContent(
         const title = item.title ?? item.name ?? item.stream_display_name ?? '';
         const { tmdbId, releaseYear } =
             normalizeXtreamCatalogFavoriteIdentity(item);
-        const explicitYear = normalizeXtreamFavoriteReleaseYear(
+        const explicitYear = normalizeXtreamExplicitReleaseYear(
             item.release_year
         );
         const posterUrl =

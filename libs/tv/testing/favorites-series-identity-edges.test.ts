@@ -388,6 +388,7 @@ for (const [radio, response] of [
     [true, 'empty'],
     [false, 'empty'],
     ['stream type', 'empty'],
+    ['radio command', 'empty'],
     [true, 'method error'],
     [false, 'method error'],
     [true, 'upstream 501'],
@@ -413,11 +414,16 @@ for (const [radio, response] of [
                     ? [
                           {
                               id: '42',
-                              ...(radio === 'stream type'
-                                  ? { stream_type: 'radio' }
-                                  : { radio }),
                               category_id: 'itv',
                               cmd: 'ffmpeg https://media.example/unconfirmed-radio',
+                              ...(radio === 'stream type'
+                                  ? { stream_type: 'radio' }
+                                  : radio === 'radio command'
+                                    ? {
+                                          stream_type: 'live',
+                                          cmd: 'ffrt4://radio/42/index.mp3',
+                                      }
+                                    : { radio }),
                           },
                       ]
                     : [];

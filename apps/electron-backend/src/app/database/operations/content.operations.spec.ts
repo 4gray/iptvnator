@@ -352,7 +352,7 @@ describe('content.operations', () => {
                         last_modified: '1778976000',
                         name: 'Modified Movie',
                         stream_id: '102',
-                        releaseDate: '2003-12-31',
+                        release_year: '2003-12-31',
                     },
                 ],
                 'movie'

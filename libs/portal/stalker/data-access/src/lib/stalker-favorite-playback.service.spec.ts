@@ -48,8 +48,9 @@ describe('receiving-device Stalker favorite playback', () => {
         { radio: 'true', stream_type: 'live' },
         { stream_type: 'radio' },
         { favoriteContentType: 'radio' },
+        { stream_type: 'live', cmd: 'ffrt4://radio/42/index.mp3' },
     ])(
-        'accepts explicit radio in the generic ITV category (%j)',
+        'accepts recognized radio markers in the generic ITV category (%j)',
         async (type) => {
             send.mockResolvedValue({
                 js: {
@@ -57,8 +58,8 @@ describe('receiving-device Stalker favorite playback', () => {
                         {
                             id: '42',
                             category_id: 'itv',
-                            ...type,
                             cmd: 'synthetic-radio-command',
+                            ...type,
                         },
                     ],
                     total_items: 1,
@@ -71,7 +72,7 @@ describe('receiving-device Stalker favorite playback', () => {
                 } as StalkerPortalItem)
             ).toMatchObject({
                 favoriteContentType: 'radio',
-                cmd: 'synthetic-radio-command',
+                cmd: type.cmd ?? 'synthetic-radio-command',
             });
         }
     );

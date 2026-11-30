@@ -21,7 +21,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     normalizeXtreamCatalogFavoriteIdentity,
-    normalizeXtreamFavoriteReleaseYear,
+    normalizeXtreamExplicitReleaseYear,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { AppDatabase } from '../database.types';
 import {
@@ -809,7 +809,7 @@ function toXtreamContentValue(
               `Unknown Stream ${source.stream_id ?? ''}`.trim();
 
     const catalogIdentity = normalizeXtreamCatalogFavoriteIdentity(stream);
-    const releaseYear = normalizeXtreamFavoriteReleaseYear(stream.release_year);
+    const releaseYear = normalizeXtreamExplicitReleaseYear(stream.release_year);
     return {
         tmdbId: catalogIdentity.tmdbId,
         releaseYear,

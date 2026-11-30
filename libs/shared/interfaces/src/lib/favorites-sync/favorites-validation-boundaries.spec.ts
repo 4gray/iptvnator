@@ -1,5 +1,6 @@
 import {
     normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamExplicitReleaseYear,
     normalizeXtreamFavoriteIdentity,
     normalizeXtreamFavoriteReleaseYear,
 } from '../../favorites-sync';
@@ -41,6 +42,15 @@ it('normalizes Xtream catalog date aliases without accepting placeholder years',
         normalizeXtreamCatalogFavoriteIdentity({ releaseDate: false })
     ).toEqual({ tmdbId: undefined, releaseYear: undefined });
     expect(normalizeXtreamFavoriteReleaseYear('1895-12-28')).toBe(1895);
+});
+
+it('requires a bare numeric value for an explicit Xtream year', () => {
+    expect(normalizeXtreamExplicitReleaseYear(1895)).toBe(1895);
+    expect(normalizeXtreamExplicitReleaseYear(' 2020 ')).toBe(2020);
+    expect(normalizeXtreamExplicitReleaseYear('2020-01-01')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear('31/12/2020')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear('0')).toBeUndefined();
+    expect(normalizeXtreamExplicitReleaseYear(undefined)).toBeUndefined();
 });
 import type {
     FavoriteLocalRecord,

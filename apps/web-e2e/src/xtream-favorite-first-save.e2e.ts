@@ -13,7 +13,7 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
-test('@xtream @collections a first PWA favorite uses the uniquely matched detail identity', async ({
+test('@xtream @collections a first PWA favorite treats a catalog release date as a hint', async ({
     page,
     request,
 }) => {
@@ -36,7 +36,7 @@ test('@xtream @collections a first PWA favorite uses the uniquely matched detail
                 name: title,
                 category_id: movie.category_id,
                 tmdb_id: 17,
-                year: 2020,
+                release_year: '2020-01-01',
             };
             await route.fulfill({
                 json: {

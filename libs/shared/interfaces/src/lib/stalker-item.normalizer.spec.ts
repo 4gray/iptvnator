@@ -81,14 +81,13 @@ describe('isStalkerRadioItem', () => {
         expect(isStalkerRadioItem({ favoriteContentType: 'radio' })).toBe(true);
         expect(isStalkerRadioItem({ favoriteContentType: 'itv' })).toBe(false);
     });
-    it('does not infer radio from a generic HTTP path segment', () => {
-        expect(
-            isStalkerRadioItem({
-                id: '77',
-                title: 'News Channel',
-                cmd: 'https://media.example.com/live/radio/news/index.m3u8',
-            })
-        ).toBe(false);
+    it.each([
+        ['ffrt4://radio/42/index.mp3', true],
+        [' ffmpeg FFRT4://RADIO/42/index.mp3 ', true],
+        ['https://media.example/live/radio/42/index.m3u8', false],
+        ['https://media.example/?path=udp://radio/42', false],
+    ])('checks the authority of the command URL (%s)', (cmd, isRadio) => {
+        expect(isStalkerRadioItem({ cmd })).toBe(isRadio);
     });
 });
 

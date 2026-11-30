@@ -5,6 +5,7 @@ import {
 
 const SQLITE_UTC_TIMESTAMP_PATTERN =
     /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
+const STALKER_RADIO_COMMAND = /^(?:[\w.-]+\s+)?[a-z][a-z\d+.-]*:\/\/radio\//i;
 
 /**
  * Extract a stable ID from an untyped Stalker portal item.
@@ -121,9 +122,7 @@ export function isStalkerRadioItem(
     const streamType = String(raw['stream_type'] ?? '')
         .trim()
         .toLowerCase();
-    const cmd = String(raw['cmd'] ?? '')
-        .trim()
-        .toLowerCase();
+    const cmd = String(raw['cmd'] ?? '').trim();
 
     return (
         radioFlag ||
@@ -132,7 +131,7 @@ export function isStalkerRadioItem(
             .toLowerCase() === 'radio' ||
         categoryId === 'radio' ||
         streamType === 'radio' ||
-        cmd.includes('://radio/')
+        STALKER_RADIO_COMMAND.test(cmd)
     );
 }
 

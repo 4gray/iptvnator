@@ -6,5 +6,6 @@ export * from './lib/profiles/profile-scope';
 export { normalizeXtreamFavoriteIdentity } from './lib/content-metadata-identity';
 export {
     normalizeXtreamCatalogFavoriteIdentity,
+    normalizeXtreamExplicitReleaseYear,
     normalizeXtreamFavoriteReleaseYear,
 } from './lib/xtream-catalog-favorite-identity';

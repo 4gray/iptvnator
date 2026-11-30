@@ -1489,8 +1489,9 @@ SQLite lookups retain saved/requested TMDB and provider-year hints when selectin
 between duplicate rows; a compatible row does not erase an explicit identity conflict.
 Electron import and PWA catalog caching preserve supplied TMDB IDs and release
 years using the same rules as shared favorites, including historical years in
-provider date fields such as `releaseDate`. A valid explicit `release_year`
-takes precedence over `year` and the date aliases.
+provider date fields such as `releaseDate`. A bare numeric `release_year`
+provides an identity year. A date-valued `release_year` remains a catalog hint
+with precedence over `year` and the other date aliases.
 Local collections keep their saved detail year when the typed provider ID and
 known TMDB ID still match a refreshed catalog. Electron and PWA can relink the
 exact row among conflicting duplicates when its TMDB ID and date alias both
