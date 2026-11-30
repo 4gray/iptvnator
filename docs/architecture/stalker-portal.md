@@ -2211,8 +2211,11 @@ and has not established a verified total. Coverage gaps
 still prevent legacy alias acceptance.
 Missing or non-array favorite-page data leaves coverage incomplete while ordinary
 catalog loads still report the invalid reply. Repeated provider identities across
-pages also leave coverage incomplete when a display field changes, preserving their observed
-rows as collision evidence in both TV and Electron/PWA lookups.
+pages leave coverage incomplete even when display fields or optional type labels
+differ. Coverage uses the same endpoint-specific references as favorite matching,
+including distinct series modes. An ITV row's own type determines its identity
+when a live channel and a radio station share an ID. Both TV and Electron/PWA
+retain the observed rows as collision evidence.
 The same rule applies within an ordered page or a bulk reply with an advertised
 row count. An uncounted bulk list can retain unrelated duplicates for an exact match.
 Valid rows from incomplete or partly malformed replies still establish command

@@ -88,6 +88,19 @@ async function findSharedStalker(
     let match: { key: string; media: Media } | undefined;
     let observed: { key: string; media: Media } | undefined;
     let duplicate = false;
+    const candidates = new WeakMap<Record<string, unknown>, Media>();
+    function candidateFor(raw: Record<string, unknown>) {
+        const cached = candidates.get(raw);
+        if (cached) return cached;
+        const candidate = toMedia(
+            type === 'radio' ? { ...raw, radio: 'true' } : raw,
+            kind
+        );
+        candidates.set(raw, candidate);
+        return candidate;
+    }
+    const referenceFor = (row: Record<string, unknown>) =>
+        stalkerMediaReference(candidateFor(row));
     function collect(
         data: Record<string, unknown>[],
         seen?: Set<string>,
@@ -99,10 +112,7 @@ async function findSharedStalker(
                 (itvRadio && !isStalkerRadioItem(raw))
             )
                 continue;
-            const candidate = toMedia(
-                type === 'radio' ? { ...raw, radio: 'true' } : raw,
-                kind
-            );
+            const candidate = candidateFor(raw);
             const canonical = stalkerMediaReference(candidate);
             const legacy = itvRadio
                 ? undefined
@@ -165,7 +175,7 @@ async function findSharedStalker(
                 return undefined;
             });
         collect(stalkerBulkRows(response), new Set());
-        if (completeStalkerBulkRows(response).length) {
+        if (completeStalkerBulkRows(response, referenceFor).length) {
             // Bulk listings may omit entire genres.
             bulk = resolved(true);
         }
@@ -242,7 +252,8 @@ async function findSharedStalker(
                     seenRows,
                     incomplete && result.data.length
                         ? page * result.pageSize
-                        : received
+                        : received,
+                    referenceFor
                 );
                 collect(result.data, seen, complete !== undefined);
                 if (complete === undefined) {

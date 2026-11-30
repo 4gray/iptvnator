@@ -1,3 +1,4 @@
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     completeStalkerBulkRows,
     stalkerBulkRows,
@@ -50,6 +51,18 @@ describe('Stalker favorite catalog coverage', () => {
             completeStalkerBulkRows({ js: { total_items: 2, data } })
         ).toEqual([]);
         expect(stalkerBulkRows({ js: { total_items: 2, data } })).toEqual(data);
+    });
+
+    it('uses a resolved ITV reference for counted bulk coverage', () => {
+        const data = [{ ...row, stream_type: 'live' }, row];
+        expect(
+            completeStalkerBulkRows({ js: { data, total_items: 2 } }, (item) =>
+                stalkerFavoriteReference({
+                    ...item,
+                    favoriteContentType: 'itv',
+                })
+            )
+        ).toEqual([]);
     });
 
     it('does not count a repeated wire page toward catalog coverage', () => {

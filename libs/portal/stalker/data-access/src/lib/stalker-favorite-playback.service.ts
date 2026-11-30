@@ -110,19 +110,23 @@ export class StalkerFavoritePlaybackResolver {
     ): Promise<StalkerPortalItem | undefined> {
         const expectedKey = favoriteReferenceKey(reference);
         const itvRadio = type === 'itv' && reference.kind === 'radio';
-        const match = (row: Record<string, unknown>) => {
-            if (
-                (reference.kind === 'radio' &&
-                    hasStalkerRadioTypeConflict(row)) ||
-                (itvRadio && !isStalkerRadioItem(row))
-            )
-                return null;
-            const candidate = {
+        const endpointRow = (row: Record<string, unknown>) =>
+            ({
                 ...row,
                 favoriteContentType:
-                    reference.kind === 'radio' ? 'radio' : type,
+                    type === 'itv' && isStalkerRadioItem(row) ? 'radio' : type,
                 favoritePlaybackType: itvRadio ? 'itv' : undefined,
-            } as StalkerPortalItem;
+            }) as StalkerPortalItem;
+        const referenceFor = (row: Record<string, unknown>) =>
+            stalkerFavoriteReference(endpointRow(row));
+        const match = (row: Record<string, unknown>) => {
+            const candidate = endpointRow(row);
+            if (
+                reference.kind === 'radio' &&
+                (candidate.favoriteContentType !== 'radio' ||
+                    hasStalkerRadioTypeConflict(row))
+            )
+                return null;
             const keys = [
                 candidate,
                 {
@@ -200,7 +204,8 @@ export class StalkerFavoritePlaybackResolver {
                 playlist,
                 { type, action: 'get_all_channels' }
             ).catch(() => undefined);
-            const complete = completeStalkerBulkRows(result).length > 0;
+            const complete =
+                completeStalkerBulkRows(result, referenceFor).length > 0;
             for (const row of stalkerBulkRows(result)) collect(row, complete);
         }
         const bulk = selected();
@@ -238,7 +243,8 @@ export class StalkerFavoritePlaybackResolver {
                     seenRows,
                     incomplete && result.data.length
                         ? page * result.pageSize
-                        : received
+                        : received,
+                    referenceFor
                 );
                 for (const row of result.data) collect(row, end !== undefined);
                 if (end === undefined) {

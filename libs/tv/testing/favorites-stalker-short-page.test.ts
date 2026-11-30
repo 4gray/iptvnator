@@ -74,6 +74,59 @@ test('Stalker scans past a renamed repeat before playing a legacy alias', async 
     }
 });
 
+test('Stalker detects a later command conflict after an ITV row repeats with an omitted type', async () => {
+    const source: Source = {
+        id: 'synthetic-source',
+        libraryId: 'synthetic-library',
+        name: 'Synthetic provider',
+        provider: 'stalker',
+        url: 'https://portal.example/server/load.php',
+        endpoint: 'https://portal.example/server/load.php',
+        macAddress: '00:00:00:00:00:01',
+        full: false,
+    };
+    const pages: number[] = [];
+    const transport = new ProviderTransport('https://backend.example');
+    const target = { id: '42', cmd: 'https://media.example/first' };
+    transport.request = async (_source, _route, params) => {
+        if (params.action === 'get_all_channels') return { js: [] };
+        if (params.action === 'create_link') return { js: { cmd: params.cmd } };
+        const page = Number(params.p);
+        pages.push(page);
+        return {
+            js: {
+                total_items: 3,
+                max_page_items: 3,
+                data:
+                    page === 1
+                        ? [
+                              { id: '1', stream_type: 'live' },
+                              { id: '1' },
+                              target,
+                          ]
+                        : [{ ...target, cmd: 'https://media.example/other' }],
+            },
+        };
+    };
+    const provider = createProvider(source, transport, async () => undefined);
+    const favorite = resolveFavoriteMedia(source, {
+        instanceId: 'synthetic-instance',
+        scope: 'shared',
+        sourceId: 'synthetic-library',
+        sourceIncarnation: 'first',
+        content: { provider: 'stalker', kind: 'live', id: '42' },
+    })!;
+    try {
+        await assert.rejects(
+            provider.resolve(favorite, new AbortController().signal),
+            /ambiguous/
+        );
+        assert.deepEqual(pages, [1, 2]);
+    } finally {
+        provider.dispose();
+    }
+});
+
 for (const variant of [
     'exact',
     'alias',

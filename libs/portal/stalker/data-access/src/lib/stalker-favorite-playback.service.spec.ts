@@ -113,6 +113,57 @@ describe('receiving-device Stalker favorite playback', () => {
     );
 
     it.each([
+        ['bulk', 'station'],
+        ['ordered', 'station'],
+        ['bulk', 'channel'],
+        ['ordered', 'channel'],
+        ['bulk', 'other'],
+        ['ordered', 'other'],
+    ] as const)(
+        'resolves the %s ITV reply for the %s while keeping shared IDs distinct',
+        async (layout, requested) => {
+            const items = {
+                station: {
+                    id: '7',
+                    category_id: 'radio',
+                    cmd: 'https://media.example/station',
+                },
+                channel: {
+                    id: '7',
+                    stream_type: 'live',
+                    cmd: 'https://media.example/channel',
+                },
+                other: { id: '42', cmd: 'https://media.example/other' },
+            };
+            const data = Object.values(items);
+            send.mockImplementation(async (_event, { params }) => {
+                const selected =
+                    params.type === 'itv' &&
+                    (layout === 'bulk'
+                        ? params.action === 'get_all_channels'
+                        : params.action === 'get_ordered_list' &&
+                          Number(params.p) === 1);
+                return {
+                    js: selected
+                        ? { data, total_items: data.length }
+                        : { data: [], total_items: 0 },
+                };
+            });
+            const expected = items[requested];
+            const radio = requested === 'station';
+            await expect(
+                resolver.resolve(playlist, {
+                    id: expected.id,
+                    favoriteContentType: radio ? 'radio' : 'itv',
+                })
+            ).resolves.toMatchObject({
+                favoritePlaybackType: radio ? 'itv' : undefined,
+                cmd: expected.cmd,
+            });
+        }
+    );
+
+    it.each([
         { status: 501 },
         new Error(
             "Error invoking remote method 'STALKER_REQUEST': Error: HTTP Error 501: Not Implemented"
@@ -503,6 +554,38 @@ describe('receiving-device Stalker favorite playback', () => {
             else await expect(playback).rejects.toThrow('nothing_to_play');
         }
     );
+    it('checks for command conflicts after an ITV row repeats with an omitted type', async () => {
+        const target = { id: '42', cmd: 'https://media.example/first' };
+        const pages: number[] = [];
+        send.mockImplementation(async (_event, { params }) => {
+            if (params.action === 'get_all_channels') return { js: [] };
+            const page = Number(params.p);
+            pages.push(page);
+            return {
+                js: {
+                    total_items: 3,
+                    max_page_items: 3,
+                    data:
+                        page === 1
+                            ? [
+                                  { id: '1', stream_type: 'live' },
+                                  { id: '1' },
+                                  target,
+                              ]
+                            : [
+                                  {
+                                      ...target,
+                                      cmd: 'https://media.example/other',
+                                  },
+                              ],
+                },
+            };
+        });
+        await expect(
+            resolver.resolve(playlist, { id: '42', favoriteContentType: 'itv' })
+        ).rejects.toThrow('nothing_to_play');
+        expect(pages).toEqual([1, 2]);
+    });
     it.each([true, false])(
         'checks after a short page before accepting an alias when the total is absent (valid end %s)',
         async (valid) => {

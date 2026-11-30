@@ -2,6 +2,9 @@ import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 
 export type StalkerWireRow = Record<string, unknown>;
+type FavoriteReferenceFor = (
+    row: StalkerWireRow
+) => ReturnType<typeof stalkerFavoriteReference>;
 export interface StalkerWirePage {
     data: StalkerWireRow[];
     total: number;
@@ -16,10 +19,11 @@ export function stalkerFavoritePageComplete(
     received: number,
     knownTotal: number | undefined,
     seenRows?: Set<string>,
-    requestedOffset = received
+    requestedOffset = received,
+    referenceFor?: FavoriteReferenceFor
 ): boolean | undefined {
     if (result.malformed) return undefined;
-    const keys = result.data.map(coverageKey);
+    const keys = result.data.map((row) => coverageKey(row, referenceFor));
     if (
         new Set(keys).size !== keys.length ||
         keys.some((key) => seenRows?.has(key))
@@ -62,10 +66,15 @@ function isWireRow(row: unknown): row is StalkerWireRow {
     );
 }
 
-function coverageKey(row: StalkerWireRow): string {
-    const reference = stalkerFavoriteReference(row as StalkerPortalItem);
+function coverageKey(
+    row: StalkerWireRow,
+    referenceFor?: FavoriteReferenceFor
+): string {
+    const reference = referenceFor
+        ? referenceFor(row)
+        : stalkerFavoriteReference(row as StalkerPortalItem);
     return JSON.stringify([
-        wireIdentity(row),
+        reference?.id ?? wireIdentity(row),
         reference?.kind,
         reference?.mode,
     ]);
@@ -98,7 +107,10 @@ export function stalkerBulkRows(response: unknown): StalkerWireRow[] {
     return Array.isArray(data) ? data.filter(isWireRow) : [];
 }
 
-export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
+export function completeStalkerBulkRows(
+    response: unknown,
+    referenceFor?: FavoriteReferenceFor
+): StalkerWireRow[] {
     const data = bulkData(response);
     const envelope = (response as { js?: { total_items?: unknown } })?.js ?? {};
     if (
@@ -106,7 +118,8 @@ export function completeStalkerBulkRows(response: unknown): StalkerWireRow[] {
         !data.every(isWireRow) ||
         (hasTotal(envelope.total_items) &&
             (wireTotal(envelope.total_items) !== data.length ||
-                new Set(data.map(coverageKey)).size !== data.length))
+                new Set(data.map((row) => coverageKey(row, referenceFor)))
+                    .size !== data.length))
     )
         return [];
     return data;
