@@ -10,13 +10,16 @@ import {
     expect,
     launchElectronApp,
     openGlobalFavorites,
+    openGlobalRecent,
     openSettings,
     openSettingsSection,
     openSources,
     sourceRowByTitle,
+    refreshSource,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
+    waitForSourceRowIdle,
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { pressScrollKey } from './keyboard-scroll';
@@ -26,6 +29,10 @@ import {
     pickDistinctTitles,
 } from './portal-mock-fixtures';
 
+import {
+    routePlayableStreams,
+    startAndConfirmPlayback,
+} from './playable-stream-fixture';
 import { startSourceSyncServer } from './source-sync-test-server';
 
 const emptyMetadataCredentials = {
@@ -39,6 +46,8 @@ test.describe('Xtream VOD Details', () => {
         'sparse duplicate',
         'TMDB in movie_data',
         'shared',
+        'existing favorite year',
+        'recent history',
     ] as const)
         test(`uses the corroborated Electron movie for saving and reopening (${variant})`, async ({
             dataDir,
@@ -90,6 +99,7 @@ test.describe('Xtream VOD Details', () => {
                     },
                 },
             };
+            let refreshedCatalog = false;
             const server = createServer((request, response) => {
                 const { searchParams } = new URL(
                     request.url ?? '/',
@@ -101,8 +111,19 @@ test.describe('Xtream VOD Details', () => {
                 response.setHeader('content-type', 'application/json');
                 response.end(
                     JSON.stringify(
-                        responses[action] ??
-                            navigationPortalResponse(searchParams)
+                        variant === 'existing favorite year' &&
+                            action === 'get_vod_streams'
+                            ? [
+                                  {
+                                      ...movie,
+                                      release_year: undefined,
+                                      ...(refreshedCatalog
+                                          ? { year: 2020 }
+                                          : {}),
+                                  },
+                              ]
+                            : (responses[action] ??
+                                  navigationPortalResponse(searchParams))
                     )
                 );
             });
@@ -164,6 +185,32 @@ test.describe('Xtream VOD Details', () => {
                     await expect(heart).toHaveAccessibleName(
                         'Remove from favorites'
                     );
+                    if (variant === 'recent history') {
+                        await routePlayableStreams(page, [
+                            `http://127.0.0.1:${address.port}`,
+                        ]);
+                        await startAndConfirmPlayback(page, () =>
+                            page
+                                .locator('[data-testid="vod-primary-action"]')
+                                .click()
+                        );
+                        await openGlobalRecent(page);
+                        await expect(
+                            page.getByRole('button', {
+                                name: movie.name,
+                                exact: true,
+                            })
+                        ).toBeEnabled();
+                        return;
+                    }
+                    if (variant === 'existing favorite year') {
+                        await openSources(page);
+                        refreshedCatalog = true;
+                        await refreshSource(page, portalName, {
+                            confirm: true,
+                        });
+                        await waitForSourceRowIdle(page, portalName);
+                    }
                     await openGlobalFavorites(page);
                     const saved = page.getByRole('button', {
                         name: movie.name,

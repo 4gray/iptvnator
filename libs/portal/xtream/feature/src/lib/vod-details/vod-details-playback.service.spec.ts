@@ -181,6 +181,18 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             },
         } as XtreamVodDetails;
 
+        it('ignores play and resume before a movie is selected', async () => {
+            await expect(service.playVod(null)).resolves.toBe(false);
+            await expect(service.resumeVod(null)).resolves.toBe(false);
+            expect(addRecentItem).not.toHaveBeenCalled();
+        });
+
+        it('ignores resume when the provider supplies no playback source', async () => {
+            await expect(service.resumeVod({ info: [] })).resolves.toBe(false);
+            expect(openResolvedPlayback).not.toHaveBeenCalled();
+            expect(addRecentItem).not.toHaveBeenCalled();
+        });
+
         it.each([
             ['playVod', 'inline'],
             ['resumeVod', 'inline'],
@@ -256,7 +268,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                 name: 'Route movie',
                 container_extension: 'mkv',
             },
-        } as never;
+        } as XtreamVodDetails;
         const launch = service.playVod(movie, 'vlc');
         expect(launch).not.toBeNull();
         await launch;
@@ -275,6 +287,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             expect.objectContaining({
                 xtreamId: ROUTE_VOD_ID,
                 contentType: 'movie',
+                movieData: movie.movie_data,
             })
         );
     });
@@ -363,10 +376,14 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         detail.name = 'Later detail';
         detail.tmdb_id = 999;
 
+        const written = deferred<void>();
+        xtreamDataSource.addRecentItem.mockImplementationOnce(async () =>
+            written.resolve()
+        );
         TestBed.inject(PlaybackHistoryGate).confirm({
             streamUrls: ['https://example.com/route.mkv'],
         });
-        await Promise.resolve();
+        await written.promise;
 
         expect(addRecentItem).not.toHaveBeenCalled();
         expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledWith(

@@ -4,11 +4,12 @@ import {
     XtreamDetailMetadataSource,
     xtreamContentMetadataKey,
     xtreamDetailContentMetadata,
+    type NativeXtreamMovieIdentity,
 } from '@iptvnator/portal/xtream/data-access';
 
 type ResolveContentMetadata = (
     patch: ContentMetadataPatch
-) => Promise<ContentMetadataPatch | null>;
+) => Promise<NativeXtreamMovieIdentity | null>;
 
 /** What the backfill needs off the store, kept structural to avoid a cycle */
 interface ContentMetadataBackfillStore {
@@ -24,6 +25,7 @@ interface ContentMetadataBackfillStore {
         contentType: 'live' | 'movie' | 'series';
         playlist: Signal<{ id: string } | null | undefined>;
         patch: ContentMetadataPatch;
+        contentId?: number;
     }): Promise<void>;
 }
 
@@ -84,17 +86,22 @@ export function registerContentMetadataBackfill(options: {
             options.playlistId() === playlistId &&
             options.xtreamId() === xtreamId;
         void (async () => {
-            const identity = resolve ? await resolve(patch) : patch;
-            if (!identity || !isCurrent()) return;
+            const selection = resolve
+                ? await resolve(patch)
+                : { identity: patch };
+            if (!selection || !isCurrent()) return;
+            const { identity, row } = selection;
             try {
                 await options.store.backfillContentMetadata({
                     xtreamId,
                     contentType: options.contentType,
                     playlist: options.store.currentPlaylist,
-                    patch: identity,
+                    patch: { ...patch, tmdbId: identity.tmdbId },
+                    ...(row ? { contentId: row.id } : {}),
                 });
             } catch {
                 // Optional metadata storage can fail; still refresh from persisted state.
+                if (row && row.release_year == null) return;
             }
             if (!isCurrent()) return;
             lastKey = key;

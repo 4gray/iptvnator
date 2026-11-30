@@ -30,6 +30,7 @@ import {
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
+    type XtreamVodMovieData,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
@@ -225,16 +226,22 @@ export class VodDetailsPlaybackService {
         vodItem: XtreamVodDetails | null,
         player?: ExternalPlayerName
     ): Promise<boolean> {
+        if (!vodItem) return false;
         const playback = this.buildVodPlayback(vodItem, false);
-        return playback ? await this.startPlayback(playback, player) : false;
+        return playback
+            ? await this.startPlayback(playback, player, vodItem.movie_data)
+            : false;
     }
 
     async resumeVod(
         vodItem: XtreamVodDetails | null,
         player?: ExternalPlayerName
     ): Promise<boolean> {
+        if (!vodItem) return false;
         const playback = this.buildVodPlayback(vodItem, true);
-        return playback ? await this.startPlayback(playback, player) : false;
+        return playback
+            ? await this.startPlayback(playback, player, vodItem.movie_data)
+            : false;
     }
 
     onPrimaryAction(vodItem: XtreamVodDetails | null): void {
@@ -372,7 +379,8 @@ export class VodDetailsPlaybackService {
     async startResolvedPlayback(
         playback: ResolvedPortalPlayback,
         isCurrent: () => boolean = () => true,
-        player?: ExternalPlayerName
+        player?: ExternalPlayerName,
+        movieData?: XtreamVodMovieData
     ): Promise<boolean> {
         if (
             this.externalLaunch.pendingGeneration() !== null ||
@@ -428,6 +436,7 @@ export class VodDetailsPlaybackService {
                     playback.title,
                     playback.thumbnail
                 ),
+                ...(movieData ? { movieData } : {}),
             });
             return await this.applyPlayback(playback, isCurrent, player);
         } finally {
@@ -437,10 +446,11 @@ export class VodDetailsPlaybackService {
 
     private startPlayback(
         playback: ResolvedPortalPlayback,
-        player?: ExternalPlayerName
+        player: ExternalPlayerName | undefined,
+        movieData: XtreamVodMovieData | undefined
     ): Promise<boolean> {
         return startRouteOwnedPlayback(this.externalLaunchOwner, (isCurrent) =>
-            this.startResolvedPlayback(playback, isCurrent, player)
+            this.startResolvedPlayback(playback, isCurrent, player, movieData)
         );
     }
 

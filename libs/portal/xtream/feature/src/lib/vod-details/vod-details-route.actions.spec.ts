@@ -474,48 +474,59 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             host.querySelector('app-portal-detail-shell')?.classList
         ).toContain('shell-host--watch');
     });
-    it('uses the confirmed SQLite identity for detail enrichment, status and saves', async () => {
-        runtimeNative.set(true);
-        getContentByXtreamId.mockImplementation(
-            async (_id, _playlist, _type, identity) =>
-                identity.releaseYear === 2024
-                    ? { id: 7, tmdb_id: 200, release_year: 2024 }
-                    : { id: 8, tmdb_id: null, release_year: null }
-        );
-        const item = richItem({ release_year: 2024, tmdb_id: 200 });
-        const artwork = 'https://example.com/synthetic-backdrop.jpg';
-        if (item.info && !Array.isArray(item.info)) {
-            item.info.backdrop_path = [artwork];
+    it.each([2024, null])(
+        'uses the confirmed SQLite row for enrichment, status and saves (stored year %s)',
+        async (storedYear) => {
+            runtimeNative.set(true);
+            getContentByXtreamId.mockImplementation(
+                async (_id, _playlist, _type, identity) =>
+                    identity.releaseYear === 2024
+                        ? {
+                              id: 7,
+                              tmdb_id: 200,
+                              release_year: storedYear,
+                              catalog_release_year: 2024,
+                          }
+                        : { id: 8, tmdb_id: null, release_year: null }
+            );
+            const item = richItem({ release_year: 2024, tmdb_id: 200 });
+            const artwork = 'https://example.com/synthetic-backdrop.jpg';
+            if (item.info && !Array.isArray(item.info)) {
+                item.info.backdrop_path = [artwork];
+            }
+            selectedItem.set(item);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.nativeElement
+                .querySelector('[data-testid="vod-favorite-toggle"]')
+                .click();
+            await fixture.whenStable();
+            const identity = {
+                tmdbId: 200,
+                releaseYear: storedYear ?? 2025,
+                backdropUrl: artwork,
+            };
+            expect(backfillContentMetadata).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    contentId: 7,
+                    patch: { ...identity, releaseYear: 2025 },
+                })
+            );
+            expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
+                650020,
+                'playlist-1',
+                'movie',
+                identity
+            );
+            expect(toggleFavorite).toHaveBeenCalledWith(
+                '650020',
+                'playlist-1',
+                'movie',
+                artwork,
+                identity
+            );
         }
-        selectedItem.set(item);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.nativeElement
-            .querySelector('[data-testid="vod-favorite-toggle"]')
-            .click();
-        await fixture.whenStable();
-        const identity = {
-            tmdbId: 200,
-            releaseYear: 2024,
-            backdropUrl: artwork,
-        };
-        expect(backfillContentMetadata).toHaveBeenCalledWith(
-            expect.objectContaining({ patch: identity })
-        );
-        expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
-            650020,
-            'playlist-1',
-            'movie',
-            identity
-        );
-        expect(toggleFavorite).toHaveBeenCalledWith(
-            '650020',
-            'playlist-1',
-            'movie',
-            artwork,
-            identity
-        );
-    });
+    );
 
     it('uses the route to toggle a favorite before provider metadata is available', () => {
         fixture.componentInstance.toggleFavorite();
@@ -553,7 +564,12 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     unavailable === 'provider conflict' ? 300 : 200;
             }
             selectedItem.set(item);
-            const catalog = { id: 7, tmdb_id: 200, release_year: 2024 };
+            const catalog = {
+                id: 7,
+                tmdb_id: 200,
+                release_year: unavailable === 'selection changed' ? null : 2024,
+                catalog_release_year: 2024,
+            };
             if (unavailable === 'lookup failure')
                 getContentByXtreamId.mockRejectedValue(
                     new Error('Lookup unavailable')

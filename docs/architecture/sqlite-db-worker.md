@@ -787,6 +787,10 @@ The lookup returns `tmdb_id`, `release_year` and `catalog_release_year` alongsid
 title and poster. Shared Favorites and Recently Viewed use the first two fields
 as identity evidence. The catalog hint remains separate even when it helped
 select the row.
+When a VOD response corroborates both dates, the renderer can use the selected
+row ID for detail backfill and Recently Viewed. Backfill writes the detail year
+when the catalog supplied only a hint, preserving an existing favorite with
+the same saved identity.
 
 The lookup also accepts an optional local `categoryId` restriction, independent
 of TMDB/year evidence. Cold detail Back uses it to verify route membership before

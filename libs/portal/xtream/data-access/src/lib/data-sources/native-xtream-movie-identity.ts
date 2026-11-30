@@ -4,7 +4,15 @@ import {
     type XtreamVodMovieData,
 } from '@iptvnator/shared/interfaces';
 import { normalizeXtreamFavoriteReleaseYear } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { IXtreamDataSource } from './xtream-data-source.interface';
+import type {
+    IXtreamDataSource,
+    XtreamContentItem,
+} from './xtream-data-source.interface';
+
+export interface NativeXtreamMovieIdentity {
+    identity: ContentMetadataPatch;
+    row?: Pick<XtreamContentItem, 'id' | 'release_year'>;
+}
 
 type XtreamMovieIdentityFields = Pick<XtreamVodMovieData, 'stream_id'> & {
     tmdb_id?: unknown;
@@ -22,13 +30,13 @@ export async function resolveNativeXtreamMovieIdentity(
     vodId: number,
     patch: ContentMetadataPatch,
     stream: XtreamMovieIdentityFields
-): Promise<ContentMetadataPatch | null> {
-    if (Number(stream.stream_id) !== vodId) return patch;
+): Promise<NativeXtreamMovieIdentity | null> {
+    if (Number(stream.stream_id) !== vodId) return { identity: patch };
     const ids = [patch.tmdbId, stream.tmdb_id, stream.tmdb]
         .map((tmdbId) => normalizeXtreamFavoriteIdentity({ tmdbId }).tmdbId)
         .filter((tmdbId) => tmdbId !== undefined);
     const tmdbId = ids[0];
-    if (!tmdbId) return patch;
+    if (!tmdbId) return { identity: patch };
     if (ids.some((id) => id !== tmdbId)) return null;
 
     const identity = { ...patch, tmdbId };
@@ -43,27 +51,38 @@ export async function resolveNativeXtreamMovieIdentity(
             .map(normalizeXtreamFavoriteReleaseYear)
             .filter((year): year is number => !!year && year !== detailYear)
     );
-    if (!detailYear || !altYears.size) return identity;
+    if (!detailYear || !altYears.size) return { identity };
 
-    const confirmsYear = async (releaseYear: number) => {
+    const confirmedRow = async (releaseYear: number) => {
         const row = await dataSource.getContentByXtreamId(
             vodId,
             playlistId,
             'movie',
             { tmdbId, releaseYear }
         );
-        return (
+        if (
             row?.tmdb_id === tmdbId &&
             (row.release_year ?? row.catalog_release_year) === releaseYear
-        );
+        )
+            return { id: row.id, release_year: row.release_year };
     };
-    if (await confirmsYear(detailYear)) return identity;
+    const primary = await confirmedRow(detailYear);
+    if (primary) return { identity, row: primary };
 
-    let catalogYear: number | undefined;
+    let row: NativeXtreamMovieIdentity['row'];
     for (const year of altYears) {
-        if (!(await confirmsYear(year))) continue;
-        if (catalogYear) return null;
-        catalogYear = year;
+        const match = await confirmedRow(year);
+        if (!match) continue;
+        if (row) return null;
+        row = match;
     }
-    return catalogYear ? { ...identity, releaseYear: catalogYear } : identity;
+    return row
+        ? {
+              identity: {
+                  ...identity,
+                  releaseYear: row.release_year ?? detailYear,
+              },
+              row,
+          }
+        : { identity };
 }

@@ -3,7 +3,11 @@ export * from './lib/data-sources';
 export * from './lib/services';
 export * from './lib/stores';
 export * from './lib/with-favorites.feature';
-export { withRecentItems } from './lib/with-recent-items';
+export {
+    withRecentItems,
+    loadXtreamRecentOperations,
+} from './lib/with-recent-items';
+export type { NativeXtreamMovieIdentity } from './lib/data-sources/native-xtream-movie-identity';
 export * from './lib/xtream-content-metadata.util';
 export * from './lib/xtream-state';
 

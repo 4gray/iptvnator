@@ -1508,6 +1508,9 @@ identity for backfill, detail heart status, and local and shared favorite writes
 When the detail year has no exact SQLite match, it can use a single catalog
 row whose TMDB ID and alternate year are both corroborated by the selected
 stream details. This also covers a TMDB ID supplied only in `movie_data`.
+Recently Viewed uses the same confirmed SQLite row after playback. A catalog
+date alias can identify the row for backfill while the provider detail date
+remains the value written to its missing `release_year`.
 Catalog and backup identity normalization lives with content metadata, so the
 startup data sources can use it without loading the favorites sync protocol.
 Shared SQLite projections request category-lock filtering; ordinary identity

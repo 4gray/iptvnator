@@ -25,7 +25,10 @@ describe('native Xtream movie identity', () => {
                     { releaseYear: 2021 },
                     stream
                 )
-            ).resolves.toEqual({ tmdbId: 100, releaseYear: 2020 });
+            ).resolves.toEqual({
+                identity: { tmdbId: 100, releaseYear: 2020 },
+                row: { id: 10, release_year: 2020 },
+            });
             expect(getContentByXtreamId.mock.calls).toEqual([
                 [42, 'p', 'movie', patch],
                 [42, 'p', 'movie', { tmdbId: 100, releaseYear: 2020 }],
@@ -41,8 +44,27 @@ describe('native Xtream movie identity', () => {
         });
         await expect(
             resolveNativeXtreamMovieIdentity(source, 'p', 42, patch, stream)
-        ).resolves.toEqual(patch);
+        ).resolves.toEqual({
+            identity: patch,
+            row: { id: 10, release_year: null },
+        });
         expect(getContentByXtreamId).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses a corroborated catalog alias for its row while preserving the detail year', async () => {
+        getContentByXtreamId
+            .mockResolvedValueOnce(sparse)
+            .mockResolvedValueOnce({
+                ...catalog,
+                release_year: null,
+                catalog_release_year: 2020,
+            });
+        await expect(
+            resolveNativeXtreamMovieIdentity(source, 'p', 42, patch, stream)
+        ).resolves.toEqual({
+            identity: patch,
+            row: { id: 10, release_year: null },
+        });
     });
 
     it('retains the normal lookup if no alternate row confirms both fields', async () => {
@@ -51,7 +73,7 @@ describe('native Xtream movie identity', () => {
             .mockResolvedValueOnce({ ...catalog, release_year: 2019 });
         await expect(
             resolveNativeXtreamMovieIdentity(source, 'p', 42, patch, stream)
-        ).resolves.toEqual(patch);
+        ).resolves.toEqual({ identity: patch });
     });
 
     it('rejects ambiguity between distinct confirmed alternate years', async () => {
@@ -90,7 +112,7 @@ describe('native Xtream movie identity', () => {
         async ({ patch, stream }) => {
             await expect(
                 resolveNativeXtreamMovieIdentity(source, 'p', 42, patch, stream)
-            ).resolves.toEqual(patch);
+            ).resolves.toEqual({ identity: patch });
             expect(getContentByXtreamId).not.toHaveBeenCalled();
         }
     );

@@ -1,54 +1,94 @@
 import type { RecentlyViewedItem } from './with-recent-items';
 import {
     type ContentMetadataPatch,
+    type XtreamVodMovieData,
     normalizeContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
 import type {
     IXtreamDataSource,
     XtreamPlayedContent,
 } from './data-sources/xtream-data-source.interface';
+import { resolveNativeXtreamMovieIdentity } from './data-sources/native-xtream-movie-identity';
+
+interface XtreamRecentWrite {
+    playlistId: string;
+    xtreamId: number | string;
+    contentType: 'live' | 'movie' | 'series';
+    backdropUrl?: string;
+    playedContent?: XtreamPlayedContent;
+    movieData?: XtreamVodMovieData;
+}
 
 /** History writes run after playback confirmation, outside the startup bundle. */
-export async function recordXtreamRecent(
+export async function writeXtreamRecent(
     dataSource: IXtreamDataSource,
     sqlite: boolean,
-    item: {
-        playlistId: string;
-        xtreamId: number | string;
-        contentType: 'live' | 'movie' | 'series';
-        backdropUrl?: string;
-        playedContent?: XtreamPlayedContent;
-    },
+    item: XtreamRecentWrite,
     current: () => boolean
 ) {
-    const { playlistId, contentType, backdropUrl, playedContent } = item;
+    const { playlistId, contentType, backdropUrl, playedContent, movieData } =
+        item;
     const xtreamId = Number(item.xtreamId);
-    if (!Number.isFinite(xtreamId) || xtreamId <= 0) return;
+    if (!Number.isFinite(xtreamId) || xtreamId <= 0) return false;
     const identity = playedContent
         ? normalizeContentMetadataPatch({
               tmdbId: playedContent.tmdbId ?? undefined,
               releaseYear: playedContent.releaseYear ?? undefined,
           })
         : null;
-    const content = await dataSource.getContentByXtreamId(
-        xtreamId,
-        playlistId,
-        contentType,
-        ...(sqlite && identity ? [identity] : [])
-    );
+    const native =
+        sqlite && contentType === 'movie' && movieData
+            ? await resolveNativeXtreamMovieIdentity(
+                  dataSource,
+                  playlistId,
+                  xtreamId,
+                  identity ?? {},
+                  movieData
+              )
+            : undefined;
+    if (native === null) return false;
+    const lookup = native?.identity ?? identity;
+    const rowId =
+        native?.row?.id ??
+        (
+            await dataSource.getContentByXtreamId(
+                xtreamId,
+                playlistId,
+                contentType,
+                ...(sqlite && lookup ? [lookup] : [])
+            )
+        )?.id;
     const contentId =
-        content?.id ??
+        rowId ??
         (!sqlite || (await dataSource.supportsPortableHistory?.(playlistId))
             ? xtreamId
             : null);
-    if (!current() || contentId == null) return;
+    if (!current() || contentId == null) return false;
+    const metadata =
+        playedContent && native
+            ? { ...playedContent, ...native.identity }
+            : playedContent;
     await dataSource.addRecentItem(
         { id: contentId, type: contentType, providerId: xtreamId },
         playlistId,
         backdropUrl,
-        ...(playedContent ? ([playedContent] as const) : [])
+        ...(metadata ? ([metadata] as const) : [])
     );
-    const rows = await loadXtreamRecent(dataSource, playlistId);
+    return true;
+}
+
+export async function recordXtreamRecent(
+    dataSource: IXtreamDataSource,
+    sqlite: boolean,
+    item: XtreamRecentWrite,
+    current: () => boolean
+) {
+    if (
+        !(await writeXtreamRecent(dataSource, sqlite, item, current)) ||
+        !current()
+    )
+        return;
+    const rows = await loadXtreamRecent(dataSource, item.playlistId);
     return current() ? rows : undefined;
 }
 
@@ -60,11 +100,13 @@ export async function backfillXtreamRecentMetadata(
         xtreamId,
         contentType,
         patch,
+        contentId: confirmedId,
     }: {
         playlistId: string;
         xtreamId: number | string;
         contentType: 'live' | 'movie' | 'series';
         patch: ContentMetadataPatch;
+        contentId?: number;
     },
     current: () => boolean
 ): Promise<void> {
@@ -78,16 +120,20 @@ export async function backfillXtreamRecentMetadata(
         return;
     }
 
-    const content = await dataSource.getContentByXtreamId(
-        normalizedXtreamId,
-        playlistId,
-        contentType,
-        ...(sqlite &&
-        (normalized.tmdbId != null || normalized.releaseYear != null)
-            ? [normalized]
-            : [])
-    );
-    const contentId = content?.id ?? (!sqlite ? normalizedXtreamId : null);
+    const contentId =
+        (sqlite ? confirmedId : undefined) ??
+        (
+            await dataSource.getContentByXtreamId(
+                normalizedXtreamId,
+                playlistId,
+                contentType,
+                ...(sqlite &&
+                (normalized.tmdbId != null || normalized.releaseYear != null)
+                    ? [normalized]
+                    : [])
+            )
+        )?.id ??
+        (!sqlite ? normalizedXtreamId : null);
     if (!current() || contentId == null) return;
 
     await dataSource.setContentMetadataIfMissing(

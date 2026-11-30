@@ -543,7 +543,28 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         const resolve = this.selection.resolveCollectionPatch();
         if (identity && resolve) {
             const selectionKey = this.playbackSessionKey();
-            const confirmed = await resolve(identity).catch(() => undefined);
+            const patch = identity;
+            const confirmed = await resolve(patch)
+                .then(async (selection) => {
+                    if (
+                        selection?.row &&
+                        selection.row.release_year == null &&
+                        this.playbackSessionKey() === selectionKey
+                    ) {
+                        await this.xtreamStore.backfillContentMetadata({
+                            xtreamId: vodId,
+                            contentType: 'movie',
+                            playlist: this.xtreamStore.currentPlaylist,
+                            contentId: selection.row.id,
+                            patch: {
+                                ...patch,
+                                tmdbId: selection.identity.tmdbId,
+                            },
+                        });
+                    }
+                    return selection;
+                })
+                .catch(() => undefined);
             if (this.playbackSessionKey() !== selectionKey) return;
             if (!confirmed) {
                 this.notifications.error(
@@ -553,7 +574,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 );
                 return;
             }
-            identity = confirmed;
+            identity = confirmed.identity;
         }
         this.xtreamStore.toggleFavorite(
             vodId,
