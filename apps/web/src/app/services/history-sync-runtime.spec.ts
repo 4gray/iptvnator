@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -395,6 +396,13 @@ describe('history consent, recovery and user actions', () => {
         localStorage.removeItem(historyConsent);
         expect(bridge.active()).toBe(false);
         expect(await bridge.project(f.playlist)).toBe(f.playlist);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        try {
+            expect(bridge.active()).toBe(true);
+            expect((await bridge.project(f.playlist)).recentlyViewed).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
         expect(await bridge.mutate(f.playlist, { kind: 'clear' })).toBeNull();
         await f.runtime.setEnabled(true);
         expect(bridge.active()).toBe(true);

@@ -1,3 +1,4 @@
+import { PlaylistActions } from '@iptvnator/m3u-state';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -136,7 +137,10 @@ describe('ProfileSwitchService', () => {
             ])
         );
         // Shared playlists reload so the open playlist is projected again.
-        expect(dispatch).toHaveBeenCalled();
+        expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+            PlaylistActions.personalScopeChanged(),
+            PlaylistActions.loadSharedPlaylists(),
+        ]);
         stop();
     });
 

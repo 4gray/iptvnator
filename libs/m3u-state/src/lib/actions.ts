@@ -11,6 +11,7 @@ export const PlaylistActions = createActionGroup({
     source: 'Playlists',
     events: {
         'Load Playlists': emptyProps(),
+        'Personal Scope Changed': emptyProps(),
         'Load Shared Playlists': emptyProps(),
         /** A local projection is already persisted; this only rehydrates the open view. */
         'Hydrate Shared Playlist': props<{

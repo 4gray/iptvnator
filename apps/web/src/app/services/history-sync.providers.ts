@@ -1,3 +1,7 @@
+import {
+    activePersonalScope,
+    requirePersonalScope,
+} from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { EnvironmentInjector, inject } from '@angular/core';
@@ -6,15 +10,22 @@ import { historyProfileUsed } from './history-consent';
 export function historyPlaylistBridgeFactory(): HistoryPlaylistBridge {
     const injector = inject(EnvironmentInjector);
     return {
-        active: historyProfileUsed,
-        project: async (playlist) =>
-            historyProfileUsed()
-                ? (await loadHistoryRuntime(injector)).project(playlist)
-                : playlist,
-        mutate: async (playlist, action) =>
-            historyProfileUsed()
-                ? (await loadHistoryRuntime(injector)).mutate(playlist, action)
-                : null,
+        active: () =>
+            activePersonalScope() !== 'shared' || historyProfileUsed(),
+        project: async (playlist) => {
+            if (historyProfileUsed())
+                return (await loadHistoryRuntime(injector)).project(playlist);
+            return playlist && activePersonalScope() !== 'shared'
+                ? { ...playlist, recentlyViewed: [] }
+                : playlist;
+        },
+        mutate: async (playlist, action) => {
+            if (!historyProfileUsed()) return null;
+            const scope = activePersonalScope();
+            const runtime = await loadHistoryRuntime(injector);
+            requirePersonalScope(scope);
+            return runtime.mutate(playlist, action);
+        },
     };
 }
 export async function loadHistoryRuntime(injector: EnvironmentInjector) {

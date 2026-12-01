@@ -1,3 +1,7 @@
+import {
+    activePersonalScope,
+    requirePersonalScope,
+} from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { EnvironmentInjector, inject } from '@angular/core';
@@ -6,19 +10,22 @@ import type { FavoritesPlaylistBridge } from '@iptvnator/services/favorites-even
 export function favoritesPlaylistBridgeFactory(): FavoritesPlaylistBridge {
     const injector = inject(EnvironmentInjector);
     return {
-        active: favoritesProfileUsed,
-        project: async (playlist) =>
-            favoritesProfileUsed()
-                ? (await loadFavoritesRuntime(injector)).project(playlist)
-                : playlist,
-        mutate: async (playlist, transform, persistLocal) =>
-            favoritesProfileUsed()
-                ? (await loadFavoritesRuntime(injector)).mutate(
-                      playlist,
-                      transform,
-                      persistLocal
-                  )
-                : null,
+        active: () =>
+            activePersonalScope() !== 'shared' || favoritesProfileUsed(),
+        project: async (playlist) => {
+            if (favoritesProfileUsed())
+                return (await loadFavoritesRuntime(injector)).project(playlist);
+            return playlist && activePersonalScope() !== 'shared'
+                ? { ...playlist, favorites: [] }
+                : playlist;
+        },
+        mutate: async (playlist, transform, persistLocal) => {
+            if (!favoritesProfileUsed()) return null;
+            const scope = activePersonalScope();
+            const runtime = await loadFavoritesRuntime(injector);
+            requirePersonalScope(scope);
+            return runtime.mutate(playlist, transform, persistLocal);
+        },
     };
 }
 export async function loadFavoritesRuntime(injector: EnvironmentInjector) {

@@ -1,5 +1,6 @@
 import { EnvironmentInjector, Injectable, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { PlaylistActions } from '@iptvnator/m3u-state';
 import { Store } from '@ngrx/store';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistsService } from '@iptvnator/services';
@@ -63,7 +64,7 @@ export class ProfileSwitchService {
         // queued switch rebuild what depends on it.
         // A switch that waits to be published must not: the shown profile
         // still belongs to the scope in place.
-        if (this.rescoping && !moved) setActivePersonalScope(scope);
+        if (this.rescoping && !moved) this.move(scope);
         this.queue = this.queue
             .catch(noop)
             .then(() => this.switchTo(scope, moved));
@@ -82,12 +83,9 @@ export class ProfileSwitchService {
         // The choice moved on while this device drained (start-up gave up and
         // fell back to Default): the newer apply owns the switch.
         if (this.target !== scope) return;
-        setActivePersonalScope(scope);
         this.rescoping = true;
         try {
-            moved?.();
-            // Readers that outlive the switch drop the old profile's data now.
-            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            this.move(scope, moved);
             // A scope change rebuilds each client on its next use; list afresh.
             await Promise.all([
                 activity.refresh().catch(noop),
@@ -106,6 +104,16 @@ export class ProfileSwitchService {
             this.rescoping = false;
             this.settled = scope;
         }
+    }
+
+    private move(scope: PersonalScope, moved?: () => void): void {
+        if (scope === activePersonalScope()) return;
+        setActivePersonalScope(scope);
+        this.injector
+            .get(Store)
+            .dispatch(PlaylistActions.personalScopeChanged());
+        moved?.();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
     }
 
     /** What the old profile owes is sent, or stays queued under its own scope, before the scope moves. */

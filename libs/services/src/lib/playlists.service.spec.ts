@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from './profiles/active-scope';
 import { EMPTY, firstValueFrom, of } from 'rxjs';
 import { DbStores, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { reservePlaylistAuthority } from './playlist-cross-context-lock';
@@ -2300,6 +2301,39 @@ describe('PlaylistsService', () => {
     });
 
     describe('per-playlist write serialization', () => {
+        it.each(['favorites', 'history'])(
+            'discards a queued %s mutation when the profile changes',
+            async (collection) => {
+                let release!: () => void;
+                const pending = new Promise<void>((done) => (release = done));
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                const bridge = { active: () => true, mutate };
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    favoriteSync: bridge,
+                    historySync: bridge,
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    collection === 'favorites'
+                        ? service.transformPlaylistFavorites('source', () => [])
+                        : service.clearPlaylistRecentlyViewed('source')
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
         function createBasePlaylist(id: string): Playlist {
             return {
                 _id: id,

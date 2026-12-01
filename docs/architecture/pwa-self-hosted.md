@@ -1964,7 +1964,8 @@ writes to it, lists only it, and filters `positions()`, `entries()` and the hist
 context by it. When the active scope moves, the old client reports itself
 superseded (through `profileActive`, `consent` or `active`) and the runtime builds
 a new one on next use. An old client's late write therefore fails instead of landing
-in the new profile.
+in the new profile. Playlist favorite and history edits also capture their profile before
+entering the per-playlist write queue and check it before using the sync client.
 
 **No leaks into the household's stores.** Three stores predate profiles and stay the
 Default profile's: the playlist document's `favorites` and `recentlyViewed`, the raw
@@ -2001,7 +2002,9 @@ only to the active profile.
 out running refreshes, flushes the old scope (activity `stopDelivery`, favorites,
 history), sets the scope, fires `iptvnator-profile-switched`, re-lists every source in
 each runtime, reloads the shared playlists and projects the open playlist again, then
-fires the history, favorites and activity change events. The Dashboard drops its
+fires the history, favorites and activity change events. Moving the scope immediately
+clears favorites and history from the shared playlist metadata and cancels any pending
+inventory load. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
 began before it, and Continue Watching settles afresh. The Xtream store features and
 the collection pages already reload on the change events. Delayed playback
@@ -2017,16 +2020,12 @@ checkpoints. Only Default consults reset markers in the household playback store
 - sources, playlists, credentials, catalogs and the playlist documents themselves;
 - `/v1/user-state` (legacy Xtream favorites, recents, collection snapshots and
   positions);
-- the unified favorites view's local path when favorites sync has never been turned
-  on (`unified-favorites-data.service.ts`), and the Dashboard's local history read
-  without history sync;
 - backups and restores, which export the household's playlists with the active
   profile's overlay on top;
 - settings, the parental lock and PIN, themes and every other preference.
 
-**Without sync consent.** A profile's separation needs each domain's sync turned on
-on that device: without consent the data sources read and write the household's raw
-stores, which a profile must not touch. B1 therefore refuses those writes with
-`ProfileStateUnavailableError` and returns empty reads for the Xtream favorites,
-rather than showing the household's. PR B2 adds the one-click offer that turns the
-three syncs on when profiles are turned on.
+**Without sync consent.** Default keeps its local favorites and history. Other
+profiles show empty collections when sync has never been enabled, including in
+the Dashboard and unified views. Edits that would write the household's stores
+fail with `ProfileStateUnavailableError`. PR B2 adds the one-click offer that
+turns the three syncs on when profiles are turned on.

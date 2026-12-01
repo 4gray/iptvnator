@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -333,6 +334,13 @@ describe('favorites runtime consent and lifecycle', () => {
         localStorage.removeItem(consentKey);
         expect(bridge.active()).toBe(false);
         expect(await bridge.project(playlist)).toBe(playlist);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        try {
+            expect(bridge.active()).toBe(true);
+            expect((await bridge.project(playlist)).favorites).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
         expect(await bridge.mutate(playlist, () => [])).toBeNull();
         const value = create();
         await value.setEnabled(true);

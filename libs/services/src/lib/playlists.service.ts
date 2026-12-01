@@ -1,4 +1,8 @@
 import {
+    activePersonalScope,
+    requirePersonalScope,
+} from './profiles/active-scope';
+import {
     HISTORY_PLAYLIST_BRIDGE,
     type HistoryPlaylistAction,
 } from '../history-events';
@@ -1028,13 +1032,21 @@ export class PlaylistsService {
             current: NonNullable<Playlist['favorites']>
         ) => NonNullable<Playlist['favorites']>
     ): Observable<Playlist> {
+        const scope = activePersonalScope();
         return this.serializePlaylistWrite(id, async () => {
-            return mutateFavoritePlaylist(
-                await firstValueFrom(this.getPlaylistById(id)),
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            requirePersonalScope(scope);
+            const result = await mutateFavoritePlaylist(
+                playlist,
                 transform,
                 this.favoriteSync,
-                (row) => this.persistPlaylistMutation(row)
+                (row) => {
+                    requirePersonalScope(scope);
+                    return this.persistPlaylistMutation(row);
+                }
             );
+            requirePersonalScope(scope);
+            return result;
         });
     }
 
@@ -1408,15 +1420,25 @@ export class PlaylistsService {
     }
 
     private historyMutation(playlistId: string, action: HistoryPlaylistAction) {
+        const scope = activePersonalScope();
         return this.serializePlaylistWrite(playlistId, async () => {
             const { mutatePlaylistHistory } =
                 await import('./playlist-history');
-            return mutatePlaylistHistory(
-                await firstValueFrom(this.getPlaylistById(playlistId)),
+            const playlist = await firstValueFrom(
+                this.getPlaylistById(playlistId)
+            );
+            requirePersonalScope(scope);
+            const result = await mutatePlaylistHistory(
+                playlist,
                 action,
                 this.historySync,
-                (row) => this.persistPlaylistMutation(row)
+                (row) => {
+                    requirePersonalScope(scope);
+                    return this.persistPlaylistMutation(row);
+                }
             );
+            requirePersonalScope(scope);
+            return result;
         });
     }
 

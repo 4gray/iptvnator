@@ -16,3 +16,8 @@ export const activePersonalScope = (): PersonalScope => active;
 export const setActivePersonalScope = (scope: PersonalScope): void => {
     active = scope;
 };
+
+/** Check the originating profile again after a queue wait or a lazy runtime load. */
+export function requirePersonalScope(scope: PersonalScope): void {
+    if (active !== scope) throw new Error('Playlist action profile changed');
+}
