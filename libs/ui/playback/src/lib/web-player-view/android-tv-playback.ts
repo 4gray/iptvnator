@@ -1,3 +1,4 @@
+import { isHlsManifest, supportsAndroidTvStream } from './android-tv-stream';
 import {
     DOCUMENT,
     DestroyRef,
@@ -42,21 +43,6 @@ type AndroidWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
 };
-
-function isSmoothStreamingPath(pathname: string): boolean {
-    return /\.ism[l]?(?:\/|$)/i.test(pathname);
-}
-
-function isHlsManifest(pathname: string, extension: string): boolean {
-    // IIS Media Services and Azure Media Services can serve HLS from this path.
-    return (
-        extension === 'm3u8' ||
-        extension === 'm3u' ||
-        /\.isml?\/manifest\((?:[^,()]+,)*format=m3u8-aapl(?:-v3)?(?:,[^,()]+)*\)$/i.test(
-            pathname
-        )
-    );
-}
 
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
@@ -220,34 +206,12 @@ export class AndroidTvPlayback {
     }
 
     canOpen(playback: ResolvedPortalPlayback): boolean {
-        if (
-            !this.enabled() ||
-            typeof this.window?.TvShell?.postMessage !== 'function' ||
-            this.parentalLock?.enabled() ||
-            playback.requiresFreshStreamUrl ||
-            playback.drm ||
-            !/^https?:\/\//i.test(playback.streamUrl) ||
-            getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'mpd'
-        )
-            return false;
-        try {
-            const { pathname, username, password } = new URL(
-                playback.streamUrl
-            );
-            const path = decodeURIComponent(pathname.replace(/\/+$/, ''));
-            return (
-                !username &&
-                !password &&
-                !path.toLowerCase().endsWith('.mpd') &&
-                (!isSmoothStreamingPath(path) ||
-                    isHlsManifest(
-                        path,
-                        getPlaybackMediaExtensionFromUrl(playback.streamUrl)
-                    ))
-            );
-        } catch {
-            return false;
-        }
+        return (
+            this.enabled() &&
+            typeof this.window?.TvShell?.postMessage === 'function' &&
+            !this.parentalLock?.enabled() &&
+            supportsAndroidTvStream(playback)
+        );
     }
 
     open(

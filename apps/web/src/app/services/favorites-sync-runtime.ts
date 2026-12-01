@@ -1,3 +1,4 @@
+import { observeSyncRefresh } from './observe-sync-refresh';
 import {
     readFavoriteSummary,
     favoriteFailureState,
@@ -79,7 +80,6 @@ export class FavoritesSyncRuntime {
     client?: FavoritesSyncClient;
     private playlistAdapter?: FavoritesPlaylistAdapter;
     private xtreamAdapter?: FavoritesXtreamAdapter;
-    private timer?: ReturnType<typeof setInterval>;
     private refreshing?: Promise<void>;
     private changing?: Promise<void>;
     readonly enabled = signal(favoritesEnabled());
@@ -98,17 +98,10 @@ export class FavoritesSyncRuntime {
             if (this.enabled()) void this.refresh();
             else this.state.set('disabled');
         };
-        for (const event of ['online', 'focus', 'storage'])
-            window.addEventListener(event, refresh);
-        this.timer = setInterval(() => {
-            if (!document.hidden && favoritesEnabled()) void this.refresh();
-        }, 5000);
-        inject(DestroyRef).onDestroy(() => {
-            stopRetiring();
-            clearInterval(this.timer);
-            for (const event of ['online', 'focus', 'storage'])
-                window.removeEventListener(event, refresh);
+        observeSyncRefresh(refresh, () => {
+            if (favoritesEnabled()) void this.refresh();
         });
+        inject(DestroyRef).onDestroy(stopRetiring);
         if (this.enabled()) queueMicrotask(() => void this.refresh());
     }
     private ensureClient(): FavoritesSyncClient {
@@ -395,10 +388,6 @@ export class FavoritesSyncRuntime {
         return summary;
     }
     private publish() {
-        return refreshFavoriteViews(
-            this.playlists,
-            this.router,
-            this.store
-        );
+        return refreshFavoriteViews(this.playlists, this.router, this.store);
     }
 }

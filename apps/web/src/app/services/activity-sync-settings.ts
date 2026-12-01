@@ -138,3 +138,19 @@ export async function readActivitySummary(
         conflicts: entries.filter(({ record }) => !!record.conflict),
     };
 }
+
+const activityStateKeys: Readonly<Record<string, string>> = {
+    disabled: 'ACTIVITY_SYNC.STATE_disabled',
+    disabling: 'ACTIVITY_SYNC.STATE_disabling',
+    initializing: 'ACTIVITY_SYNC.STATE_initializing',
+    ready: 'ACTIVITY_SYNC.STATE_ready',
+    pending: 'ACTIVITY_SYNC.STATE_pending',
+    offline: 'ACTIVITY_SYNC.STATE_offline',
+    conflict: 'ACTIVITY_SYNC.STATE_conflict',
+    incompatible: 'ACTIVITY_SYNC.STATE_incompatible',
+    locked: 'SOURCE_SYNC.STATE_locked',
+};
+
+export function activityStateKey(state: string): string {
+    return activityStateKeys[state] ?? 'ACTIVITY_SYNC.ERROR';
+}

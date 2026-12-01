@@ -1,3 +1,4 @@
+import { observeSyncRefresh } from './observe-sync-refresh';
 import {
     projectHistoryBackup,
     createHistoryBackupRestorer,
@@ -8,13 +9,7 @@ import {
     type HistoryPreview,
 } from './history-sync-settings';
 export type { HistoryPreview } from './history-sync-settings';
-import {
-    DestroyRef,
-    Injectable,
-    computed,
-    inject,
-    signal,
-} from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -98,15 +93,8 @@ export class HistorySyncRuntime {
             if (this.enabled()) void this.refresh();
             else this.state.set('disabled');
         };
-        for (const event of ['online', 'focus', 'storage'])
-            window.addEventListener(event, refresh);
-        const timer = setInterval(() => {
-            if (!document.hidden && historyEnabled()) void this.refresh();
-        }, 5000);
-        inject(DestroyRef).onDestroy(() => {
-            clearInterval(timer);
-            for (const event of ['online', 'focus', 'storage'])
-                window.removeEventListener(event, refresh);
+        observeSyncRefresh(refresh, () => {
+            if (historyEnabled()) void this.refresh();
         });
         if (this.enabled()) queueMicrotask(refresh);
     }

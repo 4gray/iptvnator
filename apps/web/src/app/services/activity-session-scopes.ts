@@ -1,4 +1,5 @@
 import { activePersonalScope } from '@iptvnator/services/profiles';
+import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 
 const LIMIT = 100;
@@ -18,5 +19,16 @@ export class ActivitySessionScopes {
     foreign(position: { activitySessionId?: string }): boolean {
         const scope = this.scopes.get(position.activitySessionId ?? '');
         return !!scope && scope !== activePersonalScope();
+    }
+
+    foreignWrite(method: string, args: unknown[]): boolean {
+        if (method === 'savePlaybackPosition')
+            return this.foreign(args[1] as PlaybackPositionData);
+        return (
+            method === 'savePlaybackPositionsBatch' &&
+            (args[1] as PlaybackPositionData[]).some((position) =>
+                this.foreign(position)
+            )
+        );
     }
 }

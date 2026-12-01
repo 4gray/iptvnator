@@ -46,6 +46,7 @@ import type {
 import { activityConsentKey, activityEnabled } from './activity-consent';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import {
+    activityStateKey,
     handleParkedActivity,
     mirrorDefaultActivity,
     previewLocalActivity,
@@ -78,20 +79,7 @@ export class ActivitySyncRuntime {
     private readonly sessionScopes = new ActivitySessionScopes();
     readonly enabled = signal(activityEnabled());
     readonly state = signal('disabled');
-    readonly stateKey = computed(
-        () =>
-            ({
-                disabled: 'ACTIVITY_SYNC.STATE_disabled',
-                disabling: 'ACTIVITY_SYNC.STATE_disabling',
-                initializing: 'ACTIVITY_SYNC.STATE_initializing',
-                ready: 'ACTIVITY_SYNC.STATE_ready',
-                pending: 'ACTIVITY_SYNC.STATE_pending',
-                offline: 'ACTIVITY_SYNC.STATE_offline',
-                conflict: 'ACTIVITY_SYNC.STATE_conflict',
-                incompatible: 'ACTIVITY_SYNC.STATE_incompatible',
-                locked: 'SOURCE_SYNC.STATE_locked',
-            })[this.state()] ?? 'ACTIVITY_SYNC.ERROR'
-    );
+    readonly stateKey = computed(() => activityStateKey(this.state()));
     readonly pending = profileSummarySignal(0);
     readonly conflicts = profileSummarySignal<
         { address: ActivityAddress; record: ActivityLocalRecord }[]
@@ -257,14 +245,7 @@ export class ActivitySyncRuntime {
         method: string,
         args: unknown[]
     ): Promise<unknown> {
-        const foreign =
-            method === 'savePlaybackPosition'
-                ? this.sessionScopes.foreign(args[1] as PlaybackPositionData)
-                : method === 'savePlaybackPositionsBatch' &&
-                  (args[1] as PlaybackPositionData[]).some((position) =>
-                      this.sessionScopes.foreign(position)
-                  );
-        if (foreign)
+        if (this.sessionScopes.foreignWrite(method, args))
             throw new ActivitySupersededError('The profile has changed');
         // The raw store is the household's: another profile has no progress
         // without its own activity sync, and must not overwrite the household's.
