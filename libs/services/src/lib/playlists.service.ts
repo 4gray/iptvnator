@@ -1,5 +1,6 @@
 import {
     activePersonalScope,
+    capturePersonalScopeGuard,
     requirePersonalScope,
 } from './profiles/active-scope';
 import {
@@ -517,12 +518,17 @@ export class PlaylistsService {
         });
     }
 
-    private projectFavoriteMetas(rows: Playlist[]) {
+    private async projectPlaylist(row: Playlist, requireScope: () => void) {
+        requireScope();
+        const favorites = await this.favoriteSync.project(row);
+        requireScope();
+        return this.historySync.project(favorites);
+    }
+
+    private projectFavoriteMetas(rows: Playlist[], requireScope: () => void) {
         return Promise.all(
             rows.map(async (row) => {
-                const projected = await this.historySync.project(
-                    await this.favoriteSync.project(row)
-                );
+                const projected = await this.projectPlaylist(row, requireScope);
                 return projected.recentlyViewed?.length
                     ? this.prepareHistory(projected)
                     : projected;
@@ -537,15 +543,19 @@ export class PlaylistsService {
     }
 
     getAllPlaylists() {
+        const requireScope = capturePersonalScopeGuard();
+        return this.getPlaylistMetas().pipe(
+            switchMap((rows) => this.projectFavoriteMetas(rows, requireScope)),
+            tap(requireScope)
+        );
+    }
+
+    private getPlaylistMetas() {
         if (this.usesDocumentStore) {
             const shared = this.startupMetas;
             // A joining caller gets its own copy of the shared result.
             if (shared)
-                return from(
-                    shared.then((p) =>
-                        this.projectFavoriteMetas(structuredClone(p))
-                    )
-                );
+                return from(shared.then((rows) => structuredClone(rows)));
             const read = firstValueFrom(
                 this.runOnSqlite(async () => {
                     const store = this.documentStore;
@@ -563,17 +573,13 @@ export class PlaylistsService {
                 const end = () => (this.startupMetas = null);
                 read.then(end, end);
             }
-            return from(read.then((rows) => this.projectFavoriteMetas(rows)));
+            return from(read);
         }
 
         return this.runOnIndexedDb(() =>
             firstValueFrom(this.dbService.getAll<Playlist>(DbStores.Playlists))
         ).pipe(
-            switchMap((data) =>
-                this.projectFavoriteMetas(
-                    data.map((playlist) => this.toPlaylistMeta(playlist))
-                )
-            )
+            map((data) => data.map((playlist) => this.toPlaylistMeta(playlist)))
         );
     }
 
@@ -615,13 +621,11 @@ export class PlaylistsService {
         // finishes. A route opened in that interval must not replace the new
         // channels with the previous persisted snapshot. Join the same queue;
         // mutation-internal reads keep using getPlaylistById to avoid re-entry.
-        return this.serializePlaylistWrite(id, () =>
-            firstValueFrom(this.getPlaylistById(id)).then((playlist) =>
-                this.favoriteSync
-                    .project(playlist)
-                    .then((row) => this.historySync.project(row))
-            )
-        );
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            return this.projectPlaylist(playlist, requireScope);
+        }).pipe(tap(requireScope));
     }
 
     deletePlaylist(
@@ -1310,14 +1314,16 @@ export class PlaylistsService {
     }
 
     getPlaylistWithGlobalFavorites() {
+        const requireScope = capturePersonalScopeGuard();
         return this.getAllData().pipe(
             switchMap(async (rows) => {
                 const { globalFavoritePlaylist } =
                     await import('./playlist-favorites');
                 return globalFavoritePlaylist(
-                    await this.projectFavoriteMetas(rows)
+                    await this.projectFavoriteMetas(rows, requireScope)
                 );
-            })
+            }),
+            tap(requireScope)
         );
     }
 

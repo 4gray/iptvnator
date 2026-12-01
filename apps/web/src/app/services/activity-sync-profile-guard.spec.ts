@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { EnvironmentInjector } from '@angular/core';
 import {
     PwaXtreamDataSource,
     type IXtreamDataSource,
@@ -14,6 +15,7 @@ import type {
 import {
     activityDataSourceFactory,
     activityEventsFactory,
+    loadActivityRuntime,
 } from './activity-sync.providers';
 
 const KIDS = 'profile:11111111-1111-4111-8111-111111111111';
@@ -38,6 +40,7 @@ describe('playback positions for a profile without activity sync', () => {
             clearRecentItems: jest.fn(async () => undefined),
             addFavorite: jest.fn(async () => undefined),
             getPlaybackPosition: jest.fn(async () => ({ household: true })),
+            getAllPlaybackPositions: jest.fn(async () => [{ household: true }]),
             savePlaybackPosition: jest.fn(async () => undefined),
             clearPlaybackPosition: jest.fn(async () => undefined),
         };
@@ -64,6 +67,42 @@ describe('playback positions for a profile without activity sync', () => {
         ).resolves.toEqual({ household: true });
         expect(raw['getPlaybackPosition']).toHaveBeenCalled();
         expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it.each(['raw', 'loaded'])(
+        'discards a delayed %s playback read after a switch, even on returning to Default',
+        async (path) => {
+            const method = 'getAllPlaybackPositions';
+            const read = path === 'raw' ? raw[method] : invoke;
+            if (path === 'loaded')
+                await loadActivityRuntime(TestBed.inject(EnvironmentInjector));
+            let finish!: () => void;
+            const entered = new Promise<void>((started) =>
+                read.mockImplementationOnce(() => {
+                    started();
+                    return new Promise((resolve) => {
+                        finish = () => resolve([{ household: true }]);
+                    });
+                })
+            );
+            const pending = source.getAllPlaybackPositions('s');
+            await entered;
+            setActivePersonalScope(KIDS);
+            setActivePersonalScope('shared');
+            finish();
+            await expect(pending).rejects.toThrow('profile has changed');
+        }
+    );
+
+    it('discards pending household favorites and recents after a switch', async () => {
+        const reads = [
+            source.getFavorites('s'),
+            source.isFavorite(1, 's'),
+            source.getRecentItems('s'),
+        ];
+        setActivePersonalScope(KIDS);
+        for (const read of reads)
+            await expect(read).rejects.toThrow('profile has changed');
     });
 
     it('keeps unsynced favorites and recents in the Default profile', async () => {

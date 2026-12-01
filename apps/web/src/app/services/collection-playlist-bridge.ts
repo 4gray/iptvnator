@@ -1,6 +1,7 @@
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     activePersonalScope,
+    capturePersonalScopeGuard,
     requirePersonalScope,
 } from '@iptvnator/services/profiles/active-scope';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
@@ -21,7 +22,14 @@ export function collectionPlaylistBridge<Args extends unknown[]>(
     return {
         active: () => activePersonalScope() !== 'shared' || used(),
         project: async <T extends Playlist>(playlist: T): Promise<T> => {
-            if (used()) return (await load()).project(playlist);
+            if (used()) {
+                const guard = capturePersonalScopeGuard();
+                const runtime = await load();
+                guard();
+                const result = await runtime.project(playlist);
+                guard();
+                return result;
+            }
             return playlist && activePersonalScope() !== 'shared'
                 ? { ...playlist, [field]: [] }
                 : playlist;
@@ -51,6 +59,12 @@ export async function invokeCollection(
     args: unknown[]
 ) {
     const currentInstance = () => sourceConnection()?.instanceId;
+    const guardRead =
+        method.startsWith('get') ||
+        method.startsWith('supportsPortable') ||
+        method === 'isFavorite'
+            ? capturePersonalScopeGuard()
+            : undefined;
     const current =
         typeof source === 'string'
             ? captureHistoryOwner(
@@ -61,7 +75,10 @@ export async function invokeCollection(
               )
             : undefined;
     const runtime = await load();
+    guardRead?.();
     if (current && !current())
         throw new Error('Collection action ownership changed.');
-    return runtime.invoke(raw, method, args);
+    const result = await runtime.invoke(raw, method, args);
+    guardRead?.();
+    return result;
 }

@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -136,6 +137,7 @@ describe('M3uWorkspaceRouteSession', () => {
     });
 
     afterEach(() => {
+        setActivePersonalScope('shared');
         delete (window as unknown as { electron?: unknown }).electron;
     });
 
@@ -351,6 +353,31 @@ describe('M3uWorkspaceRouteSession', () => {
                 ([action]) => action.type === FavoritesActions.setFavorites.type
             )
         ).toBe(false);
+    });
+
+    it('retries an interrupted playlist load on the same route without publishing empty channels', async () => {
+        const previous = new Subject<Playlist>();
+        playlistsService.getPlaylist
+            .mockReturnValueOnce(previous)
+            .mockReturnValueOnce(
+                of({
+                    favorites: [NEXT_CHANNEL.url],
+                    playlist: { items: [NEXT_CHANNEL] },
+                } as Playlist)
+            );
+        TestBed.inject(M3uWorkspaceRouteSession);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        previous.error(new Error('Previous profile is unavailable'));
+        await flushEffects();
+        expect(playlistsService.getPlaylist).toHaveBeenCalledTimes(2);
+        expect(store.dispatch).toHaveBeenCalledWith(
+            FavoritesActions.hydrateFavorites({
+                channelIds: [NEXT_CHANNEL.url],
+            })
+        );
+        expect(store.dispatch).not.toHaveBeenCalledWith(
+            ChannelActions.setChannels({ channels: [] })
+        );
     });
 
     it('ignores stale playlist responses after a newer route request wins', async () => {

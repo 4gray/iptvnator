@@ -13,7 +13,10 @@ import {
     xtreamDataSourceFactory,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
-import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from '@iptvnator/services/profiles/active-scope';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { activityEnabled } from './activity-consent';
 import type { ActivitySyncRuntime } from './activity-sync-runtime';
@@ -51,10 +54,16 @@ export function activityDataSourceFactory(): IXtreamDataSource {
             if (typeof value !== 'function') return value;
             const local = value.bind(target);
             const method = String(key);
-            const rawCollection = async (...args: unknown[]) =>
-                activePersonalScope() === DEFAULT_PERSONAL_SCOPE
-                    ? local(...args)
-                    : profileRawFallback(method);
+            const rawCollection = async (...args: unknown[]) => {
+                if (activePersonalScope() !== DEFAULT_PERSONAL_SCOPE)
+                    return profileRawFallback(method);
+                if (!method.startsWith('get') && method !== 'isFavorite')
+                    return local(...args);
+                const guard = capturePersonalScopeGuard();
+                const result = await local(...args);
+                guard();
+                return result;
+            };
             if (
                 [
                     'getFavorites',
@@ -81,21 +90,25 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                         : rawCollection(...args);
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
-                const scope = activePersonalScope();
+                const guard = capturePersonalScopeGuard();
                 const existing = runtimes.get(injector);
                 // The raw store is the household's: another profile takes the
                 // runtime, which gives it no progress without its activity sync.
+                let result: unknown;
                 if (
                     !existing &&
                     !activityEnabled() &&
-                    scope === DEFAULT_PERSONAL_SCOPE
-                )
-                    return local(...args);
-                const service = await (existing ??
-                    loadActivityRuntime(injector));
-                if (activePersonalScope() !== scope)
-                    throw new Error('The profile has changed');
-                return service.invoke(target, method, args);
+                    activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+                ) {
+                    result = await local(...args);
+                } else {
+                    const service = await (existing ??
+                        loadActivityRuntime(injector));
+                    guard();
+                    result = await service.invoke(target, method, args);
+                }
+                if (method.startsWith('get')) guard();
+                return result;
             };
         },
     }) as IXtreamDataSource;

@@ -2301,6 +2301,55 @@ describe('PlaylistsService', () => {
     });
 
     describe('per-playlist write serialization', () => {
+        it.each([
+            ['source', 'favorites'],
+            ['source', 'history'],
+            ['global-favorites', 'favorites'],
+            ['inventory', 'history'],
+        ])(
+            'discards the %s read if the profile switches during %s projection',
+            async (view, stage) => {
+                const row = createBasePlaylist('source');
+                const service = createService({ getAll: () => of([row]) });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(of(row));
+                let entered!: () => void;
+                let release!: () => void;
+                const started = new Promise<void>((done) => (entered = done));
+                const pending = new Promise<void>((done) => (release = done));
+                const delayed = async (playlist: Playlist) => {
+                    entered();
+                    await pending;
+                    return playlist;
+                };
+                const pass = async (playlist: Playlist) => playlist;
+                const history = jest.fn(stage === 'history' ? delayed : pass);
+                Object.assign(service, {
+                    favoriteSync: {
+                        project: stage === 'favorites' ? delayed : pass,
+                    },
+                    historySync: { project: history },
+                });
+                const result =
+                    view === 'inventory'
+                        ? firstValueFrom(service.getAllPlaylists())
+                        : firstValueFrom(service.getPlaylist(view));
+                try {
+                    await started;
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    // A round trip while history is pending also invalidates the read.
+                    if (stage === 'history') setActivePersonalScope('shared');
+                    release();
+                    await expect(result).rejects.toThrow(/profile.*changed/i);
+                    if (stage === 'favorites')
+                        expect(history).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+
         it.each(['favorites', 'history'])(
             'discards a queued %s mutation when the profile changes',
             async (collection) => {

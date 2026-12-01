@@ -2011,7 +2011,10 @@ history, favorites and positions on `iptvnator-profile-switched`, ignores a load
 began before it, and gives Continue Watching a fresh episode-lookup timeout. Sync
 settings clear the previous profile’s counts, conflicts and last-sync timestamp
 even while offline. Conflict choices apply only to their owning profile and server.
-An open Xtream source clears
+A mounted Favorites or Recent page discards its rows and pending reads when the
+scope moves. Playlist projections and playback-position reads belong to the
+profile that started them. An open M3U route retries an interrupted read for
+the new profile. An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Its history
 listener stays attached across profile changes until the source itself is replaced.
 Only Default uses SQLite's retained live favorites and deferred live history,
