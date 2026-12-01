@@ -58,21 +58,19 @@ export class XtreamClient extends XtreamEpgNormalizer {
                     throw new Error(
                         'Xtream did not return valid account information.'
                     );
-                const auth = result.user_info.auth;
                 const stated = String(result.user_info.status ?? '')
                     .trim()
                     .toLowerCase();
-                // A stated account state names the cause. Panels answer auth 0
-                // alone for a wrong login, and for some disabled accounts.
+                // A stated account state names the cause. Otherwise the account
+                // is inactive because auth is 0, which panels answer for a
+                // wrong login and for some disabled accounts.
                 if (status !== 'active')
                     throw new XtreamAccountError(
                         status === 'expired' || stated === 'expired'
                             ? 'expired'
                             : stated && stated !== 'active'
                               ? 'disabled'
-                              : auth === 0 || auth === '0' || auth === false
-                                ? 'rejected'
-                                : 'disabled'
+                              : 'rejected'
                     );
                 this.timezone = resolveXtreamServerTimezone(
                     (
