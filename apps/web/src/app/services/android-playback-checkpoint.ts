@@ -97,6 +97,7 @@ export function installAndroidPlaybackCheckpoint(
         const key =
             position &&
             JSON.stringify([
+                position.personalScope,
                 position.playlistId,
                 position.record.contentType,
                 position.record.contentXtreamId,
@@ -127,9 +128,17 @@ export function installAndroidPlaybackCheckpoint(
                     const previousSavedAt = playbackTimestamp(
                         previous?.updatedAt
                     );
+                    // Only Default writes reset markers into the raw device store.
+                    const resetAt =
+                        position.personalScope === DEFAULT_PERSONAL_SCOPE
+                            ? androidPlaybackResetAt(
+                                  storage,
+                                  playlistId,
+                                  record
+                              )
+                            : 0;
                     if (
-                        androidPlaybackResetAt(storage, playlistId, record) <
-                            data.savedAt &&
+                        resetAt < data.savedAt &&
                         previousSavedAt < data.savedAt
                     ) {
                         await positions.savePlaybackPositionOrThrow(

@@ -1992,7 +1992,9 @@ own. A `409 profile_missing` for one scope drops that scope's queue, a
 `409 profiles_disabled` leaves it queued, and both go on with the other scopes
 (activity no longer aborts the pass; favorites no longer retries forever). History
 delivers only the client's own scope, so a switch flushes the old scope first, and a
-deleted profile's history queue is dropped on `profile_missing`.
+deleted profile's history queue is dropped on `profile_missing`. In activity settings,
+the pending count and the choices to send or keep parked progress local apply
+only to the active profile.
 
 **Switching.** `ProfileSwitchService.apply(scope)` runs one switch at a time: it waits
 out running refreshes, flushes the old scope (activity `stopDelivery`, favorites,
@@ -2005,7 +2007,8 @@ the collection pages already reload on the change events. Delayed playback
 confirmations carry the scope (`captureHistoryOwner`, the activity runtime's session
 scopes), and an Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
-the Default.
+the Default. Android compares pending checkpoint timestamps within each profile.
+Only Default consults reset markers in the household playback store.
 
 **Household-wide, by design.** These do not follow the profile:
 

@@ -18,6 +18,7 @@ import {
     type ActivitySyncClient,
 } from '@iptvnator/services/activity-sync';
 import {
+    activityAddressKey,
     emptyActivityState,
     type ActivityAddress,
     type ActivityLocalRecord,
@@ -64,14 +65,17 @@ function fixture() {
         [];
     const store: ActivityLocalStore = {
         read: async (target) =>
-            entries.find((e) => e.address.sourceId === target.sourceId)
-                ?.record ?? null,
+            entries.find(
+                (e) =>
+                    activityAddressKey(e.address) === activityAddressKey(target)
+            )?.record ?? null,
         entries: async (sourceId) =>
             entries.filter((e) => e.address.sourceId === sourceId),
         pending: async () => entries.flatMap((e) => e.record.pending),
         mutate: async (target, update) => {
             const entry = entries.find(
-                (e) => e.address.sourceId === target.sourceId
+                (e) =>
+                    activityAddressKey(e.address) === activityAddressKey(target)
             );
             const value = update(entry?.record ?? null);
             if (entry) entry.record = value;
@@ -521,6 +525,18 @@ describe('activity runtime lifecycle and settings orchestration', () => {
                 ],
             },
         });
+        const otherAddress: ActivityAddress = {
+            ...address,
+            scope: 'profile:11111111-1111-4111-8111-111111111111',
+        };
+        const intent = {
+            ...f.entries[0].record.pending[0],
+            address: otherAddress,
+        };
+        f.entries.push({
+            address: otherAddress,
+            record: { state, conflict: state, position, pending: [intent] },
+        });
         await f.runtime.refresh();
         expect(f.runtime.pending()).toBe(1);
         expect(f.runtime.conflicts()).toHaveLength(1);
@@ -539,11 +555,13 @@ describe('activity runtime lifecycle and settings orchestration', () => {
             position
         );
         expect(f.resolve).toHaveBeenLastCalledWith(address, false, true);
+        expect(f.adapter.protectLocal).toHaveBeenCalledTimes(1);
         await f.runtime.parked(true);
         expect(f.entries[0].record.pending[0].consentGeneration).toBe(
             'synthetic-consent'
         );
         expect(f.entries[0].record.pending[0].deliveryLease).toBeUndefined();
+        expect(f.entries[1].record.pending).toEqual([intent]);
         expect(f.client.flush).toHaveBeenCalledTimes(2);
     });
 });

@@ -218,6 +218,57 @@ describe('restoring Android playback checkpoints', () => {
         expect(postMessage).toHaveBeenCalledTimes(1);
     });
 
+    it('saves a profile checkpoint after a Default reset of the same episode', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        const resetKey = JSON.stringify([content.playlistId, 'episode', 17]);
+        localStorage.setItem(
+            'xtream-playback-positions',
+            JSON.stringify({
+                __iptvnator_native_playback_resets__: {
+                    [resetKey]: savedAt + 1,
+                },
+            })
+        );
+        try {
+            setActivePersonalScope(personalScope);
+            await deliver({
+                content: JSON.stringify({
+                    ...content,
+                    profile: 'iptvnator',
+                    personalScope,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('retries a profile checkpoint while a newer Default checkpoint is pending', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        savePlaybackPositionOrThrow.mockRejectedValueOnce(
+            new Error('synthetic write failure')
+        );
+        await deliver({ savedAt: savedAt + 1000 });
+        savePlaybackPositionOrThrow.mockClear();
+        try {
+            setActivePersonalScope(personalScope);
+            await deliver({
+                id: '00000000-0000-4000-8000-000000000002',
+                content: JSON.stringify({
+                    ...content,
+                    profile: 'iptvnator',
+                    personalScope,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('leaves a checkpoint from another household profile pending', async () => {
         const kids = 'profile:11111111-1111-4111-8111-111111111111';
         try {

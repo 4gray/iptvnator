@@ -1,12 +1,24 @@
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import type { ActivityAddress } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityPositionAdapter } from './activity-position-adapter';
 
 export type ActivityImportPreview = {
     sourceId: string;
     items: PlaybackPositionData[];
 }[];
+
+function belongsToActiveSource(
+    client: ActivitySyncClient,
+    address: ActivityAddress
+): boolean {
+    return (
+        address.scope === client.scope &&
+        address.sourceIncarnation ===
+            client.contexts.get(address.sourceId)?.sourceIncarnation
+    );
+}
 
 export async function handleParkedActivity(
     client: ActivitySyncClient,
@@ -23,8 +35,7 @@ export async function handleParkedActivity(
         )) {
             if (
                 !record.pending.length ||
-                address.sourceIncarnation !==
-                    client.contexts.get(sourceId)?.sourceIncarnation
+                !belongsToActiveSource(client, address)
             )
                 continue;
             if (!send) {
@@ -82,20 +93,12 @@ export async function readActivitySummary(
         await Promise.all(sourceIds.map((id) => client.store.entries(id)))
     )
         .reduce((all, group) => all.concat(group), [])
-        .filter(
-            (entry) =>
-                entry.address.sourceIncarnation ===
-                client.contexts.get(entry.address.sourceId)?.sourceIncarnation
-        );
+        .filter(({ address }) => belongsToActiveSource(client, address));
     return {
         pending: entries.reduce(
             (count, entry) => count + entry.record.pending.length,
             0
         ),
-        // Another profile's conflicts name its titles; only this scope's are shown.
-        conflicts: entries.filter(
-            (entry) =>
-                !!entry.record.conflict && entry.address.scope === client.scope
-        ),
+        conflicts: entries.filter(({ record }) => !!record.conflict),
     };
 }

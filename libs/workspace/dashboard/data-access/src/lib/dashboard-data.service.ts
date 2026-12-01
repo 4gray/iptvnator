@@ -578,6 +578,7 @@ export class DashboardDataService {
             if (epoch === this.profileEpoch())
                 this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global recent items',
                 err
@@ -697,6 +698,7 @@ export class DashboardDataService {
             if (epoch === this.profileEpoch())
                 this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global favorites',
                 err

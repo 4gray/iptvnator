@@ -470,6 +470,36 @@ describe('DashboardDataService', () => {
         );
     });
 
+    it('retains current favorites when a previous profile read fails', async () => {
+        let fail!: (e: Error) => void;
+        dbServiceMock.getAllGlobalFavorites.mockReturnValueOnce(
+            new Promise((_, reject) => {
+                fail = reject;
+            })
+        );
+        const previous = service.reloadGlobalFavorites();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        dbServiceMock.getAllGlobalFavorites.mockResolvedValueOnce([
+            {
+                id: 501,
+                category_id: 19,
+                title: 'Synthetic favorite',
+                xtream_id: 501,
+                type: 'live',
+                playlist_id: 'xtream-1',
+            },
+        ]);
+        await service.reloadGlobalFavorites();
+        const loaded = () =>
+            service
+                .globalFavoriteLiveItems()
+                .some((item) => item.title === 'Synthetic favorite');
+        expect(loaded()).toBe(true);
+        fail(new Error('synthetic read failure'));
+        await previous;
+        expect(loaded()).toBe(true);
+    });
+
     it('does not serve the next profile M3U favorites cached by a load from before the switch', async () => {
         const stale = new Subject<M3uFavoriteChannel[] | null>();
         playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
