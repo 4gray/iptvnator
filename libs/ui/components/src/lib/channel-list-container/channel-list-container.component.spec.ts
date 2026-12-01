@@ -10,7 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { Store } from '@ngrx/store';
 import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgRuntimeBridgeService, EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
@@ -78,6 +78,7 @@ describe('ChannelListContainerComponent', () => {
         getChannelMetadataForChannels: jest.Mock;
         getCurrentProgramsForChannels: jest.Mock;
     };
+    let epgBridge: { supportsChannelMetadata: boolean };
     let favoriteChannelIds$: BehaviorSubject<string[]>;
     let runtimeCapabilities: { supportsEpg: boolean };
     let globalEpgUrls: WritableSignal<string[]>;
@@ -88,6 +89,7 @@ describe('ChannelListContainerComponent', () => {
         favoriteChannelIds$ = new BehaviorSubject<string[]>([]);
         runtimeCapabilities = { supportsEpg: true };
         globalEpgUrls = signal([]);
+        epgBridge = { supportsChannelMetadata: false };
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
             epgDataRefreshed$: new Subject<void>(),
@@ -137,6 +139,10 @@ describe('ChannelListContainerComponent', () => {
                 {
                     provide: EpgService,
                     useValue: epgService,
+                },
+                {
+                    provide: EpgRuntimeBridgeService,
+                    useValue: epgBridge,
                 },
                 {
                     provide: PlaylistsService,
@@ -736,6 +742,82 @@ describe('ChannelListContainerComponent', () => {
             expect(
                 fixture.componentInstance.channelIconMap().get('guide-news')
             ).toBe('https://cdn.example.com/news.png');
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('preserves existing logos and retries metadata on the next 60s tick after a failed lookup', () => {
+        jest.useFakeTimers();
+        try {
+            epgBridge.supportsChannelMetadata = true;
+            const channel = createChannel(
+                'guide-news',
+                'https://example.com/news.m3u8'
+            );
+            epgService.getChannelMetadataForChannels
+                .mockReturnValueOnce(
+                    of(
+                        new Map([
+                            [
+                                'guide-news',
+                                {
+                                    id: 'guide-news',
+                                    displayName: 'News',
+                                    iconUrl:
+                                        'https://cdn.example.com/initial.png',
+                                },
+                            ],
+                        ])
+                    )
+                )
+                // Simulate EpgChannelMetadataLookup catchError → empty Map.
+                .mockReturnValueOnce(of(new Map()))
+                // Retry on next 60 s tick succeeds.
+                .mockReturnValueOnce(
+                    of(
+                        new Map([
+                            [
+                                'guide-news',
+                                {
+                                    id: 'guide-news',
+                                    displayName: 'News',
+                                    iconUrl:
+                                        'https://cdn.example.com/recovered.png',
+                                },
+                            ],
+                        ])
+                    )
+                );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [channel];
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/initial.png');
+
+            // Trigger a refresh whose metadata lookup fails (empty Map).
+            epgService.epgDataRefreshed$.next();
+            jest.advanceTimersByTime(2_000);
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/initial.png');
+
+            // Next 60 s tick retries and recovers the logo.
+            jest.advanceTimersByTime(60_000);
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/recovered.png');
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(3);
+
+            // After recovery, subsequent 60 s ticks skip metadata again.
+            jest.advanceTimersByTime(60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(3);
         } finally {
             fixture.destroy();
             jest.useRealTimers();

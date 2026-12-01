@@ -19,7 +19,7 @@ import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgRuntimeBridgeService, EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { queryParamSignal } from '@iptvnator/portal/shared/util';
 import {
@@ -115,6 +115,7 @@ const EPG_AVAILABILITY_REFRESH_DEBOUNCE_MS = 2000;
 })
 export class ChannelListContainerComponent implements OnInit, OnDestroy {
     private readonly epgService = inject(EpgService);
+    private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly notifications = inject(NotificationService);
@@ -139,6 +140,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /** In-flight EPG fetches; tracked separately so programme polling never cancels pending logo metadata. */
     private epgProgramFetchSubscription?: Subscription;
     private epgMetadataFetchSubscription?: Subscription;
+    /** Retries XMLTV logo metadata on the next 60 s tick after a failed lookup. */
+    private epgMetadataRetryPending = false;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
     readonly progressTick = signal(0);
@@ -518,7 +521,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         // Set up EPG refresh interval (every 60 seconds)
         this.epgRefreshInterval = window.setInterval(() => {
             this.fetchEpgForChannels(this._channelList, {
-                includeMetadata: false,
+                includeMetadata: this.epgMetadataRetryPending,
             });
         }, 60000);
 
@@ -571,6 +574,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         const epgEnabled = this.epgPreferences.enabled();
         if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {
+            this.epgMetadataRetryPending = false;
             if (!fastPath || this.channelEpgMap().size > 0) {
                 this.channelEpgMap.set(new Map());
             }
@@ -620,6 +624,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             )
         );
         if (fastPath && metadataChannelIds.length === 0) {
+            this.epgMetadataRetryPending = false;
             if (this.channelIconMap().size > 0) {
                 this.channelIconMap.set(new Map());
             }
@@ -628,15 +633,36 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         this.epgMetadataFetchSubscription = this.epgService
             .getChannelMetadataForChannels(metadataChannelIds, epgLookupOptions)
-            .subscribe((metadataMap) => {
-                const iconMap = new Map<string, string>();
-                metadataMap.forEach((metadata, channelId) => {
-                    const iconUrl = metadata?.iconUrl?.trim() || '';
-                    if (!fastPath || iconUrl) {
-                        iconMap.set(channelId, iconUrl);
+            .subscribe({
+                next: (metadataMap) => {
+                    // EpgChannelMetadataLookup returns an empty Map on failure
+                    // (a successful lookup includes every requested key). Keep
+                    // existing logos and retry on the next 60 s tick.
+                    if (
+                        fastPath &&
+                        metadataMap.size === 0 &&
+                        metadataChannelIds.length > 0 &&
+                        this.epgBridge.supportsChannelMetadata
+                    ) {
+                        this.epgMetadataRetryPending = true;
+                        return;
                     }
-                });
-                this.channelIconMap.set(iconMap);
+
+                    this.epgMetadataRetryPending = false;
+                    const iconMap = new Map<string, string>();
+                    metadataMap.forEach((metadata, channelId) => {
+                        const iconUrl = metadata?.iconUrl?.trim() || '';
+                        if (!fastPath || iconUrl) {
+                            iconMap.set(channelId, iconUrl);
+                        }
+                    });
+                    this.channelIconMap.set(iconMap);
+                },
+                error: () => {
+                    if (fastPath && this.epgBridge.supportsChannelMetadata) {
+                        this.epgMetadataRetryPending = true;
+                    }
+                },
             });
     }
 
