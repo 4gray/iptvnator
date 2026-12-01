@@ -3,7 +3,10 @@ import {
     favoriteFailureState,
 } from './favorites-runtime-summary';
 import { createRandomId } from '@iptvnator/shared/interfaces';
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
 import { profileRawFallback } from './favorites-profile-fallback';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { refreshFavoriteViews } from './favorites-view-refresh';
@@ -84,10 +87,10 @@ export class FavoritesSyncRuntime {
     readonly error = signal(false);
     readonly state = signal('disabled');
     readonly stateKey = computed(() => `FAVORITES_SYNC.STATE_${this.state()}`);
-    readonly pending = signal(0);
-    readonly parkedCount = signal(0);
-    readonly conflicts = signal<FavoriteEntry[]>([]);
-    readonly lastSync = signal<Date | null>(null);
+    readonly pending = profileSummarySignal(0);
+    readonly parkedCount = profileSummarySignal(0);
+    readonly conflicts = profileSummarySignal<FavoriteEntry[]>([]);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     constructor() {
         const stopRetiring = observeFavoriteSourceRetirement(() => this.client);
         const refresh = () => {
@@ -235,7 +238,7 @@ export class FavoritesSyncRuntime {
                 sources.map((source) => source._id)
             );
             const summary = await this.summary();
-            if (!summary) return;
+            if (!summary || client.options.profileActive?.() === false) return;
             this.lastSync.set(new Date());
             this.state.set(summary.state);
             await this.publish();
@@ -374,6 +377,7 @@ export class FavoritesSyncRuntime {
         const summary = await readFavoriteSummary(client, generation);
         if (
             this.client !== client ||
+            client.scope !== activePersonalScope() ||
             sourceConnection()?.instanceId !== client.options.instanceId ||
             readFavoritesConsent()?.generation !== generation
         )

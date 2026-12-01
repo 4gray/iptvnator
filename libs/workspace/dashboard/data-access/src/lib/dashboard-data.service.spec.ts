@@ -2060,6 +2060,29 @@ describe('DashboardDataService', () => {
                 expect(titles()).toEqual(['The Penguin']);
             });
 
+            it.each([100, CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS])(
+                'gives a new profile a full episode lookup timeout after %i ms on the old profile',
+                async (elapsed) => {
+                    jest.useFakeTimers();
+                    try {
+                        await loadDashboard();
+                        jest.advanceTimersByTime(elapsed);
+                        window.dispatchEvent(
+                            new Event('iptvnator-profile-switched')
+                        );
+                        await loadDashboard();
+                        expect(service.continueWatchingSettled()).toBe(false);
+                        jest.advanceTimersByTime(
+                            CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS - 1
+                        );
+                        expect(service.continueWatchingSettled()).toBe(false);
+                        jest.advanceTimersByTime(1);
+                        expect(service.continueWatchingSettled()).toBe(true);
+                    } finally {
+                        jest.useRealTimers();
+                    }
+                }
+            );
             it('settles afresh and drops the previous profile after a switch', async () => {
                 seriesEpisodeAnswers.set(
                     dashboardSeriesEpisodesKey(PLAYLIST, 200),

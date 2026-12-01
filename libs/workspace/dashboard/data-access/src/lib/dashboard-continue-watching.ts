@@ -96,8 +96,8 @@ export function createDashboardContinueWatching(
     deps: DashboardContinueWatchingDeps
 ): DashboardContinueWatching {
     const seriesEpisodes = inject(DashboardSeriesEpisodesService);
-    const lookupWaitOver = signal(false);
-    let lookupWaitStarted = false;
+    const timedOutEpoch = signal<number | null>(null);
+    const profileEpoch = () => deps.profileEpoch?.() ?? 0;
 
     /**
      * A title listed without an episode lookup: a movie not watched yet, or
@@ -209,8 +209,8 @@ export function createDashboardContinueWatching(
                         .every(
                             (item) => loaded?.has(item.playlist_id) ?? false
                         ) &&
-                    (lookupsSettled() || lookupWaitOver()),
-                epoch: deps.profileEpoch?.() ?? 0,
+                    (lookupsSettled() || timedOutEpoch() === profileEpoch()),
+                epoch: profileEpoch(),
             };
         },
         computation: ({ ready, epoch }, previous) =>
@@ -239,16 +239,18 @@ export function createDashboardContinueWatching(
         if (pending.length === 0) {
             return;
         }
-        untracked(() => {
-            seriesEpisodes.request(pending, round);
-            if (!lookupWaitStarted) {
-                lookupWaitStarted = true;
-                setTimeout(
-                    () => lookupWaitOver.set(true),
-                    CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS
-                );
-            }
-        });
+        untracked(() => seriesEpisodes.request(pending, round));
+    });
+
+    const hasRequests = computed(() => requests().length > 0);
+    effect((onCleanup) => {
+        const epoch = profileEpoch();
+        if (!hasRequests()) return;
+        const timer = setTimeout(
+            () => timedOutEpoch.set(epoch),
+            CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS
+        );
+        onCleanup(() => clearTimeout(timer));
     });
 
     return {

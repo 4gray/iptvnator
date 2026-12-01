@@ -19,7 +19,10 @@ import {
     PlaybackPositionRuntimeBridgeService,
 } from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { ActivitySessionScopes } from './activity-session-scopes';
 import { personalPositionsUnavailable } from './activity-personal-positions';
@@ -89,11 +92,11 @@ export class ActivitySyncRuntime {
                 locked: 'SOURCE_SYNC.STATE_locked',
             })[this.state()] ?? 'ACTIVITY_SYNC.ERROR'
     );
-    readonly pending = signal(0);
-    readonly conflicts = signal<
+    readonly pending = profileSummarySignal(0);
+    readonly conflicts = profileSummarySignal<
         { address: ActivityAddress; record: ActivityLocalRecord }[]
     >([]);
-    readonly lastSync = signal<Date | null>(null);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     readonly busy = signal(false);
     readonly error = signal(false);
 
@@ -418,11 +421,14 @@ export class ActivitySyncRuntime {
     }
 
     private async summary(): Promise<void> {
-        if (!this.client) return;
+        const client = this.client;
+        if (!client) return;
         const summary = await readActivitySummary(
-            this.client,
+            client,
             await this.sourceIds()
         );
+        if (client !== this.client || client.scope !== activePersonalScope())
+            return;
         this.pending.set(summary.pending);
         this.conflicts.set(summary.conflicts);
         if (

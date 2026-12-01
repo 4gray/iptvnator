@@ -327,6 +327,50 @@ describe('favorites runtime consent and lifecycle', () => {
             })
         ).rejects.toThrow('Synthetic transform failed');
     });
+    it('drops the previous profile’s settings summary offline and rejects its conflict address', async () => {
+        const runtime = create();
+        await runtime.setEnabled(true);
+        rows.push({
+            address: {
+                instanceId,
+                scope: 'shared',
+                sourceId: playlist._id,
+                sourceIncarnation: 'first',
+                content: {
+                    provider: 'm3u',
+                    version: 1,
+                    urlHash: 'a'.repeat(64),
+                },
+            },
+            record: {
+                base: { revision: 1, member: true },
+                state: { revision: 2, member: true },
+                pending: [],
+                conflict: { revision: 3, member: false },
+            },
+        });
+        await runtime.refresh();
+        const [conflict] = runtime.conflicts();
+        expect(conflict).toBeDefined();
+        request.mockResolvedValue({ status: 0 });
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            expect(runtime.conflicts()).toEqual([]);
+            await runtime.refresh();
+            expect(runtime.conflicts()).toEqual([]);
+            await expect(
+                runtime.resolve(conflict.address, false)
+            ).rejects.toThrow();
+            expect(rows[0].record.conflict).toEqual({
+                revision: 3,
+                member: false,
+            });
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
     it('keeps the lazy bridge local before consent and persists unresolved local choices after enabling', async () => {
         const bridge = TestBed.runInInjectionContext(
             favoritesPlaylistBridgeFactory

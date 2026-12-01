@@ -28,7 +28,10 @@ import {
     SourceSyncService,
 } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
 import {
     HistorySyncClient,
     IndexedDbHistoryStore,
@@ -84,11 +87,11 @@ export class HistorySyncRuntime {
     readonly busy = signal(false);
     readonly state = signal('disabled');
     readonly stateKey = computed(() => `HISTORY_SYNC.STATE_${this.state()}`);
-    readonly pending = signal(0);
-    readonly parkedCount = signal(0);
-    readonly localCount = signal(0);
+    readonly pending = profileSummarySignal(0);
+    readonly parkedCount = profileSummarySignal(0);
+    readonly localCount = profileSummarySignal(0);
     readonly error = signal(false);
-    readonly lastSync = signal<Date | null>(null);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     constructor() {
         const refresh = () => {
             this.enabled.set(historyEnabled());
@@ -321,6 +324,7 @@ export class HistorySyncRuntime {
                 await client.flush(source._id);
             }
             await this.summary();
+            if (!client.options.active()) return;
             if (reached && historyEnabled()) this.lastSync.set(new Date());
             this.state.set(
                 historyEnabled()
@@ -351,6 +355,7 @@ export class HistorySyncRuntime {
             }
             local += record?.local.length ?? 0;
         }
+        if (this.client !== client || !client.options.active()) return;
         this.pending.set(pending);
         this.parkedCount.set(parked);
         this.localCount.set(local);

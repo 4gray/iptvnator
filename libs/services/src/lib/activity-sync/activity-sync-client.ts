@@ -293,6 +293,13 @@ export class ActivitySyncClient {
         useLocal: boolean,
         preserveLocal = false
     ): Promise<void> {
+        if (
+            address.scope !== this.scope ||
+            address.instanceId !== this.options.instanceId
+        )
+            throw new ActivitySupersededError(
+                'Activity conflict belongs to a different profile'
+            );
         return resolveActivity.call(this, address, useLocal, preserveLocal);
     }
 

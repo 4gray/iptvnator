@@ -93,6 +93,18 @@ describe('activity scope', () => {
         expect('scope' in list).toBe(false);
     });
 
+    it('rejects conflict choices from another profile before touching its data', async () => {
+        const { client, request, store } = build(KIDS);
+        const previous = address('shared');
+        await store.mutate(previous, () => record(10));
+        const before = await store.entries('source');
+        await expect(client.resolve(previous, false)).rejects.toThrow(
+            'Activity conflict belongs to a different profile'
+        );
+        expect(request).not.toHaveBeenCalled();
+        expect(await store.entries('source')).toEqual(before);
+    });
+
     it('refuses a list entry from another scope', async () => {
         const { client, store, status } = build(KIDS, [address('shared')]);
         await client.refresh('source');

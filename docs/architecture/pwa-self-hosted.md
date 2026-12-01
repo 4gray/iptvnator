@@ -2008,7 +2008,10 @@ clears favorites and history from the shared playlist metadata and cancels any p
 inventory load. Rehydrating an open playlist uses the same scoped history and
 favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
-began before it, and Continue Watching settles afresh. An open Xtream source clears
+began before it, and gives Continue Watching a fresh episode-lookup timeout. Sync
+settings clear the previous profile’s counts, conflicts and last-sync timestamp
+even while offline. Conflict choices apply only to their owning profile and server.
+An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Its history
 listener stays attached across profile changes until the source itself is replaced.
 Only Default uses SQLite's retained live favorites and deferred live history,

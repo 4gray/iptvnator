@@ -286,6 +286,11 @@ export class FavoritesSyncClient {
             .finally(() => (this.flushing = undefined)));
     }
     async resolve(address: FavoriteAddress, useLocal: boolean): Promise<void> {
+        if (
+            address.scope !== this.scope ||
+            address.instanceId !== this.options.instanceId
+        )
+            throw new FavoriteSupersededError();
         const currentAction = this.action(address.sourceId, address.content);
         const generation = this.generation();
         const operationId = createRandomId();
