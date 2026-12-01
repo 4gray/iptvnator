@@ -201,6 +201,26 @@ describe('ProfileSwitchService', () => {
         stop();
     });
 
+    it('keeps the first picker choice while the initial effect observes the old scope', async () => {
+        const { service, activity, stop } = setup();
+        let release!: () => void;
+        activity.client.flush.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    release = resolve;
+                })
+        );
+        const moved = jest.fn();
+        const choice = service.apply(KIDS, moved);
+        while (!release) await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        release();
+        await choice;
+        expect(activePersonalScope()).toBe(KIDS);
+        expect(moved).toHaveBeenCalledTimes(1);
+        stop();
+    });
+
     it('does not call `moved` when a newer switch took over before the scope moved', async () => {
         const { service, activity, stop } = setup();
         TestBed.tick();

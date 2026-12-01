@@ -36,7 +36,14 @@ export class ProfileSwitchService {
 
     constructor() {
         // Later changes of the active profile (picker, switcher, a deleted profile).
-        effect(() => void this.apply(this.profiles.scope()));
+        let observed = this.profiles.scope();
+        if (observed !== activePersonalScope()) void this.apply(observed);
+        effect(() => {
+            const scope = this.profiles.scope();
+            if (scope === observed) return;
+            observed = scope;
+            void this.apply(scope);
+        });
         // A fallback from a profile that still exists publishes with the scope.
         this.profiles.useMover((scope, moved) => this.apply(scope, moved));
     }

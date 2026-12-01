@@ -21,10 +21,10 @@ export function createActivityRuntimeClient(
     capabilities: RuntimeCapabilitiesService,
     positionsBridge: PlaybackPositionRuntimeBridgeService,
     events: Pick<ActivityClientOptions, 'changed' | 'status'>,
-    paused: () => boolean = () => false
+    paused: () => boolean = () => false,
+    scope = activePersonalScope()
 ) {
     const instanceId = sourceConnection()?.instanceId;
-    const scope = activePersonalScope();
     const current = () => activePersonalScope() === scope;
     const consent = readActivityConsent();
     if (!instanceId || !consent || !capabilities.supportsActivityStorage)

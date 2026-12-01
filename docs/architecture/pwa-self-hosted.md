@@ -1978,8 +1978,9 @@ local-only flags. For another profile:
   fallback of the history and favorites Xtream adapters and the Xtream favorites
   fallback without consent throw `ProfileStateUnavailableError`;
 - activity raw writes, `keepLocal`, the consent `mirror` and the import of device
-  positions, favorites and history run for the Default profile only. A profile's
-  local-only position stays in its scoped ownership record.
+  positions, favorites and history use the Default profile's data only. Disabling
+  activity sync on the device mirrors Default's cached positions even when another
+  profile makes the choice. Other profiles keep local positions in their own records.
 
 **Per-device keys.** `activity-local-only-v1`, `favorites-order` and
 `history-contexts-v1` gain the scope for any profile other than Default. The old key

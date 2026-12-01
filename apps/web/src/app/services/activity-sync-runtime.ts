@@ -44,6 +44,7 @@ import { activityConsentKey, activityEnabled } from './activity-consent';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import {
     handleParkedActivity,
+    mirrorDefaultActivity,
     previewLocalActivity,
     importLocalActivity,
     readActivitySummary,
@@ -149,13 +150,16 @@ export class ActivitySyncRuntime {
                     instanceId: this.client?.options.instanceId,
                     refreshSources: () => this.sources.refresh(),
                     client: () => this.ensureClient(),
-                    mirror: async () => {
-                        // Only the household's raw store may receive a mirror.
-                        if (activePersonalScope() !== DEFAULT_PERSONAL_SCOPE)
-                            return;
-                        for (const sourceId of await this.sourceIds())
-                            await this.adapter!.keepLocal(this.raw, sourceId);
-                    },
+                    mirror: () =>
+                        mirrorDefaultActivity(
+                            this.raw,
+                            this.sourceIds(),
+                            this.capabilities,
+                            this.positionsBridge,
+                            this.client?.scope === DEFAULT_PERSONAL_SCOPE
+                                ? this.adapter
+                                : undefined
+                        ),
                     pause: (value, owner) => {
                         this.pauseOwner = value ? owner : undefined;
                         this.deliveryPaused.set(value);

@@ -6,7 +6,10 @@ import {
     m3uFavoriteReference,
     type FavoriteEntry,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
+import {
+    activePersonalScope,
+    ProfileStateUnavailableError,
+} from '@iptvnator/services/profiles';
 import {
     captureFavoriteOwner,
     FavoriteSupersededError,
@@ -57,6 +60,15 @@ export class FavoritesPlaylistAdapter {
     }
     async project<T extends Playlist>(playlist: T): Promise<T> {
         if (!playlist || playlist.serverUrl) return playlist;
+        const scope = activePersonalScope();
+        const result = await this.projectFavorites(playlist);
+        if (activePersonalScope() !== scope)
+            throw new FavoriteSupersededError();
+        return result;
+    }
+    private async projectFavorites<T extends Playlist>(
+        playlist: T
+    ): Promise<T> {
         const base = this.base(playlist);
         const entries = await this.client.entries(playlist._id);
         const localOrder = this.order?.read(playlist._id) ?? [];

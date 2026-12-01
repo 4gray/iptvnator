@@ -353,6 +353,31 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         expect(jest.getTimerCount()).toBe(0);
     });
 
+    it('mirrors Default when a different profile disables device-wide activity sync', async () => {
+        const f = fixture();
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        setActivePersonalScope(kids);
+        try {
+            Object.assign(f.client, { scope: kids });
+            f.activate();
+            await f.runtime.start();
+            const keepDefault = jest.fn(async () => undefined);
+            createClient.mockReturnValueOnce({
+                client: f.client,
+                adapter: {
+                    keepLocal: keepDefault,
+                } as unknown as ActivityPositionAdapter,
+            });
+            await f.runtime.setEnabled(false);
+            expect(createClient.mock.lastCall?.[4]).toBe('shared');
+            expect(keepDefault).toHaveBeenCalledWith(f.raw, address.sourceId);
+            expect(f.adapter.keepLocal).not.toHaveBeenCalled();
+            expect(f.runtime.enabled()).toBe(false);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('coalesces refreshes, polls only visible clients and releases the interval on destroy', async () => {
         const f = fixture();
         f.activate();

@@ -1,8 +1,44 @@
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import {
+    ActivitySupersededError,
+    type ActivitySyncClient,
+} from '@iptvnator/services/activity-sync';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { ActivityAddress } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityPositionAdapter } from './activity-position-adapter';
+
+import type {
+    RuntimeCapabilitiesService,
+    PlaybackPositionRuntimeBridgeService,
+} from '@iptvnator/services';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
+import { activityConsentKey } from './activity-consent';
+import { createActivityRuntimeClient } from './activity-runtime-client';
+
+/** Opt-out is device-wide. Only Default's cached positions belong in the raw store. */
+export async function mirrorDefaultActivity(
+    raw: IXtreamDataSource,
+    sourceIds: Promise<string[]>,
+    capabilities: RuntimeCapabilitiesService,
+    positionsBridge: PlaybackPositionRuntimeBridgeService,
+    defaultAdapter?: ActivityPositionAdapter
+): Promise<void> {
+    const key = activityConsentKey();
+    const mirror =
+        defaultAdapter ??
+        createActivityRuntimeClient(
+            capabilities,
+            positionsBridge,
+            { changed: () => undefined, status: () => undefined },
+            () => true,
+            DEFAULT_PERSONAL_SCOPE
+        ).adapter;
+    for (const sourceId of await sourceIds) {
+        if (activityConsentKey() !== key)
+            throw new ActivitySupersededError('Activity server changed');
+        await mirror.keepLocal(raw, sourceId);
+    }
+}
 
 export type ActivityImportPreview = {
     sourceId: string;
