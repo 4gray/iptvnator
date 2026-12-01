@@ -177,6 +177,35 @@ it('cancels the posted native launch when retrying the web player', () => {
     }
 });
 
+it.each([true, false])(
+    'releases a posted native session on profile switch (pending: %s)',
+    (waitingForResult) => {
+        const { clear, events, open, playback, postMessage, reply } = setup();
+        try {
+            const id = open();
+            if (!waitingForResult) reply(id, false);
+            expect(playback.suspended()).toBe(true);
+            expect(playback.pending()).toBe(waitingForResult);
+            events.length = 0;
+            postMessage.mockClear();
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(playback.pending()).toBe(false);
+            expect(playback.suspended()).toBe(false);
+            expect(
+                postMessage.mock.calls.map(([message]) => JSON.parse(message))
+            ).toEqual(waitingForResult ? [['stopNative', id]] : []);
+            reply(id, true);
+            expect(events).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+            clear();
+        }
+    }
+);
+
 it('reports only an owned natural end after recording the final position', () => {
     const { clear, events, open, reply, token } = setup();
     try {

@@ -191,15 +191,23 @@ export class AndroidTvPlayback {
                 this.onEnded();
             }
         };
+        const profileSwitched = () => {
+            const session = this.session();
+            if (session && session.personalScope !== activePersonalScope())
+                this.releaseSession();
+        };
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
         window.addEventListener(
             'iptvnator:android-playback-availability',
             availability
         );
         window.addEventListener('iptvnator:android-playback-result', result);
         inject(DestroyRef).onDestroy(() => {
-            const session = this.session();
-            this.session.set(null);
-            if (session?.pending) this.cancel(session.id);
+            this.releaseSession();
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            );
             window.removeEventListener(
                 'iptvnator:android-playback-availability',
                 availability
@@ -406,11 +414,16 @@ export class AndroidTvPlayback {
         }
     }
 
-    /** Release a launch its deferred post gave up on: a scope or source-profile change signals nothing, so no effect would. */
+    private releaseSession(): void {
+        const session = this.session();
+        this.session.set(null);
+        if (session?.pending) this.cancel(session.id);
+    }
+
+    /** The deferred post may have lost its owner while it awaited playback activity. */
     private abandon(id: string): void {
         if (this.session()?.id !== id) return;
-        this.cancel(id);
-        this.session.set(null);
+        this.releaseSession();
     }
 
     private ownedSession() {

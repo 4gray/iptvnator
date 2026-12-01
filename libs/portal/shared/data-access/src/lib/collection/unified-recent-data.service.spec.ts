@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
@@ -815,6 +816,27 @@ describe('UnifiedRecentDataService', () => {
             if (previousEpoch == null) localStorage.removeItem(epochKey);
             else localStorage.setItem(epochKey, previousEpoch);
             await prepareSourceConnection();
+        }
+    });
+
+    it('stops a PWA history clear when the profile changes during the first write', async () => {
+        Object.defineProperty(window, 'electron', {
+            value: undefined,
+            configurable: true,
+        });
+        xtreamDataSource.clearRecentItems.mockImplementation(async () => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+        });
+        try {
+            await service.clearRecentItems('playlist', 'synthetic-source');
+            expect(xtreamDataSource.clearRecentItems).toHaveBeenCalled();
+            expect(
+                playlistsService.clearPlaylistRecentlyViewed
+            ).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
         }
     });
 

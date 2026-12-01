@@ -2011,13 +2011,15 @@ history, favorites and positions on `iptvnator-profile-switched`, ignores a load
 began before it, and Continue Watching settles afresh. An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Its history
 listener stays attached across profile changes until the source itself is replaced.
-Only Default uses SQLite's retained live favorites and deferred live history. Delayed playback
+Only Default uses SQLite's retained live favorites and deferred live history,
+including recording and removing channels from unified collections. Delayed playback
 confirmations carry the scope (`captureHistoryOwner`, the activity runtime's session
 scopes) even if activity sync is turned off before an external player returns.
 An Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
 the Default. Android compares pending checkpoint timestamps within each profile.
-On a profile switch, the WebView asks the Android shell to replay pending
+On a profile switch, the WebView releases the previous player session, stops a
+pending native launch, and asks the Android shell to replay pending
 checkpoints. Only Default consults reset markers in the household playback store.
 
 **Household-wide, by design.** These do not follow the profile:
