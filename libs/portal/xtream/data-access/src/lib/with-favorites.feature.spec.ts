@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
@@ -706,6 +707,34 @@ describe('withFavorites', () => {
             if (priorConsent == null) localStorage.removeItem(consentKey);
             else localStorage.setItem(consentKey, priorConsent);
             await prepareSourceConnection();
+        }
+    });
+
+    it('clears the heart and keeps another profile away from retained household favorites', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        db.getFavorites.mockResolvedValue([
+            {
+                favorite_id: 7,
+                type: 'live',
+                xtream_id: 42,
+                catalog_status: 'missing',
+            },
+        ]);
+        await store.checkFavoriteStatus(42, 'synthetic-source', 'live');
+        expect(store.isFavorite()).toBe(true);
+        db.getFavorites.mockClear();
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(store.isFavorite()).toBe(false);
+            await store.toggleFavorite(42, 'synthetic-source', 'live');
+            expect(db.getFavorites).not.toHaveBeenCalled();
+            expect(db.removeFromFavorites).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
         }
     });
 

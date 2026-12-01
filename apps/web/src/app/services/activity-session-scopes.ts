@@ -7,11 +7,11 @@ const LIMIT = 100;
 export class ActivitySessionScopes {
     private readonly scopes = new Map<string, PersonalScope>();
 
-    begin(sessionId: string | undefined): void {
-        if (!sessionId) return;
+    begin(sessionId: string | undefined, scope: PersonalScope): void {
+        if (!sessionId || this.scopes.has(sessionId)) return;
         if (this.scopes.size >= LIMIT)
             this.scopes.delete(this.scopes.keys().next().value!);
-        this.scopes.set(sessionId, activePersonalScope());
+        this.scopes.set(sessionId, scope);
     }
 
     /** True when the session began under a profile other than the active one. */

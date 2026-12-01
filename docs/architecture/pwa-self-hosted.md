@@ -2006,10 +2006,13 @@ fires the history, favorites and activity change events. Moving the scope immedi
 clears favorites and history from the shared playlist metadata and cancels any pending
 inventory load. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
-began before it, and Continue Watching settles afresh. The Xtream store features and
-the collection pages already reload on the change events. Delayed playback
+began before it, and Continue Watching settles afresh. An open Xtream source clears
+and reloads its recent items and favorite indicator on a profile switch. Its history
+listener stays attached across profile changes until the source itself is replaced.
+Only Default uses SQLite's retained live favorites and deferred live history. Delayed playback
 confirmations carry the scope (`captureHistoryOwner`, the activity runtime's session
-scopes), and an Android checkpoint stores its scope in the session content and is
+scopes) even if activity sync is turned off before an external player returns.
+An Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
 the Default. Android compares pending checkpoint timestamps within each profile.
 On a profile switch, the WebView asks the Android shell to replay pending

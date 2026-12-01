@@ -7,7 +7,14 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { personalPositionsUnavailable } from './activity-personal-positions';
 import { ActivitySyncRuntime } from './activity-sync-runtime';
-import { activityDataSourceFactory } from './activity-sync.providers';
+import type {
+    PlayerContentInfo,
+    PlaybackPositionData,
+} from '@iptvnator/shared/interfaces';
+import {
+    activityDataSourceFactory,
+    activityEventsFactory,
+} from './activity-sync.providers';
 
 const KIDS = 'profile:11111111-1111-4111-8111-111111111111';
 
@@ -78,6 +85,32 @@ describe('playback positions for a profile without activity sync', () => {
         expect(raw['getRecentItems']).toHaveBeenCalledTimes(1);
         expect(raw['addFavorite']).not.toHaveBeenCalled();
         expect(raw['clearRecentItems']).not.toHaveBeenCalled();
+    });
+
+    it('captures an unsynced launch before loading the runtime and routes its late update through that runtime', async () => {
+        const events = TestBed.runInInjectionContext(activityEventsFactory);
+        const begin = jest.fn(async () => undefined);
+        Object.assign(TestBed.inject(ActivitySyncRuntime), { begin });
+        const info: PlayerContentInfo = {
+            playlistId: 's',
+            contentXtreamId: 1,
+            contentType: 'vod',
+        };
+        setActivePersonalScope(KIDS);
+        const launch = events.begin(info);
+        expect(info.activitySessionId).toBeTruthy();
+        setActivePersonalScope('shared');
+        const late = source.savePlaybackPosition('s', {
+            ...info,
+            positionSeconds: 1,
+        } as PlaybackPositionData);
+        await launch;
+        await expect(late).rejects.toThrow();
+        expect(begin).toHaveBeenCalledWith(info, undefined, KIDS);
+        expect(begin.mock.invocationCallOrder[0]).toBeLessThan(
+            invoke.mock.invocationCallOrder[0]
+        );
+        expect(raw['savePlaybackPosition']).not.toHaveBeenCalled();
     });
 
     it('sends another profile to the runtime guard, never to the raw store', async () => {

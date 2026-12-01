@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withState } from '@ngrx/signals';
@@ -150,6 +151,27 @@ describe('withRecentItems', () => {
             viewedAt,
             liveCategoryXtreamId: 7,
         });
+    });
+
+    it('keeps unsynced live history out of the household queue when the catalog row is missing', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        await store.prepareRecentActions();
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            store.addRecentItem({
+                xtreamId: 42,
+                contentType: 'live',
+                playlist: signal({ id: 'synthetic-source' }),
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.getContentByXtreamId).toHaveBeenCalled();
+            expect(dataSource.deferLiveHistory).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('holds a standalone source clear until replacement has recovered its history', async () => {
@@ -308,6 +330,38 @@ describe('withRecentItems', () => {
         window.dispatchEvent(new Event('iptvnator-history-changed'));
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(dataSource.getRecentItems).toHaveBeenCalledTimes(calls);
+    });
+
+    it('clears the visible history and follows the same source into the next profile', async () => {
+        const source = 'playlist-1';
+        store.loadRecentItems({ id: source });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.recentItems()).toHaveLength(1);
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            dataSource.getRecentItems.mockResolvedValue([]);
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(store.recentItems()).toEqual([]);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.getRecentItems).toHaveBeenCalledTimes(2);
+            dataSource.getRecentItems.mockResolvedValue([
+                {
+                    id: 2,
+                    xtream_id: 2,
+                    type: 'series',
+                    title: 'Synthetic new series',
+                },
+            ]);
+            window.dispatchEvent(new Event('iptvnator-history-changed'));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(store.recentItems()).toEqual([
+                expect.objectContaining({ xtream_id: 2 }),
+            ]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('discards a delayed history reload and stops refreshing a replaced source', async () => {

@@ -18,7 +18,10 @@ import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { activityEnabled } from './activity-consent';
 import type { ActivitySyncRuntime } from './activity-sync-runtime';
 
-const runtimes = new WeakMap<EnvironmentInjector, ActivitySyncRuntime>();
+const runtimes = new WeakMap<
+    EnvironmentInjector,
+    Promise<ActivitySyncRuntime>
+>();
 
 export function activityDataSourceFactory(): IXtreamDataSource {
     const injector = inject(EnvironmentInjector);
@@ -78,17 +81,20 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                         : rawCollection(...args);
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
+                const scope = activePersonalScope();
                 const existing = runtimes.get(injector);
                 // The raw store is the household's: another profile takes the
                 // runtime, which gives it no progress without its activity sync.
                 if (
                     !existing &&
                     !activityEnabled() &&
-                    activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+                    scope === DEFAULT_PERSONAL_SCOPE
                 )
                     return local(...args);
-                const service =
-                    existing ?? (await loadActivityRuntime(injector));
+                const service = await (existing ??
+                    loadActivityRuntime(injector));
+                if (activePersonalScope() !== scope)
+                    throw new Error('The profile has changed');
                 return service.invoke(target, method, args);
             };
         },
@@ -108,10 +114,13 @@ export function activityEventsFactory() {
             startTime?: number,
             title?: string
         ) => {
-            if (!activityEnabled()) return;
+            const scope = activePersonalScope();
+            if (!activityEnabled() && scope === DEFAULT_PERSONAL_SCOPE) return;
             info.activitySessionId ??= createRandomId();
             if (title) info.activityTitle = title.slice(0, 512);
-            await (await loadActivityRuntime(injector)).begin(info, startTime);
+            await (
+                await loadActivityRuntime(injector)
+            ).begin(info, startTime, scope);
         },
         register: async (
             sourceId: string,
@@ -123,9 +132,15 @@ export function activityEventsFactory() {
     };
 }
 
-export async function loadActivityRuntime(injector: EnvironmentInjector) {
-    const { ActivitySyncRuntime } = await import('./activity-sync-runtime');
-    const service = injector.get(ActivitySyncRuntime);
-    runtimes.set(injector, service);
-    return service;
+export function loadActivityRuntime(
+    injector: EnvironmentInjector
+): Promise<ActivitySyncRuntime> {
+    const existing = runtimes.get(injector);
+    if (existing) return existing;
+    const loading = import('./activity-sync-runtime').then(
+        ({ ActivitySyncRuntime }) => injector.get(ActivitySyncRuntime)
+    );
+    runtimes.set(injector, loading);
+    void loading.catch(() => runtimes.delete(injector));
+    return loading;
 }

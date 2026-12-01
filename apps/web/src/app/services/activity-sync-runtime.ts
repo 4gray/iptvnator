@@ -206,9 +206,18 @@ export class ActivitySyncRuntime {
         }, 5000);
     }
 
-    async begin(position: PlayerContentInfo, startTime = 0): Promise<void> {
-        if (!this.enabled() || this.isDisabling()) return;
-        this.sessionScopes.begin(position.activitySessionId);
+    async begin(
+        position: PlayerContentInfo,
+        startTime = 0,
+        scope = activePersonalScope()
+    ): Promise<void> {
+        this.sessionScopes.begin(position.activitySessionId, scope);
+        if (
+            !activityEnabled() ||
+            this.isDisabling() ||
+            this.sessionScopes.foreign(position)
+        )
+            return;
         try {
             await this.ensureClient().begin(position.playlistId!, {
                 ...position,
@@ -245,6 +254,15 @@ export class ActivitySyncRuntime {
         method: string,
         args: unknown[]
     ): Promise<unknown> {
+        const foreign =
+            method === 'savePlaybackPosition'
+                ? this.sessionScopes.foreign(args[1] as PlaybackPositionData)
+                : method === 'savePlaybackPositionsBatch' &&
+                  (args[1] as PlaybackPositionData[]).some((position) =>
+                      this.sessionScopes.foreign(position)
+                  );
+        if (foreign)
+            throw new ActivitySupersededError('The profile has changed');
         // The raw store is the household's: another profile has no progress
         // without its own activity sync, and must not overwrite the household's.
         if (
@@ -258,11 +276,6 @@ export class ActivitySyncRuntime {
             return Reflect.get(raw, method).apply(raw, args);
         }
         this.ensureClient();
-        if (
-            method === 'savePlaybackPosition' &&
-            this.sessionScopes.foreign(args[1] as PlaybackPositionData)
-        )
-            throw new ActivitySupersededError('The profile has changed');
         try {
             return await this.adapter!.invoke(
                 raw,

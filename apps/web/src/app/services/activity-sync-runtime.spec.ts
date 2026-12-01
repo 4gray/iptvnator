@@ -509,6 +509,48 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         }
     });
 
+    it.each([true, false])(
+        'rejects late position writes to Default with sync off (enabled at launch: %s)',
+        async (enabledAtLaunch) => {
+            const f = fixture();
+            f.activate();
+            const late = {
+                ...position,
+                activitySessionId: 'synthetic-late-session',
+            };
+            const raw = {
+                savePlaybackPosition: jest.fn(),
+                savePlaybackPositionsBatch: jest.fn(),
+            };
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                if (!enabledAtLaunch) localStorage.removeItem(consentKey);
+                await f.runtime.begin(late as never);
+                localStorage.removeItem(consentKey);
+                setActivePersonalScope('shared');
+                await expect(
+                    f.runtime.invoke(raw as never, 'savePlaybackPosition', [
+                        address.sourceId,
+                        late,
+                    ])
+                ).rejects.toThrow('The profile has changed');
+                await expect(
+                    f.runtime.invoke(
+                        raw as never,
+                        'savePlaybackPositionsBatch',
+                        [address.sourceId, [position, late]]
+                    )
+                ).rejects.toThrow('The profile has changed');
+                expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
+                expect(raw.savePlaybackPositionsBatch).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
     it('keeps a healthy connection status when an older launch is superseded', async () => {
         const f = fixture();
         f.activate();
