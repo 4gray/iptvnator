@@ -1007,7 +1007,7 @@ public class MainActivity extends ComponentActivity {
         finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
-    private void deliverNativePlaybackCheckpoint() {
+    void deliverNativePlaybackCheckpoint() {
         if (!pageReady || webView == null || SettingsActivity.dataCleared) return;
         // A fallback port uses a different WebView data store.
         List<JSONObject> checkpoints = nativePlaybackCheckpoints.forOrigin(bridgeOrigin);

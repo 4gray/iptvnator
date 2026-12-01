@@ -1,5 +1,6 @@
 import { historyProfileUsed } from './history-consent';
 import { invokeHistory } from './history-sync.providers';
+import { profileRawFallback } from './favorites-profile-fallback';
 import { favoritesProfileUsed } from './favorites-consent';
 import { invokeFavorites } from './favorites-sync.providers';
 import {
@@ -47,6 +48,10 @@ export function activityDataSourceFactory(): IXtreamDataSource {
             if (typeof value !== 'function') return value;
             const local = value.bind(target);
             const method = String(key);
+            const rawCollection = async (...args: unknown[]) =>
+                activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+                    ? local(...args)
+                    : profileRawFallback(method);
             if (
                 [
                     'getFavorites',
@@ -58,7 +63,7 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                 return (...args: unknown[]) =>
                     favoritesProfileUsed()
                         ? invokeFavorites(injector, target, method, args)
-                        : local(...args);
+                        : rawCollection(...args);
             if (
                 [
                     'getRecentItems',
@@ -70,7 +75,7 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                 return (...args: unknown[]) =>
                     historyProfileUsed()
                         ? invokeHistory(injector, target, method, args)
-                        : local(...args);
+                        : rawCollection(...args);
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
                 const existing = runtimes.get(injector);

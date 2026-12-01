@@ -2008,7 +2008,8 @@ confirmations carry the scope (`captureHistoryOwner`, the activity runtime's ses
 scopes), and an Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
 the Default. Android compares pending checkpoint timestamps within each profile.
-Only Default consults reset markers in the household playback store.
+On a profile switch, the WebView asks the Android shell to replay pending
+checkpoints. Only Default consults reset markers in the household playback store.
 
 **Household-wide, by design.** These do not follow the profile:
 

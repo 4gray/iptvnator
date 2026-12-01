@@ -43,6 +43,12 @@ export function installAndroidPlaybackCheckpoint(
     const pending = new Set<string>();
     const newest = new Map<string, number>();
     let writes = Promise.resolve();
+    window.addEventListener('iptvnator-profile-switched', () => {
+        if (ownsProfile())
+            shell.postMessage(
+                JSON.stringify(['requestNativePlaybackCheckpoints'])
+            );
+    });
     window.addEventListener(
         'iptvnator:android-playback-checkpoints-idle',
         (event) => {

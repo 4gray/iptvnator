@@ -300,6 +300,38 @@ describe('restoring Android playback checkpoints', () => {
         }
     });
 
+    it('requests pending native checkpoints when their profile is selected', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        const checkpoint = {
+            content: JSON.stringify({
+                ...content,
+                profile: 'iptvnator',
+                personalScope,
+            }),
+        };
+        await deliver(checkpoint);
+        expect(postMessage).not.toHaveBeenCalled();
+        let redelivery: Promise<void> | undefined;
+        postMessage.mockImplementation((message: string) => {
+            if (JSON.parse(message)[0] === 'requestNativePlaybackCheckpoints') {
+                redelivery = deliver(checkpoint);
+            }
+        });
+        try {
+            setActivePersonalScope(personalScope);
+            documentWindow.dispatchEvent(
+                new Event('iptvnator-profile-switched')
+            );
+            await redelivery;
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenLastCalledWith(
+                JSON.stringify(['acknowledgeNativePlaybackCheckpoint', id])
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('keeps a profile checkpoint through the Android shell metadata copy', async () => {
         // The keys the shell keeps from the launch's checkpoint, as it saves them.
         const java = readFileSync(

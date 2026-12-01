@@ -25,6 +25,11 @@ describe('playback positions for a profile without activity sync', () => {
     beforeEach(() => {
         localStorage.clear();
         raw = {
+            getFavorites: jest.fn(async () => ['household']),
+            isFavorite: jest.fn(async () => true),
+            getRecentItems: jest.fn(async () => ['household']),
+            clearRecentItems: jest.fn(async () => undefined),
+            addFavorite: jest.fn(async () => undefined),
             getPlaybackPosition: jest.fn(async () => ({ household: true })),
             savePlaybackPosition: jest.fn(async () => undefined),
             clearPlaybackPosition: jest.fn(async () => undefined),
@@ -52,6 +57,27 @@ describe('playback positions for a profile without activity sync', () => {
         ).resolves.toEqual({ household: true });
         expect(raw['getPlaybackPosition']).toHaveBeenCalled();
         expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it('keeps unsynced favorites and recents in the Default profile', async () => {
+        await expect(source.getFavorites('s')).resolves.toEqual(['household']);
+        await expect(source.getRecentItems('s')).resolves.toEqual([
+            'household',
+        ]);
+        setActivePersonalScope(KIDS);
+        await expect(source.getFavorites('s')).resolves.toEqual([]);
+        await expect(source.getRecentItems('s')).resolves.toEqual([]);
+        await expect(source.isFavorite(1, 's')).resolves.toBe(false);
+        await expect(source.addFavorite(1, 's')).rejects.toThrow(
+            'sync turned on'
+        );
+        await expect(source.clearRecentItems('s')).rejects.toThrow(
+            'sync turned on'
+        );
+        expect(raw['getFavorites']).toHaveBeenCalledTimes(1);
+        expect(raw['getRecentItems']).toHaveBeenCalledTimes(1);
+        expect(raw['addFavorite']).not.toHaveBeenCalled();
+        expect(raw['clearRecentItems']).not.toHaveBeenCalled();
     });
 
     it('sends another profile to the runtime guard, never to the raw store', async () => {
