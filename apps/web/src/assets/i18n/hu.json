@@ -2017,7 +2017,7 @@
             "FOLDER_ACTIONS": "Mappaműveletek",
             "MOVE_SELECTED": "Áthelyezés mappába…",
             "SELECT": "Kijelölés",
-            "SELECT_ALL": "Minden kijelölhető csatorna",
+            "SELECT_ALL": "Az összes megjelenített, kijelölhető csatorna",
             "EMPTY_FOLDER": "Ez a mappa üres",
             "FILTERED_FOLDER_HINT": "Módosítsa a keresőkifejezést vagy a kiválasztott lejátszási listák körét.",
             "OPEN_UNFILED": "A „Mappa nélkül” csoport megnyitása",
