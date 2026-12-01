@@ -94,7 +94,6 @@ export class ProfileSwitchService {
             ]);
             await refreshFavoriteViews(
                 this.injector.get(PlaylistsService),
-                (playlist) => favorites.project(playlist),
                 this.injector.get(Router),
                 this.injector.get(Store)
             ).catch(noop);

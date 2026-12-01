@@ -393,7 +393,6 @@ export class FavoritesSyncRuntime {
     private publish() {
         return refreshFavoriteViews(
             this.playlists,
-            (playlist) => this.project(playlist),
             this.router,
             this.store
         );

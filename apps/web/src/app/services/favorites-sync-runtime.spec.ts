@@ -184,6 +184,7 @@ describe('favorites runtime consent and lifecycle', () => {
                     provide: PlaylistsService,
                     useValue: {
                         getAllPlaylists: () => of([playlist]),
+                        getProjectedPlaylist: () => of(playlist),
                         getPlaylistById: () => of(playlist),
                     },
                 },

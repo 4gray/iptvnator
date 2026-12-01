@@ -607,6 +607,10 @@ export class PlaylistsService {
         if (id === 'global-favorites') {
             return this.getPlaylistWithGlobalFavorites();
         }
+        return this.getProjectedPlaylist(id);
+    }
+
+    getProjectedPlaylist(id: string): Observable<Playlist> {
         // Refresh publishes its store action before its asynchronous write
         // finishes. A route opened in that interval must not replace the new
         // channels with the previous persisted snapshot. Join the same queue;

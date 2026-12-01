@@ -1,3 +1,4 @@
+import { of } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -141,6 +142,35 @@ describe('ProfileSwitchService', () => {
             PlaylistActions.personalScopeChanged(),
             PlaylistActions.loadSharedPlaylists(),
         ]);
+        stop();
+    });
+
+    it('hydrates an open playlist with the new profile’s history and favorites', async () => {
+        const { service, dispatch, stop } = setup();
+        const raw = {
+            _id: 'source',
+            playlist: { items: [] },
+            favorites: [],
+            recentlyViewed: [{ id: 'household' }],
+        };
+        const projected = {
+            ...raw,
+            recentlyViewed: [{ id: 'selected-profile' }],
+        };
+        Object.assign(TestBed.inject(Router), {
+            url: '/workspace/playlists/source',
+        });
+        Object.assign(TestBed.inject(PlaylistsService), {
+            getPlaylistById: () => of(raw),
+            getProjectedPlaylist: () => of(projected),
+        });
+        await service.apply(KIDS);
+        expect(dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({
+                playlistId: raw._id,
+                playlist: projected,
+            })
+        );
         stop();
     });
 

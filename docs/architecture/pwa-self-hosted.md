@@ -1983,7 +1983,8 @@ local-only flags. For another profile:
   activity sync on the device mirrors Default's cached positions even when another
   profile makes the choice. Other profiles keep local positions in their own records.
 
-**Per-device keys.** `activity-local-only-v1`, `favorites-order` and
+**Per-device keys.** `activity-local-only-v1`, `favorites-order`, the unified
+favorites display order (`global-favorites-channel-order-v1`) and
 `history-contexts-v1` gain the scope for any profile other than Default. The old key
 is read as the Default's, so nothing is migrated. No SQLite or IndexedDB schema
 changes: the stores already key by scope, and the populated-schema storage tests now
@@ -2004,7 +2005,8 @@ history), sets the scope, fires `iptvnator-profile-switched`, re-lists every sou
 each runtime, reloads the shared playlists and projects the open playlist again, then
 fires the history, favorites and activity change events. Moving the scope immediately
 clears favorites and history from the shared playlist metadata and cancels any pending
-inventory load. The source selection and catalog stay available. The Dashboard drops its
+inventory load. Rehydrating an open playlist uses the same scoped history and
+favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
 began before it, and Continue Watching settles afresh. An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Its history
