@@ -224,12 +224,15 @@ export class DashboardHeroSlidesPresenter {
             : this.data.getPlaybackPositionForItem(item);
         const matchPosition = 'viewed_at' in item ? position : null;
         // Single reactive read, gated on the TMDB opt-in
-        const extras =
+        const tmdbKey =
             !isLive && this.heroTmdb.isEnabled()
-                ? (this.tmdbExtras().get(
-                      this.heroTmdb.keyFor(item, matchPosition)
-                  ) ?? null)
+                ? this.heroTmdb.keyFor(item, matchPosition)
                 : null;
+        const extras = tmdbKey
+            ? (this.heroTmdb.recoveredExtrasFor(tmdbKey) ??
+              this.tmdbExtras().get(tmdbKey) ??
+              null)
+            : null;
         const details =
             source.kind === 'live'
                 ? liveDetails

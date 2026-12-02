@@ -141,6 +141,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                     keyFor: (item: PortalActivityItem) =>
                         `${tmdbLanguage()}//${item.title}`,
                     getExtras,
+                    recoveredExtrasFor: () => undefined,
                 },
             },
         ]
@@ -514,6 +515,67 @@ describe('DashboardHeroSlidesPresenter', () => {
         ]);
         expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
+
+    it.each([null, '/synthetic-old.jpg'])(
+        'updates open hero artwork when the same lookup recovers %j',
+        async (oldPath) => {
+            const item: PortalRecentItem = {
+                ...series,
+                title: 'Synthetic Series',
+                type: 'series',
+                source: 'xtream',
+                poster_url: undefined,
+            };
+            recentItems.set([item]);
+            favorites.set([]);
+            addedItems.set([]);
+            candidates.set([]);
+            tmdbEnabled.set(true);
+            const enrichTv = jest
+                .fn()
+                .mockResolvedValueOnce({ poster_path: oldPath })
+                .mockResolvedValueOnce({ poster_path: '/synthetic-new.jpg' });
+            const presenter = create([
+                DashboardHeroTmdbService,
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        isEnabled: tmdbEnabled,
+                        language: tmdbLanguage,
+                        getMatches: async () => ({ read: () => null }),
+                        enrichTv,
+                    },
+                },
+            ]);
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const previous = presenter.slides()[0].posterUrl;
+            if (oldPath) {
+                expect(previous).toContain(oldPath);
+                if (previous) presenter.markImageFailed(previous);
+            } else {
+                expect(previous).toBeFalsy();
+            }
+
+            const service = TestBed.inject(DashboardHeroTmdbService);
+            const position = positions.get(item.id);
+            await service.getExtras(
+                item,
+                position,
+                service.keyFor(item, position),
+                previous
+                    ? { failedPosterUrls: [previous] }
+                    : { retryMissingPoster: true }
+            );
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(presenter.slides()[0].posterUrl).toContain(
+                'synthetic-new.jpg'
+            );
+        }
+    );
 
     it('loads the series choice for an episode-keyed recent in the hero', async () => {
         const recent: PortalRecentItem = {

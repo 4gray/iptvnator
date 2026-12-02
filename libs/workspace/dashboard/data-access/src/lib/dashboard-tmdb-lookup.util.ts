@@ -99,7 +99,11 @@ export function buildDashboardTmdbAttempts(
               item.type === 'series' ? 'series' : 'vod'
           )
         : null;
-    const title = hints?.title ?? item.title;
+    const originalTitle =
+        hints?.originalTitle === 'Unknown' ? undefined : hints?.originalTitle;
+    const savedTitle = hints?.title ?? item.title;
+    const title =
+        hints && savedTitle === 'Unknown' ? (originalTitle ?? '') : savedTitle;
     const favorite = item.stalker_item?.favoriteArtwork;
     const borrowed =
         favorite && favorite.url === failedFavoritePosterUrl
@@ -115,15 +119,15 @@ export function buildDashboardTmdbAttempts(
         return [
             {
                 mediaType: confirmed.mediaType,
-                title: title === 'Unknown' ? '' : title,
-                originalTitle: hints?.originalTitle,
+                title,
+                originalTitle,
                 year: hints?.year ?? null,
                 confirmedTmdbId: confirmed.tmdbId,
             },
         ];
     }
     // Sparse Stalker entries can carry the placeholder title "Unknown".
-    if (!title || (hints !== null && title === 'Unknown')) {
+    if (!title) {
         return [];
     }
 
@@ -141,7 +145,7 @@ export function buildDashboardTmdbAttempts(
     const primary: DashboardTmdbAttempt = {
         mediaType,
         title,
-        originalTitle: hints?.originalTitle ?? stored?.originalTitle,
+        originalTitle: originalTitle ?? stored?.originalTitle,
         tmdbId: hints?.tmdbId ?? stored?.tmdbId,
         year,
     };

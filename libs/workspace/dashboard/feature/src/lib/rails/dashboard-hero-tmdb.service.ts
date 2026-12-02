@@ -89,6 +89,23 @@ export class DashboardHeroTmdbService {
         }));
     }
 
+    private readonly recoveredExtras = signal(
+        new Map<string, DashboardHeroTmdbExtras>()
+    );
+
+    recoveredExtrasFor(key: string): DashboardHeroTmdbExtras | undefined {
+        return this.recoveredExtras().get(key);
+    }
+
+    private publishRecovery(
+        key: string,
+        extras: DashboardHeroTmdbExtras
+    ): void {
+        this.recoveredExtras.update((current) =>
+            new Map(current).set(key, extras)
+        );
+    }
+
     /** Reactive when read inside a computed (settings signal underneath) */
     isEnabled(): boolean {
         return this.enrichment.isEnabled();
@@ -203,21 +220,18 @@ export class DashboardHeroTmdbService {
             this.lookupRevision() === revision ? extras : null
         );
         if (failedPosterUrls?.length) {
-            if (cached) {
-                void Promise.all([cached, pending]).then(
-                    ([previous, updated]) => {
-                        if (
-                            this.memo.get(key) === cached &&
-                            previous?.posterUrl &&
-                            failedPosterUrls.includes(previous.posterUrl) &&
-                            updated?.posterUrl &&
-                            !failedPosterUrls.includes(updated.posterUrl)
-                        ) {
-                            this.memo.set(key, Promise.resolve(updated));
-                        }
-                    }
-                );
-            }
+            void Promise.all([cached, pending]).then(([previous, updated]) => {
+                if (
+                    this.memo.get(key) === cached &&
+                    (!previous?.posterUrl ||
+                        failedPosterUrls.includes(previous.posterUrl)) &&
+                    updated?.posterUrl &&
+                    !failedPosterUrls.includes(updated.posterUrl)
+                ) {
+                    this.memo.set(key, Promise.resolve(updated));
+                    this.publishRecovery(key, updated);
+                }
+            });
             return pending;
         }
         this.memo.set(key, pending);
@@ -225,9 +239,10 @@ export class DashboardHeroTmdbService {
         // offline lookup, so the next visit asks again; a lasting miss is
         // remembered by the enrichment layer's own cache, not here.
         void pending.then((extras) => {
-            if (extras === null && this.memo.get(key) === pending) {
-                this.memo.delete(key);
-            }
+            if (this.memo.get(key) !== pending) return;
+            if (extras === null) this.memo.delete(key);
+            else if (poster?.retryMissingPoster && extras.posterUrl)
+                this.publishRecovery(key, extras);
         });
         return pending;
     }

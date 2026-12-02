@@ -363,6 +363,24 @@ describe('dashboard TMDB match choice', () => {
             expect(enrichTv).not.toHaveBeenCalled();
         });
 
+        it('uses the original title when the saved Stalker name is a placeholder', async () => {
+            const item = {
+                ...stalkerEmbeddedSeries,
+                stalker_item: {
+                    ...stalkerEmbeddedSeries.stalker_item,
+                    info: { name: 'Unknown', o_name: 'Synthetic Original' },
+                },
+            };
+            await expect(
+                resolveDashboardTmdbDetails(enrichment, item)
+            ).resolves.toMatchObject({
+                details: { id: 5 },
+            });
+            expect(enrichTv).toHaveBeenCalledWith(
+                expect.objectContaining({ title: 'Synthetic Original' })
+            );
+        });
+
         it('skips automatic matching for a restored Stalker placeholder', async () => {
             const item = {
                 ...stalkerEmbeddedSeries,

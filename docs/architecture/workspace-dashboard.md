@@ -280,8 +280,8 @@ all, and none inside the hero.
        TMDB lookups follow saved match choices, including Stalker rows that
        store an alternate provider ID. When a card returns into view after
        the cooldown, it can retry a failed lookup or poster download. The
-       retry can also refresh hero details that lacked a poster. Results stay
-       in the dashboard's display state.
+       retry can also refresh hero details that lacked a poster. A successful
+       recovery updates any open hero slide using the same TMDB lookup.
        The list and its loading gate are built by
        `createDashboardContinueWatching` (`dashboard-continue-watching.ts`)
        from the history and the playback positions `DashboardDataService`
