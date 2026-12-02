@@ -104,11 +104,23 @@ describe('download metadata snapshot factories', () => {
         const snapshot = createSeriesEpisodeDownloadSnapshot({
             language: 'en',
             title: 'Signal House',
+            originalTitle: null as unknown as string,
             plot: 1600 as unknown as string,
+            releaseDate: (() => 'callable') as unknown as string,
+            status: { value: 'object status' } as unknown as string,
             genres: [
                 1600 as unknown as string,
                 { title: 'object genre' } as unknown as string,
             ],
+            cast: [
+                null as unknown as DownloadMetadataPerson,
+                1600 as unknown as DownloadMetadataPerson,
+                {
+                    name: 1600 as unknown as string,
+                    role: { value: 'object role' } as unknown as string,
+                },
+            ],
+            creators: 1600 as unknown as DownloadMetadataPerson[],
             episode: {
                 title: 1600 as unknown as string,
                 plot: 42 as unknown as string,
@@ -120,6 +132,11 @@ describe('download metadata snapshot factories', () => {
 
         expect(snapshot.plot).toBe('1600');
         expect(snapshot.genres).toEqual(['1600']);
+        expect(snapshot.cast).toEqual([{ name: '1600' }]);
+        expect(snapshot).not.toHaveProperty('originalTitle');
+        expect(snapshot).not.toHaveProperty('releaseDate');
+        expect(snapshot).not.toHaveProperty('status');
+        expect(snapshot).not.toHaveProperty('creators');
         expect(snapshot.episode).toEqual({
             title: '1600',
             plot: '42',
