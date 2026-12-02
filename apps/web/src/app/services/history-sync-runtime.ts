@@ -300,6 +300,7 @@ export class HistorySyncRuntime {
         ));
     }
     private async refreshNow(): Promise<void> {
+        const scope = activePersonalScope();
         try {
             await this.sources.refresh();
             // SourceSyncService reports an outage through its state instead of
@@ -324,7 +325,8 @@ export class HistorySyncRuntime {
             this.error.set(false);
             await this.publish();
         } catch {
-            if (historyEnabled()) {
+            // A refresh of the profile just left says nothing about this one.
+            if (historyEnabled() && activePersonalScope() === scope) {
                 this.state.set('offline');
                 this.error.set(true);
             }

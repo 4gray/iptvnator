@@ -1038,9 +1038,9 @@ export class PlaylistsService {
         id: string,
         transform: (
             current: NonNullable<Playlist['favorites']>
-        ) => NonNullable<Playlist['favorites']>
+        ) => NonNullable<Playlist['favorites']>,
+        scope = activePersonalScope()
     ): Observable<Playlist> {
-        const scope = activePersonalScope();
         return this.serializePlaylistWrite(id, async () => {
             const playlist = await firstValueFrom(this.getPlaylistById(id));
             requirePersonalScope(scope);
@@ -1245,10 +1245,15 @@ export class PlaylistsService {
         favoriteId: number | string,
         context?: StalkerPortalItem
     ) {
+        // Read before the import: a switch while it loads must not move the removal.
+        const scope = activePersonalScope();
         return from(this.preparePortalFavoriteActions()).pipe(
             switchMap(({ removePortalFavorite }) =>
-                this.favoriteMutation(portalId, (current) =>
-                    removePortalFavorite(current, favoriteId, context)
+                this.favoriteMutation(
+                    portalId,
+                    (current) =>
+                        removePortalFavorite(current, favoriteId, context),
+                    scope
                 )
             )
         );
