@@ -11,8 +11,12 @@ export async function sendPendingActivity(
 ): Promise<void> {
     try {
         let conflict = false;
-        // Scopes the server refused this pass; their queues wait without blocking the others.
-        const refused = new Set<string>();
+        // Scopes the server refused this pass; their queues wait without blocking the others,
+        // and are not asked again this pass (the refusal is about the whole scope).
+        const refused = new Map<
+            string,
+            NonNullable<ActivityRequestError['refusal']>
+        >();
         for (const source of this.contexts.keys()) {
             for (const entry of await this.store.entries(source)) {
                 if (
@@ -44,6 +48,11 @@ export async function sendPendingActivity(
                     const next = record.pending[0];
                     if (next.consentGeneration !== this.options.consent())
                         break;
+                    const known = refused.get(entry.address.scope);
+                    if (known) {
+                        await parkRefusedActivity(this, entry.address, known);
+                        break;
+                    }
                     let result: ActivityApplyResult;
                     try {
                         result = (await this.request({
@@ -57,7 +66,7 @@ export async function sendPendingActivity(
                         if (!(error instanceof ActivityRequestError))
                             throw error;
                         if (!error.refusal) throw error;
-                        refused.add(entry.address.scope);
+                        refused.set(entry.address.scope, error.refusal);
                         await parkRefusedActivity(
                             this,
                             entry.address,

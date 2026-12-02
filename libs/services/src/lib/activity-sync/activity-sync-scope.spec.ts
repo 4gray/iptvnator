@@ -192,4 +192,59 @@ describe('activity delivery across scopes', () => {
         expect(status).not.toHaveBeenCalledWith('offline');
         expect(status).toHaveBeenLastCalledWith('ready');
     });
+
+    it('asks the server once per refused scope in a pass, not once per queued title', async () => {
+        const store = new MemoryActivityStore();
+        const request = jest.fn(async (input: SourceServerRequest) => {
+            if (input.operation !== 'activity-apply')
+                return { status: 200, body: context };
+            const { address, operation } = input.activity!;
+            return address.scope === KIDS
+                ? { status: 409, body: { code: 'profiles_disabled' } }
+                : {
+                      status: 200,
+                      body: applyActivityOperation(
+                          emptyActivityState(),
+                          operation!
+                      ),
+                  };
+        });
+        const client = new ActivitySyncClient(store, {
+            instanceId: 'nas',
+            deviceId: 'device',
+            contexts: [context],
+            consent: () => 'consent',
+            request,
+            changed: () => undefined,
+            status: jest.fn(),
+        });
+        const kidsTitles = ['42', '43', '44'].map((id) => ({
+            ...address(KIDS),
+            content: { ...content, id },
+        }));
+        for (const target of [...kidsTitles, address('shared')])
+            await store.mutate(target, () => ({
+                ...record(1),
+                pending: [
+                    {
+                        address: target,
+                        operation: reset(
+                            `op-${target.scope}-${target.content.id}`
+                        ),
+                        consentGeneration: 'consent',
+                    },
+                ],
+            }));
+        await client.flush();
+        const kidsCalls = request.mock.calls.filter(
+            ([input]) =>
+                input.operation === 'activity-apply' &&
+                input.activity!.address.scope === KIDS
+        );
+        expect(kidsCalls).toHaveLength(1);
+        // Every KIDS title stays queued for when the scope is allowed again.
+        expect(
+            (await store.pending()).filter((p) => p.address.scope === KIDS)
+        ).toHaveLength(3);
+    });
 });
