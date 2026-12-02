@@ -74,11 +74,17 @@ async function shouldAsk(
             lastId: readActiveProfileId(instanceId),
             profiles: runtime.list()?.profiles ?? [],
         });
-        // The restored profile's state loads before the first screen; the
-        // picker's own choice is picked up by the switch's effect.
+        // Showing the picker needs nothing more: the switch loads in the
+        // background (the picker loads it too), and a failure there must
+        // not turn the picker into a silent Default.
+        if (ask) {
+            void loadProfileSwitch(injector).catch(() => undefined);
+            return true;
+        }
+        // The restored profile's state loads before the first screen.
         const profileSwitch = await loadProfileSwitch(injector);
-        if (!ask) await profileSwitch.apply(runtime.scope());
-        return ask;
+        await profileSwitch.apply(runtime.scope());
+        return false;
     } catch {
         return null;
     }

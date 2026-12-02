@@ -357,6 +357,18 @@ describe('ProfilesRuntime', () => {
             );
         });
 
+        it('tells the move when it refuses the destination, so the scope goes back', async () => {
+            const runtime = await start(true);
+            const gap = deferredMove();
+            const switching = runtime.switchTo(ADULT, gap.move);
+            await Promise.resolve();
+            // Something else changed the active profile during the drain.
+            runtime.holdDefault();
+            expect(gap.moved()).toBe(false);
+            gap.release();
+            await expect(switching).resolves.toBe(false);
+        });
+
         it('does not switch to a profile that is not listed', async () => {
             const runtime = await start(true);
             const move = jest.fn(async () => undefined);

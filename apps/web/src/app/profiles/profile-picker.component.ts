@@ -87,6 +87,9 @@ export class ProfilePickerComponent {
 
     constructor() {
         void this.refresh();
+        // Built before any choice: the switch's first run must not land in
+        // the middle of the chosen one and take its place.
+        void loadProfileSwitch(this.injector).catch(() => undefined);
         effect(() => {
             const tiles = this.tiles();
             if (this.focused || tiles.length === 0) return;
@@ -147,7 +150,15 @@ export class ProfilePickerComponent {
             if (profile.hasPin && !(await this.askPin(profile))) return;
             // The workspace opens on the chosen profile's state, never the
             // old one's, and the shown profile changes only once it has moved.
-            const profileSwitch = await loadProfileSwitch(this.injector);
+            const profileSwitch = await loadProfileSwitch(this.injector).catch(
+                () => null
+            );
+            // The switch failed to load: nothing moved, and the tile stays
+            // available for another try.
+            if (!profileSwitch) {
+                this.error.set('PROFILES.ERRORS.GENERIC');
+                return;
+            }
             const switched = await this.runtime.switchTo(
                 profile.id,
                 (scope, moved) => profileSwitch.apply(scope, moved)

@@ -22,7 +22,11 @@ import {
 } from './profiles.stub';
 
 async function setup(
-    options: { returnUrl?: string | null; parental?: boolean } = {}
+    options: {
+        returnUrl?: string | null;
+        parental?: boolean;
+        switchFails?: boolean;
+    } = {}
 ) {
     const fake = fakeRuntime();
     const navigateByUrl = jest.fn(async () => true);
@@ -57,7 +61,14 @@ async function setup(
             },
             { provide: MatDialog, useValue: { open: dialogOpen } },
             { provide: ParentalLockService, useValue: { confirmPin } },
-            { provide: ProfileSwitchService, useValue: { apply } },
+            options.switchFails
+                ? {
+                      provide: ProfileSwitchService,
+                      useFactory: () => {
+                          throw new Error('Synthetic chunk failure');
+                      },
+                  }
+                : { provide: ProfileSwitchService, useValue: { apply } },
         ],
     });
     const fixture = TestBed.createComponent(ProfilePickerComponent);
@@ -231,6 +242,17 @@ describe('ProfilePickerComponent', () => {
         expect(fake.activeId()).toBe(DEFAULT_PROFILE_ID);
         expect(navigateByUrl).not.toHaveBeenCalled();
         expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
+    });
+
+    it('shows the error and keeps the tile usable when the switch cannot load', async () => {
+        const { fake, choose, navigateByUrl, el, tile } = await setup({
+            switchFails: true,
+        });
+        await choose(ADULT_ID);
+        expect(fake.runtime.switchTo).not.toHaveBeenCalled();
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
+        expect(tile(ADULT_ID)?.disabled).toBe(false);
     });
 
     it('selects a plain profile and goes to the return url', async () => {

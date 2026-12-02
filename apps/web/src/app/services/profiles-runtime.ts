@@ -35,7 +35,11 @@ import { resolveActiveProfileId } from './profiles-start';
 import { PROFILES_UI_ENABLED_TOKEN } from './profiles-ui-enabled';
 
 /** Moves the personal state to a scope; `moved` runs once the scope has changed. */
-type Mover = (scope: PersonalScope, moved: () => void) => Promise<void>;
+/** `moved` returns false when the runtime refuses the destination after all. */
+type Mover = (
+    scope: PersonalScope,
+    moved: () => boolean | void
+) => Promise<void>;
 
 export const PROFILES_POLL_MS = 30_000;
 /** A server without profiles may be upgraded later: ask again after this long. */
@@ -173,19 +177,17 @@ export class ProfilesRuntime {
      * the profile is gone, `move` fails, or the active profile changed for
      * another reason meanwhile.
      */
-    async switchTo(
-        id: string,
-        move: (scope: PersonalScope, moved: () => void) => Promise<void>
-    ): Promise<boolean> {
+    async switchTo(id: string, move: Mover): Promise<boolean> {
         const profile = this.listState()?.profiles.find((p) => p.id === id);
         if (!profile || !this.canSelect(id)) return false;
         const epoch = this.activeEpoch;
         let settled = false;
         let selected = false;
-        const commit = (): void => {
-            if (settled) return;
+        const commit = (): boolean => {
+            if (settled) return selected;
             settled = true;
             selected = this.activeEpoch === epoch && this.select(id);
+            return selected;
         };
         const restore = () =>
             move(this.scope(), () => undefined).catch(() => undefined);
