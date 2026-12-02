@@ -153,6 +153,24 @@ describe('createXtreamSeriesDownloadAdapter', () => {
         });
     });
 
+    it('omits unusable episode titles and falls back for empty series titles', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter({
+            ...OPTIONS,
+            title: '',
+        }).createCandidate(
+            episode({
+                title: { value: 'object title' } as unknown as string,
+            }),
+            '1'
+        );
+        if (!candidate) throw new Error('expected a candidate');
+
+        const request = await candidate.prepare();
+
+        expect(request.title).toBe('Series - S02E03');
+        expect(request.metadataSnapshot?.episode).not.toHaveProperty('title');
+    });
+
     it('keeps the Xtream client user-agent fallback for episode downloads', async () => {
         const adapter = createXtreamSeriesDownloadAdapter({
             ...OPTIONS,

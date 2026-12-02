@@ -145,6 +145,20 @@ describe('download metadata snapshot factories', () => {
         });
     });
 
+    it('keeps required text fields as strings for unusable provider values', () => {
+        const snapshot = createSeriesEpisodeDownloadSnapshot({
+            language: { value: 'en' } as unknown as string,
+            title: null as unknown as string,
+            episode: {
+                seasonNumber: 1,
+                episodeNumber: 1,
+            },
+        });
+
+        expect(snapshot.language).toBe('');
+        expect(snapshot.title).toBe('');
+    });
+
     it('stores a numeric provider category id as a string', () => {
         const episode = {
             seasonNumber: 1,
