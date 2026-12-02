@@ -16,6 +16,7 @@ import {
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     readProviderRating,
+    readStalkerVodId,
     StalkerPortalItem,
     StalkerVodDetails,
     StalkerVodInfo,
@@ -239,7 +240,7 @@ export function buildStalkerSelectedVodItem(
     forceSeries = false
 ): StalkerSelectedVodItem {
     return {
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: readStalkerVodId(item) ?? '',
         cmd: toStringOrFallback(item.cmd),
         series: item.series,
         has_files: item.has_files,

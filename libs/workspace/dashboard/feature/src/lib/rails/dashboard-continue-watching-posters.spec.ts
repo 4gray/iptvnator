@@ -138,7 +138,33 @@ describe('Continue Watching posters', () => {
         TestBed.tick();
         await Promise.resolve();
         expect(getExtras).toHaveBeenCalledTimes(2);
+        expect(getExtras).toHaveBeenLastCalledWith(
+            item,
+            null,
+            'retry:auto',
+            expect.objectContaining({ retryMissingPoster: true })
+        );
         expect(posters.posterFor(item)).toBe(tmdbUrl);
+    });
+
+    it('ignores a delayed image error after the match changes', async () => {
+        const item = recent('superseded');
+        const { posters, getExtras, match } = createPosters([item]);
+        const replacement =
+            'https://image.tmdb.org/t/p/w500/synthetic-replacement.jpg';
+        posters.setVisibleCards([card(item)]);
+        TestBed.tick();
+        await Promise.resolve();
+        expect(posters.posterFor(item)).toBe(tmdbUrl);
+
+        match.set('manual');
+        getExtras.mockResolvedValueOnce({ posterUrl: replacement });
+        posters.markFailed({ id: String(item.id), imageUrl: tmdbUrl });
+        TestBed.tick();
+        await Promise.resolve();
+
+        expect(getExtras).toHaveBeenCalledTimes(2);
+        expect(posters.posterFor(item)).toBe(replacement);
     });
 
     it.each([1_000, 32_000])(

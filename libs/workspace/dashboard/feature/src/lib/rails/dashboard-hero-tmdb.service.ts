@@ -182,7 +182,15 @@ export class DashboardHeroTmdbService {
         }
         const cached = this.memo.get(key);
         if (cached && !poster?.failedPosterUrl) {
-            return cached;
+            if (!poster?.retryMissingPoster) return cached;
+            return cached.then((extras) => {
+                if (extras?.posterUrl) return extras;
+                if (this.memo.get(key) === cached) this.memo.delete(key);
+                return this.getExtras(item, position, key, {
+                    ...poster,
+                    retryMissingPoster: false,
+                });
+            });
         }
 
         const revision = this.lookupRevision();

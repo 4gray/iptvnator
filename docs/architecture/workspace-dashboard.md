@@ -276,10 +276,12 @@ all, and none inside the hero.
        refresh details that still point to its URL. Newly fetched posters
        retry the download before refreshing metadata. Saved-poster recovery
        shares results and retry delays only for cards with the same lookup
-       and failed URL. TMDB lookups follow
-       saved match choices and retry after a key change or when a card returns
-       into view after a failed TMDB lookup or poster download and a short
-       cooldown. Results stay in the dashboard's display state.
+       and failed URL. Image errors apply to the currently selected artwork.
+       TMDB lookups follow saved match choices, including Stalker rows that
+       store an alternate provider ID. When a card returns into view after
+       the cooldown, it can retry a failed lookup or poster download. The
+       retry can also refresh hero details that lacked a poster. Results stay
+       in the dashboard's display state.
        The list and its loading gate are built by
        `createDashboardContinueWatching` (`dashboard-continue-watching.ts`)
        from the history and the playback positions `DashboardDataService`

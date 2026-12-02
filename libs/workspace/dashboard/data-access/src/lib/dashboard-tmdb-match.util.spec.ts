@@ -88,6 +88,31 @@ describe('dashboard TMDB match choice', () => {
             );
         });
 
+        it.each([
+            ['series', 'series_id', 'tv'],
+            ['movie', 'movie_id', 'movie'],
+        ] as const)(
+            'uses the alternate ID of a saved Stalker %s',
+            (type, field, mediaType) => {
+                const item = {
+                    ...stalkerSeries,
+                    type,
+                    stalker_item: {
+                        [field]: ' 902 ',
+                        favoriteContentType:
+                            type === 'series' ? 'series' : 'vod',
+                    },
+                } as DashboardTmdbMatchItem;
+                expect(dashboardTmdbMatchIdentity(item)).toMatchObject({
+                    itemId: '902',
+                    mediaType,
+                });
+                expect(
+                    dashboardTmdbMatchIdentity({ ...item, stalker_item: {} })
+                ).toBeNull();
+            }
+        );
+
         it.each([{ series: [1, 2] }, { is_series: '1' }])(
             'keeps the VOD catalog for untyped legacy rows with %j',
             (marker) => {

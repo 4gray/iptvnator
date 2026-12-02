@@ -501,6 +501,24 @@ describe('DashboardHeroTmdbService', () => {
         expect(enrichTv).not.toHaveBeenCalled();
     });
 
+    it('refreshes posterless hero details on a poster retry', async () => {
+        enrichTv.mockResolvedValueOnce({ ...tvDetails, poster_path: null });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const first = await service.getExtras(item);
+        expect(first?.posterUrl).toBeNull();
+        expect(await service.getExtras(item)).toBe(first);
+        expect(enrichTv).toHaveBeenCalledTimes(1);
+
+        const refreshed = await service.getExtras(item, null, key, {
+            retryMissingPoster: true,
+        });
+        expect(refreshed?.posterUrl).toContain('synthetic-series.jpg');
+        expect(await service.getExtras(item)).toBe(refreshed);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
+    });
+
     it('memoizes results per lookup identity', async () => {
         const service = createService();
 

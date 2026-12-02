@@ -145,12 +145,14 @@ export function createContinueWatchingPosters(
                 failedFavoritePosterUrl,
             } = posterLookup(item);
             if (poster || nextRequestAt > performance.now()) continue;
+            const retryMissingPoster = retryAt.has(requestKey);
             retryAt.set(requestKey, Infinity);
             untracked(() => {
                 void tmdb
                     .getExtras(item, position, key, {
                         failedPosterUrl,
                         failedFavoritePosterUrl,
+                        ...(retryMissingPoster && { retryMissingPoster }),
                     })
                     .then((extras) => {
                         retryAt.set(
@@ -214,14 +216,16 @@ export function createContinueWatchingPosters(
         markFailed({ id, imageUrl }: DashboardRailImageFailure): void {
             const item = items().find((candidate) => cardId(candidate) === id);
             if (!item) return;
+            const saved = availableArtwork(item);
+            const lookup =
+                !saved && tmdb.isEnabled() ? posterLookup(item) : undefined;
+            if ((saved?.url ?? lookup?.poster) !== imageUrl) return;
+
             const retryAt = isTmdbArtwork(imageUrl)
                 ? performance.now() + POSTER_RETRY_DELAY_MS
                 : Infinity;
-            const saved = availableArtwork(item);
-            const source = saved?.url === imageUrl ? saved.source : 'lookup';
-            const lookupKey =
-                source === 'lookup' ? posterLookup(item).key : undefined;
-            if (imageFailed(item, imageUrl, lookupKey)) return;
+            const source = saved?.source ?? 'lookup';
+            const lookupKey = lookup?.key;
             failedImages.update((current) => {
                 const failures = new Map(current.get(id));
                 const previous = failures.get(imageUrl);

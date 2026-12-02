@@ -10,6 +10,7 @@ import {
     type PlaybackPositionData,
     PortalActivityItem,
     extractStalkerItemTmdbHints,
+    readStalkerVodId,
     stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -30,6 +31,7 @@ export interface DashboardTmdbResolution {
 
 export interface DashboardTmdbPosterOptions {
     readonly failedPosterUrl?: string;
+    readonly retryMissingPoster?: boolean;
     readonly failedFavoritePosterUrl?: string;
 }
 
@@ -84,7 +86,7 @@ export function dashboardTmdbMatchIdentity(
     }
     if (item.source === 'stalker' && item.stalker_item) {
         const raw = item.stalker_item as unknown as Record<string, unknown>;
-        const itemId = firstText(raw['id'], raw['stream_id']);
+        const itemId = readStalkerVodId(item.stalker_item);
         const catalog = stalkerVodCatalog(
             item.stalker_item,
             item.type === 'series' ? 'series' : 'vod'
