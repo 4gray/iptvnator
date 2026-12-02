@@ -10,9 +10,9 @@ import type { TmdbPosterRetry } from '@iptvnator/shared/tmdb';
 import {
     type PlaybackPositionData,
     PortalActivityItem,
-    extractStalkerItemTmdbHints,
     readStalkerVodId,
     stalkerVodCatalog,
+    stalkerVodMediaType,
 } from '@iptvnator/shared/interfaces';
 import {
     DashboardTmdbAttempt,
@@ -84,7 +84,6 @@ export function dashboardTmdbMatchIdentity(
             : null;
     }
     if (item.source === 'stalker' && item.stalker_item) {
-        const raw = item.stalker_item as unknown as Record<string, unknown>;
         const itemId = readStalkerVodId(item.stalker_item);
         const catalog = stalkerVodCatalog(
             item.stalker_item,
@@ -94,12 +93,7 @@ export function dashboardTmdbMatchIdentity(
             ? {
                   provider: 'stalker',
                   playlistId,
-                  // The series catalog itself makes it a show, as in the
-                  // detail view (a favorite saved there keeps its genre id).
-                  mediaType:
-                      catalog === 'series'
-                          ? 'tv'
-                          : extractStalkerItemTmdbHints(raw).mediaType,
+                  mediaType: stalkerVodMediaType(item.stalker_item, catalog),
                   itemId,
                   catalog,
               }

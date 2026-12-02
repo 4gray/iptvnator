@@ -80,6 +80,15 @@ describe('extractStalkerItemTmdbHints', () => {
         expect(extractStalkerItemTmdbHints(enrichedEntry).mediaType).toBe('tv');
     });
 
+    it('uses the recorded catalog before the legacy category for a plain movie', () => {
+        expect(
+            extractStalkerItemTmdbHints({
+                favoriteContentType: 'vod',
+                category_id: 'series',
+            }).mediaType
+        ).toBe('movie');
+    });
+
     it('types regular series-category items as tv', () => {
         expect(
             extractStalkerItemTmdbHints({

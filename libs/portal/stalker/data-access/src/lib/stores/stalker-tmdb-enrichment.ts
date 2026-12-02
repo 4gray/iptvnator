@@ -4,12 +4,13 @@ import {
     loadTmdbMergers,
     type TmdbMatchIdentity,
 } from '@iptvnator/services';
-import { StalkerVodInfo, TmdbMediaType } from '@iptvnator/shared/interfaces';
-import { StalkerVodSource } from '../models';
 import {
-    firstNonBlankStalkerIdText,
-    isStalkerSeriesItem,
-} from '../stalker-vod.utils';
+    stalkerVodMediaType,
+    StalkerVodInfo,
+    TmdbMediaType,
+} from '@iptvnator/shared/interfaces';
+import { StalkerVodSource } from '../models';
+import { firstNonBlankStalkerIdText } from '../stalker-vod.utils';
 
 /**
  * Async TMDB enrichment of the currently selected Stalker item. Runs after
@@ -37,9 +38,7 @@ export function stalkerSelectionMediaType(
     item: StalkerVodSource,
     contentType: string
 ): TmdbMediaType {
-    return contentType === 'series' || isStalkerSeriesItem(item)
-        ? 'tv'
-        : 'movie';
+    return stalkerVodMediaType(item, contentType);
 }
 
 export async function enrichStalkerSelectionWithTmdb(

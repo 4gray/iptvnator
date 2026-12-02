@@ -1,4 +1,4 @@
-import { isStalkerSeriesItem } from './stalker-item.normalizer';
+import { stalkerVodCatalog, stalkerVodMediaType } from './stalker-vod-catalog';
 import { StalkerPortalItem } from './stalker-portal-item.interface';
 import { extractYear } from './title-normalization.util';
 import { TmdbMediaType } from './tmdb.interface';
@@ -57,7 +57,8 @@ function readTmdbId(value: unknown): number | undefined {
  * second, weaker one.
  */
 export function extractStalkerItemTmdbHints(
-    item: StalkerPortalItem | Record<string, unknown> | null | undefined
+    item: StalkerPortalItem | Record<string, unknown> | null | undefined,
+    fallbackCatalog: 'vod' | 'series' = 'vod'
 ): StalkerItemTmdbHints {
     const raw = (item ?? {}) as Record<string, unknown>;
     const info = (raw['info'] ?? {}) as Record<string, unknown>;
@@ -71,16 +72,11 @@ export function extractStalkerItemTmdbHints(
 
     const title = readString(queryInfo['name']);
     const tmdbId = readTmdbId(queryInfo['tmdb_id']);
-    const categoryId = String(raw['category_id'] ?? '').toLowerCase();
+    const catalog = stalkerVodCatalog(raw, fallbackCatalog);
 
     return {
         backdropUrl: readString(info['tmdb_backdrop']),
-        mediaType:
-            categoryId === 'series' ||
-            raw['favoriteContentType'] === 'series' ||
-            isStalkerSeriesItem(raw)
-                ? 'tv'
-                : 'movie',
+        mediaType: stalkerVodMediaType(raw, catalog),
         originalTitle: readString(queryInfo['o_name']),
         tmdbId,
         ...(info['tmdb_match_mode'] === 'automatic' &&

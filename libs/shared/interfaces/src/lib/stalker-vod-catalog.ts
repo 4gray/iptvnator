@@ -1,6 +1,7 @@
 import type { StalkerPortalItem } from './stalker-portal-item.interface';
 import { isStalkerSeriesItem } from './stalker-item.normalizer';
 import { firstProviderText } from './provider-metadata.util';
+import type { TmdbMediaType } from './tmdb.interface';
 
 /** A video match uses a portal-supplied ID, including older aliases. */
 export function readStalkerVodId(
@@ -27,4 +28,11 @@ export function stalkerVodCatalog(
         .trim()
         .toLowerCase();
     return category === 'series' ? 'series' : fallback;
+}
+
+export function stalkerVodMediaType(
+    item: { is_series?: unknown; series?: unknown },
+    catalog: string
+): TmdbMediaType {
+    return catalog === 'series' || isStalkerSeriesItem(item) ? 'tv' : 'movie';
 }

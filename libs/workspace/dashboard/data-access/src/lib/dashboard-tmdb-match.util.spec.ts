@@ -160,6 +160,21 @@ describe('dashboard TMDB match choice', () => {
             }
         );
 
+        it('uses the movie key for a recorded VOD with a legacy series category', () => {
+            const item = {
+                ...stalkerSeries,
+                stalker_item: {
+                    ...stalkerSeries.stalker_item,
+                    favoriteContentType: 'vod' as const,
+                },
+            };
+            expect(dashboardTmdbMatchIdentity(item)).toMatchObject({
+                itemId: '900',
+                catalog: 'vod',
+                mediaType: 'movie',
+            });
+        });
+
         it('has none for M3U, live or a row without its playlist', () => {
             expect(
                 dashboardTmdbMatchIdentity({ ...xtreamSeries, source: 'm3u' })
@@ -318,6 +333,29 @@ describe('dashboard TMDB match choice', () => {
                 expect.objectContaining({ confirmedTmdbId: 5, title: '' })
             );
             expect(enrichMovie).not.toHaveBeenCalled();
+
+            const olderHistory = {
+                ...item,
+                stalker_item: {
+                    ...item.stalker_item,
+                    info: {
+                        name: 'Synthetic Series',
+                        tmdb_id: 7,
+                        tmdb_match_mode: 'automatic',
+                    },
+                },
+            };
+            await resolveDashboardTmdbDetails(
+                enrichment,
+                olderHistory,
+                undefined,
+                undefined,
+                undefined,
+                { failedPosterUrls: [url], failedFavoritePosterUrl: url }
+            );
+            expect(enrichTv).toHaveBeenLastCalledWith(
+                expect.objectContaining({ confirmedTmdbId: 5 })
+            );
 
             choice = { mode: 'provider' };
             enrichTv.mockClear();

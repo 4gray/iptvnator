@@ -499,39 +499,46 @@ describe('Continue Watching posters', () => {
         expect(getExtras).toHaveBeenCalledTimes(1);
     });
 
-    it('sends both failed saved TMDB posters to the metadata refresh', async () => {
+    it('shares metadata recovery for the same failed URLs in either order', async () => {
         const favorite =
             'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
         const replacement =
             'https://image.tmdb.org/t/p/w500/synthetic-replacement.jpg';
-        const item = {
-            ...recent('saved-posters', tmdbUrl),
+        const makeItem = (id: string, cover: string, fallback: string) => ({
+            ...recent(id, cover),
             stalker_item: {
-                id: 'saved-posters',
-                cover: tmdbUrl,
-                favoriteArtwork: { url: favorite, fillsCover: false },
+                id,
+                cover,
+                favoriteArtwork: { url: fallback, fillsCover: false },
             },
-        };
-        const { posters, getExtras } = createPosters([item]);
+        });
+        const first = makeItem('first', tmdbUrl, favorite);
+        const second = makeItem('second', favorite, tmdbUrl);
+        const { posters, getExtras } = createPosters([first, second], 'shared');
         getExtras.mockResolvedValueOnce({ posterUrl: replacement });
-        const visible = card(item);
-        posters.setVisibleCards([visible]);
+        posters.setVisibleCards([card(first), card(second)]);
         TestBed.tick();
-        expect(posters.posterFor(item)).toBe(tmdbUrl);
+        expect(posters.posterFor(first)).toBe(tmdbUrl);
+        expect(posters.posterFor(second)).toBe(favorite);
 
-        posters.markFailed({ id: visible.id, imageUrl: tmdbUrl });
-        expect(posters.posterFor(item)).toBe(favorite);
-        posters.markFailed({ id: visible.id, imageUrl: favorite });
+        posters.markFailed({ id: String(first.id), imageUrl: tmdbUrl });
+        posters.markFailed({ id: String(second.id), imageUrl: favorite });
+        expect(posters.posterFor(first)).toBe(favorite);
+        expect(posters.posterFor(second)).toBe(tmdbUrl);
+        posters.markFailed({ id: String(first.id), imageUrl: favorite });
+        posters.markFailed({ id: String(second.id), imageUrl: tmdbUrl });
         TestBed.tick();
         await Promise.resolve();
 
+        expect(getExtras).toHaveBeenCalledTimes(1);
         expect(getExtras).toHaveBeenCalledWith(
-            item,
+            first,
             null,
-            'saved-posters:auto',
+            'shared:auto',
             expect.objectContaining({ failedPosterUrls: [tmdbUrl, favorite] })
         );
-        expect(posters.posterFor(item)).toBe(replacement);
+        expect(posters.posterFor(first)).toBe(replacement);
+        expect(posters.posterFor(second)).toBe(replacement);
     });
 
     it.each([

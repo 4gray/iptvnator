@@ -76,6 +76,8 @@ export function createContinueWatchingPosters(
         const failedFavoritePosterUrl = failedFavoritePoster(item);
         const key = tmdb.keyFor(item, position, failedFavoritePosterUrl);
         const results = posters();
+        const recoveryKey = (urls: readonly string[]) =>
+            JSON.stringify([key, ...[...urls].sort()]);
         const failedUrls: string[] = [];
         const recoveries = [...(failedImages().get(cardId(item)) ?? [])]
             .filter(
@@ -87,7 +89,7 @@ export function createContinueWatchingPosters(
             .map(([url, failure]) => {
                 failedUrls.push(url);
                 return {
-                    key: JSON.stringify([key, ...failedUrls]),
+                    key: recoveryKey(failedUrls),
                     url,
                     ...failure,
                 };
@@ -101,7 +103,7 @@ export function createContinueWatchingPosters(
             ? activeFailures.reverse().map(({ url }) => url)
             : undefined;
         const requestKey = failedPosterUrls
-            ? JSON.stringify([key, ...failedPosterUrls])
+            ? recoveryKey(failedPosterUrls)
             : key;
         const candidateKeys = [
             ...new Set([

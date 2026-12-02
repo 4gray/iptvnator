@@ -94,7 +94,10 @@ export function buildDashboardTmdbAttempts(
     }
 
     const hints = item.stalker_item
-        ? extractStalkerItemTmdbHints(item.stalker_item)
+        ? extractStalkerItemTmdbHints(
+              item.stalker_item,
+              item.type === 'series' ? 'series' : 'vod'
+          )
         : null;
     const title = hints?.title ?? item.title;
     const favorite = item.stalker_item?.favoriteArtwork;
@@ -103,10 +106,10 @@ export function buildDashboardTmdbAttempts(
             ? favorite.tmdbMatch
             : undefined;
     const confirmed =
-        hints?.confirmedTmdbId !== undefined
-            ? { tmdbId: hints.confirmedTmdbId, mediaType: hints.mediaType }
-            : hints?.tmdbId == null && borrowed?.mode === 'automatic'
-              ? borrowed
+        borrowed?.mode === 'automatic'
+            ? borrowed
+            : hints?.confirmedTmdbId !== undefined
+              ? { tmdbId: hints.confirmedTmdbId, mediaType: hints.mediaType }
               : undefined;
     if (confirmed) {
         return [
