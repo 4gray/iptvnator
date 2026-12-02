@@ -722,6 +722,10 @@ them size from the `--cover-grid-min-width` / `--cover-rail-width` /
 `--cover-gap` tokens that `Settings.coverSize` writes onto `<html>` as
 `data-cover-size` (`apps/web/src/_cover-size.scss`).
 
+The catalog grid skips artwork fields that contain non-string provider values.
+It tries the remaining artwork fields before showing the default poster or
+channel placeholder.
+
 ### Posters-only wall
 
 `Settings.showCoverTitles` (Settings > Appearance, default on, only an explicit
