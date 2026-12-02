@@ -1253,4 +1253,17 @@ describe('EpgService', () => {
             { sourceUrls: ['https://global.example.com/guide.xml'] }
         );
     });
+
+    it('emits epgDataRefreshed$ when refreshEpgData invalidates cached EPG data', () => {
+        let notifications = 0;
+        const sub = service.epgDataRefreshed$.subscribe(() => {
+            notifications += 1;
+        });
+        try {
+            service.refreshEpgData();
+            expect(notifications).toBe(1);
+        } finally {
+            sub.unsubscribe();
+        }
+    });
 });

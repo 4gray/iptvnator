@@ -16,6 +16,7 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
+import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
 import {
@@ -211,6 +212,16 @@ export class EpgQueryService {
 
         try {
             const db = await getDatabase();
+            if (
+                isEpgBatchFastPathEnabled() &&
+                validIds.length > CHANNEL_LOOKUP_CHUNK_SIZE &&
+                !(await this.hasAnyEpgPrograms(db))
+            ) {
+                for (const channelId of validIds) {
+                    result[channelId] = null;
+                }
+                return result;
+            }
             const now = this.toAiringInstantIso(options.nowMs);
             const sourceUrls = this.normalizeSourceUrls(options.sourceUrls);
 
@@ -787,8 +798,22 @@ export class EpgQueryService {
             return [];
         }
 
-        // Chunk so the bound-parameter count stays well under SQLite's limit even
-        // for large playlists (the per-chunk query binds each key up to 4×).
+        // For large playlists (> 1 chunk), each LOWER(...) IN (...) chunk would
+        // trigger a full scan of epg_channels and bind thousands of parameters.
+        // Reading the scoped epg_channels rows once and filtering in JS turns
+        // 80–200 scans into a single scan (and returns [] immediately when empty).
+        if (
+            isEpgBatchFastPathEnabled() &&
+            uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE
+        ) {
+            return this.selectChannelMetadataCandidatesByFullScan(
+                db,
+                uniqueKeys,
+                sourceUrls,
+                options
+            );
+        }
+
         const candidates: EpgChannelMetadata[] = [];
         for (let i = 0; i < uniqueKeys.length; i += CHANNEL_LOOKUP_CHUNK_SIZE) {
             candidates.push(
@@ -801,6 +826,46 @@ export class EpgQueryService {
             );
         }
         return candidates;
+    }
+
+    private async selectChannelMetadataCandidatesByFullScan(
+        db: EpgDatabase,
+        uniqueKeys: string[],
+        sourceUrls: string[],
+        options: { legacyOnly?: boolean } = {}
+    ): Promise<EpgChannelMetadata[]> {
+        const rows = await db
+            .select({
+                id: schema.epgChannels.id,
+                displayName: schema.epgChannels.displayName,
+                iconUrl: schema.epgChannels.iconUrl,
+            })
+            .from(schema.epgChannels)
+            .where(
+                this.withChannelSourceScope(sql`1 = 1`, sourceUrls, options)
+            );
+
+        if (rows.length === 0) {
+            return [];
+        }
+
+        const rawKeySet = new Set(uniqueKeys);
+        const lowerKeySet = new Set(uniqueKeys.map((key) => key.toLowerCase()));
+        return rows.filter(
+            (row) =>
+                rawKeySet.has(row.id) ||
+                rawKeySet.has(row.displayName) ||
+                lowerKeySet.has(row.id.toLowerCase()) ||
+                lowerKeySet.has(row.displayName.toLowerCase())
+        );
+    }
+
+    private async hasAnyEpgPrograms(db: EpgDatabase): Promise<boolean> {
+        const rows = await db
+            .select({ id: schema.epgPrograms.id })
+            .from(schema.epgPrograms)
+            .limit(1);
+        return rows.length > 0;
     }
 
     private async selectChannelMetadataCandidatesChunk(

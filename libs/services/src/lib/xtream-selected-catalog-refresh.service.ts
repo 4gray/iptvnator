@@ -1,21 +1,21 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import {
-    normalizeXtreamServerUrl,
     PlaylistMeta,
-    XtreamCategory,
     XtreamContentType,
-    XTREAM_REQUEST,
-    XTREAM_CONTENT_TYPES,
     xtreamHistoryRecoveryKey,
 } from '@iptvnator/shared/interfaces';
-import { DataService } from './data.service';
 import { DatabaseService } from './database-electron.service';
-import { ParentalLockService } from './parental-lock';
+import { ParentalLockLockStore } from './parental-lock';
+import { PlaylistsService } from './playlists.service';
 import { SourceActivityService } from './source-activity.service';
 import {
+    markImportUnfinished,
+    matchesXtreamStartupSource,
     sameXtreamCatalogConnection,
     XtreamCatalogCommitService,
     XtreamCatalogConnectionChangedError,
+    xtreamStartupRefreshCondition,
 } from './xtream-catalog-commit.service';
 import {
     XtreamPendingRestoreService,
@@ -23,17 +23,20 @@ import {
 } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
 import {
-    beginCatalogHistoryRecovery,
+    beginReplacementHistoryRecovery,
     clearCatalogHistoryRecovery,
     completeCatalogHistoryRecovery,
     captureCatalogCacheRecoveryState,
 } from './xtream-catalog-history-recovery';
+import {
+    XtreamCatalogFetchService,
+    type FetchedXtreamCatalog,
+} from './xtream-catalog-fetch.service';
 
-const actions = {
-    live: ['get_live_categories', 'get_live_streams'],
-    movie: ['get_vod_categories', 'get_vod_streams'],
-    series: ['get_series_categories', 'get_series'],
-} as const;
+export type XtreamStartupRefreshResult =
+    false | { updateDate: number; recoveryFailed?: true };
+
+const STARTUP_REFRESH_SUPERSEDED = Symbol('Xtream startup refresh superseded');
 
 export interface XtreamSelectedCatalogProgress {
     playlistId: string;
@@ -49,16 +52,17 @@ export interface XtreamSelectedCatalogProgress {
     total: number;
 }
 
-/** Desktop edit-time refresh. Unchanged/disabled catalogs are never requested or deleted. */
+/** Replaces selected desktop Xtream catalogs and preserves their user state. */
 @Injectable({ providedIn: 'root' })
 export class XtreamSelectedCatalogRefreshService {
-    private readonly data = inject(DataService);
+    private readonly fetcher = inject(XtreamCatalogFetchService);
     private readonly db = inject(DatabaseService);
-    private readonly locks = inject(ParentalLockService);
+    private readonly locks = inject(ParentalLockLockStore);
     private readonly pending = inject(XtreamPendingRestoreService);
     private readonly deferred = inject(XtreamDeferredCatalogRestoreService);
     private readonly activity = inject(SourceActivityService);
     private readonly commit = inject(XtreamCatalogCommitService);
+    private readonly playlists = inject(PlaylistsService);
     private readonly progressState =
         signal<XtreamSelectedCatalogProgress | null>(null);
     readonly progress = this.progressState.asReadonly();
@@ -68,11 +72,35 @@ export class XtreamSelectedCatalogRefreshService {
         types: XtreamContentType[],
         beforeReplace?: () => Promise<PlaylistMeta | void>
     ): Promise<void> {
-        if (!types.length) return;
+        if (types.length) await this.replace(playlist, types, beforeReplace);
+    }
+
+    refreshLiveOnStartup(
+        playlist: PlaylistMeta,
+        catalog: FetchedXtreamCatalog,
+        readRetainedCategoryIds?: () => Promise<[number, number][]>
+    ): Promise<XtreamStartupRefreshResult> {
+        return this.replace(playlist, ['live'], undefined, {
+            catalog,
+            readRetainedCategoryIds,
+        });
+    }
+
+    private async replace(
+        playlist: PlaylistMeta,
+        types: XtreamContentType[],
+        beforeReplace?: () => Promise<PlaylistMeta | void>,
+        startup?: {
+            catalog: FetchedXtreamCatalog;
+            readRetainedCategoryIds?: () => Promise<[number, number][]>;
+        }
+    ): Promise<XtreamStartupRefreshResult> {
+        const pendingRestore = this.pending.getOrThrow(playlist._id);
+        if (startup && pendingRestore) return false;
         if (
             this.progressState() ||
             this.activity.isBusy(playlist._id) ||
-            this.pending.getOrThrow(playlist._id)
+            pendingRestore
         ) {
             throw new Error(
                 'Finish or retry the current source import before changing the loaded catalogs.'
@@ -82,13 +110,16 @@ export class XtreamSelectedCatalogRefreshService {
         const incomplete = new Set<XtreamContentType>();
         const replaced = new Set<XtreamContentType>();
         let snapshot: XtreamPendingRestoreSnapshot | null = null;
-        let historyPrepared = false;
+        let createdHistoryRecovery = false;
         let replacementStarted = false;
+        let notifyFailedStartup = false;
         let acceptedConnectionChanged = false;
         let original: PlaylistMeta | null = null;
         let markersStaged = false;
         let metadataAccepted = false;
         let keepPreparedRecovery = false;
+        let retainedCategoryIds: [number, number][] | undefined;
+        let updateDate: number | false = false;
         const priorStatuses = new Map<XtreamContentType, string | null>();
         const publish = (
             type: XtreamContentType | null,
@@ -104,42 +135,40 @@ export class XtreamSelectedCatalogRefreshService {
                 total,
             });
         try {
+            if (startup) {
+                const current = await this.commit.readCurrent(playlist._id);
+                if (!matchesXtreamStartupSource(playlist, current))
+                    return false;
+                retainedCategoryIds = await startup.readRetainedCategoryIds?.();
+            }
             // Fetch before deleting any cache. A provider failure leaves the saved catalog intact.
-            const catalogs = [];
-            for (const type of types) {
+            const catalogs = startup ? [startup.catalog] : [];
+            for (const type of startup ? [] : types) {
                 publish(type, 'loading-categories');
-                const categories = await this.request<XtreamCategory>(
+                const categories = await this.fetcher.categories(
                     playlist,
-                    actions[type][0]
+                    type
                 );
                 publish(type, 'loading-content');
-                const content = await this.request<Record<string, unknown>>(
-                    playlist,
-                    actions[type][1]
-                );
+                const content = await this.fetcher.content(playlist, type);
                 catalogs.push({ type, categories, content });
             }
             publish(null, 'preparing');
             // Park user state BEFORE deletion so storage failure cannot erase history.
-            const available = types;
             const prepared = await captureCatalogCacheRecoveryState(
                 this.db,
                 this.deferred,
                 playlist._id,
-                available
+                types
             );
             const saved = prepared.state;
             snapshot = this.pending.set(playlist._id, saved);
-            if (!snapshot) {
-                throw new Error('Could not retain source restore state.');
-            }
-            await beginCatalogHistoryRecovery(
+            if (!snapshot) throw new Error('Could not retain source recovery.');
+            createdHistoryRecovery = await beginReplacementHistoryRecovery(
                 this.db,
                 playlist._id,
-                [...XTREAM_CONTENT_TYPES],
                 prepared.archivedHistory
             );
-            historyPrepared = true;
             if (beforeReplace)
                 original = await this.commit.readCurrent(playlist._id);
             if (original) {
@@ -154,7 +183,7 @@ export class XtreamSelectedCatalogRefreshService {
                 }
                 markersStaged = true;
                 for (const type of types)
-                    await this.markUnfinished(playlist._id, type);
+                    await markImportUnfinished(this.db, playlist._id, type);
             }
             // Secure recovery before accepting metadata, but never replace a
             // catalog until the authoritative edit is accepted.
@@ -166,12 +195,20 @@ export class XtreamSelectedCatalogRefreshService {
             }
             replacementStarted = true;
             if (markersStaged) types.forEach((type) => incomplete.add(type));
+            if (startup) this.activity.invalidateLiveCatalogReads(playlist._id);
             const invalidated = await this.db.deleteXtreamPlaylistContent(
                 playlist._id,
                 {
                     contentTypes: types,
+                    startupCondition: startup
+                        ? xtreamStartupRefreshCondition(playlist)
+                        : undefined,
                 }
             );
+            if (invalidated.skipped) {
+                replacementStarted = false;
+                throw STARTUP_REFRESH_SUPERSEDED;
+            }
             if (!invalidated.success)
                 throw new Error('Could not invalidate catalog cache.');
             // Unchanged connections acquire cleanup ownership after native
@@ -184,20 +221,30 @@ export class XtreamSelectedCatalogRefreshService {
             for (const { type, categories, content } of catalogs) {
                 // Deletion resets existing status keys to idle; re-arm before
                 // any native batch can commit without renderer cleanup.
-                await this.markUnfinished(playlist._id, type);
+                await markImportUnfinished(this.db, playlist._id, type);
                 const categoryType = type === 'movie' ? 'movies' : type;
                 publish(type, 'saving-categories');
-                await this.db.saveXtreamCategories(
-                    playlist._id,
-                    categories,
-                    categoryType,
-                    saved.hiddenCategories
-                        .filter(
-                            (category) => category.categoryType === categoryType
-                        )
-                        .map((category) => category.xtreamId),
-                    this.locks.lockedXtreamIds(playlist._id, categoryType)
-                );
+                const hiddenIds = saved.hiddenCategories
+                    .filter(({ categoryType: kind }) => kind === categoryType)
+                    .map(({ xtreamId }) => xtreamId);
+                const saveCategories = (lockedIds: number[]) =>
+                    this.db.saveXtreamCategories(
+                        playlist._id,
+                        categories,
+                        categoryType,
+                        hiddenIds,
+                        lockedIds,
+                        retainedCategoryIds
+                    );
+                await (startup
+                    ? this.locks.withXtreamCategoryLocks(
+                          playlist._id,
+                          categoryType,
+                          saveCategories
+                      )
+                    : saveCategories(
+                          this.locks.lockedXtreamIds(playlist._id, categoryType)
+                      ));
                 publish(type, 'saving-content', 0, content.length);
                 const count = await this.db.saveXtreamContent(
                     playlist._id,
@@ -218,11 +265,18 @@ export class XtreamSelectedCatalogRefreshService {
                 );
                 if (content.length > 0 && count === 0)
                     throw new Error('Saving the refreshed catalog failed.');
-                await this.commit.setState(
-                    playlist,
-                    `xtream-import-status:${playlist._id}:${type}`,
-                    'completed'
-                );
+                if (startup) {
+                    updateDate = await firstValueFrom(
+                        this.playlists.completeXtreamStartupRefresh(playlist)
+                    );
+                    if (updateDate === false) throw STARTUP_REFRESH_SUPERSEDED;
+                } else {
+                    await this.commit.setState(
+                        playlist,
+                        `xtream-import-status:${playlist._id}:${type}`,
+                        'completed'
+                    );
+                }
                 incomplete.delete(type);
             }
             publish(null, 'restoring');
@@ -240,7 +294,7 @@ export class XtreamSelectedCatalogRefreshService {
                         this.deferred,
                         playlist._id,
                         prepared.snapshot,
-                        available,
+                        types,
                         () =>
                             this.commit.setState(
                                 playlist,
@@ -250,8 +304,8 @@ export class XtreamSelectedCatalogRefreshService {
                     );
                 }
             );
-            if (result === 'consume-failed')
-                throw new Error('Could not finish source restore.');
+            if (result === 'consume-failed') throw new Error('Restore failed.');
+            return updateDate === false ? false : { updateDate };
         } catch (error) {
             let rollbackSucceeded = false;
             if (
@@ -326,7 +380,8 @@ export class XtreamSelectedCatalogRefreshService {
                 this.pending.getSnapshotOrThrow(playlist._id)?.revision ===
                     snapshot.revision
             ) {
-                if (historyPrepared)
+                // The merged journal may contain watches from before this attempt.
+                if (createdHistoryRecovery)
                     await clearCatalogHistoryRecovery(this.db, playlist._id);
                 if (!this.pending.clear(playlist._id, snapshot.state))
                     throw new Error('Could not cancel source recovery.');
@@ -343,62 +398,28 @@ export class XtreamSelectedCatalogRefreshService {
                             'failed'
                         );
                     } finally {
-                        if (
-                            !(await this.db.clearXtreamImportCache(
-                                playlist._id,
-                                type
-                            ))
-                        )
-                            cleanupFailed = true;
+                        const cleared = await this.db.clearXtreamImportCache(
+                            playlist._id,
+                            type
+                        );
+                        cleanupFailed ||= !cleared;
                     }
                 } catch {
                     cleanupFailed = true;
                 }
             }
+            if (!cleanupFailed && !connectionChanged && updateDate !== false)
+                return { updateDate, recoveryFailed: true };
+            notifyFailedStartup = startup !== undefined && replacementStarted;
             if (cleanupFailed)
                 throw new Error('Could not clear incomplete catalog cache.');
+            if (error === STARTUP_REFRESH_SUPERSEDED) return false;
             throw error;
         } finally {
             this.progressState.set(null);
             release();
+            if (notifyFailedStartup)
+                this.activity.notifyLiveCatalogReplacement(playlist._id, true);
         }
-    }
-
-    private async markUnfinished(
-        playlistId: string,
-        type: XtreamContentType
-    ): Promise<void> {
-        if (
-            !(await this.db.setXtreamImportStatus(
-                playlistId,
-                type,
-                'importing'
-            ))
-        )
-            throw new Error('Could not retain unfinished catalog state.');
-    }
-
-    private async request<T>(
-        playlist: PlaylistMeta,
-        action: string
-    ): Promise<T[]> {
-        const response = await this.data.sendIpcEvent<{
-            type?: string;
-            payload?: unknown;
-        }>(XTREAM_REQUEST, {
-            url: normalizeXtreamServerUrl(playlist.serverUrl ?? ''),
-            ...(playlist.userAgent?.trim()
-                ? { userAgent: playlist.userAgent.trim() }
-                : {}),
-            params: {
-                username: playlist.username?.trim(),
-                password: playlist.password?.trim(),
-                action,
-            },
-        });
-        if (response?.type === 'ERROR' || !Array.isArray(response?.payload)) {
-            throw new Error('The source did not return a valid catalog.');
-        }
-        return response.payload as T[];
     }
 }

@@ -25,6 +25,7 @@ import {
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 import { ChannelListContainerComponent } from './channel-list-container.component';
+import { M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY } from './epg-enrichment.util';
 
 function createChannel(id: string, url: string): Channel {
     return {
@@ -73,6 +74,7 @@ describe('ChannelListContainerComponent', () => {
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
         epgAvailable$: BehaviorSubject<boolean>;
+        epgDataRefreshed$: Subject<void>;
         getChannelMetadataForChannels: jest.Mock;
         getCurrentProgramsForChannels: jest.Mock;
     };
@@ -88,6 +90,7 @@ describe('ChannelListContainerComponent', () => {
         globalEpgUrls = signal([]);
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
+            epgDataRefreshed$: new Subject<void>(),
             getChannelMetadataForChannels: jest
                 .fn()
                 .mockReturnValue(of(new Map())),
@@ -374,31 +377,37 @@ describe('ChannelListContainerComponent', () => {
         ).toBe('Fresh');
     });
 
-    it('refreshes visible channel EPG when playlist EPG URLs arrive after channels', () => {
+    it('skips programme lookups until an EPG source is configured while preserving XMLTV logo fallback for logo-less channels', () => {
         runtimeCapabilities.supportsEpg = true;
 
         fixture.detectChanges();
+        const withLogo = createChannel(
+            'has-logo',
+            'https://example.com/has-logo.m3u8'
+        );
+        withLogo.tvg.logo = 'https://cdn.example.com/existing.png';
         fixture.componentInstance.channelList = [
             createChannel('guide-news', 'https://example.com/news.m3u8'),
+            withLogo,
         ];
-        expect(epgService.getCurrentProgramsForChannels).toHaveBeenCalledWith(
+        expect(epgService.getCurrentProgramsForChannels).not.toHaveBeenCalled();
+        expect(epgService.getChannelMetadataForChannels).toHaveBeenCalledWith(
             ['guide-news'],
             undefined
         );
-        epgService.getCurrentProgramsForChannels.mockClear();
         epgService.getChannelMetadataForChannels.mockClear();
 
         activePlaylistSignal.set({
             _id: 'playlist-1',
             title: 'Playlist One',
-            count: 1,
+            count: 2,
             importDate: '2026-04-11T00:00:00.000Z',
             epgUrls: ['https://playlist.example.com/guide.xml'],
         } as PlaylistMeta);
         fixture.detectChanges();
 
         expect(epgService.getCurrentProgramsForChannels).toHaveBeenCalledWith(
-            ['guide-news'],
+            ['guide-news', 'has-logo'],
             { sourceUrls: ['https://playlist.example.com/guide.xml'] }
         );
         expect(epgService.getChannelMetadataForChannels).toHaveBeenCalledWith(
@@ -505,5 +514,216 @@ describe('ChannelListContainerComponent', () => {
         expect(favorites[0]).toBe(sports);
         expect(favorites[1]).toBe(firstDuplicate);
         expect(urlReadCount).toBe(3);
+    });
+
+    it('skips scanning channels for favorites and recents when those lists are empty', async () => {
+        let urlReadCount = 0;
+        const tracked = createTrackedUrlChannel('ch-1', 'url-1', () => {
+            urlReadCount += 1;
+        });
+        fixture.componentInstance.channelList = [tracked];
+        favoriteChannelIds$.next([]);
+        urlReadCount = 0;
+
+        const favorites = await firstValueFrom(
+            fixture.componentInstance.favorites$
+        );
+        expect(favorites).toEqual([]);
+        expect(fixture.componentInstance.recentChannelItems()).toEqual([]);
+        expect(urlReadCount).toBe(0);
+
+        fixture.componentRef.setInput('recentItems', [
+            {
+                id: 'r-1',
+                url: 'url-1',
+                title: 'Ch 1',
+                source: 'm3u',
+                added_at: '2026-04-11T00:00:00.000Z',
+            },
+        ]);
+        fixture.componentInstance.channelList = [];
+        expect(fixture.componentInstance.recentChannelItems()).toEqual([]);
+    });
+
+    it('keeps only non-empty icons, gates 30s progress ticks, and clears maps when EPG sources are removed', () => {
+        jest.useFakeTimers();
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                start: '2026-04-11T10:00:00.000Z',
+                                stop: '2026-04-11T11:00:00.000Z',
+                                channel: 'guide-news',
+                                title: 'News',
+                                desc: null,
+                                category: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                id: 'guide-news',
+                                displayName: 'News',
+                                iconUrl: ' https://cdn.example.com/news.png ',
+                            },
+                        ],
+                        [
+                            'guide-empty',
+                            {
+                                id: 'guide-empty',
+                                displayName: 'Empty',
+                                iconUrl: '   ',
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            expect(fixture.componentInstance.progressTick()).toBe(0);
+
+            // Empty channelEpgMap does not tick.
+            jest.advanceTimersByTime(30_000);
+            expect(fixture.componentInstance.progressTick()).toBe(0);
+
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            expect(fixture.componentInstance.channelIconMap().get('guide-news')).toBe(
+                'https://cdn.example.com/news.png'
+            );
+            expect(fixture.componentInstance.channelIconMap().has('guide-empty')).toBe(
+                false
+            );
+
+            // Active EPG with entries ticks every 30 s.
+            jest.advanceTimersByTime(30_000);
+            expect(fixture.componentInstance.progressTick()).toBe(1);
+
+            // Removing all EPG sources clears programme map and stops ticking while keeping XMLTV logo fallback.
+            globalEpgUrls.set([]);
+            fixture.detectChanges();
+            expect(fixture.componentInstance.channelEpgMap().size).toBe(0);
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/news.png');
+
+            const tickBefore = fixture.componentInstance.progressTick();
+            epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.getChannelMetadataForChannels.mockClear();
+            jest.advanceTimersByTime(60_000);
+            expect(fixture.componentInstance.progressTick()).toBe(tickBefore);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+
+            // Background imports or mapping edits notify epgDataRefreshed$, refreshing logo metadata.
+            epgService.getChannelMetadataForChannels.mockClear();
+            epgService.epgDataRefreshed$.next();
+            jest.advanceTimersByTime(2_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('restores previous EPG polling, icon map, and progress ticks when the rollback kill switch is off', () => {
+        jest.useFakeTimers();
+        localStorage.setItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY, 'off');
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                id: 'guide-news',
+                                displayName: 'News',
+                                iconUrl: '',
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledWith(['guide-news'], undefined);
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('');
+
+            jest.advanceTimersByTime(30_000);
+            expect(fixture.componentInstance.progressTick()).toBe(1);
+        } finally {
+            localStorage.removeItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY);
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('delegates logo metadata when aggregate supportsEpg is false and skips metadata when all channels have tvg-logo', () => {
+        runtimeCapabilities.supportsEpg = false;
+        epgService.getChannelMetadataForChannels.mockReturnValue(
+            of(
+                new Map([
+                    [
+                        'guide-news',
+                        {
+                            id: 'guide-news',
+                            displayName: 'News',
+                            iconUrl: 'https://cdn.example.com/news.png',
+                        },
+                    ],
+                ])
+            )
+        );
+
+        fixture.detectChanges();
+        fixture.componentInstance.channelList = [
+            createChannel('guide-news', 'https://example.com/news.m3u8'),
+        ];
+
+        expect(epgService.getChannelMetadataForChannels).toHaveBeenCalledWith(
+            ['guide-news'],
+            undefined
+        );
+        expect(
+            fixture.componentInstance.channelIconMap().get('guide-news')
+        ).toBe('https://cdn.example.com/news.png');
+
+        epgService.getChannelMetadataForChannels.mockClear();
+        const withLogo = createChannel(
+            'has-logo',
+            'https://example.com/has-logo.m3u8'
+        );
+        withLogo.tvg.logo = 'https://cdn.example.com/existing.png';
+        fixture.componentInstance.channelList = [withLogo];
+
+        expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.channelIconMap().size).toBe(0);
     });
 });
