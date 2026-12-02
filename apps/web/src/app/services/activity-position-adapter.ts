@@ -297,9 +297,12 @@ export class ActivityPositionAdapter {
         sourceId: string,
         includeSeriesResets = false
     ): Promise<PlaybackPositionData[]> {
+        // A profile never reads the household store, so its failure can't fail the profile's reads.
         return this.project(
             sourceId,
-            await raw.getAllPlaybackPositions(sourceId),
+            this.householdRaw
+                ? await raw.getAllPlaybackPositions(sourceId)
+                : [],
             includeSeriesResets
         );
     }

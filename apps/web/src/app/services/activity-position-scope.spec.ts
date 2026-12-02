@@ -161,4 +161,23 @@ describe('activity position scope', () => {
         ]);
         expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
     });
+
+    it("reads a profile's positions without touching the household store", async () => {
+        const { raw, source } = rawStore();
+        raw.getAllPlaybackPositions.mockRejectedValue(
+            new Error('Synthetic household read failure')
+        );
+        const kids = setup(KIDS).adapter;
+        await kids.invoke(
+            source,
+            'savePlaybackPosition',
+            ['src', { ...kidsMovie, activitySessionId: 's1' }],
+            true
+        );
+        const seen = (await kids.invoke(source, 'getAllPlaybackPositions', [
+            'src',
+        ])) as PlaybackPositionData[];
+        expect(seen.map((p) => p.contentXtreamId)).toEqual([42]);
+        expect(raw.getAllPlaybackPositions).not.toHaveBeenCalled();
+    });
 });
