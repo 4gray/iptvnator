@@ -97,9 +97,21 @@ export interface DownloadSeriesEpisodeSnapshotInput extends DownloadSnapshotFiel
     episode: DownloadEpisodeMetadata;
 }
 
-function text(value: string | undefined): string | undefined {
-    const normalized = value?.trim();
+export function downloadMetadataText(value: unknown): string | undefined {
+    if (
+        value === null ||
+        value === undefined ||
+        typeof value === 'object' ||
+        typeof value === 'function'
+    ) {
+        return undefined;
+    }
+    const normalized = String(value).trim();
     return normalized ? normalized : undefined;
+}
+
+function text(value: unknown): string | undefined {
+    return downloadMetadataText(value);
 }
 
 function identifier(value: string | number | undefined): string | undefined {
@@ -205,7 +217,7 @@ function stringList(
     values: readonly string[] | undefined,
     limit: number
 ): string[] | undefined {
-    if (!values) {
+    if (!Array.isArray(values)) {
         return undefined;
     }
     const normalized: string[] = [];
@@ -225,6 +237,9 @@ function stringList(
 }
 
 function person(value: DownloadMetadataPerson): DownloadMetadataPerson | null {
+    if (!value || typeof value !== 'object') {
+        return null;
+    }
     const name = text(value.name);
     if (!name) {
         return null;
@@ -243,7 +258,7 @@ function person(value: DownloadMetadataPerson): DownloadMetadataPerson | null {
 function people(
     values: readonly DownloadMetadataPerson[] | undefined
 ): DownloadMetadataPerson[] | undefined {
-    if (!values) {
+    if (!Array.isArray(values)) {
         return undefined;
     }
     const normalized: DownloadMetadataPerson[] = [];
@@ -291,8 +306,8 @@ function snapshotFields(input: DownloadSnapshotFields) {
 
     return {
         version: 1 as const,
-        language: input.language.trim(),
-        title: input.title.trim(),
+        language: text(input.language) ?? '',
+        title: text(input.title) ?? '',
         ...(originalTitle === undefined ? {} : { originalTitle }),
         ...(plot === undefined ? {} : { plot }),
         ...(releaseDate === undefined ? {} : { releaseDate }),

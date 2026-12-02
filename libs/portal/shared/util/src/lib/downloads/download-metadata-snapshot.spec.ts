@@ -100,6 +100,34 @@ describe('download metadata snapshot factories', () => {
         });
     });
 
+    it('coerces numeric provider text fields and omits unusable objects', () => {
+        const snapshot = createSeriesEpisodeDownloadSnapshot({
+            language: 'en',
+            title: 'Signal House',
+            plot: 1600 as unknown as string,
+            genres: [
+                1600 as unknown as string,
+                { title: 'object genre' } as unknown as string,
+            ],
+            episode: {
+                title: 1600 as unknown as string,
+                plot: 42 as unknown as string,
+                stillUrl: 99 as unknown as string,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            },
+        });
+
+        expect(snapshot.plot).toBe('1600');
+        expect(snapshot.genres).toEqual(['1600']);
+        expect(snapshot.episode).toEqual({
+            title: '1600',
+            plot: '42',
+            seasonNumber: 1,
+            episodeNumber: 1,
+        });
+    });
+
     it('stores a numeric provider category id as a string', () => {
         const episode = {
             seasonNumber: 1,
