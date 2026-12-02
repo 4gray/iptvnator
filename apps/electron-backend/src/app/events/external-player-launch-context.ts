@@ -182,6 +182,25 @@ export function buildExternalPlayerSpawnSpec(
 
 export { parseExternalPlayerArguments };
 
+const MPV_FORCE_WINDOW_ARGUMENT = '--force-window=yes';
+
+/**
+ * mpv only creates its window once it has video, so an audio-only radio
+ * stream plays with no window to control it unless the window is forced. A
+ * user argument decides the question itself: IPTVnator must not append its
+ * own value after one, because mpv keeps the last occurrence.
+ */
+export function mpvArgumentsSetForceWindow(
+    customArguments: ExternalPlayerArgumentsInput
+): boolean {
+    return parseExternalPlayerArguments(customArguments).some(
+        (argument) =>
+            argument === '--force-window' ||
+            argument === '--no-force-window' ||
+            argument.startsWith('--force-window=')
+    );
+}
+
 export function buildFreshMpvArgs(
     socketPath: string | null,
     options: {
@@ -190,14 +209,25 @@ export function buildFreshMpvArgs(
         headerArgument?: string;
         title: string;
         startTime?: number;
+        customArguments?: ExternalPlayerArgumentsInput;
     }
 ): string[] {
-    const { userAgent, referer, headerArgument, title, startTime } = options;
+    const {
+        userAgent,
+        referer,
+        headerArgument,
+        title,
+        startTime,
+        customArguments,
+    } = options;
     return [
         ...(socketPath
             ? [`--input-ipc-server=${socketPath}`, '--idle=yes']
             : []),
         '--ytdl=no',
+        ...(mpvArgumentsSetForceWindow(customArguments)
+            ? []
+            : [MPV_FORCE_WINDOW_ARGUMENT]),
         ...(userAgent ? [`--user-agent=${userAgent}`] : []),
         ...(referer ? [`--referrer=${referer}`] : []),
         ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),

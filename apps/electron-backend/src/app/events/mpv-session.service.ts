@@ -245,6 +245,7 @@ async function launchMpvPlayer(
             headerArgument: joinMpvHeaderFields(headerFields),
             title,
             startTime,
+            customArguments: customMpvArguments,
         });
 
         const guideLaunch = !!session.launchId && !contentInfo;
