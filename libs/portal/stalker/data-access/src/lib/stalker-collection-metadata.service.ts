@@ -121,8 +121,12 @@ export class StalkerCollectionMetadataService {
             .map((candidate) => resolveStalkerArtwork(base, candidate))
             .find((url) => url && !stalkerCoverMatch(hydrated, url));
         const match = stalkerCoverMatch(favorite, cover);
+        const original = match && resolveStalkerArtwork(base, match.original);
         const favoriteProviderCover = match
-            ? resolveStalkerArtwork(base, match.original)
+            ? (original ??
+              stalkerArtworkCandidates(favorite)
+                  .map((candidate) => resolveStalkerArtwork(base, candidate))
+                  .find((url) => url && !stalkerCoverMatch(favorite, url)))
             : cover;
         return {
             ...hydrated,
@@ -133,6 +137,9 @@ export class StalkerCollectionMetadataService {
                 ...(match && {
                     tmdbMatch: {
                         ...match,
+                        original: original
+                            ? match.original
+                            : favoriteProviderCover,
                         mediaType: reference.kind === 'series' ? 'tv' : 'movie',
                     },
                 }),

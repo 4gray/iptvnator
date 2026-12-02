@@ -228,18 +228,25 @@ export class DashboardHeroSlidesPresenter {
             !isLive && this.heroTmdb.isEnabled()
                 ? this.heroTmdb.keyFor(item, matchPosition)
                 : null;
-        const extras = tmdbKey
-            ? (this.heroTmdb.recoveredExtrasFor(tmdbKey) ??
-              this.tmdbExtras().get(tmdbKey) ??
-              null)
-            : null;
+        const failedImages = this.failedImages();
+        const favoriteUrl = item.stalker_item?.favoriteArtwork?.url;
+        const recoveryKey =
+            tmdbKey && favoriteUrl && failedImages[favoriteUrl]
+                ? this.heroTmdb.keyFor(item, matchPosition, favoriteUrl)
+                : tmdbKey;
+        const extras =
+            tmdbKey && recoveryKey
+                ? (this.heroTmdb.recoveredExtrasFor(recoveryKey) ??
+                  this.heroTmdb.recoveredExtrasFor(tmdbKey) ??
+                  this.tmdbExtras().get(tmdbKey) ??
+                  null)
+                : null;
         const details =
             source.kind === 'live'
                 ? liveDetails
                 : isLive
                   ? this.liveEpg.heroDetailsFor(item)
                   : null;
-        const failedImages = this.failedImages();
         const savedArtwork = selectDashboardSavedArtwork(item, {
             stalkerBase: () => {
                 const playlist = this.data

@@ -216,6 +216,34 @@ describe('received Stalker collection metadata', () => {
         });
     });
 
+    it('keeps a favorite provider screenshot alongside a saved TMDB cover', () => {
+        const cover = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+        const providerCover = 'https://portal.example/artwork/screenshot.jpg';
+        const playlist = {
+            ...source,
+            favorites: [
+                {
+                    ...fresh,
+                    cover,
+                    screenshot_uri: '/artwork/screenshot.jpg',
+                    info: {
+                        movie_image: cover,
+                        tmdb_id: 42,
+                        tmdb_match_mode: 'automatic',
+                    },
+                },
+            ],
+            recentlyViewed: [sparse],
+        };
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: providerCover,
+            favoriteArtwork: {
+                url: cover,
+                tmdbMatch: { original: providerCover },
+            },
+        });
+    });
+
     it('keeps nested TMDB history artwork separate from the projected provider cover', () => {
         const movieImage = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
         const info = {
