@@ -56,7 +56,7 @@ export class ProfileSwitchService {
      * shown and the scope that writes reach never differ. It does not run when
      * the device is already on `scope` or a newer switch took over.
      */
-    apply(scope: PersonalScope, moved?: () => void): Promise<void> {
+    apply(scope: PersonalScope, moved?: () => boolean | void): Promise<void> {
         this.target = scope;
         // A switch still re-listing over the network must not keep this
         // device on a profile the runtime has already left (start-up gave
@@ -73,7 +73,7 @@ export class ProfileSwitchService {
 
     private async switchTo(
         scope: PersonalScope,
-        moved?: () => void
+        moved?: () => boolean | void
     ): Promise<void> {
         if (this.settled === scope && activePersonalScope() === scope) return;
         const activity = this.injector.get(ActivitySyncRuntime);
@@ -84,8 +84,10 @@ export class ProfileSwitchService {
         // fell back to Default): the newer apply owns the switch.
         if (this.target !== scope) return;
         this.rescoping = true;
+        let accepted = false;
         try {
-            this.move(scope, moved);
+            accepted = this.move(scope, moved);
+            if (!accepted) return;
             // A scope change rebuilds each client on its next use; list afresh.
             await Promise.all([
                 activity.refresh().catch(noop),
@@ -101,18 +103,25 @@ export class ProfileSwitchService {
             announceActivityChange();
         } finally {
             this.rescoping = false;
-            this.settled = scope;
+            if (accepted) this.settled = scope;
         }
     }
 
-    private move(scope: PersonalScope, moved?: () => void): void {
-        if (scope === activePersonalScope()) return;
+    /** False when the runtime refused the destination at commit: the scope stays where it was. */
+    private move(scope: PersonalScope, moved?: () => boolean | void): boolean {
+        if (scope === activePersonalScope()) return true;
+        const previous = activePersonalScope();
         setActivePersonalScope(scope);
+        // Refused (removed or disabled meanwhile): no reader hears of a scope it never used.
+        if (moved?.() === false) {
+            setActivePersonalScope(previous);
+            return false;
+        }
         this.injector
             .get(Store)
             .dispatch(PlaylistActions.personalScopeChanged());
-        moved?.();
         window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        return true;
     }
 
     /** What the old profile owes is sent, or stays queued under its own scope, before the scope moves. */

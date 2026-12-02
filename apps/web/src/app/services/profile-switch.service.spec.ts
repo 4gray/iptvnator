@@ -290,4 +290,13 @@ describe('ProfileSwitchService', () => {
         expect(activePersonalScope()).toBe(KIDS);
         stop();
     });
+
+    it('stays on the old scope and tells no reader when the destination is refused', async () => {
+        const { service, events, log, stop } = setup();
+        await service.apply(KIDS, () => false);
+        expect(activePersonalScope()).toBe('shared');
+        expect(events.some((e) => e.endsWith(`@${KIDS}`))).toBe(false);
+        expect(log.some((e) => e.endsWith(`@${KIDS}`))).toBe(false);
+        stop();
+    });
 });
