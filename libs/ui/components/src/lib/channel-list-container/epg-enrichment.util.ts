@@ -2,6 +2,27 @@ import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 
 /**
+ * Temporary rollback kill switch for the M3U channel-list EPG polling gate,
+ * sparse EPG/icon maps, and empty recent/favorites shortcuts. Set
+ * `localStorage['m3u-channel-list:epg-fast-path'] = 'off'` to restore the
+ * previous behavior. Scheduled for removal within two releases.
+ */
+export const M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY =
+    'm3u-channel-list:epg-fast-path';
+
+export function isM3uChannelListFastPathEnabled(): boolean {
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}
+
+/**
  * Per-channel EPG metadata stored in a side-car map keyed by EPG lookup key.
  * Replaces the older EnrichedChannel pattern that spread-cloned every channel
  * on every progressTick (~30 s).
@@ -62,8 +83,12 @@ export function buildChannelEpgMetadataMap(
     channelEpgMap: Map<string, EpgProgram | null>,
     now: number = Date.now()
 ): Map<string, ChannelEpgMetadata> {
+    const skipNullEntries = isM3uChannelListFastPathEnabled();
     const result = new Map<string, ChannelEpgMetadata>();
     channelEpgMap.forEach((program, channelId) => {
+        if (skipNullEntries && !program) {
+            return;
+        }
         result.set(channelId, {
             epgProgram: program,
             progressPercentage: calculateEpgProgress(program, now),
