@@ -97,7 +97,7 @@ export interface DownloadSeriesEpisodeSnapshotInput extends DownloadSnapshotFiel
     episode: DownloadEpisodeMetadata;
 }
 
-export function downloadMetadataText(value: unknown): string | undefined {
+export function downloadMetadataString(value: unknown): string | undefined {
     if (
         value === null ||
         value === undefined ||
@@ -106,12 +106,12 @@ export function downloadMetadataText(value: unknown): string | undefined {
     ) {
         return undefined;
     }
-    const normalized = String(value).trim();
-    return normalized ? normalized : undefined;
+    return String(value);
 }
 
 function text(value: unknown): string | undefined {
-    return downloadMetadataText(value);
+    const normalized = downloadMetadataString(value)?.trim();
+    return normalized ? normalized : undefined;
 }
 
 function identifier(value: string | number | undefined): string | undefined {

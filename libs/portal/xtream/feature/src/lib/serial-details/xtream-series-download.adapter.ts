@@ -1,7 +1,7 @@
 import type { SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data-access';
 import {
     createSeriesEpisodeDownloadSnapshot,
-    downloadMetadataText,
+    downloadMetadataString,
     type DownloadMovieSnapshotInput,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -91,7 +91,7 @@ export function createXtreamSeriesDownloadAdapter(
             const serverUrl = options.serverUrl;
             const username = options.username;
             const password = options.password;
-            const episodeId = downloadMetadataText(episode.id);
+            const episodeId = downloadMetadataString(episode.id);
             const xtreamId = positiveSafeInteger(episode.id);
             const seriesXtreamId = positiveSafeInteger(options.seriesId);
             const seasonNumber = downloadSeasonNumber(
@@ -129,7 +129,7 @@ export function createXtreamSeriesDownloadAdapter(
                 prepare: async () => {
                     const info = episodeInfo(episode);
                     const extension =
-                        downloadMetadataText(episode.container_extension) ??
+                        downloadMetadataString(episode.container_extension) ||
                         'mp4';
                     const url = episodeDownloadUrl(
                         serverUrl,
@@ -147,16 +147,16 @@ export function createXtreamSeriesDownloadAdapter(
                     )}E${String(episodeNumber).padStart(2, '0')}`;
 
                     const seriesTitle =
-                        downloadMetadataText(options.title) ?? 'Series';
-                    const episodeTitle = downloadMetadataText(episode.title);
-                    const episodePlot = downloadMetadataText(info?.plot);
-                    const stillUrl = downloadMetadataText(info?.movie_image);
+                        downloadMetadataString(options.title) || 'Series';
+                    const episodeTitle = downloadMetadataString(episode.title);
+                    const episodePlot = downloadMetadataString(info?.plot);
+                    const stillUrl = downloadMetadataString(info?.movie_image);
+                    const episodeTitleSuffix =
+                        episodeTitle === undefined ? '' : ` - ${episodeTitle}`;
 
                     return {
                         ...identity,
-                        title: `${seriesTitle} - ${episodeCode}${
-                            episodeTitle ? ` - ${episodeTitle}` : ''
-                        }`,
+                        title: `${seriesTitle} - ${episodeCode}${episodeTitleSuffix}`,
                         url,
                         posterUrl: stillUrl,
                         headers: {
