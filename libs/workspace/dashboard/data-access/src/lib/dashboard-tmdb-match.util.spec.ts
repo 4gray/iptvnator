@@ -269,11 +269,14 @@ describe('dashboard TMDB match choice', () => {
                 undefined,
                 undefined,
                 undefined,
-                { failedPosterUrl }
+                { failedPosterUrls: [failedPosterUrl] }
             );
             expect(result?.details).toEqual({ id: 5 });
             expect(enrichTv).toHaveBeenCalledWith(
-                expect.objectContaining({ confirmedTmdbId: 5, failedPosterUrl })
+                expect.objectContaining({
+                    confirmedTmdbId: 5,
+                    failedPosterUrls: [failedPosterUrl],
+                })
             );
         });
 
@@ -307,7 +310,7 @@ describe('dashboard TMDB match choice', () => {
                     undefined,
                     undefined,
                     undefined,
-                    { failedPosterUrl: url, failedFavoritePosterUrl: url }
+                    { failedPosterUrls: [url], failedFavoritePosterUrl: url }
                 );
             const result = await recover();
             expect(result?.details).toEqual({ id: 5 });

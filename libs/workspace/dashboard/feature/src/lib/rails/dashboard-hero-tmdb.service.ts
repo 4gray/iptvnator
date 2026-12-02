@@ -181,15 +181,15 @@ export class DashboardHeroTmdbService {
             return Promise.resolve(null);
         }
         const cached = this.memo.get(key);
-        if (cached && !poster?.failedPosterUrl) {
+        const failedPosterUrls = poster?.failedPosterUrls;
+        if (cached && !failedPosterUrls?.length) {
             if (!poster?.retryMissingPoster) return cached;
             return cached.then((extras) => {
                 if (extras?.posterUrl) return extras;
-                if (this.memo.get(key) === cached) this.memo.delete(key);
-                return this.getExtras(item, position, key, {
-                    ...poster,
-                    retryMissingPoster: false,
-                });
+                const current = this.memo.get(key);
+                if (current && current !== cached) return current;
+                this.memo.delete(key);
+                return this.getExtras(item, position, key, poster);
             });
         }
 
@@ -202,16 +202,16 @@ export class DashboardHeroTmdbService {
         ).then((extras) =>
             this.lookupRevision() === revision ? extras : null
         );
-        const failedPosterUrl = poster?.failedPosterUrl;
-        if (failedPosterUrl) {
+        if (failedPosterUrls?.length) {
             if (cached) {
                 void Promise.all([cached, pending]).then(
                     ([previous, updated]) => {
                         if (
                             this.memo.get(key) === cached &&
-                            previous?.posterUrl === failedPosterUrl &&
+                            previous?.posterUrl &&
+                            failedPosterUrls.includes(previous.posterUrl) &&
                             updated?.posterUrl &&
-                            updated.posterUrl !== failedPosterUrl
+                            !failedPosterUrls.includes(updated.posterUrl)
                         ) {
                             this.memo.set(key, Promise.resolve(updated));
                         }

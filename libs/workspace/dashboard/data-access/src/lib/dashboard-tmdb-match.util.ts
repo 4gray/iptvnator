@@ -6,6 +6,7 @@ import type {
     TmdbMovieDetails,
     TmdbTvDetails,
 } from '@iptvnator/services';
+import type { TmdbPosterRetry } from '@iptvnator/shared/tmdb';
 import {
     type PlaybackPositionData,
     PortalActivityItem,
@@ -29,9 +30,7 @@ export interface DashboardTmdbResolution {
     readonly details: TmdbMovieDetails | TmdbTvDetails | null;
 }
 
-export interface DashboardTmdbPosterOptions {
-    readonly failedPosterUrl?: string;
-    readonly retryMissingPoster?: boolean;
+export interface DashboardTmdbPosterOptions extends TmdbPosterRetry {
     readonly failedFavoritePosterUrl?: string;
 }
 
@@ -139,7 +138,7 @@ function toQuery(
     attempt: DashboardTmdbAttempt,
     poster?: DashboardTmdbPosterOptions
 ) {
-    const failedPosterUrl = poster?.failedPosterUrl;
+    const { failedPosterUrls, retryMissingPoster } = poster ?? {};
     return {
         title: attempt.title,
         originalTitle: attempt.originalTitle,
@@ -148,7 +147,8 @@ function toQuery(
         ...(attempt.confirmedTmdbId !== undefined && {
             confirmedTmdbId: attempt.confirmedTmdbId,
         }),
-        ...(failedPosterUrl && { failedPosterUrl }),
+        ...(failedPosterUrls?.length && { failedPosterUrls }),
+        ...(retryMissingPoster && { retryMissingPoster }),
     };
 }
 
@@ -211,7 +211,7 @@ export async function resolveDashboardTmdbDetails(
             const details = await enrichment.getDetailsForMatch(
                 identity.mediaType,
                 choice.tmdbId,
-                poster?.failedPosterUrl
+                poster
             );
             return details ? { attempt, details } : null;
         }

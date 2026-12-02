@@ -148,15 +148,15 @@ describe('DashboardHeroTmdbService', () => {
             const service = createService();
             const first = await service.getExtras(xtreamMovie);
             const key = service.keyFor(xtreamMovie);
+            const failedPosterUrls = first?.posterUrl ? [first.posterUrl] : [];
+            expect(failedPosterUrls).toHaveLength(1);
             const refreshed = await service.getExtras(xtreamMovie, null, key, {
-                failedPosterUrl: first?.posterUrl ?? undefined,
+                failedPosterUrls,
             });
             expect(refreshed?.posterUrl).toContain('synthetic-new.jpg');
-            expect(getDetailsForMatch).toHaveBeenLastCalledWith(
-                'movie',
-                604,
-                first?.posterUrl
-            );
+            expect(getDetailsForMatch).toHaveBeenLastCalledWith('movie', 604, {
+                failedPosterUrls,
+            });
             expect(await service.getExtras(xtreamMovie)).toEqual(refreshed);
             expect(getDetailsForMatch).toHaveBeenCalledTimes(2);
         });

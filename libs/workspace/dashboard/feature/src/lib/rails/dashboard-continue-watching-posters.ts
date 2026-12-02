@@ -76,29 +76,44 @@ export function createContinueWatchingPosters(
         const failedFavoritePosterUrl = failedFavoritePoster(item);
         const key = tmdb.keyFor(item, position, failedFavoritePosterUrl);
         const results = posters();
+        const failedUrls: string[] = [];
         const recoveries = [...(failedImages().get(cardId(item)) ?? [])]
-            .reverse()
             .filter(
                 ([url, failure]) =>
                     isTmdbArtwork(url) &&
                     (failure.lookupKey === undefined ||
                         failure.lookupKey === key)
             )
-            .map(([url, failure]) => ({
-                key: JSON.stringify([key, url]),
-                failedUrl: url,
-                ...failure,
-            }));
-        const failed = recoveries.find(
+            .map(([url, failure]) => {
+                failedUrls.push(url);
+                return {
+                    key: JSON.stringify([key, ...failedUrls]),
+                    url,
+                    ...failure,
+                };
+            })
+            .reverse();
+        const activeFailures = recoveries.filter(
             ({ retryImage }) => retryImage !== 'released'
         );
-        const requestKey = failed?.key ?? key;
-        const candidateKeys = [...recoveries.map((entry) => entry.key), key];
+        const [failed] = activeFailures;
+        const failedPosterUrls = failed
+            ? activeFailures.reverse().map(({ url }) => url)
+            : undefined;
+        const requestKey = failedPosterUrls
+            ? JSON.stringify([key, ...failedPosterUrls])
+            : key;
+        const candidateKeys = [
+            ...new Set([
+                ...recoveries.map((entry) => entry.key),
+                requestKey,
+                key,
+            ]),
+        ];
         const previousKey =
             failed?.source === 'lookup'
                 ? candidateKeys.find(
-                      (candidateKey) =>
-                          results.get(candidateKey) === failed.failedUrl
+                      (candidateKey) => results.get(candidateKey) === failed.url
                   )
                 : undefined;
         return {
@@ -117,7 +132,7 @@ export function createContinueWatchingPosters(
                           retryAt.get(requestKey) ?? 0,
                           (previousKey && retryAt.get(previousKey)) || 0
                       ),
-            failedPosterUrl: failed?.failedUrl,
+            failedPosterUrls,
             failedFavoritePosterUrl,
         };
     };
@@ -141,7 +156,7 @@ export function createContinueWatchingPosters(
                 requestKey,
                 poster,
                 nextRequestAt,
-                failedPosterUrl,
+                failedPosterUrls,
                 failedFavoritePosterUrl,
             } = posterLookup(item);
             if (poster || nextRequestAt > performance.now()) continue;
@@ -150,7 +165,7 @@ export function createContinueWatchingPosters(
             untracked(() => {
                 void tmdb
                     .getExtras(item, position, key, {
-                        failedPosterUrl,
+                        failedPosterUrls,
                         failedFavoritePosterUrl,
                         ...(retryMissingPoster && { retryMissingPoster }),
                     })

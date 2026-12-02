@@ -272,11 +272,11 @@ all, and none inside the hero.
        Stalker artwork candidates include the history entry's saved covers
        and screenshot plus the matching favorite's cover. URLs resolve against
        the portal. The favorite's confirmed automatic TMDB ID can look up a
-       replacement if its own cover fails. A failed saved TMDB poster can
-       refresh details that still point to its URL. Newly fetched posters
-       retry the download before refreshing metadata. Saved-poster recovery
-       shares results and retry delays only for cards with the same lookup
-       and failed URL. Image errors apply to the currently selected artwork.
+       replacement if its own cover fails. The metadata lookup refreshes cached
+       details that point to any failed TMDB poster for the active card. Newly
+       fetched posters retry the download before refreshing metadata. Recovery
+       shares results and retry delays for the same lookup and set of failed
+       URLs. Image errors apply to the currently selected artwork.
        TMDB lookups follow saved match choices, including Stalker rows that
        store an alternate provider ID. When a card returns into view after
        the cooldown, it can retry a failed lookup or poster download. The

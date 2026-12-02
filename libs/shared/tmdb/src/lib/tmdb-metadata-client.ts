@@ -14,6 +14,7 @@ import {
     TmdbDetails,
     TmdbEnrichmentQuery,
     TmdbMovieDetails,
+    TmdbPosterRetry,
     TmdbTvDetails,
 } from './tmdb.types';
 
@@ -57,12 +58,12 @@ export class TmdbMetadataClient {
     async getDetailsForMatch(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        failedPosterUrl?: string
+        posterRetry?: TmdbPosterRetry
     ): Promise<TmdbDetails | null> {
         if (!this.isEnabled() || !Number.isInteger(tmdbId) || tmdbId <= 0)
             return null;
         try {
-            return await this.getDetails(mediaType, tmdbId, failedPosterUrl);
+            return await this.getDetails(mediaType, tmdbId, posterRetry);
         } catch {
             this.report(`TMDB ${mediaType} manual match unavailable.`);
             return null;
@@ -109,7 +110,7 @@ export class TmdbMetadataClient {
                 this.idResolver,
                 mediaType,
                 query,
-                (id) => this.getDetails(mediaType, id, query.failedPosterUrl),
+                (id) => this.getDetails(mediaType, id, query),
                 isTmdbNotFound,
                 missingId
             );
@@ -138,11 +139,7 @@ export class TmdbMetadataClient {
     ): Promise<TmdbDetails | null | undefined> {
         let details: TmdbDetails | null;
         try {
-            details = await this.getDetails(
-                mediaType,
-                providerId,
-                query.failedPosterUrl
-            );
+            details = await this.getDetails(mediaType, providerId, query);
         } catch (error) {
             // Only a 404 proves the id is dead. Auth, rate-limit, 5xx and
             // offline failures are transient — remembering those would
@@ -192,7 +189,7 @@ export class TmdbMetadataClient {
             async (id) =>
                 id === providerId
                     ? details
-                    : this.getDetails(mediaType, id, query.failedPosterUrl),
+                    : this.getDetails(mediaType, id, query),
             isTmdbNotFound
         ).catch(() => null);
         return searched ?? details;
@@ -201,13 +198,13 @@ export class TmdbMetadataClient {
     private async getDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        failedPosterUrl?: string
+        posterRetry?: TmdbPosterRetry
     ): Promise<TmdbDetails | null> {
         const details = await this.fetchDetails(
             mediaType,
             tmdbId,
             this.runtime.language(),
-            failedPosterUrl
+            posterRetry
         );
         if (!details) {
             return details;
@@ -242,7 +239,7 @@ export class TmdbMetadataClient {
         mediaType: TmdbMediaType,
         tmdbId: number,
         language: string,
-        failedPosterUrl?: string
+        posterRetry?: TmdbPosterRetry
     ): Promise<TmdbDetails | null> {
         const { buildDetailsLookupKey } = await loadTmdbMatcher();
         const lookupKey = buildDetailsLookupKey(tmdbId);
@@ -255,11 +252,15 @@ export class TmdbMetadataClient {
         ) {
             try {
                 const parsed = JSON.parse(cached.payload) as TmdbDetails;
+                const posterUrl = tmdbPosterUrl(parsed?.poster_path);
+                const retryPoster = posterUrl
+                    ? posterRetry?.failedPosterUrls?.includes(posterUrl)
+                    : posterRetry?.retryMissingPoster;
                 if (
                     parsed &&
                     typeof parsed === 'object' &&
                     !Array.isArray(parsed) &&
-                    tmdbPosterUrl(parsed.poster_path) !== failedPosterUrl
+                    !retryPoster
                 ) {
                     const field =
                         mediaType === 'movie'

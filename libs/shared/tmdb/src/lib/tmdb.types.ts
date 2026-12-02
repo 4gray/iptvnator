@@ -246,14 +246,18 @@ export interface TmdbDiscoverFilters {
     countryCode?: string | null;
 }
 
+/** Refresh cached metadata when its poster is missing or failed to load. */
+export interface TmdbPosterRetry {
+    readonly failedPosterUrls?: readonly string[];
+    readonly retryMissingPoster?: boolean;
+}
+
 /** Input for the enrichment orchestrator */
-export interface TmdbEnrichmentQuery {
+export interface TmdbEnrichmentQuery extends TmdbPosterRetry {
     /** Provider-supplied TMDB id — trusted fully when valid */
     tmdbId?: number | string | null;
     /** An automatic match already confirmed by the app. */
     confirmedTmdbId?: number;
-    /** The dashboard could not load this poster and needs updated artwork. */
-    failedPosterUrl?: string;
     title: string;
     /** Original title, often cleaner than the display title */
     originalTitle?: string | null;

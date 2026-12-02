@@ -207,7 +207,7 @@ describe('Continue Watching posters', () => {
                 item,
                 null,
                 'download:auto',
-                expect.objectContaining({ failedPosterUrl: tmdbUrl })
+                expect.objectContaining({ failedPosterUrls: [tmdbUrl] })
             );
             expect(posters.posterFor(item)).toBe(replacement);
         }
@@ -231,7 +231,7 @@ describe('Continue Watching posters', () => {
             item,
             null,
             'saved:auto',
-            expect.objectContaining({ failedPosterUrl: tmdbUrl })
+            expect.objectContaining({ failedPosterUrls: [tmdbUrl] })
         );
         time.mockReturnValue(32_000);
         posters.setVisibleCards([]);
@@ -294,7 +294,7 @@ describe('Continue Watching posters', () => {
                 saved,
                 null,
                 'shared:auto',
-                expect.objectContaining({ failedPosterUrl: tmdbUrl })
+                expect.objectContaining({ failedPosterUrls: [tmdbUrl] })
             );
             expect(posters.posterFor(saved)).toBe(replacement);
         }
@@ -489,7 +489,7 @@ describe('Continue Watching posters', () => {
             item,
             null,
             'hydrated:auto',
-            { failedPosterUrl: tmdbUrl, failedFavoritePosterUrl: tmdbUrl }
+            { failedPosterUrls: [tmdbUrl], failedFavoritePosterUrl: tmdbUrl }
         );
         time.mockReturnValue(32_000);
         posters.setVisibleCards([]);
@@ -497,6 +497,41 @@ describe('Continue Watching posters', () => {
         TestBed.tick();
         expect(posters.posterFor(item)).toBe(replacement);
         expect(getExtras).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends both failed saved TMDB posters to the metadata refresh', async () => {
+        const favorite =
+            'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
+        const replacement =
+            'https://image.tmdb.org/t/p/w500/synthetic-replacement.jpg';
+        const item = {
+            ...recent('saved-posters', tmdbUrl),
+            stalker_item: {
+                id: 'saved-posters',
+                cover: tmdbUrl,
+                favoriteArtwork: { url: favorite, fillsCover: false },
+            },
+        };
+        const { posters, getExtras } = createPosters([item]);
+        getExtras.mockResolvedValueOnce({ posterUrl: replacement });
+        const visible = card(item);
+        posters.setVisibleCards([visible]);
+        TestBed.tick();
+        expect(posters.posterFor(item)).toBe(tmdbUrl);
+
+        posters.markFailed({ id: visible.id, imageUrl: tmdbUrl });
+        expect(posters.posterFor(item)).toBe(favorite);
+        posters.markFailed({ id: visible.id, imageUrl: favorite });
+        TestBed.tick();
+        await Promise.resolve();
+
+        expect(getExtras).toHaveBeenCalledWith(
+            item,
+            null,
+            'saved-posters:auto',
+            expect.objectContaining({ failedPosterUrls: [tmdbUrl, favorite] })
+        );
+        expect(posters.posterFor(item)).toBe(replacement);
     });
 
     it.each([

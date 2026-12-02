@@ -197,16 +197,45 @@ it('refreshes detail metadata only when its cached poster matches the failed URL
     expect(
         await metadata.enrichMovie({
             ...query,
-            failedPosterUrl: tmdbPosterUrl('/synthetic-unrelated.jpg')!,
+            failedPosterUrls: [tmdbPosterUrl('/synthetic-unrelated.jpg')!],
         })
     ).toEqual(first);
     expect(fetch).toHaveBeenCalledTimes(1);
 
     const failedPosterUrl = tmdbPosterUrl(first.poster_path)!;
     expect(
-        await metadata.getDetailsForMatch('movie', first.id, failedPosterUrl)
+        await metadata.getDetailsForMatch('movie', first.id, {
+            failedPosterUrls: [
+                tmdbPosterUrl('/synthetic-second-failure.jpg')!,
+                failedPosterUrl,
+            ],
+        })
     ).toEqual(replacement);
     expect(await metadata.enrichMovie(query)).toEqual(replacement);
+    expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('refreshes cached posterless details when a card retries', async () => {
+    const first = {
+        id: 910010,
+        title: 'Synthetic Poster',
+        poster_path: null,
+        release_dates: { results: [] },
+    };
+    const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
+    const fetch = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json(first))
+        .mockResolvedValueOnce(Response.json(replacement));
+    const metadata = client();
+    const query = { title: first.title, confirmedTmdbId: first.id };
+    expect(await metadata.enrichMovie(query)).toEqual(first);
+    expect(await metadata.enrichMovie(query)).toEqual(first);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const retry = { ...query, retryMissingPoster: true };
+    expect(await metadata.enrichMovie(retry)).toEqual(replacement);
+    expect(await metadata.enrichMovie(retry)).toEqual(replacement);
     expect(fetch).toHaveBeenCalledTimes(2);
 });
 
@@ -237,7 +266,7 @@ it.each([
             title: replacement.title,
             year: 2025,
             ...(!firstPoster && {
-                failedPosterUrl: tmdbPosterUrl('/synthetic-removed.jpg')!,
+                failedPosterUrls: [tmdbPosterUrl('/synthetic-removed.jpg')!],
             }),
             ...(withProviderId && { tmdbId: contradicted.id }),
         };
