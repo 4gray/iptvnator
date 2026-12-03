@@ -577,71 +577,94 @@ describe('DashboardHeroSlidesPresenter', () => {
         }
     );
 
-    it('uses the recovered favorite poster when the hero’s first lookup missed', async () => {
-        const favorite =
-            'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
-        const item: PortalRecentItem = {
-            ...series,
-            title: 'Synthetic Series',
-            type: 'series',
-            poster_url: undefined,
-            stalker_item: {
-                id: 'synthetic-series',
-                favoriteContentType: 'series',
-                favoriteArtwork: {
-                    url: favorite,
-                    fillsCover: false,
-                    tmdbMatch: {
-                        tmdbId: 99,
-                        mediaType: 'tv',
-                        mode: 'automatic',
+    it.each([
+        [
+            'https://image.tmdb.org/t/p/w1280/synthetic-old.jpg',
+            'synthetic-new-backdrop.jpg',
+        ],
+        [
+            'https://artwork.example.test/synthetic-provider.jpg',
+            'synthetic-provider.jpg',
+        ],
+    ])(
+        'updates recovered favorite artwork with a saved backdrop %s',
+        async (savedBackdrop, expectedBackdrop) => {
+            const favorite =
+                'https://image.tmdb.org/t/p/w500/synthetic-favorite.jpg';
+            const item: PortalRecentItem = {
+                ...series,
+                title: 'Synthetic Series',
+                type: 'series',
+                poster_url: undefined,
+                backdrop_url: savedBackdrop,
+                stalker_item: {
+                    id: 'synthetic-series',
+                    favoriteContentType: 'series',
+                    favoriteArtwork: {
+                        url: favorite,
+                        fillsCover: false,
+                        tmdbMatch: {
+                            tmdbId: 99,
+                            mediaType: 'tv',
+                            mode: 'automatic',
+                        },
                     },
                 },
-            },
-        };
-        recentItems.set([item]);
-        favorites.set([]);
-        addedItems.set([]);
-        candidates.set([]);
-        tmdbEnabled.set(true);
-        const presenter = create([
-            DashboardHeroTmdbService,
-            {
-                provide: TmdbEnrichmentService,
-                useValue: {
-                    isEnabled: tmdbEnabled,
-                    language: tmdbLanguage,
-                    getMatches: async () => ({ read: () => null }),
-                    enrichTv: async ({
-                        confirmedTmdbId,
-                    }: {
-                        confirmedTmdbId?: number;
-                    }) =>
-                        confirmedTmdbId === 99
-                            ? { poster_path: '/synthetic-new.jpg' }
-                            : null,
+            };
+            recentItems.set([item]);
+            favorites.set([]);
+            addedItems.set([]);
+            candidates.set([]);
+            tmdbEnabled.set(true);
+            const presenter = create([
+                DashboardHeroTmdbService,
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        isEnabled: tmdbEnabled,
+                        language: tmdbLanguage,
+                        getMatches: async () => ({ read: () => null }),
+                        enrichTv: async ({
+                            confirmedTmdbId,
+                        }: {
+                            confirmedTmdbId?: number;
+                        }) =>
+                            confirmedTmdbId === 99
+                                ? {
+                                      poster_path: '/synthetic-new.jpg',
+                                      backdrop_path:
+                                          '/synthetic-new-backdrop.jpg',
+                                  }
+                                : null,
+                    },
                 },
-            },
-        ]);
-        TestBed.tick();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        TestBed.tick();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+            ]);
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            TestBed.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
 
-        expect(presenter.slides()[0].posterUrl).toBe(favorite);
-        presenter.markImageFailed(favorite);
-        expect(presenter.slides()[0].posterUrl).toBeFalsy();
+            expect(presenter.slides()[0].posterUrl).toBe(favorite);
+            expect(presenter.slides()[0].backdropUrl).toBe(savedBackdrop);
+            presenter.markImageFailed(favorite);
+            expect(presenter.slides()[0].posterUrl).toBeFalsy();
 
-        const service = TestBed.inject(DashboardHeroTmdbService);
-        const position = positions.get(item.id);
-        const key = service.keyFor(item, position, favorite);
-        await service.getExtras(item, position, key, {
-            failedPosterUrls: [favorite],
-            failedFavoritePosterUrl: favorite,
-        });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(presenter.slides()[0].posterUrl).toContain('synthetic-new.jpg');
-    });
+            const service = TestBed.inject(DashboardHeroTmdbService);
+            const position = positions.get(item.id);
+            const key = service.keyFor(item, position, favorite);
+            await service.getExtras(item, position, key, {
+                failedPosterUrls: [favorite],
+                failedFavoritePosterUrl: favorite,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(presenter.slides()[0].posterUrl).toContain(
+                'synthetic-new.jpg'
+            );
+            expect(presenter.slides()[0].backdropUrl).toContain(
+                expectedBackdrop
+            );
+        }
+    );
 
     it('loads the series choice for an episode-keyed recent in the hero', async () => {
         const recent: PortalRecentItem = {

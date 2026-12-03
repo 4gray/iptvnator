@@ -1,4 +1,5 @@
 import type { CollectionContentType } from '@iptvnator/portal/shared/util';
+import { TMDB_IMAGE_BASE_URL } from '@iptvnator/services';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import type { DashboardHeroSlideKind } from './dashboard-hero-slides.utils';
 
@@ -50,6 +51,7 @@ export type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
 
 export interface DashboardHeroArtworkInput {
     readonly backdropUrl?: string | null;
+    readonly recoveredBackdropUrl?: string | null;
     readonly posterUrl?: string | null;
 }
 
@@ -68,9 +70,14 @@ export function resolveDashboardHeroArtwork(
         item.posterUrl && !failedImages[item.posterUrl]
             ? item.posterUrl
             : undefined;
+    const candidateBackdrop =
+        item.recoveredBackdropUrl !== undefined &&
+        item.backdropUrl?.startsWith(`${TMDB_IMAGE_BASE_URL}/`)
+            ? item.recoveredBackdropUrl
+            : item.backdropUrl;
     const explicitBackdropUrl =
-        item.backdropUrl && !failedImages[item.backdropUrl]
-            ? item.backdropUrl
+        candidateBackdrop && !failedImages[candidateBackdrop]
+            ? candidateBackdrop
             : undefined;
     const backdropUrl = explicitBackdropUrl ?? posterUrl;
     const backdropSource: DashboardHeroBackdropSource = explicitBackdropUrl

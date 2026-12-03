@@ -10,7 +10,10 @@ import {
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    TMDB_IMAGE_BASE_URL,
+    injectTranslationTick,
+} from '@iptvnator/services';
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
     playlistDisplayLabel,
@@ -234,13 +237,13 @@ export class DashboardHeroSlidesPresenter {
             tmdbKey && favoriteUrl && failedImages[favoriteUrl]
                 ? this.heroTmdb.keyFor(item, matchPosition, favoriteUrl)
                 : tmdbKey;
-        const extras =
+        const recovered =
             tmdbKey && recoveryKey
                 ? (this.heroTmdb.recoveredExtrasFor(recoveryKey) ??
-                  this.heroTmdb.recoveredExtrasFor(tmdbKey) ??
-                  this.tmdbExtras().get(tmdbKey) ??
-                  null)
-                : null;
+                  this.heroTmdb.recoveredExtrasFor(tmdbKey))
+                : undefined;
+        const extras =
+            recovered ?? (tmdbKey ? this.tmdbExtras().get(tmdbKey) : null);
         const details =
             source.kind === 'live'
                 ? liveDetails
@@ -263,6 +266,10 @@ export class DashboardHeroSlidesPresenter {
         const artwork = resolveDashboardHeroArtwork(
             {
                 backdropUrl: item.backdrop_url || extras?.backdropUrl || null,
+                recoveredBackdropUrl:
+                    item.source === 'stalker'
+                        ? recovered?.backdropUrl
+                        : undefined,
                 posterUrl: savedArtwork?.url ?? extras?.posterUrl,
             },
             failedImages
