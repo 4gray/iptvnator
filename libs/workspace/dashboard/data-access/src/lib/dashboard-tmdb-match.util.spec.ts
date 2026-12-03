@@ -394,6 +394,24 @@ describe('dashboard TMDB match choice', () => {
             );
         });
 
+        it('keeps the saved Stalker match ID when a legacy title is a placeholder', async () => {
+            const item = {
+                ...stalkerEmbeddedSeries,
+                stalker_item: {
+                    ...stalkerEmbeddedSeries.stalker_item,
+                    info: { name: 'Unknown', tmdb_id: 5 },
+                },
+            };
+            await expect(
+                resolveDashboardTmdbDetails(enrichment, item)
+            ).resolves.toMatchObject({
+                details: { id: 5 },
+            });
+            expect(enrichTv).toHaveBeenCalledWith(
+                expect.objectContaining({ title: '', tmdbId: 5 })
+            );
+        });
+
         it('skips automatic matching for a restored Stalker placeholder', async () => {
             const item = {
                 ...stalkerEmbeddedSeries,

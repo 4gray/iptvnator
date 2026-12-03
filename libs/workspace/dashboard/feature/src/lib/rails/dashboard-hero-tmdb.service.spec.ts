@@ -528,6 +528,36 @@ describe('DashboardHeroTmdbService', () => {
         );
     });
 
+    it('replaces a stale hero answer that arrived during poster recovery', async () => {
+        let finishRecovery!: (result: typeof tvDetails) => void;
+        enrichTv
+            .mockImplementationOnce(
+                () =>
+                    new Promise<typeof tvDetails>((resolve) => {
+                        finishRecovery = resolve;
+                    })
+            )
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                poster_path: '/synthetic-old.jpg',
+            });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const replacement = service.getExtras(item, null, key, {
+            failedPosterUrls: [
+                'https://image.tmdb.org/t/p/w500/synthetic-old.jpg',
+            ],
+        });
+        expect((await service.getExtras(item))?.posterUrl).toContain(
+            'synthetic-old.jpg'
+        );
+        finishRecovery(tvDetails);
+        const recovered = await replacement;
+        await Promise.resolve();
+        expect(service.recoveredExtrasFor(key)).toBe(recovered);
+    });
+
     it('publishes a new poster when an overlapping hero lookup misses first', async () => {
         let finishHero!: (result: null) => void;
         enrichTv

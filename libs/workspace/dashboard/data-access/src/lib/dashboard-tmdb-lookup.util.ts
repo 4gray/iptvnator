@@ -133,7 +133,7 @@ export function buildDashboardTmdbAttempts(
         ];
     }
     // Sparse Stalker entries can carry the placeholder title "Unknown".
-    if (!title) {
+    if (!title && hints?.tmdbId === undefined) {
         return [];
     }
 

@@ -234,26 +234,30 @@ export class DashboardHeroTmdbService {
             this.lookupRevision() === revision ? extras : null
         );
         if (failedPosterUrls?.length) {
-            void Promise.all([cached, pending]).then(([previous, updated]) => {
-                const current = this.memo.get(key);
+            return pending.then(async (updated) => {
                 if (
-                    (current && current !== cached) ||
                     !updated?.posterUrl ||
                     failedPosterUrls.includes(updated.posterUrl)
                 )
-                    return;
-                if (
+                    return updated;
+
+                const current = this.memo.get(key);
+                const previous = await current;
+                const latest = this.memo.get(key);
+                if (latest && latest !== current) return updated;
+
+                const needsReplacement =
                     !previous?.posterUrl ||
-                    failedPosterUrls.includes(previous.posterUrl)
-                ) {
+                    failedPosterUrls.includes(previous.posterUrl);
+                if (current !== cached && !needsReplacement) return updated;
+                if (needsReplacement)
                     this.memo.set(key, Promise.resolve(updated));
-                }
                 this.publishRecovery(key, updated);
                 const favoriteUrl = poster?.failedFavoritePosterUrl;
                 if (favoriteUrl)
                     this.publishRecovery(key, updated, favoriteUrl);
+                return updated;
             });
-            return pending;
         }
         this.memo.set(key, pending);
         // Only answers are kept for the session. A null may be a failed or
