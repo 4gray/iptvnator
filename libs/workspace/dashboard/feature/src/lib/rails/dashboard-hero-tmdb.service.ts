@@ -247,8 +247,8 @@ export class DashboardHeroTmdbService {
                     failedPosterUrls.includes(previous.posterUrl)
                 ) {
                     this.memo.set(key, Promise.resolve(updated));
-                    this.publishRecovery(key, updated);
                 }
+                this.publishRecovery(key, updated);
                 const favoriteUrl = poster?.failedFavoritePosterUrl;
                 if (favoriteUrl)
                     this.publishRecovery(key, updated, favoriteUrl);

@@ -198,12 +198,14 @@ export function createContinueWatchingPosters(
                     const failed = current.get(id);
                     if (!failed || previous.has(id)) continue;
                     const item = items().find((item) => cardId(item) === id);
-                    if (item && posterFor(item)) continue;
+                    if (!item || posterFor(item)) continue;
+                    const { key } = posterLookup(item);
                     const eligible = [...failed]
                         .reverse()
                         .find(
                             ([, failure]) =>
                                 failure.retryImage === 'waiting' &&
+                                failure.lookupKey === key &&
                                 failure.retryAt <= now
                         );
                     if (eligible) {

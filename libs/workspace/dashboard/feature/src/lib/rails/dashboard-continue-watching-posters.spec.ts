@@ -213,6 +213,35 @@ describe('Continue Watching posters', () => {
         }
     );
 
+    it('retries the active match first when two matches had failed images', async () => {
+        const time = jest.spyOn(performance, 'now').mockReturnValue(1_000);
+        const item = recent('multiple-matches');
+        const { posters, getExtras, match } = createPosters([item]);
+        const manualPoster =
+            'https://image.tmdb.org/t/p/w500/synthetic-manual.jpg';
+        const cards = [card(item)];
+        posters.setVisibleCards(cards);
+        TestBed.tick();
+        await Promise.resolve();
+        expect(posters.posterFor(item)).toBe(tmdbUrl);
+        posters.markFailed({ id: cards[0].id, imageUrl: tmdbUrl });
+
+        match.set('manual');
+        getExtras.mockResolvedValueOnce({ posterUrl: manualPoster });
+        TestBed.tick();
+        await Promise.resolve();
+        expect(posters.posterFor(item)).toBe(manualPoster);
+        posters.markFailed({ id: cards[0].id, imageUrl: manualPoster });
+
+        match.set('auto');
+        time.mockReturnValue(32_000);
+        posters.setVisibleCards([]);
+        posters.setVisibleCards(cards);
+        TestBed.tick();
+        expect(posters.posterFor(item)).toBe(tmdbUrl);
+        expect(getExtras).toHaveBeenCalledTimes(2);
+    });
+
     it('retries a failed TMDB poster already stored in history', async () => {
         const time = jest.spyOn(performance, 'now').mockReturnValue(1_000);
         const item = recent('saved', tmdbUrl);

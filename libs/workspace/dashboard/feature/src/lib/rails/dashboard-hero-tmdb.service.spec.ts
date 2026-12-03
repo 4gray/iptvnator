@@ -501,6 +501,33 @@ describe('DashboardHeroTmdbService', () => {
         expect(enrichTv).not.toHaveBeenCalled();
     });
 
+    it('publishes a recovered backdrop even if the hero cached the replacement poster', async () => {
+        enrichTv
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                backdrop_path: '/synthetic-old.jpg',
+            })
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                backdrop_path: '/synthetic-new.jpg',
+            });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const first = await service.getExtras(item);
+
+        const updated = await service.getExtras(item, null, key, {
+            failedPosterUrls: [
+                'https://image.tmdb.org/t/p/w500/synthetic-old.jpg',
+            ],
+        });
+        await Promise.resolve();
+        expect(first?.posterUrl).toBe(updated?.posterUrl);
+        expect(service.recoveredExtrasFor(key)?.backdropUrl).toContain(
+            'synthetic-new.jpg'
+        );
+    });
+
     it('publishes a new poster when an overlapping hero lookup misses first', async () => {
         let finishHero!: (result: null) => void;
         enrichTv
