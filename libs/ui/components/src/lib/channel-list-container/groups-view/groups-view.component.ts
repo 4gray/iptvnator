@@ -500,7 +500,8 @@ export class GroupsViewComponent {
             return;
         }
         this.groupLockKey = groupKey;
-        this.groupLockMenu()?.open(event, locked.includes(groupKey));
+        const isLocked = locked.includes(groupKey);
+        this.groupLockMenu()?.open(event, { locked: isLocked, canHide: false });
     }
 
     /**

@@ -556,10 +556,10 @@ export class WorkspaceContextPanelComponent {
             return;
         }
         this.categoryLockTarget = target;
-        this.categoryLockMenu()?.open(
-            request.event,
-            this.categoryLockAction.isLocked(target)
-        );
+        this.categoryLockMenu()?.open(request.event, {
+            locked: this.categoryLockAction.isLocked(target),
+            canHide: false,
+        });
     }
 
     async onCategoryLockToggle(locked: boolean): Promise<void> {
