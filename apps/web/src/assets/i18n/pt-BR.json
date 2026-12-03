@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "Processadas {{done}} de {{total}} fontes selecionadas"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Ocultar categoria",
+        "HIDE_GROUP": "Ocultar grupo",
+        "CATEGORY_HIDDEN": "\"{{name}}\" ocultada",
+        "GROUP_HIDDEN": "Grupo \"{{name}}\" ocultado",
+        "UNDO": "Desfazer"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Digitar o PIN parental",

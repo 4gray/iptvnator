@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "{{done}} van {{total}} geselecteerde bronnen verwerkt"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Categorie verbergen",
+        "HIDE_GROUP": "Groep verbergen",
+        "CATEGORY_HIDDEN": "\"{{name}}\" verborgen",
+        "GROUP_HIDDEN": "Groep \"{{name}}\" verborgen",
+        "UNDO": "Ongedaan maken"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Ouderpincode invoeren",

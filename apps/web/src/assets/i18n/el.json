@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "Επεξεργάστηκαν {{done}} από {{total}} επιλεγμένες πηγές"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Απόκρυψη κατηγορίας",
+        "HIDE_GROUP": "Απόκρυψη ομάδας",
+        "CATEGORY_HIDDEN": "Το \"{{name}}\" αποκρύφθηκε",
+        "GROUP_HIDDEN": "Η ομάδα \"{{name}}\" αποκρύφθηκε",
+        "UNDO": "Αναίρεση"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Εισαγωγή γονικού PIN",
