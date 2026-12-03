@@ -106,22 +106,28 @@ export function buildDashboardTmdbAttempts(
         hints && savedTitle === 'Unknown' ? (originalTitle ?? '') : savedTitle;
     const favorite = item.stalker_item?.favoriteArtwork;
     const borrowed =
-        favorite && favorite.url === failedFavoritePosterUrl
+        favorite?.url === failedFavoritePosterUrl &&
+        favorite?.tmdbMatch?.mode === 'automatic'
             ? favorite.tmdbMatch
             : undefined;
     const confirmed =
-        borrowed?.mode === 'automatic'
-            ? borrowed
-            : hints?.confirmedTmdbId !== undefined
-              ? { tmdbId: hints.confirmedTmdbId, mediaType: hints.mediaType }
-              : undefined;
+        borrowed ??
+        (hints?.confirmedTmdbId !== undefined
+            ? { tmdbId: hints.confirmedTmdbId, mediaType: hints.mediaType }
+            : undefined);
     if (confirmed) {
+        const borrowedTitle =
+            borrowed?.title === 'Unknown' ? undefined : borrowed?.title;
+        const borrowedOriginal =
+            borrowed?.originalTitle === 'Unknown'
+                ? undefined
+                : borrowed?.originalTitle;
         return [
             {
                 mediaType: confirmed.mediaType,
-                title,
-                originalTitle,
-                year: hints?.year ?? null,
+                title: title || borrowedTitle || borrowedOriginal || '',
+                originalTitle: originalTitle ?? borrowedOriginal,
+                year: hints?.year ?? borrowed?.year ?? null,
                 confirmedTmdbId: confirmed.tmdbId,
             },
         ];

@@ -71,7 +71,8 @@ export function resolveDashboardHeroArtwork(
             ? item.posterUrl
             : undefined;
     const candidateBackdrop =
-        item.recoveredBackdropUrl !== undefined &&
+        item.recoveredBackdropUrl &&
+        !failedImages[item.recoveredBackdropUrl] &&
         item.backdropUrl?.startsWith(`${TMDB_IMAGE_BASE_URL}/`)
             ? item.recoveredBackdropUrl
             : item.backdropUrl;

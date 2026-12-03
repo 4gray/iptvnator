@@ -23,7 +23,12 @@ export interface StalkerPortalItem {
     favoriteArtwork?: {
         readonly url: string;
         readonly fillsCover: boolean;
-        readonly tmdbMatch?: StalkerCoverMatch & { mediaType: TmdbMediaType };
+        readonly tmdbMatch?: StalkerCoverMatch & {
+            readonly mediaType: TmdbMediaType;
+            readonly title?: string;
+            readonly originalTitle?: string;
+            readonly year?: number | null;
+        };
     };
     logo?: string;
     poster_url?: string;

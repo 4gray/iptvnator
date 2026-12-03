@@ -5,6 +5,8 @@ import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
 import {
+    extractStalkerItemTmdbHints,
+    firstProviderText,
     stalkerVodCatalog,
     type PlaylistMeta,
     type StalkerPortalItem,
@@ -121,6 +123,7 @@ export class StalkerCollectionMetadataService {
             .map((candidate) => resolveStalkerArtwork(base, candidate))
             .find((url) => url && !stalkerCoverMatch(hydrated, url));
         const match = stalkerCoverMatch(favorite, cover);
+        const hints = match && extractStalkerItemTmdbHints(favorite);
         const original = match && resolveStalkerArtwork(base, match.original);
         const favoriteProviderCover = match
             ? (original ??
@@ -141,6 +144,11 @@ export class StalkerCollectionMetadataService {
                             ? match.original
                             : favoriteProviderCover,
                         mediaType: reference.kind === 'series' ? 'tv' : 'movie',
+                        title:
+                            hints?.title ??
+                            firstProviderText(favorite.title, favorite.name),
+                        originalTitle: hints?.originalTitle,
+                        year: hints?.year,
                     },
                 }),
             },

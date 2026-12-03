@@ -235,8 +235,9 @@ export class DashboardHeroTmdbService {
         );
         if (failedPosterUrls?.length) {
             void Promise.all([cached, pending]).then(([previous, updated]) => {
+                const current = this.memo.get(key);
                 if (
-                    this.memo.get(key) !== cached ||
+                    (current && current !== cached) ||
                     !updated?.posterUrl ||
                     failedPosterUrls.includes(updated.posterUrl)
                 )

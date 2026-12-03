@@ -1050,9 +1050,11 @@ since shipped.)
   identify confirmed automatic matches so they can reuse their TMDB ID.
   When a history card borrows a confirmed automatic match from a favorite and
   its artwork fails, the lookup keeps that identity until a 404 confirms that
-  TMDB removed it. Shared title lookups can also re-search a stale cached match
-  after a 404, excluding confirmed deleted IDs before ranking matches. A cached
-  miss is re-evaluated when recovery supplies a new set of exclusions.
+  TMDB removed it. The replacement search can fill a missing title, original
+  title or year from the favorite. Shared title lookups can also re-search a
+  stale cached match after a 404, excluding confirmed deleted IDs before
+  ranking matches. A cached miss is re-evaluated when recovery supplies a new
+  set of exclusions.
   If an enriched snapshot has original provider fields and lacks confirmed
   automatic provenance, a new automatic query uses the original fields.
   Slides render immediately from provider

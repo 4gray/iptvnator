@@ -310,6 +310,9 @@ describe('dashboard TMDB match choice', () => {
                             mediaType: 'tv' as const,
                             tmdbId: 5,
                             mode: 'automatic' as const,
+                            title: 'Synthetic Favorite',
+                            originalTitle: 'Synthetic Original',
+                            year: 2026,
                         },
                     },
                 },
@@ -330,7 +333,12 @@ describe('dashboard TMDB match choice', () => {
             const result = await recover();
             expect(result?.details).toEqual({ id: 5 });
             expect(enrichTv).toHaveBeenCalledWith(
-                expect.objectContaining({ confirmedTmdbId: 5, title: '' })
+                expect.objectContaining({
+                    confirmedTmdbId: 5,
+                    title: 'Synthetic Favorite',
+                    originalTitle: 'Synthetic Original',
+                    year: 2026,
+                })
             );
             expect(enrichMovie).not.toHaveBeenCalled();
 
@@ -354,7 +362,12 @@ describe('dashboard TMDB match choice', () => {
                 { failedPosterUrls: [url], failedFavoritePosterUrl: url }
             );
             expect(enrichTv).toHaveBeenLastCalledWith(
-                expect.objectContaining({ confirmedTmdbId: 5 })
+                expect.objectContaining({
+                    confirmedTmdbId: 5,
+                    title: 'Synthetic Series',
+                    originalTitle: 'Synthetic Original',
+                    year: 2026,
+                })
             );
 
             choice = { mode: 'provider' };
