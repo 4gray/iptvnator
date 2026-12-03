@@ -49,6 +49,7 @@ describe('favorites protocol trust boundaries', () => {
         { tmdbId: '-1' },
         { releaseYear: '9007199254740992' },
         { identityConflict: 'true' },
+        { stalkerSeriesCatalog: 'unknown' },
         { episodes: '1' },
         { episodes: Array(2001).fill(1) },
         { episodes: [-1] },

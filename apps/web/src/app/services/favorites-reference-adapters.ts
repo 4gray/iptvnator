@@ -59,6 +59,11 @@ export async function playlistFavorite(
             snapshot: parseFavoriteSnapshot({
                 title: normalizeFavoriteTitle(original.title ?? original.name),
                 ...(category ? { categoryId: category } : {}),
+                ...(original.favoriteContentType === 'series' &&
+                    reference.kind === 'series' &&
+                    reference.mode !== 'regular' && {
+                        stalkerSeriesCatalog: 'series',
+                    }),
                 ...(episodes ? { episodes } : {}),
             }),
         };
@@ -98,6 +103,10 @@ export function stalkerFavorite(
     reference: Extract<FavoriteReference, { provider: 'stalker' }>,
     snapshot?: FavoriteSnapshot
 ): StalkerPortalItem {
+    const seriesCatalog =
+        reference.kind === 'series' &&
+        (reference.mode === 'regular' ||
+            snapshot?.stalkerSeriesCatalog === 'series');
     return {
         id: reference.id,
         ...(reference.kind === 'movie'
@@ -112,20 +121,18 @@ export function stalkerFavorite(
                 ? 'radio'
                 : reference.kind === 'live'
                   ? 'itv'
-                  : reference.kind === 'movie' || reference.mode !== 'regular'
-                    ? 'vod'
-                    : 'series',
+                  : seriesCatalog
+                    ? 'series'
+                    : 'vod',
         title: snapshot?.title,
         category_id:
             reference.kind === 'radio'
                 ? 'radio'
                 : reference.kind === 'live'
                   ? 'itv'
-                  : reference.kind === 'movie'
-                    ? 'vod'
-                    : reference.mode === 'regular'
-                      ? 'series'
-                      : 'vod',
+                  : seriesCatalog
+                    ? 'series'
+                    : 'vod',
         stream_type:
             reference.kind === 'live' || reference.kind === 'radio'
                 ? 'live'

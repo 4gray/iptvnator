@@ -13,7 +13,9 @@ import {
     normalizeDashboardRailsSettings,
     playlistDisplayLabel,
     sourceDialogSubtitle,
+    stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import { MatDialog } from '@angular/material/dialog';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
@@ -52,6 +54,7 @@ import {
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
+import { createContinueWatchingPosters } from './dashboard-continue-watching-posters';
 import { connectDashboardTmdbRails } from './dashboard-tmdb-rails';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
@@ -144,18 +147,35 @@ export class WorkspaceDashboardRailsComponent {
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
     );
 
-    readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
-        this.languageTick();
-        return this.data
+    private readonly continueWatchingItems = computed(() =>
+        this.data
             .continueWatchingItems()
             .filter(isContinueWatchingRecentItem)
             .slice(0, RAIL_ITEM_LIMIT)
-            .map((item) => this.toRecentCard(item));
-    });
-
-    readonly continueWatchingCards = computed<DashboardRailCard[]>(() =>
-        this.continueWatchingBaseCards()
     );
+
+    readonly continueWatchingPosters = createContinueWatchingPosters(
+        () =>
+            this.dashboardRails().continueWatching
+                ? this.continueWatchingItems()
+                : [],
+        (item) => this.recentCardId(item),
+        (item) => this.data.getPlaybackPositionForItem(item),
+        (item) => {
+            const playlist = this.data
+                .playlists()
+                .find(({ _id }) => _id === item.playlist_id);
+            return playlist?.portalUrl ?? playlist?.url ?? '';
+        }
+    );
+
+    readonly continueWatchingCards = computed<DashboardRailCard[]>(() => {
+        this.languageTick();
+        return this.continueWatchingItems().map((item) => ({
+            ...this.toRecentCard(item),
+            imageUrl: this.continueWatchingPosters.posterFor(item),
+        }));
+    });
 
     readonly liveFavoriteCards = computed<DashboardRailCard[]>(() => {
         this.languageTick();
@@ -235,7 +255,7 @@ export class WorkspaceDashboardRailsComponent {
     );
 
     readonly continueWatchingSeeAllState = computed(() =>
-        buildDashboardRailSeeAllState(this.continueWatchingBaseCards())
+        buildDashboardRailSeeAllState(this.continueWatchingCards())
     );
 
     readonly favoriteMoviesAndSeriesSeeAllState = computed(() =>
@@ -515,7 +535,22 @@ export class WorkspaceDashboardRailsComponent {
     }
 
     private recentCardId(item: GlobalRecentItem): string {
-        return `recent-${item.id}-${item.playlist_id}-${item.viewed_at}`;
+        const raw = item.source === 'stalker' ? item.stalker_item : undefined;
+        const reference = raw && stalkerFavoriteReference(raw);
+        return JSON.stringify([
+            item.source,
+            item.id,
+            item.playlist_id,
+            item.viewed_at,
+            item.type,
+            reference?.kind,
+            reference?.mode,
+            raw &&
+                stalkerVodCatalog(
+                    raw,
+                    reference?.mode === 'regular' ? 'series' : 'vod'
+                ),
+        ]);
     }
 
     private toFavoriteCard(item: DashboardFavoriteItem): DashboardRailCard {

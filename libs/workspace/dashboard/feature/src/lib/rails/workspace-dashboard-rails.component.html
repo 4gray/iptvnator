@@ -36,6 +36,12 @@
                 [seeAllState]="continueWatchingSeeAllState()"
                 [testId]="'dashboard-continue-watching-rail'"
                 [reserveMetaLine]="true"
+                [observeCardsInViewport]="true"
+                [manageImageFailures]="false"
+                (visibleCardsChanged)="
+                    continueWatchingPosters.setVisibleCards($event)
+                "
+                (imageFailed)="continueWatchingPosters.markFailed($event)"
                 (actionSelected)="onContinueWatchingActionSelected($event)"
             />
         }
