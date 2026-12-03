@@ -154,3 +154,29 @@ it('retires cached contexts before the runtime starts and releases listeners on 
     expect(f.client.contexts.has('synthetic-source')).toBe(true);
     expect(JSON.parse(localStorage.getItem(f.key)!)).toEqual([f.contexts[1]]);
 });
+
+it('retires a replaced source from every profile’s cached history contexts', () => {
+    const prefix = 'iptvnator-server:synthetic-instance:history-contexts-v1';
+    const keep = { sourceId: 'other-source' };
+    const contexts = JSON.stringify([{ sourceId: 'synthetic-source' }, keep]);
+    localStorage.setItem(
+        'iptvnator-server:synthetic-instance:history-consent-v1',
+        '1'
+    );
+    localStorage.setItem(prefix, contexts);
+    localStorage.setItem(`${prefix}:profile:synthetic-profile`, contexts);
+    localStorage.setItem(
+        'iptvnator-server:other-instance:history-contexts-v1:profile:x',
+        contexts
+    );
+    retireFavoriteSourceContext('synthetic-instance', 'synthetic-source');
+    expect(JSON.parse(localStorage.getItem(prefix)!)).toEqual([keep]);
+    expect(
+        JSON.parse(localStorage.getItem(`${prefix}:profile:synthetic-profile`)!)
+    ).toEqual([keep]);
+    expect(
+        localStorage.getItem(
+            'iptvnator-server:other-instance:history-contexts-v1:profile:x'
+        )
+    ).toBe(contexts);
+});

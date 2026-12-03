@@ -57,16 +57,25 @@ export function retireFavoriteSourceContext(
             `iptvnator-server:${instanceId}:history-source-epoch:${sourceId}`,
             createRandomId()
         );
+        // Default keeps the unscoped key; every other profile appends `:<scope>`.
         const historyKey = `iptvnator-server:${instanceId}:history-contexts-v1`;
-        const history = JSON.parse(
-            localStorage.getItem(historyKey) ?? '[]'
-        ) as { sourceId: string }[];
-        localStorage.setItem(
-            historyKey,
-            JSON.stringify(
-                history.filter((context) => context.sourceId !== sourceId)
-            )
+        const keys = Array.from({ length: localStorage.length }, (_, index) =>
+            localStorage.key(index)
+        ).filter(
+            (key): key is string =>
+                key === historyKey || !!key?.startsWith(`${historyKey}:`)
         );
+        for (const key of keys) {
+            const history = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+                sourceId: string;
+            }[];
+            localStorage.setItem(
+                key,
+                JSON.stringify(
+                    history.filter((context) => context.sourceId !== sourceId)
+                )
+            );
+        }
     }
     const sourceIncarnation = cachedContexts(instanceId).find(
         (item) => item.sourceId === sourceId
