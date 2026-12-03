@@ -10,10 +10,7 @@ import {
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    TMDB_IMAGE_BASE_URL,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
     playlistDisplayLabel,
@@ -233,15 +230,16 @@ export class DashboardHeroSlidesPresenter {
                 : null;
         const failedImages = this.failedImages();
         const favoriteUrl = item.stalker_item?.favoriteArtwork?.url;
-        const recoveryKey =
-            tmdbKey && favoriteUrl && failedImages[favoriteUrl]
-                ? this.heroTmdb.keyFor(item, matchPosition, favoriteUrl)
-                : tmdbKey;
+        const favoriteRecovery = tmdbKey
+            ? this.heroTmdb.favoriteRecoveryFor(
+                  item,
+                  matchPosition,
+                  favoriteUrl
+              )
+            : undefined;
         const recovered =
-            tmdbKey && recoveryKey
-                ? (this.heroTmdb.recoveredExtrasFor(recoveryKey) ??
-                  this.heroTmdb.recoveredExtrasFor(tmdbKey))
-                : undefined;
+            favoriteRecovery ??
+            (tmdbKey ? this.heroTmdb.recoveredExtrasFor(tmdbKey) : undefined);
         const extras =
             recovered ?? (tmdbKey ? this.tmdbExtras().get(tmdbKey) : null);
         const details =
@@ -261,7 +259,9 @@ export class DashboardHeroSlidesPresenter {
                 this.heroTmdb.isEnabled()
                     ? this.heroTmdb.choiceFor(item)
                     : undefined,
-            imageFailed: (url) => !!failedImages[url],
+            imageFailed: (url) =>
+                !!failedImages[url] ||
+                (!!favoriteRecovery && url === favoriteUrl),
         });
         const artwork = resolveDashboardHeroArtwork(
             {

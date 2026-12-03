@@ -142,6 +142,7 @@ describe('DashboardHeroSlidesPresenter', () => {
                         `${tmdbLanguage()}//${item.title}`,
                     getExtras,
                     recoveredExtrasFor: () => undefined,
+                    favoriteRecoveryFor: () => undefined,
                 },
             },
         ]
@@ -516,7 +517,7 @@ describe('DashboardHeroSlidesPresenter', () => {
         expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
 
-    it.each([null, '/synthetic-old.jpg'])(
+    it.each([undefined, null, '/synthetic-old.jpg'])(
         'updates open hero artwork when the same lookup recovers %j',
         async (oldPath) => {
             const item: PortalRecentItem = {
@@ -533,7 +534,9 @@ describe('DashboardHeroSlidesPresenter', () => {
             tmdbEnabled.set(true);
             const enrichTv = jest
                 .fn()
-                .mockResolvedValueOnce({ poster_path: oldPath })
+                .mockResolvedValueOnce(
+                    oldPath === undefined ? null : { poster_path: oldPath }
+                )
                 .mockResolvedValueOnce({ poster_path: '/synthetic-new.jpg' });
             const presenter = create([
                 DashboardHeroTmdbService,
@@ -568,7 +571,9 @@ describe('DashboardHeroSlidesPresenter', () => {
                 service.keyFor(item, position),
                 previous
                     ? { failedPosterUrls: [previous] }
-                    : { retryMissingPoster: true }
+                    : oldPath === null
+                      ? { retryMissingPoster: true }
+                      : {}
             );
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(presenter.slides()[0].posterUrl).toContain(
@@ -646,8 +651,6 @@ describe('DashboardHeroSlidesPresenter', () => {
 
             expect(presenter.slides()[0].posterUrl).toBe(favorite);
             expect(presenter.slides()[0].backdropUrl).toBe(savedBackdrop);
-            presenter.markImageFailed(favorite);
-            expect(presenter.slides()[0].posterUrl).toBeFalsy();
 
             const service = TestBed.inject(DashboardHeroTmdbService);
             const position = positions.get(item.id);

@@ -94,15 +94,29 @@ export class DashboardHeroTmdbService {
     );
 
     recoveredExtrasFor(key: string): DashboardHeroTmdbExtras | undefined {
-        return this.recoveredExtras().get(key);
+        return this.recoveredExtras().get(JSON.stringify([key]));
+    }
+
+    favoriteRecoveryFor(
+        item: DashboardHeroTmdbItem,
+        position: PlaybackPositionData | null,
+        url: string | undefined
+    ): DashboardHeroTmdbExtras | undefined {
+        if (!url) return undefined;
+        const key = this.keyFor(item, position, url);
+        return this.recoveredExtras().get(JSON.stringify([key, url]));
     }
 
     private publishRecovery(
         key: string,
-        extras: DashboardHeroTmdbExtras
+        extras: DashboardHeroTmdbExtras,
+        failedFavoritePosterUrl?: string
     ): void {
+        const recoveryKey = JSON.stringify(
+            failedFavoritePosterUrl ? [key, failedFavoritePosterUrl] : [key]
+        );
         this.recoveredExtras.update((current) =>
-            new Map(current).set(key, extras)
+            new Map(current).set(recoveryKey, extras)
         );
     }
 
@@ -222,15 +236,21 @@ export class DashboardHeroTmdbService {
         if (failedPosterUrls?.length) {
             void Promise.all([cached, pending]).then(([previous, updated]) => {
                 if (
-                    this.memo.get(key) === cached &&
-                    (!previous?.posterUrl ||
-                        failedPosterUrls.includes(previous.posterUrl)) &&
-                    updated?.posterUrl &&
-                    !failedPosterUrls.includes(updated.posterUrl)
+                    this.memo.get(key) !== cached ||
+                    !updated?.posterUrl ||
+                    failedPosterUrls.includes(updated.posterUrl)
+                )
+                    return;
+                if (
+                    !previous?.posterUrl ||
+                    failedPosterUrls.includes(previous.posterUrl)
                 ) {
                     this.memo.set(key, Promise.resolve(updated));
                     this.publishRecovery(key, updated);
                 }
+                const favoriteUrl = poster?.failedFavoritePosterUrl;
+                if (favoriteUrl)
+                    this.publishRecovery(key, updated, favoriteUrl);
             });
             return pending;
         }
@@ -241,7 +261,7 @@ export class DashboardHeroTmdbService {
         void pending.then((extras) => {
             if (this.memo.get(key) !== pending) return;
             if (extras === null) this.memo.delete(key);
-            else if (poster?.retryMissingPoster && extras.posterUrl)
+            else if (poster && extras.posterUrl)
                 this.publishRecovery(key, extras);
         });
         return pending;
