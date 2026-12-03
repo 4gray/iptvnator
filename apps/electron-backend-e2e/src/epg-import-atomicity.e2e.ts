@@ -215,9 +215,14 @@ test('@epg @electron cancels an active replacement import from the progress pane
             '.epg-progress-panel .import-item .cancel-btn'
         );
         await expect(cancelBtn).toBeVisible();
+        const queue = app.mainWindow.locator(
+            '.epg-progress-panel .queue-section'
+        );
+        await expect(queue.locator('.queue-item')).toBeVisible();
+        await expect(queue).toHaveCSS('border-top-width', '1px');
         await expect(
-            app.mainWindow.locator('.epg-progress-panel .queue-item')
-        ).toBeVisible();
+            app.mainWindow.locator('.epg-progress-panel .import-item').last()
+        ).toHaveCSS('border-bottom-width', '0px');
 
         await cancelBtn.click();
 
