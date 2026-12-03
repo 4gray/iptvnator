@@ -58,6 +58,7 @@ import {
 } from './group-management-dialog/group-management-dialog.component';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
+import { GroupActionsMenu } from './group-actions-menu';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
@@ -182,6 +183,8 @@ export class GroupsViewComponent {
      */
     readonly playlistId = input<string | null>(null);
     readonly lockedGroupTitles = input<string[] | null>(null);
+    /** The host handles right-click Hide (`groupHideRequested`). */
+    readonly canHideGroups = input(false);
     readonly managementGroups = input<GroupManagementDialogGroup[] | null>(
         null
     );
@@ -210,6 +213,7 @@ export class GroupsViewComponent {
     readonly lockedGroupTitlesChanged = output<string[]>();
     /** Right-click toggle of ONE group; the host applies it in the lock store's queue. */
     readonly groupLockToggled = output<{ groupKey: string; locked: boolean }>();
+    readonly groupHideRequested = output<string>();
 
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
@@ -224,7 +228,13 @@ export class GroupsViewComponent {
 
     private readonly groupLockMenu =
         viewChild<CategoryLockMenuComponent>('groupLockMenu');
-    private groupLockKey: string | null = null;
+    private readonly groupActions = new GroupActionsMenu({
+        menu: this.groupLockMenu,
+        lockedGroupTitles: this.lockedGroupTitles,
+        canHide: this.canHideGroups,
+        lockToggled: this.groupLockToggled,
+        hideRequested: this.groupHideRequested,
+    });
 
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
@@ -489,33 +499,17 @@ export class GroupsViewComponent {
         this.localGroupSearchTerm.set(value);
     }
 
-    /**
-     * Right-click accelerator of the parental lock for one group; the host
-     * persists the emitted list exactly as it does for the dialog. No menu
-     * while the feature is off (`lockedGroupTitles` is null then).
-     */
+    /** Right-click Hide / Lock for one group; see `GroupActionsMenu`. */
     onGroupContextMenu(groupKey: string, event: MouseEvent): void {
-        const locked = this.lockedGroupTitles();
-        if (locked === null) {
-            return;
-        }
-        this.groupLockKey = groupKey;
-        const isLocked = locked.includes(groupKey);
-        this.groupLockMenu()?.open(event, { locked: isLocked, canHide: false });
+        this.groupActions.open(groupKey, event);
     }
 
-    /**
-     * Emitted at once: the host asks for the PIN itself, after capturing the
-     * playlist the toggle belongs to — this view does not know it, and the
-     * user may navigate while the (lazily loaded) prompt is pending.
-     */
     onGroupLockToggle(lock: boolean): void {
-        const groupKey = this.groupLockKey;
-        this.groupLockKey = null;
-        if (groupKey === null || this.lockedGroupTitles() === null) {
-            return;
-        }
-        this.groupLockToggled.emit({ groupKey, locked: lock });
+        this.groupActions.toggleLock(lock);
+    }
+
+    onGroupHide(): void {
+        this.groupActions.hide();
     }
 
     async requestParentalUnlock(): Promise<void> {
