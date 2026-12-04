@@ -835,3 +835,31 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
         true
     );
 });
+
+test('PR E2E scope skips local preflight changes and still honors the cross-platform label', () => {
+    const files = [
+        'tools/coverage/check-before-pr.mjs',
+        'tools/coverage/check-before-pr.test.mjs',
+        'docs/development/agent-workflow.md',
+    ];
+
+    assert.equal(evaluatePrE2EScope({ files }).run, false);
+
+    const labeled = evaluatePrE2EScope({
+        files,
+        labels: [CROSS_PLATFORM_LABEL],
+    });
+    assert.equal(labeled.run, true);
+    assert.equal(labeled.crossPlatform, true);
+
+    const coverageChange = evaluatePrE2EScope({
+        files: [...files, 'tools/coverage/e2e-shard-reports.mjs'],
+    });
+    assert.equal(coverageChange.run, true);
+
+    const runtimeChange = evaluatePrE2EScope({
+        files: [...files, 'apps/electron-backend/src/main.ts'],
+    });
+    assert.equal(runtimeChange.run, true);
+    assert.equal(runtimeChange.crossPlatform, true);
+});

@@ -30,9 +30,11 @@ production byte-budget build, performance journeys, and PR E2E depend directly
 on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
 `tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
-unit-test-only PRs (outside `apps/*-e2e/`), scopes pure
-renderer/UI/library PRs to Ubuntu Electron E2E and sharded Web Chromium E2E,
-while PRs touching Electron main, SQLite/database, `web-backend`, desktop
+unit-test-only PRs (outside `apps/*-e2e/`). It also excludes the local
+`tools/coverage/check-before-pr.mjs` script and its test. The
+`cross-platform-e2e` label still opts a PR changing that script into E2E.
+Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
+E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
 window/chrome shell, shortcut, or capability adapters (or diffs referencing
 OS-specific desktop branches), native/embedded-mpv, root build/lockfile
 configs, E2E workflows/fixtures, or carrying the `cross-platform-e2e` label run
