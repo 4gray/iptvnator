@@ -16,6 +16,7 @@ import {
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     readProviderRating,
+    readStalkerVodId,
     StalkerPortalItem,
     StalkerVodDetails,
     StalkerVodInfo,
@@ -195,6 +196,7 @@ type TmdbEnrichmentKey = Extract<keyof StalkerVodInfo, `tmdb_${string}`>;
  */
 const TMDB_ENRICHMENT_KEYS: Record<TmdbEnrichmentKey, true> = {
     tmdb_provider_info: true,
+    tmdb_match_mode: true,
     tmdb_id: true,
     tmdb_certifications: true,
     tmdb_cast: true,
@@ -238,7 +240,7 @@ export function buildStalkerSelectedVodItem(
     forceSeries = false
 ): StalkerSelectedVodItem {
     return {
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: readStalkerVodId(item) ?? '',
         cmd: toStringOrFallback(item.cmd),
         series: item.series,
         has_files: item.has_files,

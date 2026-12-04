@@ -138,6 +138,11 @@ export function parseFavoriteSnapshot(
             throw new Error('Invalid favorite conflict');
         result.identityConflict = value.identityConflict;
     }
+    if (value.stalkerSeriesCatalog !== undefined) {
+        if (value.stalkerSeriesCatalog !== 'series')
+            throw new Error('Invalid Stalker series catalog');
+        result.stalkerSeriesCatalog = value.stalkerSeriesCatalog;
+    }
     if (value.episodes !== undefined) {
         if (
             !Array.isArray(value.episodes) ||

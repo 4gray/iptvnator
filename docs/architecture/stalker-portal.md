@@ -2197,9 +2197,13 @@ epoch, typed reference and lock version. Native inventory omits payload-only dev
 identity and revision fields; lookups read the full source and recheck its complete
 identity/revision before publication.
 Relative artwork resolves against the portal URL; only normalized display info is
-cached and merged in memory. Late portal metadata fills the saved provider copy
-as well as the displayed item. TMDB applies its results over the latest provider
-copy, including when the portal responds while the TMDB lookup is in flight.
+cached and merged in memory. History prefers artwork from the portal and keeps
+artwork from a matching favorite as a fallback. The projection records whether
+that artwork supplied the history cover. When it borrows TMDB artwork,
+the projection keeps the match identity and original cover for rendering. Late portal
+metadata fills the saved provider copy as well as the displayed item. TMDB
+applies its results over the latest provider copy, including when the portal
+responds while the TMDB lookup is in flight.
 Commands, membership, history timestamps,
 loaded seasons and playback ownership are unchanged, and no enriched provider
 payload is persisted or sent through synchronization.
@@ -2214,9 +2218,11 @@ explicit removal; historical untyped card identities remain unchanged.
 
 Collection polling also preserves the hydrated Stalker selection and season
 resources for the same source identity and series mode. A real connection edit
-still resets the context. Shared references honor legacy embedded/lazy markers
-before the old `series` category, and accept the existing string radio marker
-without widening the strict `is_series` predicate.
+still resets the context. Shared references honor embedded/lazy markers before
+the `series` category. A snapshot can carry the explicitly recorded Series
+catalog separately so receivers retain the existing sync address. Shared
+references accept the existing string radio marker without widening the strict
+`is_series` predicate.
 
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
@@ -2235,5 +2241,8 @@ retain durable intent, independently of resume and watched synchronization.
 Collection favorite membership uses typed references independently of either
 sync consent, so received history matches local favorites without merging kinds.
 Dashboard history cards with missing artwork can use the saved favorite poster
-from the same source and exact typed reference, including the series mode.
+from the same source, recorded catalog and typed reference. VOD series also
+match by their embedded or lazy mode.
 The favorite's category lock applies, and only the rendered poster is filled.
+The projected cover stays provider artwork. TMDB artwork remains in the
+history metadata or favorite artwork candidate for renderers to check.

@@ -81,8 +81,12 @@ export function resolveGridRating(
 const BLANK_ARTWORK_URL_PATTERN =
     /(^|\/)blank-icon\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$/i;
 
-function normalizeArtworkUrl(value: string | undefined): string | undefined {
-    const trimmed = value?.trim();
+function normalizeArtworkUrl(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+
+    const trimmed = value.trim();
 
     if (!trimmed || BLANK_ARTWORK_URL_PATTERN.test(trimmed)) {
         return undefined;

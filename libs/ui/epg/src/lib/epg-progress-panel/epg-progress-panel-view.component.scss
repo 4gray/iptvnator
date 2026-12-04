@@ -85,7 +85,7 @@
     transition: background 0.15s ease;
     position: relative;
 
-    &:not(:last-child) {
+    &:has(+ .import-item) {
         border-bottom: 1px solid var(--app-separator);
     }
 

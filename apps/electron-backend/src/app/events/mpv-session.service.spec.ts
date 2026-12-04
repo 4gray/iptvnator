@@ -43,12 +43,14 @@ import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { createConnection } from 'net';
 import {
+    MPV_PLAYER_ARGUMENTS,
     MPV_PLAYER_PATH,
     MPV_REUSE_INSTANCE,
     VLC_PLAYER_PATH,
     VLC_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
+import * as mpvIpcEndpoint from './mpv-ipc-endpoint';
 import { externalPlayerSessions } from './external-player-runtime';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import {
@@ -1241,5 +1243,117 @@ describe('external player shutdown on app quit', () => {
 
         Object.defineProperty(proc, 'exitCode', { value: 0 });
         proc.emit('exit', 0);
+    });
+});
+
+describe('external MPV window for audio-only streams', () => {
+    const radioStream = {
+        title: 'Radio station',
+        url: 'https://radio.example.com/live.mp3',
+    };
+
+    function spawnedMpvArgs(): string[] {
+        return (spawn as unknown as jest.Mock).mock.calls.at(
+            -1
+        )?.[1] as string[];
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        shutdownMpvSession();
+    });
+
+    afterEach(() => {
+        shutdownMpvSession();
+    });
+
+    it('forces a window for an audio-only radio stream', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        // mpv creates its window only once it has video, so an audio-only
+        // stream otherwise plays with no window to reach its volume controls.
+        expect(spawnedMpvArgs()).toContain('--force-window=yes');
+    });
+
+    it('forces a window when the reusable MPV instance is spawned', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: true,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        expect(spawnedMpvArgs()).toContain('--force-window=yes');
+    });
+
+    it('forces a window when MPV launches without an IPC socket', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+        });
+        const endpointSpy = jest
+            .spyOn(mpvIpcEndpoint, 'createMpvIpcEndpoint')
+            .mockReturnValue(undefined);
+
+        try {
+            await openMpvPlayer(radioStream);
+        } finally {
+            endpointSpy.mockRestore();
+        }
+
+        const args = spawnedMpvArgs();
+        expect(args.some((arg) => arg.startsWith('--input-ipc-server='))).toBe(
+            false
+        );
+        expect(args).toContain('--force-window=yes');
+    });
+
+    it.each([
+        '--force-window=no',
+        '--no-force-window',
+        '--force-window=immediate',
+    ])('leaves a configured %s in charge of the window', async (argument) => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+            [MPV_PLAYER_ARGUMENTS]: argument,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        // User arguments are placed before IPTVnator's own, and mpv keeps the
+        // last occurrence, so an appended value would silently win.
+        const args = spawnedMpvArgs();
+        expect(args).toContain(argument);
+        expect(args).not.toContain('--force-window=yes');
+    });
+
+    it('keeps forcing a window when only --force-window-position is configured', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+            [MPV_PLAYER_ARGUMENTS]: '--volume=50\n--force-window-position',
+        });
+
+        await openMpvPlayer(radioStream);
+
+        const args = spawnedMpvArgs();
+        expect(args).toContain('--force-window-position');
+        expect(args).toContain('--force-window=yes');
     });
 });

@@ -18,6 +18,8 @@ export interface FavoriteSnapshot {
     tmdbId?: string;
     releaseYear?: string;
     identityConflict?: boolean;
+    /** Explicit Series catalog for a Stalker reference with episode markers. */
+    stalkerSeriesCatalog?: 'series';
     /** Embedded series episode numbers, without cmd or stream addresses. */
     episodes?: number[];
 }

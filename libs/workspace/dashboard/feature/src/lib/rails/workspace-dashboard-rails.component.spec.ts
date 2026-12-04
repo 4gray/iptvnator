@@ -162,6 +162,25 @@ describe('resolveDashboardHeroArtwork', () => {
         });
     });
 
+    it('retains the saved backdrop when the recovered one is missing or failed', () => {
+        const backdropUrl =
+            'https://image.tmdb.org/t/p/w1280/synthetic-saved.jpg';
+        const recovered =
+            'https://image.tmdb.org/t/p/w1280/synthetic-recovered.jpg';
+        expect(
+            resolveDashboardHeroArtwork(
+                { backdropUrl, recoveredBackdropUrl: null },
+                {}
+            ).backdropUrl
+        ).toBe(backdropUrl);
+        expect(
+            resolveDashboardHeroArtwork(
+                { backdropUrl, recoveredBackdropUrl: recovered },
+                { [recovered]: true }
+            ).backdropUrl
+        ).toBe(backdropUrl);
+    });
+
     it('falls back from a failed backdrop to the poster cover', () => {
         expect(
             resolveDashboardHeroArtwork(item, {

@@ -106,11 +106,15 @@ describe('received Stalker collection metadata', () => {
         expect(projected).toEqual({
             ...recent,
             cover: 'https://portal.example/artwork/synthetic.jpg',
+            favoriteArtwork: {
+                url: 'https://portal.example/artwork/synthetic.jpg',
+                fillsCover: true,
+            },
         });
         expect(recent).not.toHaveProperty('cover');
     });
 
-    it('keeps artwork already on the history entry', () => {
+    it('keeps the history cover primary and the favorite cover available', () => {
         const recent = {
             ...sparse,
             cover: 'https://artwork.example/history.jpg',
@@ -121,7 +125,174 @@ describe('received Stalker collection metadata', () => {
             recentlyViewed: [recent],
         };
 
-        expect(service.project(playlist).recentlyViewed?.[0]).toBe(recent);
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: recent.cover,
+            favoriteArtwork: { url: fresh.cover, fillsCover: false },
+        });
+        expect(recent).not.toHaveProperty('favoriteArtwork');
+    });
+
+    it('keeps saved artwork and parental checks scoped to the recorded catalog', () => {
+        const favorite = {
+            ...fresh,
+            favoriteContentType: 'series' as const,
+            category_id: '99',
+        };
+        const regular = {
+            ...sparse,
+            favoriteContentType: 'series' as const,
+            series: [],
+        };
+        const playlist = {
+            ...source,
+            favorites: [favorite],
+            recentlyViewed: [sparse, regular],
+        };
+        const [vod, series] = service.project(playlist).recentlyViewed!;
+        expect(vod).not.toHaveProperty('favoriteArtwork');
+        expect(series).toMatchObject({ favoriteArtwork: { url: fresh.cover } });
+        expect(isStalkerCategoryLocked).toHaveBeenCalledWith(
+            source._id,
+            'series',
+            favorite.category_id
+        );
+        isStalkerCategoryLocked.mockReturnValue(true);
+        expect(
+            service.project(playlist).recentlyViewed?.[1]
+        ).not.toHaveProperty('favoriteArtwork');
+    });
+
+    it('matches local artwork for historical IDs outside the sync format', async () => {
+        const id = 'synthetic/local item';
+        const recent = { ...sparse, id };
+        const playlist = {
+            ...source,
+            favorites: [
+                { id: 'synthetic/live item', category_id: 'itv' },
+                { ...fresh, id },
+            ],
+            recentlyViewed: [recent],
+        };
+
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            id,
+            cover: fresh.cover,
+        });
+        await settle();
+        expect(metadata).toHaveBeenCalledTimes(1);
+    });
+
+    it('retains a borrowed favorite cover’s match and original artwork', () => {
+        const cover = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+        const playlist = {
+            ...source,
+            favorites: [
+                {
+                    ...fresh,
+                    cover,
+                    info: {
+                        movie_image: cover,
+                        tmdb_id: 42,
+                        tmdb_match_mode: 'automatic',
+                        tmdb_provider_info: {
+                            movie_image: '/artwork/original.jpg',
+                        },
+                    },
+                },
+            ],
+            recentlyViewed: [sparse],
+        };
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: 'https://portal.example/artwork/original.jpg',
+            favoriteArtwork: {
+                url: cover,
+                tmdbMatch: {
+                    tmdbId: 42,
+                    mode: 'automatic',
+                    original: '/artwork/original.jpg',
+                    mediaType: 'tv',
+                },
+            },
+        });
+    });
+
+    it('keeps a favorite provider screenshot alongside a saved TMDB cover', () => {
+        const cover = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+        const providerCover = 'https://portal.example/artwork/screenshot.jpg';
+        const playlist = {
+            ...source,
+            favorites: [
+                {
+                    ...fresh,
+                    cover,
+                    screenshot_uri: '/artwork/screenshot.jpg',
+                    info: {
+                        movie_image: cover,
+                        tmdb_id: 42,
+                        tmdb_match_mode: 'automatic',
+                    },
+                },
+            ],
+            recentlyViewed: [sparse],
+        };
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: providerCover,
+            favoriteArtwork: {
+                url: cover,
+                tmdbMatch: { original: providerCover },
+            },
+        });
+    });
+
+    it('keeps nested TMDB history artwork separate from the projected provider cover', () => {
+        const movieImage = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+        const info = {
+            description: 'Synthetic synopsis',
+            movie_image: movieImage,
+            tmdb_id: 42,
+            tmdb_match_mode: 'automatic',
+        };
+        const playlist = {
+            ...source,
+            favorites: [fresh],
+            recentlyViewed: [{ ...sparse, info }],
+        };
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: fresh.cover,
+            info: { movie_image: movieImage },
+            favoriteArtwork: { url: fresh.cover, fillsCover: true },
+        });
+    });
+
+    it('uses portal artwork when it arrives after a borrowed favorite cover', async () => {
+        const cover = 'https://image.tmdb.org/t/p/w500/synthetic.jpg';
+        const playlist = {
+            ...source,
+            favorites: [
+                {
+                    ...fresh,
+                    cover,
+                    info: {
+                        movie_image: cover,
+                        tmdb_id: 42,
+                        tmdb_match_mode: 'automatic',
+                    },
+                },
+            ],
+            recentlyViewed: [sparse],
+        };
+        expect(service.project(playlist).recentlyViewed?.[0]).toMatchObject({
+            cover: undefined,
+            favoriteArtwork: { url: cover, fillsCover: false },
+        });
+        await settle();
+        const recent = service.project(playlist).recentlyViewed?.[0];
+        expect(recent).toMatchObject({
+            cover: fresh.cover,
+            info: { movie_image: fresh.cover },
+            favoriteArtwork: { url: cover, fillsCover: false },
+        });
+        expect(metadata).toHaveBeenCalledTimes(1);
     });
 
     it.each(['kind', 'mode', 'lock'] as const)(
@@ -149,6 +320,10 @@ describe('received Stalker collection metadata', () => {
     );
 
     it.each([
+        [
+            { cover: 'HTTPS://artwork.example/synthetic.jpg' },
+            'https://artwork.example/synthetic.jpg',
+        ],
         [
             { screenshot_uri: '/artwork/synthetic.jpg' },
             'https://portal.example/artwork/synthetic.jpg',

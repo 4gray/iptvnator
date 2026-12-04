@@ -30,6 +30,7 @@ export interface DashboardTmdbAttempt {
     readonly title: string;
     readonly originalTitle?: string;
     readonly tmdbId?: number;
+    readonly confirmedTmdbId?: number;
     readonly year: number | null;
 }
 
@@ -61,10 +62,8 @@ function storedIdentity(
  * The query is built to match what the detail view searched with, not just
  * what the card displays. A title alone is weaker identity than the detail
  * page had: without a year `pickConfidentMatch` falls back to requiring a
- * single exact title match, which common titles never satisfy ("Inside Out"
- * matches several films, so the gate returns nothing every time), and the
- * miss is cached under a lookup key the detail view's hit can never be found
- * at — the resolver keys the row on the FIRST search variant, which is the
+ * single exact title match, and a common title may match several films.
+ * The resolver keys the row on the first search variant, which is the
  * original title whenever one is known.
  *
  * A `'movie'` verdict gets a second attempt under `'tv'`, because for a
@@ -87,21 +86,54 @@ function storedIdentity(
  * show's name and year from the show itself.
  */
 export function buildDashboardTmdbAttempts(
-    item: DashboardTmdbLookupItem
+    item: DashboardTmdbLookupItem,
+    failedFavoritePosterUrl?: string
 ): DashboardTmdbAttempt[] {
     if (item.type !== 'movie' && item.type !== 'series') {
         return [];
     }
 
     const hints = item.stalker_item
-        ? extractStalkerItemTmdbHints(item.stalker_item)
+        ? extractStalkerItemTmdbHints(
+              item.stalker_item,
+              item.type === 'series' ? 'series' : 'vod'
+          )
         : null;
-    const title = hints?.title ?? item.title;
-    // A stalker entry with no usable name falls back to the placeholder
-    // `extractStalkerItemTitle` produces. The detail view refuses to
-    // enrich those, and so must this — "Unknown" is itself a real film
-    // title (2011), so searching for it attaches another movie's data.
-    if (!title || (hints !== null && !hints.title && title === 'Unknown')) {
+    const originalTitle =
+        hints?.originalTitle === 'Unknown' ? undefined : hints?.originalTitle;
+    const savedTitle = hints?.title ?? item.title;
+    const title =
+        hints && savedTitle === 'Unknown' ? (originalTitle ?? '') : savedTitle;
+    const favorite = item.stalker_item?.favoriteArtwork;
+    const borrowed =
+        favorite?.url === failedFavoritePosterUrl &&
+        favorite?.tmdbMatch?.mode === 'automatic'
+            ? favorite.tmdbMatch
+            : undefined;
+    const confirmed =
+        borrowed ??
+        (hints?.confirmedTmdbId !== undefined
+            ? { tmdbId: hints.confirmedTmdbId, mediaType: hints.mediaType }
+            : undefined);
+    if (confirmed) {
+        const borrowedTitle =
+            borrowed?.title === 'Unknown' ? undefined : borrowed?.title;
+        const borrowedOriginal =
+            borrowed?.originalTitle === 'Unknown'
+                ? undefined
+                : borrowed?.originalTitle;
+        return [
+            {
+                mediaType: confirmed.mediaType,
+                title: title || borrowedTitle || borrowedOriginal || '',
+                originalTitle: originalTitle ?? borrowedOriginal,
+                year: hints?.year ?? borrowed?.year ?? null,
+                confirmedTmdbId: confirmed.tmdbId,
+            },
+        ];
+    }
+    // Sparse Stalker entries can carry the placeholder title "Unknown".
+    if (!title && hints?.tmdbId === undefined) {
         return [];
     }
 
@@ -119,7 +151,7 @@ export function buildDashboardTmdbAttempts(
     const primary: DashboardTmdbAttempt = {
         mediaType,
         title,
-        originalTitle: hints?.originalTitle ?? stored?.originalTitle,
+        originalTitle: originalTitle ?? stored?.originalTitle,
         tmdbId: hints?.tmdbId ?? stored?.tmdbId,
         year,
     };
@@ -147,8 +179,11 @@ export function buildDashboardTmdbAttempts(
  * Xtream movie, and `selectSeeds()` would collapse two seeds that do not
  * perform the same lookup.
  */
-export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
-    const attempts = buildDashboardTmdbAttempts(item);
+export function dashboardTmdbLookupKey(
+    item: DashboardTmdbLookupItem,
+    failedFavoritePosterUrl?: string
+): string {
+    const attempts = buildDashboardTmdbAttempts(item, failedFavoritePosterUrl);
     const [primary] = attempts;
     return primary
         ? [
@@ -157,6 +192,7 @@ export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
               primary.originalTitle ?? '',
               primary.year ?? '',
               primary.tmdbId ?? '',
+              primary.confirmedTmdbId ?? '',
           ].join('|')
         : `${item.type}:${item.title}`;
 }

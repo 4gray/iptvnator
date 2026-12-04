@@ -152,7 +152,8 @@ extras (backdrop, rating, genres, overview, year) come from
 
 Artwork: a title's backdrop, else its poster blurred and scaled past the
 edges (no second, sharp copy); a live channel's logo sits on the right as key
-art over its own wash. Series titles drop their season marker
+art over its own wash. Stalker hero posters follow the same saved artwork
+selection and TMDB match checks as Continue Watching. Series titles drop their season marker
 (`splitSeasonSuffix`) — the `S1·E1` chip names the season. Chips are
 `app-meta-chip`; the primary is the details pages' light primary
 (`light-primary-button` from `libs/ui/styles`). With no artwork at all the
@@ -263,7 +264,25 @@ all, and none inside the hero.
     1. The hero slides — built by `DashboardHeroSlidesPresenter`, see
        [Cinematic Hero](#cinematic-hero).
     2. `continueWatchingCards` — maps `continueWatchingItems()` to movie/series
-       cover cards. The list and its loading gate are built by
+       cover cards. Visible cards with missing or failed artwork use the
+       dashboard's shared TMDB lookup when enrichment is enabled. Image failures
+       are scoped to each card and URL. Confirmed saved TMDB artwork can be
+       reused while enrichment is enabled and the current match agrees. This
+       includes Stalker artwork saved before manual overrides were supported.
+       Stalker artwork candidates include the history entry's saved covers
+       and screenshot plus the matching favorite's cover. URLs resolve against
+       the portal. The favorite's confirmed automatic TMDB ID can look up a
+       replacement if its own cover fails. The metadata lookup refreshes cached
+       details that point to any failed TMDB poster for the active card. Newly
+       fetched posters retry the download before refreshing metadata. Recovery
+       shares results and retry delays for the same lookup and set of failed
+       URLs. Image errors apply to the currently selected artwork.
+       TMDB lookups follow saved match choices, including Stalker rows that
+       store an alternate provider ID. When a card returns into view after
+       the cooldown, it can retry a failed lookup or poster download. The
+       retry can also refresh hero details that lacked a poster. A successful
+       recovery updates any open hero slide using the same TMDB lookup.
+       The list and its loading gate are built by
        `createDashboardContinueWatching` (`dashboard-continue-watching.ts`)
        from the history and the playback positions `DashboardDataService`
        holds, which exposes them as `continueWatchingItems()` and

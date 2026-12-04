@@ -409,6 +409,15 @@ jobs:
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
 
+            - name: Use Ubuntu archive for Web E2E dependencies
+              run: |
+                  # The Azure mirror can stall both Chromium dependencies and CJK fonts.
+                  for source_file in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+                      if [[ -f "${source_file}" ]]; then
+                          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|https://archive.ubuntu.com/ubuntu|g' "${source_file}"
+                      fi
+                  done
+
             - name: Install Chromium
               run: pnpm exec playwright install --with-deps chromium
 

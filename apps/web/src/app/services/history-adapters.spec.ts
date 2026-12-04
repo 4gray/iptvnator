@@ -10,17 +10,19 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamHistoryOrder } from '@iptvnator/services/history-events';
-import { HistorySyncClient } from '@iptvnator/services/history-sync';
 import {
     emptyHistoryRecord,
     emptyHistoryState,
     applyHistoryOperation,
-    type HistoryRecord,
-    type HistoryScope,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { m3uFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { buildPlaylistRecentItems } from '@iptvnator/shared/interfaces';
+import {
+    createHistoryAdapterFixture as fixture,
+    historyAdapterPlaylist as playlist,
+} from './history-adapter.test-fixture';
+
 function collectionFor(
     favorites: UnifiedFavoritesDataService,
     recent: UnifiedRecentDataService
@@ -36,41 +38,6 @@ function collectionFor(
     return injector.get(UnifiedCollectionDataService);
 }
 
-function fixture(provider: HistoryScope['provider']) {
-    const scope: HistoryScope = {
-        instanceId: 'nas',
-        sourceId: 'source',
-        sourceIncarnation: 'first',
-        provider,
-    };
-    let record: HistoryRecord = emptyHistoryRecord();
-    const store = {
-        read: async () => JSON.parse(JSON.stringify(record)),
-        mutate: async (
-            _s: HistoryScope,
-            update: (r: HistoryRecord) => HistoryRecord
-        ) => {
-            return (record = update(JSON.parse(JSON.stringify(record))));
-        },
-    };
-    const client = new HistorySyncClient(store, {
-        instanceId: 'nas',
-        deviceId: 'device',
-        active: () => true,
-        consent: () => null,
-        contexts: [scope],
-        request: async () => {
-            throw new Error('offline');
-        },
-        remember: () => undefined,
-        changed: () => undefined,
-    });
-    return {
-        client,
-        record: (value: HistoryRecord) => (record = value),
-        read: () => record,
-    };
-}
 const locks = {
     active: () => false,
     withholdsEverything: () => false,
@@ -80,13 +47,6 @@ const stalkerMetadata = {
     item: (_playlist: Playlist, item: StalkerPortalItem) => item,
     project: (playlist: Playlist) => playlist,
 };
-const playlist = {
-    _id: 'source',
-    title: 'Synthetic source',
-    count: 0,
-    importDate: '',
-    autoRefresh: false,
-} as Playlist;
 describe('history provider projections', () => {
     it.each([
         ['m3u', 'touch'],
@@ -416,7 +376,11 @@ describe('history provider projections', () => {
                     getPlaylistMeta: async () => ({ _id: 'source' }),
                 }
             ) as UnifiedRecentDataService;
-            const [item] = await recent.getRecentItems('playlist', 'source', 'xtream');
+            const [item] = await recent.getRecentItems(
+                'playlist',
+                'source',
+                'xtream'
+            );
             expect(item).toMatchObject({
                 xtreamId: 42,
                 contentType: kind,
