@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -17,6 +18,8 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
+import { CategoryLockMenuComponent } from '@iptvnator/ui/components';
+import { WorkspaceCategoryHideActionService } from './workspace-category-hide-action.service';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
 
@@ -1339,6 +1342,45 @@ describe('WorkspaceContextPanelComponent', () => {
             await component.openManageStalkerCategories();
 
             expect(dialog.open).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('category context menu', () => {
+        const row = { category_id: 7, category_name: 'Example News' };
+
+        function rightClick(): { event: MouseEvent; open: jest.SpyInstance } {
+            fixture.componentRef.setInput('section', 'live');
+            fixture.detectChanges();
+            const menu = fixture.debugElement.query(
+                By.directive(CategoryLockMenuComponent)
+            ).componentInstance as CategoryLockMenuComponent;
+            const open = jest.spyOn(menu, 'open');
+            const event = new MouseEvent('contextmenu', { cancelable: true });
+            fixture.componentInstance.onCategoryContextMenu('xtreams', {
+                item: row,
+                event,
+            });
+            return { event, open };
+        }
+
+        it('offers Hide with the lock off once a provider can hide', () => {
+            const service = TestBed.inject(WorkspaceCategoryHideActionService);
+            jest.spyOn(service, 'canHide').mockReturnValue(true);
+            const hide = jest.spyOn(service, 'hide').mockResolvedValue(true);
+            const { event, open } = rightClick();
+
+            // Lock off, so the menu opened for Hide alone.
+            expect(open).toHaveReturnedWith(true);
+            expect(event.defaultPrevented).toBe(true);
+            fixture.componentInstance.onCategoryHide();
+            expect(hide.mock.calls[0][0].item).toBe(row);
+        });
+
+        it('opens no menu with the lock off and no provider wired', () => {
+            const { event, open } = rightClick();
+
+            expect(open).toHaveReturnedWith(false);
+            expect(event.defaultPrevented).toBe(false);
         });
     });
 });

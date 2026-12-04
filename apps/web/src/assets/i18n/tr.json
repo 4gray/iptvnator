@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "Seçilen {{total}} kaynaktan {{done}} tanesi işlendi"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Kategoriyi gizle",
+        "HIDE_GROUP": "Grubu gizle",
+        "CATEGORY_HIDDEN": "\"{{name}}\" gizlendi",
+        "GROUP_HIDDEN": "\"{{name}}\" grubu gizlendi",
+        "UNDO": "Geri al"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Ebeveyn PIN'ini girin",

@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "선택한 소스 {{total}}개 중 {{done}}개 처리됨"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "카테고리 숨기기",
+        "HIDE_GROUP": "그룹 숨기기",
+        "CATEGORY_HIDDEN": "\"{{name}}\" 숨김",
+        "GROUP_HIDDEN": "그룹 \"{{name}}\" 숨김",
+        "UNDO": "실행 취소"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "보호자 PIN 입력",

@@ -14,6 +14,9 @@ export interface CategoryLockTarget {
         readonly category_id?: string | number;
         readonly xtream_id?: number;
         readonly id?: string | number;
+        /** The row's label, for confirmations such as the hide toast. */
+        readonly category_name?: string;
+        readonly name?: string;
     };
 }
 
@@ -56,6 +59,11 @@ export class WorkspaceCategoryLockActionService {
                 .lockedStalkerIds(target.playlistId, type)
                 .includes(id)
         );
+    }
+
+    /** The menu's lock item for a row: `null` (no item) while the lock is off. */
+    lockState(target: CategoryLockTarget): boolean | null {
+        return this.enabled() ? this.isLocked(target) : null;
     }
 
     /** Locks or unlocks one category; false when refused or failed. */

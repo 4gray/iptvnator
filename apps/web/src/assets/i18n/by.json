@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "Апрацавана {{done}} з {{total}} выбраных крыніц"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Схаваць катэгорыю",
+        "HIDE_GROUP": "Схаваць групу",
+        "CATEGORY_HIDDEN": "\"{{name}}\" схавана",
+        "GROUP_HIDDEN": "Група \"{{name}}\" схавана",
+        "UNDO": "Вярнуць"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Увядзіце бацькоўскі PIN",

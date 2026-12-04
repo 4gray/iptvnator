@@ -49,10 +49,9 @@ import {
     WorkspaceCategoryViewItem,
     WorkspaceContextCategoryViewComponent,
 } from './components/workspace-context-category-view.component';
-import {
-    CategoryLockTarget,
-    WorkspaceCategoryLockActionService,
-} from './workspace-category-lock-action.service';
+import { CategoryActionTarget } from './category-quick-hide-handler';
+import { WorkspaceCategoryHideActionService } from './workspace-category-hide-action.service';
+import { WorkspaceCategoryLockActionService } from './workspace-category-lock-action.service';
 import {
     clearCategoryScope,
     hasActiveLiveCategoryRoute,
@@ -133,7 +132,10 @@ export class WorkspaceContextPanelComponent {
     );
     private readonly categoryLockMenu =
         viewChild<CategoryLockMenuComponent>('categoryLockMenu');
-    private categoryLockTarget: CategoryLockTarget | null = null;
+    private readonly categoryHideAction = inject(
+        WorkspaceCategoryHideActionService
+    );
+    private categoryLockTarget: CategoryActionTarget | null = null;
 
     readonly context = input.required<WorkspaceContextRoute>();
     readonly section = input.required<string>();
@@ -532,34 +534,31 @@ export class WorkspaceContextPanelComponent {
     }
 
     /**
-     * Right-click accelerator: one row's lock toggled without the dialog.
-     * Silently no menu while the feature is off — the row keeps its
-     * ordinary behaviour.
+     * Right-click accelerators: one row hidden or (un)locked without the
+     * dialog. No menu when neither applies — the row keeps its ordinary
+     * behaviour.
      */
     onCategoryContextMenu(
         provider: 'xtreams' | 'stalker',
         request: { item: WorkspaceCategoryViewItem; event: MouseEvent }
     ): void {
-        if (!this.categoryLockAction.enabled()) {
-            return;
-        }
-        const target: CategoryLockTarget = {
+        const target = this.categoryHideAction.target(
             provider,
-            playlistId: this.context().playlistId,
-            section: this.section(),
-            item: request.item,
-        };
-        if (
-            provider === 'stalker' &&
-            String(request.item.category_id ?? request.item.id) === '*'
-        ) {
-            return;
-        }
-        this.categoryLockTarget = target;
-        this.categoryLockMenu()?.open(
-            request.event,
-            this.categoryLockAction.isLocked(target)
+            this.context().playlistId,
+            this.section(),
+            request.item
         );
+        this.categoryLockTarget = target;
+        this.categoryLockMenu()?.open(request.event, {
+            locked: target && this.categoryLockAction.lockState(target),
+            canHide: !!target && this.categoryHideAction.canHide(target),
+        });
+    }
+
+    onCategoryHide(): void {
+        const target = this.categoryLockTarget;
+        this.categoryLockTarget = null;
+        if (target) void this.categoryHideAction.hide(target);
     }
 
     async onCategoryLockToggle(locked: boolean): Promise<void> {

@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "تمت معالجة {{done}} من {{total}} من المصادر المحددة"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "إخفاء الفئة",
+        "HIDE_GROUP": "إخفاء المجموعة",
+        "CATEGORY_HIDDEN": "تم إخفاء \"{{name}}\"",
+        "GROUP_HIDDEN": "تم إخفاء المجموعة \"{{name}}\"",
+        "UNDO": "تراجع"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "أدخل رمز PIN للرقابة الأبوية",

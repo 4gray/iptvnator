@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "Elaborate {{done}} su {{total}} sorgenti selezionate"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Nascondi categoria",
+        "HIDE_GROUP": "Nascondi gruppo",
+        "CATEGORY_HIDDEN": "\"{{name}}\" nascosta",
+        "GROUP_HIDDEN": "Gruppo \"{{name}}\" nascosto",
+        "UNDO": "Annulla"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Inserisci il PIN parentale",

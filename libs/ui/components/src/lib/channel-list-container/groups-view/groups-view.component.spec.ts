@@ -658,6 +658,33 @@ describe('GroupsViewComponent', () => {
         expect(event.defaultPrevented).toBe(false);
     });
 
+    it('opens the menu for Hide with the lock off when the host can hide, and emits the group', () => {
+        const groupHideRequested = jest.fn();
+        component.groupHideRequested.subscribe(groupHideRequested);
+        fixture.componentRef.setInput('canHideGroups', true);
+        fixture.detectChanges();
+        const event = new MouseEvent('contextmenu', { cancelable: true });
+
+        component.onGroupContextMenu('Example News', event);
+        expect(event.defaultPrevented).toBe(true);
+        component.onGroupHide();
+
+        expect(groupHideRequested).toHaveBeenCalledTimes(1);
+        expect(groupHideRequested).toHaveBeenCalledWith('Example News');
+    });
+
+    it('offers no menu with the lock off when the host cannot hide', () => {
+        const groupHideRequested = jest.fn();
+        component.groupHideRequested.subscribe(groupHideRequested);
+        const event = new MouseEvent('contextmenu', { cancelable: true });
+
+        component.onGroupContextMenu('Example News', event);
+        component.onGroupHide();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(groupHideRequested).not.toHaveBeenCalled();
+    });
+
     it('keeps the manage-groups dialog closed when the parental PIN is refused', async () => {
         // The dialog names every locked group and can rewrite the locks.
         parentalLock.requestUnlock.mockResolvedValueOnce(false);

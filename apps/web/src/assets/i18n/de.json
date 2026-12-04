@@ -2473,6 +2473,13 @@
         },
         "DELETE_PROGRESS": "{{done}} von {{total}} ausgewählten Quellen verarbeitet"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Kategorie ausblenden",
+        "HIDE_GROUP": "Gruppe ausblenden",
+        "CATEGORY_HIDDEN": "\"{{name}}\" ausgeblendet",
+        "GROUP_HIDDEN": "Gruppe \"{{name}}\" ausgeblendet",
+        "UNDO": "Rückgängig"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Kindersicherungs-PIN eingeben",
