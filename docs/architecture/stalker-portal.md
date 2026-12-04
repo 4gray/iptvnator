@@ -476,6 +476,10 @@ Internal structure to preserve:
 The [category visibility contract](./category-management.md#stalker-category-visibility)
 explains how persisted genre IDs apply to navigation, All and search.
 
+Desktop and browser category requests accept the list directly in `js` or
+inside `js.data`. The nested form accepts empty error values. Reported errors
+and authorization refusals retain each section's existing failure behavior.
+
 Category arrays belong to `categoryPlaylistKey`, not just the content type.
 Every category reader checks that owner; a portal switch clears all four
 section caches before loading the destination. Aborted or foreign-portal
