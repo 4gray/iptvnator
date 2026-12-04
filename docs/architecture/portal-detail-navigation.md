@@ -570,8 +570,9 @@ retry checks membership before saving. A failed membership read stops the
 operation before saving and leaves the dialog open for another attempt.
 Folder choice and multi-select are independent of the playing channel. Reordering
 a filtered folder places the reordered channels back into their slots in the
-source scope’s full list. The content-type toggle keeps keyboard focus when the
-header moves between the live channel list and the movies or series view.
-On phones, the header sits above the capped channel list to leave room for rows.
+source scope’s full list. The collection header stays mounted above its content
+when switching between Live TV, Movies and Series, so the content-type toggle
+keeps its keyboard focus. On phones the channel list is capped to leave room
+for the player.
 Desktop drops highlight the destination and confirm the move with a brief CSS
 effect that becomes a static highlight with reduced motion.
