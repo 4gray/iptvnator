@@ -19,14 +19,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
-    persistVolume,
-    rememberAudibleVolume,
-} from '../player-controls/controls-format.utils';
-import {
     captureAndroidPlaybackVolume,
     createAndroidNativePlaybackMessage,
     isAndroidNativePlayable,
     parsePlaybackHttpUrl,
+    restoreAndroidWebVolume,
     stopAndroidNativePlayback,
     type AndroidPlaybackWindow,
     type FreshLivePlaybackResolver,
@@ -259,6 +256,7 @@ export class AndroidTvPlayback {
 
     refreshWeb(
         surface: HTMLElement,
+        prepare: () => Promise<void>,
         apply: (playback: ResolvedPortalPlayback) => void
     ): boolean {
         const resolver = this.freshLive?.resolver();
@@ -267,7 +265,7 @@ export class AndroidTvPlayback {
         const previous = this.ownedSession();
         const queueRetry = () =>
             this.webRetry.queue(this.playbackOwner(), resolver, () =>
-                this.refreshWeb(surface, apply)
+                this.refreshWeb(surface, prepare, apply)
             );
         if (!resolver.available()) {
             queueRetry();
@@ -280,8 +278,11 @@ export class AndroidTvPlayback {
         afterNextRender(
             async () => {
                 if (this.ownedSession()?.id !== id) return;
-                const playback = await this.resolveFresh(id, resolver, (link) =>
-                    Boolean(parsePlaybackHttpUrl(link))
+                const playback = await this.resolveFresh(
+                    id,
+                    resolver,
+                    (link) => Boolean(parsePlaybackHttpUrl(link)),
+                    prepare
                 );
                 const attempt = this.ownedSession();
                 if (attempt?.id !== id) return;
@@ -330,11 +331,16 @@ export class AndroidTvPlayback {
     private async resolveFresh(
         id: string,
         resolver: FreshLivePlaybackResolver,
-        playable: (playback: ResolvedPortalPlayback) => boolean
+        playable: (playback: ResolvedPortalPlayback) => boolean,
+        prepare?: () => Promise<void>
     ): Promise<ResolvedPortalPlayback | null> {
         let linkFailed = false;
         try {
-            const playback = await resolver.resolve();
+            if (prepare) await prepare();
+            const playback =
+                this.isCurrent(id) && this.freshLive?.resolver() === resolver
+                    ? await resolver.resolve()
+                    : null;
             if (this.isCurrent(id) && this.freshLive?.resolver() === resolver) {
                 if (playback?.isLive === true && playable(playback))
                     return playback;
@@ -389,24 +395,16 @@ export class AndroidTvPlayback {
         this.webRetry.clear();
         this.session.set(null);
         if (session) {
-            // Shared controls read the persisted volume when they attach to the new engine.
-            try {
-                persistVolume(session.volume);
-            } catch {
-                // The engine input still preserves the volume when storage is unavailable.
-            }
-            rememberAudibleVolume(session.audibleVolume);
+            restoreAndroidWebVolume(session);
             this.webVolume.set(session.volume);
         }
     }
 
-    private playbackOwner(): AndroidPlaybackOwner {
-        return {
-            owner: this.currentOwner(),
-            profile: sourceProfileName(),
-            token: this.currentToken(),
-        };
-    }
+    private readonly playbackOwner = (): AndroidPlaybackOwner => ({
+        owner: this.currentOwner(),
+        profile: sourceProfileName(),
+        token: this.currentToken(),
+    });
 
     private ownedSession() {
         const session = this.session();

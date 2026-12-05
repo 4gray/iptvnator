@@ -17,10 +17,11 @@ import {
 
 export class WebPlayerSavedEngine {
     // Managed MPV/VLC selections leave the last renderable web engine selected.
-    private readonly requested = linkedSignal({
+    private readonly preference = linkedSignal({
         source: () => this.options.preference(),
         computation: resolveRenderableWebPlayer,
     });
+    readonly requested = this.preference.asReadonly();
     private readonly applied = linkedSignal({
         source: () => ({
             session: this.options.sessionKey(),
@@ -63,7 +64,7 @@ export class WebPlayerSavedEngine {
         });
     }
 
-    readonly applyRequested = (): void => {
-        this.applied.set(this.requested());
+    readonly applyRequested = (player: VideoPlayer): void => {
+        this.applied.set(player);
     };
 }

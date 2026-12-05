@@ -267,8 +267,10 @@ const server = createServer((request, response) => {
             lease += 1;
             const file = nextStreamPath ?? 'expired.mp4';
             nextStreamPath = undefined;
+            const fragment =
+                file === 'redirect-back-entry' ? '#synthetic-media' : '';
             js = {
-                cmd: `ffmpeg http://127.0.0.1:${server.address().port}/${file}?lease=${lease}`,
+                cmd: `ffmpeg http://127.0.0.1:${server.address().port}/${file}?lease=${lease}${fragment}`,
             };
             break;
         }

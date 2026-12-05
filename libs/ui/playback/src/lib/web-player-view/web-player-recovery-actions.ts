@@ -1,9 +1,13 @@
 import { computed, linkedSignal, type Signal } from '@angular/core';
 import type {
+    InlinePlaybackPlayer,
     PlaybackDiagnostic,
     PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type {
+    ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import type { AndroidTvPlayback } from './android-tv-playback';
 import type {
     PlaybackBinding,
@@ -11,6 +15,8 @@ import type {
 } from './playback-recovery-session';
 import type { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import type { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+import { prepareWebPlaybackEngine } from './web-player-engine-preparation';
+import { toVideoPlayer } from './web-player-recovery-policy';
 
 export class WebPlayerRecoveryActions {
     private readonly renewedPlayback =
@@ -39,7 +45,8 @@ export class WebPlayerRecoveryActions {
             android: () => AndroidTvPlayback;
             recovery: () => WebPlayerRecoveryController;
             session: PlaybackRecoverySession;
-            applySavedEngine: () => void;
+            requestedSavedEngine: Signal<VideoPlayer>;
+            applySavedEngine: (player: VideoPlayer) => void;
             ownsBinding: (binding: PlaybackBinding) => boolean;
             reload: () => void;
         }
@@ -70,7 +77,7 @@ export class WebPlayerRecoveryActions {
         if (
             target === 'mpv' ||
             target === 'vlc' ||
-            !this.refreshWebLink(switchPlayer)
+            !this.refreshWebLink(switchPlayer, target)
         )
             switchPlayer();
     };
@@ -94,18 +101,29 @@ export class WebPlayerRecoveryActions {
         recovery.retryPlayback();
     };
 
-    refreshWebLink(beforeReload?: () => void): boolean {
+    refreshWebLink(
+        beforeReload?: () => void,
+        target?: InlinePlaybackPlayer
+    ): boolean {
         const { android, currentPlayback, surface, reload, applySavedEngine } =
             this.options;
         const player = android();
-        return (
-            player.needsFreshLink(currentPlayback()) &&
-            player.refreshWeb(surface, (playback) => {
+        if (!player.needsFreshLink(currentPlayback())) return false;
+        const saved = this.options.requestedSavedEngine();
+        const temporary =
+            target ?? this.options.session.temporaryPlayerOverride();
+        return player.refreshWeb(
+            surface,
+            () =>
+                prepareWebPlaybackEngine(
+                    temporary ? toVideoPlayer(temporary) : saved
+                ),
+            (playback) => {
                 beforeReload?.();
                 this.renewedPlayback.set(playback);
-                applySavedEngine();
+                applySavedEngine(saved);
                 reload();
-            })
+            }
         );
     }
 }

@@ -129,12 +129,21 @@ final class NativePlaybackRequest {
         private volatile boolean reopenRejected;
 
         TemporaryEntry(HttpUrl original, boolean detectHls) {
-            this.original = original;
+            this.original = withoutFragment(original);
             this.detectHls = detectHls;
         }
 
         boolean wouldReopen(Uri requested) {
-            return redirected == null && original.toString().equals(requested.toString());
+            HttpUrl url = HttpUrl.parse(requested.toString());
+            return redirected == null && url != null && isOriginal(url);
+        }
+
+        private boolean isOriginal(HttpUrl url) {
+            return original.equals(withoutFragment(url));
+        }
+
+        private static HttpUrl withoutFragment(HttpUrl url) {
+            return url.fragment() == null ? url : url.newBuilder().fragment(null).build();
         }
 
         private static final class EntryAttempt {
@@ -143,13 +152,13 @@ final class NativePlaybackRequest {
 
         private void recordSent(Request request) {
             EntryAttempt attempt = request.tag(EntryAttempt.class);
-            if (attempt != null && original.equals(request.url())) attempt.sent = true;
+            if (attempt != null && isOriginal(request.url())) attempt.sent = true;
         }
 
         private Response interceptNetwork(Chain chain) throws IOException {
             Request request = chain.request();
             EntryAttempt attempt = request.tag(EntryAttempt.class);
-            if (original.equals(request.url()) && (redirected != null || (attempt != null && attempt.sent))) {
+            if (isOriginal(request.url()) && (redirected != null || (attempt != null && attempt.sent))) {
                 reopenRejected = true;
                 // Direct range reads can use the entry only until a redirect has resolved it.
                 throw new ProtocolException("Cannot resend temporary playback entry");
@@ -174,18 +183,18 @@ final class NativePlaybackRequest {
             Request request = chain.request();
             if (replayManifest) {
                 Response manifest = bufferedManifest.get();
-                if (manifest != null && manifest.request().url().equals(request.url())
+                if (manifest != null && withoutFragment(manifest.request().url()).equals(withoutFragment(request.url()))
                     && bufferedManifest.compareAndSet(manifest, null)) {
                     return manifest.newBuilder().request(request).build();
                 }
             }
-            if (!original.equals(request.url())) return chain.proceed(request);
+            if (!isOriginal(request.url())) return chain.proceed(request);
             HttpUrl knownDestination = redirected;
             Request.Builder outgoing = request.newBuilder();
             if (knownDestination == null) outgoing.tag(EntryAttempt.class, new EntryAttempt());
             else outgoing.url(knownDestination);
             Response response = chain.proceed(outgoing.build());
-            HttpUrl destination = response.request().url();
+            HttpUrl destination = withoutFragment(response.request().url());
             if (response.isSuccessful() && !original.equals(destination)
                 && destination.username().isEmpty() && destination.password().isEmpty()) {
                 // Subsequent Media3 range requests still use the entry as their source URI.

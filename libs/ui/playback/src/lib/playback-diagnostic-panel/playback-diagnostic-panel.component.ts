@@ -147,6 +147,8 @@ export class PlaybackDiagnosticPanelComponent {
     };
 
     activateAndroid(action: AndroidRecoveryAction): void {
+        if (action === 'return' && this.androidRecovery()?.returnPending)
+            return;
         if (action === 'builtIn') this.androidBuiltInRequested.emit();
         else if (action === 'external') this.androidExternalRequested.emit();
         else this.retryRequested.emit();

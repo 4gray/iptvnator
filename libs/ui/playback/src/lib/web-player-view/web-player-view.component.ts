@@ -267,6 +267,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             android: () => this.androidPlayback,
             recovery: () => this.recovery,
             session: this.recoverySession,
+            requestedSavedEngine: this.savedEngine.requested,
             applySavedEngine: this.savedEngine.applyRequested,
             ownsBinding: (binding) =>
                 this.applicationHandoff.owns(

@@ -196,7 +196,8 @@ The pilot is unavailable when parental controls are enabled. Android can
 handoff temporary live Stalker and Ministra links when the host supplies a
 fresh-link resolver. The player invokes it after releasing the web engine and
 discards the result if the original playback owner changed. A saved web engine
-change waits for the fresh link before remounting the engine. A retry queued
+change loads the target engine before asking for the fresh link, then mounts
+the engine with the result. A retry queued
 during tuning runs if the original channel remains selected. If a link request
 is canceled for that channel without a newer tune, the player offers another
 web recovery attempt. Enabling parental controls cancels the Media3 handoff.

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import {
     ComponentFixture,
     TestBed,
@@ -40,6 +41,14 @@ jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
+const prepareWebEngine = jest.fn<Promise<void>, [VideoPlayer]>();
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('./web-player-engine-preparation.ts', import.meta.url)
+    ),
+    () => ({ prepareWebPlaybackEngine: prepareWebEngine })
+);
+
 describe('Android TV playback handoff and recovery', () => {
     let fixture: ComponentFixture<WebPlayerView>;
     let postMessage: jest.Mock;
@@ -52,6 +61,7 @@ describe('Android TV playback handoff and recovery', () => {
     const expiringPlayback = { ...playback, requiresFreshStreamUrl: true };
 
     beforeEach(async () => {
+        prepareWebEngine.mockReset().mockResolvedValue(undefined);
         postMessage = jest.fn();
         beginActivity = jest.fn().mockResolvedValue(undefined);
         Object.assign(window, {
@@ -376,7 +386,7 @@ describe('Android TV playback handoff and recovery', () => {
         );
         expect(resolveFresh).toHaveBeenCalledTimes(1);
         expect(postMessage).not.toHaveBeenCalled();
-        expect(action('return')?.disabled).toBe(false);
+        expect(action('return')?.getAttribute('aria-disabled')).toBeNull();
         finish(renewed);
         await settleFreshLink();
 
@@ -567,12 +577,12 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
         expect(announcement()).toBe(status);
         expect(status?.textContent?.trim()).toBe('LOADING');
-        expect(action('return')?.disabled).toBe(true);
+        expect(action('return')?.getAttribute('aria-disabled')).toBe('true');
         await settleFreshLink();
 
         expect(announcement()).toBe(status);
         expect(status?.textContent?.trim()).toBe('PORTALS.PLAYBACK_ERROR');
-        expect(action('return')?.disabled).toBe(false);
+        expect(action('return')?.getAttribute('aria-disabled')).toBeNull();
         expect(
             fixture.componentInstance.recoveryActions.androidLinkStatus()
         ).toBe('PORTALS.PLAYBACK_ERROR');
@@ -668,6 +678,7 @@ describe('Android TV playback handoff and recovery', () => {
 
         action('retry')!.click();
         fixture.detectChanges();
+        await settleFreshLink();
         available.set(false);
         selectionRevision.set(1);
         discard(null);
@@ -795,11 +806,23 @@ describe('Android TV playback handoff and recovery', () => {
         await TestBed.inject(SettingsStore).updateSettings({
             player: VideoPlayer.Html5Player,
         });
+        let finishPreparing!: () => void;
+        prepareWebEngine.mockImplementationOnce(
+            () =>
+                new Promise<void>((finish) => {
+                    finishPreparing = finish;
+                })
+        );
         fixture.detectChanges();
         await settleFreshLink();
         const component = fixture.componentInstance;
         expect(component.selectedPlayer()).toBe(VideoPlayer.VideoJs);
         expect(component.renderedApplications()).toHaveLength(0);
+        expect(prepareWebEngine).toHaveBeenCalledWith(VideoPlayer.Html5Player);
+        expect(resolve).toHaveBeenCalledTimes(1);
+
+        finishPreparing();
+        await settleFreshLink();
         expect(resolve).toHaveBeenCalledTimes(2);
 
         resolveWeb(renewed);

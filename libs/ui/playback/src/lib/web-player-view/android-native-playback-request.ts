@@ -1,8 +1,10 @@
 import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
+    persistVolume,
     readLastAudibleVolume,
     readStoredVolume,
+    rememberAudibleVolume,
 } from '../player-controls/controls-format.utils';
 import { readVideoVolume } from '../player-controls/web-video-controls.media-helpers';
 
@@ -44,6 +46,19 @@ export function captureAndroidPlaybackVolume(
             readLastAudibleVolume() ||
             0.5,
     };
+}
+
+export function restoreAndroidWebVolume(session: {
+    volume: number;
+    audibleVolume: number;
+}): void {
+    // Shared controls read the persisted volume when they attach to the new engine.
+    try {
+        persistVolume(session.volume);
+    } catch {
+        // The engine input still preserves the volume when storage is unavailable.
+    }
+    rememberAudibleVolume(session.audibleVolume);
 }
 
 export function parsePlaybackHttpUrl(

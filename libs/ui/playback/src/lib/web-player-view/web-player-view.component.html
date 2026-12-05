@@ -279,7 +279,7 @@
             <button
                 mat-flat-button
                 type="button"
-                [disabled]="androidPlayback.refreshingWeb()"
+                [attr.aria-disabled]="androidPlayback.refreshingWeb() || null"
                 (click)="recoveryActions.returnToWeb()"
             >
                 {{
