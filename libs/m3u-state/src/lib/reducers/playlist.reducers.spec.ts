@@ -8,6 +8,34 @@ import { Channel, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 const reducer = createReducer(initialState, ...playlistReducers);
 
 describe('playlistReducers', () => {
+    it('clears personal collections synchronously while keeping the shared source selected', () => {
+        const source = {
+            _id: 'source',
+            title: 'Source',
+            favorites: ['channel'],
+            recentlyViewed: [{ id: 'channel' }],
+        } as Playlist;
+        const loaded = reducer(
+            initialState,
+            PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+        );
+        const selected = reducer(
+            loaded,
+            PlaylistActions.setActivePlaylist({ playlistId: source._id })
+        );
+        const switched = reducer(
+            selected,
+            PlaylistActions.personalScopeChanged()
+        );
+        expect(switched.playlists.selectedId).toBe(source._id);
+        expect(switched.playlists.entities[source._id]).toEqual({
+            ...source,
+            favorites: [],
+            recentlyViewed: [],
+        });
+        expect(loaded.playlists.entities[source._id]).toEqual(source);
+    });
+
     it.each(['url', 'userAgent'] as const)(
         'discards refresh channels captured before a %s edit',
         (field) => {

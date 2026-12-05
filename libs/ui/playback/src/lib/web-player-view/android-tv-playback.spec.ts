@@ -2,12 +2,13 @@ import { ControlsVolume } from '../player-controls/controls-volume';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ParentalLockService } from '@iptvnator/services';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { AndroidTvPlayback } from './android-tv-playback';
 
 @Component({ template: '' })
 class RenderHost {}
 
-function setup() {
+function setup(waitForActivity?: () => Promise<void>) {
     const postMessage = jest.fn();
     const parentalLock = signal(false);
     TestBed.configureTestingModule({
@@ -39,7 +40,8 @@ function setup() {
                 (seconds) => events.push(`played:${seconds}`),
                 onPosition,
                 () => events.push('ended'),
-                reload
+                reload,
+                waitForActivity
             )
     );
 
@@ -174,6 +176,35 @@ it('cancels the posted native launch when retrying the web player', () => {
         clear();
     }
 });
+
+it.each([true, false])(
+    'releases a posted native session on profile switch (pending: %s)',
+    (waitingForResult) => {
+        const { clear, events, open, playback, postMessage, reply } = setup();
+        try {
+            const id = open();
+            if (!waitingForResult) reply(id, false);
+            expect(playback.suspended()).toBe(true);
+            expect(playback.pending()).toBe(waitingForResult);
+            events.length = 0;
+            postMessage.mockClear();
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(playback.pending()).toBe(false);
+            expect(playback.suspended()).toBe(false);
+            expect(
+                postMessage.mock.calls.map(([message]) => JSON.parse(message))
+            ).toEqual(waitingForResult ? [['stopNative', id]] : []);
+            reply(id, true);
+            expect(events).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+            clear();
+        }
+    }
+);
 
 it('reports only an owned natural end after recording the final position', () => {
     const { clear, events, open, reply, token } = setup();
@@ -446,6 +477,92 @@ it('carries provider headers and recovers if the native bridge throws', () => {
         });
         expect(playback.suspended()).toBe(false);
     } finally {
+        clear();
+    }
+});
+
+it('keeps the launch with the profile that opened it', () => {
+    const { clear, fixture, playback, postMessage, surface } = setup();
+    const scope = 'profile:00000000-0000-4000-8000-000000000001' as const;
+    const launch = () =>
+        playback.open(
+            {
+                streamUrl: 'https://media.example.test/synthetic-episode.mkv',
+                title: 'Synthetic episode',
+                contentInfo: {
+                    playlistId: 'synthetic-playlist',
+                    contentXtreamId: 17,
+                    contentType: 'episode',
+                },
+            },
+            false,
+            0,
+            false,
+            surface
+        );
+    try {
+        setActivePersonalScope(scope);
+        launch();
+        fixture.detectChanges();
+        const [, , request] = JSON.parse(
+            postMessage.mock.lastCall?.[0] as string
+        );
+        expect(request.checkpoint.personalScope).toBe(scope);
+        playback.returnToWeb();
+        postMessage.mockClear();
+
+        // A switch between the launch and its deferred post cancels it.
+        launch();
+        setActivePersonalScope('shared');
+        fixture.detectChanges();
+        expect(postMessage.mock.calls.map(([m]) => JSON.parse(m)[0])).toEqual([
+            'stopNative',
+        ]);
+        expect(playback.suspended()).toBe(false);
+    } finally {
+        setActivePersonalScope('shared');
+        clear();
+    }
+});
+
+it('releases a launch whose profile changes while it waits for activity', async () => {
+    let begin!: () => void;
+    const waiting = new Promise<void>((resolve) => (begin = resolve));
+    const { clear, fixture, playback, postMessage, surface } = setup(
+        () => waiting
+    );
+    try {
+        playback.open(
+            {
+                streamUrl: 'https://media.example.test/synthetic-episode.mkv',
+                title: 'Synthetic episode',
+                contentInfo: {
+                    playlistId: 'synthetic-playlist',
+                    contentXtreamId: 17,
+                    contentType: 'episode',
+                    activitySessionId: 'synthetic-activity',
+                },
+            },
+            false,
+            0,
+            false,
+            surface
+        );
+        fixture.detectChanges();
+        expect(playback.pending()).toBe(true);
+
+        // The switch lands after the effect ran, while the post awaits activity.
+        setActivePersonalScope('profile:00000000-0000-4000-8000-000000000001');
+        begin();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(postMessage.mock.calls.map(([m]) => JSON.parse(m)[0])).toEqual([
+            'stopNative',
+        ]);
+        expect(playback.pending()).toBe(false);
+        expect(playback.suspended()).toBe(false);
+    } finally {
+        setActivePersonalScope('shared');
         clear();
     }
 });

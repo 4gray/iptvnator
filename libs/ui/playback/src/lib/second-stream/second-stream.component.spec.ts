@@ -9,6 +9,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { SourceActivityService } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
@@ -216,6 +217,7 @@ describe('SecondStreamComponent', () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
+        setActivePersonalScope('shared');
         if (originalElectron)
             Object.defineProperty(window, 'electron', originalElectron);
         else Reflect.deleteProperty(window, 'electron');
@@ -515,6 +517,60 @@ describe('SecondStreamComponent', () => {
         await choose(2);
         expect(component.layout()).toBe('pip');
     });
+
+    it.each(['live', 'vod'] as const)(
+        'keeps a %s companion confirmation with the profile that launched it',
+        async (kind) => {
+            activity.active.mockReturnValue(true);
+            const choice =
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(42),
+                          item: {
+                              ...selection.item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 42,
+                          },
+                      }
+                    : {
+                          ...selection,
+                          playback: { ...playback, isLive: true },
+                      };
+            const second = await choose(2, choice);
+            report(2, second, 10);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            report(2, second, 12);
+            expect(recordPlayback).not.toHaveBeenCalled();
+
+            const third = await choose(
+                3,
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(43),
+                          item: {
+                              ...distinctSelection(3).item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 43,
+                          },
+                      }
+                    : {
+                          ...distinctSelection(3),
+                          playback: { ...playback, isLive: true },
+                      }
+            );
+            report(3, third, 10);
+            report(3, third, 12);
+            expect(recordPlayback).toHaveBeenCalledTimes(1);
+            expect(recordPlayback).toHaveBeenCalledWith(
+                component.selectionAt(3)?.item
+            );
+        }
+    );
 
     it('records independent local progress and history, flushing only the closed companion', async () => {
         const second = await choose(2, vodSelection(42, 20));

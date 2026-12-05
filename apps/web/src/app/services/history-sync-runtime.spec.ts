@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -395,6 +396,15 @@ describe('history consent, recovery and user actions', () => {
         localStorage.removeItem(historyConsent);
         expect(bridge.active()).toBe(false);
         expect(await bridge.project(f.playlist)).toBe(f.playlist);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        try {
+            expect(bridge.active()).toBe(true);
+            expect((await bridge.project(f.playlist)).recentlyViewed).toEqual(
+                []
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
         expect(await bridge.mutate(f.playlist, { kind: 'clear' })).toBeNull();
         await f.runtime.setEnabled(true);
         expect(bridge.active()).toBe(true);
@@ -531,6 +541,31 @@ describe('history consent, recovery and user actions', () => {
         expect(f.runtime.enabled()).toBe(false);
         expect(f.runtime.state()).toBe('disabled');
         expect(f.runtime.error()).toBe(false);
+    });
+
+    it('does not mark the next profile offline for a refresh of the profile just left', async () => {
+        const f = await historyRuntimeFixture();
+        await f.runtime.setEnabled(true);
+        f.runtime.state.set('ready');
+        let fail!: (error: Error) => void;
+        f.refresh.mockImplementationOnce(
+            () =>
+                new Promise<void>((_resolve, reject) => {
+                    fail = reject;
+                })
+        );
+        const polling = f.runtime.refresh();
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            fail(new Error('Synthetic late transport failure'));
+            await polling;
+            expect(f.runtime.state()).not.toBe('offline');
+            expect(f.runtime.error()).toBe(false);
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('rejects a missing server profile before accessing history storage', async () => {

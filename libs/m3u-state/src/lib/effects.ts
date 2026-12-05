@@ -26,6 +26,7 @@ import {
     of,
     retry,
     switchMap,
+    takeUntil,
     tap,
     withLatestFrom,
 } from 'rxjs';
@@ -318,7 +319,14 @@ export class PlaylistEffects {
                                 : {}),
                         })
                     ),
-                    catchError(() => of(PlaylistActions.loadPlaylistsFailure()))
+                    catchError(() =>
+                        of(PlaylistActions.loadPlaylistsFailure())
+                    ),
+                    takeUntil(
+                        this.actions$.pipe(
+                            ofType(PlaylistActions.personalScopeChanged)
+                        )
+                    )
                 )
             )
         );

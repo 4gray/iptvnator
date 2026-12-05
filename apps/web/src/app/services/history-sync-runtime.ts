@@ -1,3 +1,4 @@
+import { observeSyncRefresh } from './observe-sync-refresh';
 import {
     projectHistoryBackup,
     createHistoryBackupRestorer,
@@ -8,13 +9,7 @@ import {
     type HistoryPreview,
 } from './history-sync-settings';
 export type { HistoryPreview } from './history-sync-settings';
-import {
-    DestroyRef,
-    Injectable,
-    computed,
-    inject,
-    signal,
-} from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -28,6 +23,10 @@ import {
     SourceSyncService,
 } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
 import {
     HistorySyncClient,
     IndexedDbHistoryStore,
@@ -58,6 +57,7 @@ import {
     historyConsentKey,
     readHistoryConsent,
 } from './history-consent';
+import { historyContextsKey } from './history-contexts-key';
 import { HistoryPlaylistAdapter } from './history-playlist-adapter';
 import { HistoryXtreamAdapter } from './history-xtream-adapter';
 import { FavoritesM3uCatalog } from './favorites-m3u-catalog';
@@ -72,7 +72,8 @@ export class HistorySyncRuntime {
         .supportsXtreamSqliteDataSource
         ? inject(ElectronXtreamDataSource)
         : inject(PwaXtreamDataSource);
-    private client?: HistorySyncClient;
+    /** Read by the profile switch to drain the scope it leaves. */
+    client?: HistorySyncClient;
     private adapter?: HistoryPlaylistAdapter;
     private xtream?: HistoryXtreamAdapter;
     private refreshing?: Promise<void>;
@@ -81,26 +82,19 @@ export class HistorySyncRuntime {
     readonly busy = signal(false);
     readonly state = signal('disabled');
     readonly stateKey = computed(() => `HISTORY_SYNC.STATE_${this.state()}`);
-    readonly pending = signal(0);
-    readonly parkedCount = signal(0);
-    readonly localCount = signal(0);
+    readonly pending = profileSummarySignal(0);
+    readonly parkedCount = profileSummarySignal(0);
+    readonly localCount = profileSummarySignal(0);
     readonly error = signal(false);
-    readonly lastSync = signal<Date | null>(null);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     constructor() {
         const refresh = () => {
             this.enabled.set(historyEnabled());
             if (this.enabled()) void this.refresh();
             else this.state.set('disabled');
         };
-        for (const event of ['online', 'focus', 'storage'])
-            window.addEventListener(event, refresh);
-        const timer = setInterval(() => {
-            if (!document.hidden && historyEnabled()) void this.refresh();
-        }, 5000);
-        inject(DestroyRef).onDestroy(() => {
-            clearInterval(timer);
-            for (const event of ['online', 'focus', 'storage'])
-                window.removeEventListener(event, refresh);
+        observeSyncRefresh(refresh, () => {
+            if (historyEnabled()) void this.refresh();
         });
         if (this.enabled()) queueMicrotask(refresh);
     }
@@ -114,7 +108,8 @@ export class HistorySyncRuntime {
             !this.capabilities.supportsHistoryStorage
         )
             throw new Error('History profile unavailable');
-        const key = `iptvnator-server:${instanceId}:history-contexts-v1`;
+        const scope = activePersonalScope();
+        const key = historyContextsKey(instanceId, scope);
         const retirementKey = favoriteSourceRetirementKey(instanceId);
         const epoch = localStorage.getItem(retirementKey);
         const saved = JSON.parse(
@@ -122,23 +117,24 @@ export class HistorySyncRuntime {
         ) as HistoryScope[];
         const owners = new Map<string, () => boolean>();
         const rememberOwners = (contexts: HistoryScope[]) => {
-            for (const scope of contexts)
-                if (!owners.has(scope.sourceId))
+            for (const context of contexts)
+                if (!owners.has(context.sourceId))
                     owners.set(
-                        scope.sourceId,
+                        context.sourceId,
                         captureHistoryOwner(
                             instanceId,
-                            scope.sourceId,
+                            context.sourceId,
                             () => sourceConnection()?.instanceId
                         )
                     );
         };
         rememberOwners(saved);
         // Retirement renews the context cache; verified writes retain their own source fence.
-        const active = (scope?: HistoryScope) =>
+        const active = (source?: HistoryScope) =>
             sourceConnection()?.instanceId === instanceId &&
-            (scope
-                ? (owners.get(scope.sourceId)?.() ?? false)
+            activePersonalScope() === scope &&
+            (source
+                ? (owners.get(source.sourceId)?.() ?? false)
                 : localStorage.getItem(retirementKey) === epoch);
         this.client = new HistorySyncClient(
             this.capabilities.isElectron
@@ -148,11 +144,13 @@ export class HistorySyncRuntime {
                 : new IndexedDbHistoryStore(instanceId),
             {
                 instanceId,
+                scope,
                 deviceId: consent.deviceId,
                 contexts: saved,
                 active,
                 consent: () =>
                     sourceConnection()?.instanceId === instanceId &&
+                    activePersonalScope() === scope &&
                     historyEnabled()
                         ? readHistoryConsent()!.generation
                         : null,
@@ -302,6 +300,7 @@ export class HistorySyncRuntime {
         ));
     }
     private async refreshNow(): Promise<void> {
+        const scope = activePersonalScope();
         try {
             await this.sources.refresh();
             // SourceSyncService reports an outage through its state instead of
@@ -314,6 +313,7 @@ export class HistorySyncRuntime {
                 await client.flush(source._id);
             }
             await this.summary();
+            if (!client.options.active()) return;
             if (reached && historyEnabled()) this.lastSync.set(new Date());
             this.state.set(
                 historyEnabled()
@@ -325,7 +325,8 @@ export class HistorySyncRuntime {
             this.error.set(false);
             await this.publish();
         } catch {
-            if (historyEnabled()) {
+            // A refresh of the profile just left says nothing about this one.
+            if (historyEnabled() && activePersonalScope() === scope) {
                 this.state.set('offline');
                 this.error.set(true);
             }
@@ -344,6 +345,7 @@ export class HistorySyncRuntime {
             }
             local += record?.local.length ?? 0;
         }
+        if (this.client !== client || !client.options.active()) return;
         this.pending.set(pending);
         this.parkedCount.set(parked);
         this.localCount.set(local);

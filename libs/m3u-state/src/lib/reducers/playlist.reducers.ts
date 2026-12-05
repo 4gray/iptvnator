@@ -19,6 +19,13 @@ function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
 }
 
 export const playlistReducers = [
+    on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
+        ...state,
+        playlists: playlistsAdapter.map(
+            (playlist) => ({ ...playlist, favorites: [], recentlyViewed: [] }),
+            state.playlists
+        ),
+    })),
     on(PlaylistActions.loadPlaylists, (state): PlaylistState => ({
         ...state,
         playlists: {

@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from './lib/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import {
     captureHistoryOwner,
@@ -134,4 +135,19 @@ it('orders a global history clear across sources even when a preceding write fai
         'next write',
     ]);
     expect(activity.isBusy('first-source')).toBe(false);
+});
+
+it('fences a delayed confirmation when the household profile changes', () => {
+    const current = captureHistoryOwner(
+        'synthetic-nas',
+        'synthetic-source',
+        () => 'synthetic-nas'
+    );
+    expect(current()).toBe(true);
+    setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+    try {
+        expect(current()).toBe(false);
+    } finally {
+        setActivePersonalScope('shared');
+    }
 });

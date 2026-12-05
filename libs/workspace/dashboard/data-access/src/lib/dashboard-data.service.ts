@@ -150,6 +150,8 @@ export class DashboardDataService {
             return all;
         }
     );
+    /** Counts profile switches; a load that started before one is dropped. */
+    private readonly profileEpoch = signal(0);
     private readonly globalRecentLoadingState = signal(true);
     private readonly globalRecentLoadedState = signal(false);
     // The portal history read, from SQLite or (PWA) the Xtream data source;
@@ -300,6 +302,7 @@ export class DashboardDataService {
             ),
         positionsLoadedFor: this.playbackPositionPlaylistIds,
         positionReloads: this.playbackPositionsReloads,
+        profileEpoch: this.profileEpoch,
     });
 
     readonly continueWatchingSettled = this.continueWatching.settled;
@@ -432,6 +435,11 @@ export class DashboardDataService {
     });
 
     constructor() {
+        const reset = () => this.resetForProfileSwitch();
+        window.addEventListener('iptvnator-profile-switched', reset);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', reset)
+        );
         const refreshHistory = () => void this.reloadGlobalRecentItems();
         window.addEventListener('iptvnator-history-changed', refreshHistory);
         inject(DestroyRef).onDestroy(() =>
@@ -521,7 +529,27 @@ export class DashboardDataService {
 
     readonly quickRecent = computed(() => this.recentPlaylists().slice(0, 4));
 
+    /** Nothing of the previous profile stays on screen, or counts as loaded, while the reloads run. */
+    private resetForProfileSwitch(): void {
+        this.profileEpoch.update((epoch) => epoch + 1);
+        this.xtreamGlobalRecentItems.set([]);
+        this.xtreamGlobalFavorites.set([]);
+        this.m3uPlaylistFavoritesMap.set(new Map());
+        this.m3uFavoritesCache.clear();
+        this.playbackPositionsLoadGeneration++;
+        this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
+        this.playbackPositionPlaylistIds.set(null);
+        this.globalRecentLoadedState.set(false);
+        this.globalRecentDbLoadedState.set(false);
+        this.globalRecentLoadingState.set(true);
+        this.globalFavoritesLoadedState.set(false);
+        this.xtreamGlobalFavoritesLoadedState.set(false);
+        this.playlistBackedGlobalFavoritesLoadedState.set(false);
+        this.globalFavoritesLoadingState.set(true);
+    }
+
     async reloadGlobalRecentItems(): Promise<void> {
+        const epoch = this.profileEpoch();
         if (!this.globalRecentLoaded()) {
             this.globalRecentLoadingState.set(true);
         }
@@ -529,15 +557,15 @@ export class DashboardDataService {
         if (!this.hasPortalActivityStorage || this.history.active()) {
             try {
                 const recentItems = await this.loadPwaXtreamGlobalRecentItems();
-                this.xtreamGlobalRecentItems.set(recentItems);
+                if (epoch === this.profileEpoch())
+                    this.xtreamGlobalRecentItems.set(recentItems);
             } catch (err) {
                 console.warn(
                     '[DashboardData] Failed to reload PWA recent items',
                     err
                 );
             } finally {
-                this.globalRecentDbLoadedState.set(true);
-                this.finishInitialGlobalRecentLoadIfReady();
+                this.finishRecentLoad(epoch);
             }
             return;
         }
@@ -547,17 +575,25 @@ export class DashboardDataService {
             const normalized = recentItems.map((item) =>
                 mapDbRecentToItem(item)
             );
-            this.xtreamGlobalRecentItems.set(normalized);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global recent items',
                 err
             );
             this.xtreamGlobalRecentItems.set([]);
         } finally {
-            this.globalRecentDbLoadedState.set(true);
-            this.finishInitialGlobalRecentLoadIfReady();
+            this.finishRecentLoad(epoch);
         }
+    }
+
+    /** A load that began before a profile switch must not mark the new profile's data as loaded. */
+    private finishRecentLoad(epoch: number): void {
+        if (epoch !== this.profileEpoch()) return;
+        this.globalRecentDbLoadedState.set(true);
+        this.finishInitialGlobalRecentLoadIfReady();
     }
 
     async reloadGlobalFavorites(): Promise<void> {
@@ -567,13 +603,16 @@ export class DashboardDataService {
             this.playlistBackedGlobalFavoritesLoadedState.set(false);
         }
 
+        const epoch = this.profileEpoch();
         const xtreamReload = this.reloadXtreamGlobalFavorites().finally(() => {
+            if (epoch !== this.profileEpoch()) return;
             this.xtreamGlobalFavoritesLoadedState.set(true);
             this.finishInitialGlobalFavoritesLoadIfReady();
         });
         const m3uReload = this.reloadPlaylistBackedGlobalFavorites();
 
         await Promise.all([xtreamReload, m3uReload]);
+        if (epoch !== this.profileEpoch()) return;
         if (
             this.playlistsLoaded() &&
             !this.playlistBackedGlobalFavoritesLoadedState()
@@ -643,9 +682,11 @@ export class DashboardDataService {
     }
 
     private async reloadXtreamGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         if (this.favoriteSync.active() || !this.hasPortalActivityStorage) {
             const favorites = await this.loadPwaXtreamGlobalFavorites();
-            this.xtreamGlobalFavorites.set(favorites);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalFavorites.set(favorites);
             return;
         }
 
@@ -654,8 +695,10 @@ export class DashboardDataService {
             const normalized = favorites.map((item) =>
                 mapDbFavoriteToItem(item)
             );
-            this.xtreamGlobalFavorites.set(normalized);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global favorites',
                 err
@@ -760,8 +803,9 @@ export class DashboardDataService {
     }
 
     private async reloadPlaylistBackedGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         const loaded = await this.refreshPlaylistBackedGlobalFavorites();
-        if (!loaded) {
+        if (!loaded || epoch !== this.profileEpoch()) {
             return;
         }
 
@@ -779,6 +823,7 @@ export class DashboardDataService {
     }
 
     private async reloadM3uGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         const m3uPlaylists = this.playlists().filter(
             (playlist) =>
                 !playlist.serverUrl &&
@@ -832,6 +877,7 @@ export class DashboardDataService {
                     items = [];
                 }
 
+                if (epoch !== this.profileEpoch()) return;
                 this.m3uPlaylistFavoritesMap.update((prev) => {
                     const next = new Map(prev);
                     next.set(playlist._id, items);
@@ -1266,12 +1312,13 @@ export class DashboardDataService {
     private buildM3uFavoritesFingerprint(playlist: PlaylistMeta): string {
         // updateDate changes on refresh (channel list may have changed);
         // favorites JSON changes on add/remove. Together they cover every
-        // way the result could differ.
+        // way the result could differ. The profile epoch keeps a load that
+        // began before a profile switch from serving the next profile.
         const favoritesPart = JSON.stringify(playlist.favorites ?? []);
         const updatePart = String(
             playlist.updateDate ?? playlist.importDate ?? ''
         );
-        return `${updatePart}::${favoritesPart}`;
+        return `${this.profileEpoch()}::${updatePart}::${favoritesPart}`;
     }
 
     private getM3uFavoriteTimestamp(playlist: PlaylistMeta): string | null {

@@ -1,3 +1,4 @@
+import { isHlsManifest, supportsAndroidTvStream } from './android-tv-stream';
 import {
     DOCUMENT,
     DestroyRef,
@@ -13,6 +14,8 @@ import {
 import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
+import { activePersonalScope } from '@iptvnator/services/profiles';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     createRandomId,
     type ResolvedPortalPlayback,
@@ -41,21 +44,6 @@ type AndroidWindow = Window & {
     iptvnatorAndroidPlaybackEnabled?: boolean;
 };
 
-function isSmoothStreamingPath(pathname: string): boolean {
-    return /\.ism[l]?(?:\/|$)/i.test(pathname);
-}
-
-function isHlsManifest(pathname: string, extension: string): boolean {
-    // IIS Media Services and Azure Media Services can serve HLS from this path.
-    return (
-        extension === 'm3u8' ||
-        extension === 'm3u' ||
-        /\.isml?\/manifest\((?:[^,()]+,)*format=m3u8-aapl(?:-v3)?(?:,[^,()]+)*\)$/i.test(
-            pathname
-        )
-    );
-}
-
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
         .defaultView as AndroidWindow | null;
@@ -67,6 +55,7 @@ export class AndroidTvPlayback {
         readonly id: string;
         readonly owner: string;
         readonly profile: string;
+        readonly personalScope: PersonalScope;
         readonly token: symbol;
         readonly pending: boolean;
         readonly live: boolean;
@@ -188,15 +177,23 @@ export class AndroidTvPlayback {
                 this.onEnded();
             }
         };
+        const profileSwitched = () => {
+            const session = this.session();
+            if (session && session.personalScope !== activePersonalScope())
+                this.releaseSession();
+        };
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
         window.addEventListener(
             'iptvnator:android-playback-availability',
             availability
         );
         window.addEventListener('iptvnator:android-playback-result', result);
         inject(DestroyRef).onDestroy(() => {
-            const session = this.session();
-            this.session.set(null);
-            if (session?.pending) this.cancel(session.id);
+            this.releaseSession();
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            );
             window.removeEventListener(
                 'iptvnator:android-playback-availability',
                 availability
@@ -209,34 +206,12 @@ export class AndroidTvPlayback {
     }
 
     canOpen(playback: ResolvedPortalPlayback): boolean {
-        if (
-            !this.enabled() ||
-            typeof this.window?.TvShell?.postMessage !== 'function' ||
-            this.parentalLock?.enabled() ||
-            playback.requiresFreshStreamUrl ||
-            playback.drm ||
-            !/^https?:\/\//i.test(playback.streamUrl) ||
-            getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'mpd'
-        )
-            return false;
-        try {
-            const { pathname, username, password } = new URL(
-                playback.streamUrl
-            );
-            const path = decodeURIComponent(pathname.replace(/\/+$/, ''));
-            return (
-                !username &&
-                !password &&
-                !path.toLowerCase().endsWith('.mpd') &&
-                (!isSmoothStreamingPath(path) ||
-                    isHlsManifest(
-                        path,
-                        getPlaybackMediaExtensionFromUrl(playback.streamUrl)
-                    ))
-            );
-        } catch {
-            return false;
-        }
+        return (
+            this.enabled() &&
+            typeof this.window?.TvShell?.postMessage === 'function' &&
+            !this.parentalLock?.enabled() &&
+            supportsAndroidTvStream(playback)
+        );
     }
 
     open(
@@ -263,10 +238,13 @@ export class AndroidTvPlayback {
             0.5;
         const id = createRandomId();
         const profile = sourceProfileName();
+        // Taken with the launch, so a later profile switch cannot restamp it.
+        const personalScope = activePersonalScope();
         this.session.set({
             id,
             owner: this.currentOwner(),
             profile,
+            personalScope,
             token: this.currentToken(),
             pending: true,
             live,
@@ -291,7 +269,7 @@ export class AndroidTvPlayback {
         // Let Angular destroy the previous engine before the provider sees a new request.
         afterNextRender(
             async () => {
-                if (this.ownedSession()?.id !== id) return;
+                if (this.ownedSession()?.id !== id) return this.abandon(id);
                 try {
                     const beginning = this.waitForActivity?.(
                         contentInfo?.activitySessionId
@@ -301,7 +279,7 @@ export class AndroidTvPlayback {
                         this.ownedSession()?.id !== id ||
                         this.parentalLock?.enabled()
                     )
-                        return;
+                        return this.abandon(id);
                     const message = JSON.stringify([
                         'playNative',
                         id,
@@ -322,6 +300,10 @@ export class AndroidTvPlayback {
                             // Only resume metadata crosses this bridge alongside the stream request.
                             checkpoint: contentInfo && {
                                 profile,
+                                // The Default's launches stay byte-identical: no scope is sent.
+                                ...(personalScope === 'shared'
+                                    ? {}
+                                    : { personalScope }),
                                 playlistId: contentInfo.playlistId,
                                 contentXtreamId: contentInfo.contentXtreamId,
                                 contentType: contentInfo.contentType,
@@ -396,11 +378,24 @@ export class AndroidTvPlayback {
         }
     }
 
+    private releaseSession(): void {
+        const session = this.session();
+        this.session.set(null);
+        if (session?.pending) this.cancel(session.id);
+    }
+
+    /** The deferred post may have lost its owner while it awaited playback activity. */
+    private abandon(id: string): void {
+        if (this.session()?.id !== id) return;
+        this.releaseSession();
+    }
+
     private ownedSession() {
         const session = this.session();
         return session?.token === this.currentToken() &&
             session.owner === this.currentOwner() &&
-            session.profile === sourceProfileName()
+            session.profile === sourceProfileName() &&
+            session.personalScope === activePersonalScope()
             ? session
             : null;
     }

@@ -1949,3 +1949,123 @@ changed or removed and before the profile is deleted, and the picker asks for it
 before it opens a profile that has one. It keeps a person from opening another
 person's profile by accident. It is not security: anyone with the access token can
 read every scope. The copy in Settings says so.
+
+### Client contract (phase 2, PR B1: per-profile state)
+
+PR B1 scopes the client's activity, favorites and history to the active profile.
+The UI is still hidden (`PROFILES_UI_ENABLED` is `false`), so every device stays on
+`'shared'` and behaves as before: the same keys, no extra request, no extra DOM.
+Tests flip the token, or set the scope with `setActivePersonalScope`.
+
+**Active scope.** `activePersonalScope()` and `setActivePersonalScope()`
+(`@iptvnator/services/profiles`, `active-scope.ts`) hold the scope as one module
+value, like `sourceConnection()`, so the sync libraries can read it without
+importing the app. `ProfilesRuntime.scope()` derives it from the active profile and
+is `'shared'` while the UI switch is off. `ProfileSwitchService` is the only caller
+that moves it.
+
+**Transport.** `SourceServerRequest.scope` is sent as `?scope=` (with `cursor`) on
+`favorites-list`, `activity-list` and `history-read`, by both route files (browser
+`source-request-route.ts`, Electron `source-sync-request-route.ts`, which validates
+it with `parsePersonalScope`). A Default-profile request carries no `scope`, so it is
+byte for byte what it was. A response entry or history scope whose scope differs
+from the client's is refused.
+
+**Clients.** Each client (`ActivitySyncClient`, `FavoritesSyncClient`,
+`HistorySyncClient`) is built for one scope and keeps it for life: it addresses
+writes to it, lists only it, and filters `positions()`, `entries()` and the history
+context by it. When the active scope moves, the old client reports itself
+superseded (through `profileActive`, `consent` or `active`) and the runtime builds
+a new one on next use. An old client's late write therefore fails instead of landing
+in the new profile. Playlist favorite and history edits also capture their profile before
+entering the per-playlist write queue and check it before using the sync client.
+
+**No leaks into the household's stores.** Three stores predate profiles and stay the
+Default profile's: the playlist document's `favorites` and `recentlyViewed`, the raw
+Xtream favorites, recents and playback positions, and the device's legacy
+local-only flags. For another profile:
+
+- reads start from an empty base (no legacy fallback), so the household's data never
+  shows in a profile;
+- writes never fall through to them. `mutateFavoritePlaylist`,
+  `mutatePlaylistHistory`, the favorites `persistLocal`, the unverified-source
+  fallback of the history and favorites Xtream adapters and the Xtream favorites
+  fallback without consent throw `ProfileStateUnavailableError`;
+- activity raw writes, `keepLocal`, the consent `mirror` and the import of device
+  positions, favorites and history use the Default profile's data only. Disabling
+  activity sync on the device mirrors Default's cached positions even when another
+  profile makes the choice. Other profiles keep local positions in their own records.
+
+**Per-device keys.** `activity-local-only-v1`, `favorites-order`, the unified
+favorites display order (`global-favorites-channel-order-v1`) and
+`history-contexts-v1` gain the scope for any profile other than Default. The old key
+is read as the Default's, so nothing is migrated. No SQLite or IndexedDB schema
+changes: the stores already key by scope, and the populated-schema storage tests now
+also write a profile scope beside the Default (fixtures v0.17.1 to v0.22.0).
+
+**Delivery.** A client delivers every scope's queue it finds locally, not only its
+own. A `409 profile_missing` for one scope drops that scope's queue, a
+`409 profiles_disabled` leaves it queued, and both go on with the other scopes
+(activity no longer aborts the pass; favorites no longer retries forever). History
+delivers only the client's own scope, so a switch flushes the old scope first, and a
+deleted profile's history queue is dropped on `profile_missing`. In activity settings,
+the pending count and the choices to send or keep parked progress local apply
+only to the active profile.
+
+**Switching.** `ProfileSwitchService.apply(scope)` runs one switch at a time: it waits
+out running refreshes, flushes the old scope (activity `stopDelivery`, favorites,
+history), sets the scope, fires `iptvnator-profile-switched`, re-lists every source in
+each runtime, reloads the shared playlists and projects the open playlist again, then
+fires the history, favorites and activity change events. Moving the scope immediately
+clears favorites and history from the shared playlist metadata and cancels any pending
+inventory load. Re-enabling profiles restores the remembered profile only when its
+scope commits; a destination removed during the drain is refused.
+Rehydrating an open playlist uses the same scoped history and
+favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
+history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
+began before it, and gives Continue Watching a fresh episode-lookup timeout. Sync
+settings clear the previous profile’s counts, conflicts and last-sync timestamp
+even while offline. Conflict choices apply only to their owning profile and server.
+A mounted Favorites or Recent page discards its rows and pending reads when the
+scope moves. Playlist projections and playback-position reads belong to the
+profile that started them. An open M3U route retries an interrupted read for
+the new profile. An open Xtream source clears
+and reloads its recent items and favorite indicator on a profile switch. Mounted
+Xtream and Stalker catalogs and movie/series details clear their cached positions
+and invalidate pending position reads immediately when the scope moves, before any
+network refresh finishes.
+The source's history listener stays attached across profile changes until the source
+itself is replaced.
+Only Default uses SQLite's retained live favorites and deferred live history,
+including recording and removing channels from unified collections. Delayed playback
+confirmations carry the scope (`captureHistoryOwner`, the activity runtime's session
+scopes) even if activity sync is turned off before an external player returns.
+Multiview companions capture their history owner when accepted; a confirmation
+after a profile, source or history-consent change cannot write into the new owner.
+Queued Stalker watched edits retain their original profile, including each step of
+legacy-position cleanup; a scope change refuses the remaining writes.
+Native external launches carry their non-Default personal scope through checkpoint
+metadata. The renderer bridge rejects foreign updates before notifying mounted
+views, and strict/raw save paths reject a checkpoint owned by another profile.
+Default keeps its old payload; snapshots strip this transient launch ownership.
+An Android checkpoint stores its scope in the session content and is
+accepted only by that scope; a launch from before profiles has none and belongs to
+the Default. Android compares pending checkpoint timestamps within each profile.
+On a profile switch, the WebView releases the previous player session, stops a
+pending native launch, and asks the Android shell to replay pending
+checkpoints. Only Default consults reset markers in the household playback store.
+
+**Household-wide, by design.** These do not follow the profile:
+
+- sources, playlists, credentials, catalogs and the playlist documents themselves;
+- `/v1/user-state` (legacy Xtream favorites, recents, collection snapshots and
+  positions);
+- backups and restores, which export the household's playlists with the active
+  profile's overlay on top;
+- settings, the parental lock and PIN, themes and every other preference.
+
+**Without sync consent.** Default keeps its local favorites and history. Other
+profiles show empty collections when sync has never been enabled, including in
+the Dashboard and unified views. Edits that would write the household's stores
+fail with `ProfileStateUnavailableError`. PR B2 adds the one-click offer that
+turns the three syncs on when profiles are turned on.

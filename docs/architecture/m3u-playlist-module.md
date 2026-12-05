@@ -2360,6 +2360,9 @@ tvg-id inference. Explicit favorite actions use the optional composition bridge;
 source/refresh writes never infer uploads from playlist snapshots. Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
+A playlist read captures the profile before it joins the write queue. If the
+profile changes during favorite or history projection, the active M3U route
+retries the read before publishing channels or favorites.
 
 
 ## Optional shared recently-viewed history

@@ -1,5 +1,6 @@
 import {
     captureHistoryOwner,
+    captureHistorySource,
     XtreamHistoryOrder,
 } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -29,12 +30,12 @@ export interface RecentlyViewedItem extends PortalRecentItem {
 }
 
 const recentOperations = () => import('./xtream-recent-operations');
-const captureRecentOwner = (playlistId: string, consent?: 'history') =>
+const captureRecentOwner = (playlistId: string) =>
     captureHistoryOwner(
         sourceConnection()?.instanceId,
         playlistId,
         () => sourceConnection()?.instanceId,
-        consent
+        'history'
     );
 
 export const withRecentItems = function () {
@@ -51,16 +52,24 @@ export const withRecentItems = function () {
                 () => refresh?.(),
                 { signal: changes.signal }
             );
+            window.addEventListener(
+                'iptvnator-profile-switched',
+                () => {
+                    patchState(store, { recentItems: [] });
+                    refresh?.();
+                },
+                { signal: changes.signal }
+            );
             inject(DestroyRef).onDestroy(() => changes.abort());
             const loadRecentItems = rxMethod<{ id: string }>(
                 pipe(
                     switchMap(async (playlist) => {
-                        // Keep listening across consent changes for the same source.
-                        const sourceCurrent = captureRecentOwner(playlist.id);
-                        const current = captureRecentOwner(
+                        const sourceCurrent = captureHistorySource(
+                            sourceConnection()?.instanceId,
                             playlist.id,
-                            'history'
+                            () => sourceConnection()?.instanceId
                         );
+                        const current = captureRecentOwner(playlist.id);
                         refresh = () => {
                             if (
                                 sourceCurrent() &&
@@ -108,10 +117,7 @@ export const withRecentItems = function () {
                         switchMap(async ({ playlist, ...item }) => {
                             const playlistId = playlist()?.id;
                             if (!playlistId) return;
-                            const current = captureRecentOwner(
-                                playlistId,
-                                'history'
-                            );
+                            const current = captureRecentOwner(playlistId);
                             const sqlite =
                                 runtime.supportsXtreamSqliteDataSource;
                             const write = async () => {
@@ -133,7 +139,11 @@ export const withRecentItems = function () {
                                           : undefined
                                   )
                                 : await write();
-                            if (items && store.playlistId() === playlistId)
+                            if (
+                                items &&
+                                current() &&
+                                store.playlistId() === playlistId
+                            )
                                 patchState(store, {
                                     recentItems: items,
                                 });
@@ -153,7 +163,7 @@ export const withRecentItems = function () {
                 }): Promise<void> {
                     const playlistId = playlist()?.id;
                     if (!playlistId) return;
-                    const current = captureRecentOwner(playlistId, 'history');
+                    const current = captureRecentOwner(playlistId);
                     const { backfillXtreamRecentMetadata } =
                         await recentOperations();
                     if (!current()) return;
@@ -172,10 +182,7 @@ export const withRecentItems = function () {
                 clearRecentItems: rxMethod<{ id: string }>(
                     pipe(
                         switchMap(async (playlist) => {
-                            const current = captureRecentOwner(
-                                playlist.id,
-                                'history'
-                            );
+                            const current = captureRecentOwner(playlist.id);
                             const clear = async () => {
                                 if (!current()) return;
                                 await dataSource.clearRecentItems(playlist.id);
@@ -202,13 +209,18 @@ export const withRecentItems = function () {
                 }>(
                     pipe(
                         switchMap(async (item) => {
+                            const current = captureRecentOwner(item.playlistId);
                             const { removeXtreamRecent } =
                                 await recentOperations();
+                            if (!current()) return;
                             const items = await removeXtreamRecent(
                                 dataSource,
                                 item
                             );
-                            if (store.playlistId() === item.playlistId)
+                            if (
+                                current() &&
+                                store.playlistId() === item.playlistId
+                            )
                                 patchState(store, { recentItems: items });
                         })
                     )

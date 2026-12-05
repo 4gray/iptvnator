@@ -1,0 +1,58 @@
+import { linkedSignal, signal, untracked } from '@angular/core';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
+
+// The Default's scope, spelled out: a runtime import of the profiles barrel
+// would pull its constants into every bundle that reads the scope.
+const active = signal<PersonalScope>('shared');
+let generation = 0;
+
+/** A profile's state has nowhere to live without its sync; it never falls back to the household's document. */
+export class ProfileStateUnavailableError extends Error {
+    constructor() {
+        super('Profile state needs its sync turned on');
+    }
+}
+
+/** Whose personal state this device reads and writes; `'shared'` until a profile is chosen. */
+export const activePersonalScope = (): PersonalScope => untracked(active);
+export const setActivePersonalScope = (scope: PersonalScope): void => {
+    if (scope === activePersonalScope()) return;
+    generation++;
+    active.set(scope);
+};
+
+export class PersonalScopeChangedError extends Error {
+    constructor() {
+        super('The profile has changed');
+    }
+}
+
+/** Reject an outstanding read after any switch, including a return to the original profile. */
+export function capturePersonalScopeGuard(): () => void {
+    const started = generation;
+    return () => {
+        if (generation !== started) throw new PersonalScopeChangedError();
+    };
+}
+
+/** Check the originating profile again after a queue wait or a lazy runtime load. */
+export function requirePersonalScope(scope: PersonalScope): void {
+    if (activePersonalScope() !== scope)
+        throw new Error('Playlist action profile changed');
+}
+
+/** A settings summary starts empty each time the selected profile changes. */
+export function profileSummarySignal<T>(initial: T) {
+    return linkedSignal({ source: active, computation: () => initial });
+}
+
+/** Native checkpoints keep their launch owner; manual edits have no launch scope. */
+export function requirePlaybackPersonalScope(position: {
+    personalScope?: PersonalScope;
+}): void {
+    if (
+        position.personalScope !== undefined &&
+        position.personalScope !== activePersonalScope()
+    )
+        throw new PersonalScopeChangedError();
+}

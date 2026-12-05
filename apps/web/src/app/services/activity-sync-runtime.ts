@@ -20,6 +20,13 @@ import {
 } from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
+import { ActivitySessionScopes } from './activity-session-scopes';
+import { personalPositionsUnavailable } from './activity-personal-positions';
+import {
     ActivitySyncClient,
     ActivitySupersededError,
 } from '@iptvnator/services/activity-sync';
@@ -39,7 +46,9 @@ import type {
 import { activityConsentKey, activityEnabled } from './activity-consent';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import {
+    activityStateKey,
     handleParkedActivity,
+    mirrorDefaultActivity,
     previewLocalActivity,
     importLocalActivity,
     readActivitySummary,
@@ -58,7 +67,8 @@ export class ActivitySyncRuntime {
     private readonly raw = this.capabilities.supportsXtreamSqliteDataSource
         ? inject(ElectronXtreamDataSource)
         : inject(PwaXtreamDataSource);
-    private client?: ActivitySyncClient;
+    /** Read by the profile switch to drain the scope it leaves. */
+    client?: ActivitySyncClient;
     private adapter?: ActivityPositionAdapter;
     private timer?: ReturnType<typeof setInterval>;
     private refreshing?: Promise<void>;
@@ -66,27 +76,15 @@ export class ActivitySyncRuntime {
     private changingTo?: boolean;
     private readonly deliveryPaused = signal(false);
     private pauseOwner?: ActivityConsentPause;
+    private readonly sessionScopes = new ActivitySessionScopes();
     readonly enabled = signal(activityEnabled());
     readonly state = signal('disabled');
-    readonly stateKey = computed(
-        () =>
-            ({
-                disabled: 'ACTIVITY_SYNC.STATE_disabled',
-                disabling: 'ACTIVITY_SYNC.STATE_disabling',
-                initializing: 'ACTIVITY_SYNC.STATE_initializing',
-                ready: 'ACTIVITY_SYNC.STATE_ready',
-                pending: 'ACTIVITY_SYNC.STATE_pending',
-                offline: 'ACTIVITY_SYNC.STATE_offline',
-                conflict: 'ACTIVITY_SYNC.STATE_conflict',
-                incompatible: 'ACTIVITY_SYNC.STATE_incompatible',
-                locked: 'SOURCE_SYNC.STATE_locked',
-            })[this.state()] ?? 'ACTIVITY_SYNC.ERROR'
-    );
-    readonly pending = signal(0);
-    readonly conflicts = signal<
+    readonly stateKey = computed(() => activityStateKey(this.state()));
+    readonly pending = profileSummarySignal(0);
+    readonly conflicts = profileSummarySignal<
         { address: ActivityAddress; record: ActivityLocalRecord }[]
     >([]);
-    readonly lastSync = signal<Date | null>(null);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     readonly busy = signal(false);
     readonly error = signal(false);
 
@@ -143,10 +141,16 @@ export class ActivitySyncRuntime {
                     instanceId: this.client?.options.instanceId,
                     refreshSources: () => this.sources.refresh(),
                     client: () => this.ensureClient(),
-                    mirror: async () => {
-                        for (const sourceId of await this.sourceIds())
-                            await this.adapter!.keepLocal(this.raw, sourceId);
-                    },
+                    mirror: () =>
+                        mirrorDefaultActivity(
+                            this.raw,
+                            this.sourceIds(),
+                            this.capabilities,
+                            this.positionsBridge,
+                            this.client?.scope === DEFAULT_PERSONAL_SCOPE
+                                ? this.adapter
+                                : undefined
+                        ),
                     pause: (value, owner) => {
                         this.pauseOwner = value ? owner : undefined;
                         this.deliveryPaused.set(value);
@@ -193,8 +197,18 @@ export class ActivitySyncRuntime {
         }, 5000);
     }
 
-    async begin(position: PlayerContentInfo, startTime = 0): Promise<void> {
-        if (!this.enabled() || this.isDisabling()) return;
+    async begin(
+        position: PlayerContentInfo,
+        startTime = 0,
+        scope = activePersonalScope()
+    ): Promise<void> {
+        this.sessionScopes.begin(position.activitySessionId, scope);
+        if (
+            !activityEnabled() ||
+            this.isDisabling() ||
+            this.sessionScopes.foreign(position)
+        )
+            return;
         try {
             await this.ensureClient().begin(position.playlistId!, {
                 ...position,
@@ -207,7 +221,7 @@ export class ActivitySyncRuntime {
     }
 
     async checkpoint(position: PlaybackPositionData): Promise<void> {
-        if (!activityEnabled()) return;
+        if (!activityEnabled() || this.sessionScopes.foreign(position)) return;
         try {
             this.ensureClient();
             await this.adapter!.invoke(
@@ -231,6 +245,16 @@ export class ActivitySyncRuntime {
         method: string,
         args: unknown[]
     ): Promise<unknown> {
+        if (this.sessionScopes.foreignWrite(method, args))
+            throw new ActivitySupersededError('The profile has changed');
+        // The raw store is the household's: another profile has no progress
+        // without its own activity sync, and must not overwrite the household's.
+        if (
+            !activityEnabled() &&
+            ActivityPositionAdapter.handles(method) &&
+            activePersonalScope() !== DEFAULT_PERSONAL_SCOPE
+        )
+            return personalPositionsUnavailable(method);
         if (!activityEnabled() || !ActivityPositionAdapter.handles(method)) {
             this.adapter?.supersede(method, args);
             return Reflect.get(raw, method).apply(raw, args);
@@ -302,10 +326,13 @@ export class ActivitySyncRuntime {
     }
 
     async previewImport(): Promise<ActivityImportPreview> {
+        // Device positions are the household's; a profile never imports them.
+        if (activePersonalScope() !== DEFAULT_PERSONAL_SCOPE) return [];
         return previewLocalActivity(this.raw, await this.sourceIds());
     }
 
     async importPositions(preview: ActivityImportPreview): Promise<number> {
+        if (activePersonalScope() !== DEFAULT_PERSONAL_SCOPE) return 0;
         const unresolved = await importLocalActivity(
             this.ensureClient(),
             preview
@@ -315,6 +342,11 @@ export class ActivitySyncRuntime {
     }
 
     private ensureClient(): ActivitySyncClient {
+        // A scope change retires the client; its delivery was drained first.
+        if (this.client && this.client.scope !== activePersonalScope()) {
+            void this.client.stopDelivery().catch(() => undefined);
+            this.client = this.adapter = undefined;
+        }
         if (!this.client) {
             const created = createActivityRuntimeClient(
                 this.capabilities,
@@ -370,11 +402,14 @@ export class ActivitySyncRuntime {
     }
 
     private async summary(): Promise<void> {
-        if (!this.client) return;
+        const client = this.client;
+        if (!client) return;
         const summary = await readActivitySummary(
-            this.client,
+            client,
             await this.sourceIds()
         );
+        if (client !== this.client || client.scope !== activePersonalScope())
+            return;
         this.pending.set(summary.pending);
         this.conflicts.set(summary.conflicts);
         if (

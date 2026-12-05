@@ -1,4 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
+import { activePersonalScope } from './lib/profiles/active-scope';
 import type {
     Playlist,
     PlaylistRecentlyViewedItem,
@@ -36,31 +37,13 @@ export function collectionConsentKey(
         : null;
 }
 
-/** Fence queued work by profile, source epoch and the original sync consent. */
-export function captureHistoryOwner(
-    instanceId: string | undefined,
-    sourceId: string | undefined,
-    currentInstance: () => string | undefined,
-    collection?: 'favorites' | 'history'
-): () => boolean {
-    const key =
-        instanceId && sourceId
-            ? `iptvnator-server:${instanceId}:history-source-epoch:${sourceId}`
-            : null;
-    const consentKey = collection
-        ? collectionConsentKey(instanceId, collection)
-        : null;
+function captureStorageValue(key: string | null): () => boolean {
+    if (!key) return () => true;
     try {
-        const epoch = key ? localStorage.getItem(key) : null;
-        const consent = consentKey ? localStorage.getItem(consentKey) : null;
+        const value = localStorage.getItem(key);
         return () => {
             try {
-                return (
-                    currentInstance() === instanceId &&
-                    (!key || localStorage.getItem(key) === epoch) &&
-                    (!consentKey ||
-                        localStorage.getItem(consentKey) === consent)
-                );
+                return localStorage.getItem(key) === value;
             } catch {
                 return false;
             }
@@ -68,6 +51,46 @@ export function captureHistoryOwner(
     } catch {
         return () => false;
     }
+}
+
+/** A mounted source survives profile and consent changes, but not replacement. */
+export function captureHistorySource(
+    instanceId: string | undefined,
+    sourceId: string | undefined,
+    currentInstance: () => string | undefined
+): () => boolean {
+    const sameEpoch = captureStorageValue(
+        instanceId && sourceId
+            ? `iptvnator-server:${instanceId}:history-source-epoch:${sourceId}`
+            : null
+    );
+    return () => {
+        try {
+            return currentInstance() === instanceId && sameEpoch();
+        } catch {
+            return false;
+        }
+    };
+}
+
+/** Fence queued work by profile, source epoch and the original sync consent. */
+export function captureHistoryOwner(
+    instanceId: string | undefined,
+    sourceId: string | undefined,
+    currentInstance: () => string | undefined,
+    collection?: 'favorites' | 'history'
+): () => boolean {
+    const sameSource = captureHistorySource(
+        instanceId,
+        sourceId,
+        currentInstance
+    );
+    const sameConsent = captureStorageValue(
+        collection ? collectionConsentKey(instanceId, collection) : null
+    );
+    const scope = activePersonalScope();
+    return () =>
+        activePersonalScope() === scope && sameSource() && sameConsent();
 }
 
 /** Order SQLite history mutations by source. A global clear overlaps every source. */

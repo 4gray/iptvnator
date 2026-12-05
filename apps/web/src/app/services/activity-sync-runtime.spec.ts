@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import {
@@ -17,6 +18,7 @@ import {
     type ActivitySyncClient,
 } from '@iptvnator/services/activity-sync';
 import {
+    activityAddressKey,
     emptyActivityState,
     type ActivityAddress,
     type ActivityLocalRecord,
@@ -63,14 +65,17 @@ function fixture() {
         [];
     const store: ActivityLocalStore = {
         read: async (target) =>
-            entries.find((e) => e.address.sourceId === target.sourceId)
-                ?.record ?? null,
+            entries.find(
+                (e) =>
+                    activityAddressKey(e.address) === activityAddressKey(target)
+            )?.record ?? null,
         entries: async (sourceId) =>
             entries.filter((e) => e.address.sourceId === sourceId),
         pending: async () => entries.flatMap((e) => e.record.pending),
         mutate: async (target, update) => {
             const entry = entries.find(
-                (e) => e.address.sourceId === target.sourceId
+                (e) =>
+                    activityAddressKey(e.address) === activityAddressKey(target)
             );
             const value = update(entry?.record ?? null);
             if (entry) entry.record = value;
@@ -91,6 +96,7 @@ function fixture() {
         async (_address: ActivityAddress, _local: boolean) => undefined
     );
     const client = {
+        scope: 'shared',
         contexts: new Map([
             [
                 address.sourceId,
@@ -347,6 +353,31 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         expect(jest.getTimerCount()).toBe(0);
     });
 
+    it('mirrors Default when a different profile disables device-wide activity sync', async () => {
+        const f = fixture();
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        setActivePersonalScope(kids);
+        try {
+            Object.assign(f.client, { scope: kids });
+            f.activate();
+            await f.runtime.start();
+            const keepDefault = jest.fn(async () => undefined);
+            createClient.mockReturnValueOnce({
+                client: f.client,
+                adapter: {
+                    keepLocal: keepDefault,
+                } as unknown as ActivityPositionAdapter,
+            });
+            await f.runtime.setEnabled(false);
+            expect(createClient.mock.lastCall?.[4]).toBe('shared');
+            expect(keepDefault).toHaveBeenCalledWith(f.raw, address.sourceId);
+            expect(f.adapter.keepLocal).not.toHaveBeenCalled();
+            expect(f.runtime.enabled()).toBe(false);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('coalesces refreshes, polls only visible clients and releases the interval on destroy', async () => {
         const f = fixture();
         f.activate();
@@ -434,6 +465,92 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         expect(f.runtime.error()).toBe(true);
     });
 
+    it('keeps a profile off the household positions while activity sync is off', async () => {
+        const f = fixture();
+        localStorage.removeItem(consentKey);
+        setActivePersonalScope('profile:00000000-0000-4000-8000-000000000001');
+        try {
+            const raw = f.raw as unknown as IXtreamDataSource;
+            await expect(
+                f.runtime.invoke(raw, 'getAllPlaybackPositions', ['s'])
+            ).resolves.toEqual([]);
+            await expect(
+                f.runtime.invoke(raw, 'savePlaybackPosition', ['s', position])
+            ).rejects.toThrow('sync turned on');
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('drops a late checkpoint of a session that began in another profile', async () => {
+        const f = fixture();
+        f.activate();
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        const late = { ...position, activitySessionId: 'synthetic-session' };
+        try {
+            setActivePersonalScope(kids);
+            await f.runtime.begin(late as never);
+            setActivePersonalScope('shared');
+            await f.runtime.checkpoint(late);
+            await expect(
+                f.runtime.invoke(f.raw as never, 'savePlaybackPosition', [
+                    address.sourceId,
+                    late,
+                ])
+            ).rejects.toThrow('The profile has changed');
+            expect(f.adapter.invoke).not.toHaveBeenCalledWith(
+                f.raw,
+                'savePlaybackPosition',
+                expect.anything(),
+                expect.anything()
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it.each([true, false])(
+        'rejects late position writes to Default with sync off (enabled at launch: %s)',
+        async (enabledAtLaunch) => {
+            const f = fixture();
+            f.activate();
+            const late = {
+                ...position,
+                activitySessionId: 'synthetic-late-session',
+            };
+            const raw = {
+                savePlaybackPosition: jest.fn(),
+                savePlaybackPositionsBatch: jest.fn(),
+            };
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                if (!enabledAtLaunch) localStorage.removeItem(consentKey);
+                await f.runtime.begin(late as never);
+                localStorage.removeItem(consentKey);
+                setActivePersonalScope('shared');
+                await expect(
+                    f.runtime.invoke(raw as never, 'savePlaybackPosition', [
+                        address.sourceId,
+                        late,
+                    ])
+                ).rejects.toThrow('The profile has changed');
+                await expect(
+                    f.runtime.invoke(
+                        raw as never,
+                        'savePlaybackPositionsBatch',
+                        [address.sourceId, [position, late]]
+                    )
+                ).rejects.toThrow('The profile has changed');
+                expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
+                expect(raw.savePlaybackPositionsBatch).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
     it('keeps a healthy connection status when an older launch is superseded', async () => {
         const f = fixture();
         f.activate();
@@ -475,6 +592,18 @@ describe('activity runtime lifecycle and settings orchestration', () => {
                 ],
             },
         });
+        const otherAddress: ActivityAddress = {
+            ...address,
+            scope: 'profile:11111111-1111-4111-8111-111111111111',
+        };
+        const intent = {
+            ...f.entries[0].record.pending[0],
+            address: otherAddress,
+        };
+        f.entries.push({
+            address: otherAddress,
+            record: { state, conflict: state, position, pending: [intent] },
+        });
         await f.runtime.refresh();
         expect(f.runtime.pending()).toBe(1);
         expect(f.runtime.conflicts()).toHaveLength(1);
@@ -493,11 +622,13 @@ describe('activity runtime lifecycle and settings orchestration', () => {
             position
         );
         expect(f.resolve).toHaveBeenLastCalledWith(address, false, true);
+        expect(f.adapter.protectLocal).toHaveBeenCalledTimes(1);
         await f.runtime.parked(true);
         expect(f.entries[0].record.pending[0].consentGeneration).toBe(
             'synthetic-consent'
         );
         expect(f.entries[0].record.pending[0].deliveryLease).toBeUndefined();
+        expect(f.entries[1].record.pending).toEqual([intent]);
         expect(f.client.flush).toHaveBeenCalledTimes(2);
     });
 });
