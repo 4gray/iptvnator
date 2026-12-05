@@ -17,6 +17,7 @@ import { selectActivePlaylistId, selectFavorites } from './selectors';
 
 describe('PlaylistEffects persistFavorites$', () => {
     let activePlaylist: BehaviorSubject<string>;
+    let optimistic: BehaviorSubject<string[]>;
     let dispatch: jest.Mock;
     let getProjectedPlaylist: jest.Mock;
     let actions$: Subject<unknown>;
@@ -28,7 +29,11 @@ describe('PlaylistEffects persistFavorites$', () => {
     function setup(afterToggle: string[]) {
         actions$ = new Subject();
         activePlaylist = new BehaviorSubject('p1');
-        dispatch = jest.fn();
+        optimistic = new BehaviorSubject(afterToggle);
+        dispatch = jest.fn((action) => {
+            if (action.type === FavoritesActions.hydrateFavorites.type)
+                optimistic.next(action.channelIds);
+        });
         getProjectedPlaylist = jest.fn(() => of({ _id: 'p1', favorites: [] }));
         notifications = { success: jest.fn(), error: jest.fn() };
         favoriteMembership = new FavoriteChannelMembershipEvents();
@@ -49,11 +54,9 @@ describe('PlaylistEffects persistFavorites$', () => {
                         select: (selector: unknown) =>
                             selector === selectActivePlaylistId
                                 ? activePlaylist
-                                : of(
-                                      selector === selectFavorites
-                                          ? afterToggle
-                                          : undefined
-                                  ),
+                                : selector === selectFavorites
+                                  ? optimistic
+                                  : of(undefined),
                     },
                 },
                 {
@@ -150,6 +153,73 @@ describe('PlaylistEffects persistFavorites$', () => {
                 expect(transformPlaylistFavorites).not.toHaveBeenCalled();
         }
     );
+
+    it('keeps a newer optimistic heart while an older durable write completes, including its undo', async () => {
+        storedFavorites = [];
+        setup([]);
+        const first = new Subject<{ _id: string; favorites: string[] }>();
+        const second = new Subject<{ _id: string; favorites: string[] }>();
+        const third = new Subject<{ _id: string; favorites: string[] }>();
+        transformPlaylistFavorites
+            .mockReturnValueOnce(first)
+            .mockReturnValueOnce(second)
+            .mockReturnValueOnce(third);
+        const other = {
+            ...channel,
+            id: 'synthetic-second',
+            url: 'https://streams.example.test/second',
+        };
+        const toggle = (item: Channel) => {
+            const current = optimistic.value;
+            optimistic.next(
+                current.includes(item.url)
+                    ? current.filter((url) => url !== item.url)
+                    : [...current, item.url]
+            );
+            actions$.next(FavoritesActions.updateFavorites({ channel: item }));
+        };
+        toggle(channel);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        toggle(other);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        first.next({ _id: 'p1', favorites: [channel.url] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(optimistic.value).toEqual([channel.url, other.url]);
+        expect(dispatch).not.toHaveBeenCalled();
+        toggle(other);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const undo = transformPlaylistFavorites.mock.calls[2][1];
+        expect(undo([channel.url, other.url])).toEqual([channel.url]);
+        second.next({ _id: 'p1', favorites: [channel.url, other.url] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(optimistic.value).toEqual([channel.url]);
+        third.next({ _id: 'p1', favorites: [channel.url] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(optimistic.value).toEqual([channel.url]);
+    });
+
+    it('reconciles independent playlists even when the newer source finishes first', async () => {
+        storedFavorites = [];
+        setup([channel.url]);
+        const first = new Subject<{ _id: string; favorites: string[] }>();
+        const second = new Subject<{ _id: string; favorites: string[] }>();
+        transformPlaylistFavorites
+            .mockReturnValueOnce(first)
+            .mockReturnValueOnce(second);
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        activePlaylist.next('p2');
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        second.next({ _id: 'p2', favorites: [channel.url] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        first.next({ _id: 'p1', favorites: [channel.url] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(
+            dispatch.mock.calls.map(([action]) => action.playlistId)
+        ).toEqual(['p2', 'p1']);
+    });
 
     it('republishes a newer successful edit after an older failed edit recovery read', async () => {
         storedFavorites = [];

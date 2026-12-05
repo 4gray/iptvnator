@@ -796,7 +796,6 @@ export class StalkerLiveStreamLayoutComponent
                 profileSwitched
             )
         );
-        refreshFavorites();
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -901,6 +900,7 @@ export class StalkerLiveStreamLayoutComponent
             }
 
             this.lastPlaylistId = playlistId;
+            untracked(profileSwitched);
             this.epgLoadRequestId += 1;
             this.fallbackEpgPrograms.set(null);
             this.isLoadingFallbackEpg.set(false);

@@ -208,6 +208,33 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
     });
 
     it.each(['itv', 'radio'] as const)(
+        'loads %s membership after the route source arrives on cold entry',
+        (mode) => {
+            fixture.destroy();
+            playlist.set(undefined as never);
+            selectedContentType.set(mode);
+            getPortalFavorites.mockClear();
+            const incoming = new Subject<typeof channels>();
+            getPortalFavorites.mockReturnValueOnce(incoming);
+            fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+            expect(getPortalFavorites).not.toHaveBeenCalled();
+            playlist.set({
+                _id: 'incoming-source',
+                title: 'Synthetic incoming source',
+            });
+            fixture.detectChanges();
+            expect(getPortalFavorites).toHaveBeenCalledWith('incoming-source');
+            component.toggleFavorite(channels[0]);
+            expect(store.addToFavorites).not.toHaveBeenCalled();
+            incoming.next([]);
+            component.toggleFavorite(channels[0]);
+            expect(store.addToFavorites).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it.each(['itv', 'radio'] as const)(
         'clears outgoing %s membership and blocks edits until the incoming read succeeds',
         (mode) => {
             selectedContentType.set(mode);

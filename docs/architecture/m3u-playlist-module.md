@@ -2373,7 +2373,9 @@ offline edit never depends on a new JS download after the viewer presses the hea
 The [history consent](pwa-self-hosted.md#recently-viewed-synchronization) keeps
 exact URL-based membership and resolves received hashes against this source's
 current channel catalog. Duplicate URLs share one history entry; names, tvg-id and
-random local channel IDs do not establish a match. Playback-confirmation ownership
+random local channel IDs do not establish a match. A refused profile history
+confirmation is handled without updating Default metadata or raising an unhandled
+playback promise; subsequent confirmations remain usable. Playback-confirmation ownership
 is captured before waiting and retired with its source/profile generation, including
 a switch away and back. Legacy rows remain
 local until explicit preview/import; URL and credential-bearing metadata do not

@@ -2158,7 +2158,8 @@ statuses are not subscription statuses. Missing account dates stay unknown.
 
 ## Optional shared favorites
 
-An open Live TV or Radio catalog clears its membership map at profile commit,
+An open Live TV or Radio catalog reads membership when its route source becomes
+available or changes. It clears its membership map at profile commit,
 invalidates outgoing reads and keeps heart buttons disabled until the incoming
 membership read succeeds. A refused read remains unavailable until a later refresh;
 an outgoing toggle acknowledgement cannot repaint the incoming profile.

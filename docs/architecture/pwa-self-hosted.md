@@ -2072,8 +2072,9 @@ Remote shared-source changes hydrate through `getProjectedPlaylist`, never the r
 household row. Refused optimistic M3U favorite edits restore that profile's durable
 projection, report the existing favorites error and leave the effect listening;
 late refusal feedback cannot overwrite the next profile's view. Successful writes
-also publish their durable favorites, so an older recovery read cannot leave newer
-edits hidden. Pinned alternate-copy Resume lookups clear and reload on a profile
+also publish their durable favorites. Only the latest edit for a playlist can
+hydrate its membership, so an older completion or recovery read cannot replace
+a newer optimistic toggle or reorder. Pinned alternate-copy Resume lookups clear and reload on a profile
 switch, retiring pending lookups even when the pinned copy stays the same.
 Pending Xtream and Stalker VOD starts, including Stalker Search and explicit menu
 launches, refuse a stream or external-close result

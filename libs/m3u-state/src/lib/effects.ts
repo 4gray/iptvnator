@@ -92,6 +92,8 @@ export class PlaylistEffects {
     private epgService?: Promise<EpgService>;
     private readonly playlistScopedEpgFetchKeys = new Map<string, string>();
 
+    readonly #favoriteEdits = new Map<string, FavoriteEdit>();
+
     persistFavorites$ = createEffect(
         () =>
             this.actions$.pipe(
@@ -106,7 +108,7 @@ export class PlaylistEffects {
                 filter(([, , playlistId]) => !!playlistId),
                 // Apply the intent to durable state so concurrent additions and removals survive.
                 mergeMap(([action, favorites, playlistId]) =>
-                    this.persistFavorites({
+                    this.#persistFavorites({
                         playlistId,
                         ...('channel' in action
                             ? {
@@ -120,44 +122,52 @@ export class PlaylistEffects {
         { dispatch: false }
     );
 
-    private async persistFavorites(edit: FavoriteEdit): Promise<void> {
-        const requireOwner = capturePersonalScopeGuard();
-        let playlist: Playlist;
+    async #persistFavorites(edit: FavoriteEdit): Promise<void> {
+        const playlistId = edit.playlistId;
+        this.#favoriteEdits.set(playlistId, edit);
         try {
-            const { persistFavoriteEdit } =
-                await import('./favorites.effect-handler');
-            playlist = await persistFavoriteEdit(
-                this.playlistsService,
-                this.notifications,
-                this.favoriteMembership,
-                edit,
-                requireOwner
-            );
-        } catch {
+            const requireOwner = capturePersonalScopeGuard();
+            let playlist: Playlist;
             try {
-                requireOwner();
-                this.notifications.error('FAVORITES_SYNC.ERROR');
-                playlist = await firstValueFrom(
-                    this.playlistsService.getProjectedPlaylist(edit.playlistId)
+                const { persistFavoriteEdit } =
+                    await import('./favorites.effect-handler');
+                playlist = await persistFavoriteEdit(
+                    this.playlistsService,
+                    this.notifications,
+                    this.favoriteMembership,
+                    edit,
+                    requireOwner
                 );
             } catch {
-                return; /* Never reconcile through the raw household row. */
+                try {
+                    requireOwner();
+                    this.notifications.error('FAVORITES_SYNC.ERROR');
+                    playlist = await firstValueFrom(
+                        this.playlistsService.getProjectedPlaylist(playlistId)
+                    );
+                } catch {
+                    return; /* Never reconcile through the raw household row. */
+                }
             }
+            if (!playlist || this.#favoriteEdits.get(playlistId) !== edit)
+                return;
+            try {
+                requireOwner();
+            } catch {
+                return;
+            }
+            this.store.dispatch(
+                FavoritesActions.hydrateFavorites({
+                    playlistId: playlistId,
+                    channelIds: (playlist.favorites ?? []).filter(
+                        (id): id is string => typeof id === 'string'
+                    ),
+                })
+            );
+        } finally {
+            if (this.#favoriteEdits.get(playlistId) === edit)
+                this.#favoriteEdits.delete(playlistId);
         }
-        if (!playlist) return;
-        try {
-            requireOwner();
-        } catch {
-            return;
-        }
-        this.store.dispatch(
-            FavoritesActions.hydrateFavorites({
-                playlistId: edit.playlistId,
-                channelIds: (playlist.favorites ?? []).filter(
-                    (id): id is string => typeof id === 'string'
-                ),
-            })
-        );
     }
 
     resolveActiveEpgProgram$ = createEffect(() => {
