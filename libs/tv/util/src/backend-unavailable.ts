@@ -11,7 +11,7 @@ interface BackendUnavailableInput {
     server: string;
 }
 
-/** Times an uninterrupted initial connection without cancelling its underlying retry. */
+/** Times unresolved initial connectivity across attempts without cancelling its underlying retry. */
 export class BackendUnavailableMonitor {
     private timer?: ReturnType<typeof setTimeout>;
     private enabled = false;
@@ -32,6 +32,10 @@ export class BackendUnavailableMonitor {
     }
 
     update(input: BackendUnavailableInput) {
+        if (this.server !== input.server) {
+            this.cancelTimer();
+            this.setUnreachableServer('');
+        }
         this.enabled = input.enabled;
         this.connecting = input.connecting;
         this.backendConnected = input.backendConnected;
@@ -42,13 +46,13 @@ export class BackendUnavailableMonitor {
             this.setUnreachableServer('');
             return;
         }
-        if (!this.connecting) {
-            this.cancelTimer();
-            return;
-        }
-        if (this.unreachableServer && this.unreachableServer !== input.server)
-            this.setUnreachableServer('');
-        if (!this.unreachableServer) this.startTimer();
+        // A fast failure ends an attempt, not the unresolved connection.
+        if (
+            this.connecting &&
+            !this.unreachableServer &&
+            this.timer === undefined
+        )
+            this.startTimer();
     }
 
     tryAgain() {
@@ -67,12 +71,7 @@ export class BackendUnavailableMonitor {
     }
 
     private active() {
-        return (
-            this.enabled &&
-            this.connecting &&
-            !this.healthy() &&
-            this.server.length > 0
-        );
+        return this.enabled && !this.healthy() && this.server.length > 0;
     }
 
     private startTimer() {

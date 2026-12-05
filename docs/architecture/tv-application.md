@@ -484,8 +484,10 @@ raw browser errors such as "Failed to fetch" never reach the status line.
 
 If initial provider initialization remains incomplete for 15 seconds while the
 backend check is disconnected, the shell names the configured server in an
-unreachable alert. Try again starts a fresh initialization and Sources / Settings
-opens the backend entry; the timeout does not cancel the in-flight or scheduled
+unreachable alert. Failed attempts and automatic retry gaps share that initial
+deadline; fast connection refusals do not restart it. Changing the server starts
+a fresh deadline. Try again starts a fresh initialization and deadline, while
+Sources / Settings opens the backend entry; the timeout does not cancel the in-flight or scheduled
 reconnection, and a later success clears the alert. Foreground errors and their
 recovery actions remain visible ahead of the backend alert. Without a configured
 home server, device and direct connections do not show this alert.

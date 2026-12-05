@@ -79,3 +79,72 @@ test('try again triggers a retry and restarts the timeout', (t) => {
     assert.equal(state.error, backendUnavailableMessage(server));
     state.dispose();
 });
+
+test('fast failures and retry gaps preserve the initial deadline', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const state = monitor();
+    state.update(input());
+    t.mock.timers.tick(100);
+    state.update(input({ connecting: false }));
+    t.mock.timers.tick(2000);
+    state.update(input());
+    t.mock.timers.tick(100);
+    state.update(input({ connecting: false }));
+    t.mock.timers.tick(BACKEND_UNREACHABLE_TIMEOUT_MS - 2200 - 1);
+    assert.equal(state.error, '');
+    t.mock.timers.tick(1);
+    assert.equal(state.error, backendUnavailableMessage(server));
+    state.tryAgain();
+    assert.equal(state.error, '');
+    t.mock.timers.tick(BACKEND_UNREACHABLE_TIMEOUT_MS - 1);
+    assert.equal(state.error, '');
+    t.mock.timers.tick(1);
+    assert.equal(state.error, backendUnavailableMessage(server));
+    state.dispose();
+});
+
+test('updates during an attempt do not restart its deadline', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const state = monitor();
+    state.update(input());
+    t.mock.timers.tick(10000);
+    state.update(input());
+    t.mock.timers.tick(5000);
+    assert.equal(state.error, backendUnavailableMessage(server));
+    state.dispose();
+});
+
+test('changing servers starts a fresh deadline and clears the old alert', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const state = monitor();
+    const other = 'http://other-backend.test:3333';
+    state.update(input());
+    t.mock.timers.tick(10000);
+    state.update(input({ server: other }));
+    t.mock.timers.tick(5000);
+    assert.equal(state.error, '');
+    t.mock.timers.tick(10000);
+    assert.equal(state.error, backendUnavailableMessage(other));
+    state.update(input());
+    assert.equal(state.error, '');
+    state.dispose();
+});
+
+for (const change of [
+    { enabled: false },
+    { server: '' },
+    { backendConnected: true },
+    { providerReady: true },
+]) {
+    test(`a failed attempt's pending warning is cancelled by ${JSON.stringify(change)}`, (t) => {
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        const state = monitor();
+        state.update(input());
+        t.mock.timers.tick(100);
+        state.update(input({ connecting: false }));
+        state.update(input({ connecting: false, ...change }));
+        t.mock.timers.tick(BACKEND_UNREACHABLE_TIMEOUT_MS);
+        assert.equal(state.error, '');
+        state.dispose();
+    });
+}
