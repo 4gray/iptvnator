@@ -17,6 +17,8 @@ export const PlaylistActions = createActionGroup({
         'Hydrate Shared Playlist': props<{
             playlist: Playlist;
             playlistId: string;
+            /** A catalog refresh carries raw household activity, not a projection. */
+            catalogOnly?: boolean;
         }>(),
         'Load Playlists Success': props<{
             playlists: PlaylistMeta[];

@@ -78,7 +78,9 @@ export class PlaylistEffects {
     private dataService = inject(DataService);
     private router = inject(Router);
     private readonly notifications = inject(NotificationService);
-    private readonly favoriteMembership = inject(FavoriteChannelMembershipEvents);
+    private readonly favoriteMembership = inject(
+        FavoriteChannelMembershipEvents
+    );
     private storage = inject(StorageMap);
     private store = inject(Store);
     private settingsStore = inject(SettingsStore);
@@ -642,6 +644,7 @@ export class PlaylistEffects {
                 PlaylistActions.hydrateSharedPlaylist({
                     playlistId: playlist._id,
                     playlist,
+                    catalogOnly: true,
                 })
             );
         this.fetchPlaylistScopedEpg(playlist, { force });

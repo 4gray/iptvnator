@@ -1,4 +1,5 @@
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withState } from '@ngrx/signals';
@@ -77,11 +78,32 @@ describe('withRecentItems', () => {
     });
 
     afterEach(() => {
+        setActivePersonalScope('shared');
         Object.defineProperty(window, 'electron', {
             configurable: true,
             writable: true,
             value: originalElectron,
         });
+    });
+
+    it('keeps recording after a non-Default history write is refused', async () => {
+        await store.prepareRecentActions();
+        dataSource.getRecentItems.mockResolvedValue([]);
+        dataSource.addRecentItem.mockRejectedValueOnce(
+            new ProfileStateUnavailableError()
+        );
+        const input = {
+            xtreamId: 7,
+            contentType: 'movie' as const,
+            playlist: signal({ id: 'playlist-1' }),
+        };
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        store.addRecentItem(input);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        setActivePersonalScope('shared');
+        store.addRecentItem(input);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.addRecentItem).toHaveBeenCalledTimes(2);
     });
 
     it('records confirmed live playback after its catalog rows are reinserted', async () => {

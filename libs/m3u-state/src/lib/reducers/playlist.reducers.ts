@@ -18,6 +18,15 @@ function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
     return meta;
 }
 
+/** Catalog payloads must retain the personal state already projected in the store. */
+function retainPersonalProjection(current?: PlaylistMeta) {
+    return {
+        favorites: current?.favorites ?? [],
+        recentlyViewed: current?.recentlyViewed ?? [],
+        hiddenStalkerCategories: current?.hiddenStalkerCategories,
+    };
+}
+
 export const playlistReducers = [
     on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
         ...state,
@@ -86,7 +95,9 @@ export const playlistReducers = [
             const isActivePlaylist =
                 state.playlists.selectedId === action.playlistId;
             const currentPlaylist = state.playlists.entities[action.playlistId];
-            const refresh = action.type === PlaylistActions.updatePlaylist.type;
+            const refresh =
+                action.type === PlaylistActions.updatePlaylist.type ||
+                action.catalogOnly;
             if (
                 refresh &&
                 !playlistRefreshMatchesSource(currentPlaylist, action.playlist)
@@ -131,19 +142,18 @@ export const playlistReducers = [
                                   action.playlist.userAgent ??
                                   currentPlaylist?.userAgent,
                               ...(refresh
-                                  ? retainPlaylistRefreshSource(currentPlaylist)
-                                  : {}),
-                              ...(refresh
                                   ? {
-                                        hiddenStalkerCategories:
-                                            currentPlaylist.hiddenStalkerCategories,
-                                        // Refresh payloads carry Default's raw history, not this profile's projection.
-                                        recentlyViewed:
-                                            currentPlaylist.recentlyViewed ??
-                                            [],
+                                        ...retainPlaylistRefreshSource(
+                                            currentPlaylist
+                                        ),
+                                        ...retainPersonalProjection(
+                                            currentPlaylist
+                                        ),
                                     }
-                                  : {}),
-                              favorites: currentPlaylist?.favorites ?? [],
+                                  : {
+                                        favorites:
+                                            currentPlaylist.favorites ?? [],
+                                    }),
                               epgUrls: epgSourceState.epgUrls,
                               detectedEpgUrls: epgSourceState.detectedEpgUrls,
                               manualEpgUrls: epgSourceState.manualEpgUrls,
@@ -331,16 +341,18 @@ export const playlistReducers = [
         return {
             ...state,
             playlists: playlistsAdapter.updateMany(
-                action.playlists.map((updatedPlaylist) => ({
-                    id: updatedPlaylist._id,
-                    changes: {
-                        ...toEntityMeta(updatedPlaylist),
-                        hiddenStalkerCategories:
-                            state.playlists.entities[updatedPlaylist._id]
-                                ?.hiddenStalkerCategories,
-                        updateDate: Date.now(),
-                    },
-                })),
+                action.playlists.map((updatedPlaylist) => {
+                    const current =
+                        state.playlists.entities[updatedPlaylist._id];
+                    return {
+                        id: updatedPlaylist._id,
+                        changes: {
+                            ...toEntityMeta(updatedPlaylist),
+                            ...retainPersonalProjection(current),
+                            updateDate: Date.now(),
+                        },
+                    };
+                }),
                 state.playlists
             ),
         };

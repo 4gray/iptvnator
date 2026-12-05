@@ -73,6 +73,79 @@ describe('history scope', () => {
 });
 
 describe('history delivery', () => {
+    it.each(['read', 'delivery'])(
+        'clears every deleted-profile source queue after %s refusal, keeping Default untouched',
+        async (refusal) => {
+            const key = (scope: HistoryScope) =>
+                JSON.stringify([
+                    scope.personalScope ?? 'shared',
+                    scope.sourceId,
+                ]);
+            const records = new Map<string, HistoryRecord>();
+            const memory: HistoryStore = {
+                read: async (scope) => records.get(key(scope)) ?? null,
+                mutate: async (scope, update) => {
+                    const next = update(records.get(key(scope)) ?? null);
+                    records.set(key(scope), next);
+                    return next;
+                },
+            };
+            const contexts = ['source', 'other-source'].map((sourceId) => ({
+                ...base,
+                sourceId,
+                personalScope: KIDS,
+            }));
+            let deleted = false;
+            const options = {
+                instanceId: 'nas',
+                deviceId: 'device',
+                consent: () => 'consent',
+                active: () => true,
+                request: jest.fn(async () =>
+                    deleted
+                        ? { status: 409, body: { code: 'profile_missing' } }
+                        : { status: 503, body: {} }
+                ),
+                changed: jest.fn(),
+                remember: jest.fn(),
+                scope: KIDS,
+                contexts,
+            };
+            const client = new HistorySyncClient(memory, options);
+            const command = {
+                kind: 'touch' as const,
+                reference: {
+                    provider: 'xtream' as const,
+                    kind: 'movie' as const,
+                    id: '7',
+                },
+            };
+            for (const context of contexts)
+                await client.command(context.sourceId, command);
+            const household = new HistorySyncClient(memory, {
+                ...options,
+                scope: 'shared',
+                contexts: [base],
+            });
+            await household.command(base.sourceId, command);
+            await Promise.all([
+                ...contexts.map((context) =>
+                    client.flush(context.sourceId).catch(() => undefined)
+                ),
+                household.flush(base.sourceId).catch(() => undefined),
+            ]);
+            deleted = true;
+            if (refusal === 'read')
+                await client.refresh('source').catch(() => undefined);
+            else await client.flush('source');
+            for (const context of contexts)
+                expect((await memory.read(context))?.pending).toHaveLength(0);
+            expect((await memory.read(base))?.pending).toHaveLength(1);
+            expect(client.contexts.size).toBe(0);
+            expect(options.remember).toHaveBeenLastCalledWith([]);
+        }
+    );
+
     it('drops the queue of a deleted profile instead of failing forever', async () => {
         const records = new Map<string, HistoryRecord>();
         const memory: HistoryStore = {

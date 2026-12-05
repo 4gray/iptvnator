@@ -817,6 +817,25 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.playbackStartPending()).toBe(false);
     });
 
+    it('retires a Resume start waiting for an external close when the profile changes', async () => {
+        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+        activeSession.set(launched);
+        const closing = deferred<void>();
+        closeSession.mockReturnValueOnce(closing.promise);
+        const pending = service.startResolvedPlayback({
+            streamUrl: 'https://media.example.test/movie',
+            title: 'Synthetic movie',
+            startTime: 120,
+            contentInfo: launched.contentInfo,
+        });
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.playbackStartPending()).toBe(false);
+        closing.resolve();
+        expect(await pending).toBe(false);
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
+        expect(service.inlinePlayback()).toBeNull();
+    });
+
     it('does not carry a pending start over to the next routed movie', async () => {
         const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
         activeSession.set(launched);

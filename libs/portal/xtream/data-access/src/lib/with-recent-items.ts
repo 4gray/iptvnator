@@ -130,15 +130,21 @@ export const withRecentItems = function () {
                                     current
                                 );
                             };
-                            const items = sqlite
-                                ? await historyOrder.run(
-                                      playlistId,
-                                      write,
-                                      item.contentType === 'live'
-                                          ? playlistId
-                                          : undefined
-                                  )
-                                : await write();
+                            let items: RecentlyViewedItem[] | undefined;
+                            try {
+                                items = sqlite
+                                    ? await historyOrder.run(
+                                          playlistId,
+                                          write,
+                                          item.contentType === 'live'
+                                              ? playlistId
+                                              : undefined
+                                      )
+                                    : await write();
+                            } catch {
+                                // One refused/offline confirmation must not end the long-lived rxMethod.
+                                return;
+                            }
                             if (
                                 items &&
                                 current() &&

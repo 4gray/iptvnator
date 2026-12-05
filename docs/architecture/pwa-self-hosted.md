@@ -1995,7 +1995,8 @@ own. A `409 profile_missing` for one scope drops that scope's queue, a
 `409 profiles_disabled` leaves it queued, and both go on with the other scopes
 (activity no longer aborts the pass; favorites no longer retries forever). History
 delivers only the client's own scope, so a switch flushes the old scope first, and a
-deleted profile's history queue is dropped on `profile_missing`. In activity settings,
+deleted profile's history queues for every cached source are dropped on
+`profile_missing`, without clearing another profile's records. In activity settings,
 the pending count and the choices to send or keep parked progress local apply
 only to the active profile.
 
@@ -2044,7 +2045,11 @@ may also tear down a player.
 Mounted Xtream details close the outgoing inline player before reloading progress.
 M3U catalog refreshes keep the current projected history instead of publishing
 Default's raw `recentlyViewed` from the persisted playlist; hydration still accepts
-the new profile's projection.
+the new profile's projection. Post-save hydration and bulk refreshes are
+catalog-only and retain both personal collections already projected in the store.
+Pending Xtream and Stalker VOD starts refuse a stream or external-close result
+after the launching profile changes. A refused Xtream history confirmation ends
+only that write, leaving the store's listener available for later playback.
 Native external launches carry their non-Default personal scope through checkpoint
 metadata. The renderer bridge rejects foreign updates before notifying mounted
 views, and strict/raw save paths reject a checkpoint owned by another profile.
