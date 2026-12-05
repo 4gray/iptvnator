@@ -37,15 +37,8 @@ import {
     type Playlist,
     type PlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
-import {
-    captureHistoryOwner,
-    type HistoryPlaylistAction,
-} from '@iptvnator/services/history-events';
-import {
-    HISTORY_SYNC_CAPABILITY,
-    type HistoryScope,
-} from '@iptvnator/shared/interfaces/history-sync';
-import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
+import { type HistoryPlaylistAction } from '@iptvnator/services/history-events';
+import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { prepareFavoriteHash } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     ElectronXtreamDataSource,
@@ -57,7 +50,7 @@ import {
     historyConsentKey,
     readHistoryConsent,
 } from './history-consent';
-import { historyContextsKey } from './history-contexts-key';
+import { createHistoryClientContext } from './history-client-context';
 import { HistoryPlaylistAdapter } from './history-playlist-adapter';
 import { HistoryXtreamAdapter } from './history-xtream-adapter';
 import { FavoritesM3uCatalog } from './favorites-m3u-catalog';
@@ -100,7 +93,8 @@ export class HistorySyncRuntime {
     }
     private ensure(): HistorySyncClient {
         if (this.client && this.client.options.active()) return this.client;
-        const instanceId = sourceConnection()?.instanceId;
+        const currentInstance = () => sourceConnection()?.instanceId;
+        const instanceId = currentInstance();
         const consent = readHistoryConsent();
         if (
             !instanceId ||
@@ -109,33 +103,11 @@ export class HistorySyncRuntime {
         )
             throw new Error('History profile unavailable');
         const scope = activePersonalScope();
-        const key = historyContextsKey(instanceId, scope);
-        const retirementKey = favoriteSourceRetirementKey(instanceId);
-        const epoch = localStorage.getItem(retirementKey);
-        const saved = JSON.parse(
-            localStorage.getItem(key) ?? '[]'
-        ) as HistoryScope[];
-        const owners = new Map<string, () => boolean>();
-        const rememberOwners = (contexts: HistoryScope[]) => {
-            for (const context of contexts)
-                if (!owners.has(context.sourceId))
-                    owners.set(
-                        context.sourceId,
-                        captureHistoryOwner(
-                            instanceId,
-                            context.sourceId,
-                            () => sourceConnection()?.instanceId
-                        )
-                    );
-        };
-        rememberOwners(saved);
-        // Retirement renews the context cache; verified writes retain their own source fence.
-        const active = (source?: HistoryScope) =>
-            sourceConnection()?.instanceId === instanceId &&
-            activePersonalScope() === scope &&
-            (source
-                ? (owners.get(source.sourceId)?.() ?? false)
-                : localStorage.getItem(retirementKey) === epoch);
+        const ownership = createHistoryClientContext(
+            instanceId,
+            scope,
+            currentInstance
+        );
         this.client = new HistorySyncClient(
             this.capabilities.isElectron
                 ? new ElectronHistoryStore((request) =>
@@ -146,20 +118,14 @@ export class HistorySyncRuntime {
                 instanceId,
                 scope,
                 deviceId: consent.deviceId,
-                contexts: saved,
-                active,
+                ...ownership,
                 consent: () =>
-                    sourceConnection()?.instanceId === instanceId &&
+                    currentInstance() === instanceId &&
                     activePersonalScope() === scope &&
                     historyEnabled()
                         ? readHistoryConsent()!.generation
                         : null,
                 request: requestSourceServer,
-                remember: (contexts) => {
-                    if (!active()) throw new Error('History profile changed');
-                    rememberOwners(contexts);
-                    localStorage.setItem(key, JSON.stringify(contexts));
-                },
                 changed: () =>
                     window.dispatchEvent(
                         new Event('iptvnator-history-changed')

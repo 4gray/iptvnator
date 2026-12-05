@@ -151,3 +151,27 @@ it('fences a delayed confirmation when the household profile changes', () => {
         setActivePersonalScope('shared');
     }
 });
+
+it.each(['shared', 'profile:11111111-1111-4111-8111-111111111111'] as const)(
+    'retires deferred history after leaving and returning to %s',
+    (owner) => {
+        setActivePersonalScope(owner);
+        try {
+            const current = captureHistoryOwner(
+                'synthetic-nas',
+                'synthetic-source',
+                () => 'synthetic-nas',
+                'history'
+            );
+            setActivePersonalScope(
+                owner === 'shared'
+                    ? 'profile:11111111-1111-4111-8111-111111111111'
+                    : 'shared'
+            );
+            setActivePersonalScope(owner);
+            expect(current()).toBe(false);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    }
+);

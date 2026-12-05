@@ -40,6 +40,8 @@ export interface HistoryOptions {
     changed(): void;
     contexts?: HistoryScope[];
     remember(contexts: HistoryScope[]): void;
+    /** Clear this captured instance/profile cache after a confirmed deletion, even when retired. */
+    forgetDeletedProfile?(): void;
     /** Whose history this client reads and writes; fixed for the client's life. */
     scope?: PersonalScope;
 }
@@ -83,6 +85,12 @@ export class HistorySyncClient {
                 ? {}
                 : { scope: this.personalScope }),
         });
+        if (
+            scopeRefusalOf(response.status, response.body) === 'profile_missing'
+        ) {
+            await this.dropProfileQueues();
+            throw new Error('History unavailable');
+        }
         this.current();
         if (
             this.options.consent() !== generation ||
@@ -90,12 +98,6 @@ export class HistorySyncClient {
         )
             throw new Error('History refresh superseded');
         if (response.status !== 200) {
-            // A deleted profile's queue goes with it, before its context does.
-            if (
-                scopeRefusalOf(response.status, response.body) ===
-                'profile_missing'
-            )
-                await this.dropProfileQueues();
             if (
                 [404, 409].includes(response.status) &&
                 scopeRefusalOf(response.status, response.body) !==
@@ -289,18 +291,17 @@ export class HistorySyncClient {
                 operation: 'history-apply',
                 history: { scope, operation: head.operation },
             });
-            this.current(scope);
-            if (generation !== this.options.consent()) return;
-            if (response.status !== 200) {
-                // A deleted profile's queue goes with it; any other refusal waits.
-                if (
-                    scopeRefusalOf(response.status, response.body) !==
-                    'profile_missing'
-                )
-                    throw new Error('History delivery failed');
+            if (
+                scopeRefusalOf(response.status, response.body) ===
+                'profile_missing'
+            ) {
                 await this.dropProfileQueues();
                 return;
             }
+            this.current(scope);
+            if (generation !== this.options.consent()) return;
+            if (response.status !== 200)
+                throw new Error('History delivery failed');
             const result = response.body as HistoryResult;
             assertHistoryState(result.state);
             if (typeof result.applied !== 'boolean')
@@ -353,8 +354,9 @@ export class HistorySyncClient {
     private async dropProfileQueues(): Promise<void> {
         for (const scope of this.contexts.values()) {
             if (
+                scope.instanceId === this.options.instanceId &&
                 (scope.personalScope ?? DEFAULT_PERSONAL_SCOPE) ===
-                this.personalScope
+                    this.personalScope
             )
                 await this.store.mutate(scope, (current) => ({
                     ...(current ?? emptyHistoryRecord()),
@@ -362,7 +364,9 @@ export class HistorySyncClient {
                 }));
         }
         this.contexts.clear();
-        this.rememberContexts();
+        if (this.options.forgetDeletedProfile)
+            this.options.forgetDeletedProfile();
+        else this.rememberContexts();
         this.options.changed();
     }
     parked(sourceId: string, send: boolean): Promise<void> {

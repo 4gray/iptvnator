@@ -149,6 +149,7 @@ export class PlaylistEffects {
                 return; /* Never reconcile through the raw household row. */
             }
         }
+        if (!playlist) return;
         try {
             requireOwner();
         } catch {

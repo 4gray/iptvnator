@@ -15,6 +15,11 @@ import { HistorySyncRuntime } from './history-sync-runtime';
 import { ProfilesRuntime } from './profiles-runtime';
 
 const noop = (): void => undefined;
+const refreshDomains = (...domains: { refresh(): Promise<void> }[]) =>
+    Promise.all(domains.map((domain) => domain.refresh().catch(noop)));
+const announce = (
+    name: 'profile-switched' | 'favorites-changed' | 'history-changed'
+) => window.dispatchEvent(new Event(`iptvnator-${name}`));
 
 /**
  * Moves this device's personal state from one household profile to another:
@@ -89,21 +94,20 @@ export class ProfileSwitchService {
             accepted = this.move(scope, moved);
             if (!accepted) return;
             // A scope change rebuilds each client on its next use; list afresh.
-            await Promise.all([
-                activity.refresh().catch(noop),
-                favorites.refresh().catch(noop),
-                history.refresh().catch(noop),
-            ]);
+            await refreshDomains(activity, favorites, history);
+            if (this.target !== scope || activePersonalScope() !== scope)
+                return;
             await refreshFavoriteViews(
                 this.injector.get(PlaylistsService),
                 this.injector.get(Router),
                 this.injector.get(Store)
             ).catch(noop);
-            window.dispatchEvent(new Event('iptvnator-history-changed'));
+            announce('history-changed');
             announceActivityChange();
         } finally {
             this.rescoping = false;
-            if (accepted) this.settled = scope;
+            if (accepted && activePersonalScope() === scope)
+                this.settled = scope;
         }
     }
 
@@ -115,10 +119,14 @@ export class ProfileSwitchService {
         if (!commitPersonalScope(scope, moved)) return false;
         // Retire outgoing writers before a synchronous store subscriber can
         // destroy a player and flush its pending checkpoint into the new scope.
-        window.dispatchEvent(new Event('iptvnator-profile-switched'));
-        this.injector
-            .get(Store)
-            .dispatch(PlaylistActions.personalScopeChanged());
+        announce('profile-switched');
+        const store = this.injector.get(Store);
+        store.dispatch(PlaylistActions.personalScopeChanged());
+        // Cached incoming projections are usable without waiting for the old network work.
+        store.dispatch(PlaylistActions.loadSharedPlaylists());
+        announce('favorites-changed');
+        announce('history-changed');
+        announceActivityChange();
         return true;
     }
 
@@ -129,11 +137,7 @@ export class ProfileSwitchService {
         history: HistorySyncRuntime
     ): Promise<void> {
         // Wait out a refresh already running on the old scope.
-        await Promise.all([
-            activity.refresh().catch(noop),
-            favorites.refresh().catch(noop),
-            history.refresh().catch(noop),
-        ]);
+        await refreshDomains(activity, favorites, history);
         await activity.client?.flush().catch(noop);
         await activity.client?.stopDelivery().catch(noop);
         await favorites.client?.flush().catch(noop);

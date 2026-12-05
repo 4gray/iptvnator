@@ -73,6 +73,105 @@ describe('history scope', () => {
 });
 
 describe('history delivery', () => {
+    it.each(['read', 'delivery'])(
+        'cleans the captured deleted profile after a late %s refusal even after Default fallback',
+        async (operation) => {
+            const key = (scope: HistoryScope) =>
+                JSON.stringify([
+                    scope.instanceId,
+                    scope.personalScope ?? 'shared',
+                    scope.sourceId,
+                ]);
+            const records = new Map<string, HistoryRecord>();
+            const memory: HistoryStore = {
+                read: async (scope) => records.get(key(scope)) ?? null,
+                mutate: async (scope, update) => {
+                    const next = update(records.get(key(scope)) ?? null);
+                    records.set(key(scope), next);
+                    return next;
+                },
+            };
+            const contexts = ['source', 'other-source'].map((sourceId) => ({
+                ...base,
+                sourceId,
+                personalScope: KIDS,
+            }));
+            let active = true;
+            let response!: (value: {
+                status: number;
+                body: { code: string };
+            }) => void;
+            let delayed = false;
+            const remember = jest.fn(() => {
+                if (!active) throw new Error('old profile inactive');
+            });
+            const forgetDeletedProfile = jest.fn();
+            const options = {
+                instanceId: 'nas',
+                scope: KIDS,
+                deviceId: 'device',
+                contexts,
+                active: () => active,
+                consent: () => (active ? 'consent' : null),
+                remember,
+                forgetDeletedProfile,
+                changed: jest.fn(),
+                request: jest.fn(async () =>
+                    delayed
+                        ? new Promise<{
+                              status: number;
+                              body: { code: string };
+                          }>((done) => (response = done))
+                        : { status: 503, body: { code: 'offline' } }
+                ),
+            };
+            const client = new HistorySyncClient(memory, options);
+            for (const context of contexts)
+                await client.command(context.sourceId, {
+                    kind: 'touch',
+                    reference: { provider: 'xtream', kind: 'movie', id: '7' },
+                });
+            await Promise.all(
+                contexts.map((context) =>
+                    client.flush(context.sourceId).catch(() => undefined)
+                )
+            );
+            const original = (await memory.read(contexts[0]))!;
+            const household = { ...base };
+            const otherInstance = {
+                ...contexts[0],
+                instanceId: 'another-nas',
+                sourceId: 'foreign-source',
+            };
+            client.contexts.set(otherInstance.sourceId, otherInstance);
+            records.set(key(household), {
+                ...original,
+                pending: [...original.pending],
+            });
+            records.set(key(otherInstance), {
+                ...original,
+                pending: [...original.pending],
+            });
+            delayed = true;
+            const pending = (
+                operation === 'read'
+                    ? client.refresh('source')
+                    : client.flush('source')
+            ).catch(() => undefined);
+            while (!response) await Promise.resolve();
+            active = false;
+            response({ status: 409, body: { code: 'profile_missing' } });
+            await pending;
+            for (const context of contexts)
+                expect((await memory.read(context))?.pending).toHaveLength(0);
+            expect((await memory.read(household))?.pending).toHaveLength(1);
+            expect((await memory.read(otherInstance))?.pending).toHaveLength(1);
+            expect(forgetDeletedProfile).toHaveBeenCalledTimes(1);
+            expect(remember).not.toHaveBeenCalled();
+            expect(client.contexts.size).toBe(0);
+        }
+    );
+
     it('retains a disabled profile history context until deletion can clear its queue', async () => {
         let record = null as HistoryRecord | null;
         const memory: HistoryStore = {

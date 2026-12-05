@@ -96,6 +96,44 @@ function setup(initialScope: PersonalScope = 'shared') {
 afterEach(() => setActivePersonalScope('shared'));
 
 describe('ProfileSwitchService', () => {
+    it.each(['idle', 'rescoping'])(
+        'publishes cached Default views before an outgoing %s sync finishes',
+        async (stage) => {
+            const t = setup(stage === 'idle' ? KIDS : 'shared');
+            TestBed.tick();
+            let release!: () => void;
+            const network = new Promise<void>((done) => (release = done));
+            let first = Promise.resolve();
+            if (stage === 'rescoping') {
+                t.activity.refresh
+                    .mockImplementationOnce(() => Promise.resolve())
+                    .mockImplementationOnce(() => network);
+                first = t.service.apply(KIDS);
+                await new Promise((done) => setTimeout(done, 0));
+                expect(activePersonalScope()).toBe(KIDS);
+            } else t.activity.refresh.mockImplementationOnce(() => network);
+            const incoming = t.service.apply('shared');
+            try {
+                expect(activePersonalScope()).toBe('shared');
+                await Promise.resolve();
+                expect(t.dispatch).toHaveBeenCalledWith(
+                    PlaylistActions.loadSharedPlaylists()
+                );
+                expect(t.events).toEqual(
+                    expect.arrayContaining([
+                        'iptvnator-history-changed@shared',
+                        'iptvnator-favorites-changed@shared',
+                        'activity-changed@shared',
+                    ])
+                );
+            } finally {
+                release();
+                await Promise.all([first, incoming]);
+                t.stop();
+            }
+        }
+    );
+
     it('retires old inline progress before synchronous store subscribers tear down the player', async () => {
         const { service, dispatch, stop } = setup();
         const save = jest.fn();
@@ -207,7 +245,8 @@ describe('ProfileSwitchService', () => {
         // Shared playlists reload so the open playlist is projected again.
         expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
             PlaylistActions.personalScopeChanged(),
-            PlaylistActions.loadSharedPlaylists(),
+            PlaylistActions.loadSharedPlaylists(), // incoming local projections
+            PlaylistActions.loadSharedPlaylists(), // refreshed remote projections
         ]);
         stop();
     });

@@ -10,12 +10,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import type { Channel } from '@iptvnator/shared/interfaces';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { FavoritesActions } from './actions';
 import { PlaylistEffects } from './effects';
 import { selectActivePlaylistId, selectFavorites } from './selectors';
 
 describe('PlaylistEffects persistFavorites$', () => {
+    let activePlaylist: BehaviorSubject<string>;
     let dispatch: jest.Mock;
     let getProjectedPlaylist: jest.Mock;
     let actions$: Subject<unknown>;
@@ -26,6 +27,7 @@ describe('PlaylistEffects persistFavorites$', () => {
 
     function setup(afterToggle: string[]) {
         actions$ = new Subject();
+        activePlaylist = new BehaviorSubject('p1');
         dispatch = jest.fn();
         getProjectedPlaylist = jest.fn(() => of({ _id: 'p1', favorites: [] }));
         notifications = { success: jest.fn(), error: jest.fn() };
@@ -45,13 +47,13 @@ describe('PlaylistEffects persistFavorites$', () => {
                     useValue: {
                         dispatch,
                         select: (selector: unknown) =>
-                            of(
-                                selector === selectFavorites
-                                    ? afterToggle
-                                    : selector === selectActivePlaylistId
-                                      ? 'p1'
-                                      : undefined
-                            ),
+                            selector === selectActivePlaylistId
+                                ? activePlaylist
+                                : of(
+                                      selector === selectFavorites
+                                          ? afterToggle
+                                          : undefined
+                                  ),
                     },
                 },
                 {
@@ -177,6 +179,31 @@ describe('PlaylistEffects persistFavorites$', () => {
             FavoritesActions.hydrateFavorites({
                 playlistId: 'p1',
                 channelIds: ['https://streams.example/newer'],
+            })
+        );
+    });
+
+    it('skips missing-playlist recovery and keeps accepting favorite edits for another source', async () => {
+        storedFavorites = [];
+        setup([channel.url]);
+        transformPlaylistFavorites.mockReturnValueOnce(
+            throwError(() => new Error('source deleted'))
+        );
+        getProjectedPlaylist.mockReturnValueOnce(of(undefined));
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((done) => setTimeout(done, 0));
+        expect(dispatch).not.toHaveBeenCalled();
+        activePlaylist.next('p2');
+        transformPlaylistFavorites.mockReturnValueOnce(
+            of({ _id: 'p2', favorites: [channel.url] })
+        );
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((done) => setTimeout(done, 0));
+        expect(transformPlaylistFavorites).toHaveBeenCalledTimes(2);
+        expect(dispatch).toHaveBeenLastCalledWith(
+            FavoritesActions.hydrateFavorites({
+                playlistId: 'p2',
+                channelIds: [channel.url],
             })
         );
     });

@@ -5,6 +5,8 @@ import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 // would pull its constants into every bundle that reads the scope.
 const active = signal<PersonalScope>('shared');
 let generation = 0;
+/** Read-only epoch for predicates that retire deferred work without throwing. */
+export const personalScopeGeneration = (): number => generation;
 
 /** A profile's state has nowhere to live without its sync; it never falls back to the household's document. */
 export class ProfileStateUnavailableError extends Error {

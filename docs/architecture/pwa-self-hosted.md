@@ -1998,8 +1998,12 @@ delivers only the client's own scope, so a switch flushes the old scope first, a
 deleted profile's history queues for every cached source are dropped on
 `profile_missing`, without clearing another profile's records. A temporary
 `profiles_disabled` refusal retains history's verified source contexts as well as
-their records, so later delivery or deletion cleanup can still address them. In activity settings,
-the pending count and the choices to send or keep parked progress local apply
+their records, so later delivery or deletion cleanup can still address them.
+A confirmed `profile_missing` response also cleans a retired client's queues and
+context key for its captured instance and profile; it does not require that profile
+to remain selected, and never clears Default or another server's records.
+In activity settings, the pending count and the choices to send or keep parked
+progress local apply
 only to the active profile.
 
 **Switching.** `ProfileSwitchService.apply(scope)` runs one switch at a time: it waits
@@ -2012,7 +2016,10 @@ inventory load. Re-enabling profiles restores the remembered profile only when i
 scope commits; a destination removed during the drain is refused.
 A server-driven fallback already shown as Default moves the scope and clears
 mounted state immediately, even when old refreshes hang; undelivered work stays
-queued under its original owner. Manual choices still drain before publication.
+queued under its original owner. Incoming cached playlist projections and the
+history, favorites and activity notifications start at scope commit, independently
+of outgoing network refreshes; a fresh remote result can update them afterwards.
+Manual choices still drain before publication.
 Rehydrating an open playlist uses the same scoped history and
 favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
@@ -2033,12 +2040,16 @@ Only Default uses SQLite's retained live favorites and deferred live history,
 including recording and removing channels from unified collections. Delayed playback
 confirmations carry the scope (`captureHistoryOwner`, the activity runtime's session
 scopes) even if activity sync is turned off before an external player returns.
-Multiview companions capture their history owner when accepted; a confirmation
+Deferred history captures the profile generation, so switching away and back
+cannot revive a retired playback confirmation. Multiview companions capture their
+history owner when accepted; a confirmation
 after a profile, source or history-consent change cannot write into the new owner.
 Queued Stalker watched edits retain their original profile, including each step of
 legacy-position cleanup and lazy season hydration; a scope change refuses the
 remaining writes and any episode start held by that batch, even after returning
-to the original profile.
+to the original profile. The outgoing batch's UI gate and held choice retire at
+the switch, so incoming Play and watched edits can start immediately; its eventual
+completion cannot clear a newer batch or that batch's held episode.
 Inline progress writers retire in the capture phase of the profile-switch event,
 before mounted views can flush during teardown. Old held positions and later
 ticks cannot persist or refill Resume caches; a fresh launch resets ownership.
@@ -2069,7 +2080,9 @@ its selected Resume row and inline session immediately, then reloads the same mo
 for the incoming profile; favorite resources also invalidate on that event. Movie
 watched toggles retain the same profile fence before applying a result, refreshing
 badges or publishing feedback. A refused Xtream history confirmation ends
-only that write, leaving the store's listener available for later playback.
+only that write, leaving the store's listener available for later playback. M3U
+favorite recovery skips a playlist removed during the write and keeps accepting
+other source edits.
 Native external launches carry their non-Default personal scope through checkpoint
 metadata. The renderer bridge rejects foreign updates before notifying mounted
 views, and strict/raw save paths reject a checkpoint owned by another profile.

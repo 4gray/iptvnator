@@ -1879,7 +1879,9 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
 - An episode chosen while a watched or reset batch runs is held in one slot
   tagged with its series; the last choice wins. When the batch settles it
   goes through the usual gates only if that series is still shown: episode
-  identities overlap across series.
+  identities overlap across series. A profile switch retires the outgoing batch's
+  UI gate and held choice immediately. Its late completion cannot release or clear
+  a newer profile's batch or swallow an episode chosen after the switch.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):

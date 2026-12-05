@@ -5,7 +5,7 @@ issues: [2224]
 ---
 
 Activity, favorites and history retain household profile ownership while the
-profiles UI stays hidden. Profile changes retire pending playback and checkpoints,
-clear Resume caches and fence watched edits. M3U refreshes preserve scoped state;
-refused favorite edits reconcile from that profile, and Default fallback clears
-outgoing state immediately.
+profiles UI stays hidden. Profile changes retire pending playback, fence watched
+edits and reload cached Default views promptly. M3U refreshes preserve scoped state;
+refused favorite edits survive source removal, and deleted-profile queues are
+cleaned without touching Default.

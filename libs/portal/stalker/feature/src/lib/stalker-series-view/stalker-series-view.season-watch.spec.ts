@@ -404,6 +404,92 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         expect(resolvePlayback).not.toHaveBeenCalled();
     });
 
+    it('starts an incoming profile episode without waiting for the retired watch batch', async () => {
+        const [first, second] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue({
+                streamUrl: 'https://media.example.test/episode',
+                title: 'Synthetic episode',
+            });
+        let finish!: () => void;
+        savePlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((done) => (finish = done))
+        );
+        const old =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([first, second], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await settle();
+        try {
+            expect(fixture.componentInstance.seasonWatchBatchRunning()).toBe(
+                false
+            );
+            fixture.componentInstance.onEpisodeClicked(
+                fixture.componentInstance.mappedSeasons()['1'][0]
+            );
+            await Promise.resolve();
+            expect(resolvePlayback).toHaveBeenCalledTimes(1);
+        } finally {
+            finish();
+            await old;
+        }
+    });
+
+    it('keeps a new profile batch and its held episode when the outgoing batch finally settles', async () => {
+        const [first, second] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue({
+                streamUrl: 'https://media.example.test/episode',
+                title: 'Synthetic episode',
+            });
+        let finishOld!: () => void;
+        let finishNew!: () => void;
+        savePlaybackPositionOrThrow
+            .mockImplementationOnce(
+                () => new Promise<void>((done) => (finishOld = done))
+            )
+            .mockImplementationOnce(
+                () => new Promise<void>((done) => (finishNew = done))
+            );
+        const old =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([first], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await settle();
+        const incoming =
+            fixture.componentInstance.handleSeasonPlaybackToggleRequested(
+                seasonToggleRequest([second], true)
+            );
+        await new Promise((done) => setTimeout(done, 0));
+        try {
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(2);
+            fixture.componentInstance.onEpisodeClicked(
+                fixture.componentInstance.mappedSeasons()['1'][0]
+            );
+            finishOld();
+            await old;
+            expect(fixture.componentInstance.seasonWatchBatchRunning()).toBe(
+                true
+            );
+            expect(resolvePlayback).not.toHaveBeenCalled();
+            finishNew();
+            await incoming;
+            expect(resolvePlayback).toHaveBeenCalledTimes(1);
+        } finally {
+            finishOld();
+            finishNew?.();
+            await Promise.all([old, incoming]);
+        }
+    });
+
     it('marks a season watched sequentially, counting failed legacy cleanup as watched', async () => {
         const [firstId, secondId] = await startWithTwoLoadedEpisodes();
         const loadsBefore = getSeriesPlaybackPositions.mock.calls.length;

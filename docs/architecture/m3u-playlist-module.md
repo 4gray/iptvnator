@@ -2372,7 +2372,8 @@ The [history consent](pwa-self-hosted.md#recently-viewed-synchronization) keeps
 exact URL-based membership and resolves received hashes against this source's
 current channel catalog. Duplicate URLs share one history entry; names, tvg-id and
 random local channel IDs do not establish a match. Playback-confirmation ownership
-is captured before waiting and retired with its source/profile. Legacy rows remain
+is captured before waiting and retired with its source/profile generation, including
+a switch away and back. Legacy rows remain
 local until explicit preview/import; URL and credential-bearing metadata do not
 travel through the history API.
 Received and newly confirmed rows recover artwork, XMLTV identifiers/names and

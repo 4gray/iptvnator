@@ -1,5 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
-import { activePersonalScope } from './lib/profiles/active-scope';
+import { personalScopeGeneration } from './lib/profiles/active-scope';
 import type {
     Playlist,
     PlaylistRecentlyViewedItem,
@@ -88,9 +88,11 @@ export function captureHistoryOwner(
     const sameConsent = captureStorageValue(
         collection ? collectionConsentKey(instanceId, collection) : null
     );
-    const scope = activePersonalScope();
+    const generation = personalScopeGeneration();
     return () =>
-        activePersonalScope() === scope && sameSource() && sameConsent();
+        personalScopeGeneration() === generation &&
+        sameSource() &&
+        sameConsent();
 }
 
 /** Order SQLite history mutations by source. A global clear overlaps every source. */
