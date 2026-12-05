@@ -78,6 +78,18 @@ describe('AppPortalPlaybackPositionsService strict persistence', () => {
         };
     }
 
+    it('refuses a checkpoint from another profile before strict Default persistence', async () => {
+        const { service, mocks } = createHarness(true);
+        await expect(
+            service.savePlaybackPositionOrThrow('playlist-1', {
+                ...position,
+                personalScope: 'profile:11111111-1111-4111-8111-111111111111',
+            })
+        ).rejects.toThrow('profile has changed');
+        expect(mocks.saveRuntime).not.toHaveBeenCalled();
+        expect(mocks.saveDataSource).not.toHaveBeenCalled();
+    });
+
     afterEach(() => injector.destroy());
 
     describe.each([

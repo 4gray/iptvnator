@@ -16,6 +16,7 @@ import {
 import {
     activePersonalScope,
     capturePersonalScopeGuard,
+    requirePlaybackPersonalScope,
 } from '@iptvnator/services/profiles/active-scope';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { activityEnabled } from './activity-consent';
@@ -90,6 +91,14 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                         : rawCollection(...args);
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
+                if (method === 'savePlaybackPosition')
+                    requirePlaybackPersonalScope(
+                        args[1] as PlaybackPositionData
+                    );
+                else if (method === 'savePlaybackPositionsBatch')
+                    (args[1] as PlaybackPositionData[]).forEach(
+                        requirePlaybackPersonalScope
+                    );
                 const guard = capturePersonalScopeGuard();
                 const existing = runtimes.get(injector);
                 // The raw store is the household's: another profile takes the

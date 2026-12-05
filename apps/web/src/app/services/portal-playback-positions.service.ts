@@ -1,6 +1,9 @@
 import type { PlaybackPositionResetScope } from '@iptvnator/shared/interfaces';
 import { activityEnabled } from './activity-consent';
-import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import {
+    activePersonalScope,
+    requirePlaybackPersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { Injectable, inject } from '@angular/core';
 import {
@@ -38,6 +41,7 @@ export class AppPortalPlaybackPositionsService implements PortalPlaybackPosition
         playlistId: string,
         data: PlaybackPositionData
     ): Promise<void> {
+        requirePlaybackPersonalScope(data);
         // The bridge writes the household's raw store. Another profile goes
         // through the data source, which refuses it without activity sync.
         if (

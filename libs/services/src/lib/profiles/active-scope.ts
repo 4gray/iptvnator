@@ -45,3 +45,14 @@ export function requirePersonalScope(scope: PersonalScope): void {
 export function profileSummarySignal<T>(initial: T) {
     return linkedSignal({ source: active, computation: () => initial });
 }
+
+/** Native checkpoints keep their launch owner; manual edits have no launch scope. */
+export function requirePlaybackPersonalScope(position: {
+    personalScope?: PersonalScope;
+}): void {
+    if (
+        position.personalScope !== undefined &&
+        position.personalScope !== activePersonalScope()
+    )
+        throw new PersonalScopeChangedError();
+}

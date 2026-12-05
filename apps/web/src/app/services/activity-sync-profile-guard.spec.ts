@@ -61,6 +61,18 @@ describe('playback positions for a profile without activity sync', () => {
     });
     afterEach(() => setActivePersonalScope('shared'));
 
+    it('rejects foreign native saves on the unsynced raw fast path', async () => {
+        await expect(
+            source.savePlaybackPosition('synthetic-source', {
+                contentXtreamId: 7,
+                contentType: 'vod',
+                positionSeconds: 30,
+                personalScope: KIDS,
+            })
+        ).rejects.toThrow('profile has changed');
+        expect(raw['savePlaybackPosition']).not.toHaveBeenCalled();
+    });
+
     it('keeps the Default profile on the household positions', async () => {
         await expect(
             source.getPlaybackPosition('s', 1, 'vod')

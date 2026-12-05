@@ -2029,6 +2029,10 @@ Multiview companions capture their history owner when accepted; a confirmation
 after a profile, source or history-consent change cannot write into the new owner.
 Queued Stalker watched edits retain their original profile, including each step of
 legacy-position cleanup; a scope change refuses the remaining writes.
+Native external launches carry their non-Default personal scope through checkpoint
+metadata. The renderer bridge rejects foreign updates before notifying mounted
+views, and strict/raw save paths reject a checkpoint owned by another profile.
+Default keeps its old payload; snapshots strip this transient launch ownership.
 An Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
 the Default. Android compares pending checkpoint timestamps within each profile.
