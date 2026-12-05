@@ -25,7 +25,7 @@ export class WebPlayerRecoveryActions {
     readonly androidLinkStatus = computed(() => {
         const android = this.options.android();
         if (android.refreshingLink()) return 'LOADING';
-        return android.linkFailed() || android.failed()
+        return android.linkFailed() || android.failed() || android.unavailable()
             ? 'PORTALS.PLAYBACK_ERROR'
             : '';
     });

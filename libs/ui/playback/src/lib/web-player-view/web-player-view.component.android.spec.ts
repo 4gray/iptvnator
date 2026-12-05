@@ -281,47 +281,61 @@ describe('Android TV playback handoff and recovery', () => {
         expect(fixture.componentInstance.effectiveStartTime()).toBe(6);
     });
 
-    it('keeps the manual menu focused and explains a failed Media3 handoff', () => {
-        const host = fixture.nativeElement as HTMLElement;
-        const trigger = host.querySelector<HTMLButtonElement>(
-            '[data-tv-player-menu]'
-        )!;
-        const menu = TestBed.inject(OverlayContainer).getContainerElement();
-        trigger.focus();
-        trigger.click();
-        fixture.detectChanges();
-        menu.querySelector<HTMLButtonElement>(
-            '[data-tv-native-playback]'
-        )!.click();
-        fixture.detectChanges();
-        const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
-        expect(host.querySelector('[data-tv-player-menu]')).toBe(trigger);
-        expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    it.each([
+        ['failed', { failed: true, positionMs: 0, durationMs: 0 }],
+        ['rejected', null],
+    ])(
+        'keeps the manual menu focused and explains a %s Media3 handoff',
+        async (_label, result) => {
+            fixture.componentRef.setInput('playback', expiringPlayback);
+            fixture.componentRef.setInput('resolveFreshLivePlayback', {
+                available: () => true,
+                resolve: async () => expiringPlayback,
+            });
+            fixture.detectChanges();
+            const host = fixture.nativeElement as HTMLElement;
+            const trigger = host.querySelector<HTMLButtonElement>(
+                '[data-tv-player-menu]'
+            )!;
+            const menu = TestBed.inject(OverlayContainer).getContainerElement();
+            trigger.focus();
+            trigger.click();
+            fixture.detectChanges();
+            menu.querySelector<HTMLButtonElement>(
+                '[data-tv-native-playback]'
+            )!.click();
+            fixture.detectChanges();
+            await settleFreshLink();
+            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+            expect(host.querySelector('[data-tv-player-menu]')).toBe(trigger);
+            expect(trigger.getAttribute('aria-disabled')).toBe('true');
 
-        window.dispatchEvent(
-            new CustomEvent('iptvnator:android-playback-result', {
-                detail: {
-                    id,
-                    result: { failed: true, positionMs: 0, durationMs: 0 },
-                },
-            })
-        );
-        fixture.detectChanges();
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-playback-result', {
+                    detail: { id, result },
+                })
+            );
+            fixture.detectChanges();
 
-        expect(trigger.getAttribute('aria-disabled')).toBeNull();
-        expect(document.activeElement).toBe(trigger);
-        expect(
-            host.querySelector('[data-test-id="playback-diagnostic-banner"]')
-        ).toBeNull();
-        expect(
-            host
-                .querySelector('[data-test-id="android-playback-link-status"]')
-                ?.textContent?.trim()
-        ).toBe('PORTALS.PLAYBACK_ERROR');
-        expect(host.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'
-        );
-    });
+            expect(trigger.getAttribute('aria-disabled')).toBeNull();
+            expect(document.activeElement).toBe(trigger);
+            expect(
+                host.querySelector(
+                    '[data-test-id="playback-diagnostic-banner"]'
+                )
+            ).toBeNull();
+            expect(
+                host
+                    .querySelector(
+                        '[data-test-id="android-playback-link-status"]'
+                    )
+                    ?.textContent?.trim()
+            ).toBe('PORTALS.PLAYBACK_ERROR');
+            expect(host.textContent).toContain(
+                'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'
+            );
+        }
+    );
 
     it('prioritizes reconnect on a network failure', () => {
         report(PlaybackDiagnosticCode.NetworkError);

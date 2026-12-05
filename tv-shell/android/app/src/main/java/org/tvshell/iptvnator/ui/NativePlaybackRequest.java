@@ -187,7 +187,7 @@ final class NativePlaybackRequest {
                 && destination.username().isEmpty() && destination.password().isEmpty()) {
                 // Subsequent Media3 range requests still use the entry as their source URI.
                 redirected = destination;
-            } else if (detectHls && response.code() == 200 && original.equals(destination)
+            } else if (detectHls && !replayManifest && response.code() == 200 && original.equals(destination)
                 && response.body() != null) {
                 try {
                     bufferManifest(response);
