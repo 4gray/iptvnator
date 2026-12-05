@@ -69,6 +69,7 @@ const mp4Requests = [];
 const directMp4Offsets = [];
 const requestedLeases = new Map();
 const redirectedMasters = new Map();
+const redirectBackLeases = new Set();
 function serveTailMetadataMp4(request, response) {
     const range = request.headers.range?.match(/^bytes=(\d+)-$/);
     const offset = range ? Number(range[1]) : 0;
@@ -85,7 +86,22 @@ function serveTailMetadataMp4(request, response) {
     return offset;
 }
 const mediaServer = createServer((request, response) => {
-    if (request.url !== '/tail-metadata.mp4') {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (url.pathname === '/redirect-back.mp4') {
+        const lease = Number(url.searchParams.get('lease'));
+        if (request.headers.range) {
+            redirectBackLeases.add(lease);
+            response
+                .writeHead(302, {
+                    Location: `http://127.0.0.1:${server.address().port}/redirect-back-entry?lease=${lease}`,
+                })
+                .end();
+        } else {
+            serveTailMetadataMp4(request, response);
+        }
+        return;
+    }
+    if (url.pathname !== '/tail-metadata.mp4') {
         response.writeHead(404).end();
         return;
     }
@@ -110,6 +126,7 @@ const server = createServer((request, response) => {
             '/http-retry-entry',
             '/disconnect-entry',
             '/mp4-entry',
+            '/redirect-back-entry',
             '/direct-tail.mp4',
             '/interrupted.mp4',
         ].includes(url.pathname)
@@ -117,6 +134,18 @@ const server = createServer((request, response) => {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
+        if (url.pathname === '/redirect-back-entry') {
+            if (requests === 1) {
+                response
+                    .writeHead(302, {
+                        Location: `http://127.0.0.1:${mediaPort}/redirect-back.mp4?lease=${mediaLease}`,
+                    })
+                    .end();
+            } else {
+                response.writeHead(410).end();
+            }
+            return;
+        }
         if (url.pathname === '/direct-tail.mp4') {
             directMp4Offsets.push(serveTailMetadataMp4(request, response));
             return;
@@ -453,6 +482,7 @@ try {
         const expectEarlyFailure = [
             'http-retry-entry',
             'disconnect-entry',
+            'redirect-back-entry',
         ].includes(streamPath);
         const mp4Range = ['mp4-entry', 'direct-tail.mp4'].includes(streamPath);
         if (!mp4Range && !expectEarlyFailure) {
@@ -470,6 +500,12 @@ try {
             await page.waitForFunction(
                 () => window.__stalkerNativeResult?.failed === true
             );
+            if (streamPath === 'redirect-back-entry') {
+                assert.ok(
+                    redirectBackLeases.has(webLease + 1),
+                    'The media origin must attempt to redirect the range read to the portal.'
+                );
+            }
         } else if (mp4Range) {
             if (streamPath === 'mp4-entry') {
                 await expect
@@ -643,6 +679,11 @@ try {
         ['global-recent', 'Recently Viewed (MP4 range)', 'mp4-entry'],
         [
             'global-recent',
+            'Recently Viewed (redirect back)',
+            'redirect-back-entry',
+        ],
+        [
+            'global-recent',
             'Recently Viewed (direct MP4 range)',
             'direct-tail.mp4',
         ],
@@ -668,6 +709,7 @@ try {
         if (
             streamPath === 'interrupted.mp4' ||
             streamPath === 'http-retry-entry' ||
+            streamPath === 'redirect-back-entry' ||
             streamPath === 'disconnect-entry'
         )
             await returnToWeb();

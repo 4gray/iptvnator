@@ -268,7 +268,8 @@ the fetched playlist and its final URL when switching parsers. Provider
 headers remain scoped to the original stream origin. A direct MP4 can make
 additional byte-range requests while the link is valid. If recovering from a network
 interruption would resend a request to the temporary entry, Media3 returns
-to the web player so the next attempt can get a fresh link.
+to the web player so the next attempt can get a fresh link. This also applies
+when the resolved media URL redirects back to the original temporary entry.
 DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web
 player. When parental controls are enabled,
 playback stays in the web player so it can enforce the lock.

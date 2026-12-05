@@ -376,6 +376,7 @@ describe('Android TV playback handoff and recovery', () => {
         );
         expect(resolveFresh).toHaveBeenCalledTimes(1);
         expect(postMessage).not.toHaveBeenCalled();
+        expect(action('return')?.disabled).toBe(false);
         finish(renewed);
         await settleFreshLink();
 
@@ -566,10 +567,12 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
         expect(announcement()).toBe(status);
         expect(status?.textContent?.trim()).toBe('LOADING');
+        expect(action('return')?.disabled).toBe(true);
         await settleFreshLink();
 
         expect(announcement()).toBe(status);
         expect(status?.textContent?.trim()).toBe('PORTALS.PLAYBACK_ERROR');
+        expect(action('return')?.disabled).toBe(false);
         expect(
             fixture.componentInstance.recoveryActions.androidLinkStatus()
         ).toBe('PORTALS.PLAYBACK_ERROR');

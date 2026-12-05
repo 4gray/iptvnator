@@ -97,6 +97,7 @@ export class PlaybackDiagnosticPanelComponent {
         bothFailed: boolean;
         opening: boolean;
         returning: boolean;
+        returnPending: boolean;
     } | null>(null);
     readonly androidBuiltInRequested = output<void>();
     readonly androidExternalRequested = output<void>();

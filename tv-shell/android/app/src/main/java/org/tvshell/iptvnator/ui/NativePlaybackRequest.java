@@ -149,9 +149,9 @@ final class NativePlaybackRequest {
         private Response interceptNetwork(Chain chain) throws IOException {
             Request request = chain.request();
             EntryAttempt attempt = request.tag(EntryAttempt.class);
-            if (attempt != null && attempt.sent && original.equals(request.url())) {
+            if (original.equals(request.url()) && (redirected != null || (attempt != null && attempt.sent))) {
                 reopenRejected = true;
-                // A new Media3 range read has its own attempt; an HTTP retry retains this tag.
+                // Direct range reads can use the entry only until a redirect has resolved it.
                 throw new ProtocolException("Cannot resend temporary playback entry");
             }
             return chain.proceed(request);
