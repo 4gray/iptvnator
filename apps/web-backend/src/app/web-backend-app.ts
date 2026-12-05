@@ -10,24 +10,26 @@ import {
     ProviderResponseTooLargeError,
 } from './provider-response';
 import epgParser from 'epg-parser';
-import parser from 'iptv-playlist-parser';
 import {
     HostConnectivityGuard,
     HostRequestToken,
 } from '@iptvnator/shared/host-health';
+import { describeXtreamConnectionFailure } from '@iptvnator/shared/interfaces';
 import {
-    buildStalkerIdentityRequestContext,
-    buildStalkerRequestUrl,
-    normalizeStalkerPortalPageResponse,
-    normalizeXtreamServerUrl,
-    describeXtreamConnectionFailure,
-    type ParsedPlaylist,
-} from '@iptvnator/shared/interfaces';
-import { createPlaylistObject as createM3uPlaylist } from '@iptvnator/shared/m3u-utils';
+    buildStalkerGatewayRequest,
+    buildXtreamGatewayRequest,
+    PROVIDER_REQUEST_TIMEOUT_MS,
+    PROVIDER_TARGET_NOT_FOUND,
+    providerQueryValue,
+    stalkerGatewayReply,
+    xtreamGatewayReply,
+    type ProviderHttpRequest,
+    type StalkerGatewayRequest,
+} from '@iptvnator/shared/interfaces/provider-gateway';
+import { createUrlPlaylistImport } from '@iptvnator/shared/m3u-utils/url-playlist';
 import {
     admitProviderRequest,
     observeProviderRequest,
-    PROVIDER_REQUEST_TIMEOUT_MS,
     releaseProviderRequest,
     reportProviderRequestConnected,
     reportProviderRequestFailure,
@@ -324,7 +326,6 @@ export function createWebBackendApp(
         if (!registeredUrl) {
             return;
         }
-        const url = new URL(registeredUrl.href);
         const reply = hostedJsonReply(
             res,
             options.hostedMode === 'cloudflare' && req.method === 'GET'
@@ -334,9 +335,9 @@ export function createWebBackendApp(
         res.once('close', abortUpstream);
 
         let guardToken: HostRequestToken | null = null;
-        // The URL actually requested, so a failure on a redirect hop can be
-        // told apart from a failure of the endpoint we guarded.
-        let requestUrl: string | undefined;
+        // Its URL is the one actually requested, so a failure on a redirect
+        // hop can be told apart from a failure of the endpoint we guarded.
+        let request: ProviderHttpRequest | undefined;
         // Whether the provider accepted the TCP connection: a timeout after
         // that is a slow provider, not a dead one.
         let connected = false;
@@ -349,7 +350,10 @@ export function createWebBackendApp(
             // resolved". Safe to key on the registered URL because
             // `normalizeXtreamServerUrl` rebuilds from `url.origin`, so
             // normalization can change the path but never the host.
-            const admission = admitProviderRequest(hostGuard, url.href);
+            const admission = admitProviderRequest(
+                hostGuard,
+                registeredUrl.href
+            );
             if (!admission.allowed) {
                 // This route answers provider failures with HTTP 200 and an
                 // error body; a fast-fail is one of them.
@@ -358,22 +362,11 @@ export function createWebBackendApp(
             }
             guardToken = admission.token;
 
-            url.href = normalizeXtreamServerUrl(url.href);
-
-            requestUrl = appendPathSegment(url, 'player_api.php');
-
-            const response = await httpClient.get(requestUrl, {
-                params: getProxyParams(req, [
-                    'targetId',
-                    'connectionTest',
-                    'userAgent',
-                ]),
-                headers:
-                    typeof req.query.userAgent === 'string' &&
-                    req.query.userAgent.trim()
-                        ? { 'User-Agent': req.query.userAgent.trim() }
-                        : undefined,
-                timeout: PROVIDER_REQUEST_TIMEOUT_MS.xtream,
+            request = buildXtreamGatewayRequest(registeredUrl.href, req.query);
+            const response = await httpClient.get(request.url, {
+                params: request.params,
+                headers: request.headers,
+                timeout: request.timeoutMs,
                 signal: upstream.signal,
                 onConnect: () => {
                     connected = true;
@@ -384,19 +377,20 @@ export function createWebBackendApp(
             guardToken = null;
             upstream.signal.throwIfAborted();
 
-            reply({
-                action: getQueryString(req, 'action'),
-                payload: response.data,
-            });
+            reply(xtreamGatewayReply(req.query, response.data));
         } catch (error) {
             reportProviderRequestFailure(hostGuard, guardToken, error, {
                 countFailures: !upstream.signal.aborted,
-                requestUrl,
+                requestUrl: request?.url,
                 connected,
             });
             if (upstream.signal.aborted) return;
-            logProviderRequestFailure({ error, route: '/xtream', url });
-            if (getQueryString(req, 'connectionTest') === 'true') {
+            logProviderRequestFailure({
+                error,
+                route: '/xtream',
+                url: registeredUrl,
+            });
+            if (providerQueryValue(req.query, 'connectionTest') === 'true') {
                 const wrapped =
                     error instanceof ProviderRequestError ? error : null;
                 reply({
@@ -418,70 +412,22 @@ export function createWebBackendApp(
 
     app.get('/stalker', corsMiddleware, async (req, res) => {
         const url = getRegisteredProviderUrl(req, res, providerTargets);
-        const macAddress = getQueryString(req, 'macAddress');
-        const token = getQueryString(req, 'token');
-        const serialNumber = getQueryString(req, 'serialNumber');
         if (!url) {
             return;
         }
 
-        // Endpoint-discovery probes expect most candidates to fail; counting
-        // them would let discovery declare a slow-but-alive portal unreachable.
-        const countsTowardsGuard =
-            getQueryString(req, 'skipConnectionGuard') !== 'true';
         let guardToken: HostRequestToken | null = null;
-        let requestUrl: string | undefined;
+        let request: StalkerGatewayRequest | undefined;
         // Whether the portal accepted the TCP connection: a timeout after
         // that is a slow portal, not a dead one.
         let connected = false;
         try {
-            // `macAddress`, `token` and `serialNumber` are portal credentials,
-            // not protocol content: they reach the portal only as the same
-            // Cookie / Authorization / SN headers the Electron transport
-            // sends, never in the portal's query string (which lands in
-            // portal and intermediary access logs). The one protocol
-            // exception is `handshake`, which presents its candidate token as
-            // a query param and is answered without authentication.
-            const params: Record<string, string | number> = getProxyParams(
-                req,
-                [
-                    'targetId',
-                    'macAddress',
-                    'token',
-                    'serialNumber',
-                    // Guard control flag, not protocol content — it must never
-                    // reach the portal's query string.
-                    'skipConnectionGuard',
-                ]
-            );
-            if (params['action'] === 'handshake' && token) {
-                params['token'] = token;
-            }
+            // Portal credentials reach the portal as the Electron transport's
+            // headers, never in its query string (see the builder).
+            request = buildStalkerGatewayRequest(url.href, req.query);
 
-            // Shared with the Electron transport: full STB cookie, MAG
-            // User-Agent pair, `sn` only on get_profile, `JsHttpRequest`
-            // defaulting, and the reference `cmd` encoding (raw slashes,
-            // pre-encoded sequences untouched, `&`/`#` still escaped).
-            const identity = buildStalkerIdentityRequestContext({
-                macAddress: macAddress ?? '',
-                params,
-                ...(token ? { token } : {}),
-                ...(serialNumber ? { serialNumber } : {}),
-            });
-            const headers = { ...identity.headers };
-            if (!macAddress) {
-                // Tolerate credential-less calls the way the route always
-                // has: no MAC means no session cookie, not an empty `mac=`.
-                delete headers['Cookie'];
-            }
-
-            requestUrl = buildStalkerRequestUrl(
-                url.href,
-                identity.requestParams
-            );
-
-            if (countsTowardsGuard) {
-                const admission = admitProviderRequest(hostGuard, requestUrl);
+            if (request.countsTowardsGuard) {
+                const admission = admitProviderRequest(hostGuard, request.url);
                 if (!admission.allowed) {
                     // This route answers provider failures with HTTP 200 and
                     // an error body; a fast-fail is one of them.
@@ -492,17 +438,12 @@ export function createWebBackendApp(
             } else {
                 // Endpoint discovery: never policed, never counted, but a
                 // candidate that answers still clears the record.
-                guardToken = observeProviderRequest(hostGuard, requestUrl);
+                guardToken = observeProviderRequest(hostGuard, request.url);
             }
 
-            const response = await httpClient.get(requestUrl, {
-                headers,
-                // `create_link` gets the longer budget: the portal mints a
-                // stream URL before it answers.
-                timeout:
-                    params['action'] === 'create_link'
-                        ? PROVIDER_REQUEST_TIMEOUT_MS.stalkerCreateLink
-                        : PROVIDER_REQUEST_TIMEOUT_MS.stalker,
+            const response = await httpClient.get(request.url, {
+                headers: request.headers,
+                timeout: request.timeoutMs,
                 onConnect: () => {
                     connected = true;
                     reportProviderRequestConnected(hostGuard, guardToken);
@@ -511,22 +452,16 @@ export function createWebBackendApp(
             reportProviderRequestSuccess(hostGuard, guardToken);
             guardToken = null;
 
-            res.json({
-                action: getQueryString(req, 'action'),
-                // Same marker as the Electron transport: an HTML portal page
-                // reached through redirects names the real installation.
-                payload: normalizeStalkerPortalPageResponse(
-                    response.data,
-                    response.finalUrl
-                ),
-            });
+            res.json(
+                stalkerGatewayReply(req.query, response.data, response.finalUrl)
+            );
         } catch (error) {
             // Always reported, even for exempt discovery probes: a failure
             // carrying an HTTP response proves the endpoint answered, and
             // dropping that is what lets the breaker open mid-discovery.
             reportProviderRequestFailure(hostGuard, guardToken, error, {
-                countFailures: countsTowardsGuard,
-                requestUrl,
+                countFailures: request?.countsTowardsGuard,
+                requestUrl: request?.url,
                 connected,
             });
             logProviderRequestFailure({ error, route: '/stalker', url });
@@ -544,7 +479,7 @@ function getRegisteredProviderUrl(
     res: Response,
     providerTargets: ProviderTargetRegistry
 ): URL | null {
-    const targetId = getQueryString(req, 'targetId');
+    const targetId = providerQueryValue(req.query, 'targetId');
     if (!targetId) {
         res.status(400).json({ message: 'Missing targetId', status: 400 });
         return null;
@@ -552,11 +487,9 @@ function getRegisteredProviderUrl(
 
     const targetUrl = providerTargets.get(targetId);
     if (!targetUrl) {
-        res.status(404).json({
-            message: 'Provider target not found',
-            status: 404,
-            code: 'PROVIDER_TARGET_NOT_FOUND',
-        });
+        res.status(PROVIDER_TARGET_NOT_FOUND.status).json(
+            PROVIDER_TARGET_NOT_FOUND
+        );
         return null;
     }
 
@@ -587,50 +520,6 @@ function getClientOrigins(): string[] {
         : ['http://localhost:4333'];
 }
 
-function getQueryString(req: Request, key: string): string | undefined {
-    const value = req.query[key];
-    if (Array.isArray(value)) {
-        return normalizeQueryValue(value[0]);
-    }
-    return normalizeQueryValue(value);
-}
-
-function normalizeQueryValue(value: unknown): string | undefined {
-    if (typeof value !== 'string') {
-        return undefined;
-    }
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : undefined;
-}
-
-function getProxyParams(
-    req: Request,
-    excludedKeys: string[]
-): Record<string, string> {
-    const excluded = new Set(excludedKeys);
-    const params: Record<string, string> = {};
-    for (const [key, value] of Object.entries(req.query)) {
-        if (excluded.has(key)) {
-            continue;
-        }
-        const normalized = Array.isArray(value)
-            ? normalizeQueryValue(value[0])
-            : normalizeQueryValue(value);
-        if (normalized) {
-            params[key] = normalized;
-        }
-    }
-    return params;
-}
-
-function appendPathSegment(url: URL, segment: string): string {
-    const nextUrl = new URL(url.href);
-    nextUrl.pathname = `${nextUrl.pathname.replace(/\/+$/, '')}/${segment}`;
-    nextUrl.search = '';
-    nextUrl.hash = '';
-    return nextUrl.href;
-}
-
 async function handlePlaylistParse(options: {
     readonly guid: () => string;
     readonly httpClient: WebBackendHttpClient;
@@ -649,18 +538,12 @@ async function handlePlaylistParse(options: {
                 : {}),
         });
         options.signal.throwIfAborted();
-        const parsedPlaylist = parser.parse(response.data);
-        const title = getLastUrlSegment(options.url);
-        return {
-            ...createPlaylistObject({
-                guid: options.guid,
-                now: options.now,
-                playlist: parsedPlaylist,
-                title,
-                url: options.url,
-            }),
-            ...(options.userAgent ? { userAgent: options.userAgent } : {}),
-        };
+        return createUrlPlaylistImport(response.data, {
+            url: options.url,
+            guid: options.guid,
+            now: options.now,
+            userAgent: options.userAgent,
+        });
     } catch (error) {
         if (options.signal.aborted) return;
         logProviderRequestFailure({ error, route: '/parse', url: options.url });
@@ -720,38 +603,6 @@ function isPlaylistParseError(
         typeof (result as PlaylistParseError).status === 'number' &&
         typeof (result as PlaylistParseError).message === 'string'
     );
-}
-
-function createPlaylistObject(options: {
-    readonly guid: () => string;
-    readonly now: () => Date;
-    readonly playlist: ParsedPlaylist;
-    readonly title: string;
-    readonly url: string;
-}): Record<string, unknown> {
-    const timestamp = options.now().toISOString();
-    const id = options.guid();
-    const playlist = createM3uPlaylist(
-        options.title,
-        options.playlist,
-        options.url,
-        'URL'
-    );
-    for (const item of playlist.playlist.items) {
-        item.id = options.guid();
-    }
-    return {
-        ...playlist,
-        id,
-        _id: id,
-        importDate: timestamp,
-        lastUsage: timestamp,
-    };
-}
-
-function getLastUrlSegment(value: string): string {
-    const segment = value.slice(value.lastIndexOf('/') + 1).trim();
-    return segment.length > 0 ? segment : 'Playlist without title';
 }
 
 function createGuid(): string {

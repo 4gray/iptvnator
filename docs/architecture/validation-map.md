@@ -65,6 +65,8 @@ images.
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |
 | TV runtime, providers, local storage and LG/Tizen package inputs | `corepack pnpm nx test tv`, `corepack pnpm nx run tv:verify-build` and `corepack pnpm nx e2e tv-e2e`; Samsung hardware/signing: [Tizen acceptance](../development/tv-tizen-validation.md) |
+| TV webOS provider service (loopback routes, Luna lifecycle, Node 8 bundle) | `corepack pnpm nx test tv-webos-service`; on the TV runtime: `WEBOS_NODE=<node 8.12> node apps/tv-webos-service/verify-runtime.mjs` ([guide](../development/tv-development.md#webos-provider-service)) |
+| Shared provider gateway (`/xtream`, `/stalker`, `/parse` semantics) | `pnpm nx test shared-interfaces`, `pnpm nx test m3u-utils`, `pnpm nx test web-backend`, then the TV rows above |
 | Packaging metadata                 | `pnpm nx test packaging`            |
 
 `typecheck:spec` (`tools/typecheck/spec-typecheck.mjs`) runs `tsc --noEmit`

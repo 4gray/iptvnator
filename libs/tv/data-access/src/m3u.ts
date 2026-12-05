@@ -13,7 +13,13 @@ import {
     artwork,
     identity,
 } from '@iptvnator/tv/util';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
+import { defaultCatalogCache } from './catalog-store';
+
+const PLAYLIST = 'playlist';
+
 export class M3uProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -22,20 +28,61 @@ export class M3uProvider implements ProviderClient {
         epg: false,
     };
     private items: Media[] = [];
+    private built?: Record<string, unknown>[];
+    private lists: CatalogLists;
     constructor(
         private source: Source,
-        private transport: ProviderTransport
-    ) {}
+        transport: ProviderGateway,
+        cache: CatalogCache | undefined = defaultCatalogCache()
+    ) {
+        this.lists = new CatalogLists(
+            source,
+            async (_part, signal) =>
+                validList(
+                    (
+                        (await transport.request(
+                            source,
+                            'parse',
+                            {},
+                            signal
+                        )) as {
+                            playlist?: { items?: unknown };
+                        } | null
+                    )?.playlist?.items
+                ),
+            // A server library playlist is already saved with the source.
+            source.m3uItems ? undefined : cache
+        );
+    }
     async connect(signal: AbortSignal) {
-        const result = this.source.m3uItems
-            ? { playlist: { items: this.source.m3uItems } }
-            : ((await this.transport.request(
-                  this.source,
-                  'parse',
-                  {},
-                  signal
-              )) as { playlist?: { items?: unknown } });
-        this.items = rows(result.playlist?.items).map((raw) => {
+        this.build(
+            this.source.m3uItems
+                ? rows(this.source.m3uItems)
+                : await this.lists.get(PLAYLIST, true, signal)
+        );
+        return this.source;
+    }
+    revision() {
+        return this.source.m3uItems ? 0 : this.lists.revision(PLAYLIST);
+    }
+    /** Live channels and movies share one playlist; a server library keeps it. */
+    sync(kind: Kind) {
+        return this.source.m3uItems || (kind !== 'live' && kind !== 'movie')
+            ? undefined
+            : this.lists.sync(PLAYLIST);
+    }
+    update(kind: Kind) {
+        return this.sync(kind)
+            ? this.lists.update(PLAYLIST)
+            : Promise.resolve(false);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
+    }
+    private build(data: Record<string, unknown>[]) {
+        if (data === this.built) return;
+        this.built = data;
+        this.items = data.map((raw) => {
             const url = text(raw.url);
             const kind = isLikelyM3uVod({ url, radio: raw.radio as string })
                 ? 'movie'
@@ -53,16 +100,24 @@ export class M3uProvider implements ProviderClient {
                 raw,
             };
         });
-        return this.source;
     }
     async catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
-        _signal?: AbortSignal,
+        signal?: AbortSignal,
         sort: CatalogSort = 'recent'
     ): Promise<Catalog> {
+        // A first page may adopt a playlist refreshed in the background.
+        if (!page && this.built && !this.source.m3uItems)
+            this.build(
+                await this.lists.get(
+                    PLAYLIST,
+                    true,
+                    signal ?? new AbortController().signal
+                )
+            );
         const all = this.items.filter((i) => i.kind === kind);
         const categories = Array.from(
             new Set(all.map((i) => i.category ?? '').filter(Boolean))
@@ -98,5 +153,7 @@ export class M3uProvider implements ProviderClient {
     }
     dispose() {
         this.items = [];
+        this.built = undefined;
+        this.lists.dispose();
     }
 }

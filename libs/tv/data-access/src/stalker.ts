@@ -27,7 +27,7 @@ import {
     stalkerEpisodes,
     unwrap,
 } from './stalker-series';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
 export class StalkerProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -41,7 +41,7 @@ export class StalkerProvider implements ProviderClient {
     private bulk: StalkerEpgBulk;
     constructor(
         private source: Source,
-        transport: ProviderTransport,
+        transport: ProviderGateway,
         save: (s: Source) => Promise<void>
     ) {
         this.session = new StalkerSession(source, transport, save);
