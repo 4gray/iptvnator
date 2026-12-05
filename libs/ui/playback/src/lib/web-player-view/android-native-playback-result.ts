@@ -1,10 +1,24 @@
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
-export interface AndroidPlaybackSession {
-    readonly id: string;
+export interface AndroidPlaybackOwner {
     readonly owner: string;
     readonly profile: string;
     readonly token: symbol;
+}
+
+export function ownsAndroidPlayback(
+    attempt: AndroidPlaybackOwner,
+    current: AndroidPlaybackOwner
+): boolean {
+    return (
+        attempt.token === current.token &&
+        attempt.owner === current.owner &&
+        attempt.profile === current.profile
+    );
+}
+
+export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
+    readonly id: string;
     readonly pending: boolean;
     readonly refresh?: 'native' | 'web';
     readonly linkFailed?: boolean;
@@ -15,7 +29,6 @@ export interface AndroidPlaybackSession {
     readonly fromRecovery: boolean;
     readonly unavailable?: boolean;
     readonly failed?: boolean;
-    readonly retryWeb?: () => void;
 }
 
 export type AndroidPlaybackResult = {
@@ -27,6 +40,21 @@ export type AndroidPlaybackResult = {
     readonly ended?: boolean;
     readonly failed?: boolean;
 };
+
+export function readAndroidPlaybackResult(
+    event: Event,
+    session: AndroidPlaybackSession
+): AndroidPlaybackResult | null | undefined {
+    if (
+        event instanceof CustomEvent &&
+        session.pending &&
+        session.refresh !== 'web' &&
+        event.detail?.id === session.id
+    ) {
+        return event.detail.result ?? null;
+    }
+    return undefined;
+}
 
 function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
     return (

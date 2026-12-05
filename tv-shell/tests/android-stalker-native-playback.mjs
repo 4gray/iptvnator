@@ -34,6 +34,29 @@ const channel = {
     use_http_tmp_link: '1',
     use_load_balancing: '0',
 };
+
+function readRecentTimestamp({ playlistId, channelId }) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('iptvnator');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+            const db = request.result;
+            const playlist = db
+                .transaction('playlists')
+                .objectStore('playlists')
+                .get(playlistId);
+            db.close();
+            playlist.onerror = () => reject(playlist.error);
+            playlist.onsuccess = () => {
+                const recent = playlist.result?.recentlyViewed?.find(
+                    (item) => item.id === channelId
+                );
+                resolve(new Date(recent?.added_at ?? 0).getTime());
+            };
+        };
+    });
+}
+
 let lease = 0;
 let nextLinkPlays = false;
 let media;
@@ -207,6 +230,10 @@ try {
     await expect(add).toBeEnabled();
     await add.press('Enter');
     await page.waitForURL(/stalker.*vod/);
+    const playlistId = new URL(page.url()).pathname.match(
+        /\/stalker\/([^/]+)\//
+    )?.[1];
+    assert.ok(playlistId, 'The fixture should be in its Stalker playlist.');
     await page.getByRole('link', { name: /live|itv/i }).click();
     await page
         .locator('.category-item')
@@ -363,11 +390,23 @@ try {
             .locator('.scope-toggle')
             .getByRole('radio', { name: 'All playlists' });
         if (await allPlaylists.count()) await allPlaylists.click();
+        const tuningStartedAt = await page.evaluate(() => Date.now());
         await page
             .locator('app-global-favorites-list [data-test-id="channel-item"]')
             .filter({ hasText: channel.name })
             .click();
         await recover(label);
+        if (route === 'global-favorites') {
+            // Media3's result arrives before the asynchronous history write.
+            await expect
+                .poll(() =>
+                    page.evaluate(readRecentTimestamp, {
+                        playlistId,
+                        channelId: channel.id,
+                    })
+                )
+                .toBeGreaterThanOrEqual(tuningStartedAt);
+        }
     }
 } finally {
     try {

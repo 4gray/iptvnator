@@ -8,7 +8,6 @@ import {
     inject,
     linkedSignal,
     signal,
-    untracked,
     type WritableSignal,
 } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
@@ -27,27 +26,27 @@ import {
     createAndroidNativePlaybackMessage,
     isAndroidNativePlayable,
     parsePlaybackHttpUrl,
+    type AndroidPlaybackWindow,
     type FreshLivePlaybackResolver,
 } from './android-native-playback-request';
 import {
     emitAndroidPlaybackUpdates,
-    type AndroidPlaybackResult,
+    ownsAndroidPlayback,
+    readAndroidPlaybackResult,
+    type AndroidPlaybackOwner,
     type AndroidPlaybackSession,
 } from './android-native-playback-result';
-
-type AndroidWindow = Window & {
-    TvShell?: { postMessage(message: string): void };
-    iptvnatorAndroidPlaybackEnabled?: boolean;
-};
+import { AndroidWebPlaybackRetry } from './android-web-playback-retry';
 
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
-        .defaultView as AndroidWindow | null;
+        .defaultView as AndroidPlaybackWindow | null;
     private readonly injector = inject(Injector);
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
     private readonly session = signal<AndroidPlaybackSession | null>(null);
+    private readonly webRetry = new AndroidWebPlaybackRetry();
 
     private readonly enabled = signal(
         this.window?.iptvnatorAndroidPlaybackEnabled === true
@@ -108,12 +107,11 @@ export class AndroidTvPlayback {
             ) {
                 this.cancel(session.id);
                 this.session.set(null);
-                return;
             }
-            if (owned?.retryWeb && this.freshLive?.resolver()?.available()) {
-                this.session.set({ ...owned, retryWeb: undefined });
-                untracked(owned.retryWeb);
-            }
+            this.webRetry.flush(
+                () => this.playbackOwner(),
+                () => this.freshLive?.resolver()
+            );
         });
         const availability = () => {
             const enabled = window.iptvnatorAndroidPlaybackEnabled === true;
@@ -124,16 +122,11 @@ export class AndroidTvPlayback {
             }
         };
         const result = (event: Event) => {
-            if (!(event instanceof CustomEvent)) return;
             const session = this.ownedSession();
-            if (
-                !session?.pending ||
-                session.refresh === 'web' ||
-                event.detail?.id !== session.id
-            )
-                return;
+            if (!session) return;
+            const data = readAndroidPlaybackResult(event, session);
+            if (data === undefined) return;
             const { id } = session;
-            const data = event.detail.result as AndroidPlaybackResult | null;
             if (!data) {
                 this.handleUnavailable();
                 return;
@@ -263,12 +256,12 @@ export class AndroidTvPlayback {
         if (!resolver) return false;
         if (this.refreshingWeb()) return true;
         const previous = this.ownedSession();
-        const retryWeb = () => {
-            if (this.freshLive?.resolver() === resolver)
-                this.refreshWeb(surface, apply);
-        };
+        const queueRetry = () =>
+            this.webRetry.queue(this.playbackOwner(), resolver, () =>
+                this.refreshWeb(surface, apply)
+            );
         if (!resolver.available()) {
-            if (previous) this.session.set({ ...previous, retryWeb });
+            queueRetry();
             return true;
         }
         const revision = resolver.selectionRevision?.();
@@ -287,9 +280,14 @@ export class AndroidTvPlayback {
                     if (
                         attempt &&
                         !attempt.linkFailed &&
-                        revision !== resolver.selectionRevision?.()
-                    )
-                        this.session.set({ ...attempt, retryWeb });
+                        this.freshLive?.resolver() === resolver
+                    ) {
+                        if (revision !== resolver.selectionRevision?.()) {
+                            queueRetry();
+                        } else {
+                            this.session.set({ ...attempt, linkFailed: true });
+                        }
+                    }
                     return;
                 }
                 this.restoreWebVolume();
@@ -308,9 +306,7 @@ export class AndroidTvPlayback {
     ) {
         const session = {
             id: createRandomId(),
-            owner: this.currentOwner(),
-            profile: sourceProfileName(),
-            token: this.currentToken(),
+            ...this.playbackOwner(),
             pending: true,
             refresh,
             live,
@@ -318,6 +314,7 @@ export class AndroidTvPlayback {
             fromRecovery,
             fresh: refresh === 'native',
         };
+        this.webRetry.clear();
         this.session.set(session);
         return session;
     }
@@ -380,6 +377,7 @@ export class AndroidTvPlayback {
 
     restoreWebVolume(): void {
         const session = this.ownedSession();
+        this.webRetry.clear();
         this.session.set(null);
         if (session) {
             // Shared controls read the persisted volume when they attach to the new engine.
@@ -403,12 +401,18 @@ export class AndroidTvPlayback {
         }
     }
 
+    private playbackOwner(): AndroidPlaybackOwner {
+        return {
+            owner: this.currentOwner(),
+            profile: sourceProfileName(),
+            token: this.currentToken(),
+        };
+    }
+
     private ownedSession() {
         const session = this.session();
-        return session?.token === this.currentToken() &&
-            session.owner === this.currentOwner() &&
-            session.profile === sourceProfileName()
-            ? session
-            : null;
+        if (session && ownsAndroidPlayback(session, this.playbackOwner()))
+            return session;
+        return null;
     }
 }

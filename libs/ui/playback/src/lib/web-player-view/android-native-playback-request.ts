@@ -6,6 +6,11 @@ import {
 } from '../player-controls/controls-format.utils';
 import { readVideoVolume } from '../player-controls/web-video-controls.media-helpers';
 
+export type AndroidPlaybackWindow = Window & {
+    TvShell?: { postMessage(message: string): void };
+    iptvnatorAndroidPlaybackEnabled?: boolean;
+};
+
 export interface FreshLivePlaybackResolver {
     available(): boolean;
     resolve(): Promise<ResolvedPortalPlayback | null>;

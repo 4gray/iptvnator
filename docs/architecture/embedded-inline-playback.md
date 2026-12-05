@@ -196,9 +196,12 @@ The pilot is unavailable when parental controls are enabled. Android can
 handoff temporary live Stalker and Ministra links when the host supplies a
 fresh-link resolver. The player invokes it after releasing the web engine and
 discards the result if the original playback owner changed. A saved web engine
-change waits for the fresh link before remounting the engine. If Android
-recreates Media3 during a temporary live session, the activity returns to the
-WebView with its playback result so a subsequent handoff can request a new link.
+change waits for the fresh link before remounting the engine. A retry queued
+during tuning runs if the original channel remains selected. If a link request
+is canceled for that channel without a newer tune, the player offers another
+web recovery attempt. If Android recreates Media3 during a temporary live
+session, the activity returns to the WebView with its playback result so a
+subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 

@@ -186,14 +186,19 @@ describe('Android TV playback handoff and recovery', () => {
     }
 
     it('checks the external player from a plain HTTP host', () => {
-        const descriptor = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
+        const descriptor = Object.getOwnPropertyDescriptor(
+            crypto,
+            'randomUUID'
+        );
         Object.defineProperty(crypto, 'randomUUID', {
             configurable: true,
             value: undefined,
         });
         try {
             report(PlaybackDiagnosticCode.UnsupportedCodec);
-            expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            expect(
+                JSON.parse(postMessage.mock.lastCall?.[0] as string)
+            ).toEqual([
                 'checkExternalPlayback',
                 expect.stringMatching(/^[a-f0-9-]{36}$/),
                 playback.streamUrl,
@@ -201,7 +206,8 @@ describe('Android TV playback handoff and recovery', () => {
             replyToExternalCheck(true);
             expect(action('external')).not.toBeNull();
         } finally {
-            if (descriptor) Object.defineProperty(crypto, 'randomUUID', descriptor);
+            if (descriptor)
+                Object.defineProperty(crypto, 'randomUUID', descriptor);
             else Reflect.deleteProperty(crypto, 'randomUUID');
         }
     });
@@ -448,17 +454,17 @@ describe('Android TV playback handoff and recovery', () => {
         expect(action('builtIn')).not.toBeNull();
     });
 
-    it('can retry web recovery after the portal returns a malformed link', async () => {
+    it.each([
+        ['a malformed link', { ...expiringPlayback, streamUrl: 'http://' }],
+        ['a canceled request without a new tune', null],
+    ])('can retry web recovery after %s', async (_label, firstResult) => {
         const renewed = {
             ...expiringPlayback,
             streamUrl: 'https://media.example.test/synthetic-web.m3u8',
         };
         const resolveFresh = jest
             .fn()
-            .mockResolvedValueOnce({
-                ...expiringPlayback,
-                streamUrl: 'http://',
-            })
+            .mockResolvedValueOnce(firstResult)
             .mockResolvedValueOnce(renewed);
         fixture.componentRef.setInput('playback', expiringPlayback);
         fixture.componentRef.setInput('resolveFreshLivePlayback', {
@@ -491,6 +497,50 @@ describe('Android TV playback handoff and recovery', () => {
             false
         );
     });
+
+    it.each([false, true])(
+        'holds Retry before the first Media3 handoff (new channel: %s)',
+        async (replacesChannel) => {
+            const available = signal(true);
+            const renewed = {
+                ...expiringPlayback,
+                streamUrl: 'https://media.example.test/retried-channel.m3u8',
+            };
+            const resolve = jest.fn().mockResolvedValue(renewed);
+            fixture.componentRef.setInput('playback', expiringPlayback);
+            fixture.componentRef.setInput('resolveFreshLivePlayback', {
+                available,
+                resolve,
+            });
+            fixture.detectChanges();
+            report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+            available.set(false);
+            const retry = action('retry');
+            expect(retry).not.toBeNull();
+            retry?.click();
+            retry?.click();
+            await settleFreshLink();
+            const component = fixture.componentInstance;
+            expect(resolve).not.toHaveBeenCalled();
+            expect(component.renderedApplications()).toHaveLength(1);
+
+            if (replacesChannel) {
+                fixture.componentRef.setInput(
+                    'playbackSessionKey',
+                    'synthetic-new-channel'
+                );
+                fixture.componentRef.setInput('playback', playback);
+            }
+            available.set(true);
+            await settleFreshLink();
+            expect(resolve).toHaveBeenCalledTimes(replacesChannel ? 0 : 1);
+            expect(component.resolvedPlayback()).toEqual(
+                replacesChannel ? playback : renewed
+            );
+            expect(postMessage).not.toHaveBeenCalled();
+        }
+    );
 
     it('renews the retained channel again when the replacement tune fails', async () => {
         const available = signal(true);
@@ -735,7 +785,9 @@ describe('Android TV playback handoff and recovery', () => {
                     player: 'videojs',
                 })
             );
-            expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
+            expect(issue.code).toBe(
+                PlaybackDiagnosticCode.UnknownPlaybackError
+            );
             reportIssue(issue);
             expect(action('external')).toBeNull();
             replyToExternalCheck(true);
@@ -744,7 +796,9 @@ describe('Android TV playback handoff and recovery', () => {
             expect(action('builtIn')).toBeNull();
             expect(action('external')).not.toBeNull();
             action('external')!.click();
-            expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            expect(
+                JSON.parse(postMessage.mock.lastCall?.[0] as string)
+            ).toEqual([
                 'chooseExternalPlayback',
                 playback.streamUrl,
                 playback.title,
@@ -782,7 +836,9 @@ describe('Android TV playback handoff and recovery', () => {
             replyToExternalCheck(true);
 
             action('external')?.click();
-            expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            expect(
+                JSON.parse(postMessage.mock.lastCall?.[0] as string)
+            ).toEqual([
                 'chooseExternalPlayback',
                 streamUrl,
                 title.slice(0, titleLength),
