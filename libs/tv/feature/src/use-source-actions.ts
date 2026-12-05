@@ -306,10 +306,7 @@ export function useSourceActions(
         const job = request.current;
         // Once activated, a playlist connection already has a transport deadline.
         const timer =
-            job &&
-            (!job.activated ||
-                job.provider !== 'm3u' ||
-                !latest.current.tv.data.backend)
+            job && (!job.activated || job.provider !== 'm3u')
                 ? setTimeout(() => fail(job), 40_000)
                 : undefined;
         const back = (event: KeyboardEvent) => {

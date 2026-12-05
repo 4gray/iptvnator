@@ -389,6 +389,9 @@ includes the matching FFmpeg source archive with its artifacts.
 
 ## Remote keys
 
+Android TV and Fire TV also show the system pointer when you use a mouse or
+an air mouse. The D-pad still moves the focus ring.
+
 | Remote | Action |
 | --- | --- |
 | D-pad | move between elements (landing on a text field does not open the keyboard); on the picture: ◀ ▶ seek, ▲ ▼ leave the picture / reach the controls; in a text field the arrows move the caret until it cannot move further; in the source switcher's search: ▲ ▼ highlight a source without leaving the field |
