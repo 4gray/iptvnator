@@ -1152,7 +1152,12 @@
         "ACTION_COPY_DIAGNOSTIC": "診断情報をコピー",
         "REPORT_COPIED": "診断情報をコピーしました",
         "COPY_FAILED": "コピーできませんでした。再試行してください。",
-        "REPORT_PRIVACY": "ストリームURL、認証情報、生のエラーメッセージを含めずに技術情報をコピーします。"
+        "REPORT_PRIVACY": "ストリームURL、認証情報、生のエラーメッセージを含めずに技術情報をコピーします。",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "音声がデコードされていません。この動画に音声があるはずの場合、ブラウザプレーヤーはその音声形式（Dolby や DTS など）に対応していない可能性があります。組み込みMPVなら再生できます。",
+            "TRY_EXTERNAL": "音声がデコードされていません。この動画に音声があるはずの場合、ブラウザプレーヤーはその音声形式（Dolby や DTS など）に対応していない可能性があります。MPV または VLC をお試しください。",
+            "SWITCH_TO_EMBEDDED_MPV": "組み込みMPVに切り替え"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "チャンネル一覧を非表示",

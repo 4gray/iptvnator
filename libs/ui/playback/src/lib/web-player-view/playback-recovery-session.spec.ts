@@ -44,6 +44,21 @@ describe('PlaybackRecoverySession', () => {
         expect(newBinding.generation).toBe(replacementBinding.generation + 2);
     });
 
+    it('drops only the temporary player when a saved player takes over', () => {
+        const session = new PlaybackRecoverySession();
+        session.syncSession('movie-a');
+        session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        session.recordTimeUpdate({ currentTime: 30, duration: 100 }, false);
+        session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
+        const attempts = session.attemptedTargets();
+
+        session.clearTemporaryPlayerOverride();
+
+        expect(session.temporaryPlayerOverride()).toBeNull();
+        expect(session.attemptedTargets()).toBe(attempts);
+        expect(session.resumeStartTime(0, false)).toBe(30);
+    });
+
     it('treats the same exact session key as a no-op', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');

@@ -1152,7 +1152,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Copiar diagnóstico",
         "REPORT_COPIED": "Diagnóstico copiado",
         "COPY_FAILED": "No se pudo copiar. Inténtalo de nuevo.",
-        "REPORT_PRIVACY": "Copia datos técnicos sin URL del flujo, credenciales ni mensajes de error originales."
+        "REPORT_PRIVACY": "Copia datos técnicos sin URL del flujo, credenciales ni mensajes de error originales.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). El MPV integrado puede reproducirlo.",
+            "TRY_EXTERNAL": "No se está decodificando audio. Si este vídeo debería tener sonido, es probable que el reproductor del navegador no admita su formato de audio (como Dolby o DTS). Prueba MPV o VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Cambiar a MPV integrado"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Ocultar lista de canales",

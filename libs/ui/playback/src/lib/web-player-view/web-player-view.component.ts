@@ -1,5 +1,6 @@
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
+import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -35,7 +36,6 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { ANDROID_EXTERNAL_ACTION } from '../player-controls/android-external-action';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -81,7 +81,8 @@ import {
     resolveRenderableWebPlayer,
     toVideoPlayer,
 } from './web-player-recovery-policy';
-import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
+import { provideWebPlayerView } from './web-player-view.providers';
+import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
 
 @Component({
     selector: 'app-web-player-view',
@@ -92,6 +93,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         '[attr.data-tv-inline-recovery]': 'androidPlayback.isShell || null',
     },
     imports: [
+        AudioDecodeNoticeDirective,
         SecondStreamComponent,
         SecondStreamFloatingDirective,
         TranslatePipe,
@@ -104,22 +106,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
-    providers: [
-        {
-            provide: ANDROID_EXTERNAL_ACTION,
-            useFactory: () => {
-                const host = inject(WebPlayerViewComponent);
-                return {
-                    available: host.androidExternalAvailable,
-                    open: () => host.openAndroidExternal(),
-                };
-            },
-        },
-        {
-            provide: WEB_PLAYER_SHARED_CONTROLS,
-            useFactory: resolveWebPlayerSharedControls,
-        },
-    ],
+    providers: provideWebPlayerView(() => inject(WebPlayerViewComponent)),
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -272,6 +259,14 @@ export class WebPlayerViewComponent implements OnDestroy {
     });
     readonly resolvedPlayback = this.applicationState.playback;
     readonly resolvedIsLive = this.applicationState.isLive;
+    readonly embeddedMpvMove = new WebPlayerEmbeddedMpvMove({
+        playback: this.resolvedPlayback,
+        isLive: this.resolvedIsLive,
+        player: this.selectedPlayer,
+        playerOverride: this.playerOverride,
+        recovery: this.recoverySession,
+        settings: this.settingsStore,
+    });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,

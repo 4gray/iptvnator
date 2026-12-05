@@ -966,6 +966,57 @@ Copy success/failure is announced accessibly; changing diagnostics refreshes the
 report and clears the prior result. The report contains source facts, not proof
 that a license, codec or stream is playable.
 
+### Silent audio notice
+
+Chromium has no AC-3, E-AC-3 or DTS decoder, and for native files (MKV, MP4)
+it drops such a track without an error: the picture plays and the sound is
+missing. That is not a terminal failure, so it gets no diagnostic and no
+overlay. `AudioDecodeNoticeDirective` (`appAudioDecodeNotice` on the Video.js,
+HTML5 and ArtPlayer engines in `WebPlayerViewComponent`) samples the engine's
+`<video>` once a second through `AudioDecodeWatch` and reads Chromium's
+`webkitAudioDecodedByteCount` / `webkitVideoDecodedByteCount`. The pure
+`evaluateAudioDecode()` in `@iptvnator/playback/util` reports missing audio
+after four seconds of advancing playback (paused time and seek jumps do not
+count) in which video bytes were decoded and not a single audio byte was.
+
+- One verdict per source: `currentSrc` identifies it, so a channel change on
+  the same element starts over, and a decoded audio byte settles it silently.
+- The counters keep counting on a muted element or at volume zero, so the
+  check reports decoding, not audibility; it never reads the volume.
+- A source with no audio track at all is indistinguishable from an
+  undecodable one. The message is therefore conditional ("if this video
+  should have sound").
+- Browsers without the counters (Firefox, Safari) stop the watch on the first
+  sample. Embedded MPV, external players and the Android TV native path are
+  not watched.
+
+The notice is an info toast from `NotificationService`. It is sticky and
+offers **Switch to Embedded MPV** only when three things hold:
+`RuntimeCapabilitiesService.supportsEmbeddedMpv`, a `supported` answer from
+`getEmbeddedMpvSupport()`, and `WebPlayerEmbeddedMpvMove.canMove()` for the
+view's playback. The last one fails for DASH and DRM sources, which hosts keep
+on Shaka engines, and while a host's `playerOverride` pins a player other
+than the saved one, because saving the player is what moves the playback.
+The action saves the `player` setting like the settings page and the command
+palette, and in the same turn clears a recovery switch's temporary player,
+so the mounted view swaps straight to Embedded MPV. A VOD continues from the
+engine's current time: the move hands that position to Embedded MPV as the
+`startTime` of this exact playback object, for the one Embedded MPV run the
+move starts. A later source never inherits it, and once the view has left
+Embedded MPV again a return through the settings starts like any other run;
+live playback starts at the live edge. A player switch from the
+settings page or the command palette still reopens Embedded MPV at the
+playback's own start time.
+Otherwise the toast suggests MPV or VLC and has no action; it shows in
+fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
+The toast is tied to its source through the `signal` notification option: a
+source change on the element or the engine's teardown aborts it, which
+dismisses the toast and disarms its action, so a later channel never shows a
+stale notice. The signal is checked again after the snack-bar chunk loads, so
+a notice aborted during that load never opens.
+`apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
+E-AC-3 and with Opus audio and checks that only the first raises the notice.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports
