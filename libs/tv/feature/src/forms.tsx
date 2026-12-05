@@ -2,7 +2,8 @@ import { BackendConnection } from './backend-connection';
 import { PhoneSetup } from './phone-setup';
 import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
 import { restoreFocus } from '@iptvnator/tv/ui';
-import { useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { useRef, useState } from 'preact/hooks';
 import {
     httpUrl,
     removeSourceData,
@@ -19,9 +20,56 @@ export function Sources({ tv }: { tv: TvModel }) {
     const [editing, setEditing] = useState<Source>();
     const [failure, setFailure] = useState('');
     const [saving, setSaving] = useState(false);
+    const phoneSetupButton = useRef<HTMLButtonElement>(null);
+    const firstSourceButton = useRef<HTMLButtonElement>(null);
     // Without a home server this TV requests providers itself, which Stalker cannot use.
     const stalkerNeedsServer =
         type === 'stalker' && tv.backend.withoutServer === 'direct';
+
+    function moveFocus(
+        event: KeyboardEvent,
+        button: HTMLButtonElement | null | undefined
+    ) {
+        if (!button || button.disabled) return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.focus();
+    }
+
+    function handleSourceRowKeyDown(
+        event: JSX.TargetedKeyboardEvent<HTMLDivElement>
+    ) {
+        const up = event.key === 'ArrowUp' || event.keyCode === 38;
+        const down = event.key === 'ArrowDown' || event.keyCode === 40;
+        if (!up && !down) return;
+
+        const row = event.currentTarget;
+        const adjacentRow = up
+            ? row.previousElementSibling
+            : row.nextElementSibling;
+        if (!adjacentRow) {
+            if (up) moveFocus(event, phoneSetupButton.current);
+            return;
+        }
+
+        const column = Array.from(row.querySelectorAll('button')).findIndex(
+            (button) => button === event.target
+        );
+        const buttons = adjacentRow.querySelectorAll('button');
+        const matchingButton = buttons[column];
+        moveFocus(
+            event,
+            matchingButton && !matchingButton.disabled
+                ? matchingButton
+                : buttons[0]
+        );
+    }
+
+    function handlePhoneSetupKeyDown(event: KeyboardEvent) {
+        if (event.key === 'ArrowDown' || event.keyCode === 40)
+            moveFocus(event, firstSourceButton.current);
+    }
+
     function edit(source: Source) {
         setFailure('');
         setEditing(source);
@@ -87,10 +135,20 @@ export function Sources({ tv }: { tv: TvModel }) {
             <p class="muted">
                 Your subscriptions. Server sources are managed in the PWA.
             </p>
+            <PhoneSetup
+                tv={tv}
+                startButtonRef={phoneSetupButton}
+                onStartKeyDown={handlePhoneSetupKeyDown}
+            />
             <div class="source-list">
-                {tv.data.sources.map((source) => (
-                    <div class="source-row" key={source.id}>
+                {tv.data.sources.map((source, index) => (
+                    <div
+                        class="source-row"
+                        key={source.id}
+                        onKeyDown={handleSourceRowKeyDown}
+                    >
                         <button
+                            ref={index === 0 ? firstSourceButton : undefined}
                             onClick={() => {
                                 void tv.switchSource(source.id);
                             }}
@@ -128,7 +186,6 @@ export function Sources({ tv }: { tv: TvModel }) {
                     </div>
                 ))}
             </div>
-            <PhoneSetup tv={tv} />
             <div class="filters">
                 {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
                     <button
