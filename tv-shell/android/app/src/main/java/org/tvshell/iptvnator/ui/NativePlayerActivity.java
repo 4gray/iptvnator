@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.analytics.PlaybackStats;
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.SessionCommands;
 
@@ -59,6 +60,7 @@ public final class NativePlayerActivity extends Activity {
     private float audibleVolume;
     private PlaybackStatsListener stats;
     private HttpUrl stream;
+    private volatile HttpUrl sniffedStream;
     private OkHttpClient httpClient;
     private boolean live;
     private boolean hls;
@@ -159,10 +161,23 @@ public final class NativePlayerActivity extends Activity {
             }
         }
         OkHttpDataSource.Factory dataSource = new OkHttpDataSource.Factory(httpClient);
+        DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(dataSource);
+        if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+            mediaSources.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                @Override
+                public long getRetryDelayMsFor(LoadErrorInfo error) {
+                    if (error.exception instanceof UnrecognizedInputFormatException) {
+                        // LoadEventInfo carries the HTTP redirect destination.
+                        sniffedStream = HttpUrl.parse(error.loadEventInfo.uri.toString());
+                    }
+                    return super.getRetryDelayMsFor(error);
+                }
+            });
+        }
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         player = new ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSource))
+            .setMediaSourceFactory(mediaSources)
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
@@ -219,8 +234,10 @@ public final class NativePlayerActivity extends Activity {
             public void onPlayerError(PlaybackException error) {
                 if (!hls && !isFinishing() && error.getCause() instanceof UnrecognizedInputFormatException) {
                     // A manifest may be served behind an extensionless URL or a redirect.
+                    HttpUrl manifest = sniffedStream;
                     hls = true;
-                    prepareStream();
+                    // The existing client still scopes headers to the original stream origin.
+                    prepareStream(manifest != null ? manifest : stream);
                     return;
                 }
                 failed = true;
@@ -243,7 +260,7 @@ public final class NativePlayerActivity extends Activity {
                 return getAvailableCommands().contains(command);
             }
         } : player);
-        prepareStream();
+        prepareStream(stream);
     }
 
     @Override
@@ -301,10 +318,10 @@ public final class NativePlayerActivity extends Activity {
         return httpClient;
     }
 
-    private void prepareStream() {
+    private void prepareStream(HttpUrl url) {
         canSnapshotCurrentPlayer = false;
         preserveSavedPosition = false;
-        MediaItem.Builder media = new MediaItem.Builder().setUri(stream.toString());
+        MediaItem.Builder media = new MediaItem.Builder().setUri(url.toString());
         if (hls) media.setMimeType(MimeTypes.APPLICATION_M3U8);
         initialSeek = live ? 0 : position;
         player.setMediaItem(media.build());

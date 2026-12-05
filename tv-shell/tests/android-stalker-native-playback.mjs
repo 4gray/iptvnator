@@ -58,17 +58,25 @@ function readRecentTimestamp({ playlistId, channelId }) {
 }
 
 let lease = 0;
-let nextLinkPlays = false;
+let nextStreamPath;
 let media;
+let manifest;
+let segment;
 const requestedLeases = new Map();
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
-    if (url.pathname === '/stream.mp4') {
+    if (url.pathname === '/stream.mp4' || url.pathname === '/hls-entry') {
         const mediaLease = Number(url.searchParams.get('lease'));
-        requestedLeases.set(
-            mediaLease,
-            (requestedLeases.get(mediaLease) ?? 0) + 1
-        );
+        const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
+        requestedLeases.set(mediaLease, requests);
+        if (url.pathname === '/hls-entry') {
+            if (requests === 1) {
+                response.writeHead(302, { Location: '/live.m3u8' }).end();
+            } else {
+                response.writeHead(410).end();
+            }
+            return;
+        }
         response
             .writeHead(200, {
                 'Content-Type': 'video/mp4',
@@ -76,6 +84,16 @@ const server = createServer((request, response) => {
                 'Access-Control-Allow-Origin': '*',
             })
             .end(media);
+        return;
+    }
+    if (url.pathname === '/live.m3u8') {
+        response
+            .writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' })
+            .end(manifest);
+        return;
+    }
+    if (url.pathname === '/live0.ts') {
+        response.writeHead(200, { 'Content-Type': 'video/mp2t' }).end(segment);
         return;
     }
     if (!url.pathname.endsWith('.php')) {
@@ -103,8 +121,8 @@ const server = createServer((request, response) => {
             break;
         case 'create_link': {
             lease += 1;
-            const file = nextLinkPlays ? 'stream.mp4' : 'expired.mp4';
-            nextLinkPlays = false;
+            const file = nextStreamPath ?? 'expired.mp4';
+            nextStreamPath = undefined;
             js = {
                 cmd: `ffmpeg http://127.0.0.1:${server.address().port}/${file}?lease=${lease}`,
             };
@@ -146,6 +164,26 @@ try {
         mp4,
     ]);
     media = readFileSync(mp4);
+    execFileSync(
+        'ffmpeg',
+        [
+            '-nostdin',
+            '-loglevel',
+            'error',
+            '-i',
+            mp4,
+            '-c',
+            'copy',
+            '-hls_time',
+            '12',
+            '-f',
+            'hls',
+            'live.m3u8',
+        ],
+        { cwd: temp }
+    );
+    manifest = readFileSync(join(temp, 'live.m3u8'));
+    segment = readFileSync(join(temp, 'live0.ts'));
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     port = server.address().port;
     adb('reverse', `tcp:${port}`, `tcp:${port}`);
@@ -179,23 +217,32 @@ try {
             window.iptvnatorAndroidPlaybackEnabled !== undefined
     );
     if (!(await page.evaluate(() => window.iptvnatorAndroidPlaybackEnabled))) {
-        await page.evaluate(() =>
-            window.TvShell.postMessage('["openSettings"]')
-        );
+        const handheld = await page.evaluate(() => {
+            if (window.__tvShell.openSettingsSection('playback')) return true;
+            window.TvShell.postMessage('["openSettings"]');
+            return false;
+        });
+        await expect.poll(topActivity).toContain('.ui.SettingsActivity');
         let checkbox;
         await expect
-            .poll(() => {
-                checkbox = adb(
-                    'exec-out',
-                    'uiautomator',
-                    'dump',
-                    '--compressed',
-                    '/dev/tty'
-                ).match(
-                    /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/
-                )?.[0];
-                return checkbox;
-            })
+            .poll(
+                () => {
+                    checkbox = adb(
+                        'exec-out',
+                        'uiautomator',
+                        'dump',
+                        '--compressed',
+                        '/dev/tty'
+                    ).match(
+                        /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/
+                    )?.[0];
+                    // TV settings initially focus Done at the bottom of the scroll view.
+                    if (!checkbox && !handheld)
+                        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
+                    return checkbox;
+                },
+                { timeout: 20000 }
+            )
             .toBeDefined();
         const [left, top, right, bottom] = Array.from(
             checkbox.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1),
@@ -250,13 +297,13 @@ try {
         'Added to favorites'
     );
 
-    const recover = async (label, rotate = false) => {
+    const recover = async (label, { rotate = false, hls = false } = {}) => {
         const action = page.locator(
             'app-playback-diagnostic-panel [data-tv-native-playback]'
         );
         await expect(action).toBeVisible();
         const webLease = lease;
-        nextLinkPlays = true;
+        nextStreamPath = hls ? 'hls-entry' : 'stream.mp4';
         await page.evaluate(() => {
             window.__stalkerNativeResult = null;
             window.addEventListener(
@@ -364,15 +411,22 @@ try {
                 () => window.__stalkerNativeResult?.started === true
             );
         }
+        if (hls) {
+            assert.equal(
+                requestedLeases.get(webLease + 1),
+                1,
+                'Media3 must use the final HLS manifest without reopening its one-use entry.'
+            );
+        }
         console.log(
             `PASS ${label}: WebView error → new Stalker link → Media3 played`
         );
     };
 
     await row.click();
-    await recover('Live TV', true);
+    await recover('Live TV', { rotate: true });
     const nativeLease = lease;
-    nextLinkPlays = true;
+    nextStreamPath = 'stream.mp4';
     await page.locator('[data-tv-recovery-action="return"]').click();
     await expect.poll(() => requestedLeases.has(nativeLease + 1)).toBe(true);
     assert.equal(
@@ -395,7 +449,7 @@ try {
             .locator('app-global-favorites-list [data-test-id="channel-item"]')
             .filter({ hasText: channel.name })
             .click();
-        await recover(label);
+        await recover(label, { hls: route === 'global-favorites' });
         if (route === 'global-favorites') {
             // Media3's result arrives before the asynchronous history write.
             await expect
