@@ -25,6 +25,8 @@ import {
     captureAndroidPlaybackVolume,
     createAndroidNativePlaybackMessage,
     isAndroidNativePlayable,
+    parsePlaybackHttpUrl,
+    type FreshLivePlaybackResolver,
 } from './android-native-playback-request';
 import {
     androidPlayedSeconds,
@@ -37,8 +39,6 @@ type AndroidWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
 };
-
-type ResolveFreshLivePlayback = () => Promise<ResolvedPortalPlayback | null>;
 
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
@@ -74,10 +74,9 @@ export class AndroidTvPlayback {
     );
     readonly suspended = computed(() => this.ownedSession() !== null);
     readonly pending = computed(() => this.ownedSession()?.pending ?? false);
-    readonly refreshingLink = computed(() => {
-        const session = this.ownedSession();
-        return session?.pending === true && session.refresh !== undefined;
-    });
+    readonly refreshingLink = computed(
+        () => this.pending() && this.ownedSession()?.refresh !== undefined
+    );
     readonly refreshingWeb = computed(
         () => this.refreshingLink() && this.ownedSession()?.refresh === 'web'
     );
@@ -104,7 +103,7 @@ export class AndroidTvPlayback {
             sessionId: string | undefined
         ) => Promise<void> | undefined,
         private readonly freshLive?: {
-            resolver: () => ResolveFreshLivePlayback | null;
+            resolver: () => FreshLivePlaybackResolver | null;
             returnToWeb: () => void;
         }
     ) {
@@ -211,7 +210,8 @@ export class AndroidTvPlayback {
             this.isShell &&
             !this.parentalLock?.enabled() &&
             (!playback.requiresFreshStreamUrl ||
-                this.needsFreshLink(playback)) &&
+                (this.needsFreshLink(playback) &&
+                    this.freshLive?.resolver()?.available() === true)) &&
             isAndroidNativePlayable(playback)
         );
     }
@@ -286,7 +286,7 @@ export class AndroidTvPlayback {
     ): boolean {
         const resolver = this.freshLive?.resolver();
         if (!resolver) return false;
-        if (this.refreshingWeb()) return true;
+        if (this.refreshingWeb() || !resolver.available()) return true;
         const previous = this.ownedSession();
         const { id } = this.begin(surface, true, false, 'web');
         if (previous?.pending && previous.refresh !== 'web')
@@ -295,7 +295,7 @@ export class AndroidTvPlayback {
             async () => {
                 if (!this.isCurrent(id)) return;
                 const playback = await this.resolveFresh(id, resolver, (link) =>
-                    /^https?:\/\//i.test(link.streamUrl)
+                    Boolean(parsePlaybackHttpUrl(link))
                 );
                 if (!playback || !this.isCurrent(id)) return;
                 this.restoreWebVolume();
@@ -330,12 +330,12 @@ export class AndroidTvPlayback {
 
     private async resolveFresh(
         id: string,
-        resolver: ResolveFreshLivePlayback,
+        resolver: FreshLivePlaybackResolver,
         playable: (playback: ResolvedPortalPlayback) => boolean
     ): Promise<ResolvedPortalPlayback | null> {
         let linkFailed = false;
         try {
-            const playback = await resolver();
+            const playback = await resolver.resolve();
             if (this.isCurrent(id) && this.freshLive?.resolver() === resolver) {
                 if (playback?.isLive === true && playable(playback))
                     return playback;

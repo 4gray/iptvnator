@@ -32,7 +32,10 @@ export interface UnifiedLiveSelection {
     ): Promise<void>;
     /** Tear the selection down and release anything scoped to it. */
     close(): void;
-    resolveFreshPlayback(): Promise<ResolvedPortalPlayback | null>;
+    readonly freshPlayback: {
+        available(): boolean;
+        resolve(): Promise<ResolvedPortalPlayback | null>;
+    };
     /** Release the radio header override; for the host's destroy hook. */
     dispose(): void;
 }
@@ -318,32 +321,41 @@ export function createUnifiedLiveSelection(options: {
         }
     }
 
+    const canResolveFreshPlayback = () => {
+        const item = options.activeItem();
+        return (
+            !disposed &&
+            item?.sourceType === 'stalker' &&
+            item.radio !== 'true' &&
+            !options.isSelecting() &&
+            !options.activeTimeshift()
+        );
+    };
+
     return {
         activate,
         close,
-        async resolveFreshPlayback() {
-            const item = options.activeItem();
-            if (
-                disposed ||
-                item?.sourceType !== 'stalker' ||
-                item.radio === 'true' ||
-                options.isSelecting() ||
-                options.activeTimeshift()
-            )
-                return null;
-            const generation = options.generation.current();
-            const isCurrent = () =>
-                generation === options.generation.current() &&
-                options.activeItem() === item &&
-                !options.activeTimeshift();
-            try {
-                const playback =
-                    await streamResolver.resolveFreshStalkerLivePlayback(item);
-                return isCurrent() ? playback : null;
-            } catch (error) {
-                if (isCurrent()) throw error;
-                return null;
-            }
+        freshPlayback: {
+            available: canResolveFreshPlayback,
+            async resolve() {
+                const item = options.activeItem();
+                if (!item || !canResolveFreshPlayback()) return null;
+                const generation = options.generation.current();
+                const isCurrent = () =>
+                    generation === options.generation.current() &&
+                    options.activeItem() === item &&
+                    !options.activeTimeshift();
+                try {
+                    const playback =
+                        await streamResolver.resolveFreshStalkerLivePlayback(
+                            item
+                        );
+                    return isCurrent() ? playback : null;
+                } catch (error) {
+                    if (isCurrent()) throw error;
+                    return null;
+                }
+            },
         },
         dispose(): void {
             disposed = true;

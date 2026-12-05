@@ -72,7 +72,7 @@
                         [resolveFreshLivePlayback]="
                             activeItem()?.sourceType === 'stalker' &&
                             inlinePlayback()?.isLive === true
-                                ? selection.resolveFreshPlayback
+                                ? selection.freshPlayback
                                 : null
                         "
                         [playerOverride]="inlinePlayer()"

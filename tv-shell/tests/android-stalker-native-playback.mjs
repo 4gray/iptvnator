@@ -1,6 +1,7 @@
 /** Run against a debug APK on a disposable Android emulator with ffmpeg. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -26,7 +27,7 @@ const topActivity = () =>
 const temp = mkdtempSync(join(tmpdir(), 'iptvnator-stalker-media3-'));
 const channel = {
     id: '101',
-    name: 'Synthetic ITV',
+    name: `Synthetic ITV ${randomUUID().slice(0, 8)}`,
     number: '1',
     tv_genre_id: '10',
     cmd: 'ffrt4://ch/101',
@@ -138,7 +139,10 @@ try {
         'tcp:0',
         `localabstract:${devtoolsSocket}`
     ).trim();
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
+    browser = await chromium.connectOverCDP(
+        `ws://127.0.0.1:${debugPort}/devtools/browser`,
+        { noDefaults: true, isWebView: true }
+    );
     const [page] = browser.contexts()[0].pages();
     assert.ok(page, 'The Android WebView page is unavailable.');
     page.setDefaultTimeout(20000);
@@ -192,7 +196,10 @@ try {
         .locator('input#portalUrl')
         .fill(`http://127.0.0.1:${port}/portal.php`);
     await dialog.locator('input#macAddress').fill('02:00:00:00:00:01');
-    const add = dialog.getByRole('button', { name: 'Add playlist', exact: true });
+    const add = dialog.getByRole('button', {
+        name: 'Add playlist',
+        exact: true,
+    });
     await expect(add).toBeEnabled();
     await add.press('Enter');
     await page.waitForURL(/stalker.*vod/);

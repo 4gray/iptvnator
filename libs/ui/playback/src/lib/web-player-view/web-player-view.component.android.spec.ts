@@ -3,7 +3,7 @@ import {
     TestBed,
     DeferBlockBehavior,
 } from '@angular/core/testing';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
@@ -324,7 +324,10 @@ describe('Android TV playback handoff and recovery', () => {
                 })
         );
         fixture.componentRef.setInput('playback', expiringPlayback);
-        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available: () => true,
+            resolve: resolveFresh,
+        });
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
 
@@ -357,7 +360,10 @@ describe('Android TV playback handoff and recovery', () => {
             .mockRejectedValueOnce(new Error('synthetic link failure'))
             .mockResolvedValueOnce(expiringPlayback);
         fixture.componentRef.setInput('playback', expiringPlayback);
-        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available: () => true,
+            resolve: resolveFresh,
+        });
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
 
@@ -386,7 +392,10 @@ describe('Android TV playback handoff and recovery', () => {
                 finish = resolve;
             });
         fixture.componentRef.setInput('playback', expiringPlayback);
-        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available: () => true,
+            resolve: resolveFresh,
+        });
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
         action('builtIn')!.click();
@@ -406,6 +415,81 @@ describe('Android TV playback handoff and recovery', () => {
         ).toBe(false);
     });
 
+    it('keeps the active web engine mounted when the next channel is tuning', () => {
+        const available = signal(true);
+        const resolve = jest.fn().mockResolvedValue(expiringPlayback);
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available,
+            resolve,
+        });
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+        const builtIn = action('builtIn')!;
+
+        available.set(false);
+        builtIn.click();
+        fixture.detectChanges();
+
+        expect(action('builtIn')).toBeNull();
+        expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+            false
+        );
+        expect(fixture.componentInstance.renderedApplications()).toHaveLength(
+            1
+        );
+        expect(resolve).not.toHaveBeenCalled();
+        expect(postMessage).not.toHaveBeenCalled();
+
+        available.set(true);
+        fixture.detectChanges();
+        expect(action('builtIn')).not.toBeNull();
+    });
+
+    it('can retry web recovery after the portal returns a malformed link', async () => {
+        const renewed = {
+            ...expiringPlayback,
+            streamUrl: 'https://media.example.test/synthetic-web.m3u8',
+        };
+        const resolveFresh = jest
+            .fn()
+            .mockResolvedValueOnce({
+                ...expiringPlayback,
+                streamUrl: 'http://',
+            })
+            .mockResolvedValueOnce(renewed);
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available: () => true,
+            resolve: resolveFresh,
+        });
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+        action('retry')!.click();
+        fixture.detectChanges();
+        await settleFreshLink();
+
+        expect(
+            fixture.componentInstance.recoveryActions.androidLinkStatus()
+        ).toBe('PORTALS.PLAYBACK_ERROR');
+        expect(fixture.componentInstance.resolvedPlayback()).toEqual(
+            expiringPlayback
+        );
+        expect(fixture.componentInstance.renderedApplications()).toHaveLength(
+            0
+        );
+
+        action('return')!.click();
+        fixture.detectChanges();
+        await settleFreshLink();
+
+        expect(fixture.componentInstance.resolvedPlayback()).toEqual(renewed);
+        expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+            false
+        );
+    });
+
     it.each(['return', 'html5'])(
         'renews the web stream before %s',
         async (target) => {
@@ -418,10 +502,10 @@ describe('Android TV playback handoff and recovery', () => {
                 .mockResolvedValueOnce(expiringPlayback)
                 .mockResolvedValueOnce(renewed);
             fixture.componentRef.setInput('playback', expiringPlayback);
-            fixture.componentRef.setInput(
-                'resolveFreshLivePlayback',
-                resolveFresh
-            );
+            fixture.componentRef.setInput('resolveFreshLivePlayback', {
+                available: () => true,
+                resolve: resolveFresh,
+            });
             fixture.detectChanges();
             report(PlaybackDiagnosticCode.MediaDecodeError);
             action('builtIn')!.click();

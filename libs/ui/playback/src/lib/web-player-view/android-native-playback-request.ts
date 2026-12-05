@@ -6,6 +6,11 @@ import {
 } from '../player-controls/controls-format.utils';
 import { readVideoVolume } from '../player-controls/web-video-controls.media-helpers';
 
+export interface FreshLivePlaybackResolver {
+    available(): boolean;
+    resolve(): Promise<ResolvedPortalPlayback | null>;
+}
+
 export function captureAndroidPlaybackVolume(
     surface: HTMLElement,
     previous?: { volume: number; audibleVolume: number } | null
@@ -21,6 +26,17 @@ export function captureAndroidPlaybackVolume(
             readLastAudibleVolume() ||
             0.5,
     };
+}
+
+export function parsePlaybackHttpUrl(
+    playback: ResolvedPortalPlayback
+): URL | null {
+    if (!/^https?:\/\//i.test(playback.streamUrl)) return null;
+    try {
+        return new URL(playback.streamUrl);
+    } catch {
+        return null;
+    }
 }
 
 function isSmoothStreamingPath(pathname: string): boolean {
@@ -43,12 +59,13 @@ export function isAndroidNativePlayable(
 ): boolean {
     if (
         playback.drm ||
-        !/^https?:\/\//i.test(playback.streamUrl) ||
         getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'mpd'
     )
         return false;
+    const url = parsePlaybackHttpUrl(playback);
+    if (!url) return false;
     try {
-        const { pathname, username, password } = new URL(playback.streamUrl);
+        const { pathname, username, password } = url;
         const path = decodeURIComponent(pathname.replace(/\/+$/, ''));
         return (
             !username &&

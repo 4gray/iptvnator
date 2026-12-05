@@ -1,5 +1,6 @@
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
+import type { FreshLivePlaybackResolver } from './android-native-playback-request';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -182,9 +183,9 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackSessionKey = input.required<string>();
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
-    readonly resolveFreshLivePlayback = input<
-        (() => Promise<ResolvedPortalPlayback | null>) | null
-    >(null);
+    readonly resolveFreshLivePlayback = input<FreshLivePlaybackResolver | null>(
+        null
+    );
     readonly startTime = input(0);
     readonly volume = input(1);
     readonly playerOverride = input<VideoPlayer | null>(null);

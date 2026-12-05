@@ -710,10 +710,10 @@ export class StalkerLiveStreamLayoutComponent
     private playbackRequestId = 0;
     /** Stream URL of the radio playback whose header override this layout configured. */
     private radioHeaderScopeUrl: string | null = null;
-    private playbackResolution: {
+    private readonly playbackResolution = signal<{
         ownerKey: string;
         promise: Promise<ResolvedPortalPlayback>;
-    } | null = null;
+    } | null>(null);
     private lastPlaylistId: string | null | undefined = undefined;
     private favoritesRequestId = 0;
 
@@ -1154,19 +1154,18 @@ export class StalkerLiveStreamLayoutComponent
         isRadioMode: boolean
     ): Promise<ResolvedPortalPlayback> {
         const ownerKey = JSON.stringify(owner);
-        if (this.playbackResolution?.ownerKey === ownerKey) {
-            return this.playbackResolution.promise;
-        }
+        const current = this.playbackResolution();
+        if (current?.ownerKey === ownerKey) return current.promise;
 
         const playableItem = this.toPlayableChannel(item);
         const promise = isRadioMode
             ? this.stalkerStore.resolveRadioPlayback(playableItem)
             : this.stalkerStore.resolveItvPlayback(playableItem);
-        this.playbackResolution = { ownerKey, promise };
+        this.playbackResolution.set({ ownerKey, promise });
 
         const cleanup = () => {
-            if (this.playbackResolution?.promise === promise) {
-                this.playbackResolution = null;
+            if (this.playbackResolution()?.promise === promise) {
+                this.playbackResolution.set(null);
             }
         };
 
@@ -1210,9 +1209,20 @@ export class StalkerLiveStreamLayoutComponent
         this.activePlayback.set(null);
     }
 
-    readonly resolveFreshLivePlayback = async () => {
+    readonly resolveFreshLivePlayback = {
+        available: () =>
+            this.activePlaybackIdentity()?.sourceId ===
+                normalizeStalkerEntityId(
+                    this.stalkerStore.currentPlaylist()?._id
+                ) &&
+            !this.isRadioMode() &&
+            !this.playbackResolution(),
+        resolve: () => this.renewLivePlayback(),
+    };
+
+    private async renewLivePlayback(): Promise<ResolvedPortalPlayback | null> {
         const identity = this.activePlaybackIdentity();
-        if (!identity || this.isRadioMode() || this.playbackResolution)
+        if (!identity || !this.resolveFreshLivePlayback.available())
             return null;
         const requestId = this.playbackRequestId;
         const owner = {
@@ -1236,7 +1246,7 @@ export class StalkerLiveStreamLayoutComponent
             if (isCurrent()) throw error;
             return null;
         }
-    };
+    }
 
     toggleFavorite(item: StalkerItvChannel) {
         const playlistId = this.stalkerStore.currentPlaylist()?._id;
