@@ -46,6 +46,13 @@ app-html-video-player {
     gap: 8px;
     pointer-events: none;
 
+    &__status {
+        align-self: center;
+        padding: 8px 12px;
+        background: var(--app-widget-bg);
+        color: var(--app-on-surface);
+    }
+
     // Kit secondary buttons on an opaque fill, so the video under them
     // cannot drop the label's contrast.
     button {
