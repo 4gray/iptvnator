@@ -9,7 +9,7 @@ import {
 import {
     StalkerStore,
     StalkerVodSource,
-    isStalkerSeriesFlag,
+    isStalkerSeriesItem,
 } from '@iptvnator/portal/stalker/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -137,8 +137,7 @@ export function createStalkerCatalogPositions(
         const hasSeriesProgress = seriesPositions().has(id);
         if (
             store.selectedContentType() === 'series' ||
-            isStalkerSeriesFlag(item.is_series) ||
-            Boolean(item.series?.length)
+            isStalkerSeriesItem(item)
         ) {
             return {
                 watchState: resolvePortalSeriesWatchState(hasSeriesProgress),

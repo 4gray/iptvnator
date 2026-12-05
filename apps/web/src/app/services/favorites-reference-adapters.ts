@@ -34,13 +34,15 @@ export async function playlistFavorite(
         if (typeof original !== 'object' || !original) return null;
         const reference = stalkerFavoriteReference(original);
         if (!reference) return null;
-        if (reference.mode === 'embedded' && !Array.isArray(original.series))
-            return null;
+        const embeddedSeries = Array.isArray(original.series)
+            ? (original.series as unknown[])
+            : undefined;
+        if (reference.mode === 'embedded' && !embeddedSeries) return null;
         const episodes =
             reference.mode === 'embedded'
-                ? original.series
+                ? embeddedSeries
                       ?.filter(
-                          (value) =>
+                          (value: unknown) =>
                               typeof value === 'string' ||
                               typeof value === 'number'
                       )

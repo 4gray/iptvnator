@@ -62,6 +62,7 @@ import {
     createRefreshTrigger,
     createStalkerDetailViewState,
     isSelectedStalkerVodFavorite,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     normalizeStalkerEntityId,
     toggleStalkerVodFavorite,
@@ -351,11 +352,13 @@ export class StalkerSearchComponent {
         this.savedResultsScrollTop =
             this.searchLayout()?.getResultsScrollTop() ?? 0;
         const filterType = this.selectedFilterType();
-        const hasEmbeddedSeries = (item.series?.length ?? 0) > 0;
+        const hasEmbeddedSeries =
+            Array.isArray(item.series) && item.series.length > 0;
         const needsSeriesFetch =
             filterType === 'vod' &&
             !hasEmbeddedSeries &&
-            isStalkerSeriesFlag(item.is_series);
+            (isStalkerSeriesFlag(item.is_series) ||
+                isStalkerInlineSeriesFlag(item.series));
 
         // The setSelectedItem hook gates TMDB enrichment on the CURRENT
         // content type — it must be up to date before the item is set,

@@ -1,4 +1,7 @@
-import { isStalkerRadioItem } from '../stalker-item.normalizer';
+import {
+    isStalkerInlineSeriesFlag,
+    isStalkerRadioItem,
+} from '../stalker-item.normalizer';
 import type { StalkerPortalItem } from '../stalker-portal-item.interface';
 import type { FavoriteReference } from './favorites-sync.contract';
 /** Ambiguous historical rows remain local; names and commands never establish identity. */
@@ -13,11 +16,15 @@ export function stalkerFavoriteReference(
     const category = item.favoriteContentType ?? String(item.category_id ?? '');
     const positive = (value: unknown) =>
         value === true || value === 1 || value === '1';
+    const embeddedSeries =
+        Array.isArray(item.series) && item.series.length > 0;
+    const lazySeries =
+        positive(item.is_series) || isStalkerInlineSeriesFlag(item.series);
     const series =
         category === 'series' ||
         item.series_id != null ||
-        positive(item.is_series) ||
-        !!item.series?.length;
+        lazySeries ||
+        embeddedSeries;
     const kind = series
         ? 'series'
         : isStalkerRadioItem({
@@ -34,9 +41,9 @@ export function stalkerFavoriteReference(
               ? 'movie'
               : null;
     if (!kind) return null;
-    const mode = item.series?.length
+    const mode = embeddedSeries
         ? 'embedded'
-        : positive(item.is_series)
+        : lazySeries
           ? 'lazy'
           : 'regular';
     return {

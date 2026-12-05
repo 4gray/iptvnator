@@ -28,6 +28,7 @@ import {
     extractStalkerItemTitle,
     extractStalkerItemType,
     isStalkerRadioItem,
+    isStalkerSeriesItem,
     normalizeStalkerDate,
     Playlist,
     PlaylistMeta,
@@ -295,13 +296,14 @@ export class UnifiedFavoritesDataService {
     ): Promise<void> {
         const stalkerItem: StalkerPortalItem =
             (item.stalkerItem as StalkerPortalItem | undefined) ?? {};
+        const vodSeries = isStalkerSeriesItem(stalkerItem);
         const favorite: StalkerPortalFavoriteItem = {
             ...stalkerItem,
             favoriteContentType:
-                item.contentType === 'series' &&
-                !stalkerItem.is_series &&
-                !stalkerItem.series?.length
-                    ? 'series'
+                item.contentType === 'series'
+                    ? vodSeries
+                        ? 'vod'
+                        : 'series'
                     : item.contentType === 'movie'
                       ? 'vod'
                       : item.radio === 'true'

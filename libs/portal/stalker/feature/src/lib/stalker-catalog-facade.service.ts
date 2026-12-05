@@ -9,6 +9,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
     buildStalkerSelectedVodItem,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     StalkerLinkFlagSource,
     StalkerStore,
@@ -226,7 +227,9 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
 
     selectItem(item: StalkerVodSource): string[] | null {
         const needsSeriesFetch =
-            this.contentType() === 'vod' && isStalkerSeriesFlag(item.is_series);
+            this.contentType() === 'vod' &&
+            (isStalkerSeriesFlag(item.is_series) ||
+                isStalkerInlineSeriesFlag(item.series));
 
         this.stalkerStore.setSelectedItem(
             buildStalkerSelectedVodItem(item, needsSeriesFetch)
