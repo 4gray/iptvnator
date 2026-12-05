@@ -199,10 +199,11 @@ discards the result if the original playback owner changed. A saved web engine
 change waits for the fresh link before remounting the engine. A retry queued
 during tuning runs if the original channel remains selected. If a link request
 is canceled for that channel without a newer tune, the player offers another
-web recovery attempt. Web recovery follows the portal's parental access
-checks. If Android recreates Media3 during a temporary live
-session, the activity returns to the WebView with its playback result so a
-subsequent handoff can request a new link.
+web recovery attempt. Enabling parental controls cancels the Media3 handoff.
+Web recovery follows the portal's parental access checks and renews the link
+for a channel that remains available. If Android recreates Media3 during a
+temporary live session, the activity returns to the WebView with its playback
+result so a subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 

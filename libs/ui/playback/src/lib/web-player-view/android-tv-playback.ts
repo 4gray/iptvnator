@@ -8,6 +8,7 @@ import {
     inject,
     linkedSignal,
     signal,
+    untracked,
     type WritableSignal,
 } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
@@ -26,6 +27,7 @@ import {
     createAndroidNativePlaybackMessage,
     isAndroidNativePlayable,
     parsePlaybackHttpUrl,
+    stopAndroidNativePlayback,
     type AndroidPlaybackWindow,
     type FreshLivePlaybackResolver,
 } from './android-native-playback-request';
@@ -100,13 +102,20 @@ export class AndroidTvPlayback {
         effect(() => {
             const session = this.session();
             const owned = this.ownedSession();
-            if (
-                session?.pending &&
-                (!owned ||
-                    (session.refresh !== 'web' && this.parentalLock?.enabled()))
-            ) {
-                this.cancel(session.id);
+            const lockedNative =
+                session?.refresh !== 'web' && this.parentalLock?.enabled();
+            if (owned?.fresh && lockedNative) {
+                this.session.set({
+                    ...owned,
+                    pending: false,
+                    refresh: undefined,
+                    fresh: false,
+                });
+                if (owned.pending) stopAndroidNativePlayback(window, owned.id);
+                untracked(() => this.freshLive?.returnToWeb());
+            } else if (session?.pending && (!owned || lockedNative)) {
                 this.session.set(null);
+                stopAndroidNativePlayback(window, session.id);
             }
             this.webRetry.flush(
                 () => this.playbackOwner(),
@@ -151,7 +160,7 @@ export class AndroidTvPlayback {
         inject(DestroyRef).onDestroy(() => {
             const session = this.session();
             this.session.set(null);
-            if (session?.pending) this.cancel(session.id);
+            if (session?.pending) stopAndroidNativePlayback(window, session.id);
             window.removeEventListener(
                 'iptvnator:android-playback-availability',
                 availability
@@ -267,7 +276,7 @@ export class AndroidTvPlayback {
         const revision = resolver.selectionRevision?.();
         const { id } = this.begin(surface, true, false, 'web');
         if (previous?.pending && previous.refresh !== 'web')
-            this.cancel(previous.id);
+            stopAndroidNativePlayback(this.window, previous.id);
         afterNextRender(
             async () => {
                 if (this.ownedSession()?.id !== id) return;
@@ -335,7 +344,7 @@ export class AndroidTvPlayback {
             linkFailed = true;
         }
         const attempt = this.ownedSession();
-        if (attempt?.id === id) {
+        if (attempt?.pending && attempt.id === id) {
             this.session.set({
                 ...attempt,
                 pending: false,
@@ -349,7 +358,8 @@ export class AndroidTvPlayback {
     private isCurrent(id: string): boolean {
         const session = this.ownedSession();
         return (
-            session?.id === id &&
+            session?.pending === true &&
+            session.id === id &&
             (session.refresh === 'web' || !this.parentalLock?.enabled())
         );
     }
@@ -370,7 +380,7 @@ export class AndroidTvPlayback {
 
     private resumeWeb(cancelId?: string): void {
         this.restoreWebVolume();
-        if (cancelId) this.cancel(cancelId);
+        if (cancelId) stopAndroidNativePlayback(this.window, cancelId);
         this.reloadWeb();
     }
 
@@ -387,16 +397,6 @@ export class AndroidTvPlayback {
             }
             rememberAudibleVolume(session.audibleVolume);
             this.webVolume.set(session.volume);
-        }
-    }
-
-    private cancel(id: string): void {
-        try {
-            this.window?.TvShell?.postMessage(
-                JSON.stringify(['stopNative', id])
-            );
-        } catch {
-            // A destroyed document may have already lost access to its bridge.
         }
     }
 

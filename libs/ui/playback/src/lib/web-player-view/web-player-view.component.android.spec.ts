@@ -393,6 +393,56 @@ describe('Android TV playback handoff and recovery', () => {
         );
     });
 
+    it('renews the web link when enabling parental controls interrupts Media3', async () => {
+        const available = signal(true);
+        const renewed = {
+            ...expiringPlayback,
+            streamUrl: 'https://media.example.test/parental-web-recovery.m3u8',
+        };
+        let finishNative!: (value: typeof expiringPlayback) => void;
+        const resolve = jest
+            .fn()
+            .mockImplementationOnce(
+                () =>
+                    new Promise<typeof expiringPlayback>((finish) => {
+                        finishNative = finish;
+                    })
+            )
+            .mockResolvedValueOnce(renewed);
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available,
+            resolve,
+        });
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+        const builtIn = action('builtIn');
+        expect(builtIn).not.toBeNull();
+        builtIn?.click();
+        fixture.detectChanges();
+        expect(resolve).toHaveBeenCalledTimes(1);
+
+        available.set(false);
+        await TestBed.inject(SettingsStore).updateSettings({
+            parentalLockEnabled: true,
+        });
+        fixture.detectChanges();
+        finishNative(expiringPlayback);
+        await settleFreshLink();
+        expect(resolve).toHaveBeenCalledTimes(1);
+        const component = fixture.componentInstance;
+        expect(component.renderedApplications()).toHaveLength(0);
+
+        available.set(true);
+        await settleFreshLink();
+        expect(resolve).toHaveBeenCalledTimes(2);
+        expect(component.resolvedPlayback()).toEqual(renewed);
+        expect(component.renderedApplications()).toHaveLength(1);
+        expect(
+            postMessage.mock.calls.map(([message]) => JSON.parse(message)[0])
+        ).toEqual(['stopNative']);
+    });
+
     it('ignores a link that arrives after changing channels', async () => {
         let finish!: (value: typeof expiringPlayback) => void;
         const resolveFresh = () =>

@@ -11,6 +11,17 @@ export type AndroidPlaybackWindow = Window & {
     iptvnatorAndroidPlaybackEnabled?: boolean;
 };
 
+export function stopAndroidNativePlayback(
+    window: AndroidPlaybackWindow | null,
+    id: string
+): void {
+    try {
+        window?.TvShell?.postMessage(JSON.stringify(['stopNative', id]));
+    } catch {
+        // A destroyed document may have already lost access to its bridge.
+    }
+}
+
 export interface FreshLivePlaybackResolver {
     available(): boolean;
     resolve(): Promise<ResolvedPortalPlayback | null>;
