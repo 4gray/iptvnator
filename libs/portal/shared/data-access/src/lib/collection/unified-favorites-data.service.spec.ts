@@ -1049,6 +1049,56 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
+    it.each([true, 1, '1', 'true'] as const)(
+        'keeps scalar series=%p favorites in the VOD catalog',
+        async (series) => {
+            await service.addFavorite({
+                uid: 'stalker::stalker-1::303',
+                name: 'Inline Series',
+                contentType: 'series',
+                sourceType: 'stalker',
+                playlistId: 'stalker-1',
+                playlistName: 'Stalker List',
+                stalkerId: '303',
+                categoryId: '7',
+                stalkerItem: {
+                    id: '303',
+                    title: 'Inline Series',
+                    category_id: '7',
+                    series,
+                },
+            } satisfies UnifiedCollectionItem);
+
+            expect(playlistsService.addPortalFavorite).toHaveBeenCalledWith(
+                'stalker-1',
+                expect.objectContaining({ favoriteContentType: 'vod' })
+            );
+        }
+    );
+
+    it('keeps regular Stalker series favorites in the series catalog', async () => {
+        await service.addFavorite({
+            uid: 'stalker::stalker-1::404',
+            name: 'Regular Series',
+            contentType: 'series',
+            sourceType: 'stalker',
+            playlistId: 'stalker-1',
+            playlistName: 'Stalker List',
+            stalkerId: '404',
+            categoryId: '8',
+            stalkerItem: {
+                id: '404',
+                title: 'Regular Series',
+                category_id: '8',
+            },
+        } satisfies UnifiedCollectionItem);
+
+        expect(playlistsService.addPortalFavorite).toHaveBeenCalledWith(
+            'stalker-1',
+            expect.objectContaining({ favoriteContentType: 'series' })
+        );
+    });
+
     it('persists Stalker playlist reorders through an atomic favorites transform', async () => {
         playlistsService.getPlaylistById.mockReturnValue(
             of({
