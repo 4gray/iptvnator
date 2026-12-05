@@ -261,8 +261,16 @@ export class AndroidTvPlayback {
     ): boolean {
         const resolver = this.freshLive?.resolver();
         if (!resolver) return false;
-        if (this.refreshingWeb() || !resolver.available()) return true;
+        if (this.refreshingWeb()) return true;
         const previous = this.ownedSession();
+        const retryWeb = () => {
+            if (this.freshLive?.resolver() === resolver)
+                this.refreshWeb(surface, apply);
+        };
+        if (!resolver.available()) {
+            if (previous) this.session.set({ ...previous, retryWeb });
+            return true;
+        }
         const revision = resolver.selectionRevision?.();
         const { id } = this.begin(surface, true, false, 'web');
         if (previous?.pending && previous.refresh !== 'web')
@@ -281,13 +289,7 @@ export class AndroidTvPlayback {
                         !attempt.linkFailed &&
                         revision !== resolver.selectionRevision?.()
                     )
-                        this.session.set({
-                            ...attempt,
-                            retryWeb: () => {
-                                if (this.freshLive?.resolver() === resolver)
-                                    this.refreshWeb(surface, apply);
-                            },
-                        });
+                        this.session.set({ ...attempt, retryWeb });
                     return;
                 }
                 this.restoreWebVolume();

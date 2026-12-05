@@ -535,6 +535,77 @@ describe('Android TV playback handoff and recovery', () => {
         );
     });
 
+    it.each([
+        ['return', false],
+        ['disable', false],
+        ['return', true],
+    ] as const)(
+        'holds queued web recovery for %s until the tune settles (new channel: %s)',
+        async (trigger, replacesChannel) => {
+            const available = signal(true);
+            const renewed = {
+                ...expiringPlayback,
+                streamUrl: 'https://media.example.test/queued-web-channel.m3u8',
+            };
+            const resolve = jest
+                .fn()
+                .mockResolvedValueOnce(expiringPlayback)
+                .mockResolvedValueOnce(renewed);
+            fixture.componentRef.setInput('playback', expiringPlayback);
+            fixture.componentRef.setInput('resolveFreshLivePlayback', {
+                available,
+                resolve,
+            });
+            fixture.detectChanges();
+            report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+            action('builtIn')!.click();
+            fixture.detectChanges();
+            await settleFreshLink();
+            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-playback-result', {
+                    detail: {
+                        id,
+                        result: { started: true, positionMs: 0, durationMs: 0 },
+                    },
+                })
+            );
+            fixture.detectChanges();
+
+            available.set(false);
+            if (trigger === 'disable') {
+                Object.assign(window, {
+                    iptvnatorAndroidPlaybackEnabled: false,
+                });
+                window.dispatchEvent(
+                    new Event('iptvnator:android-playback-availability')
+                );
+            } else {
+                action('return')!.click();
+            }
+            await settleFreshLink();
+            expect(resolve).toHaveBeenCalledTimes(1);
+
+            if (replacesChannel) {
+                fixture.componentRef.setInput(
+                    'playbackSessionKey',
+                    'synthetic-new-channel'
+                );
+                fixture.componentRef.setInput('playback', playback);
+            }
+            available.set(true);
+            await settleFreshLink();
+            expect(resolve).toHaveBeenCalledTimes(replacesChannel ? 1 : 2);
+            expect(fixture.componentInstance.resolvedPlayback()).toEqual(
+                replacesChannel ? playback : renewed
+            );
+            expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+                false
+            );
+        }
+    );
+
     it('renews a saved engine change before remounting WebView after Media3', async () => {
         const renewed = {
             ...expiringPlayback,
