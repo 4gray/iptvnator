@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import {
+    createProvider,
+    ProviderTransport,
+    ResidentLists,
+} from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
+import { MemoryStore, NOW } from './catalog-fixtures';
 
 const source: Source = {
     id: 'xtream',
@@ -38,6 +45,10 @@ function provider(initialCategories = categories) {
             return undefined;
         },
     }));
+    // A list read from the TV is used as stored, so the counters see every
+    // read a page makes; a downloaded list is copied once to fit on the TV.
+    const store = new MemoryStore();
+    store.save('vod', { rows: movies, savedAt: NOW }, source);
     class Transport extends ProviderTransport {
         async request(
             _source: Source,
@@ -55,10 +66,12 @@ function provider(initialCategories = categories) {
         client: createProvider(
             source,
             new Transport('https://backend.invalid'),
-            async () => undefined
+            async () => undefined,
+            { store, resident: new ResidentLists(), now: () => NOW }
         ),
         actions,
         reads,
+        store,
         setCategories(next: typeof categories) {
             currentCategories = next;
         },
@@ -115,7 +128,7 @@ test('Xtream catalog pages together give the whole sorted, filtered list', async
 });
 
 test('Xtream catalog pages reuse the row order and expand only the requested page', async () => {
-    const { client, actions, reads } = provider();
+    const { client, store, reads } = provider();
     const signal = new AbortController().signal;
     const first = await client.catalog('movie', '', 0, '', signal, 'title');
     assert.equal(reads.artwork, 60, 'only page one reads artwork');
@@ -124,13 +137,24 @@ test('Xtream catalog pages reuse the row order and expand only the requested pag
     assert.equal(reads.artwork, 120);
     assert.equal(reads.title, 60, 'page two reads titles only for its items');
     assert.notEqual(second.items[0].id, first.items[0].id);
-    assert.equal(
-        actions.filter((a) => a === 'get_vod_streams').length,
-        1,
-        'the provider list is fetched once'
-    );
+    assert.equal(store.reads, 1, 'the list is loaded once');
     const resorted = await client.catalog('movie', '', 0, '', signal, 'recent');
     assert.equal(resorted.items[0].title, rows[rows.length - 1].name);
+});
+
+test('Xtream keeps each list order while Home loads the other lists', async () => {
+    const { client, reads } = provider();
+    const signal = new AbortController().signal;
+    await client.catalog('movie', '', 0, '', signal, 'title');
+    await client.catalog('series', '', 0, '', signal, 'title');
+    await client.catalog('live', '', 0, '', signal);
+    reads.title = 0;
+    const second = await client.catalog('movie', '', 1, '', signal, 'title');
+    assert.equal(
+        reads.title,
+        second.items.length,
+        'the movie order survives the series and live pages'
+    );
 });
 
 test('Xtream catalog pages use the latest category names on cached rows', async () => {
@@ -177,4 +201,59 @@ test('Xtream catalog order reuse can be turned off', async () => {
     } finally {
         Object.assign(globalThis, { window: previousWindow });
     }
+});
+
+test('Xtream keeps the last categories when the provider answers them with a page', async () => {
+    const { client, setCategories } = provider();
+    const signal = new AbortController().signal;
+    const names = async () =>
+        (await client.catalog('movie', '', 0, '', signal)).categories.map(
+            (c) => c.name
+        );
+    assert.deepEqual(await names(), ['One', 'Two']);
+    setCategories('<html>Maintenance</html>' as unknown as typeof categories);
+    assert.deepEqual(
+        await names(),
+        ['One', 'Two'],
+        'a page is no list of categories'
+    );
+    setCategories([]);
+    assert.deepEqual(await names(), [], 'an empty list is an answer');
+});
+
+test('an updated Xtream list lets the replaced one go', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    let version = 0;
+    class Transport extends ProviderTransport {
+        async request(
+            _source: Source,
+            _route: 'xtream' | 'stalker' | 'parse',
+            params: Record<string, string | number>
+        ) {
+            if (params.action !== 'get_vod_streams') return [];
+            version++;
+            return rows.map((row) => ({
+                ...row,
+                name: `${row.name} v${version}`,
+            }));
+        }
+    }
+    const client = createProvider(
+        source,
+        new Transport('https://backend.invalid'),
+        async () => undefined
+    );
+    const signal = new AbortController().signal;
+    // Only a weak reference to a row of the first list stays here.
+    const shown = async () =>
+        new WeakRef(
+            (await client.catalog('movie', '', 0, '', signal, 'title')).items[0]
+                .raw as object
+        );
+    const first = await shown();
+    assert.equal(await client.update?.('movie'), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    gc();
+    assert.equal(first.deref(), undefined, 'the replaced list is not kept');
 });

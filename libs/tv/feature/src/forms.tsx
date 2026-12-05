@@ -1,6 +1,7 @@
 import { BackendConnection } from './backend-connection';
 import { PhoneSetup } from './phone-setup';
 import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
+import { restoreFocus } from '@iptvnator/tv/ui';
 import { useState } from 'preact/hooks';
 import {
     httpUrl,
@@ -9,12 +10,20 @@ import {
     Provider,
 } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
+const STALKER_SERVER_NOTE =
+    'Stalker portals need IPTVnator’s home server on this TV. Enter its address under Home server below, or use Find backend.';
+const STALKER_SERVER_REQUIRED =
+    'Add your home server address under Home server to save a Stalker portal on this TV.';
 export function Sources({ tv }: { tv: TvModel }) {
     const [type, setType] = useState<Provider>('xtream');
     const [editing, setEditing] = useState<Source>();
     const [failure, setFailure] = useState('');
     const [saving, setSaving] = useState(false);
+    // Without a home server this TV requests providers itself, which Stalker cannot use.
+    const stalkerNeedsServer =
+        type === 'stalker' && tv.backend.withoutServer === 'direct';
     function edit(source: Source) {
+        setFailure('');
         setEditing(source);
         setType(source.provider);
     }
@@ -25,6 +34,11 @@ export function Sources({ tv }: { tv: TvModel }) {
         const rawField = (key: string) => String(values.get(key) ?? '');
         const field = (key: string) => rawField(key).trim();
         const enteredMac = String(values.get('macAddress') ?? '');
+        if (stalkerNeedsServer && !field('backend')) {
+            setFailure(STALKER_SERVER_REQUIRED);
+            restoreFocus('backend:url');
+            return;
+        }
         try {
             const source: Source = {
                 id:
@@ -58,7 +72,8 @@ export function Sources({ tv }: { tv: TvModel }) {
                     : {}),
             };
             setSaving(true);
-            await tv.saveSource(source, httpUrl(field('backend')));
+            const server = field('backend');
+            await tv.saveSource(source, server ? httpUrl(server) : '');
         } catch {
             setFailure(
                 'Check the URL fields. Use HTTP or HTTPS addresses without embedded login credentials.'
@@ -119,6 +134,7 @@ export function Sources({ tv }: { tv: TvModel }) {
                     <button
                         aria-pressed={type === p}
                         onClick={() => {
+                            setFailure('');
                             setType(p);
                             setEditing(undefined);
                         }}
@@ -133,6 +149,9 @@ export function Sources({ tv }: { tv: TvModel }) {
                 key={`${type}:${editing?.id ?? 'new'}`}
             >
                 <h2>{editing ? 'Edit source' : 'Add a source'}</h2>
+                {stalkerNeedsServer && !tv.backend.url.trim() ? (
+                    <p role="note">{STALKER_SERVER_NOTE}</p>
+                ) : null}
                 <BackendConnection tv={tv} />
                 <label>
                     Name

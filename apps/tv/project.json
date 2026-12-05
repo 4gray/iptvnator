@@ -30,7 +30,7 @@
         "package": {
             "dependsOn": ["verify-build"],
             "outputs": ["{workspaceRoot}/dist/tv-package"],
-            "command": "ares-package dist/apps/tv -o dist/tv-package"
+            "command": "ares-package dist/apps/tv dist/apps/tv-webos-service -o dist/tv-package"
         },
         "package-tizen": {
             "dependsOn": ["verify-build"],
@@ -38,7 +38,10 @@
             "command": "node apps/tv/package-tizen.mjs"
         },
         "verify-build": {
-            "dependsOn": ["build"],
+            "dependsOn": [
+                "build",
+                { "projects": ["tv-webos-service"], "target": "build" }
+            ],
             "command": "node apps/tv/verify-build.mjs"
         }
     }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { tvLog } from '@iptvnator/tv/data-access';
 
 export const RECONNECT_DELAYS = [2000, 5000, 10000, 30000];
 
@@ -8,6 +9,8 @@ export function useReconnect(options: {
     enabled: boolean;
     failed: boolean;
     busy: boolean;
+    /** Lists still loading; their failure may still end the healthy minute. */
+    loading?: boolean;
     playing: boolean;
     ready: number;
     retry: () => void;
@@ -20,13 +23,16 @@ export function useReconnect(options: {
     useEffect(() => {
         attempts.current = 0;
     }, [options.key]);
+    // Whole lists may take minutes: a minute only counts as healthy once
+    // nothing is loading, or a list that always fails would retry forever.
     useEffect(() => {
-        if (!options.ready || options.failed || options.busy) return;
+        if (!options.ready || options.failed || options.busy || options.loading)
+            return;
         const timer = setTimeout(() => {
             attempts.current = 0;
         }, 60000);
         return () => clearTimeout(timer);
-    }, [options.ready, options.failed, options.busy]);
+    }, [options.ready, options.failed, options.busy, options.loading]);
     useEffect(() => {
         const resume = () => {
             if (document.hidden || navigator.onLine === false) {
@@ -82,6 +88,10 @@ export function useReconnect(options: {
             )
                 return;
             attempts.current++;
+            tvLog().info(
+                'source',
+                `Automatic retry ${attempts.current}/${RECONNECT_DELAYS.length}`
+            );
             current.retry();
         }, delay);
         return () => clearTimeout(timer);

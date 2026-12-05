@@ -1,6 +1,43 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
+import {
+    catalogFingerprint,
+    createProvider,
+    describeError,
+    exceedsSizeLimit,
+    loggedProviderGateway,
+    providerGatewayMode,
+    pruneStoredCatalogs,
+    ProviderUnavailableError,
+    tvLog,
+    XtreamAccountError,
+} from '@iptvnator/tv/data-access';
 import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
+import { SIZE_LIMIT_ADVICE } from './use-catalog';
+
+const ACCOUNT_ADVICE: Record<XtreamAccountError['reason'], string> = {
+    expired:
+        'This Xtream subscription has expired. Renew it with your provider, then retry.',
+    disabled:
+        'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.',
+    rejected:
+        'The provider did not accept this username and password. Check them in Sources, or ask your provider whether the account is active.',
+};
+const PROVIDER_NAMES = { xtream: 'Xtream', stalker: 'Stalker', m3u: 'M3U' };
+const GATEWAY_NAMES = {
+    server: 'home server',
+    device: 'TV service',
+    direct: 'this TV',
+};
+
+function failureMessage(error: unknown, backend: string) {
+    if (error instanceof ProviderUnavailableError) return error.message;
+    if (error instanceof XtreamAccountError)
+        return ACCOUNT_ADVICE[error.reason];
+    if (exceedsSizeLimit(error)) return SIZE_LIMIT_ADVICE;
+    return backend
+        ? 'The request failed. Check your source and backend, then retry.'
+        : 'The request failed. Check your source and this TV’s network, then retry.';
+}
 
 export function useProvider(
     data: UserData,
@@ -8,7 +45,8 @@ export function useProvider(
     retry: number,
     options: {
         reset: () => void;
-        report: (message: string) => void;
+        /** `retryable: false` keeps the notice but skips automatic reconnects. */
+        report: (message: string, retryable?: boolean) => void;
         update: (change: (data: UserData) => UserData) => Promise<void>;
     }
 ) {
@@ -42,7 +80,14 @@ export function useProvider(
           ])
         : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
-    const enabled = storageReady && !!active && !!data.backend;
+    const enabled = storageReady && !!active;
+    // Stored lists of removed sources, or saved under old credentials, are deleted.
+    const library = data.sources
+        .map((s) => `${s.id}:${catalogFingerprint(s)}`)
+        .join('\n');
+    useEffect(() => {
+        if (storageReady) void pruneStoredCatalogs(data.sources);
+    }, [storageReady, library]);
     const status =
         enabled &&
         result?.key === connectionKey &&
@@ -55,7 +100,7 @@ export function useProvider(
 
         callbacks.current.reset();
         provider.current?.dispose();
-        if (!storageReady || !active || !data.backend) {
+        if (!storageReady || !active) {
             setBusy(false);
             return;
         }
@@ -63,7 +108,7 @@ export function useProvider(
         const snapshot = { ...active };
         const client = createProvider(
             snapshot,
-            new ProviderTransport(data.backend, data.backendToken),
+            loggedProviderGateway(data),
             (source) =>
                 callbacks.current.update((d) => ({
                     ...d,
@@ -83,19 +128,38 @@ export function useProvider(
         setBusy(true);
         callbacks.current.report('');
         const attempt = { key: connectionKey, retry, items: active.m3uItems };
+        const started = Date.now();
+        const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
+        tvLog().info(
+            'source',
+            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data)]})`
+        );
         client
             .connect(abort.signal)
             .then(() => {
                 if (!abort.signal.aborted) {
+                    tvLog().info('source', `Connected in ${elapsed()}`);
                     callbacks.current.report('');
                     setResult({ ...attempt, status: 'ready' });
                 }
             })
-            .catch(() => {
+            .catch((error) => {
                 if (!abort.signal.aborted) {
+                    tvLog().warn(
+                        'source',
+                        `Connection failed after ${elapsed()}: ${describeError(error)}`
+                    );
                     setResult({ ...attempt, status: 'failed' });
+                    // A refused account, a missing home server or a playlist
+                    // over a size limit stays so until someone acts.
                     callbacks.current.report(
-                        'The request failed. Check your source and backend, then retry.'
+                        failureMessage(error, data.backend),
+                        !(error instanceof XtreamAccountError) &&
+                            !(
+                                error instanceof ProviderUnavailableError &&
+                                !error.retryable
+                            ) &&
+                            !exceedsSizeLimit(error)
                     );
                 }
             })

@@ -4,8 +4,10 @@ import {
     backendUrl,
     checkBackend,
     discoverBackends,
+    providerGatewayMode,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, UserData } from '@iptvnator/tv/util';
+const NO_BACKEND = 'Not using a home server';
 export function useBackend(
     data: UserData,
     ready: boolean,
@@ -13,7 +15,7 @@ export function useBackend(
 ) {
     const [url, setUrl] = useState('');
     const [token, setToken] = useState('');
-    const [status, setStatus] = useState('Not connected');
+    const [status, setStatus] = useState(NO_BACKEND);
     const [connected, setConnected] = useState(false);
     const [searching, setSearching] = useState(false);
     const [found, setFound] = useState<BackendInfo[]>([]);
@@ -94,7 +96,7 @@ export function useBackend(
             setStatus(
                 matches.length
                     ? 'Choose your backend below.'
-                    : 'No backend found. Enter its address manually.'
+                    : 'No backend found. Enter its address manually, or continue without one.'
             );
     }
     function cancel() {
@@ -102,13 +104,37 @@ export function useBackend(
         setSearching(false);
         setStatus('Search cancelled. Enter an address or search again.');
     }
+    /** Sources then connect from this TV; the server stays available to reconnect. */
+    async function forget() {
+        lane.current.cancel();
+        setSearching(false);
+        setFound([]);
+        const saved = latest.current.data;
+        try {
+            if (saved.backend || saved.backendToken)
+                await latest.current.update((d) => ({
+                    ...d,
+                    backend: '',
+                    backendToken: '',
+                }));
+        } catch {
+            setStatus('The setting was not saved. Free TV storage and retry.');
+            return false;
+        }
+        setUrl('');
+        setToken('');
+        setConnected(false);
+        setStatus(NO_BACKEND);
+        return true;
+    }
     useEffect(() => {
         if (!ready || initialized.current) return;
         initialized.current = true;
         setUrl(data.backend);
         setToken(data.backendToken);
         if (data.backend) void connect(data.backend, data.backendToken, false);
-        else void find();
+        // Search only during first setup: a TV with sources may run without a server.
+        else if (!data.sources.length) void find();
     }, [ready]);
     useEffect(() => () => lane.current.cancel(), []);
     useEffect(() => {
@@ -137,8 +163,13 @@ export function useBackend(
         connect,
         find,
         cancel,
+        forget,
         connected:
             connected && url === data.backend && token === data.backendToken,
+        /** How provider requests leave this TV with the saved settings. */
+        mode: providerGatewayMode(data),
+        /** How they would leave it without a home server. */
+        withoutServer: providerGatewayMode({ backend: '', backendToken: '' }),
         choose: (info: BackendInfo) => {
             lane.current.cancel();
             setSearching(false);

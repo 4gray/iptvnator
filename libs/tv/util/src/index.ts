@@ -3,6 +3,7 @@ import {
     CatalogSortPreferences,
     normalizeCatalogSort,
 } from './catalog-sort';
+import type { CatalogSync } from './catalog-sync';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
 export interface Source {
@@ -103,6 +104,16 @@ export interface ProviderClient {
         epg: boolean;
     };
     connect(signal: AbortSignal): Promise<Source>;
+    /** Changes when a refreshed whole list replaced the one a shown grid came from. */
+    revision?(kind: Kind): number;
+    /** Download state of the whole list behind a kind; absent for paged providers. */
+    sync?(kind: Kind): CatalogSync | undefined;
+    /** Downloads that list now and shows it; true when the next first page has it. */
+    update?(kind: Kind): Promise<boolean>;
+    /** Lets the next request for that list download it again after a size refusal. */
+    forgetRefusal?(kind: Kind): void;
+    /** Calls `listener` whenever any list's {@link CatalogSync} changes. */
+    watch?(listener: () => void): () => void;
     catalog(
         kind: Kind,
         category: string,
@@ -278,6 +289,8 @@ export * from './settings-draft';
 
 export * from './catalog-sort';
 export * from './catalog-query';
+export * from './catalog-sync';
+export { scrubLogText } from './log-text';
 export { continueWatching } from './continue-watching';
 export * from './series-context';
 export * from './programme-guide';

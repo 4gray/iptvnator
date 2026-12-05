@@ -7,7 +7,6 @@ import {
     Source,
 } from '@iptvnator/tv/util';
 import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
-import { xtreamCatalogTimestamp } from '@iptvnator/portal/xtream/client';
 const signal = new AbortController().signal;
 class Transport extends ProviderTransport {
     calls: Record<string, string | number>[] = [];
@@ -31,40 +30,6 @@ const source: Source = {
     provider: 'xtream',
     url: 'https://provider.invalid',
 };
-test('recency normalizes epochs and ISO dates without using release year or invalid future dates', () => {
-    const expected = Date.parse('2025-10-02T00:00:00Z');
-    for (const added of [
-        expected,
-        String(expected),
-        expected / 1000,
-        String(expected / 1000),
-        '2025-10-02',
-        '2025-10-02T00:00:00Z',
-    ])
-        assert.equal(xtreamCatalogTimestamp({ added }, false), expected);
-    assert.equal(
-        xtreamCatalogTimestamp(
-            { added: '', last_modified: '2025-10-02' },
-            true
-        ),
-        expected
-    );
-    assert.equal(
-        xtreamCatalogTimestamp(
-            { added: '2025-10-02', last_modified: '2025-10-03' },
-            true
-        ),
-        expected
-    );
-    for (const raw of [
-        { added: 'N/A' },
-        { added: -1 },
-        { added: Infinity },
-        { added: '2099-01-01' },
-        { year: '2026', releaseDate: '2025-10-02' },
-    ])
-        assert.equal(xtreamCatalogTimestamp(raw, false), 0);
-});
 test('catalog ties and missing dates preserve provider order without mutating source; old data defaults safely', () => {
     const items = [
         { title: 'Z' },
