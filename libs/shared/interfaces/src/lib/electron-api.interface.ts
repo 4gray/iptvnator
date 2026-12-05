@@ -1,4 +1,11 @@
-import type { HostedServerCommand, HostedServerStatus, HostedCloudflareCommand, HostedCloudflareStatus, HostedDeviceCommand, HostedDeviceResults } from './hosted-server.interface';
+import type {
+    HostedServerCommand,
+    HostedServerStatus,
+    HostedCloudflareCommand,
+    HostedCloudflareStatus,
+    HostedDeviceCommand,
+    HostedDeviceResults,
+} from './hosted-server.interface';
 export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
@@ -10,6 +17,7 @@ import type {
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { CouchChannelRequest } from './couch-channel';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
@@ -800,8 +808,12 @@ export interface ElectronBridgeApi {
             tokenPersisted: boolean;
         }
     >;
-    hostedCloudflareControl?: (command: HostedCloudflareCommand) => Promise<HostedCloudflareStatus>;
-    hostedServerControl?: (command: HostedServerCommand) => Promise<HostedServerStatus>;
+    hostedCloudflareControl?: (
+        command: HostedCloudflareCommand
+    ) => Promise<HostedCloudflareStatus>;
+    hostedServerControl?: (
+        command: HostedServerCommand
+    ) => Promise<HostedServerStatus>;
     hostedServerAccessCode?: () => Promise<string>;
     hostedDeviceControl?: <Command extends HostedDeviceCommand>(
         command: Command
@@ -866,6 +878,19 @@ export interface ElectronBridgeApi {
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => () => void;
+    /** Tunes the live view for the couch mode's channel keys and numbers. */
+    tuneCouchChannel?: (request: CouchChannelRequest) => Promise<void>;
+    /**
+     * Tells the main process whether the couch mode runs, so it can keep the
+     * remote's Home key from Windows while the window has the focus.
+     */
+    setCouchModeActive?: (active: boolean) => Promise<void>;
+    /** The Home key the main process reserved. Returns the unsubscribe. */
+    onCouchHomePressed?: (callback: () => void) => () => void;
+    /** The remote's voice button, read by the main process on Windows. */
+    onCouchVoicePressed?: (callback: () => void) => () => void;
+    /** Starts or stops the system's voice typing. */
+    startCouchDictation?: () => Promise<void>;
     /**
      * While active, the main process intercepts window close / app quit and
      * pushes a close request to the renderer instead of closing. Used by the

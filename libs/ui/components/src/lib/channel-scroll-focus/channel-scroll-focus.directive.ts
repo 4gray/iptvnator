@@ -1,4 +1,5 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import { isCouchModeActive } from '@iptvnator/shared/interfaces';
 
 const HIDDEN_PANE = '[inert], .sidebar-collapsed, .context-panel--collapsed';
 
@@ -144,6 +145,12 @@ export class ChannelScrollFocusDirective {
             event.preventDefault();
             event.stopPropagation();
             category.focus({ preventScroll: true });
+        } else if (
+            event.key.startsWith('Page') &&
+            isCouchModeActive(pane.ownerDocument)
+        ) {
+            // A remote's channel keys: the live view takes them.
+            return;
         } else if (
             SCROLL_KEYS.has(event.key) &&
             !(rowAction && event.key === ' ')

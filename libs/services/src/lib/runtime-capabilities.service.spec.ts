@@ -342,6 +342,19 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsStartupWindowMode).toBe(true);
     });
 
+    it('offers the couch mode only where the window forwards Back', () => {
+        const service = new RuntimeCapabilitiesService();
+
+        testWindow.electron = undefined;
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { updateSettings: jest.fn() };
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { onWindowBackRequested: jest.fn() };
+        expect(service.supportsCouchMode).toBe(true);
+    });
+
     it('offers window Back gestures only with their push subscription', () => {
         const service = new RuntimeCapabilitiesService();
 

@@ -1217,6 +1217,13 @@ their `transitionKey`. Session disposal, retry, channel changes, and engine
 handoff therefore clear stale recording ownership without showing a false
 `RECORDING_SAVED` confirmation.
 
+A jump asked for without a key (a remote's skip, in
+[couch mode](couch-mode.md)) arrives as the cancelable `document` event
+`iptvnator:seek-request` with `detail.seconds`. `ControlsShortcuts` takes it
+under the same ownership, suspension and `canSeek` rules as the arrows, and
+`EmbeddedMpvShortcuts` while its shortcuts are available. The taker prevents the
+event, so one player jumps.
+
 ### Vendor-chrome (preference-off) keyboard shortcuts
 
 With `webPlayerSharedControls` off, `app-player-controls` never renders, so no

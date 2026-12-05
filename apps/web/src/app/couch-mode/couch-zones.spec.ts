@@ -1,0 +1,119 @@
+import { CouchSelection } from './couch-selection';
+import { CouchZones } from './couch-zones';
+
+describe('CouchZones', () => {
+    let zones: CouchZones;
+
+    const element = (selector: string) =>
+        document.querySelector<HTMLElement>(selector) as HTMLElement;
+    const next = () => zones.selectNext(zones.zoneOf(document.activeElement));
+    const walk = (steps: number) =>
+        Array.from({ length: steps }, () => {
+            next();
+            return document.activeElement?.id;
+        });
+
+    const programme = (id: string, when: string, replay = true) => `
+        <div class="epg-timeline__block is-${when}" tabindex="0" id="${id}">
+            ${replay ? '<button class="epg-timeline__watch">w</button>' : ''}
+        </div>`;
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <nav class="app-rail">
+                <a class="portal-rail-link" href="#home">Home</a>
+                <a class="portal-rail-link" href="#live" aria-current="page" id="rail">Live</a>
+            </nav>
+            <app-workspace-context-panel>
+                <button class="category-item" id="first-category">All</button>
+                <button class="category-item" aria-current="true" id="category">News</button>
+            </app-workspace-context-panel>
+            <div id="live-channels">
+                <div class="channel-list-item">
+                    <button class="channel-content" id="first">One</button>
+                </div>
+                <div class="channel-list-item active">
+                    <button class="channel-content" id="playing">Two</button>
+                </div>
+            </div>
+            <app-embedded-mpv-player>
+                <div class="embedded-mpv-player__viewport" id="picture"></div>
+            </app-embedded-mpv-player>
+            <app-epg-timeline>
+                ${programme('old', 'past')}
+                ${programme('latest', 'past')}
+                ${programme('gone', 'past', false)}
+                ${programme('now', 'now')}
+            </app-epg-timeline>
+        `;
+        zones = new CouchZones(document, new CouchSelection(document));
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('walks the areas in a loop, on what is in use in each', () => {
+        expect(walk(6)).toEqual([
+            'rail',
+            'category',
+            'playing',
+            'picture',
+            'latest',
+            'rail',
+        ]);
+    });
+
+    it('goes on from the area that holds the focus', () => {
+        element('#first-category').focus();
+
+        expect(walk(1)).toEqual(['playing']);
+    });
+
+    it('skips what the page does not have', () => {
+        element('app-embedded-mpv-player').remove();
+        element('app-epg-timeline').remove();
+
+        expect(walk(4)).toEqual(['rail', 'category', 'playing', 'rail']);
+    });
+
+    it('skips programmes that cannot be replayed', () => {
+        document
+            .querySelectorAll('.epg-timeline__watch')
+            .forEach((button) => button.remove());
+        element('#picture').focus();
+        element('app-embedded-mpv-player').setAttribute('tabindex', '-1');
+
+        expect(walk(1)).toEqual(['rail']);
+    });
+
+    it('returns to the programme being replayed, or the one left', () => {
+        zones.remember(element('#old'));
+        element('#playing').focus();
+        expect(walk(2)).toEqual(['picture', 'old']);
+
+        element('#latest').classList.add('is-playing');
+        element('#playing').focus();
+        expect(walk(2)).toEqual(['picture', 'latest']);
+    });
+
+    it('returns to the channel left when none of the rows shown plays', () => {
+        element('.channel-list-item.active').classList.remove('active');
+        zones.remember(element('#playing'));
+        element('#category').focus();
+
+        expect(walk(1)).toEqual(['playing']);
+    });
+
+    it('reads the programme list view as well', () => {
+        element('app-epg-timeline').outerHTML = `<app-epg-list-view>
+            <app-epg-list-view-row data-when="past" tabindex="0" id="row">
+                <button class="watch">w</button>
+            </app-epg-list-view-row>
+        </app-epg-list-view>`;
+        element('#playing').focus();
+
+        expect(walk(2)).toEqual(['picture', 'row']);
+        expect(zones.zoneOf(element('#row'))).toBe('archive');
+    });
+});
