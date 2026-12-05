@@ -300,7 +300,8 @@ export class UnifiedFavoritesDataService {
             favoriteContentType:
                 item.contentType === 'series' &&
                 !stalkerItem.is_series &&
-                !stalkerItem.series?.length
+                (!Array.isArray(stalkerItem.series) ||
+                    stalkerItem.series.length === 0)
                     ? 'series'
                     : item.contentType === 'movie'
                       ? 'vod'

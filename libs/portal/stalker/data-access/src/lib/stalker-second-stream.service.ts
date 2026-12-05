@@ -6,6 +6,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { DataService, ParentalLockService } from '@iptvnator/services';
 import {
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     type PlayerContentInfo,
@@ -213,7 +214,11 @@ export class StalkerSecondStreamService {
         const parentId = normalizeStalkerEntityIdAsNumber(id);
         if (!id) throw new Error('Stalker series unavailable');
         const params = { action: 'get_ordered_list', movie_id: id, type };
-        if (type === 'vod' && isStalkerSeriesFlag(original?.is_series)) {
+        if (
+            type === 'vod' &&
+            (isStalkerSeriesFlag(original?.is_series) ||
+                isStalkerInlineSeriesFlag(original?.series))
+        ) {
             const seasons =
                 await fetchStalkerSeriesPages<StalkerVodSeriesSeason>(
                     (p) =>
@@ -272,7 +277,8 @@ export class StalkerSecondStreamService {
                   () => !signal.aborted
               );
         const series =
-            embedded && !original?.series?.length
+            embedded &&
+            (!Array.isArray(original?.series) || original.series.length === 0)
                 ? await this.favorites.metadata(playlist, {
                       ...original,
                       info: original?.info ?? undefined,
