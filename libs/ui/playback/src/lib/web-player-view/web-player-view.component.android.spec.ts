@@ -340,7 +340,7 @@ describe('Android TV playback handoff and recovery', () => {
                         '[data-test-id="android-playback-link-status"]'
                     )
                     ?.textContent?.trim()
-            ).toBe('PORTALS.PLAYBACK_ERROR');
+            ).toBe('TWO_STREAMS.PLAY_ERROR');
             expect(host.textContent).toContain(
                 'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'
             );

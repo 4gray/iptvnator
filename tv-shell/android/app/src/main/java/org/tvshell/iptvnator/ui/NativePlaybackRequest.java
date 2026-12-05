@@ -136,7 +136,7 @@ final class NativePlaybackRequest {
 
         boolean wouldReopen(Uri requested) {
             HttpUrl url = HttpUrl.parse(requested.toString());
-            return redirected == null && url != null && isOriginal(url);
+            return entrySent && redirected == null && url != null && isOriginal(url);
         }
 
         private boolean isOriginal(HttpUrl url) {

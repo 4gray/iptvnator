@@ -654,6 +654,11 @@ try {
                 () => window.__stalkerNativeResult?.started === true
             );
         }
+        if (['hls-entry', 'direct-hls-entry'].includes(streamPath)) {
+            expect(
+                await page.evaluate(() => window.__stalkerNativeResult)
+            ).toMatchObject({ started: true, ended: true, failed: false });
+        }
         if (streamPath === 'interrupted.mp4') {
             assert.equal(
                 await page.evaluate(() => window.__stalkerNativeResult.failed),
