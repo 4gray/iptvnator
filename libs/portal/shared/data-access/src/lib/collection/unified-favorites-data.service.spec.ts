@@ -1049,26 +1049,28 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
+    const addStalkerSeriesFavorite = (id: string, series?: unknown) =>
+        service.addFavorite({
+            uid: `stalker::stalker-1::${id}`,
+            name: 'Synthetic Series',
+            contentType: 'series',
+            sourceType: 'stalker',
+            playlistId: 'stalker-1',
+            playlistName: 'Stalker List',
+            stalkerId: id,
+            categoryId: '7',
+            stalkerItem: {
+                id,
+                title: 'Synthetic Series',
+                category_id: '7',
+                ...(series === undefined ? {} : { series }),
+            },
+        } satisfies UnifiedCollectionItem);
+
     it.each([true, 1, '1', 'true'] as const)(
         'keeps scalar series=%p favorites in the VOD catalog',
         async (series) => {
-            await service.addFavorite({
-                uid: 'stalker::stalker-1::303',
-                name: 'Inline Series',
-                contentType: 'series',
-                sourceType: 'stalker',
-                playlistId: 'stalker-1',
-                playlistName: 'Stalker List',
-                stalkerId: '303',
-                categoryId: '7',
-                stalkerItem: {
-                    id: '303',
-                    title: 'Inline Series',
-                    category_id: '7',
-                    series,
-                },
-            } satisfies UnifiedCollectionItem);
-
+            await addStalkerSeriesFavorite('303', series);
             expect(playlistsService.addPortalFavorite).toHaveBeenCalledWith(
                 'stalker-1',
                 expect.objectContaining({ favoriteContentType: 'vod' })
@@ -1077,22 +1079,7 @@ describe('UnifiedFavoritesDataService', () => {
     );
 
     it('keeps regular Stalker series favorites in the series catalog', async () => {
-        await service.addFavorite({
-            uid: 'stalker::stalker-1::404',
-            name: 'Regular Series',
-            contentType: 'series',
-            sourceType: 'stalker',
-            playlistId: 'stalker-1',
-            playlistName: 'Stalker List',
-            stalkerId: '404',
-            categoryId: '8',
-            stalkerItem: {
-                id: '404',
-                title: 'Regular Series',
-                category_id: '8',
-            },
-        } satisfies UnifiedCollectionItem);
-
+        await addStalkerSeriesFavorite('404');
         expect(playlistsService.addPortalFavorite).toHaveBeenCalledWith(
             'stalker-1',
             expect.objectContaining({ favoriteContentType: 'series' })
