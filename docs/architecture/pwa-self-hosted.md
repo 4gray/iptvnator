@@ -2016,8 +2016,9 @@ scope moves. Playlist projections and playback-position reads belong to the
 profile that started them. An open M3U route retries an interrupted read for
 the new profile. An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Mounted
-Xtream catalogs and VOD details clear their cached positions and invalidate pending
-position reads immediately when the scope moves, before any network refresh finishes.
+Xtream and Stalker catalogs and movie/series details clear their cached positions
+and invalidate pending position reads immediately when the scope moves, before any
+network refresh finishes.
 The source's history listener stays attached across profile changes until the source
 itself is replaced.
 Only Default uses SQLite's retained live favorites and deferred live history,
@@ -2026,6 +2027,8 @@ confirmations carry the scope (`captureHistoryOwner`, the activity runtime's ses
 scopes) even if activity sync is turned off before an external player returns.
 Multiview companions capture their history owner when accepted; a confirmation
 after a profile, source or history-consent change cannot write into the new owner.
+Queued Stalker watched edits retain their original profile, including each step of
+legacy-position cleanup; a scope change refuses the remaining writes.
 An Android checkpoint stores its scope in the session content and is
 accepted only by that scope; a launch from before profiles has none and belongs to
 the Default. Android compares pending checkpoint timestamps within each profile.

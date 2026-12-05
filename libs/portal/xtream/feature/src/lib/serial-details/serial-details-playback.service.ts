@@ -168,6 +168,17 @@ export class SerialDetailsPlaybackService {
     );
 
     constructor() {
+        const switched = () => {
+            this.playbackPositionState.reset();
+            const id = this.currentPlaylistId();
+            const seriesId = Number(this.selectedItem()?.series_id);
+            if (id && seriesId)
+                void this.loadSeriesPlaybackPositions(id, seriesId);
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
         inject(DestroyRef).onDestroy(
             observeActivityChanges(() => {
                 const id = this.currentPlaylistId();

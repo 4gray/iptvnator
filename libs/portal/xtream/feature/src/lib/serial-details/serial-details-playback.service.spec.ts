@@ -52,6 +52,7 @@ const isEmbeddedPlayer = jest.fn();
 const openResolvedPlayback = jest.fn();
 const openExternalPlayback = jest.fn();
 const savePlaybackPosition = jest.fn();
+const getSeriesPlaybackPositions = jest.fn().mockResolvedValue([]);
 
 beforeEach(() => {
     jest.resetAllMocks();
@@ -60,6 +61,7 @@ beforeEach(() => {
     openResolvedPlayback.mockResolvedValue(undefined);
     openExternalPlayback.mockResolvedValue(undefined);
     savePlaybackPosition.mockResolvedValue(undefined);
+    getSeriesPlaybackPositions.mockReset().mockResolvedValue([]);
 });
 
 /** A fresh page: the component provides the service, so each visit gets its own instance. */
@@ -89,7 +91,7 @@ function createPage(
             },
             {
                 provide: PORTAL_PLAYBACK_POSITIONS,
-                useValue: { savePlaybackPosition },
+                useValue: { savePlaybackPosition, getSeriesPlaybackPositions },
             },
             {
                 provide: PORTAL_PLAYER,
@@ -397,5 +399,34 @@ describe('SerialDetailsPlaybackService inline position', () => {
 
         expect(savedSeconds(1001)).toEqual([600, 614]);
         expect(service.episodePlaybackPositions().size).toBe(0);
+    });
+});
+
+describe('profile position ownership', () => {
+    it('clears series resume offsets immediately and rejects the previous profile read', async () => {
+        const page = createPage();
+        const row = {
+            contentXtreamId: 1001,
+            contentType: 'episode' as const,
+            seriesXtreamId: 103,
+            positionSeconds: 60,
+        };
+        getSeriesPlaybackPositions.mockResolvedValueOnce([row]);
+        await page.loadSeriesPlaybackPositions('xtream-1', 103);
+        let finish!: (rows: (typeof row)[]) => void;
+        getSeriesPlaybackPositions.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
+        const pending = page.loadSeriesPlaybackPositions('xtream-1', 103);
+        getSeriesPlaybackPositions.mockReturnValueOnce(
+            new Promise(() => undefined)
+        );
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(page.episodePlaybackPositions().size).toBe(0);
+        finish([row]);
+        await pending;
+        expect(page.episodePlaybackPositions().size).toBe(0);
     });
 });
