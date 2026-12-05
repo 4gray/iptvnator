@@ -45,6 +45,12 @@
             }
         }
 
+        @if (androidLinkStatus(); as status) {
+            <p data-test-id="android-playback-link-status">
+                {{ status | translate }}
+            </p>
+        }
+
         <div
             class="web-player-diagnostic__recommendations"
             [class.web-player-diagnostic__recommendations--android]="android"

@@ -204,6 +204,7 @@
         [alternativeSources]="alternativeSources()"
         [externalStates]="externalRecoveryState()"
         [pending]="recoveryPending()"
+        [androidLinkStatus]="recoveryActions.androidLinkStatus()"
         [androidRecovery]="
             androidPlayback.isShell
                 ? {
@@ -243,6 +244,15 @@
     (canOpenExternal || canOpenNative || androidPlayback.suspended())
 ) {
     <div class="web-player-android-actions dark-theme">
+        @if (recoveryActions.androidLinkStatus(); as status) {
+            <span
+                class="web-player-android-actions__status"
+                role="status"
+                data-test-id="android-playback-link-status"
+            >
+                {{ status | translate }}
+            </span>
+        }
         @if (canOpenExternal) {
             <button
                 mat-flat-button
@@ -257,7 +267,8 @@
             <button
                 mat-flat-button
                 type="button"
-                (click)="androidPlayback.returnToWeb()"
+                [disabled]="androidPlayback.refreshingWeb()"
+                (click)="recoveryActions.returnToWeb()"
             >
                 {{
                     'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'

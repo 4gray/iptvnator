@@ -1,0 +1,132 @@
+import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    readLastAudibleVolume,
+    readStoredVolume,
+} from '../player-controls/controls-format.utils';
+import { readVideoVolume } from '../player-controls/web-video-controls.media-helpers';
+
+export function captureAndroidPlaybackVolume(
+    surface: HTMLElement,
+    previous?: { volume: number; audibleVolume: number } | null
+) {
+    const video = surface.querySelector('video');
+    return {
+        volume: video
+            ? readVideoVolume(video)
+            : (previous?.volume ?? readStoredVolume()),
+        audibleVolume:
+            video?.volume ||
+            previous?.audibleVolume ||
+            readLastAudibleVolume() ||
+            0.5,
+    };
+}
+
+function isSmoothStreamingPath(pathname: string): boolean {
+    return /\.ism[l]?(?:\/|$)/i.test(pathname);
+}
+
+function isHlsManifest(pathname: string, extension: string): boolean {
+    // IIS Media Services and Azure Media Services can serve HLS from this path.
+    return (
+        extension === 'm3u8' ||
+        extension === 'm3u' ||
+        /\.isml?\/manifest\((?:[^,()]+,)*format=m3u8-aapl(?:-v3)?(?:,[^,()]+)*\)$/i.test(
+            pathname
+        )
+    );
+}
+
+export function isAndroidNativePlayable(
+    playback: ResolvedPortalPlayback
+): boolean {
+    if (
+        playback.drm ||
+        !/^https?:\/\//i.test(playback.streamUrl) ||
+        getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'mpd'
+    )
+        return false;
+    try {
+        const { pathname, username, password } = new URL(playback.streamUrl);
+        const path = decodeURIComponent(pathname.replace(/\/+$/, ''));
+        return (
+            !username &&
+            !password &&
+            !path.toLowerCase().endsWith('.mpd') &&
+            (!isSmoothStreamingPath(path) ||
+                isHlsManifest(
+                    path,
+                    getPlaybackMediaExtensionFromUrl(playback.streamUrl)
+                ))
+        );
+    } catch {
+        return false;
+    }
+}
+
+export function createAndroidNativePlaybackMessage(options: {
+    playback: ResolvedPortalPlayback;
+    live: boolean;
+    id: string;
+    profile: string;
+    startTime: number;
+    captions: boolean;
+    volume: number;
+    audibleVolume: number;
+}): string {
+    const {
+        playback,
+        live,
+        id,
+        profile,
+        startTime,
+        captions,
+        volume,
+        audibleVolume,
+    } = options;
+    const extension = getPlaybackMediaExtensionFromUrl(playback.streamUrl);
+    const contentInfo = live ? undefined : playback.contentInfo;
+    const headers = { ...playback.headers };
+    for (const [key, value] of [
+        ['user-agent', playback.userAgent],
+        ['referer', playback.referer],
+        ['origin', playback.origin],
+    ] as const) {
+        if (value === undefined) continue;
+        for (const name of Object.keys(headers)) {
+            if (name.toLowerCase() === key) delete headers[name];
+        }
+        headers[key] = value;
+    }
+    return JSON.stringify([
+        'playNative',
+        id,
+        {
+            url: playback.streamUrl,
+            hls: isHlsManifest(
+                decodeURIComponent(new URL(playback.streamUrl).pathname),
+                extension
+            ),
+            live,
+            startTime,
+            headers,
+            captions,
+            volume,
+            audibleVolume,
+            // Only resume metadata crosses this bridge alongside the stream request.
+            checkpoint: contentInfo && {
+                profile,
+                playlistId: contentInfo.playlistId,
+                contentXtreamId: contentInfo.contentXtreamId,
+                contentType: contentInfo.contentType,
+                seriesXtreamId: contentInfo.seriesXtreamId,
+                seasonNumber: contentInfo.seasonNumber,
+                seasonGroup: contentInfo.nativeCheckpointSeasonGroup,
+                episodeNumber: contentInfo.episodeNumber,
+                activitySessionId: contentInfo.activitySessionId,
+                activityIdentity: contentInfo.activityIdentity,
+            },
+        },
+    ]);
+}

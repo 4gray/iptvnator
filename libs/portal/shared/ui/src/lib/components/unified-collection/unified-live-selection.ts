@@ -1,5 +1,8 @@
 import { EpgPreferencesService } from '@iptvnator/services';
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+import {
+    isCatalogUnavailable,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import { inject, WritableSignal } from '@angular/core';
 import {
     ResolvedLiveCollectionDetail,
@@ -29,6 +32,7 @@ export interface UnifiedLiveSelection {
     ): Promise<void>;
     /** Tear the selection down and release anything scoped to it. */
     close(): void;
+    resolveFreshPlayback(): Promise<ResolvedPortalPlayback | null>;
     /** Release the radio header override; for the host's destroy hook. */
     dispose(): void;
 }
@@ -317,6 +321,30 @@ export function createUnifiedLiveSelection(options: {
     return {
         activate,
         close,
+        async resolveFreshPlayback() {
+            const item = options.activeItem();
+            if (
+                disposed ||
+                item?.sourceType !== 'stalker' ||
+                item.radio === 'true' ||
+                options.isSelecting() ||
+                options.activeTimeshift()
+            )
+                return null;
+            const generation = options.generation.current();
+            const isCurrent = () =>
+                generation === options.generation.current() &&
+                options.activeItem() === item &&
+                !options.activeTimeshift();
+            try {
+                const playback =
+                    await streamResolver.resolveFreshStalkerLivePlayback(item);
+                return isCurrent() ? playback : null;
+            } catch (error) {
+                if (isCurrent()) throw error;
+                return null;
+            }
+        },
         dispose(): void {
             disposed = true;
             guideOwner = null;

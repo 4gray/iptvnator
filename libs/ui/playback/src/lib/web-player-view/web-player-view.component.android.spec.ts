@@ -49,6 +49,7 @@ describe('Android TV playback handoff and recovery', () => {
         title: 'Synthetic channel',
         isLive: true,
     };
+    const expiringPlayback = { ...playback, requiresFreshStreamUrl: true };
 
     beforeEach(async () => {
         postMessage = jest.fn();
@@ -177,6 +178,12 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
     }
 
+    async function settleFreshLink(): Promise<void> {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
     it('checks the external player from a plain HTTP host', () => {
         const descriptor = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
         Object.defineProperty(crypto, 'randomUUID', {
@@ -302,6 +309,160 @@ describe('Android TV playback handoff and recovery', () => {
         expect(action('external')).toBeNull();
         expect(action('builtIn')).toBeTruthy();
     });
+
+    it('suspends the web engine and sends only the freshly resolved URL and headers to Media3', async () => {
+        const renewed = {
+            ...expiringPlayback,
+            streamUrl: 'https://media.example.test/renewed.m3u8',
+            headers: { Authorization: 'Bearer synthetic' },
+        };
+        let finish!: (value: typeof renewed) => void;
+        const resolveFresh = jest.fn(
+            () =>
+                new Promise<typeof renewed>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+        const button = action('builtIn')!;
+        button.click();
+        button.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.renderedApplications()).toHaveLength(
+            0
+        );
+        expect(resolveFresh).toHaveBeenCalledTimes(1);
+        expect(postMessage).not.toHaveBeenCalled();
+        finish(renewed);
+        await settleFreshLink();
+
+        expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            'playNative',
+            expect.any(String),
+            expect.objectContaining({
+                url: renewed.streamUrl,
+                headers: renewed.headers,
+            }),
+        ]);
+    });
+
+    it('offers another Media3 attempt after a failed link request', async () => {
+        const resolveFresh = jest
+            .fn<Promise<typeof expiringPlayback>, []>()
+            .mockRejectedValueOnce(new Error('synthetic link failure'))
+            .mockResolvedValueOnce(expiringPlayback);
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+        action('builtIn')!.click();
+        fixture.detectChanges();
+        await settleFreshLink();
+
+        expect(postMessage).not.toHaveBeenCalled();
+        expect(
+            fixture.componentInstance.recoveryActions.androidLinkStatus()
+        ).toBe('PORTALS.PLAYBACK_ERROR');
+        action('builtIn')!.click();
+        fixture.detectChanges();
+        await settleFreshLink();
+
+        expect(resolveFresh).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)[0]).toBe(
+            'playNative'
+        );
+    });
+
+    it('ignores a link that arrives after changing channels', async () => {
+        let finish!: (value: typeof expiringPlayback) => void;
+        const resolveFresh = () =>
+            new Promise<typeof expiringPlayback>((resolve) => {
+                finish = resolve;
+            });
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', resolveFresh);
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+        action('builtIn')!.click();
+        fixture.detectChanges();
+
+        fixture.componentRef.setInput(
+            'playbackSessionKey',
+            'synthetic-next-channel'
+        );
+        fixture.detectChanges();
+        finish(expiringPlayback);
+        await settleFreshLink();
+        expect(
+            postMessage.mock.calls.some(
+                ([message]) => JSON.parse(message)[0] === 'playNative'
+            )
+        ).toBe(false);
+    });
+
+    it.each(['return', 'html5'])(
+        'renews the web stream before %s',
+        async (target) => {
+            const renewed = {
+                ...expiringPlayback,
+                streamUrl: 'https://media.example.test/synthetic-web.m3u8',
+            };
+            const resolveFresh = jest
+                .fn()
+                .mockResolvedValueOnce(expiringPlayback)
+                .mockResolvedValueOnce(renewed);
+            fixture.componentRef.setInput('playback', expiringPlayback);
+            fixture.componentRef.setInput(
+                'resolveFreshLivePlayback',
+                resolveFresh
+            );
+            fixture.detectChanges();
+            report(PlaybackDiagnosticCode.MediaDecodeError);
+            action('builtIn')!.click();
+            fixture.detectChanges();
+            await settleFreshLink();
+            const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-playback-result', {
+                    detail: {
+                        id,
+                        result: { failed: true, positionMs: 0, durationMs: 0 },
+                    },
+                })
+            );
+            fixture.detectChanges();
+
+            const host = fixture.nativeElement as HTMLElement;
+            const button =
+                target === 'return'
+                    ? action('return')
+                    : host.querySelector<HTMLButtonElement>(
+                          '[data-test-id="playback-recommendation-html5"]'
+                      );
+            button!.click();
+            fixture.detectChanges();
+            await settleFreshLink();
+
+            expect(resolveFresh).toHaveBeenCalledTimes(2);
+            expect(fixture.componentInstance.resolvedPlayback()).toEqual(
+                renewed
+            );
+            expect(fixture.componentInstance.selectedPlayer()).toBe(
+                target === 'html5'
+                    ? VideoPlayer.Html5Player
+                    : VideoPlayer.VideoJs
+            );
+            expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+                false
+            );
+        }
+    );
 
     it.each([
         ['native', classifyNativePlaybackIssue],

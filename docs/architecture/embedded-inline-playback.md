@@ -192,8 +192,10 @@ Autoplay and watch-history confirmation require the original screen.
 The web engine can resume explicitly from that position. The
 [Android shell guide](../../tv-shell/README.md#trying-the-built-in-player)
 documents eligible streams, the bridge's header policy and device validation.
-The pilot is unavailable when parental controls are enabled and for provider
-links that require fresh resolution before another engine can open them.
+The pilot is unavailable when parental controls are enabled. Android can
+handoff temporary live Stalker and Ministra links when the host supplies a
+fresh-link resolver. The player invokes it after releasing the web engine and
+discards the result if the original playback owner changed.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 

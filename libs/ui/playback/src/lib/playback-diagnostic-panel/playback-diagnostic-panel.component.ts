@@ -89,6 +89,7 @@ export class PlaybackDiagnosticPanelComponent {
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly externalStates = input.required<ExternalRecoveryStates>();
     readonly pending = input(false);
+    readonly androidLinkStatus = input('');
 
     readonly androidRecovery = input<{
         builtIn: boolean;

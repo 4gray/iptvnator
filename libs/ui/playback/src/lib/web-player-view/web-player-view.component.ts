@@ -25,7 +25,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import {
-    type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
     type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
@@ -63,10 +62,7 @@ import { VjsPlayerComponent } from '../vjs-player/vjs-player.component';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
-import {
-    type PlaybackBinding,
-    PlaybackRecoverySession,
-} from './playback-recovery-session';
+import { PlaybackRecoverySession } from './playback-recovery-session';
 import { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import { bindWebPlayerApplication } from './web-player-application-effect';
 import { createWebPlayerApplicationOwnership } from './web-player-application-ownership';
@@ -76,6 +72,7 @@ import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
 import { createChannelPanelAvailability } from './web-player-channel-panel-state';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
+import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
 import {
     isPlaybackExternallyTransferable,
     resolveRenderableWebPlayer,
@@ -185,6 +182,9 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackSessionKey = input.required<string>();
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
+    readonly resolveFreshLivePlayback = input<
+        (() => Promise<ResolvedPortalPlayback | null>) | null
+    >(null);
     readonly startTime = input(0);
     readonly volume = input(1);
     readonly playerOverride = input<VideoPlayer | null>(null);
@@ -262,8 +262,24 @@ export class WebPlayerViewComponent implements OnDestroy {
             (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
         injector: inject(Injector),
     });
+    readonly recoveryActions: WebPlayerRecoveryActions =
+        new WebPlayerRecoveryActions({
+            liveAutoFormat: this.liveAutoFormat,
+            currentPlayback: () => this.resolvedPlayback(),
+            sessionKey: this.playbackSessionKey,
+            surface: this.fullscreenSurface,
+            android: () => this.androidPlayback,
+            recovery: () => this.recovery,
+            session: this.recoverySession,
+            ownsBinding: (binding) =>
+                this.applicationHandoff.owns(
+                    binding,
+                    this.playbackApplicationToken()
+                ),
+            reload: () => this.reloadToken.update((value) => value + 1),
+        });
     private readonly applicationState = createWebPlayerApplicationState({
-        playback: this.liveAutoFormat.playback,
+        playback: this.recoveryActions.webPlayback,
         streamUrl: this.streamUrl,
         title: this.title,
         startTime: this.startTime,
@@ -282,7 +298,11 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.playbackEvents.androidPosition(update, replayTime),
         () => this.playbackEvents.end(this.resolvedIsLive()),
         () => this.reloadToken.update((value) => value + 1),
-        (sessionId) => this.activity.waitForBegin(sessionId)
+        (sessionId) => this.activity.waitForBegin(sessionId),
+        {
+            resolver: this.resolveFreshLivePlayback,
+            returnToWeb: this.recoveryActions.returnToWeb,
+        }
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
@@ -305,7 +325,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         externalRecovery: this.externalRecovery,
         applicationHandoff: this.applicationHandoff,
         playbackSessionKey: this.playbackSessionKey,
-        playback: this.liveAutoFormat.playback,
+        playback: this.recoveryActions.webPlayback,
         streamUrl: this.streamUrl,
         startTime: this.startTime,
         selectedPlayer: this.selectedPlayer,
@@ -407,40 +427,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.applicationHandoff.destroy();
     }
 
-    handlePlaybackIssue(
-        issue: PlaybackDiagnostic | null,
-        binding: PlaybackBinding
-    ): void {
-        if (!this.androidPlayback.suspended())
-            this.recovery.handlePlaybackIssue(issue, binding);
-    }
-
-    handlePlaybackStarted(binding: PlaybackBinding): void {
-        if (this.androidPlayback.suspended()) return;
-        this.recovery.syncSession();
-        if (this.ownsBinding(binding) && !this.liveAutoFormat.pending())
-            this.liveAutoFormat.started();
-    }
-
+    readonly handlePlaybackIssue = this.recoveryActions.handlePlaybackIssue;
+    readonly handlePlaybackStarted = this.recoveryActions.handlePlaybackStarted;
     readonly requestRecommendedPlayer =
-        this.recovery.requestRecommendedPlayer.bind(this.recovery);
-
-    retryPlayback(binding?: PlaybackBinding): void {
-        if (!binding && this.androidPlayback.suspended()) {
-            this.androidPlayback.returnToWeb();
-            return;
-        }
-        this.recovery.syncSession();
-        if (binding && !this.ownsBinding(binding)) return;
-        // A current engine can remain buffering after an earlier manual retry.
-        // Its wait notice is a fresh user action, not a duplicate old callback.
-        if (binding) this.recoverySession.settle(binding);
-        this.recovery.retryPlayback();
-    }
-
-    private ownsBinding(binding: PlaybackBinding): boolean {
-        return this.applicationHandoff.owns(binding, this.applicationState.token());
-    }
+        this.recoveryActions.requestRecommendedPlayer;
+    readonly retryPlayback = this.recoveryActions.retryPlayback;
 
     readonly retryFailedPlayback = () =>
         this.recovery.retryFailedPlayback(this.embeddedMpvPlayer(), () =>
