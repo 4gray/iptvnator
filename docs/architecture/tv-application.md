@@ -146,7 +146,12 @@ require selection and protected servers require their access token. Other
 subnets, IPv6, unavailable platform APIs, custom ports and failed searches keep
 manual entry available. This is bounded HTTP discovery, not universal mDNS/SSDP.
 
-The 30-second backend check updates connection status independently. Failed
+The 30-second backend check updates connection status independently. If initial
+provider initialization remains incomplete for 15 seconds while that check is
+disconnected, the shell names the configured server in an unreachable alert.
+Try again starts a fresh initialization and Sources / Settings opens the backend
+entry; the timeout does not cancel the in-flight or scheduled reconnection, and
+a later success clears the alert. Failed
 provider initialization and initial catalog/detail loads retry after 2, 5, 10
 and 30 seconds, then stop with a manual recovery action. Retries pause while
 hidden, offline or in a playback session. Network/app return reinitializes an

@@ -27,6 +27,7 @@ import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
 import { NativePlayerView } from './native-player-view';
 import { useTvRemote } from './use-tv-remote';
+import { useBackendUnavailable } from './use-backend-unavailable';
 import { PersonPage } from './person-page';
 import type { FilmographyMemory } from './use-filmography-search';
 export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
@@ -38,6 +39,12 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     });
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video);
+    const backendUnavailable = useBackendUnavailable({
+        connecting: tv.connecting,
+        backendConnected: tv.backend.connected,
+        server: tv.data.backend,
+        retry: tv.retryConnection,
+    });
     const detailSeason = useDetailSeason(tv.route);
     const seriesDetails = useSeriesDetails(tv);
     const homeActions = useSourceActions(tv, seriesDetails);
@@ -199,7 +206,22 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                         <button onClick={metadata.retry}>Retry metadata</button>
                     </div>
                 ) : null}
-                {tv.error ? (
+                {backendUnavailable.error ? (
+                    <div role="alert" class="error">
+                        <span>{backendUnavailable.error}</span>
+                        <button onClick={backendUnavailable.tryAgain}>
+                            Try again
+                        </button>
+                        <button
+                            onClick={() => {
+                                homeActions.leave();
+                                tv.navigate('sources');
+                            }}
+                        >
+                            Sources / Settings
+                        </button>
+                    </div>
+                ) : tv.error ? (
                     <div role="alert" class="error">
                         <span>{tv.error}</span>
                         {tv.errorRetry ? (
