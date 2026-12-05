@@ -162,21 +162,24 @@ final class NativePlaybackRequest {
         }
 
         HttpUrl prepareHlsManifest() {
+            replayManifest = true;
             HttpUrl knownDestination = redirected;
             if (knownDestination != null) return knownDestination;
             if (bufferedManifest.get() == null) return null;
-            replayManifest = true;
             return original;
         }
 
         @Override
         public Response intercept(Chain chain) throws IOException {
             Request request = chain.request();
-            if (!original.equals(request.url())) return chain.proceed(request);
             if (replayManifest) {
-                Response manifest = bufferedManifest.getAndSet(null);
-                if (manifest != null) return manifest.newBuilder().request(request).build();
+                Response manifest = bufferedManifest.get();
+                if (manifest != null && manifest.request().url().equals(request.url())
+                    && bufferedManifest.compareAndSet(manifest, null)) {
+                    return manifest.newBuilder().request(request).build();
+                }
             }
+            if (!original.equals(request.url())) return chain.proceed(request);
             HttpUrl knownDestination = redirected;
             Request.Builder outgoing = request.newBuilder();
             if (knownDestination == null) outgoing.tag(EntryAttempt.class, new EntryAttempt());
@@ -187,7 +190,9 @@ final class NativePlaybackRequest {
                 && destination.username().isEmpty() && destination.password().isEmpty()) {
                 // Subsequent Media3 range requests still use the entry as their source URI.
                 redirected = destination;
-            } else if (detectHls && !replayManifest && response.code() == 200 && original.equals(destination)
+            }
+            if (detectHls && !replayManifest && response.code() == 200
+                && (original.equals(destination) || destination.equals(redirected))
                 && response.body() != null) {
                 try {
                     bufferManifest(response);

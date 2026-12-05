@@ -263,10 +263,10 @@ Favorites and Recently Viewed. A live HLS stream needs a usable manifest
 endpoint for ongoing playlist requests, such as a temporary entry link that
 redirects to a stable manifest. Media3 uses the resolved URL when it detects
 HLS after a redirect or requests another byte range of a redirected MP4.
-If the entry serves a compact HLS master playlist directly, Media3 uses the
-already fetched playlist when switching parsers. Provider headers remain
-scoped to the original stream origin. A direct MP4 can make additional
-byte-range requests while the link is valid. If recovering from a network
+When the initial request returns a compact HLS master playlist, Media3 uses
+the fetched playlist and its final URL when switching parsers. Provider
+headers remain scoped to the original stream origin. A direct MP4 can make
+additional byte-range requests while the link is valid. If recovering from a network
 interruption would resend a request to the temporary entry, Media3 returns
 to the web player so the next attempt can get a fresh link.
 DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web

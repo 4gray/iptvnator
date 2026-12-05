@@ -68,6 +68,7 @@ let mp4EntryHasPortalCookie = false;
 const mp4Requests = [];
 const directMp4Offsets = [];
 const requestedLeases = new Map();
+const redirectedMasters = new Map();
 function serveTailMetadataMp4(request, response) {
     const range = request.headers.range?.match(/^bytes=(\d+)-$/);
     const offset = range ? Number(range[1]) : 0;
@@ -146,7 +147,11 @@ const server = createServer((request, response) => {
         if (url.pathname === '/hls-entry' || url.pathname === '/mp4-entry') {
             if (requests === 1) {
                 if (url.pathname === '/hls-entry') {
-                    response.writeHead(302, { Location: '/live.m3u8' }).end();
+                    response
+                        .writeHead(302, {
+                            Location: `/redirected/master?lease=${mediaLease}`,
+                        })
+                        .end();
                 } else {
                     mp4EntryHasPortalCookie =
                         request.headers.cookie?.includes('mac=') === true;
@@ -179,13 +184,30 @@ const server = createServer((request, response) => {
         }
         return;
     }
-    if (url.pathname === '/live.m3u8') {
+    if (url.pathname === '/redirected/master') {
+        const mediaLease = Number(url.searchParams.get('lease'));
+        const requests = (redirectedMasters.get(mediaLease) ?? 0) + 1;
+        redirectedMasters.set(mediaLease, requests);
+        if (requests === 1) {
+            response
+                .writeHead(200, {
+                    'Content-Type': 'application/vnd.apple.mpegurl',
+                })
+                .end(
+                    '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\nmedia.m3u8\n'
+                );
+        } else {
+            response.writeHead(410).end();
+        }
+        return;
+    }
+    if (['/live.m3u8', '/redirected/media.m3u8'].includes(url.pathname)) {
         response
             .writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' })
             .end(manifest);
         return;
     }
-    if (url.pathname === '/live0.ts') {
+    if (['/live0.ts', '/redirected/live0.ts'].includes(url.pathname)) {
         response.writeHead(200, { 'Content-Type': 'video/mp2t' }).end(segment);
         return;
     }
@@ -580,6 +602,13 @@ try {
                 requestedLeases.get(webLease + 1),
                 1,
                 'Media3 must not reopen a one-use entry.'
+            );
+        }
+        if (streamPath === 'hls-entry') {
+            assert.equal(
+                redirectedMasters.get(webLease + 1),
+                1,
+                'The HLS parser must reuse the fetched master with its final URL.'
             );
         }
         const outcome = expectEarlyFailure
