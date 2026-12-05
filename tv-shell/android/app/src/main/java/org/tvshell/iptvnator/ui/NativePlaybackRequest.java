@@ -13,6 +13,7 @@ import androidx.media3.common.util.Util;
 import org.tvshell.iptvnator.backend.Json;
 
 import java.io.IOException;
+import java.net.ProtocolException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.Cookie;
 import okhttp3.CookieJar;
@@ -92,7 +94,9 @@ final class NativePlaybackRequest {
         String initialCookies = headers == null ? null : headers.getString("cookie");
         OkHttpClient.Builder client = HTTP.newBuilder()
             .cookieJar(new PlaybackCookies(stream, initialCookies));
-        if (entry != null) client.addInterceptor(entry);
+        if (entry != null) {
+            client.addInterceptor(entry).addNetworkInterceptor(entry::interceptNetwork);
+        }
         return client.addNetworkInterceptor(chain -> {
             Request request = chain.request();
             if (!sameOrigin(stream, request.url())) return chain.proceed(request);
@@ -105,21 +109,61 @@ final class NativePlaybackRequest {
     }
 
     static final class TemporaryEntry implements Interceptor {
+        private static final long MANIFEST_LIMIT = 512 * 1024;
         private final HttpUrl original;
+        private final boolean detectHls;
+        private final AtomicReference<Response> bufferedManifest = new AtomicReference<>();
+        private boolean answered;
         private volatile HttpUrl redirected;
+        private volatile boolean replayManifest;
+        private volatile boolean reopenRejected;
 
-        TemporaryEntry(HttpUrl original) {
+        TemporaryEntry(HttpUrl original, boolean detectHls) {
             this.original = original;
+            this.detectHls = detectHls;
         }
 
         boolean wouldReopen(Uri requested) {
             return redirected == null && original.toString().equals(requested.toString());
         }
 
+        private Response interceptNetwork(Chain chain) throws IOException {
+            if (!original.equals(chain.request().url())) return chain.proceed(chain.request());
+            return openOriginal(chain);
+        }
+
+        private synchronized Response openOriginal(Chain chain) throws IOException {
+            if (answered) {
+                reopenRejected = true;
+                // This runs inside OkHttp's redirect and retry handling.
+                throw new ProtocolException("Temporary playback entry already opened");
+            }
+            Response response = chain.proceed(chain.request());
+            // A stale connection can fail before the server sees any request.
+            answered = true;
+            return response;
+        }
+
+        boolean reopenRejected() {
+            return reopenRejected;
+        }
+
+        HttpUrl prepareHlsManifest() {
+            HttpUrl knownDestination = redirected;
+            if (knownDestination != null) return knownDestination;
+            if (bufferedManifest.get() == null) return null;
+            replayManifest = true;
+            return original;
+        }
+
         @Override
         public Response intercept(Chain chain) throws IOException {
             Request request = chain.request();
             if (!original.equals(request.url())) return chain.proceed(request);
+            if (replayManifest) {
+                Response manifest = bufferedManifest.getAndSet(null);
+                if (manifest != null) return manifest.newBuilder().request(request).build();
+            }
             HttpUrl knownDestination = redirected;
             Response response = chain.proceed(knownDestination == null
                 ? request : request.newBuilder().url(knownDestination).build());
@@ -128,8 +172,25 @@ final class NativePlaybackRequest {
                 && destination.username().isEmpty() && destination.password().isEmpty()) {
                 // Subsequent Media3 range requests still use the entry as their source URI.
                 redirected = destination;
+            } else if (detectHls && response.code() == 200 && original.equals(destination)
+                && response.body() != null) {
+                try {
+                    bufferManifest(response);
+                } catch (IOException error) {
+                    response.close();
+                    throw error;
+                }
             }
             return response;
+        }
+
+        private void bufferManifest(Response response) throws IOException {
+            String prefix = response.peekBody(10).string();
+            if (!prefix.startsWith("#EXTM3U")) return;
+            ResponseBody body = response.peekBody(MANIFEST_LIMIT + 1);
+            if (body.contentLength() <= MANIFEST_LIMIT) {
+                bufferedManifest.set(response.newBuilder().body(body).build());
+            }
         }
     }
 

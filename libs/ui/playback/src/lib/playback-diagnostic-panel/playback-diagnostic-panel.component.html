@@ -46,7 +46,7 @@
         }
 
         @if (androidLinkStatus(); as status) {
-            <p data-test-id="android-playback-link-status">
+            <p aria-hidden="true" data-test-id="android-playback-link-status">
                 {{ status | translate }}
             </p>
         }
@@ -146,7 +146,9 @@
                         type="button"
                         class="web-player-diagnostic__player-card"
                         [class.web-player-diagnostic__android-action]="android"
-                        [class.web-player-diagnostic__android-action--wide]="android"
+                        [class.web-player-diagnostic__android-action--wide]="
+                            android
+                        "
                         [class.web-player-diagnostic__player-card--primary]="
                             !android && recommendation.priority === 'primary'
                         "

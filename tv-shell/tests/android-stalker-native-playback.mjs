@@ -100,6 +100,8 @@ const server = createServer((request, response) => {
         [
             '/stream.mp4',
             '/hls-entry',
+            '/direct-hls-entry',
+            '/http-retry-entry',
             '/mp4-entry',
             '/interrupted.mp4',
         ].includes(url.pathname)
@@ -107,6 +109,25 @@ const server = createServer((request, response) => {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
+        if (
+            url.pathname === '/direct-hls-entry' ||
+            url.pathname === '/http-retry-entry'
+        ) {
+            if (requests > 1) {
+                response.writeHead(410).end();
+            } else if (url.pathname === '/direct-hls-entry') {
+                response
+                    .writeHead(200, {
+                        'Content-Type': 'application/vnd.apple.mpegurl',
+                    })
+                    .end(
+                        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\n/live.m3u8\n'
+                    );
+            } else {
+                response.writeHead(503, { 'Retry-After': '0' }).end();
+            }
+            return;
+        }
         if (url.pathname === '/hls-entry' || url.pathname === '/mp4-entry') {
             if (requests === 1) {
                 if (url.pathname === '/hls-entry') {
@@ -392,7 +413,7 @@ try {
             );
         });
         await action.click();
-        if (streamPath !== 'mp4-entry') {
+        if (streamPath !== 'mp4-entry' && streamPath !== 'http-retry-entry') {
             await expect
                 .poll(topActivity)
                 .toContain('.ui.NativePlayerActivity');
@@ -403,7 +424,11 @@ try {
             webLease + 1,
             'Media3 requires exactly one new portal link.'
         );
-        if (streamPath === 'mp4-entry') {
+        if (streamPath === 'http-retry-entry') {
+            await page.waitForFunction(
+                () => window.__stalkerNativeResult?.failed === true
+            );
+        } else if (streamPath === 'mp4-entry') {
             await expect
                 .poll(() => ({
                     entryRequests: requestedLeases.get(webLease + 1),
@@ -536,8 +561,12 @@ try {
                 'Media3 must not reopen a one-use entry.'
             );
         }
+        const outcome =
+            streamPath === 'http-retry-entry'
+                ? 'Media3 returned to recovery'
+                : 'Media3 played';
         console.log(
-            `PASS ${label}: WebView error → new Stalker link → Media3 played`
+            `PASS ${label}: WebView error → new Stalker link → ${outcome}`
         );
     };
 
@@ -563,6 +592,8 @@ try {
         ['global-favorites', 'Favorites', 'hls-entry'],
         ['global-recent', 'Recently Viewed', 'interrupted.mp4'],
         ['global-recent', 'Recently Viewed (MP4 range)', 'mp4-entry'],
+        ['global-recent', 'Recently Viewed (direct HLS)', 'direct-hls-entry'],
+        ['global-recent', 'Recently Viewed (HTTP retry)', 'http-retry-entry'],
     ]) {
         await page.goto(new URL(`/workspace/${route}`, page.url()).href);
         const allPlaylists = page
@@ -575,7 +606,11 @@ try {
             .filter({ hasText: channel.name })
             .click();
         await recover(label, { streamPath });
-        if (streamPath === 'interrupted.mp4') await returnToWeb();
+        if (
+            streamPath === 'interrupted.mp4' ||
+            streamPath === 'http-retry-entry'
+        )
+            await returnToWeb();
         if (route === 'global-favorites') {
             // Media3's result arrives before the asynchronous history write.
             await expect

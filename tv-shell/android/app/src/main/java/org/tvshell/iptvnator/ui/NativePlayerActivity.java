@@ -60,7 +60,6 @@ public final class NativePlayerActivity extends Activity {
     private float audibleVolume;
     private PlaybackStatsListener stats;
     private HttpUrl stream;
-    private volatile HttpUrl sniffedStream;
     private volatile boolean retryNeedsFreshLink;
     private OkHttpClient httpClient;
     private boolean live;
@@ -160,7 +159,7 @@ public final class NativePlayerActivity extends Activity {
             httpClient = (OkHttpClient) getLastNonConfigurationInstance();
             if (httpClient == null) {
                 if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
-                    temporaryEntry = new NativePlaybackRequest.TemporaryEntry(stream);
+                    temporaryEntry = new NativePlaybackRequest.TemporaryEntry(stream, !hls);
                 }
                 httpClient = NativePlaybackRequest.client(stream,
                     getIntent().getBundleExtra("headers"), temporaryEntry);
@@ -174,10 +173,8 @@ public final class NativePlayerActivity extends Activity {
                 @Override
                 public long getRetryDelayMsFor(LoadErrorInfo error) {
                     long retryDelay = super.getRetryDelayMsFor(error);
-                    if (error.exception instanceof UnrecognizedInputFormatException) {
-                        // LoadEventInfo carries the HTTP redirect destination.
-                        sniffedStream = HttpUrl.parse(error.loadEventInfo.uri.toString());
-                    } else if (retryDelay != C.TIME_UNSET && entry.wouldReopen(error.loadEventInfo.dataSpec.uri)) {
+                    if (entry.reopenRejected()
+                        || (retryDelay != C.TIME_UNSET && entry.wouldReopen(error.loadEventInfo.dataSpec.uri))) {
                         // Retrying this request would reopen the same portal lease.
                         retryNeedsFreshLink = true;
                         return C.TIME_UNSET;
@@ -246,11 +243,13 @@ public final class NativePlayerActivity extends Activity {
             public void onPlayerError(PlaybackException error) {
                 if (!hls && !isFinishing() && error.getCause() instanceof UnrecognizedInputFormatException) {
                     // A manifest may be served behind an extensionless URL or a redirect.
-                    HttpUrl manifest = sniffedStream;
-                    hls = true;
-                    // The existing client still scopes headers to the original stream origin.
-                    prepareStream(manifest != null ? manifest : stream);
-                    return;
+                    HttpUrl manifest = entry == null ? stream : entry.prepareHlsManifest();
+                    if (manifest != null) {
+                        hls = true;
+                        prepareStream(manifest);
+                        return;
+                    }
+                    retryNeedsFreshLink = true;
                 }
                 failed = true;
                 if (retryNeedsFreshLink) {

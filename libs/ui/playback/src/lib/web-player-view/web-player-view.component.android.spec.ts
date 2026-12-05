@@ -527,10 +527,21 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
         report(PlaybackDiagnosticCode.UnsupportedCodec);
 
+        const announcement = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-test-id="android-playback-link-announcement"][role="status"]'
+            );
+        const status = announcement();
+        expect(status?.textContent?.trim()).toBe('');
+
         action('retry')!.click();
         fixture.detectChanges();
+        expect(announcement()).toBe(status);
+        expect(status?.textContent?.trim()).toBe('LOADING');
         await settleFreshLink();
 
+        expect(announcement()).toBe(status);
+        expect(status?.textContent?.trim()).toBe('PORTALS.PLAYBACK_ERROR');
         expect(
             fixture.componentInstance.recoveryActions.androidLinkStatus()
         ).toBe('PORTALS.PLAYBACK_ERROR');

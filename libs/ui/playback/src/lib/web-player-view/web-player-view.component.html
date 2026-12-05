@@ -192,6 +192,17 @@
     [enabled]="channelPanelAvailable()"
 />
 
+@let androidLinkStatus = recoveryActions.androidLinkStatus();
+@if (androidPlayback.isShell) {
+    <span
+        class="cdk-visually-hidden"
+        role="status"
+        data-test-id="android-playback-link-announcement"
+    >
+        {{ androidLinkStatus ? (androidLinkStatus | translate) : '' }}
+    </span>
+}
+
 @if (visiblePlaybackDiagnostic(); as issue) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
@@ -204,7 +215,7 @@
         [alternativeSources]="alternativeSources()"
         [externalStates]="externalRecoveryState()"
         [pending]="recoveryPending()"
-        [androidLinkStatus]="recoveryActions.androidLinkStatus()"
+        [androidLinkStatus]="androidLinkStatus"
         [androidRecovery]="
             androidPlayback.isShell
                 ? {
@@ -244,13 +255,13 @@
     (canOpenExternal || canOpenNative || androidPlayback.suspended())
 ) {
     <div class="web-player-android-actions dark-theme">
-        @if (recoveryActions.androidLinkStatus(); as status) {
+        @if (androidLinkStatus) {
             <span
                 class="web-player-android-actions__status"
-                role="status"
+                aria-hidden="true"
                 data-test-id="android-playback-link-status"
             >
-                {{ status | translate }}
+                {{ androidLinkStatus | translate }}
             </span>
         }
         @if (canOpenExternal) {
