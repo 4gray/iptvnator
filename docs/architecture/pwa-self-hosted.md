@@ -1991,8 +1991,12 @@ changes: the stores already key by scope, and the populated-schema storage tests
 also write a profile scope beside the Default (fixtures v0.17.1 to v0.22.0).
 
 **Delivery.** A client delivers every scope's queue it finds locally, not only its
-own. A `409 profile_missing` for one scope drops that scope's queue, a
-`409 profiles_disabled` leaves it queued, and both go on with the other scopes
+own, within the captured server instance. A `409 profile_missing` for one scope
+drops all its pending intents, including other sources, old incarnations, older
+consent generations and conflicted records. Activity delivery leases are settled
+for every dropped intent. The authoritative deletion also applies after a client
+retires during the request. A `409 profiles_disabled` leaves the scope queued;
+both refusals allow delivery to continue for other scopes
 (activity no longer aborts the pass; favorites no longer retries forever). History
 delivers only the client's own scope, so a switch flushes the old scope first, and a
 deleted profile's history queues for every cached source are dropped on

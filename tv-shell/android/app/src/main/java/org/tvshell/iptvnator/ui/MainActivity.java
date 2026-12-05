@@ -1000,6 +1000,11 @@ public class MainActivity extends ComponentActivity {
         result.run();
     }
 
+    /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
+    void finishNative(String id) {
+        if (id.equals(nativePlaybackId)) finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;

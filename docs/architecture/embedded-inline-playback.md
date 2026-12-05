@@ -169,7 +169,12 @@ listener loads only with the Android bridge. If its module fails to load, startu
 continues and Android keeps the pending checkpoint for a later page load.
 The listener saves through the portal resume
 store for the original WebView origin and source profile. A page in another
-profile leaves the checkpoint pending. While Android can replay an older
+profile leaves the checkpoint pending. A profile switch retires the web session
+and closes a dispatched native launch with `finishNative`, retaining its launch
+scope and checkpoint. A deferred launch is cancelled before posting. Older shells
+that do not implement `finishNative` keep the original native session until it
+exits normally, preserving recovery instead of revoking the checkpoint.
+While Android can replay an older
 position, a reset or backup restore records its time with the position change.
 Older checkpoints cannot undo that change. Android reports when the durable
 queue and active launch are empty. The WebView then removes the reset markers

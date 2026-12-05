@@ -276,7 +276,11 @@ export class HistoryPlaylistAdapter {
                 );
             }
         }
-        if (action.kind === 'remove' && (await this.local(playlist)).unresolved)
+        if (
+            this.client.personalScope === DEFAULT_PERSONAL_SCOPE &&
+            action.kind === 'remove' &&
+            (await this.local(playlist)).unresolved
+        )
             return null;
         return this.project(playlist);
     }

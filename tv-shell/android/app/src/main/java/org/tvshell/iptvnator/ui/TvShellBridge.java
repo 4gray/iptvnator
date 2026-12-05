@@ -45,6 +45,10 @@ final class TvShellBridge {
                 String checkpointId = stringAt(args, 1);
                 if (checkpointId != null) activity.acknowledgeNativePlaybackCheckpoint(checkpointId);
                 break;
+            case "finishNative":
+                String finishingId = stringAt(args, 1);
+                if (finishingId != null) activity.finishNative(finishingId);
+                break;
             case "stopNative":
                 String playbackId = stringAt(args, 1);
                 if (playbackId != null) activity.stopNative(playbackId);

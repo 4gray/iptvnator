@@ -20,8 +20,10 @@ export async function sendPendingActivity(
         for (const source of this.contexts.keys()) {
             for (const entry of await this.store.entries(source)) {
                 if (
+                    entry.address.instanceId !== this.options.instanceId ||
+                    refused.get(entry.address.scope) === 'profile_missing' ||
                     entry.address.sourceIncarnation !==
-                    this.contexts.get(source)?.sourceIncarnation
+                        this.contexts.get(source)?.sourceIncarnation
                 )
                     continue;
                 let record = entry.record;

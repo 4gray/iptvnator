@@ -8,21 +8,6 @@ import {
     FavoriteRequestError,
     FavoriteSupersededError,
 } from './favorites-sync-errors';
-import type { ScopeRefusal } from '../profiles/scope-refusal';
-import type { FavoritePending } from '@iptvnator/shared/interfaces/favorites-sync';
-
-/** A deleted profile's queue is dropped with it; a switched-off scope keeps its queue for later. */
-async function parkRefusedFavorite(
-    client: FavoritesSyncClient,
-    intent: FavoritePending,
-    refusal: ScopeRefusal
-): Promise<void> {
-    if (refusal !== 'profile_missing') return;
-    await client.store.mutate(intent.address, (current) => {
-        if (!current) throw new FavoriteSupersededError();
-        return { ...current, pending: [], state: current.base };
-    });
-}
 export async function refreshFavoriteSources(
     client: FavoritesSyncClient,
     sourceIds: string[]
@@ -38,10 +23,13 @@ export async function deliverFavorites(
     this: FavoritesSyncClient
 ): Promise<void> {
     const generation = this.generation();
+    const refused = new Set<string>();
     let failure: { error: unknown } | undefined;
     for (const intent of await this.store.pending()) {
         this.current(generation);
         if (
+            refused.has(intent.address.scope) ||
+            intent.address.instanceId !== this.options.instanceId ||
             intent.consentGeneration !== generation ||
             this.contexts.get(intent.address.sourceId)?.sourceIncarnation !==
                 intent.address.sourceIncarnation
@@ -73,7 +61,7 @@ export async function deliverFavorites(
             if (error instanceof FavoriteSupersededError) throw error;
             if (error instanceof FavoriteRequestError && error.refusal) {
                 // One scope's refusal never blocks the others.
-                await parkRefusedFavorite(this, intent, error.refusal);
+                refused.add(intent.address.scope);
                 continue;
             }
             failure ??= { error };

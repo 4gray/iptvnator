@@ -4,6 +4,7 @@ import {
     keepFavoriteImport,
 } from './favorites-client-state';
 import { createRandomId } from '@iptvnator/shared/interfaces';
+import { dropMissingFavoriteScope } from './favorites-scope-refusal';
 import { scopeRefusalOf } from '../profiles/scope-refusal';
 import { refreshFavorites } from './favorites-sync-refresh';
 import { deliverFavorites } from './favorites-sync-delivery';
@@ -79,12 +80,17 @@ export class FavoritesSyncClient {
     ): Promise<unknown> {
         this.current(generation);
         const response = await this.options.request(request);
+        const refusal = scopeRefusalOf(response.status, response.body);
+        if (refusal === 'profile_missing') {
+            await dropMissingFavoriteScope(
+                this,
+                request.favorite?.address.scope ?? request.scope ?? this.scope
+            );
+            throw new FavoriteRequestError(response.status, refusal);
+        }
         this.current(generation);
         if (response.status !== 200)
-            throw new FavoriteRequestError(
-                response.status,
-                scopeRefusalOf(response.status, response.body)
-            );
+            throw new FavoriteRequestError(response.status, refusal);
         return response.body;
     }
     async context(

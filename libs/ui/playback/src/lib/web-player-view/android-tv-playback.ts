@@ -51,6 +51,7 @@ export class AndroidTvPlayback {
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
+    private postedId?: string;
     private readonly session = signal<{
         readonly id: string;
         readonly owner: string;
@@ -108,8 +109,7 @@ export class AndroidTvPlayback {
                 session?.pending &&
                 (!this.ownedSession() || this.parentalLock?.enabled())
             ) {
-                this.cancel(session.id);
-                this.session.set(null);
+                this.releaseSession();
             }
         });
         const availability = () => {
@@ -324,6 +324,7 @@ export class AndroidTvPlayback {
                     }
                     window.iptvnatorAndroidCheckpointRequestId = id;
                     bridge.postMessage(message);
+                    this.postedId = id;
                 } catch {
                     if (this.ownedSession()?.id === id)
                         this.handleUnavailable();
@@ -368,10 +369,13 @@ export class AndroidTvPlayback {
         }
     }
 
-    private cancel(id: string): void {
+    private cancel(id: string, preserveCheckpoint = false): void {
         try {
             this.window?.TvShell?.postMessage(
-                JSON.stringify(['stopNative', id])
+                JSON.stringify([
+                    preserveCheckpoint ? 'finishNative' : 'stopNative',
+                    id,
+                ])
             );
         } catch {
             // A destroyed document may have already lost access to its bridge.
@@ -381,7 +385,13 @@ export class AndroidTvPlayback {
     private releaseSession(): void {
         const session = this.session();
         this.session.set(null);
-        if (session?.pending) this.cancel(session.id);
+        if (session?.pending)
+            this.cancel(
+                session.id,
+                this.postedId === session.id &&
+                    session.personalScope !== activePersonalScope()
+            );
+        this.postedId = undefined;
     }
 
     /** The deferred post may have lost its owner while it awaited playback activity. */

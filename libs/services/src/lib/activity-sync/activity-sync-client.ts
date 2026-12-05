@@ -1,3 +1,4 @@
+import { dropMissingActivityScope } from './activity-scope-refusal';
 import {
     commitActivity,
     type FailedActivitySession,
@@ -402,12 +403,17 @@ export class ActivitySyncClient {
             throw new Error('Activity consent disabled');
         const generation = this.consent();
         const response = await this.options.request(request);
+        const refusal = scopeRefusalOf(response.status, response.body);
+        if (refusal === 'profile_missing') {
+            await dropMissingActivityScope(
+                this,
+                request.activity?.address.scope ?? request.scope ?? this.scope
+            );
+            throw new ActivityRequestError(refusal);
+        }
         if (generation !== this.options.consent())
             throw new Error('Activity consent changed');
-        if (response.status !== 200)
-            throw new ActivityRequestError(
-                scopeRefusalOf(response.status, response.body)
-            );
+        if (response.status !== 200) throw new ActivityRequestError(refusal);
         return response.body;
     }
 }

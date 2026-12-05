@@ -203,3 +203,68 @@ describe('favorites delivery across scopes', () => {
         ]);
     });
 });
+
+it.each([
+    ['profile_missing', false],
+    ['profile_missing', true],
+    ['profiles_disabled', false],
+] as const)(
+    'handles %s across the entire captured outbox (retired: %s)',
+    async (refusal, retire) => {
+        const store = new MemoryStore();
+        const rows: FavoriteAddress[] = [
+            addressOf(KIDS),
+            { ...addressOf(KIDS), content: { ...ref, id: '43' } },
+            { ...addressOf(KIDS), content: { ...ref, id: '44' } },
+            { ...addressOf(KIDS), sourceIncarnation: 'retired' },
+            { ...addressOf(KIDS), sourceId: 'other-source' },
+            { ...addressOf(KIDS), instanceId: 'other-nas' },
+            addressOf('shared'),
+            addressOf('profile:22222222-2222-4222-8222-222222222222'),
+        ];
+        for (const [i, address] of rows.entries())
+            await store.mutate(address, () => ({
+                base: emptyFavoriteState(),
+                state: { revision: 1, member: true },
+                ...(i === 2
+                    ? { conflict: { revision: 2, member: false } }
+                    : {}),
+                pending: [
+                    {
+                        address,
+                        consentGeneration:
+                            i === 1 || i >= 6 ? 'old-consent' : 'consent',
+                        operation: {
+                            operationId: `synthetic-${i}`,
+                            deviceId: 'device',
+                            expectedRevision: 0,
+                            member: true,
+                        },
+                    },
+                ],
+            }));
+        let active = true;
+        const request = jest.fn(async (_input: SourceServerRequest) => {
+            if (retire) active = false;
+            return { status: 409, body: { code: refusal } };
+        });
+        const client = new FavoritesSyncClient(store, {
+            ...build(store, KIDS).client.options,
+            request,
+            consent: () => (active ? 'consent' : null),
+            profileActive: () => active,
+        });
+        await client.flush().catch(() => undefined);
+        expect((await store.pending()).map((p) => p.address)).toEqual(
+            refusal === 'profile_missing' ? rows.slice(5) : rows
+        );
+        expect(request).toHaveBeenCalledTimes(1);
+        if (refusal === 'profile_missing') {
+            for (const address of rows.slice(0, 5)) {
+                const record = await store.read(address);
+                expect(record?.pending).toEqual([]);
+                expect(record?.state).toEqual(record?.base);
+            }
+        }
+    }
+);

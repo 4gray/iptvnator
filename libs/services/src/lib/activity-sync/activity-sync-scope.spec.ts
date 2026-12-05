@@ -248,3 +248,69 @@ describe('activity delivery across scopes', () => {
         ).toHaveLength(3);
     });
 });
+
+it.each([
+    ['profile_missing', false],
+    ['profile_missing', true],
+    ['profiles_disabled', false],
+] as const)(
+    'handles %s across all activity outboxes (retired: %s)',
+    async (refusal, retire) => {
+        const { client, store } = build(KIDS);
+        const rows: ActivityAddress[] = [
+            address(KIDS),
+            { ...address(KIDS), content: { ...content, id: '43' } },
+            { ...address(KIDS), content: { ...content, id: '44' } },
+            { ...address(KIDS), sourceIncarnation: 'retired' },
+            { ...address(KIDS), sourceId: 'other-source' },
+            { ...address(KIDS), instanceId: 'other-nas' },
+            address('shared'),
+            address('profile:22222222-2222-4222-8222-222222222222'),
+        ];
+        for (const [i, target] of rows.entries())
+            await store.mutate(target, () => ({
+                ...record(10),
+                ...(i === 2 ? { conflict: emptyActivityState() } : {}),
+                pending: [
+                    {
+                        address: target,
+                        consentGeneration:
+                            i === 1 || i >= 6 ? 'old-consent' : 'consent',
+                        operation: {
+                            kind: 'reset',
+                            operationId: `synthetic-${i}`,
+                            deviceId: 'device',
+                            expectedRevision: 0,
+                        },
+                    },
+                ],
+            }));
+        let active = true;
+        const request = jest.fn(async (_input: SourceServerRequest) => {
+            if (retire) active = false;
+            return { status: 409, body: { code: refusal } };
+        });
+        const sending = new ActivitySyncClient(store, {
+            ...client.options,
+            request,
+            consent: () => (active ? 'consent' : null),
+        });
+        for (let i = 0; i < rows.length; i++)
+            sending.delivery.begins.set(`synthetic-${i}`, 'consent');
+        try {
+            await sending.flush();
+            expect((await store.pending()).map((p) => p.address)).toEqual(
+                refusal === 'profile_missing' ? rows.slice(5) : rows
+            );
+            expect(request).toHaveBeenCalledTimes(1);
+            if (refusal === 'profile_missing') {
+                for (let i = 0; i < 5; i++)
+                    expect(sending.delivery.begins.has(`synthetic-${i}`)).toBe(
+                        false
+                    );
+            }
+        } finally {
+            await sending.delivery.release();
+        }
+    }
+);

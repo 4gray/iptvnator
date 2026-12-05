@@ -196,7 +196,7 @@ it.each([true, false])(
             expect(playback.suspended()).toBe(false);
             expect(
                 postMessage.mock.calls.map(([message]) => JSON.parse(message))
-            ).toEqual(waitingForResult ? [['stopNative', id]] : []);
+            ).toEqual(waitingForResult ? [['finishNative', id]] : []);
             reply(id, true);
             expect(events).toEqual([]);
         } finally {
@@ -205,6 +205,37 @@ it.each([true, false])(
         }
     }
 );
+
+it('preserves a dispatched checkpoint when the owner effect retires before the event', () => {
+    const {
+        clear,
+        events,
+        fixture,
+        open,
+        playback,
+        postMessage,
+        reply,
+        token,
+    } = setup();
+    try {
+        const id = open();
+        postMessage.mockClear();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        token.set(Symbol());
+        fixture.detectChanges();
+        expect(postMessage).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(postMessage.mock.lastCall![0])).toEqual([
+            'finishNative',
+            id,
+        ]);
+        expect(playback.suspended()).toBe(false);
+        reply(id, true);
+        expect(events).toEqual([]);
+    } finally {
+        setActivePersonalScope('shared');
+        clear();
+    }
+});
 
 it('reports only an owned natural end after recording the final position', () => {
     const { clear, events, open, reply, token } = setup();
