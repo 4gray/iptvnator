@@ -498,7 +498,10 @@ test('a retained series-details retry cannot reopen the previous source', async 
     await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('.detail-hero')).toHaveCount(0);
     await expect(retry).toHaveCount(0);
-    await expect(page.locator('.error')).toBeHidden();
+    // The injected quota failure can leave an independent progress-save notice.
+    await expect(
+        page.locator('.error:not([data-progress-save-notice])')
+    ).toBeHidden();
 });
 
 test('Home retains saved series-wide artwork without using episode stills and prefers a current parent backdrop', async ({
