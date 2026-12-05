@@ -108,8 +108,7 @@ export class PlaylistEffects {
                 mergeMap(([action, favorites, playlistId]) =>
                     this.persistFavorites({
                         playlistId,
-                        ...(action.type ===
-                        FavoritesActions.updateFavorites.type
+                        ...('channel' in action
                             ? {
                                   channel: action.channel,
                                   added: favorites.includes(action.channel.url),
@@ -137,11 +136,7 @@ export class PlaylistEffects {
         } catch {
             try {
                 requireOwner();
-            } catch {
-                return;
-            }
-            this.notifications.error('FAVORITES_SYNC.ERROR');
-            try {
+                this.notifications.error('FAVORITES_SYNC.ERROR');
                 playlist = await firstValueFrom(
                     this.playlistsService.getProjectedPlaylist(edit.playlistId)
                 );

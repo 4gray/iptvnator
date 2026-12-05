@@ -4,8 +4,8 @@ area: profiles
 issues: [2224]
 ---
 
-Activity, favorites and history retain household profile ownership while the
-profiles UI stays hidden. Profile changes retire pending playback, fence watched
-edits and reload cached Default views promptly. Scoped recents ignore Default's
-archive; deleted-profile queues are cleaned across sources without touching
-Default. Native checkpoints retain their launch scope.
+Activity, favorites and history keep profile ownership while the profiles UI stays
+hidden. Switching profiles retires pending playback and watched edits, reloads
+cached Default views and clears mounted membership. Refused history writes keep
+later reads and confirmations usable. Deleted-profile queues are cleaned across
+sources; native checkpoints retain their launch scope.

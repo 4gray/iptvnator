@@ -2158,6 +2158,11 @@ statuses are not subscription statuses. Missing account dates stay unknown.
 
 ## Optional shared favorites
 
+An open Live TV or Radio catalog clears its membership map at profile commit,
+invalidates outgoing reads and keeps heart buttons disabled until the incoming
+membership read succeeds. A refused read remains unavailable until a later refresh;
+an outgoing toggle acknowledgement cannot repaint the incoming profile.
+
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 uses independent typed membership for live, radio, movie and series. Series
 references retain regular, embedded and lazy origins; snapshots retain only safe
@@ -2232,6 +2237,10 @@ published as provider IDs.
 
 
 ## Optional shared viewing history
+
+Playback confirmation handles a refused non-Default history write locally, without
+falling back to the household archive or raising an unhandled RxJS error. Both the
+player confirmation path and the explicit recent-item recorder keep later writes usable.
 
 The [Recently Viewed opt-in](pwa-self-hosted.md#recently-viewed-synchronization)
 records only existing confirmed playback flows. Its portable references reuse

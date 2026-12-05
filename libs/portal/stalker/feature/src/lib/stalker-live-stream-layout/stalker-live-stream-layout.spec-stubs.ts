@@ -43,6 +43,7 @@ export class StubChannelListItemComponent {
     readonly isRadio = input(false);
     readonly epgProgram = input<unknown>(null);
     readonly progressPercentage = input(0);
+    readonly canFavorite = input(true);
     readonly showFavoriteButton = input(false);
     readonly showProgramInfoButton = input(false);
     readonly showDetailsContextMenu = input(false);

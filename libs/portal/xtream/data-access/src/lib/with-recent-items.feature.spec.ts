@@ -1,5 +1,6 @@
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
+import { config } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withState } from '@ngrx/signals';
@@ -84,6 +85,76 @@ describe('withRecentItems', () => {
             writable: true,
             value: originalElectron,
         });
+    });
+
+    it.each(['clear', 'remove'] as const)(
+        'keeps %s actions alive after a refused profile history edit',
+        async (kind) => {
+            await store.prepareRecentActions();
+            dataSource.getRecentItems.mockResolvedValue([]);
+            const target =
+                kind === 'clear'
+                    ? dataSource.clearRecentItems
+                    : dataSource.removeRecentItem;
+            target.mockRejectedValueOnce(new ProfileStateUnavailableError());
+            const previous = config.onUnhandledError;
+            const unhandled = jest.fn();
+            config.onUnhandledError = unhandled;
+            const act = () =>
+                kind === 'clear'
+                    ? store.clearRecentItems({ id: 'playlist-1' })
+                    : store.removeRecentItem({
+                          itemId: 42,
+                          playlistId: 'playlist-1',
+                      });
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                act();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                setActivePersonalScope('shared');
+                act();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                expect(target).toHaveBeenCalledTimes(2);
+                expect(unhandled).not.toHaveBeenCalled();
+            } finally {
+                config.onUnhandledError = previous;
+            }
+        }
+    );
+
+    it('keeps the recent reader alive when an old profile read rejects after a source switch', async () => {
+        await store.prepareRecentActions();
+        let reject!: (error: Error) => void;
+        dataSource.getRecentItems.mockReturnValueOnce(
+            new Promise((_resolve, fail) => (reject = fail))
+        );
+        const previous = config.onUnhandledError;
+        const unhandled = jest.fn();
+        config.onUnhandledError = unhandled;
+        try {
+            store.loadRecentItems({ id: 'playlist-1' });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            patchState(store, { playlistId: 'playlist-2' });
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            reject(new ProfileStateUnavailableError());
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            dataSource.getRecentItems.mockResolvedValue([]);
+            store.loadRecentItems({ id: 'playlist-2' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            expect(dataSource.getRecentItems).toHaveBeenLastCalledWith(
+                'playlist-2'
+            );
+            expect(dataSource.getRecentItems).toHaveBeenCalledTimes(2);
+            expect(unhandled).not.toHaveBeenCalled();
+            expect(store.recentItems()).toEqual([]);
+        } finally {
+            config.onUnhandledError = previous;
+        }
     });
 
     it('keeps recording after a non-Default history write is refused', async () => {

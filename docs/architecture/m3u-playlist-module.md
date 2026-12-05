@@ -2363,7 +2363,9 @@ favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
 A playlist read captures the profile before it joins the write queue. If the
 profile changes during favorite or history projection, the active M3U route
-retries the read before publishing channels or favorites.
+retries the read before publishing channels or favorites. The all/groups route
+resolves the favorite-edit handler before mounting the channel list, so its first
+offline edit never depends on a new JS download after the viewer presses the heart.
 
 
 ## Optional shared recently-viewed history

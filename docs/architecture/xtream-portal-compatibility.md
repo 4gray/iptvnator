@@ -1604,7 +1604,11 @@ Ordinary native sources still require that row; metadata backfill remains row-on
 The series detail menu can hide portable history without a native catalog row,
 using the typed provider ID and the same source/profile ownership fence.
 The active recent-items cache reloads on shared-history invalidation, keeping an
-open series menu's Hide action current. Reloads discard retired source/profile
+open series menu's Hide action current. A superseded or failed read is caught inside
+the request, so later menu reads remain subscribed even after a source switch.
+Refused clear/remove operations likewise keep their per-request error boundary,
+so a later explicit edit can still run.
+Reloads discard retired source/profile
 results, and the store removes its listener when destroyed.
 Both active-store and late-confirmation writers recheck source ownership after
 asynchronous lookups. Shared native Dashboard rows retain TMDB, year and original

@@ -1,9 +1,10 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     LiveLayoutSidebarStateService,
@@ -201,7 +202,73 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
         fixture.detectChanges();
     });
 
-    afterEach(() => fixture.destroy());
+    afterEach(() => {
+        setActivePersonalScope('shared');
+        fixture.destroy();
+    });
+
+    it.each(['itv', 'radio'] as const)(
+        'clears outgoing %s membership and blocks edits until the incoming read succeeds',
+        (mode) => {
+            selectedContentType.set(mode);
+            component.favorites.set(channels[0].id, true);
+            const outgoing = new Subject<typeof channels>();
+            const incoming = new Subject<typeof channels>();
+            getPortalFavorites
+                .mockReturnValueOnce(outgoing)
+                .mockReturnValueOnce(incoming);
+            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(component.favorites.size).toBe(0);
+            component.toggleFavorite(channels[0]);
+            expect(store.addToFavorites).not.toHaveBeenCalled();
+            expect(store.removeFromFavorites).not.toHaveBeenCalled();
+            outgoing.next([
+                {
+                    ...channels[0],
+                    category_id: mode,
+                } as (typeof channels)[number],
+            ]);
+            expect(component.favorites.size).toBe(0);
+            incoming.next([]);
+            component.toggleFavorite(channels[0]);
+            expect(store.addToFavorites).toHaveBeenCalledTimes(1);
+            expect(store.removeFromFavorites).not.toHaveBeenCalled();
+        }
+    );
+
+    it('ignores a toggle acknowledgement from the outgoing profile', () => {
+        component.toggleFavorite(channels[0]);
+        const acknowledged = store.addToFavorites.mock.calls[0][1];
+        const incoming = new Subject<typeof channels>();
+        getPortalFavorites.mockReturnValueOnce(incoming);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        acknowledged();
+        expect(component.favorites.size).toBe(0);
+        incoming.next([]);
+        component.toggleFavorite(channels[0]);
+        expect(store.addToFavorites).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps edits blocked after a refused incoming read and recovers on a later refresh', () => {
+        component.favorites.set(channels[0].id, true);
+        getPortalFavorites.mockReturnValueOnce(
+            throwError(() => new Error('offline'))
+        );
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        component.toggleFavorite(channels[0]);
+        expect(component.favorites.size).toBe(0);
+        expect(store.addToFavorites).not.toHaveBeenCalled();
+        expect(store.removeFromFavorites).not.toHaveBeenCalled();
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        component.toggleFavorite(channels[0]);
+        expect(store.addToFavorites).toHaveBeenCalledTimes(1);
+    });
 
     it('ignores a favorite read superseded by a newer synchronization read', () => {
         const older = new Subject<typeof channels>();

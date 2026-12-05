@@ -130,6 +130,7 @@
                     "
                     [attr.aria-label]="'CHANNELS.FAVORITE' | translate"
                     [attr.aria-pressed]="isFavorite()"
+                    [disabled]="!canFavorite()"
                     (click)="onFavoriteClick($event)"
                 >
                     <mat-icon>{{ favoriteToggleIcon() }}</mat-icon>

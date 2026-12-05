@@ -1,3 +1,4 @@
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
@@ -102,16 +103,30 @@ export function withStalkerPlayer() {
                 ): void => {
                     playlistService
                         .addPortalRecentlyViewed(playlistId, recentItem)
-                        .subscribe((updatedPlaylist) => {
-                            dispatchStalkerPlaylistMetaUpdate(
-                                ngrxStore,
-                                playlistId,
-                                {
-                                    recentlyViewed:
-                                        updatedPlaylist?.recentlyViewed,
-                                },
-                                false
-                            );
+                        .subscribe({
+                            next: (updatedPlaylist) => {
+                                dispatchStalkerPlaylistMetaUpdate(
+                                    ngrxStore,
+                                    playlistId,
+                                    {
+                                        recentlyViewed:
+                                            updatedPlaylist?.recentlyViewed,
+                                    },
+                                    false
+                                );
+                            },
+                            error: (error) => {
+                                if (
+                                    !(
+                                        error instanceof
+                                        ProfileStateUnavailableError
+                                    )
+                                )
+                                    logger.error(
+                                        'Failed to record playback history',
+                                        error
+                                    );
+                            },
                         });
                 };
 
