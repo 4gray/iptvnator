@@ -21,7 +21,7 @@ Stalker support covers:
 - Radio (`radio`)
 - VOD (`vod`)
 - Series (`series`)
-- VOD-as-series flows (`is_series=1` and embedded `series[]`)
+- VOD-as-series flows (`is_series=1`, scalar `series` markers, and embedded `series[]`)
 - Favorites and recently viewed collections
 - Search
 - External player playback (shared Xtream player infrastructure)
@@ -1640,7 +1640,11 @@ Within Stalker portal data access and feature code,
 positive marker `true` or `undefined`. The activity normalizer in
 `libs/shared/interfaces` keeps its dependency-neutral equivalent for dashboard
 records. Both accept the same closed set: boolean `true`, numeric `1`, or string
-`'1'`. Unsupported values do not by themselves classify a VOD item as a series.
+`'1'`. Unsupported `is_series` values do not by themselves classify a VOD item
+as a series. Separately, `isStalkerInlineSeriesFlag()` recognizes scalar `series`
+markers from panels that reuse that field as a boolean: boolean `true`, numeric
+`1`, string `'1'`, or case-insensitive string `'true'`. Arrays remain the
+embedded episode-list shape and falsy, empty, or missing scalars remain movies.
 
 1. Regular Series (`/series`):
 
@@ -1671,9 +1675,10 @@ records. Both accept the same closed set: boolean `true`, numeric `1`, or string
   season-marker helpers are used by title normalization at startup; placing the
   range parser there also pulls it into the initial bundle.
 
-3. VOD with `is_series=1` (Ministra plugin behavior):
+3. VOD with a lazy series marker (`is_series=1` or scalar `series`):
 
-- Treated as series flow from VOD context.
+- Treated as series flow from VOD context. Both markers normalize to the same
+  lazy mode; a scalar `series` marker is not an embedded episode list.
 - Seasons are fetched lazily.
 - Episodes are fetched on season select.
 - Lazy VOD season and episode lists collect all `get_ordered_list` pages

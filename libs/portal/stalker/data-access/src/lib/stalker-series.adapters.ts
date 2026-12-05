@@ -9,7 +9,10 @@ import {
     StalkerVodSource,
 } from './models';
 import { hasSeasonRangeInTitle } from './stalker-season-range.util';
-import { isStalkerSeriesFlag } from '@iptvnator/shared/interfaces';
+import {
+    isStalkerInlineSeriesFlag,
+    isStalkerSeriesFlag,
+} from '@iptvnator/shared/interfaces';
 
 const naturalSeasonCollator = new Intl.Collator(undefined, {
     numeric: true,
@@ -126,9 +129,12 @@ function toSeriesNumbers(values: unknown[] | undefined): number[] {
 }
 
 export function isVodSeriesItem(
-    item: Pick<StalkerVodSource, 'is_series'> | null | undefined
+    item: Pick<StalkerVodSource, 'is_series' | 'series'> | null | undefined
 ): boolean {
-    return isStalkerSeriesFlag(item?.is_series);
+    return (
+        isStalkerSeriesFlag(item?.is_series) ||
+        isStalkerInlineSeriesFlag(item?.series)
+    );
 }
 
 export function mapVodSeriesSeasonsToVm(
@@ -171,7 +177,10 @@ export function mapRegularSeriesSeasons(
     vodWithSeries: StalkerVodSource | null,
     serialSeasons: StalkerSeason[] | undefined
 ): StalkerSeriesSeasonVm[] {
-    if (vodWithSeries?.series && vodWithSeries.series.length > 0) {
+    if (
+        Array.isArray(vodWithSeries?.series) &&
+        vodWithSeries.series.length > 0
+    ) {
         return [
             {
                 id: String(vodWithSeries.id),

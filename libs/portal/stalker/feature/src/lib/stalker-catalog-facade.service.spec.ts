@@ -397,6 +397,38 @@ describe('StalkerCatalogFacadeService', () => {
         }
     );
 
+    it.each([true, 1, '1', 'true', 'TRUE'] as const)(
+        'normalizes inline series=%p when selecting a VOD item',
+        (series) => {
+            const service = TestBed.inject(StalkerCatalogFacadeService);
+
+            service.selectItem({ id: '42', series });
+
+            expect(stalkerStoreMock.setSelectedItem).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: '42',
+                    is_series: true,
+                })
+            );
+        }
+    );
+
+    it.each([false, 0, '0', 'false', '', undefined] as const)(
+        'keeps inline series=%p on the ordinary VOD path',
+        (series) => {
+            const service = TestBed.inject(StalkerCatalogFacadeService);
+
+            service.selectItem({ id: '42', series });
+
+            expect(stalkerStoreMock.setSelectedItem).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: '42',
+                    is_series: undefined,
+                })
+            );
+        }
+    );
+
     it.each([true, 1, '1'] as const)(
         'returns empty series progress for supported is_series flag %p',
         (isSeries) => {
