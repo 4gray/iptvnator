@@ -294,6 +294,9 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@gglint/cli':
+        specifier: ^0.6.0
+        version: 0.6.0
       '@ngrx/eslint-plugin':
         specifier: 22.0.1
         version: 22.0.1(@typescript-eslint/utils@8.71.1(eslint@9.39.2(jiti@1.21.7))(typescript@6.0.3))(eslint@9.39.2(jiti@1.21.7))(typescript-eslint@8.71.1(eslint@9.39.2(jiti@1.21.7))(typescript@6.0.3))(typescript@6.0.3)
@@ -456,6 +459,9 @@ importers:
       html-escaper:
         specifier: 3.0.3
         version: 3.0.3
+      husky:
+        specifier: 9.1.7
+        version: 9.1.7
       istanbul-lib-coverage:
         specifier: 3.2.2
         version: 3.2.2
@@ -2219,6 +2225,41 @@ packages:
 
   '@fontsource/jetbrains-mono@5.3.0':
     resolution: {integrity: sha512-fqDfB5I9f1p1TV486aUgB9t8zP84P0O1FtQR5Ol9vjwPy+S+EIGlVYm1cvj2W5shcZMTg2nZFdVMoH5wFu8a1A==}
+
+  '@gglint/cli-darwin-arm64@0.6.0':
+    resolution: {integrity: sha512-uITiGlkta5yogcAgoJk5idsHbyVKNQ9hy8C4qk/an4UaXy2HE2nh+ExWAonTkai9q74ljcU/sqELPJc9hkI8ow==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@gglint/cli-darwin-x64@0.6.0':
+    resolution: {integrity: sha512-FIYL1j7E+6qw5k3u9s/Cmu4mTjva3kb2t2EZe9ZJ4DqRrxblsl5sYhzXHvIySHAAR7FaivqQ61AEj1rPFZvBkg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@gglint/cli-linux-arm64@0.6.0':
+    resolution: {integrity: sha512-ZGlWvHM2hIBm4ICkRT0aWJqqE92DNZL4u8LbJ/AR+1QvI5WH/F/lhb2fMDI5kSLC5NA1kQz/5a6hIaeguY29pw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@gglint/cli-linux-x64@0.6.0':
+    resolution: {integrity: sha512-y1yo1xeSOPLinkIrV6HLxAZFBfu8Zo+z2dSE97doIXwePrBdcN/966ycwBE06lzmM2wc3k8e9snHf2uEY6NoNA==}
+    cpu: [x64]
+    os: [linux]
+
+  '@gglint/cli-win32-arm64@0.6.0':
+    resolution: {integrity: sha512-9Zq2qMyInYwZXrhB3nnF/PStip/XVk99E/StiQ08wsl8M9B33ImW8khl7ok0FZtaX05dmeqKUfo/f263JGExfQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@gglint/cli-win32-x64@0.6.0':
+    resolution: {integrity: sha512-tbRXOjEh1PRxQyj9su3tIn5xsgFHHyfoDBhikfHUv7gouUtgl6OOTgaD6zi8RjVR1quAx6+5/uL9pOdf60t7Fw==}
+    cpu: [x64]
+    os: [win32]
+
+  '@gglint/cli@0.6.0':
+    resolution: {integrity: sha512-+4xYJS2x/R44Li/hVUQx5mlSV00vTTlPv6/drjf0lHGBH7miZcQvQKkT3FZRag3pqgBrNelfTQY+wBlcQLAzhQ==}
+    engines: {node: '>=14'}
+    hasBin: true
 
   '@harperfast/extended-iterable@1.0.3':
     resolution: {integrity: sha512-sSAYhQca3rDWtQUHSAPeO7axFIUJOI6hn1gjRC5APVE1a90tuyT8f5WIgRsFhhWA7htNkju2veB9eWL6YHi/Lw==}
@@ -6858,6 +6899,11 @@ packages:
   human-signals@2.1.0:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
+
+  husky@9.1.7:
+    resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   iconv-lite@0.6.3:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
@@ -12219,6 +12265,33 @@ snapshots:
 
   '@fontsource/jetbrains-mono@5.3.0': {}
 
+  '@gglint/cli-darwin-arm64@0.6.0':
+    optional: true
+
+  '@gglint/cli-darwin-x64@0.6.0':
+    optional: true
+
+  '@gglint/cli-linux-arm64@0.6.0':
+    optional: true
+
+  '@gglint/cli-linux-x64@0.6.0':
+    optional: true
+
+  '@gglint/cli-win32-arm64@0.6.0':
+    optional: true
+
+  '@gglint/cli-win32-x64@0.6.0':
+    optional: true
+
+  '@gglint/cli@0.6.0':
+    optionalDependencies:
+      '@gglint/cli-darwin-arm64': 0.6.0
+      '@gglint/cli-darwin-x64': 0.6.0
+      '@gglint/cli-linux-arm64': 0.6.0
+      '@gglint/cli-linux-x64': 0.6.0
+      '@gglint/cli-win32-arm64': 0.6.0
+      '@gglint/cli-win32-x64': 0.6.0
+
   '@harperfast/extended-iterable@1.0.3':
     optional: true
 
@@ -17226,6 +17299,8 @@ snapshots:
       - supports-color
 
   human-signals@2.1.0: {}
+
+  husky@9.1.7: {}
 
   iconv-lite@0.6.3:
     dependencies:
