@@ -123,6 +123,7 @@ const server = createServer((request, response) => {
             '/stream.mp4',
             '/hls-entry',
             '/direct-hls-entry',
+            '/hls-redirect-back-entry',
             '/http-retry-entry',
             '/disconnect-entry',
             '/mp4-entry',
@@ -134,6 +135,20 @@ const server = createServer((request, response) => {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
+        if (url.pathname === '/hls-redirect-back-entry') {
+            if (requests === 1) {
+                response
+                    .writeHead(200, {
+                        'Content-Type': 'application/vnd.apple.mpegurl',
+                    })
+                    .end(
+                        `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\n/redirected/hls-return?lease=${mediaLease}\n`
+                    );
+            } else {
+                response.writeHead(410).end();
+            }
+            return;
+        }
         if (url.pathname === '/redirect-back-entry') {
             if (requests === 1) {
                 response
@@ -211,6 +226,16 @@ const server = createServer((request, response) => {
         } else {
             response.end(media);
         }
+        return;
+    }
+    if (url.pathname === '/redirected/hls-return') {
+        const lease = Number(url.searchParams.get('lease'));
+        redirectBackLeases.add(lease);
+        response
+            .writeHead(302, {
+                Location: `/hls-redirect-back-entry?lease=${lease}`,
+            })
+            .end();
         return;
     }
     if (url.pathname === '/redirected/master') {
@@ -485,6 +510,7 @@ try {
             'http-retry-entry',
             'disconnect-entry',
             'redirect-back-entry',
+            'hls-redirect-back-entry',
         ].includes(streamPath);
         const mp4Range = ['mp4-entry', 'direct-tail.mp4'].includes(streamPath);
         if (!mp4Range && !expectEarlyFailure) {
@@ -502,10 +528,10 @@ try {
             await page.waitForFunction(
                 () => window.__stalkerNativeResult?.failed === true
             );
-            if (streamPath === 'redirect-back-entry') {
+            if (streamPath.endsWith('redirect-back-entry')) {
                 assert.ok(
                     redirectBackLeases.has(webLease + 1),
-                    'The media origin must attempt to redirect the range read to the portal.'
+                    'The media origin must attempt to send playback back to the portal entry.'
                 );
             }
         } else if (mp4Range) {
@@ -690,6 +716,11 @@ try {
             'direct-tail.mp4',
         ],
         ['global-recent', 'Recently Viewed (direct HLS)', 'direct-hls-entry'],
+        [
+            'global-recent',
+            'Recently Viewed (HLS redirect back)',
+            'hls-redirect-back-entry',
+        ],
         ['global-recent', 'Recently Viewed (HTTP retry)', 'http-retry-entry'],
         [
             'global-recent',
@@ -712,6 +743,7 @@ try {
             streamPath === 'interrupted.mp4' ||
             streamPath === 'http-retry-entry' ||
             streamPath === 'redirect-back-entry' ||
+            streamPath === 'hls-redirect-back-entry' ||
             streamPath === 'disconnect-entry'
         )
             await returnToWeb();

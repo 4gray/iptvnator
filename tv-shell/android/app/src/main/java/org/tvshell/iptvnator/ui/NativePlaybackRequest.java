@@ -124,6 +124,7 @@ final class NativePlaybackRequest {
         private final HttpUrl original;
         private final boolean detectHls;
         private final AtomicReference<Response> bufferedManifest = new AtomicReference<>();
+        private volatile boolean entrySent;
         private volatile HttpUrl redirected;
         private volatile boolean replayManifest;
         private volatile boolean reopenRejected;
@@ -151,16 +152,20 @@ final class NativePlaybackRequest {
         }
 
         private void recordSent(Request request) {
-            EntryAttempt attempt = request.tag(EntryAttempt.class);
-            if (attempt != null && isOriginal(request.url())) attempt.sent = true;
+            if (isOriginal(request.url())) {
+                entrySent = true;
+                EntryAttempt attempt = request.tag(EntryAttempt.class);
+                if (attempt != null) attempt.sent = true;
+            }
         }
 
         private Response interceptNetwork(Chain chain) throws IOException {
             Request request = chain.request();
             EntryAttempt attempt = request.tag(EntryAttempt.class);
-            if (isOriginal(request.url()) && (redirected != null || (attempt != null && attempt.sent))) {
+            if (isOriginal(request.url()) && (redirected != null
+                || (attempt != null ? attempt.sent : entrySent))) {
                 reopenRejected = true;
-                // Direct range reads can use the entry only until a redirect has resolved it.
+                // Only a new call starting at a direct entry may make another range read.
                 throw new ProtocolException("Cannot resend temporary playback entry");
             }
             return chain.proceed(request);
