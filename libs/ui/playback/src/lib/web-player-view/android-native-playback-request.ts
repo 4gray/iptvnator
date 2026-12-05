@@ -126,6 +126,8 @@ export function createAndroidNativePlaybackMessage(options: {
                 extension
             ),
             live,
+            requiresFreshStreamUrl:
+                live && playback.requiresFreshStreamUrl === true,
             startTime,
             headers,
             captions,

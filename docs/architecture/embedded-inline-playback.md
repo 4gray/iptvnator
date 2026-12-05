@@ -195,7 +195,10 @@ documents eligible streams, the bridge's header policy and device validation.
 The pilot is unavailable when parental controls are enabled. Android can
 handoff temporary live Stalker and Ministra links when the host supplies a
 fresh-link resolver. The player invokes it after releasing the web engine and
-discards the result if the original playback owner changed.
+discards the result if the original playback owner changed. A saved web engine
+change waits for the fresh link before remounting the engine. If Android
+recreates Media3 during a temporary live session, the activity returns to the
+WebView with its playback result so a subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 

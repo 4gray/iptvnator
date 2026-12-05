@@ -37,11 +37,15 @@ const channel = {
 let lease = 0;
 let nextLinkPlays = false;
 let media;
-const requestedLeases = new Set();
+const requestedLeases = new Map();
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     if (url.pathname === '/stream.mp4') {
-        requestedLeases.add(Number(url.searchParams.get('lease')));
+        const mediaLease = Number(url.searchParams.get('lease'));
+        requestedLeases.set(
+            mediaLease,
+            (requestedLeases.get(mediaLease) ?? 0) + 1
+        );
         response
             .writeHead(200, {
                 'Content-Type': 'video/mp4',
@@ -219,7 +223,7 @@ try {
         'Added to favorites'
     );
 
-    const recover = async (label) => {
+    const recover = async (label, rotate = false) => {
         const action = page.locator(
             'app-playback-diagnostic-panel [data-tv-native-playback]'
         );
@@ -244,16 +248,102 @@ try {
             webLease + 1,
             'Media3 requires exactly one new portal link.'
         );
-        await page.waitForFunction(
-            () => window.__stalkerNativeResult?.started === true
-        );
+        if (rotate) {
+            const pid = adb('shell', 'pidof', app).trim();
+            await expect
+                .poll(() => adb('shell', 'dumpsys', 'audio'))
+                .toContain(`/${pid} state:started`);
+            const lastCreate = () =>
+                adb(
+                    'logcat',
+                    '-b',
+                    'events',
+                    '-d',
+                    '-v',
+                    'epoch',
+                    '-s',
+                    'wm_on_create_called'
+                )
+                    .split('\n')
+                    .findLast((line) =>
+                        line.includes(`${app}.ui.NativePlayerActivity`)
+                    );
+            const previousCreate = lastCreate();
+            assert.ok(
+                previousCreate,
+                'The initial Media3 Activity creation was recorded.'
+            );
+            const requestsBeforeRotation = requestedLeases.get(webLease + 1);
+            const rotation = adb(
+                'shell',
+                'settings',
+                'get',
+                'system',
+                'user_rotation'
+            ).trim();
+            const autoRotation = adb(
+                'shell',
+                'settings',
+                'get',
+                'system',
+                'accelerometer_rotation'
+            ).trim();
+            try {
+                adb(
+                    'shell',
+                    'settings',
+                    'put',
+                    'system',
+                    'accelerometer_rotation',
+                    '0'
+                );
+                adb(
+                    'shell',
+                    'settings',
+                    'put',
+                    'system',
+                    'user_rotation',
+                    rotation === '0' ? '1' : '0'
+                );
+                await expect.poll(lastCreate).not.toBe(previousCreate);
+                await page.waitForFunction(
+                    () => window.__stalkerNativeResult?.started === true
+                );
+                assert.equal(
+                    requestedLeases.get(webLease + 1),
+                    requestsBeforeRotation,
+                    'Recreating Media3 must return to the web player without replaying the old portal link.'
+                );
+            } finally {
+                adb(
+                    'shell',
+                    'settings',
+                    'put',
+                    'system',
+                    'user_rotation',
+                    rotation
+                );
+                adb(
+                    'shell',
+                    'settings',
+                    'put',
+                    'system',
+                    'accelerometer_rotation',
+                    autoRotation
+                );
+            }
+        } else {
+            await page.waitForFunction(
+                () => window.__stalkerNativeResult?.started === true
+            );
+        }
         console.log(
             `PASS ${label}: WebView error → new Stalker link → Media3 played`
         );
     };
 
     await row.click();
-    await recover('Live TV');
+    await recover('Live TV', true);
     const nativeLease = lease;
     nextLinkPlays = true;
     await page.locator('[data-tv-recovery-action="return"]').click();

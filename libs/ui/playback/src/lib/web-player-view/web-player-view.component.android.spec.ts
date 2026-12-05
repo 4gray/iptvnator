@@ -16,7 +16,7 @@ import {
     TranslateService,
 } from '@ngx-translate/core';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     classifyNativePlaybackIssue,
@@ -72,6 +72,7 @@ describe('Android TV playback handoff and recovery', () => {
                     provide: StorageMap,
                     useValue: {
                         get: () => of({ player: VideoPlayer.VideoJs }),
+                        set: () => of(undefined),
                     },
                 },
                 {
@@ -350,6 +351,7 @@ describe('Android TV playback handoff and recovery', () => {
             expect.objectContaining({
                 url: renewed.streamUrl,
                 headers: renewed.headers,
+                requiresFreshStreamUrl: true,
             }),
         ]);
     });
@@ -488,6 +490,60 @@ describe('Android TV playback handoff and recovery', () => {
         expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
             false
         );
+    });
+
+    it('renews a saved engine change before remounting WebView after Media3', async () => {
+        const renewed = {
+            ...expiringPlayback,
+            streamUrl: 'https://media.example.test/synthetic-saved-engine.m3u8',
+        };
+        let resolveWeb!: (playback: typeof renewed) => void;
+        const resolve = jest
+            .fn()
+            .mockResolvedValueOnce(expiringPlayback)
+            .mockImplementationOnce(
+                () =>
+                    new Promise<typeof renewed>((resolve) => {
+                        resolveWeb = resolve;
+                    })
+            );
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available: () => true,
+            resolve,
+        });
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+        action('builtIn')!.click();
+        fixture.detectChanges();
+        await settleFreshLink();
+        const [, id] = JSON.parse(postMessage.mock.lastCall?.[0] as string);
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:android-playback-result', {
+                detail: {
+                    id,
+                    result: { started: true, positionMs: 0, durationMs: 0 },
+                },
+            })
+        );
+        fixture.detectChanges();
+
+        await TestBed.inject(SettingsStore).updateSettings({
+            player: VideoPlayer.Html5Player,
+        });
+        fixture.detectChanges();
+        await settleFreshLink();
+        const component = fixture.componentInstance;
+        expect(component.selectedPlayer()).toBe(VideoPlayer.VideoJs);
+        expect(component.renderedApplications()).toHaveLength(0);
+        expect(resolve).toHaveBeenCalledTimes(2);
+
+        resolveWeb(renewed);
+        await settleFreshLink();
+        expect(component.selectedPlayer()).toBe(VideoPlayer.Html5Player);
+        expect(component.resolvedPlayback()).toEqual(renewed);
+        expect(component.renderedApplications()).toHaveLength(1);
     });
 
     it.each(['return', 'html5'])(

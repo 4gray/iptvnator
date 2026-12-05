@@ -123,6 +123,11 @@ public final class NativePlayerActivity extends Activity {
             seedCaptions = savedState.getBoolean("seedCaptions", seedCaptions);
             Bundle tracks = savedState.getBundle("trackPreferences");
             if (tracks != null) trackPreferences = TrackSelectionParameters.fromBundle(tracks);
+            if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+                // A recreated activity cannot reuse the portal lease from its intent.
+                finish();
+                return;
+            }
         }
         muteButton.setOnClickListener(button -> {
             if (player == null) return;

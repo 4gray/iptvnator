@@ -69,6 +69,7 @@ final class NativePlaybackRequest {
             .putExtra("url", stream.toString())
             .putExtra("hls", hls)
             .putExtra("live", Boolean.TRUE.equals(request.get("live")))
+            .putExtra("requiresFreshStreamUrl", Boolean.TRUE.equals(request.get("requiresFreshStreamUrl")))
             .putExtra("captions", Boolean.TRUE.equals(request.get("captions")))
             .putExtra("position", positionMs(request.get("startTime")))
             .putExtra("volume", volume(request.get("volume"), 1f))

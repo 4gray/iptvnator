@@ -16,7 +16,6 @@ import {
     effect,
     inject,
     input,
-    linkedSignal,
     output,
     signal,
     untracked,
@@ -74,11 +73,8 @@ import { createChannelPanelAvailability } from './web-player-channel-panel-state
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
-import {
-    isPlaybackExternallyTransferable,
-    resolveRenderableWebPlayer,
-    toVideoPlayer,
-} from './web-player-recovery-policy';
+import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
+import { WebPlayerSavedEngine } from './web-player-saved-engine';
 import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 
 @Component({
@@ -238,22 +234,21 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly channel = signal<Channel | undefined>(undefined);
     readonly vjsOptions = signal<VideoPlayerOptions | undefined>(undefined);
 
-    // Resolved from the live SettingsStore signal, not a mount-time storage
-    // snapshot: a saved player change (settings page, command palette) must
-    // reach an already-mounted player without a remount. A saved managed
-    // MPV/VLC retains the mounted engine (resolveRenderableWebPlayer),
-    // because this view can neither render nor launch external players.
-    private readonly renderablePlayer = linkedSignal({
-        source: () =>
+    private readonly savedEngine = new WebPlayerSavedEngine({
+        preference: () =>
             this.playerOverride() ??
             this.settingsStore.player?.() ??
             VideoPlayer.VideoJs,
-        computation: resolveRenderableWebPlayer,
+        temporary: this.recoverySession.temporaryPlayerOverride,
+        playback: this.playback,
+        sessionKey: this.playbackSessionKey,
+        needsFreshLink: (playback) =>
+            this.androidPlayback.needsFreshLink(playback),
+        readyToResolve: () =>
+            this.resolveFreshLivePlayback()?.available() === true,
+        renew: () => this.recoveryActions.refreshWebLink(),
     });
-    readonly selectedPlayer = computed<VideoPlayer>(() => {
-        const temporary = this.recoverySession.temporaryPlayerOverride();
-        return temporary ? toVideoPlayer(temporary) : this.renderablePlayer();
-    });
+    readonly selectedPlayer = this.savedEngine.selected;
     private readonly liveAutoFormat = new WebPlayerLiveAutoFormat({
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
@@ -272,6 +267,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             android: () => this.androidPlayback,
             recovery: () => this.recovery,
             session: this.recoverySession,
+            applySavedEngine: this.savedEngine.applyRequested,
             ownsBinding: (binding) =>
                 this.applicationHandoff.owns(
                     binding,

@@ -37,6 +37,7 @@ export class WebPlayerRecoveryActions {
             android: () => AndroidTvPlayback;
             recovery: () => WebPlayerRecoveryController;
             session: PlaybackRecoverySession;
+            applySavedEngine: () => void;
             ownsBinding: (binding: PlaybackBinding) => boolean;
             reload: () => void;
         }
@@ -91,14 +92,16 @@ export class WebPlayerRecoveryActions {
         recovery.retryPlayback();
     };
 
-    private refreshWebLink(beforeReload?: () => void): boolean {
-        const { android, currentPlayback, surface, reload } = this.options;
+    refreshWebLink(beforeReload?: () => void): boolean {
+        const { android, currentPlayback, surface, reload, applySavedEngine } =
+            this.options;
         const player = android();
         return (
             player.needsFreshLink(currentPlayback()) &&
             player.refreshWeb(surface, (playback) => {
                 beforeReload?.();
                 this.renewedPlayback.set(playback);
+                applySavedEngine();
                 reload();
             })
         );
