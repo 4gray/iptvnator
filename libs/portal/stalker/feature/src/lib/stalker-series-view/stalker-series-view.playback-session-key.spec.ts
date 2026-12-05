@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { EMPTY, of } from 'rxjs';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -166,7 +167,64 @@ describe('StalkerSeriesViewComponent playback session key', () => {
         fixture = TestBed.createComponent(StalkerSeriesViewComponent);
     });
 
-    afterEach(() => fixture.destroy());
+    afterEach(() => {
+        fixture.destroy();
+        setActivePersonalScope('shared');
+    });
+
+    it.each(['command', 'stream'] as const)(
+        'retires a pending episode %s lookup across a profile switch',
+        async (stage) => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            setLazySeries('50001', 'provider-episode');
+            fixture.detectChanges();
+            setLazySeries('50001', 'provider-episode');
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const command = deferred<string>();
+            const stream = deferred<ResolvedPortalPlayback>();
+            if (stage === 'command')
+                jest.spyOn(
+                    TestBed.inject(StalkerEpisodeResolver),
+                    'resolveCommand'
+                ).mockReturnValueOnce(command.promise);
+            else resolveVodPlayback.mockReturnValueOnce(stream.promise);
+            const component = fixture.componentInstance;
+            component.onEpisodeClicked(
+                Object.values(component.mappedSeasons())[0][0]
+            );
+            await Promise.resolve();
+            setActivePersonalScope('shared');
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(component.startPending()).toBe(false);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            if (stage === 'command') command.resolve('/media/file_201.mpg');
+            else
+                stream.resolve({
+                    streamUrl: 'https://media.example.test/episode',
+                    title: 'Synthetic episode',
+                    startTime: 120,
+                });
+            await fixture.whenStable();
+            expect(component.inlinePlayback()).toBeNull();
+            if (stage === 'command')
+                expect(resolveVodPlayback).not.toHaveBeenCalled();
+        }
+    );
+
+    it('closes the outgoing inline episode immediately on profile switch', async () => {
+        await playFirstEpisode();
+        expect(fixture.componentInstance.inlinePlayback()).not.toBeNull();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+        expect(fixture.componentInstance.startPending()).toBe(false);
+    });
 
     it.each(['selection', 'command', 'season coordinates'] as const)(
         'discards a pending lazy file lookup when %s changes',

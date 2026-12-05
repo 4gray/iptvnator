@@ -2047,8 +2047,14 @@ M3U catalog refreshes keep the current projected history instead of publishing
 Default's raw `recentlyViewed` from the persisted playlist; hydration still accepts
 the new profile's projection. Post-save hydration and bulk refreshes are
 catalog-only and retain both personal collections already projected in the store.
+Remote shared-source changes hydrate through `getProjectedPlaylist`, never the raw
+household row. Refused optimistic M3U favorite edits restore that profile's durable
+projection, report the existing favorites error and leave the effect listening;
+late refusal feedback cannot overwrite the next profile's view.
 Pending Xtream and Stalker VOD starts refuse a stream or external-close result
-after the launching profile changes. A refused Xtream history confirmation ends
+after the launching profile changes. Episode stream resolution, forced external
+launch queues and watched-edit cache publication also retain their originating
+profile generation, including a switch away and back. A refused Xtream history confirmation ends
 only that write, leaving the store's listener available for later playback.
 Native external launches carry their non-Default personal scope through checkpoint
 metadata. The renderer bridge rejects foreign updates before notifying mounted

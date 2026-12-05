@@ -1,3 +1,5 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import type { FavoriteEdit } from './favorites.effect-handler';
 import { inject, Injectable, Injector } from '@angular/core';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -90,68 +92,72 @@ export class PlaylistEffects {
     private epgService?: Promise<EpgService>;
     private readonly playlistScopedEpgFetchKeys = new Map<string, string>();
 
-    updateFavorites$ = createEffect(
-        () => {
-            return this.actions$.pipe(
-                ofType(FavoritesActions.updateFavorites),
+    persistFavorites$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(
+                    FavoritesActions.updateFavorites,
+                    FavoritesActions.setFavorites
+                ),
                 withLatestFrom(
                     this.store.select(selectFavorites),
                     this.store.select(selectActivePlaylistId)
                 ),
                 filter(([, , playlistId]) => !!playlistId),
-                // The toggle, applied to the favorites as stored at write
-                // time: another device's changes to other channels stay, also
-                // when a conflict makes the write run again on a fresh read.
-                mergeMap(([{ channel }, favorites, playlistId]) => {
-                    const added = favorites.includes(channel.url);
-                    return this.playlistsService
-                        .transformPlaylistFavorites(playlistId, (current) => {
-                            const others = current.filter(
-                                (favorite) =>
-                                    favorite !== channel.url &&
-                                    favorite !== channel.id
-                            );
-                            return added ? [...others, channel.url] : others;
-                        })
-                        .pipe(
-                            tap(() => {
-                                this.favoriteMembership.notify({
-                                    sourceType: 'm3u',
-                                    playlistId,
-                                    streamUrl: channel.url,
-                                });
-                            })
-                        );
-                }),
-                tap(() => {
-                    this.notifications.success('CHANNELS.FAVORITES_UPDATED');
-                })
-            );
-        },
+                // Apply the intent to durable state so concurrent additions and removals survive.
+                mergeMap(([action, favorites, playlistId]) =>
+                    this.persistFavorites({
+                        playlistId,
+                        ...(action.type ===
+                        FavoritesActions.updateFavorites.type
+                            ? {
+                                  channel: action.channel,
+                                  added: favorites.includes(action.channel.url),
+                              }
+                            : { channelIds: action.channelIds }),
+                    })
+                )
+            ),
         { dispatch: false }
     );
 
-    setFavorites$ = createEffect(
-        () => {
-            return this.actions$.pipe(
-                ofType(FavoritesActions.setFavorites),
-                withLatestFrom(this.store.select(selectActivePlaylistId)),
-                filter(([, playlistId]) => !!playlistId),
-                // The new order, applied to the favorites as stored at write
-                // time: another device's additions stay, its removals hold.
-                mergeMap(([action, playlistId]) =>
-                    this.playlistsService.transformPlaylistFavorites(
-                        playlistId,
-                        (current) =>
-                            reorderFavorites(current, action.channelIds)
-                    )
-                )
+    private async persistFavorites(edit: FavoriteEdit): Promise<void> {
+        const requireOwner = capturePersonalScopeGuard();
+        try {
+            const { persistFavoriteEdit } =
+                await import('./favorites.effect-handler');
+            await persistFavoriteEdit(
+                this.playlistsService,
+                this.notifications,
+                this.favoriteMembership,
+                edit,
+                requireOwner
             );
-        },
-        {
-            dispatch: false,
+        } catch {
+            try {
+                requireOwner();
+            } catch {
+                return;
+            }
+            this.notifications.error('FAVORITES_SYNC.ERROR');
+            try {
+                const playlist = await firstValueFrom(
+                    this.playlistsService.getProjectedPlaylist(edit.playlistId)
+                );
+                requireOwner();
+                this.store.dispatch(
+                    FavoritesActions.hydrateFavorites({
+                        playlistId: edit.playlistId,
+                        channelIds: (playlist.favorites ?? []).filter(
+                            (id): id is string => typeof id === 'string'
+                        ),
+                    })
+                );
+            } catch {
+                /* Never reconcile through the raw household row. */
+            }
         }
-    );
+    }
 
     resolveActiveEpgProgram$ = createEffect(() => {
         return this.actions$.pipe(
@@ -746,18 +752,4 @@ export class PlaylistEffects {
     private getGlobalEpgUrls(): string[] {
         return normalizeEpgUrls(this.settingsStore.getSettings().epgUrl ?? []);
     }
-}
-
-/**
- * `current` in the order of `order`: entries `order` no longer has stay out
- * of its part, entries it never had (added elsewhere) follow it.
- */
-export function reorderFavorites<T>(
-    current: readonly T[],
-    order: readonly T[]
-): T[] {
-    const present = new Set(current);
-    const ordered = order.filter((id) => present.has(id));
-    const placed = new Set(ordered);
-    return [...ordered, ...current.filter((id) => !placed.has(id))];
 }

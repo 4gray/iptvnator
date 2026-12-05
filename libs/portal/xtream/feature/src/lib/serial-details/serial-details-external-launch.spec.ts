@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { signal } from '@angular/core';
 import type {
     ExternalPlayerSession,
@@ -77,6 +78,8 @@ function session(
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('openEpisodeExternally', () => {
+    afterEach(() => setActivePersonalScope('shared'));
+
     function host(active: ExternalPlayerSession | null) {
         const openExternalPlayback = jest.fn().mockResolvedValue(undefined);
         const closeSession = jest.fn().mockResolvedValue(undefined);
@@ -98,6 +101,26 @@ describe('openEpisodeExternally', () => {
             },
         };
     }
+
+    it('drops a forced episode launch after a profile switch while its predecessor closes', async () => {
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        const t = host(session());
+        let closed!: () => void;
+        t.closeSession.mockReturnValueOnce(
+            new Promise<void>((done) => (closed = done))
+        );
+        const pending = openEpisodeExternally(
+            t.host,
+            { ...PLAYBACK, startTime: 120 },
+            'mpv'
+        );
+        await flush();
+        setActivePersonalScope('shared');
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        closed();
+        await pending;
+        expect(t.openExternalPlayback).not.toHaveBeenCalled();
+    });
 
     it('closes the running episode of this series before launching', async () => {
         const running = session();

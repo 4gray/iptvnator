@@ -1,3 +1,5 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
@@ -8,12 +10,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import type { Channel } from '@iptvnator/shared/interfaces';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { FavoritesActions } from './actions';
 import { PlaylistEffects } from './effects';
 import { selectActivePlaylistId, selectFavorites } from './selectors';
 
-describe('PlaylistEffects updateFavorites$', () => {
+describe('PlaylistEffects persistFavorites$', () => {
+    let dispatch: jest.Mock;
     let actions$: Subject<unknown>;
     let transformPlaylistFavorites: jest.Mock;
     let storedFavorites: string[];
@@ -22,6 +25,7 @@ describe('PlaylistEffects updateFavorites$', () => {
 
     function setup(afterToggle: string[]) {
         actions$ = new Subject();
+        dispatch = jest.fn();
         notifications = { success: jest.fn(), error: jest.fn() };
         favoriteMembership = new FavoriteChannelMembershipEvents();
         transformPlaylistFavorites = jest.fn(
@@ -37,6 +41,7 @@ describe('PlaylistEffects updateFavorites$', () => {
                 {
                     provide: Store,
                     useValue: {
+                        dispatch,
                         select: (selector: unknown) =>
                             of(
                                 selector === selectFavorites
@@ -49,7 +54,11 @@ describe('PlaylistEffects updateFavorites$', () => {
                 },
                 {
                     provide: PlaylistsService,
-                    useValue: { transformPlaylistFavorites },
+                    useValue: {
+                        transformPlaylistFavorites,
+                        getProjectedPlaylist: () =>
+                            of({ _id: 'p1', favorites: [] }),
+                    },
                 },
                 { provide: EpgService, useValue: { fetchEpg: jest.fn() } },
                 { provide: Router, useValue: {} },
@@ -72,21 +81,85 @@ describe('PlaylistEffects updateFavorites$', () => {
             injector,
             () => new PlaylistEffects()
         );
-        effects.updateFavorites$.subscribe();
-        effects.setFavorites$.subscribe();
+        effects.persistFavorites$.subscribe();
     }
+
+    afterEach(() => setActivePersonalScope('shared'));
+
+    it.each(['toggle', 'reorder'])(
+        'reconciles a refused %s and keeps the effect listening',
+        async (mode) => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            storedFavorites = [];
+            setup([channel.url]);
+            transformPlaylistFavorites.mockReturnValueOnce(
+                throwError(() => new ProfileStateUnavailableError())
+            );
+            const action =
+                mode === 'toggle'
+                    ? FavoritesActions.updateFavorites({ channel })
+                    : FavoritesActions.setFavorites({
+                          channelIds: [channel.url],
+                      });
+            actions$.next(action);
+            await new Promise((done) => setTimeout(done, 0));
+            expect(dispatch).toHaveBeenCalledWith(
+                FavoritesActions.hydrateFavorites({
+                    playlistId: 'p1',
+                    channelIds: [],
+                })
+            );
+            expect(notifications.error).toHaveBeenCalledWith(
+                'FAVORITES_SYNC.ERROR'
+            );
+            expect(notifications.success).not.toHaveBeenCalled();
+            actions$.next(action);
+            await new Promise((done) => setTimeout(done, 0));
+            expect(transformPlaylistFavorites).toHaveBeenCalledTimes(2);
+        }
+    );
+
+    it.each(['before lazy load', 'during persistence'])(
+        'does not reconcile a refused favorite in another profile, %s',
+        async (stage) => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            storedFavorites = [];
+            setup([channel.url]);
+            const write = new Subject<void>();
+            transformPlaylistFavorites.mockReturnValueOnce(write);
+            actions$.next(FavoritesActions.updateFavorites({ channel }));
+            if (stage === 'during persistence')
+                await new Promise((done) => setTimeout(done, 0));
+            setActivePersonalScope('shared');
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            write.error(new ProfileStateUnavailableError());
+            await new Promise((done) => setTimeout(done, 0));
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+            expect(notifications.success).not.toHaveBeenCalled();
+            if (stage === 'before lazy load')
+                expect(transformPlaylistFavorites).not.toHaveBeenCalled();
+        }
+    );
 
     const channel = {
         id: 'legacy-channel-a',
         url: 'https://streams.example/live-a',
     } as Channel;
 
-    it("adds the toggled channel to the stored favorites, keeping others'", () => {
+    it("adds the toggled channel to the stored favorites, keeping others'", async () => {
         // This device's state did not know about the other favorite yet.
         storedFavorites = ['https://streams.example/live-b'];
         setup([channel.url]);
 
         actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((done) => setTimeout(done, 0));
 
         expect(transformPlaylistFavorites).toHaveBeenCalledWith(
             'p1',
@@ -101,7 +174,7 @@ describe('PlaylistEffects updateFavorites$', () => {
         );
     });
 
-    it('removes both stored aliases for the toggled channel and publishes its durable removal', () => {
+    it('removes both stored aliases for the toggled channel and publishes its durable removal', async () => {
         const other = 'https://streams.example/live-b';
         storedFavorites = [channel.id, channel.url, other];
         setup([]);
@@ -109,6 +182,7 @@ describe('PlaylistEffects updateFavorites$', () => {
         favoriteMembership.changed$.subscribe(removed);
 
         actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((done) => setTimeout(done, 0));
 
         expect(storedFavorites).toEqual([other]);
         expect(removed).toHaveBeenCalledWith({
@@ -118,7 +192,7 @@ describe('PlaylistEffects updateFavorites$', () => {
         });
     });
 
-    it('applies a reorder to the stored favorites', () => {
+    it('applies a reorder to the stored favorites', async () => {
         // Another device added 'http://new' and removed 'http://gone'.
         storedFavorites = ['http://a', 'http://b', 'http://new'];
         setup([]);
@@ -129,6 +203,7 @@ describe('PlaylistEffects updateFavorites$', () => {
             })
         );
 
+        await new Promise((done) => setTimeout(done, 0));
         expect(storedFavorites).toEqual(['http://b', 'http://a', 'http://new']);
     });
 });

@@ -42,7 +42,7 @@ export function initializeSourceSync(): Promise<void> {
         if (activeM3uId) {
             const url = router.url;
             const id = decodeURIComponent(activeM3uId);
-            void firstValueFrom(playlists.getPlaylistById(id))
+            void firstValueFrom(playlists.getProjectedPlaylist(id))
                 .then((playlist) => {
                     if (router.url === url && playlist?.playlist)
                         store.dispatch(

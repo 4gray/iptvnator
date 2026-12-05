@@ -169,6 +169,7 @@ export class SerialDetailsPlaybackService {
 
     constructor() {
         const switched = () => {
+            this.pageGeneration++;
             this.closeInlinePlayer();
             this.playbackPositionState.reset();
             const id = this.currentPlaylistId();

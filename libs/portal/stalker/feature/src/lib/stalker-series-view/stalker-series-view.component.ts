@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import {
     Component,
     OnDestroy,
@@ -131,6 +132,7 @@ import {
 } from './stalker-episode-playback-session-key';
 
 interface StalkerSeriesPlaybackRequestContext {
+    readonly requireProfile: () => void;
     readonly generation: number;
     readonly usesEmbeddedPlayer: boolean;
     readonly identity: StalkerEpisodePlaybackSessionIdentity | null;
@@ -408,7 +410,16 @@ export class StalkerSeriesViewComponent implements OnDestroy {
      */
     readonly isSerialSeasonsLoading = this.stalkerStore.isSerialSeasonsLoading;
 
+    private readonly profileSwitched = () => {
+        this.closeInlinePlayer();
+        this.pendingStart.set(null);
+    };
+
     constructor() {
+        window.addEventListener(
+            'iptvnator-profile-switched',
+            this.profileSwitched
+        );
         this.heroPresenter.bind({
             displayItem: this.displayItem,
             quickStart: this.quickStartButton,
@@ -1275,7 +1286,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         } catch (error) {
             // The caller's catch would read the retired generation and stay
             // silent; the user chose this launch and gets its failure.
-            if (generation !== this.seriesPlaybackRequestGeneration) return;
+            if (!this.isPlaybackRequestCurrent({ ...request, generation }))
+                return;
             this.logger.error('External episode launch failed', error);
             this.notifications.error('PORTALS.PLAYBACK_ERROR');
             return;
@@ -1327,6 +1339,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         const episodeNum = episodeState.episodeNumber;
         const episodeId = Number(episodeState.episode.id);
         const request: StalkerSeriesPlaybackRequestContext = {
+            requireProfile: capturePersonalScopeGuard(),
             generation,
             usesEmbeddedPlayer:
                 !forcePlayer && this.portalPlayer.isEmbeddedPlayer(),
@@ -1393,6 +1406,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
 
             this.closeInlinePlayer();
             if (forcePlayer) {
+                const launchRequest = {
+                    ...request,
+                    generation: this.seriesPlaybackRequestGeneration,
+                };
                 // Awaited so the start stays pending through the close of the
                 // previous player and the launch itself.
                 await this.launchQueue.run(
@@ -1401,11 +1418,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                         this.openEpisodeExternally(
                             resolvedPlayback,
                             forcePlayer,
-                            request
+                            launchRequest
                         ),
                     {
                         stillShown: () =>
-                            this.currentSeriesKey() === pendingSeriesId,
+                            this.isPlaybackRequestCurrent(launchRequest),
                         replacePlayer: () =>
                             this.replaceOwnExternalSession(
                                 resolvedPlayback.contentInfo
@@ -1437,6 +1454,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     private isPlaybackRequestCurrent(
         request: StalkerSeriesPlaybackRequestContext
     ): boolean {
+        try {
+            request.requireProfile();
+        } catch {
+            return false;
+        }
         if (request.generation !== this.seriesPlaybackRequestGeneration) {
             return false;
         }
@@ -1457,6 +1479,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        window.removeEventListener(
+            'iptvnator-profile-switched',
+            this.profileSwitched
+        );
         this.vodSeasonLoader.destroy();
         this.unsubscribePositionUpdates?.();
         this.closeInlinePlayer();
