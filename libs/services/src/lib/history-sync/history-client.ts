@@ -96,7 +96,11 @@ export class HistorySyncClient {
                 'profile_missing'
             )
                 await this.dropProfileQueues();
-            if ([404, 409].includes(response.status)) {
+            if (
+                [404, 409].includes(response.status) &&
+                scopeRefusalOf(response.status, response.body) !==
+                    'profiles_disabled'
+            ) {
                 this.contexts.delete(sourceId);
                 this.rememberContexts();
             }

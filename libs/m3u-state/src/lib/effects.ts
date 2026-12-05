@@ -123,10 +123,11 @@ export class PlaylistEffects {
 
     private async persistFavorites(edit: FavoriteEdit): Promise<void> {
         const requireOwner = capturePersonalScopeGuard();
+        let playlist: Playlist;
         try {
             const { persistFavoriteEdit } =
                 await import('./favorites.effect-handler');
-            await persistFavoriteEdit(
+            playlist = await persistFavoriteEdit(
                 this.playlistsService,
                 this.notifications,
                 this.favoriteMembership,
@@ -141,22 +142,26 @@ export class PlaylistEffects {
             }
             this.notifications.error('FAVORITES_SYNC.ERROR');
             try {
-                const playlist = await firstValueFrom(
+                playlist = await firstValueFrom(
                     this.playlistsService.getProjectedPlaylist(edit.playlistId)
                 );
-                requireOwner();
-                this.store.dispatch(
-                    FavoritesActions.hydrateFavorites({
-                        playlistId: edit.playlistId,
-                        channelIds: (playlist.favorites ?? []).filter(
-                            (id): id is string => typeof id === 'string'
-                        ),
-                    })
-                );
             } catch {
-                /* Never reconcile through the raw household row. */
+                return; /* Never reconcile through the raw household row. */
             }
         }
+        try {
+            requireOwner();
+        } catch {
+            return;
+        }
+        this.store.dispatch(
+            FavoritesActions.hydrateFavorites({
+                playlistId: edit.playlistId,
+                channelIds: (playlist.favorites ?? []).filter(
+                    (id): id is string => typeof id === 'string'
+                ),
+            })
+        );
     }
 
     resolveActiveEpgProgram$ = createEffect(() => {

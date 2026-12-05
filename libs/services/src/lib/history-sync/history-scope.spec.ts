@@ -73,6 +73,41 @@ describe('history scope', () => {
 });
 
 describe('history delivery', () => {
+    it('retains a disabled profile history context until deletion can clear its queue', async () => {
+        let record = null as HistoryRecord | null;
+        const memory: HistoryStore = {
+            read: async () => record,
+            mutate: async (_scope, update) => {
+                record = update(record);
+                return record;
+            },
+        };
+        let code = 'profiles_disabled';
+        const context = { ...base, personalScope: KIDS };
+        const client = new HistorySyncClient(memory, {
+            instanceId: 'nas',
+            deviceId: 'device',
+            consent: () => 'consent',
+            active: () => true,
+            request: async () => ({ status: 409, body: { code } }),
+            changed: jest.fn(),
+            remember: jest.fn(),
+            scope: KIDS,
+            contexts: [context],
+        });
+        await client.command('source', {
+            kind: 'touch',
+            reference: { provider: 'xtream', kind: 'movie', id: '7' },
+        });
+        await client.flush('source').catch(() => undefined);
+        await expect(client.refresh('source')).rejects.toThrow();
+        expect(client.contexts.get('source')).toEqual(context);
+        expect((await memory.read(context))?.pending).toHaveLength(1);
+        code = 'profile_missing';
+        await expect(client.refresh('source')).rejects.toThrow();
+        expect((await memory.read(context))?.pending).toHaveLength(0);
+    });
+
     it.each(['read', 'delivery'])(
         'clears every deleted-profile source queue after %s refusal, keeping Default untouched',
         async (refusal) => {

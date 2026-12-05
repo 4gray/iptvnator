@@ -1,7 +1,7 @@
 import type { PlaylistsService } from '@iptvnator/services';
 import type { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import type { NotificationService } from '@iptvnator/services/notifications';
-import type { Channel } from '@iptvnator/shared/interfaces';
+import type { Playlist, Channel } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 
 export type FavoriteEdit = { playlistId: string } & (
@@ -15,9 +15,9 @@ export async function persistFavoriteEdit(
     membership: Pick<FavoriteChannelMembershipEvents, 'notify'>,
     edit: FavoriteEdit,
     requireOwner: () => void
-): Promise<void> {
+): Promise<Playlist> {
     requireOwner();
-    await firstValueFrom(
+    const playlist = await firstValueFrom(
         service.transformPlaylistFavorites(edit.playlistId, (current) => {
             if ('channelIds' in edit)
                 return reorderFavorites(current, edit.channelIds);
@@ -38,6 +38,7 @@ export async function persistFavoriteEdit(
         });
         notifications.success('CHANNELS.FAVORITES_UPDATED');
     }
+    return playlist;
 }
 
 /** Preserve concurrent additions and removals while applying a requested order. */

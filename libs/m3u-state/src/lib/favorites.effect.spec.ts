@@ -17,6 +17,7 @@ import { selectActivePlaylistId, selectFavorites } from './selectors';
 
 describe('PlaylistEffects persistFavorites$', () => {
     let dispatch: jest.Mock;
+    let getProjectedPlaylist: jest.Mock;
     let actions$: Subject<unknown>;
     let transformPlaylistFavorites: jest.Mock;
     let storedFavorites: string[];
@@ -26,12 +27,13 @@ describe('PlaylistEffects persistFavorites$', () => {
     function setup(afterToggle: string[]) {
         actions$ = new Subject();
         dispatch = jest.fn();
+        getProjectedPlaylist = jest.fn(() => of({ _id: 'p1', favorites: [] }));
         notifications = { success: jest.fn(), error: jest.fn() };
         favoriteMembership = new FavoriteChannelMembershipEvents();
         transformPlaylistFavorites = jest.fn(
             (_id: string, transform: (current: string[]) => string[]) => {
                 storedFavorites = transform(storedFavorites);
-                return of(undefined);
+                return of({ _id: 'p1', favorites: storedFavorites });
             }
         );
         const injector = Injector.create({
@@ -56,8 +58,7 @@ describe('PlaylistEffects persistFavorites$', () => {
                     provide: PlaylistsService,
                     useValue: {
                         transformPlaylistFavorites,
-                        getProjectedPlaylist: () =>
-                            of({ _id: 'p1', favorites: [] }),
+                        getProjectedPlaylist,
                     },
                 },
                 { provide: EpgService, useValue: { fetchEpg: jest.fn() } },
@@ -147,6 +148,38 @@ describe('PlaylistEffects persistFavorites$', () => {
                 expect(transformPlaylistFavorites).not.toHaveBeenCalled();
         }
     );
+
+    it('republishes a newer successful edit after an older failed edit recovery read', async () => {
+        storedFavorites = [];
+        setup([channel.url]);
+        const recovery = new Subject<{ _id: string; favorites: string[] }>();
+        getProjectedPlaylist.mockReturnValueOnce(recovery);
+        transformPlaylistFavorites.mockReturnValueOnce(
+            throwError(() => new Error('offline'))
+        );
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((done) => setTimeout(done, 0));
+        const newer = new Subject<{ _id: string; favorites: string[] }>();
+        transformPlaylistFavorites.mockReturnValueOnce(newer);
+        actions$.next(
+            FavoritesActions.setFavorites({
+                channelIds: ['https://streams.example/newer'],
+            })
+        );
+        await new Promise((done) => setTimeout(done, 0));
+        recovery.next({ _id: 'p1', favorites: [] });
+        recovery.complete();
+        await new Promise((done) => setTimeout(done, 0));
+        newer.next({ _id: 'p1', favorites: ['https://streams.example/newer'] });
+        newer.complete();
+        await new Promise((done) => setTimeout(done, 0));
+        expect(dispatch).toHaveBeenLastCalledWith(
+            FavoritesActions.hydrateFavorites({
+                playlistId: 'p1',
+                channelIds: ['https://streams.example/newer'],
+            })
+        );
+    });
 
     const channel = {
         id: 'legacy-channel-a',

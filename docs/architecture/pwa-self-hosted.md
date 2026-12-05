@@ -1996,7 +1996,9 @@ own. A `409 profile_missing` for one scope drops that scope's queue, a
 (activity no longer aborts the pass; favorites no longer retries forever). History
 delivers only the client's own scope, so a switch flushes the old scope first, and a
 deleted profile's history queues for every cached source are dropped on
-`profile_missing`, without clearing another profile's records. In activity settings,
+`profile_missing`, without clearing another profile's records. A temporary
+`profiles_disabled` refusal retains history's verified source contexts as well as
+their records, so later delivery or deletion cleanup can still address them. In activity settings,
 the pending count and the choices to send or keep parked progress local apply
 only to the active profile.
 
@@ -2050,8 +2052,12 @@ catalog-only and retain both personal collections already projected in the store
 Remote shared-source changes hydrate through `getProjectedPlaylist`, never the raw
 household row. Refused optimistic M3U favorite edits restore that profile's durable
 projection, report the existing favorites error and leave the effect listening;
-late refusal feedback cannot overwrite the next profile's view.
-Pending Xtream and Stalker VOD starts refuse a stream or external-close result
+late refusal feedback cannot overwrite the next profile's view. Successful writes
+also publish their durable favorites, so an older recovery read cannot leave newer
+edits hidden. Pinned alternate-copy Resume lookups clear and reload on a profile
+switch, retiring pending lookups even when the pinned copy stays the same.
+Pending Xtream and Stalker VOD starts, including Stalker Search and explicit menu
+launches, refuse a stream or external-close result
 after the launching profile changes. Episode stream resolution, forced external
 launch queues and watched-edit cache publication also retain their originating
 profile generation, including a switch away and back. A refused Xtream history confirmation ends
