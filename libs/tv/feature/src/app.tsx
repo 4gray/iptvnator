@@ -40,8 +40,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video);
     const backendUnavailable = useBackendUnavailable({
+        enabled: tv.connectionEnabled,
         connecting: tv.connecting,
         backendConnected: tv.backend.connected,
+        providerReady: tv.ready > 0,
         server: tv.data.backend,
         retry: tv.retryConnection,
     });

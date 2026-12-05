@@ -4,16 +4,20 @@ export const backendUnavailableMessage = (server: string) =>
     `Can't reach the IPTVnator server at ${server}`;
 
 interface BackendUnavailableInput {
+    enabled: boolean;
     connecting: boolean;
     backendConnected: boolean;
+    providerReady: boolean;
     server: string;
 }
 
 /** Times an uninterrupted initial connection without cancelling its underlying retry. */
 export class BackendUnavailableMonitor {
     private timer?: ReturnType<typeof setTimeout>;
+    private enabled = false;
     private connecting = false;
     private backendConnected = false;
+    private providerReady = false;
     private server = '';
     private unreachableServer = '';
 
@@ -28,12 +32,18 @@ export class BackendUnavailableMonitor {
     }
 
     update(input: BackendUnavailableInput) {
+        this.enabled = input.enabled;
         this.connecting = input.connecting;
         this.backendConnected = input.backendConnected;
+        this.providerReady = input.providerReady;
         this.server = input.server;
-        if (!this.active()) {
+        if (this.healthy() || !this.enabled || !this.server) {
             this.cancelTimer();
             this.setUnreachableServer('');
+            return;
+        }
+        if (!this.connecting) {
+            this.cancelTimer();
             return;
         }
         if (this.unreachableServer && this.unreachableServer !== input.server)
@@ -52,9 +62,16 @@ export class BackendUnavailableMonitor {
         this.cancelTimer();
     }
 
+    private healthy() {
+        return this.backendConnected || this.providerReady;
+    }
+
     private active() {
         return (
-            this.connecting && !this.backendConnected && this.server.length > 0
+            this.enabled &&
+            this.connecting &&
+            !this.healthy() &&
+            this.server.length > 0
         );
     }
 
