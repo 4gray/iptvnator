@@ -40,13 +40,14 @@ fingerprint matches, and ping `get_events` at the profile cadence (default
 
 ## Series Contract
 
-Inside Stalker portal code, `isStalkerSeriesFlag()` is the canonical predicate
-and accepts exactly `true`, `1`, and `'1'`. `normalizeStalkerSeriesFlag()`
-delegates to it and produces the normalized positive marker `true` or
-`undefined`. The activity normalizer in shared interfaces keeps its
-dependency-neutral equivalent for favorites/recent and dashboard
-classification. Preserve all three modes: regular `/series`, VOD with embedded
-`series[]`, and lazy Ministra VOD `is_series`.
+Inside Stalker portal code, `isStalkerSeriesFlag()` is the canonical
+`is_series` predicate and accepts exactly `true`, `1`, and `'1'`;
+`normalizeStalkerSeriesFlag()` produces `true` or `undefined`. Shared
+interfaces keep the dependency-neutral equivalent. `isStalkerInlineSeriesFlag()`
+recognizes scalar `series` markers (`true`, `1`, `'1'`, case-insensitive
+`'true'`); arrays stay embedded episode lists. Preserve regular `/series`,
+embedded `series[]`, and lazy VOD series markers (`is_series` or scalar
+`series`).
 
 Favorites/recent preserve the normalized positive marker and VOD origin so
 reopening still uses the correct lazy or embedded mode. Keep quick-start
