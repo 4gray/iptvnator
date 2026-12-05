@@ -554,6 +554,38 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         expect(resolvePlayback).toHaveBeenCalledTimes(1);
     });
 
+    it('releases a held Play for the incoming series after the outgoing batch settles', async () => {
+        const [firstId, secondId] = await startWithTwoLoadedEpisodes();
+        const resolvePlayback = jest
+            .spyOn(TestBed.inject(StalkerStore), 'resolveVodPlayback')
+            .mockResolvedValue(null as never);
+        let finishSave!: () => void;
+        savePlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (finishSave = resolve))
+        );
+        const component = fixture.componentInstance;
+        const batch = component.handleSeasonPlaybackToggleRequested(
+            seasonToggleRequest([firstId, secondId], true)
+        );
+        await Promise.resolve();
+        selectedItem.set(createVodItem(SERIES_B_ID));
+        vodSeriesSeasonsResource.set([createSeason(SERIES_B_ID)]);
+        await settle();
+        component.vodSeriesSeasons.set([
+            createSeason(SERIES_B_ID, [
+                createProviderEpisode('synthetic-b-episode'),
+            ]),
+        ]);
+        await settle();
+        expect(component.mappedSeasons()['1'][0]).toBeDefined();
+        component.onEpisodeClicked(component.mappedSeasons()['1'][0]);
+        expect(resolvePlayback).not.toHaveBeenCalled();
+        finishSave();
+        await batch;
+        await settle();
+        expect(resolvePlayback).toHaveBeenCalledTimes(1);
+    });
+
     it('drops an episode held during a batch once the viewer switched series', async () => {
         const [firstId, secondId] = await startWithTwoLoadedEpisodes();
         const store = TestBed.inject(StalkerStore);

@@ -217,6 +217,46 @@ describe('StalkerSeriesViewComponent playback session key', () => {
         }
     );
 
+    it('retires lazy Quick Start during season hydration, including a profile round trip', async () => {
+        setLazySeries('50001', 'synthetic-episode');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const component = fixture.componentInstance;
+        const waiting = deferred<boolean>();
+        const season = component.vodSeriesSeasons()[0];
+        let loaded = false;
+        jest.spyOn(component, 'loadEpisodesForSeason').mockReturnValue(
+            waiting.promise
+        );
+        jest.spyOn(component, 'quickStartAction').mockImplementation(() =>
+            loaded
+                ? ({
+                      disabled: false,
+                      action: {
+                          episode: Object.values(
+                              component.mappedSeasons()
+                          )[0][0],
+                      },
+                  } as never)
+                : ({
+                      disabled: false,
+                      lazySeason: { ...season, episodes: [] },
+                  } as never)
+        );
+        const start = component.playQuickStartEpisode();
+        expect(component.loadEpisodesForSeason).toHaveBeenCalledTimes(1);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        setActivePersonalScope('shared');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        loaded = true;
+        waiting.resolve(true);
+        await start;
+        await fixture.whenStable();
+        expect(resolveVodPlayback).not.toHaveBeenCalled();
+        expect(component.inlinePlayback()).toBeNull();
+    });
+
     it('closes the outgoing inline episode immediately on profile switch', async () => {
         await playFirstEpisode();
         expect(fixture.componentInstance.inlinePlayback()).not.toBeNull();

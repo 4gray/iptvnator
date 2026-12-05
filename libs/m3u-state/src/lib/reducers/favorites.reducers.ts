@@ -16,6 +16,14 @@ export const favoritesReducers = [
             const playlist = state.playlists.entities[selectedId];
             if (!selectedId || !playlist) return state;
 
+            const hydration =
+                action.type === FavoritesActions.hydrateFavorites.type;
+            if (
+                !hydration &&
+                state.favoritesReady &&
+                !state.favoritesReady.includes(selectedId)
+            )
+                return state;
             let favorites: string[];
             if (action.type === FavoritesActions.updateFavorites.type) {
                 const { channel } = action;
@@ -34,6 +42,11 @@ export const favoritesReducers = [
             }
             return {
                 ...state,
+                ...(hydration &&
+                state.favoritesReady &&
+                !state.favoritesReady.includes(selectedId)
+                    ? { favoritesReady: [...state.favoritesReady, selectedId] }
+                    : {}),
                 playlists: playlistsAdapter.updateOne(
                     { id: selectedId, changes: { favorites } },
                     state.playlists

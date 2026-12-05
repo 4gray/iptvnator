@@ -23,6 +23,7 @@ function setup(waitForActivity?: () => Promise<void>) {
     const tvWindow = Object.assign(window, {
         TvShell: shell,
         iptvnatorAndroidPlaybackEnabled: true,
+        iptvnatorAndroidScopedCheckpoints: true,
     });
     const events: string[] = [];
     const storedVolume = localStorage.getItem('volume');
@@ -109,6 +110,7 @@ function setup(waitForActivity?: () => Promise<void>) {
     const clear = () => {
         Reflect.deleteProperty(tvWindow, 'TvShell');
         Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidPlaybackEnabled');
+        Reflect.deleteProperty(tvWindow, 'iptvnatorAndroidScopedCheckpoints');
         if (storedVolume === null) localStorage.removeItem('volume');
         else localStorage.setItem('volume', storedVolume);
         if (storedAudibleVolume === null)
@@ -173,6 +175,36 @@ it('cancels the posted native launch when retrying the web player', () => {
         reply(id, true);
         expect(events).toEqual([]);
     } finally {
+        clear();
+    }
+});
+
+it('keeps named-profile VOD on the web when the shell cannot retain checkpoint scope', () => {
+    const { clear, fixture, playback, postMessage, surface } = setup();
+    const request = {
+        title: 'Synthetic movie',
+        streamUrl: 'https://media.example.test/synthetic-movie.mp4',
+        contentInfo: {
+            playlistId: 'synthetic-source',
+            contentXtreamId: 42,
+            contentType: 'vod' as const,
+        },
+    };
+    try {
+        Reflect.deleteProperty(window, 'iptvnatorAndroidScopedCheckpoints');
+        window.dispatchEvent(
+            new Event('iptvnator:android-playback-availability')
+        );
+        expect(playback.canOpen(request)).toBe(true);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(playback.canOpen(request)).toBe(false);
+        playback.open(request, false, 0, false, surface);
+        fixture.detectChanges();
+        expect(postMessage).not.toHaveBeenCalled();
+        expect(playback.suspended()).toBe(false);
+    } finally {
+        setActivePersonalScope('shared');
         clear();
     }
 });

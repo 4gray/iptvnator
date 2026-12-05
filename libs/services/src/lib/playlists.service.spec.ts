@@ -2425,6 +2425,53 @@ describe('PlaylistsService', () => {
                 }
             }
         );
+        it.each(['m3u', 'stalker'] as const)(
+            'retires queued %s history after a profile round trip',
+            async (provider) => {
+                let release!: () => void;
+                const pending = new Promise<void>(
+                    (resolve) => (release = resolve)
+                );
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    historySync: { active: () => true, mutate },
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    provider === 'm3u'
+                        ? service.addM3uRecentlyViewed('source', {
+                              source: 'm3u',
+                              id: 'https://streams.example.test/live',
+                              url: 'https://streams.example.test/live',
+                              title: 'Synthetic live',
+                              category_id: 'live',
+                              added_at: 1,
+                          })
+                        : service.addPortalRecentlyViewed('source', {
+                              id: '42',
+                              title: 'Synthetic live',
+                              category_id: 'itv',
+                          })
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    setActivePersonalScope('shared');
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                    release();
+                }
+            }
+        );
+
         function createBasePlaylist(id: string): Playlist {
             return {
                 _id: id,

@@ -3,7 +3,7 @@
     [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     class="channel-list app-scrollbar"
     cdkDropList
-    [cdkDropListDisabled]="hasSearchTerm()"
+    [cdkDropListDisabled]="!canFavorite() || hasSearchTerm()"
     (cdkDropListDropped)="onDrop($event)"
     id="favorites-list"
 >
@@ -42,6 +42,7 @@
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"
                 [showFavoriteButton]="true"
+                [canFavorite]="canFavorite()"
                 [isFavorite]="true"
                 (favoriteToggled)="onFavoriteToggle(channel, $event)"
             />

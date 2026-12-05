@@ -4,6 +4,8 @@ import { initialPlaylistMetaState, PlaylistMetaState } from './playlists.state';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 
 export interface PlaylistState {
+    /** Verified source IDs after a profile reset; undefined keeps ordinary Default startup ready. */
+    favoritesReady?: string[];
     active: Channel | undefined;
     activePlaybackUrl: string | null;
     activeEpgProgram: EpgProgram | undefined;

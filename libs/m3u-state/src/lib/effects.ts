@@ -62,6 +62,7 @@ import {
     selectActivePlaylistId,
     selectChannels,
     selectFavorites,
+    selectFavoritesReady,
 } from './selectors';
 import { resolveChannelEpgLookupKey } from './channel-epg-lookup.util';
 import {
@@ -76,21 +77,19 @@ import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 @Injectable({ providedIn: 'any' })
 export class PlaylistEffects {
     private actions$ = inject(Actions);
-    private playlistsService = inject(PlaylistsService);
+    readonly #playlistsService = inject(PlaylistsService);
     private dataService = inject(DataService);
     private router = inject(Router);
-    private readonly notifications = inject(NotificationService);
-    private readonly favoriteMembership = inject(
-        FavoriteChannelMembershipEvents
-    );
+    readonly #notifications = inject(NotificationService);
+    readonly #favoriteMembership = inject(FavoriteChannelMembershipEvents);
     private storage = inject(StorageMap);
-    private store = inject(Store);
+    readonly #store = inject(Store);
     private settingsStore = inject(SettingsStore);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly injector = inject(Injector);
     private epgSources = inject(EpgSourceSettingsService);
     private epgService?: Promise<EpgService>;
-    private readonly playlistScopedEpgFetchKeys = new Map<string, string>();
+    readonly #playlistScopedEpgFetchKeys = new Map<string, string>();
 
     readonly #favoriteEdits = new Map<string, FavoriteEdit>();
 
@@ -102,10 +101,11 @@ export class PlaylistEffects {
                     FavoritesActions.setFavorites
                 ),
                 withLatestFrom(
-                    this.store.select(selectFavorites),
-                    this.store.select(selectActivePlaylistId)
+                    this.#store.select(selectFavorites),
+                    this.#store.select(selectActivePlaylistId),
+                    this.#store.select(selectFavoritesReady)
                 ),
-                filter(([, , playlistId]) => !!playlistId),
+                filter(([, , playlistId, ready]) => !!playlistId && ready),
                 // Apply the intent to durable state so concurrent additions and removals survive.
                 mergeMap(([action, favorites, playlistId]) =>
                     this.#persistFavorites({
@@ -132,18 +132,18 @@ export class PlaylistEffects {
                 const { persistFavoriteEdit } =
                     await import('./favorites.effect-handler');
                 playlist = await persistFavoriteEdit(
-                    this.playlistsService,
-                    this.notifications,
-                    this.favoriteMembership,
+                    this.#playlistsService,
+                    this.#notifications,
+                    this.#favoriteMembership,
                     edit,
                     requireOwner
                 );
             } catch {
                 try {
                     requireOwner();
-                    this.notifications.error('FAVORITES_SYNC.ERROR');
+                    this.#notifications.error('FAVORITES_SYNC.ERROR');
                     playlist = await firstValueFrom(
-                        this.playlistsService.getProjectedPlaylist(playlistId)
+                        this.#playlistsService.getProjectedPlaylist(playlistId)
                     );
                 } catch {
                     return; /* Never reconcile through the raw household row. */
@@ -156,7 +156,7 @@ export class PlaylistEffects {
             } catch {
                 return;
             }
-            this.store.dispatch(
+            this.#store.dispatch(
                 FavoritesActions.hydrateFavorites({
                     playlistId: playlistId,
                     channelIds: (playlist.favorites ?? []).filter(
@@ -173,13 +173,13 @@ export class PlaylistEffects {
     resolveActiveEpgProgram$ = createEffect(() => {
         return this.actions$.pipe(
             ofType(EpgActions.setActiveEpgProgram),
-            withLatestFrom(this.store.select(selectActive)),
+            withLatestFrom(this.#store.select(selectActive)),
             map(([action, activeChannel]) =>
                 resolveActiveEpgProgramAction(
                     action.program,
                     activeChannel,
                     () =>
-                        this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED')
+                        this.#notifications.error('EPG.TIMELINE.CATCHUP_FAILED')
                 )
             )
         );
@@ -190,8 +190,8 @@ export class PlaylistEffects {
             return this.actions$.pipe(
                 ofType(EpgActions.setActivePlaybackUrl),
                 withLatestFrom(
-                    this.store.select(selectActive),
-                    this.store.select(selectActivePlaylist)
+                    this.#store.select(selectActive),
+                    this.#store.select(selectActivePlaylist)
                 ),
                 tap(([action, activeChannel, activePlaylist]) => {
                     void this.openWithConfiguredExternalPlayer(
@@ -210,8 +210,8 @@ export class PlaylistEffects {
             return this.actions$.pipe(
                 ofType(EpgActions.returnToLivePlayback),
                 withLatestFrom(
-                    this.store.select(selectActive),
-                    this.store.select(selectActivePlaylist)
+                    this.#store.select(selectActive),
+                    this.#store.select(selectActivePlaylist)
                 ),
                 filter(([, activeChannel]) => Boolean(activeChannel?.url)),
                 tap(([, activeChannel, activePlaylist]) => {
@@ -231,7 +231,7 @@ export class PlaylistEffects {
             ofType(ChannelActions.setActiveChannel),
             // Skip the effect entirely when channel is falsy
             filter((action) => !!action.channel),
-            withLatestFrom(this.store.select(selectActivePlaylist)),
+            withLatestFrom(this.#store.select(selectActivePlaylist)),
             map(([action, activePlaylist]) => {
                 const { channel } = action;
                 const parentalLaunch = this.captureExternalLaunch();
@@ -313,7 +313,7 @@ export class PlaylistEffects {
                 PlaylistActions.loadSharedPlaylists
             ),
             switchMap((action) =>
-                defer(() => this.playlistsService.getAllPlaylists()).pipe(
+                defer(() => this.#playlistsService.getAllPlaylists()).pipe(
                     // Recreate the storage request once for transient failures.
                     // A final failure is state, not an empty source inventory.
                     retry({ count: 1, delay: 300 }),
@@ -404,7 +404,7 @@ export class PlaylistEffects {
             this.actions$.pipe(
                 ofType(PlaylistActions.playlistRemovalCommitted),
                 tap(({ playlistId }) =>
-                    this.playlistScopedEpgFetchKeys.delete(playlistId)
+                    this.#playlistScopedEpgFetchKeys.delete(playlistId)
                 )
             ),
         { dispatch: false }
@@ -424,7 +424,7 @@ export class PlaylistEffects {
                 }),
                 filter((action) => action.persist !== false),
                 switchMap((action) =>
-                    persistPlaylistUpdate(this.playlistsService, action).pipe(
+                    persistPlaylistUpdate(this.#playlistsService, action).pipe(
                         tap((persisted) =>
                             this.publishRefresh(
                                 persisted,
@@ -443,7 +443,7 @@ export class PlaylistEffects {
             ofType(PlaylistActions.parsePlaylist),
             mergeMap((action) =>
                 from(
-                    this.playlistsService
+                    this.#playlistsService
                         .handlePlaylistParsing(
                             action.uploadType,
                             action.playlist,
@@ -483,7 +483,7 @@ export class PlaylistEffects {
                     if ('isTemporary' in action && action.isTemporary) {
                         return EMPTY;
                     }
-                    return this.playlistsService
+                    return this.#playlistsService
                         .addPlaylist(action.playlist)
                         .pipe(
                             tap((saved) => {
@@ -491,7 +491,7 @@ export class PlaylistEffects {
                                 this.fetchPlaylistScopedEpg(playlist);
                                 this.navigateToPlaylist(playlist);
                                 if (playlist._id !== action.playlist._id) {
-                                    this.store.dispatch(
+                                    this.#store.dispatch(
                                         PlaylistActions.playlistRemovalCommitted(
                                             { playlistId: action.playlist._id }
                                         )
@@ -501,18 +501,18 @@ export class PlaylistEffects {
                                     playlist.sourceSyncBase ||
                                     playlist._id !== action.playlist._id
                                 ) {
-                                    this.store.dispatch(
+                                    this.#store.dispatch(
                                         PlaylistActions.loadSharedPlaylists()
                                     );
                                 }
                             }),
                             catchError(() => {
-                                this.store.dispatch(
+                                this.#store.dispatch(
                                     PlaylistActions.playlistRemovalCommitted({
                                         playlistId: action.playlist._id,
                                     })
                                 );
-                                this.store.dispatch(
+                                this.#store.dispatch(
                                     PlaylistActions.loadPlaylists()
                                 );
                                 return EMPTY;
@@ -538,7 +538,7 @@ export class PlaylistEffects {
                 }),
                 filter((action) => action.persist !== false),
                 switchMap((action) =>
-                    this.playlistsService
+                    this.#playlistsService
                         .updatePlaylistMeta(action.playlist)
                         .pipe(
                             tap(() => {
@@ -564,7 +564,7 @@ export class PlaylistEffects {
             return this.actions$.pipe(
                 ofType(PlaylistActions.updatePlaylistPositions),
                 switchMap((action) =>
-                    this.playlistsService.updatePlaylistPositions(
+                    this.#playlistsService.updatePlaylistPositions(
                         action.positionUpdates
                     )
                 )
@@ -578,7 +578,7 @@ export class PlaylistEffects {
             return this.actions$.pipe(
                 ofType(PlaylistActions.addManyPlaylists),
                 switchMap((action) =>
-                    this.playlistsService.addManyPlaylists(action.playlists)
+                    this.#playlistsService.addManyPlaylists(action.playlists)
                 )
             );
         },
@@ -590,7 +590,7 @@ export class PlaylistEffects {
             return this.actions$.pipe(
                 ofType(PlaylistActions.updateManyPlaylists),
                 switchMap((action) =>
-                    this.playlistsService
+                    this.#playlistsService
                         .updateManyPlaylists(action.playlists)
                         .pipe(
                             tap((persisted) => {
@@ -609,8 +609,8 @@ export class PlaylistEffects {
         return this.actions$.pipe(
             ofType(ChannelActions.setAdjacentChannelAsActive),
             withLatestFrom(
-                this.store.select(selectChannels),
-                this.store.select(selectActive)
+                this.#store.select(selectChannels),
+                this.#store.select(selectActive)
             ),
             map(([action, channels, activeChannel]) => {
                 let adjacentChannel;
@@ -657,7 +657,7 @@ export class PlaylistEffects {
 
     private publishRefresh(playlist: Playlist, force = false): void {
         if (playlist.playlist)
-            this.store.dispatch(
+            this.#store.dispatch(
                 PlaylistActions.hydrateSharedPlaylist({
                     playlistId: playlist._id,
                     playlist,
@@ -677,10 +677,10 @@ export class PlaylistEffects {
         const plan = resolvePlaylistScopedEpgFetchPlan(
             playlist,
             this.getGlobalEpgUrls(),
-            this.playlistScopedEpgFetchKeys.get(playlist._id),
+            this.#playlistScopedEpgFetchKeys.get(playlist._id),
             options
         );
-        this.playlistScopedEpgFetchKeys.set(playlist._id, plan.key);
+        this.#playlistScopedEpgFetchKeys.set(playlist._id, plan.key);
 
         if (!plan.shouldFetch) {
             return;
@@ -706,9 +706,9 @@ export class PlaylistEffects {
             const plan = resolvePlaylistScopedEpgFetchPlan(
                 playlist,
                 globalEpgUrls,
-                this.playlistScopedEpgFetchKeys.get(playlist._id)
+                this.#playlistScopedEpgFetchKeys.get(playlist._id)
             );
-            this.playlistScopedEpgFetchKeys.set(playlist._id, plan.key);
+            this.#playlistScopedEpgFetchKeys.set(playlist._id, plan.key);
 
             if (!plan.shouldFetch) {
                 continue;
@@ -748,7 +748,7 @@ export class PlaylistEffects {
         } catch {
             if (this.epgService === loading) {
                 this.epgService = undefined;
-                this.playlistScopedEpgFetchKeys.clear();
+                this.#playlistScopedEpgFetchKeys.clear();
             }
             console.error('Could not load the EPG service.');
             return;

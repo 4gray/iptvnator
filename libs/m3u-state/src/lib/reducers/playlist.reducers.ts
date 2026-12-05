@@ -30,6 +30,7 @@ function retainPersonalProjection(current?: PlaylistMeta) {
 export const playlistReducers = [
     on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
         ...state,
+        favoritesReady: [],
         playlists: playlistsAdapter.map(
             (playlist) => ({ ...playlist, favorites: [], recentlyViewed: [] }),
             state.playlists

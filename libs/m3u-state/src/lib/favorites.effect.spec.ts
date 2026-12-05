@@ -13,11 +13,16 @@ import type { Channel } from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { FavoritesActions } from './actions';
 import { PlaylistEffects } from './effects';
-import { selectActivePlaylistId, selectFavorites } from './selectors';
+import {
+    selectActivePlaylistId,
+    selectFavorites,
+    selectFavoritesReady,
+} from './selectors';
 
 describe('PlaylistEffects persistFavorites$', () => {
     let activePlaylist: BehaviorSubject<string>;
     let optimistic: BehaviorSubject<string[]>;
+    let ready: BehaviorSubject<boolean>;
     let dispatch: jest.Mock;
     let getProjectedPlaylist: jest.Mock;
     let actions$: Subject<unknown>;
@@ -30,6 +35,7 @@ describe('PlaylistEffects persistFavorites$', () => {
         actions$ = new Subject();
         activePlaylist = new BehaviorSubject('p1');
         optimistic = new BehaviorSubject(afterToggle);
+        ready = new BehaviorSubject(true);
         dispatch = jest.fn((action) => {
             if (action.type === FavoritesActions.hydrateFavorites.type)
                 optimistic.next(action.channelIds);
@@ -54,9 +60,11 @@ describe('PlaylistEffects persistFavorites$', () => {
                         select: (selector: unknown) =>
                             selector === selectActivePlaylistId
                                 ? activePlaylist
-                                : selector === selectFavorites
-                                  ? optimistic
-                                  : of(undefined),
+                                : selector === selectFavoritesReady
+                                  ? ready
+                                  : selector === selectFavorites
+                                    ? optimistic
+                                    : of(undefined),
                     },
                 },
                 {
@@ -91,6 +99,20 @@ describe('PlaylistEffects persistFavorites$', () => {
     }
 
     afterEach(() => setActivePersonalScope('shared'));
+
+    it('does not persist a toggle until incoming membership has hydrated', async () => {
+        storedFavorites = [];
+        setup([channel.url]);
+        ready.next(false);
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(transformPlaylistFavorites).not.toHaveBeenCalled();
+        expect(dispatch).not.toHaveBeenCalled();
+        ready.next(true);
+        actions$.next(FavoritesActions.updateFavorites({ channel }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(transformPlaylistFavorites).toHaveBeenCalledTimes(1);
+    });
 
     it.each(['toggle', 'reorder'])(
         'reconciles a refused %s and keeps the effect listening',

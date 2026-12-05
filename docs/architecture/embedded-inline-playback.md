@@ -169,7 +169,10 @@ listener loads only with the Android bridge. If its module fails to load, startu
 continues and Android keeps the pending checkpoint for a later page load.
 The listener saves through the portal resume
 store for the original WebView origin and source profile. A page in another
-profile leaves the checkpoint pending. A profile switch retires the web session
+profile leaves the checkpoint pending. The shell advertises
+`iptvnatorAndroidScopedCheckpoints` with playback availability. Native handoff for
+a named profile requires that capability; older APKs keep playback in the web
+engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
 and closes a dispatched native launch with `finishNative`, retaining its launch
 scope and checkpoint. A deferred launch is cancelled before posting. Older shells
 that do not implement `finishNative` keep the original native session until it

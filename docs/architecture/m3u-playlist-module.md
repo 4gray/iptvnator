@@ -2358,7 +2358,9 @@ The [self-hosted favorites contract](pwa-self-hosted.md#favorites-synchronizatio
 keeps M3U URL-based membership: duplicate URLs share a favorite. Version 1 hashes
 the exact URL and resolves legacy IDs through the local catalog, without title or
 tvg-id inference. Explicit favorite actions use the optional composition bridge;
-source/refresh writes never infer uploads from playlist snapshots. Original local
+source/refresh writes never infer uploads from playlist snapshots. A profile
+switch marks membership unknown per source until its projection hydrates; heart
+buttons and favorite reorders remain disabled while the catalog stays playable. Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
 A playlist read captures the profile before it joins the write queue. If the
@@ -2375,7 +2377,9 @@ exact URL-based membership and resolves received hashes against this source's
 current channel catalog. Duplicate URLs share one history entry; names, tvg-id and
 random local channel IDs do not establish a match. A refused profile history
 confirmation is handled without updating Default metadata or raising an unhandled
-playback promise; subsequent confirmations remain usable. Playback-confirmation ownership
+playback promise; subsequent confirmations remain usable. Queued history writes
+capture the profile generation before joining the playlist queue, so an A→B→A
+round trip cannot revive an earlier confirmation. Playback-confirmation ownership
 is captured before waiting and retired with its source/profile generation, including
 a switch away and back. Legacy rows remain
 local until explicit preview/import; URL and credential-bearing metadata do not

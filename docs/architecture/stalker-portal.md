@@ -1876,12 +1876,16 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
   release it is dropped when the series is no longer shown. Otherwise
   `replacePlayer` closes what the launch opened before the choice starts, and
   an unconfirmed close drops the choice.
+- Lazy-series Quick Start captures the profile generation and series owner before
+  season hydration, and rechecks both before starting or recursing.
 - An episode chosen while a watched or reset batch runs is held in one slot
   tagged with its series; the last choice wins. When the batch settles it
   goes through the usual gates only if that series is still shown: episode
   identities overlap across series. A profile switch retires the outgoing batch's
   UI gate and held choice immediately. Its late completion cannot release or clear
-  a newer profile's batch or swallow an episode chosen after the switch.
+  a newer profile's batch or swallow an episode chosen after the switch. The
+  held choice keeps its own series key: a batch for series A may release a choice
+  for series B now shown, provided the batch generation was not retired.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):

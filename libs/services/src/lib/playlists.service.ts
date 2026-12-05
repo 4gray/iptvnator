@@ -1435,24 +1435,24 @@ export class PlaylistsService {
     }
 
     private historyMutation(playlistId: string, action: HistoryPlaylistAction) {
-        const scope = activePersonalScope();
+        const requireScope = capturePersonalScopeGuard();
         return this.serializePlaylistWrite(playlistId, async () => {
             const { mutatePlaylistHistory } =
                 await import('./playlist-history');
             const playlist = await firstValueFrom(
                 this.getPlaylistById(playlistId)
             );
-            requirePersonalScope(scope);
+            requireScope();
             const result = await mutatePlaylistHistory(
                 playlist,
                 action,
                 this.historySync,
                 (row) => {
-                    requirePersonalScope(scope);
+                    requireScope();
                     return this.persistPlaylistMutation(row);
                 }
             );
-            requirePersonalScope(scope);
+            requireScope();
             return result;
         });
     }

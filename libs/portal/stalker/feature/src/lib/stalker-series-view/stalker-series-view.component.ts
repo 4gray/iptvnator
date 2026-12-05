@@ -1101,7 +1101,20 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
 
         if (quickStart.lazySeason) {
-            await this.loadAndPlayVodSeriesSeason(quickStart.lazySeason);
+            const owner = this.seriesPlaybackOwnerKey();
+            const profile = capturePersonalScopeGuard();
+            const current = () => {
+                try {
+                    profile();
+                } catch {
+                    return false;
+                }
+                return this.seriesPlaybackOwnerKey() === owner;
+            };
+            await this.loadAndPlayVodSeriesSeason(
+                quickStart.lazySeason,
+                current
+            );
         }
     }
 
@@ -1610,9 +1623,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
 
     private async loadAndPlayVodSeriesSeason(
         season: VodSeriesSeasonVm,
+        current: () => boolean,
         visitedSeasonIds = new Set<string>()
     ): Promise<void> {
-        if (visitedSeasonIds.has(season.id)) {
+        if (!current() || visitedSeasonIds.has(season.id)) {
             return;
         }
         visitedSeasonIds.add(season.id);
@@ -1621,6 +1635,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             await this.loadEpisodesForSeason(season);
         }
 
+        if (!current()) return;
         const quickStart = this.quickStartAction();
         if (!quickStart || quickStart.disabled) {
             return;
@@ -1634,6 +1649,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         if (quickStart.lazySeason) {
             await this.loadAndPlayVodSeriesSeason(
                 quickStart.lazySeason,
+                current,
                 visitedSeasonIds
             );
         }

@@ -2064,6 +2064,11 @@ its generation, so reads and starts already owned by that unchanged profile rema
 valid. A successful commit advances it before publishing switch events.
 
 Mounted Xtream details close the outgoing inline player before reloading progress.
+M3U membership is unknown after a profile reset until that source's
+`hydrateFavorites` arrives. Hearts and favorite reorders stay disabled in the
+sidebar/fullscreen list, and reducers/effects reject edits while unknown. The
+catalog and playback stay available. Readiness is transient and source-specific;
+ordinary Default startup retains its existing behavior.
 M3U catalog refreshes keep the current projected history instead of publishing
 Default's raw `recentlyViewed` from the persisted playlist; hydration still accepts
 the new profile's projection. Post-save hydration and bulk refreshes are

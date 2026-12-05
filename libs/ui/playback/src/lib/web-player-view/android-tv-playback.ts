@@ -42,6 +42,7 @@ type PlaybackResult = {
 type AndroidWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
+    iptvnatorAndroidScopedCheckpoints?: boolean;
 };
 
 export class AndroidTvPlayback {
@@ -69,6 +70,10 @@ export class AndroidTvPlayback {
 
     private readonly enabled = signal(
         this.window?.iptvnatorAndroidPlaybackEnabled === true
+    );
+    private readonly personalScope = signal(activePersonalScope());
+    private readonly scopedCheckpoints = signal(
+        this.window?.iptvnatorAndroidScopedCheckpoints === true
     );
     readonly isShell = typeof this.window?.TvShell?.postMessage === 'function';
     readonly failed = computed(() => this.ownedSession()?.failed === true);
@@ -115,6 +120,9 @@ export class AndroidTvPlayback {
         const availability = () => {
             const enabled = window.iptvnatorAndroidPlaybackEnabled === true;
             this.enabled.set(enabled);
+            this.scopedCheckpoints.set(
+                window.iptvnatorAndroidScopedCheckpoints === true
+            );
             if (!enabled && this.ownedSession()) this.returnToWeb();
         };
         const result = (event: Event) => {
@@ -178,6 +186,7 @@ export class AndroidTvPlayback {
             }
         };
         const profileSwitched = () => {
+            this.personalScope.set(activePersonalScope());
             const session = this.session();
             if (session && session.personalScope !== activePersonalScope())
                 this.releaseSession();
@@ -208,6 +217,7 @@ export class AndroidTvPlayback {
     canOpen(playback: ResolvedPortalPlayback): boolean {
         return (
             this.enabled() &&
+            (this.personalScope() === 'shared' || this.scopedCheckpoints()) &&
             typeof this.window?.TvShell?.postMessage === 'function' &&
             !this.parentalLock?.enabled() &&
             supportsAndroidTvStream(playback)

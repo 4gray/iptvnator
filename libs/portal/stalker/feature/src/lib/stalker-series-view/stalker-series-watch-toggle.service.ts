@@ -158,7 +158,7 @@ export class StalkerSeriesWatchToggleService {
                 SEASON_WATCH_FEEDBACK
             );
         } finally {
-            this.endWatchBatch(stillCurrent, batch);
+            this.endWatchBatch(batch);
         }
     }
 
@@ -247,7 +247,7 @@ export class StalkerSeriesWatchToggleService {
                 SERIES_WATCH_FEEDBACK
             );
         } finally {
-            this.endWatchBatch(stillCurrent, batch);
+            this.endWatchBatch(batch);
         }
     }
 
@@ -282,16 +282,12 @@ export class StalkerSeriesWatchToggleService {
      * gates, unless the viewer switched series since. Episode identities
      * overlap across series, so it must never resolve against another one.
      */
-    private endWatchBatch(stillCurrent: () => boolean, batch: number): void {
+    private endWatchBatch(batch: number): void {
         if (batch !== this.batchGeneration) return;
         this.seasonWatchBatchRunning.set(false);
         const held = this.choiceHeldForBatch;
         this.choiceHeldForBatch = null;
-        if (
-            held &&
-            held.seriesKey === this.currentSeriesKey() &&
-            stillCurrent()
-        ) {
+        if (held && held.seriesKey === this.currentSeriesKey()) {
             held.play();
         }
     }

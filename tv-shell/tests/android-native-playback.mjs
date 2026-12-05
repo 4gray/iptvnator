@@ -645,6 +645,7 @@ try {
     }).toBe(true);
     await back();
 
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidScopedCheckpoints), true);
     // A profile switch closes Media3 without revoking the outgoing checkpoint.
     // Default must leave the other profile's checkpoint pending for recovery.
     const scopedLaunch = await page.evaluate((url) => {
