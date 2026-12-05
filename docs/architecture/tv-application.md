@@ -215,7 +215,9 @@ OK toggles a checkbox without submitting its form. Closed-disclosure fields are
 excluded from entry and restoration. At a panel control boundary, Up/Down can
 scroll the remaining explanatory content without changing category.
 Phone setup is a compact action available above every category; an open QR session
-owns modal directional and Tab focus. A viewport backdrop blocks background
+owns modal directional and Tab focus. On Sources, the phone setup action precedes
+saved source rows, so ArrowUp from the first row reaches Add from phone directly.
+A viewport backdrop blocks background
 pointer access, and a focus guard rejects programmatic focus outside the dialog.
 Restoration ignores disabled controls and restores each category's saved scroll
 when its panel becomes visible. Its cancellation and committed-write rules remain

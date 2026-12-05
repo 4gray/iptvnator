@@ -72,6 +72,7 @@ export function Sources({ tv }: { tv: TvModel }) {
             <p class="muted">
                 Your subscriptions. Server sources are managed in the PWA.
             </p>
+            <PhoneSetup tv={tv} />
             <div class="source-list">
                 {tv.data.sources.map((source) => (
                     <div class="source-row" key={source.id}>
@@ -113,7 +114,6 @@ export function Sources({ tv }: { tv: TvModel }) {
                     </div>
                 ))}
             </div>
-            <PhoneSetup tv={tv} />
             <div class="filters">
                 {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
                     <button
