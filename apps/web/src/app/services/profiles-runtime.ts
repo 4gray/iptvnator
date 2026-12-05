@@ -220,17 +220,28 @@ export class ProfilesRuntime {
      * Leaves a profile that still exists without publishing early: the old
      * profile stays shown, and writes keep reaching it, until the scope moves.
      */
-    private leaveLocked(id: string, mover: Mover): void {
+    private moveAutomatically(id: string, mover: Mover): void {
         if (this.leavingTo !== undefined) return;
         this.leavingTo = id;
         const epoch = this.activeEpoch;
+        const choice = this.sessionChoice;
+        let published = false;
         const target = this.listState()?.profiles.find((p) => p.id === id);
         const scope = this.uiEnabled
             ? (target?.scope ?? DEFAULT_PERSONAL_SCOPE)
             : DEFAULT_PERSONAL_SCOPE;
-        const publish = () => {
-            if (this.activeEpoch === epoch && !this.sessionChoice)
-                this.setActive(id);
+        const publish = (): boolean => {
+            if (published) return true;
+            if (
+                this.activeEpoch !== epoch ||
+                this.sessionChoice !== choice ||
+                resolveActiveProfileId(this.listState(), this.sessionChoice) !==
+                    id
+            )
+                return false;
+            this.setActive(id);
+            published = true;
+            return true;
         };
         void mover(scope, publish)
             .catch(() => undefined)
@@ -421,11 +432,10 @@ export class ProfilesRuntime {
         if (
             this.mover &&
             next !== shown &&
-            !id &&
             list?.enabled &&
             list.profiles.some((profile) => profile.id === shown)
         )
-            this.leaveLocked(next, this.mover);
+            this.moveAutomatically(next, this.mover);
         else if (next !== this.leavingTo) this.setActive(next);
         if (
             list?.enabled &&

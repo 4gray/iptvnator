@@ -134,6 +134,7 @@ describe('ProfilesRuntime', () => {
 
     afterEach(async () => {
         TestBed.resetTestingModule();
+        setActivePersonalScope('shared');
         jest.clearAllTimers();
         jest.useRealTimers();
         Reflect.deleteProperty(document, 'hidden');
@@ -251,6 +252,46 @@ describe('ProfilesRuntime', () => {
         expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
         expect(readActiveProfileId(NAS)).toBeNull();
     });
+
+    it.each([false, true])(
+        'publishes a re-enabled remembered profile only when its scope commits, removed=%s',
+        async (removed) => {
+            writeActiveProfileId(NAS, ADULT);
+            fake.server.enabled = false;
+            const runtime = await start(true);
+            let commit!: () => boolean | void;
+            let finish!: () => void;
+            const mover = jest.fn(
+                async (_scope: PersonalScope, moved?: () => boolean | void) => {
+                    commit = moved!;
+                    await new Promise<void>((resolve) => {
+                        finish = resolve;
+                    });
+                }
+            );
+            runtime.useMover(mover);
+            fake.server.enabled = true;
+            fake.server.revision = 2;
+            await runtime.refresh();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(mover).toHaveBeenCalledWith(
+                `profile:${ADULT}`,
+                expect.any(Function)
+            );
+            if (removed) {
+                fake.server.profiles = [profile(DEFAULT_PROFILE_ID, 0)];
+                fake.server.revision = 3;
+                await runtime.refresh();
+            }
+            setActivePersonalScope(`profile:${ADULT}`);
+            expect(commit()).toBe(!removed);
+            expect(runtime.activeId()).toBe(
+                removed ? DEFAULT_PROFILE_ID : ADULT
+            );
+            finish();
+            await Promise.resolve();
+        }
+    );
 
     it('shows Default while profiles are off but keeps the stored id', async () => {
         writeActiveProfileId(NAS, ADULT);

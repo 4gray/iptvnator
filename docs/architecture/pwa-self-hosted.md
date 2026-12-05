@@ -2005,7 +2005,9 @@ history), sets the scope, fires `iptvnator-profile-switched`, re-lists every sou
 each runtime, reloads the shared playlists and projects the open playlist again, then
 fires the history, favorites and activity change events. Moving the scope immediately
 clears favorites and history from the shared playlist metadata and cancels any pending
-inventory load. Rehydrating an open playlist uses the same scoped history and
+inventory load. Re-enabling profiles restores the remembered profile only when its
+scope commits; a destination removed during the drain is refused.
+Rehydrating an open playlist uses the same scoped history and
 favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
 began before it, and gives Continue Watching a fresh episode-lookup timeout. Sync
