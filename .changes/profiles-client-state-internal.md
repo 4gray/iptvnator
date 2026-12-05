@@ -6,3 +6,6 @@ issues: [2224]
 
 Activity, favorites and history are now kept per household profile in the
 client. The profiles UI is still hidden, so nothing changes yet.
+
+Profile switches also clear mounted Resume/Watched caches immediately and keep
+multiview history confirmations with the profile that started playback.
