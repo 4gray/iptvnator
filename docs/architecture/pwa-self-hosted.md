@@ -2044,6 +2044,10 @@ before mounted views can flush during teardown. Old held positions and later
 ticks cannot persist or refill Resume caches; a fresh launch resets ownership.
 The event precedes the NgRx personal-state reset, whose synchronous subscribers
 may also tear down a player.
+A synchronous destination refusal restores the original scope without advancing
+its generation, so reads and starts already owned by that unchanged profile remain
+valid. A successful commit advances it before publishing switch events.
+
 Mounted Xtream details close the outgoing inline player before reloading progress.
 M3U catalog refreshes keep the current projected history instead of publishing
 Default's raw `recentlyViewed` from the persisted playlist; hydration still accepts
@@ -2060,7 +2064,11 @@ Pending Xtream and Stalker VOD starts, including Stalker Search and explicit men
 launches, refuse a stream or external-close result
 after the launching profile changes. Episode stream resolution, forced external
 launch queues and watched-edit cache publication also retain their originating
-profile generation, including a switch away and back. A refused Xtream history confirmation ends
+profile generation, including a switch away and back. Mounted Stalker Search clears
+its selected Resume row and inline session immediately, then reloads the same movie
+for the incoming profile; favorite resources also invalidate on that event. Movie
+watched toggles retain the same profile fence before applying a result, refreshing
+badges or publishing feedback. A refused Xtream history confirmation ends
 only that write, leaving the store's listener available for later playback.
 Native external launches carry their non-Default personal scope through checkpoint
 metadata. The renderer bridge rejects foreign updates before notifying mounted

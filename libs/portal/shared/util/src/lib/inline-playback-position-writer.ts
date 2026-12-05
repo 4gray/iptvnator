@@ -53,6 +53,13 @@ function observeProfileSwitches(): void {
     );
 }
 
+/** Profile ownership for delayed detail actions, using the same fence as inline checkpoints. */
+export function capturePlaybackProfileOwner(): () => boolean {
+    observeProfileSwitches();
+    const owner = profileGeneration;
+    return () => owner === profileGeneration;
+}
+
 function holdUntilPageHide(flush: () => void): void {
     heldWriters.add(flush);
     if (pageHideListening || typeof window === 'undefined') return;

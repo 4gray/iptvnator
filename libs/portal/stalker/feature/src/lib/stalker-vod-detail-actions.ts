@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import type { WritableSignal } from '@angular/core';
 import type { NotificationService } from '@iptvnator/services/notifications';
 import type { TranslateService } from '@ngx-translate/core';
@@ -32,14 +33,23 @@ export function beginTrackedExternalLaunch(host: {
     playbackOwnerKey(): string;
     playbackRequestId: number;
 }): PendingExternalLaunch {
+    const requireProfile = capturePersonalScopeGuard();
     let requestId = ++host.playbackRequestId;
     const ownerKey = host.playbackOwnerKey();
     const startId = host.pendingStart.begin(ownerKey);
     return {
         settle: () => host.pendingStart.settle(startId),
-        isCurrent: () =>
-            requestId === host.playbackRequestId &&
-            host.playbackOwnerKey() === ownerKey,
+        isCurrent: () => {
+            try {
+                requireProfile();
+            } catch {
+                return false;
+            }
+            return (
+                requestId === host.playbackRequestId &&
+                host.playbackOwnerKey() === ownerKey
+            );
+        },
         rebase: () => {
             requestId = host.playbackRequestId;
         },

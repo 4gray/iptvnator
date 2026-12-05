@@ -1,10 +1,43 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { signal } from '@angular/core';
 import type {
     ExternalPlayerSession,
     PlaybackPositionData,
     VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
-import { createStalkerVodDetailActions } from './stalker-vod-detail-actions';
+import {
+    beginTrackedExternalLaunch,
+    createStalkerVodDetailActions,
+} from './stalker-vod-detail-actions';
+
+describe('catalog external launch profile ownership', () => {
+    afterEach(() => setActivePersonalScope('shared'));
+    it.each([false, true])(
+        'retires a menu start across a profile switch, rebase=%s',
+        (rebase) => {
+            const host = {
+                pendingStart: {
+                    begin: jest.fn().mockReturnValue(1),
+                    settle: jest.fn(),
+                },
+                playbackOwnerKey: () => 'source:42',
+                playbackRequestId: 0,
+            };
+            const launch = beginTrackedExternalLaunch(host);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            setActivePersonalScope('shared');
+            if (rebase) {
+                host.playbackRequestId++;
+                launch.rebase();
+            }
+            expect(launch.isCurrent()).toBe(false);
+            launch.settle();
+            expect(host.pendingStart.settle).toHaveBeenCalledWith(1);
+        }
+    );
+});
 
 const MOVIE = {
     type: 'stalker',

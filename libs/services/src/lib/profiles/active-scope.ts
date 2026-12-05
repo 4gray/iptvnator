@@ -21,6 +21,24 @@ export const setActivePersonalScope = (scope: PersonalScope): void => {
     active.set(scope);
 };
 
+/** A refused synchronous commit leaves pending owners valid in the original scope. */
+export function commitPersonalScope(
+    scope: PersonalScope,
+    commit?: () => boolean | void
+): boolean {
+    const previous = activePersonalScope();
+    let accepted = false;
+    active.set(scope);
+    try {
+        accepted = commit?.() !== false;
+        return accepted;
+    } finally {
+        if (accepted) {
+            if (scope !== previous) generation++;
+        } else active.set(previous);
+    }
+}
+
 export class PersonalScopeChangedError extends Error {
     constructor() {
         super('The profile has changed');

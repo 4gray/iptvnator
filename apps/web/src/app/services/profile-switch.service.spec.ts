@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { of } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { createInlinePlaybackPositionWriter } from '@iptvnator/portal/shared/util';
@@ -356,6 +357,23 @@ describe('ProfileSwitchService', () => {
         expect(activePersonalScope()).toBe(KIDS);
         stop();
     });
+
+    it.each(['refused', 'throws'])(
+        'keeps pending owners valid when the destination %s before publication',
+        async (mode) => {
+            const { service, stop } = setup();
+            const requireOwner = capturePersonalScopeGuard();
+            const moved = () => {
+                if (mode === 'throws')
+                    throw new Error('destination unavailable');
+                return false;
+            };
+            await service.apply(KIDS, moved).catch(() => undefined);
+            expect(activePersonalScope()).toBe('shared');
+            expect(requireOwner).not.toThrow();
+            stop();
+        }
+    );
 
     it('stays on the old scope and tells no reader when the destination is refused', async () => {
         const { service, events, log, stop } = setup();

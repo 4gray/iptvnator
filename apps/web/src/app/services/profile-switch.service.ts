@@ -1,3 +1,4 @@
+import { commitPersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { EnvironmentInjector, Injectable, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -5,10 +6,7 @@ import { Store } from '@ngrx/store';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { PlaylistsService } from '@iptvnator/services';
 import { announceActivityChange } from '@iptvnator/services/activity-changes';
-import {
-    activePersonalScope,
-    setActivePersonalScope,
-} from '@iptvnator/services/profiles';
+import { activePersonalScope } from '@iptvnator/services/profiles';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { ActivitySyncRuntime } from './activity-sync-runtime';
 import { FavoritesSyncRuntime } from './favorites-sync-runtime';
@@ -112,13 +110,9 @@ export class ProfileSwitchService {
     /** False when the runtime refused the destination at commit: the scope stays where it was. */
     private move(scope: PersonalScope, moved?: () => boolean | void): boolean {
         if (scope === activePersonalScope()) return true;
-        const previous = activePersonalScope();
-        setActivePersonalScope(scope);
-        // Refused (removed or disabled meanwhile): no reader hears of a scope it never used.
-        if (moved?.() === false) {
-            setActivePersonalScope(previous);
-            return false;
-        }
+        // The destination may have disappeared while draining. A refusal
+        // must not invalidate owners in the profile that remains active.
+        if (!commitPersonalScope(scope, moved)) return false;
         // Retire outgoing writers before a synchronous store subscriber can
         // destroy a player and flush its pending checkpoint into the new scope.
         window.dispatchEvent(new Event('iptvnator-profile-switched'));
