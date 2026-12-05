@@ -60,20 +60,66 @@ function readRecentTimestamp({ playlistId, channelId }) {
 let lease = 0;
 let nextStreamPath;
 let media;
+let tailMetadataMp4;
 let manifest;
 let segment;
+let mediaPort;
+let mp4EntryHasPortalCookie = false;
+const mp4Requests = [];
 const requestedLeases = new Map();
+const mediaServer = createServer((request, response) => {
+    if (request.url !== '/tail-metadata.mp4') {
+        response.writeHead(404).end();
+        return;
+    }
+    const range = request.headers.range?.match(/^bytes=(\d+)-$/);
+    const offset = range ? Number(range[1]) : 0;
+    mp4Requests.push({
+        offset,
+        hasProviderHeaders: [
+            'cookie',
+            'authorization',
+            'x-user-agent',
+            'referer',
+        ].some((header) => request.headers[header] !== undefined),
+    });
+    const bytes = tailMetadataMp4.subarray(offset);
+    response.writeHead(range ? 206 : 200, {
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': bytes.length,
+        ...(range && {
+            'Content-Range': `bytes ${offset}-${tailMetadataMp4.length - 1}/${tailMetadataMp4.length}`,
+        }),
+    });
+    response.end(bytes);
+});
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     if (
-        ['/stream.mp4', '/hls-entry', '/interrupted.mp4'].includes(url.pathname)
+        [
+            '/stream.mp4',
+            '/hls-entry',
+            '/mp4-entry',
+            '/interrupted.mp4',
+        ].includes(url.pathname)
     ) {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
-        if (url.pathname === '/hls-entry') {
+        if (url.pathname === '/hls-entry' || url.pathname === '/mp4-entry') {
             if (requests === 1) {
-                response.writeHead(302, { Location: '/live.m3u8' }).end();
+                if (url.pathname === '/hls-entry') {
+                    response.writeHead(302, { Location: '/live.m3u8' }).end();
+                } else {
+                    mp4EntryHasPortalCookie =
+                        request.headers.cookie?.includes('mac=') === true;
+                    response
+                        .writeHead(302, {
+                            Location: `http://127.0.0.1:${mediaPort}/tail-metadata.mp4`,
+                        })
+                        .end();
+                }
             } else {
                 response.writeHead(410).end();
             }
@@ -175,6 +221,20 @@ try {
         mp4,
     ]);
     media = readFileSync(mp4);
+    const tailMetadataFile = join(temp, 'tail-metadata.mp4');
+    execFileSync('ffmpeg', [
+        '-nostdin',
+        '-loglevel',
+        'error',
+        '-stream_loop',
+        '2',
+        '-i',
+        mp4,
+        '-c',
+        'copy',
+        tailMetadataFile,
+    ]);
+    tailMetadataMp4 = readFileSync(tailMetadataFile);
     execFileSync(
         'ffmpeg',
         [
@@ -196,8 +256,11 @@ try {
     manifest = readFileSync(join(temp, 'live.m3u8'));
     segment = readFileSync(join(temp, 'live0.ts'));
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => mediaServer.listen(0, '127.0.0.1', resolve));
     port = server.address().port;
+    mediaPort = mediaServer.address().port;
     adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    adb('reverse', `tcp:${mediaPort}`, `tcp:${mediaPort}`);
     adb('shell', 'am', 'start', '-W', '-n', `${app}/.ui.MainActivity`);
     let devtoolsSocket;
     await expect
@@ -329,14 +392,48 @@ try {
             );
         });
         await action.click();
-        await expect.poll(topActivity).toContain('.ui.NativePlayerActivity');
+        if (streamPath !== 'mp4-entry') {
+            await expect
+                .poll(topActivity)
+                .toContain('.ui.NativePlayerActivity');
+        }
         await expect.poll(() => requestedLeases.has(webLease + 1)).toBe(true);
         assert.equal(
             lease,
             webLease + 1,
             'Media3 requires exactly one new portal link.'
         );
-        if (rotate) {
+        if (streamPath === 'mp4-entry') {
+            await expect
+                .poll(() => ({
+                    entryRequests: requestedLeases.get(webLease + 1),
+                    sentRangeToTarget: mp4Requests.some(
+                        ({ offset }) => offset > 0
+                    ),
+                }))
+                .toEqual({ entryRequests: 1, sentRangeToTarget: true });
+            await expect
+                .poll(topActivity)
+                .toContain('.ui.NativePlayerActivity');
+            assert.ok(
+                mp4EntryHasPortalCookie,
+                'The entry requires portal headers.'
+            );
+            assert.ok(
+                mp4Requests.every((request) => !request.hasProviderHeaders),
+                'The final media origin must never receive portal headers.'
+            );
+            const pid = adb('shell', 'pidof', app).trim();
+            await expect
+                .poll(() => adb('shell', 'dumpsys', 'audio'))
+                .toContain(`/${pid} state:started`);
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+            await page.waitForFunction(
+                () =>
+                    window.__stalkerNativeResult?.started === true &&
+                    !window.__stalkerNativeResult.failed
+            );
+        } else if (rotate) {
             const pid = adb('shell', 'pidof', app).trim();
             await expect
                 .poll(() => adb('shell', 'dumpsys', 'audio'))
@@ -462,9 +559,10 @@ try {
     await recover('Live TV', { rotate: true });
     await returnToWeb();
 
-    for (const [route, label] of [
-        ['global-favorites', 'Favorites'],
-        ['global-recent', 'Recently Viewed'],
+    for (const [route, label, streamPath] of [
+        ['global-favorites', 'Favorites', 'hls-entry'],
+        ['global-recent', 'Recently Viewed', 'interrupted.mp4'],
+        ['global-recent', 'Recently Viewed (MP4 range)', 'mp4-entry'],
     ]) {
         await page.goto(new URL(`/workspace/${route}`, page.url()).href);
         const allPlaylists = page
@@ -476,10 +574,8 @@ try {
             .locator('app-global-favorites-list [data-test-id="channel-item"]')
             .filter({ hasText: channel.name })
             .click();
-        await recover(label, {
-            streamPath:
-                route === 'global-favorites' ? 'hls-entry' : 'interrupted.mp4',
-        });
+        await recover(label, { streamPath });
+        if (streamPath === 'interrupted.mp4') await returnToWeb();
         if (route === 'global-favorites') {
             // Media3's result arrives before the asynchronous history write.
             await expect
@@ -492,7 +588,6 @@ try {
                 .toBeGreaterThanOrEqual(tuningStartedAt);
         }
     }
-    await returnToWeb();
 } finally {
     try {
         await browser?.close();
@@ -501,9 +596,12 @@ try {
         }
         if (debugPort) adb('forward', '--remove', `tcp:${debugPort}`);
         if (port) adb('reverse', '--remove', `tcp:${port}`);
+        if (mediaPort) adb('reverse', '--remove', `tcp:${mediaPort}`);
     } finally {
         server.closeAllConnections();
         server.close();
+        mediaServer.closeAllConnections();
+        mediaServer.close();
         rmSync(temp, { recursive: true, force: true });
     }
 }

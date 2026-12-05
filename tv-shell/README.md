@@ -261,8 +261,9 @@ channels with temporary links, IPTVnator asks the portal for a fresh link
 when opening Media3 or returning to the web player. This works from Live TV,
 Favorites and Recently Viewed. A live HLS stream needs a usable manifest
 endpoint for ongoing playlist requests, such as a temporary entry link that
-redirects to a stable manifest. When it detects HLS after a redirect, Media3
-opens the resolved manifest and keeps the original provider header scope.
+redirects to a stable manifest. Media3 uses the resolved URL when it detects
+HLS after a redirect or requests another byte range of a redirected MP4.
+Provider headers remain scoped to the original stream origin.
 If recovering from a network interruption would reopen the temporary entry
 link, Media3 returns to the web player so the next attempt can get a fresh link.
 DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web

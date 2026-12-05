@@ -12,6 +12,7 @@ import androidx.media3.common.util.Util;
 
 import org.tvshell.iptvnator.backend.Json;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,6 +25,7 @@ import okhttp3.Cookie;
 import okhttp3.CookieJar;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -77,7 +79,7 @@ final class NativePlaybackRequest {
             .putExtra("headers", headers);
     }
 
-    static OkHttpClient client(HttpUrl stream, Bundle headers) {
+    static OkHttpClient client(HttpUrl stream, Bundle headers, TemporaryEntry entry) {
         Headers.Builder builder = new Headers.Builder();
         if (headers != null) {
             for (String name : headers.keySet()) {
@@ -88,7 +90,10 @@ final class NativePlaybackRequest {
         // The network interceptor runs for each redirect, segment and HLS key request.
         // Provider headers never become part of OkHttp's request for another origin.
         String initialCookies = headers == null ? null : headers.getString("cookie");
-        return HTTP.newBuilder().cookieJar(new PlaybackCookies(stream, initialCookies)).addNetworkInterceptor(chain -> {
+        OkHttpClient.Builder client = HTTP.newBuilder()
+            .cookieJar(new PlaybackCookies(stream, initialCookies));
+        if (entry != null) client.addInterceptor(entry);
+        return client.addNetworkInterceptor(chain -> {
             Request request = chain.request();
             if (!sameOrigin(stream, request.url())) return chain.proceed(request);
             Request.Builder scoped = request.newBuilder();
@@ -97,6 +102,35 @@ final class NativePlaybackRequest {
             }
             return chain.proceed(scoped.build());
         }).build();
+    }
+
+    static final class TemporaryEntry implements Interceptor {
+        private final HttpUrl original;
+        private volatile HttpUrl redirected;
+
+        TemporaryEntry(HttpUrl original) {
+            this.original = original;
+        }
+
+        boolean wouldReopen(Uri requested) {
+            return redirected == null && original.toString().equals(requested.toString());
+        }
+
+        @Override
+        public Response intercept(Chain chain) throws IOException {
+            Request request = chain.request();
+            if (!original.equals(request.url())) return chain.proceed(request);
+            HttpUrl knownDestination = redirected;
+            Response response = chain.proceed(knownDestination == null
+                ? request : request.newBuilder().url(knownDestination).build());
+            HttpUrl destination = response.request().url();
+            if (response.isSuccessful() && !original.equals(destination)
+                && destination.username().isEmpty() && destination.password().isEmpty()) {
+                // Subsequent Media3 range requests still use the entry as their source URI.
+                redirected = destination;
+            }
+            return response;
+        }
     }
 
     private static boolean sameOrigin(HttpUrl origin, HttpUrl url) {

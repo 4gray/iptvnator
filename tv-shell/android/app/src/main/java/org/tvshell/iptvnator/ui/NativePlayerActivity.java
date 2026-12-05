@@ -2,7 +2,6 @@ package org.tvshell.iptvnator.ui;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -65,6 +64,7 @@ public final class NativePlayerActivity extends Activity {
     private volatile boolean retryNeedsFreshLink;
     private OkHttpClient httpClient;
     private boolean live;
+    private NativePlaybackRequest.TemporaryEntry temporaryEntry;
     private boolean hls;
     private boolean autoplay = true;
     private boolean failed;
@@ -159,13 +159,17 @@ public final class NativePlayerActivity extends Activity {
         if (httpClient == null) {
             httpClient = (OkHttpClient) getLastNonConfigurationInstance();
             if (httpClient == null) {
-                httpClient = NativePlaybackRequest.client(stream, getIntent().getBundleExtra("headers"));
+                if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+                    temporaryEntry = new NativePlaybackRequest.TemporaryEntry(stream);
+                }
+                httpClient = NativePlaybackRequest.client(stream,
+                    getIntent().getBundleExtra("headers"), temporaryEntry);
             }
         }
         OkHttpDataSource.Factory dataSource = new OkHttpDataSource.Factory(httpClient);
         DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(dataSource);
-        if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
-            Uri entry = Uri.parse(stream.toString());
+        NativePlaybackRequest.TemporaryEntry entry = temporaryEntry;
+        if (entry != null) {
             mediaSources.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
                 @Override
                 public long getRetryDelayMsFor(LoadErrorInfo error) {
@@ -173,7 +177,7 @@ public final class NativePlayerActivity extends Activity {
                     if (error.exception instanceof UnrecognizedInputFormatException) {
                         // LoadEventInfo carries the HTTP redirect destination.
                         sniffedStream = HttpUrl.parse(error.loadEventInfo.uri.toString());
-                    } else if (retryDelay != C.TIME_UNSET && entry.equals(error.loadEventInfo.dataSpec.uri)) {
+                    } else if (retryDelay != C.TIME_UNSET && entry.wouldReopen(error.loadEventInfo.dataSpec.uri)) {
                         // Retrying this request would reopen the same portal lease.
                         retryNeedsFreshLink = true;
                         return C.TIME_UNSET;
