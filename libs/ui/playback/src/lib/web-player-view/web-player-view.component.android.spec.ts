@@ -458,6 +458,9 @@ describe('Android TV playback handoff and recovery', () => {
         ['a malformed link', { ...expiringPlayback, streamUrl: 'http://' }],
         ['a canceled request without a new tune', null],
     ])('can retry web recovery after %s', async (_label, firstResult) => {
+        await TestBed.inject(SettingsStore).updateSettings({
+            parentalLockEnabled: true,
+        });
         const renewed = {
             ...expiringPlayback,
             streamUrl: 'https://media.example.test/synthetic-web.m3u8',
@@ -542,7 +545,10 @@ describe('Android TV playback handoff and recovery', () => {
         }
     );
 
-    it('renews the retained channel again when the replacement tune fails', async () => {
+    it('renews the retained channel with parental controls when the replacement tune fails', async () => {
+        await TestBed.inject(SettingsStore).updateSettings({
+            parentalLockEnabled: true,
+        });
         const available = signal(true);
         const selectionRevision = signal(0);
         const renewed = {
@@ -583,6 +589,7 @@ describe('Android TV playback handoff and recovery', () => {
         expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
             false
         );
+        expect(postMessage).not.toHaveBeenCalled();
     });
 
     it.each([

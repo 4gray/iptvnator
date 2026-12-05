@@ -270,15 +270,14 @@ export class AndroidTvPlayback {
             this.cancel(previous.id);
         afterNextRender(
             async () => {
-                if (!this.isCurrent(id)) return;
+                if (this.ownedSession()?.id !== id) return;
                 const playback = await this.resolveFresh(id, resolver, (link) =>
                     Boolean(parsePlaybackHttpUrl(link))
                 );
-                if (!this.isCurrent(id)) return;
+                const attempt = this.ownedSession();
+                if (attempt?.id !== id) return;
                 if (!playback) {
-                    const attempt = this.ownedSession();
                     if (
-                        attempt &&
                         !attempt.linkFailed &&
                         this.freshLive?.resolver() === resolver
                     ) {
