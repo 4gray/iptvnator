@@ -245,6 +245,8 @@ export class WebPlayerViewComponent implements OnDestroy {
         needsFreshLink: (playback) =>
             this.androidPlayback.needsFreshLink(playback),
         readyToResolve: () =>
+            !this.androidPlayback.refreshingWeb() &&
+            !this.androidPlayback.linkFailed() &&
             this.resolveFreshLivePlayback()?.available() === true,
         renew: () => this.recoveryActions.refreshWebLink(),
     });

@@ -197,7 +197,8 @@ handoff temporary live Stalker and Ministra links when the host supplies a
 fresh-link resolver. The player invokes it after releasing the web engine and
 discards the result if the original playback owner changed. A saved web engine
 change loads the target engine before asking for the fresh link, then mounts
-the engine with the result. A retry queued
+the engine with the result. A preference change during renewal takes effect
+after the current request settles. A retry queued
 during tuning runs if the original channel remains selected. If a link request
 is canceled for that channel without a newer tune, the player offers another
 web recovery attempt. Enabling parental controls cancels the Media3 handoff.
