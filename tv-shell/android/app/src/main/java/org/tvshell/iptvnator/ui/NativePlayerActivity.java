@@ -434,6 +434,7 @@ public final class NativePlayerActivity extends Activity {
             player.release();
             player = null;
         }
+        if (temporaryEntry != null && httpClient != null) httpClient.connectionPool().evictAll();
         super.onStop();
         // Other ways of leaving the player may stop it without a user leave hint.
         if (!isFinishing() && !isChangingConfigurations()) finish();

@@ -66,23 +66,11 @@ let segment;
 let mediaPort;
 let mp4EntryHasPortalCookie = false;
 const mp4Requests = [];
+const directMp4Offsets = [];
 const requestedLeases = new Map();
-const mediaServer = createServer((request, response) => {
-    if (request.url !== '/tail-metadata.mp4') {
-        response.writeHead(404).end();
-        return;
-    }
+function serveTailMetadataMp4(request, response) {
     const range = request.headers.range?.match(/^bytes=(\d+)-$/);
     const offset = range ? Number(range[1]) : 0;
-    mp4Requests.push({
-        offset,
-        hasProviderHeaders: [
-            'cookie',
-            'authorization',
-            'x-user-agent',
-            'referer',
-        ].some((header) => request.headers[header] !== undefined),
-    });
     const bytes = tailMetadataMp4.subarray(offset);
     response.writeHead(range ? 206 : 200, {
         'Content-Type': 'video/mp4',
@@ -93,6 +81,23 @@ const mediaServer = createServer((request, response) => {
         }),
     });
     response.end(bytes);
+    return offset;
+}
+const mediaServer = createServer((request, response) => {
+    if (request.url !== '/tail-metadata.mp4') {
+        response.writeHead(404).end();
+        return;
+    }
+    mp4Requests.push({
+        offset: serveTailMetadataMp4(request, response),
+        hasProviderHeaders: [
+            'cookie',
+            'authorization',
+            'x-user-agent',
+            'referer',
+            'origin',
+        ].some((header) => request.headers[header] !== undefined),
+    });
 });
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
@@ -102,13 +107,23 @@ const server = createServer((request, response) => {
             '/hls-entry',
             '/direct-hls-entry',
             '/http-retry-entry',
+            '/disconnect-entry',
             '/mp4-entry',
+            '/direct-tail.mp4',
             '/interrupted.mp4',
         ].includes(url.pathname)
     ) {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
+        if (url.pathname === '/direct-tail.mp4') {
+            directMp4Offsets.push(serveTailMetadataMp4(request, response));
+            return;
+        }
+        if (url.pathname === '/disconnect-entry') {
+            request.socket.destroy();
+            return;
+        }
         if (
             url.pathname === '/direct-hls-entry' ||
             url.pathname === '/http-retry-entry'
@@ -413,7 +428,12 @@ try {
             );
         });
         await action.click();
-        if (streamPath !== 'mp4-entry' && streamPath !== 'http-retry-entry') {
+        const expectEarlyFailure = [
+            'http-retry-entry',
+            'disconnect-entry',
+        ].includes(streamPath);
+        const mp4Range = ['mp4-entry', 'direct-tail.mp4'].includes(streamPath);
+        if (!mp4Range && !expectEarlyFailure) {
             await expect
                 .poll(topActivity)
                 .toContain('.ui.NativePlayerActivity');
@@ -424,30 +444,31 @@ try {
             webLease + 1,
             'Media3 requires exactly one new portal link.'
         );
-        if (streamPath === 'http-retry-entry') {
+        if (expectEarlyFailure) {
             await page.waitForFunction(
                 () => window.__stalkerNativeResult?.failed === true
             );
-        } else if (streamPath === 'mp4-entry') {
-            await expect
-                .poll(() => ({
-                    entryRequests: requestedLeases.get(webLease + 1),
-                    sentRangeToTarget: mp4Requests.some(
-                        ({ offset }) => offset > 0
-                    ),
-                }))
-                .toEqual({ entryRequests: 1, sentRangeToTarget: true });
+        } else if (mp4Range) {
+            if (streamPath === 'mp4-entry') {
+                await expect
+                    .poll(() => mp4Requests.some(({ offset }) => offset > 0))
+                    .toBe(true);
+                assert.ok(
+                    mp4EntryHasPortalCookie,
+                    'The entry requires portal headers.'
+                );
+                assert.ok(
+                    mp4Requests.every((request) => !request.hasProviderHeaders),
+                    'The final media origin must never receive portal headers.'
+                );
+            } else {
+                await expect
+                    .poll(() => directMp4Offsets.some((offset) => offset > 0))
+                    .toBe(true);
+            }
             await expect
                 .poll(topActivity)
                 .toContain('.ui.NativePlayerActivity');
-            assert.ok(
-                mp4EntryHasPortalCookie,
-                'The entry requires portal headers.'
-            );
-            assert.ok(
-                mp4Requests.every((request) => !request.hasProviderHeaders),
-                'The final media origin must never receive portal headers.'
-            );
             const pid = adb('shell', 'pidof', app).trim();
             await expect
                 .poll(() => adb('shell', 'dumpsys', 'audio'))
@@ -554,17 +575,16 @@ try {
                 'Media3 must return to the WebView after the interrupted stream.'
             );
         }
-        if (streamPath !== 'stream.mp4') {
+        if (!['stream.mp4', 'direct-tail.mp4'].includes(streamPath)) {
             assert.equal(
                 requestedLeases.get(webLease + 1),
                 1,
                 'Media3 must not reopen a one-use entry.'
             );
         }
-        const outcome =
-            streamPath === 'http-retry-entry'
-                ? 'Media3 returned to recovery'
-                : 'Media3 played';
+        const outcome = expectEarlyFailure
+            ? 'Media3 returned to recovery'
+            : 'Media3 played';
         console.log(
             `PASS ${label}: WebView error → new Stalker link → ${outcome}`
         );
@@ -592,8 +612,18 @@ try {
         ['global-favorites', 'Favorites', 'hls-entry'],
         ['global-recent', 'Recently Viewed', 'interrupted.mp4'],
         ['global-recent', 'Recently Viewed (MP4 range)', 'mp4-entry'],
+        [
+            'global-recent',
+            'Recently Viewed (direct MP4 range)',
+            'direct-tail.mp4',
+        ],
         ['global-recent', 'Recently Viewed (direct HLS)', 'direct-hls-entry'],
         ['global-recent', 'Recently Viewed (HTTP retry)', 'http-retry-entry'],
+        [
+            'global-recent',
+            'Recently Viewed (early disconnect)',
+            'disconnect-entry',
+        ],
     ]) {
         await page.goto(new URL(`/workspace/${route}`, page.url()).href);
         const allPlaylists = page
@@ -608,7 +638,8 @@ try {
         await recover(label, { streamPath });
         if (
             streamPath === 'interrupted.mp4' ||
-            streamPath === 'http-retry-entry'
+            streamPath === 'http-retry-entry' ||
+            streamPath === 'disconnect-entry'
         )
             await returnToWeb();
         if (route === 'global-favorites') {

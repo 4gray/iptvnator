@@ -265,9 +265,10 @@ redirects to a stable manifest. Media3 uses the resolved URL when it detects
 HLS after a redirect or requests another byte range of a redirected MP4.
 If the entry serves a compact HLS master playlist directly, Media3 uses the
 already fetched playlist when switching parsers. Provider headers remain
-scoped to the original stream origin.
-If recovering from a network interruption would reopen the temporary entry
-link, Media3 returns to the web player so the next attempt can get a fresh link.
+scoped to the original stream origin. A direct MP4 can make additional
+byte-range requests while the link is valid. If recovering from a network
+interruption would resend a request to the temporary entry, Media3 returns
+to the web player so the next attempt can get a fresh link.
 DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web
 player. When parental controls are enabled,
 playback stays in the web player so it can enforce the lock.

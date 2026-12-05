@@ -23,8 +23,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
+import okhttp3.Call;
+import okhttp3.ConnectionPool;
 import okhttp3.Cookie;
 import okhttp3.CookieJar;
+import okhttp3.EventListener;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
@@ -95,7 +98,15 @@ final class NativePlaybackRequest {
         OkHttpClient.Builder client = HTTP.newBuilder()
             .cookieJar(new PlaybackCookies(stream, initialCookies));
         if (entry != null) {
-            client.addInterceptor(entry).addNetworkInterceptor(entry::interceptNetwork);
+            // Start the lease on a connection that did not outlive another playback.
+            client.connectionPool(new ConnectionPool())
+                .addInterceptor(entry).addNetworkInterceptor(entry::interceptNetwork)
+                .eventListener(new EventListener() {
+                    @Override
+                    public void requestHeadersEnd(Call call, Request request) {
+                        entry.recordSent(request);
+                    }
+                });
         }
         return client.addNetworkInterceptor(chain -> {
             Request request = chain.request();
@@ -113,7 +124,6 @@ final class NativePlaybackRequest {
         private final HttpUrl original;
         private final boolean detectHls;
         private final AtomicReference<Response> bufferedManifest = new AtomicReference<>();
-        private boolean answered;
         private volatile HttpUrl redirected;
         private volatile boolean replayManifest;
         private volatile boolean reopenRejected;
@@ -127,21 +137,24 @@ final class NativePlaybackRequest {
             return redirected == null && original.toString().equals(requested.toString());
         }
 
-        private Response interceptNetwork(Chain chain) throws IOException {
-            if (!original.equals(chain.request().url())) return chain.proceed(chain.request());
-            return openOriginal(chain);
+        private static final class EntryAttempt {
+            private boolean sent;
         }
 
-        private synchronized Response openOriginal(Chain chain) throws IOException {
-            if (answered) {
+        private void recordSent(Request request) {
+            EntryAttempt attempt = request.tag(EntryAttempt.class);
+            if (attempt != null && original.equals(request.url())) attempt.sent = true;
+        }
+
+        private Response interceptNetwork(Chain chain) throws IOException {
+            Request request = chain.request();
+            EntryAttempt attempt = request.tag(EntryAttempt.class);
+            if (attempt != null && attempt.sent && original.equals(request.url())) {
                 reopenRejected = true;
-                // This runs inside OkHttp's redirect and retry handling.
-                throw new ProtocolException("Temporary playback entry already opened");
+                // A new Media3 range read has its own attempt; an HTTP retry retains this tag.
+                throw new ProtocolException("Cannot resend temporary playback entry");
             }
-            Response response = chain.proceed(chain.request());
-            // A stale connection can fail before the server sees any request.
-            answered = true;
-            return response;
+            return chain.proceed(request);
         }
 
         boolean reopenRejected() {
@@ -165,8 +178,10 @@ final class NativePlaybackRequest {
                 if (manifest != null) return manifest.newBuilder().request(request).build();
             }
             HttpUrl knownDestination = redirected;
-            Response response = chain.proceed(knownDestination == null
-                ? request : request.newBuilder().url(knownDestination).build());
+            Request.Builder outgoing = request.newBuilder();
+            if (knownDestination == null) outgoing.tag(EntryAttempt.class, new EntryAttempt());
+            else outgoing.url(knownDestination);
+            Response response = chain.proceed(outgoing.build());
             HttpUrl destination = response.request().url();
             if (response.isSuccessful() && !original.equals(destination)
                 && destination.username().isEmpty() && destination.password().isEmpty()) {
