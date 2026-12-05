@@ -9,6 +9,8 @@ import { readVideoVolume } from '../player-controls/web-video-controls.media-hel
 export interface FreshLivePlaybackResolver {
     available(): boolean;
     resolve(): Promise<ResolvedPortalPlayback | null>;
+    /** A newer tune can supersede an in-flight link request before replacing its player. */
+    selectionRevision?(): number;
 }
 
 export function captureAndroidPlaybackVolume(

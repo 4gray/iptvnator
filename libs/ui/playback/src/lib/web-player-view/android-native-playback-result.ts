@@ -1,5 +1,23 @@
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
+export interface AndroidPlaybackSession {
+    readonly id: string;
+    readonly owner: string;
+    readonly profile: string;
+    readonly token: symbol;
+    readonly pending: boolean;
+    readonly refresh?: 'native' | 'web';
+    readonly linkFailed?: boolean;
+    readonly fresh?: boolean;
+    readonly live: boolean;
+    readonly volume: number;
+    readonly audibleVolume: number;
+    readonly fromRecovery: boolean;
+    readonly unavailable?: boolean;
+    readonly failed?: boolean;
+    readonly retryWeb?: () => void;
+}
+
 export type AndroidPlaybackResult = {
     readonly positionMs: number;
     readonly durationMs: number;
@@ -10,7 +28,7 @@ export type AndroidPlaybackResult = {
     readonly failed?: boolean;
 };
 
-export function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
+function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
     return (
         Number.isSafeInteger(data.positionMs) &&
         Number.isSafeInteger(data.durationMs) &&
@@ -19,15 +37,13 @@ export function hasValidAndroidPosition(data: AndroidPlaybackResult): boolean {
     );
 }
 
-export function androidPlayedSeconds(data: AndroidPlaybackResult): number {
+function androidPlayedSeconds(data: AndroidPlaybackResult): number {
     return Number.isSafeInteger(data.playedMs)
         ? Math.max(0, data.playedMs) / 1000
         : 0;
 }
 
-export function androidPositionUpdate(
-    data: AndroidPlaybackResult
-): PlayerTimeUpdate {
+function androidPositionUpdate(data: AndroidPlaybackResult): PlayerTimeUpdate {
     const savedAt = data.savedAt;
     const validTimestamp =
         savedAt &&
@@ -43,4 +59,32 @@ export function androidPositionUpdate(
             nativeCheckpointAt: new Date(savedAt).toISOString(),
         }),
     };
+}
+
+export function emitAndroidPlaybackUpdates(
+    data: AndroidPlaybackResult,
+    session: Pick<AndroidPlaybackSession, 'fromRecovery' | 'live'>,
+    events: {
+        isCurrent: () => boolean;
+        onStarted: (playedSeconds: number, confirm: boolean) => void;
+        onPosition: (position: PlayerTimeUpdate, replayTime: number) => void;
+        onEnded: () => void;
+    }
+): void {
+    if (hasValidAndroidPosition(data)) {
+        const played = androidPlayedSeconds(data);
+        if (played > 0 || data.started === true)
+            events.onStarted(
+                played,
+                !session.fromRecovery && !session.live && !data.failed
+            );
+        if (!events.isCurrent()) return;
+        if (data.durationMs > 0 || data.positionMs > 0) {
+            const position = androidPositionUpdate(data);
+            events.onPosition(position, data.ended ? 0 : position.currentTime);
+        }
+    }
+    if ((session.live || data.ended === true) && events.isCurrent()) {
+        events.onEnded();
+    }
 }

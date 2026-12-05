@@ -259,8 +259,11 @@ and video codec support varies by device. The built-in player uses FFmpeg to
 decode AC-3 when the device cannot handle it. For live Stalker and Ministra
 channels with temporary links, IPTVnator asks the portal for a fresh link
 when opening Media3 or returning to the web player. This works from Live TV,
-Favorites and Recently Viewed. DASH, DRM, Smooth Streaming and temporary
-Stalker VOD links stay in the web player. When parental controls are enabled,
+Favorites and Recently Viewed. A live HLS stream needs a usable manifest
+endpoint for ongoing playlist requests, such as a temporary entry link that
+redirects to a stable manifest. The player renews the entry link when switching
+engines. DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in
+the web player. When parental controls are enabled,
 playback stays in the web player so it can enforce the lock.
 The native fullscreen screen supports play/pause, VOD
 seeking, audio tracks and subtitles. Its mute button restores the last

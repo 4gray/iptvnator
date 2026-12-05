@@ -8,6 +8,7 @@ import {
     inject,
     linkedSignal,
     signal,
+    untracked,
     type WritableSignal,
 } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
@@ -29,10 +30,9 @@ import {
     type FreshLivePlaybackResolver,
 } from './android-native-playback-request';
 import {
-    androidPlayedSeconds,
-    androidPositionUpdate,
-    hasValidAndroidPosition,
+    emitAndroidPlaybackUpdates,
     type AndroidPlaybackResult,
+    type AndroidPlaybackSession,
 } from './android-native-playback-result';
 
 type AndroidWindow = Window & {
@@ -47,22 +47,7 @@ export class AndroidTvPlayback {
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
-    private readonly session = signal<{
-        readonly id: string;
-        readonly owner: string;
-        readonly profile: string;
-        readonly token: symbol;
-        readonly pending: boolean;
-        readonly refresh?: 'native' | 'web';
-        readonly linkFailed?: boolean;
-        readonly fresh?: boolean;
-        readonly live: boolean;
-        readonly volume: number;
-        readonly audibleVolume: number;
-        readonly fromRecovery: boolean;
-        readonly unavailable?: boolean;
-        readonly failed?: boolean;
-    } | null>(null);
+    private readonly session = signal<AndroidPlaybackSession | null>(null);
 
     private readonly enabled = signal(
         this.window?.iptvnatorAndroidPlaybackEnabled === true
@@ -115,13 +100,19 @@ export class AndroidTvPlayback {
         if (!window?.TvShell?.postMessage) return;
         effect(() => {
             const session = this.session();
+            const owned = this.ownedSession();
             if (
                 session?.pending &&
-                (!this.ownedSession() ||
+                (!owned ||
                     (session.refresh !== 'web' && this.parentalLock?.enabled()))
             ) {
                 this.cancel(session.id);
                 this.session.set(null);
+                return;
+            }
+            if (owned?.retryWeb && this.freshLive?.resolver()?.available()) {
+                this.session.set({ ...owned, retryWeb: undefined });
+                untracked(owned.retryWeb);
             }
         });
         const availability = () => {
@@ -152,28 +143,12 @@ export class AndroidTvPlayback {
                 pending: false,
                 failed: data.failed,
             });
-            if (hasValidAndroidPosition(data)) {
-                const played = androidPlayedSeconds(data);
-                if (played > 0 || data.started === true)
-                    this.onStarted(
-                        played,
-                        !session.fromRecovery && !session.live && !data.failed
-                    );
-                if (this.ownedSession()?.id !== id) return;
-                if (data.durationMs > 0 || data.positionMs > 0) {
-                    const position = androidPositionUpdate(data);
-                    this.onPosition(
-                        position,
-                        data.ended ? 0 : position.currentTime
-                    );
-                }
-            }
-            if (
-                (session.live || data.ended === true) &&
-                this.ownedSession()?.id === id
-            ) {
-                this.onEnded();
-            }
+            emitAndroidPlaybackUpdates(data, session, {
+                isCurrent: () => this.ownedSession()?.id === id,
+                onStarted: this.onStarted,
+                onPosition: this.onPosition,
+                onEnded: this.onEnded,
+            });
         };
         window.addEventListener(
             'iptvnator:android-playback-availability',
@@ -288,6 +263,7 @@ export class AndroidTvPlayback {
         if (!resolver) return false;
         if (this.refreshingWeb() || !resolver.available()) return true;
         const previous = this.ownedSession();
+        const revision = resolver.selectionRevision?.();
         const { id } = this.begin(surface, true, false, 'web');
         if (previous?.pending && previous.refresh !== 'web')
             this.cancel(previous.id);
@@ -297,7 +273,23 @@ export class AndroidTvPlayback {
                 const playback = await this.resolveFresh(id, resolver, (link) =>
                     Boolean(parsePlaybackHttpUrl(link))
                 );
-                if (!playback || !this.isCurrent(id)) return;
+                if (!this.isCurrent(id)) return;
+                if (!playback) {
+                    const attempt = this.ownedSession();
+                    if (
+                        attempt &&
+                        !attempt.linkFailed &&
+                        revision !== resolver.selectionRevision?.()
+                    )
+                        this.session.set({
+                            ...attempt,
+                            retryWeb: () => {
+                                if (this.freshLive?.resolver() === resolver)
+                                    this.refreshWeb(surface, apply);
+                            },
+                        });
+                    return;
+                }
                 this.restoreWebVolume();
                 apply(playback);
             },

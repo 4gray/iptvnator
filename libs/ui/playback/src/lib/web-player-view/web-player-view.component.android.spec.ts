@@ -492,6 +492,49 @@ describe('Android TV playback handoff and recovery', () => {
         );
     });
 
+    it('renews the retained channel again when the replacement tune fails', async () => {
+        const available = signal(true);
+        const selectionRevision = signal(0);
+        const renewed = {
+            ...expiringPlayback,
+            streamUrl: 'https://media.example.test/retained-channel.m3u8',
+        };
+        let discard!: (playback: null) => void;
+        const resolve = jest
+            .fn()
+            .mockImplementationOnce(
+                () =>
+                    new Promise<null>((finish) => {
+                        discard = finish;
+                    })
+            )
+            .mockResolvedValueOnce(renewed);
+        fixture.componentRef.setInput('playback', expiringPlayback);
+        fixture.componentRef.setInput('resolveFreshLivePlayback', {
+            available,
+            selectionRevision,
+            resolve,
+        });
+        fixture.detectChanges();
+        report(PlaybackDiagnosticCode.UnsupportedCodec);
+
+        action('retry')!.click();
+        fixture.detectChanges();
+        available.set(false);
+        selectionRevision.set(1);
+        discard(null);
+        await settleFreshLink();
+        expect(resolve).toHaveBeenCalledTimes(1);
+
+        available.set(true);
+        await settleFreshLink();
+        expect(resolve).toHaveBeenCalledTimes(2);
+        expect(fixture.componentInstance.resolvedPlayback()).toEqual(renewed);
+        expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
+            false
+        );
+    });
+
     it('renews a saved engine change before remounting WebView after Media3', async () => {
         const renewed = {
             ...expiringPlayback,

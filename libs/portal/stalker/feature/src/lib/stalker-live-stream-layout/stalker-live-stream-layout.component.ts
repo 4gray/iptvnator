@@ -1218,6 +1218,7 @@ export class StalkerLiveStreamLayoutComponent
             !this.isRadioMode() &&
             !this.playbackResolution(),
         resolve: () => this.renewLivePlayback(),
+        selectionRevision: () => this.playbackRequestId,
     };
 
     private async renewLivePlayback(): Promise<ResolvedPortalPlayback | null> {

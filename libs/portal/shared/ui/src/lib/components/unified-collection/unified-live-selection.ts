@@ -34,6 +34,7 @@ export interface UnifiedLiveSelection {
     close(): void;
     readonly freshPlayback: {
         available(): boolean;
+        selectionRevision(): number;
         resolve(): Promise<ResolvedPortalPlayback | null>;
     };
     /** Release the radio header override; for the host's destroy hook. */
@@ -337,6 +338,7 @@ export function createUnifiedLiveSelection(options: {
         close,
         freshPlayback: {
             available: canResolveFreshPlayback,
+            selectionRevision: options.generation.current,
             async resolve() {
                 const item = options.activeItem();
                 if (!item || !canResolveFreshPlayback()) return null;
