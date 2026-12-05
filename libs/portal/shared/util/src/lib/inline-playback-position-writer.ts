@@ -35,6 +35,23 @@ type HeldPosition = PlaybackPositionData & { playlistId: string };
  */
 const heldWriters = new Set<() => void>();
 let pageHideListening = false;
+let profileSwitchListening = false;
+let profileGeneration = 0;
+
+/** One listener retires every inline writer without importing app/profile runtimes. */
+function observeProfileSwitches(): void {
+    if (profileSwitchListening || typeof window === 'undefined') return;
+    profileSwitchListening = true;
+    window.addEventListener(
+        'iptvnator-profile-switched',
+        () => {
+            profileGeneration++;
+            // Flush retires a foreign pending row without persisting or publishing it.
+            for (const held of [...heldWriters]) held();
+        },
+        { capture: true }
+    );
+}
 
 function holdUntilPageHide(flush: () => void): void {
     heldWriters.add(flush);
@@ -86,6 +103,8 @@ export interface InlinePlaybackPositionWriter {
 export function createInlinePlaybackPositionWriter(
     config: InlinePlaybackPositionWriterConfig
 ): InlinePlaybackPositionWriter {
+    observeProfileSwitches();
+    let ownerGeneration = profileGeneration;
     const throttleMs = config.throttleMs ?? DEFAULT_THROTTLE_MS;
     let lastSaveTime = 0;
     /** Cleared on every start; latches once playback reaches `startTime`. */
@@ -98,6 +117,7 @@ export function createInlinePlaybackPositionWriter(
         if (!pending) return;
         const position = pending;
         pending = undefined;
+        if (ownerGeneration !== profileGeneration) return;
         lastSaveTime = Date.now();
         lastSaved = position;
         config.save(position.playlistId, position);
@@ -107,6 +127,7 @@ export function createInlinePlaybackPositionWriter(
 
     return {
         handleTimeUpdate(event) {
+            if (ownerGeneration !== profileGeneration) return false;
             const playback = config.playback();
             // Without contentInfo there is no key to store the position under.
             // The latch never ran, so the answer is whatever it already was —
@@ -151,6 +172,7 @@ export function createInlinePlaybackPositionWriter(
 
         reset() {
             flush();
+            ownerGeneration = profileGeneration;
             lastSaveTime = 0;
             lastSaved = undefined;
             resumeSettled = false;

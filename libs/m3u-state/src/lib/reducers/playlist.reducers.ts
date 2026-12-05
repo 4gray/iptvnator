@@ -137,6 +137,10 @@ export const playlistReducers = [
                                   ? {
                                         hiddenStalkerCategories:
                                             currentPlaylist.hiddenStalkerCategories,
+                                        // Refresh payloads carry Default's raw history, not this profile's projection.
+                                        recentlyViewed:
+                                            currentPlaylist.recentlyViewed ??
+                                            [],
                                     }
                                   : {}),
                               favorites: currentPlaylist?.favorites ?? [],
@@ -242,9 +246,7 @@ export const playlistReducers = [
                         ...(p.origin !== undefined ? { origin: p.origin } : {}),
                         // An M3U source edited in the details dialog (#1677).
                         ...(p.url != null ? { url: p.url } : {}),
-                        ...(p.filePath != null
-                            ? { filePath: p.filePath }
-                            : {}),
+                        ...(p.filePath != null ? { filePath: p.filePath } : {}),
                         ...(p.serverUrl != null
                             ? { serverUrl: p.serverUrl }
                             : {}),

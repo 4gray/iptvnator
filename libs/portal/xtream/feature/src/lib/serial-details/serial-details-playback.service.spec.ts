@@ -403,6 +403,33 @@ describe('SerialDetailsPlaybackService inline position', () => {
 });
 
 describe('profile position ownership', () => {
+    it('retires inline episode checkpoints and held progress on a profile switch', () => {
+        const page = createPage();
+        page.inlinePlayback.set({
+            streamUrl: 'https://media.example.test/episode',
+            title: 'Synthetic episode',
+            contentInfo: {
+                playlistId: 'xtream-1',
+                contentXtreamId: 1001,
+                contentType: 'episode',
+                seriesXtreamId: 103,
+            },
+        });
+        page.handleInlineTimeUpdate({ currentTime: 10, duration: 100 });
+        page.handleInlineTimeUpdate({ currentTime: 11, duration: 100 });
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        const saves = savePlaybackPosition.mock.calls.length;
+        page.handleInlineTimeUpdate({
+            currentTime: 12,
+            duration: 100,
+            checkpoint: true,
+        });
+        page.closeInlinePlayer();
+        expect(page.episodePlaybackPositions().size).toBe(0);
+        expect(savePlaybackPosition).toHaveBeenCalledTimes(saves);
+        expect(page.inlinePlayback()).toBeNull();
+    });
+
     it('clears series resume offsets immediately and rejects the previous profile read', async () => {
         const page = createPage();
         const row = {

@@ -21,6 +21,8 @@ owned action payloads used by effects. Shared-source inventory replacement keeps
 the active cache and removes deleted metadata without retaining another parsed
 payload. Shared hydration replaces the active channels while preserving local
 favorites and EPG preferences, and clears any previously retained entity payload.
+Catalog-only refreshes also retain the current profile's projected history;
+the persisted playlist's raw `recentlyViewed` never replaces that projection.
 
 ## Adding a URL source
 

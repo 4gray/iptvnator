@@ -2007,6 +2007,9 @@ fires the history, favorites and activity change events. Moving the scope immedi
 clears favorites and history from the shared playlist metadata and cancels any pending
 inventory load. Re-enabling profiles restores the remembered profile only when its
 scope commits; a destination removed during the drain is refused.
+A server-driven fallback already shown as Default moves the scope and clears
+mounted state immediately, even when old refreshes hang; undelivered work stays
+queued under its original owner. Manual choices still drain before publication.
 Rehydrating an open playlist uses the same scoped history and
 favorites as opening the playlist. The source selection and catalog stay available. The Dashboard drops its
 history, favorites and positions on `iptvnator-profile-switched`, ignores a load that
@@ -2030,7 +2033,18 @@ scopes) even if activity sync is turned off before an external player returns.
 Multiview companions capture their history owner when accepted; a confirmation
 after a profile, source or history-consent change cannot write into the new owner.
 Queued Stalker watched edits retain their original profile, including each step of
-legacy-position cleanup; a scope change refuses the remaining writes.
+legacy-position cleanup and lazy season hydration; a scope change refuses the
+remaining writes and any episode start held by that batch, even after returning
+to the original profile.
+Inline progress writers retire in the capture phase of the profile-switch event,
+before mounted views can flush during teardown. Old held positions and later
+ticks cannot persist or refill Resume caches; a fresh launch resets ownership.
+The event precedes the NgRx personal-state reset, whose synchronous subscribers
+may also tear down a player.
+Mounted Xtream details close the outgoing inline player before reloading progress.
+M3U catalog refreshes keep the current projected history instead of publishing
+Default's raw `recentlyViewed` from the persisted playlist; hydration still accepts
+the new profile's projection.
 Native external launches carry their non-Default personal scope through checkpoint
 metadata. The renderer bridge rejects foreign updates before notifying mounted
 views, and strict/raw save paths reject a checkpoint owned by another profile.

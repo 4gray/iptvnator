@@ -1,5 +1,6 @@
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import {
     createLogger,
     isPortalPlaybackWatched,
@@ -127,9 +128,10 @@ export class StalkerSeriesWatchToggleService {
         // series' state; the snackbars need the same ownership so feedback
         // for the old season is not presented on a newly opened page.
         const seriesXtreamId = this.shownSeriesId();
-        const stillCurrent = () =>
-            this.stalkerStore.currentPlaylist()?._id === playlistId &&
-            this.shownSeriesId() === seriesXtreamId;
+        const stillCurrent = this.captureSeriesOwner(
+            playlistId,
+            seriesXtreamId
+        );
 
         this.seasonWatchBatchRunning.set(true);
         try {
@@ -140,7 +142,7 @@ export class StalkerSeriesWatchToggleService {
                 SEASON_WATCH_FEEDBACK
             );
         } finally {
-            this.endWatchBatch();
+            this.endWatchBatch(stillCurrent);
         }
     }
 
@@ -166,9 +168,10 @@ export class StalkerSeriesWatchToggleService {
         }
 
         const seriesXtreamId = this.shownSeriesId();
-        const stillCurrent = () =>
-            this.stalkerStore.currentPlaylist()?._id === playlistId &&
-            this.shownSeriesId() === seriesXtreamId;
+        const stillCurrent = this.captureSeriesOwner(
+            playlistId,
+            seriesXtreamId
+        );
 
         this.seasonWatchBatchRunning.set(true);
         try {
@@ -227,12 +230,30 @@ export class StalkerSeriesWatchToggleService {
                 SERIES_WATCH_FEEDBACK
             );
         } finally {
-            this.endWatchBatch();
+            this.endWatchBatch(stillCurrent);
         }
     }
 
     private currentSeriesKey(): string {
         return this.bindings()?.currentSeriesKey() ?? '';
+    }
+
+    private captureSeriesOwner(
+        playlistId: string,
+        seriesXtreamId: number
+    ): () => boolean {
+        const profile = capturePersonalScopeGuard();
+        return () => {
+            try {
+                profile();
+            } catch {
+                return false;
+            }
+            return (
+                this.stalkerStore.currentPlaylist()?._id === playlistId &&
+                this.shownSeriesId() === seriesXtreamId
+            );
+        };
     }
 
     private shownSeriesId(): number {
@@ -244,11 +265,15 @@ export class StalkerSeriesWatchToggleService {
      * gates, unless the viewer switched series since. Episode identities
      * overlap across series, so it must never resolve against another one.
      */
-    private endWatchBatch(): void {
+    private endWatchBatch(stillCurrent: () => boolean): void {
         this.seasonWatchBatchRunning.set(false);
         const held = this.choiceHeldForBatch;
         this.choiceHeldForBatch = null;
-        if (held && held.seriesKey === this.currentSeriesKey()) {
+        if (
+            held &&
+            held.seriesKey === this.currentSeriesKey() &&
+            stillCurrent()
+        ) {
             held.play();
         }
     }

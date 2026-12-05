@@ -27,6 +27,49 @@ function setup(initial: ResolvedPortalPlayback | null = playbackWithInfo()) {
 }
 
 describe('createInlinePlaybackPositionWriter', () => {
+    it('retires held progress before an earlier parent listener tears down playback', () => {
+        let reset!: () => void;
+        const close = () => reset();
+        window.addEventListener('iptvnator-profile-switched', close);
+        try {
+            const { writer, save, onSaved } = setup();
+            reset = () => writer.reset();
+            writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
+            writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(onSaved).toHaveBeenCalledTimes(1);
+        } finally {
+            window.removeEventListener('iptvnator-profile-switched', close);
+        }
+    });
+
+    it.each([false, true])(
+        'retires old profile ticks and pending saves, already ticking=%s',
+        (ticking) => {
+            const { writer, save, onSaved } = setup();
+            if (ticking) {
+                writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
+                writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
+            }
+            const saves = save.mock.calls.length;
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(
+                writer.handleTimeUpdate({
+                    currentTime: 12,
+                    duration: 100,
+                    checkpoint: true,
+                })
+            ).toBe(false);
+            writer.flush();
+            expect(save).toHaveBeenCalledTimes(saves);
+            expect(onSaved).toHaveBeenCalledTimes(saves);
+            writer.reset();
+            writer.handleTimeUpdate({ currentTime: 1, duration: 100 });
+            expect(save).toHaveBeenCalledTimes(saves + 1);
+        }
+    );
+
     afterEach(() => {
         jest.useRealTimers();
     });
@@ -113,7 +156,10 @@ describe('createInlinePlaybackPositionWriter', () => {
             jest.useFakeTimers();
             const { playback, writer, save } = setup();
             for (let second = 600; second <= 614; second++) {
-                writer.handleTimeUpdate({ currentTime: second, duration: 7200 });
+                writer.handleTimeUpdate({
+                    currentTime: second,
+                    duration: 7200,
+                });
                 jest.advanceTimersByTime(1000);
             }
             playback.set(null);

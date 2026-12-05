@@ -149,6 +149,7 @@ export class VodDetailsPlaybackService {
                 void this.loadPosition(id, contentId).catch(() => undefined);
         };
         const switched = () => {
+            this.closeInlinePlayer();
             this.positions.reset();
             refreshPosition();
         };

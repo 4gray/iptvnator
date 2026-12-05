@@ -839,6 +839,32 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     describe('stored position loads', () => {
+        it('retires inline checkpoints and held progress when the profile changes', () => {
+            service.inlinePlayback.set({
+                streamUrl: 'https://media.example.test/movie',
+                title: 'Synthetic movie',
+                contentInfo: {
+                    playlistId: ROUTE_PLAYLIST,
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                },
+            });
+            service.handleInlineTimeUpdate({ currentTime: 10, duration: 100 });
+            service.handleInlineTimeUpdate({ currentTime: 11, duration: 100 });
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            const saves = savePlaybackPosition.mock.calls.length;
+            service.handleInlineTimeUpdate({
+                currentTime: 12,
+                duration: 100,
+                checkpoint: true,
+            });
+            service.closeInlinePlayer();
+            expect(service.vodPlaybackPosition()).toBeNull();
+            expect(service.routePlaybackPosition()).toBeNull();
+            expect(savePlaybackPosition).toHaveBeenCalledTimes(saves);
+            expect(service.inlinePlayback()).toBeNull();
+        });
+
         it.each([false, true])(
             'clears mounted resume data and retires old reads on a profile switch, inline=%s',
             async (inline) => {

@@ -1,5 +1,6 @@
 import { of } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
+import { createInlinePlaybackPositionWriter } from '@iptvnator/portal/shared/util';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -20,7 +21,8 @@ import { ProfilesRuntime } from './profiles-runtime';
 
 const KIDS: PersonalScope = 'profile:11111111-1111-4111-8111-111111111111';
 
-function setup() {
+function setup(initialScope: PersonalScope = 'shared') {
+    setActivePersonalScope(initialScope);
     const log: string[] = [];
     const note = (name: string) => () => {
         log.push(`${name}@${activePersonalScope()}`);
@@ -50,7 +52,7 @@ function setup() {
     };
     const dispatch = jest.fn();
     const folders = { settle: jest.fn(note('folders.settle')) };
-    const scope = signal<PersonalScope>('shared');
+    const scope = signal<PersonalScope>(initialScope);
     TestBed.configureTestingModule({
         providers: [
             {
@@ -93,6 +95,70 @@ function setup() {
 afterEach(() => setActivePersonalScope('shared'));
 
 describe('ProfileSwitchService', () => {
+    it('retires old inline progress before synchronous store subscribers tear down the player', async () => {
+        const { service, dispatch, stop } = setup();
+        const save = jest.fn();
+        const writer = createInlinePlaybackPositionWriter({
+            playback: signal({
+                streamUrl: 'https://media.example.test/movie',
+                title: 'Synthetic movie',
+                contentInfo: {
+                    playlistId: 'source',
+                    contentXtreamId: 7,
+                    contentType: 'vod' as const,
+                },
+            }),
+            save,
+        });
+        writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
+        writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
+        dispatch.mockImplementation((action) => {
+            if (action.type === PlaylistActions.personalScopeChanged.type)
+                writer.reset();
+        });
+        await service.apply(KIDS);
+        expect(save).toHaveBeenCalledTimes(1);
+        stop();
+    });
+
+    it('moves an already-published Default fallback before an idle switch drains', async () => {
+        const { service, scope, activity, events, dispatch, stop } =
+            setup(KIDS);
+        TestBed.tick();
+        let release!: () => void;
+        const slow = new Promise<void>((resolve) => (release = resolve));
+        activity.refresh.mockImplementationOnce(() => slow);
+        scope.set('shared');
+        TestBed.tick();
+        expect(activePersonalScope()).toBe('shared');
+        expect(events[0]).toBe('iptvnator-profile-switched@shared');
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.personalScopeChanged()
+        );
+        release();
+        await service.apply('shared');
+        stop();
+    });
+
+    it('still drains before a manual Default choice is published', async () => {
+        const { service, activity, stop } = setup(KIDS);
+        TestBed.tick();
+        let release!: () => void;
+        activity.client.flush.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (release = resolve))
+        );
+        const moved = jest.fn();
+        const pending = service.apply('shared', moved);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(activePersonalScope()).toBe(KIDS);
+        expect(moved).not.toHaveBeenCalled();
+        release();
+        await pending;
+        expect(activePersonalScope()).toBe('shared');
+        expect(moved).toHaveBeenCalledTimes(1);
+        stop();
+    });
+
     it('does nothing when the scope is already active', async () => {
         const { service, log, dispatch, stop } = setup();
         await service.apply('shared');

@@ -8,6 +8,43 @@ import { Channel, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 const reducer = createReducer(initialState, ...playlistReducers);
 
 describe('playlistReducers', () => {
+    it.each([undefined, [], [{ id: 'profile-channel' }]])(
+        'preserves projected history on catalog refresh, history=%j',
+        (recentlyViewed) => {
+            const source = { _id: 'source', recentlyViewed } as Playlist;
+            const loaded = reducer(
+                initialState,
+                PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+            );
+            const raw = {
+                ...source,
+                recentlyViewed: [{ id: 'default-channel' }],
+                playlist: { items: [] },
+            } as Playlist;
+            const refreshed = reducer(
+                loaded,
+                PlaylistActions.updatePlaylist({
+                    playlistId: source._id,
+                    playlist: raw,
+                })
+            );
+            expect(
+                refreshed.playlists.entities[source._id]?.recentlyViewed
+            ).toEqual(recentlyViewed ?? []);
+            expect(raw.recentlyViewed).toEqual([{ id: 'default-channel' }]);
+            const hydrated = reducer(
+                refreshed,
+                PlaylistActions.hydrateSharedPlaylist({
+                    playlistId: source._id,
+                    playlist: raw,
+                })
+            );
+            expect(
+                hydrated.playlists.entities[source._id]?.recentlyViewed
+            ).toEqual(raw.recentlyViewed);
+        }
+    );
+
     it('clears personal collections synchronously while keeping the shared source selected', () => {
         const source = {
             _id: 'source',
@@ -251,7 +288,10 @@ describe('playlistReducers', () => {
         const next = reducer(
             withUrl,
             PlaylistActions.updatePlaylistMeta({
-                playlist: { _id: 'file', filePath: '/new/a.m3u' } as PlaylistMeta,
+                playlist: {
+                    _id: 'file',
+                    filePath: '/new/a.m3u',
+                } as PlaylistMeta,
             })
         );
         expect(next.playlists.entities['web']?.url).toBe(

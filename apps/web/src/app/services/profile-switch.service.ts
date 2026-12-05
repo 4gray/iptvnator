@@ -58,13 +58,15 @@ export class ProfileSwitchService {
      */
     apply(scope: PersonalScope, moved?: () => boolean | void): Promise<void> {
         this.target = scope;
+        // An already-published Default fallback has left a removed/disabled
+        // profile, even when no switch is running. Its scope and caches move now.
         // A switch still re-listing over the network must not keep this
         // device on a profile the runtime has already left (start-up gave
         // up and fell back to Default): move the scope now, and let the
         // queued switch rebuild what depends on it.
         // A switch that waits to be published must not: the shown profile
         // still belongs to the scope in place.
-        if (this.rescoping && !moved) this.move(scope);
+        if (!moved && (this.rescoping || scope === 'shared')) this.move(scope);
         this.queue = this.queue
             .catch(noop)
             .then(() => this.switchTo(scope, moved));
@@ -117,10 +119,12 @@ export class ProfileSwitchService {
             setActivePersonalScope(previous);
             return false;
         }
+        // Retire outgoing writers before a synchronous store subscriber can
+        // destroy a player and flush its pending checkpoint into the new scope.
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
         this.injector
             .get(Store)
             .dispatch(PlaylistActions.personalScopeChanged());
-        window.dispatchEvent(new Event('iptvnator-profile-switched'));
         return true;
     }
 
