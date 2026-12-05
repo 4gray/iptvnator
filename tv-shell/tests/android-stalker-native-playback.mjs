@@ -65,7 +65,9 @@ let segment;
 const requestedLeases = new Map();
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
-    if (url.pathname === '/stream.mp4' || url.pathname === '/hls-entry') {
+    if (
+        ['/stream.mp4', '/hls-entry', '/interrupted.mp4'].includes(url.pathname)
+    ) {
         const mediaLease = Number(url.searchParams.get('lease'));
         const requests = (requestedLeases.get(mediaLease) ?? 0) + 1;
         requestedLeases.set(mediaLease, requests);
@@ -77,13 +79,22 @@ const server = createServer((request, response) => {
             }
             return;
         }
-        response
-            .writeHead(200, {
-                'Content-Type': 'video/mp4',
-                'Content-Length': media.length,
-                'Access-Control-Allow-Origin': '*',
-            })
-            .end(media);
+        const interrupted = url.pathname === '/interrupted.mp4';
+        if (interrupted && requests > 1) {
+            response.writeHead(410).end();
+            return;
+        }
+        response.writeHead(200, {
+            'Content-Type': 'video/mp4',
+            'Content-Length': media.length,
+            'Access-Control-Allow-Origin': '*',
+        });
+        if (interrupted) {
+            response.write(media.subarray(0, Math.floor(media.length * 0.75)));
+            setTimeout(() => response.destroy(), 4500).unref();
+        } else {
+            response.end(media);
+        }
         return;
     }
     if (url.pathname === '/live.m3u8') {
@@ -297,13 +308,16 @@ try {
         'Added to favorites'
     );
 
-    const recover = async (label, { rotate = false, hls = false } = {}) => {
+    const recover = async (
+        label,
+        { rotate = false, streamPath = 'stream.mp4' } = {}
+    ) => {
         const action = page.locator(
             'app-playback-diagnostic-panel [data-tv-native-playback]'
         );
         await expect(action).toBeVisible();
         const webLease = lease;
-        nextStreamPath = hls ? 'hls-entry' : 'stream.mp4';
+        nextStreamPath = streamPath;
         await page.evaluate(() => {
             window.__stalkerNativeResult = null;
             window.addEventListener(
@@ -411,11 +425,18 @@ try {
                 () => window.__stalkerNativeResult?.started === true
             );
         }
-        if (hls) {
+        if (streamPath === 'interrupted.mp4') {
+            assert.equal(
+                await page.evaluate(() => window.__stalkerNativeResult.failed),
+                true,
+                'Media3 must return to the WebView after the interrupted stream.'
+            );
+        }
+        if (streamPath !== 'stream.mp4') {
             assert.equal(
                 requestedLeases.get(webLease + 1),
                 1,
-                'Media3 must use the final HLS manifest without reopening its one-use entry.'
+                'Media3 must not reopen a one-use entry.'
             );
         }
         console.log(
@@ -423,17 +444,23 @@ try {
         );
     };
 
+    const returnToWeb = async () => {
+        const nativeLease = lease;
+        nextStreamPath = 'stream.mp4';
+        await page.locator('[data-tv-recovery-action="return"]').click();
+        await expect
+            .poll(() => requestedLeases.has(nativeLease + 1))
+            .toBe(true);
+        assert.equal(
+            lease,
+            nativeLease + 1,
+            'Returning to WebView requires another portal link.'
+        );
+    };
+
     await row.click();
     await recover('Live TV', { rotate: true });
-    const nativeLease = lease;
-    nextStreamPath = 'stream.mp4';
-    await page.locator('[data-tv-recovery-action="return"]').click();
-    await expect.poll(() => requestedLeases.has(nativeLease + 1)).toBe(true);
-    assert.equal(
-        lease,
-        nativeLease + 1,
-        'Returning to WebView requires another portal link.'
-    );
+    await returnToWeb();
 
     for (const [route, label] of [
         ['global-favorites', 'Favorites'],
@@ -449,7 +476,10 @@ try {
             .locator('app-global-favorites-list [data-test-id="channel-item"]')
             .filter({ hasText: channel.name })
             .click();
-        await recover(label, { hls: route === 'global-favorites' });
+        await recover(label, {
+            streamPath:
+                route === 'global-favorites' ? 'hls-entry' : 'interrupted.mp4',
+        });
         if (route === 'global-favorites') {
             // Media3's result arrives before the asynchronous history write.
             await expect
@@ -462,6 +492,7 @@ try {
                 .toBeGreaterThanOrEqual(tuningStartedAt);
         }
     }
+    await returnToWeb();
 } finally {
     try {
         await browser?.close();

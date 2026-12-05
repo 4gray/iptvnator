@@ -2,6 +2,7 @@ package org.tvshell.iptvnator.ui;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -61,6 +62,7 @@ public final class NativePlayerActivity extends Activity {
     private PlaybackStatsListener stats;
     private HttpUrl stream;
     private volatile HttpUrl sniffedStream;
+    private volatile boolean retryNeedsFreshLink;
     private OkHttpClient httpClient;
     private boolean live;
     private boolean hls;
@@ -163,14 +165,20 @@ public final class NativePlayerActivity extends Activity {
         OkHttpDataSource.Factory dataSource = new OkHttpDataSource.Factory(httpClient);
         DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(dataSource);
         if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+            Uri entry = Uri.parse(stream.toString());
             mediaSources.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
                 @Override
                 public long getRetryDelayMsFor(LoadErrorInfo error) {
+                    long retryDelay = super.getRetryDelayMsFor(error);
                     if (error.exception instanceof UnrecognizedInputFormatException) {
                         // LoadEventInfo carries the HTTP redirect destination.
                         sniffedStream = HttpUrl.parse(error.loadEventInfo.uri.toString());
+                    } else if (retryDelay != C.TIME_UNSET && entry.equals(error.loadEventInfo.dataSpec.uri)) {
+                        // Retrying this request would reopen the same portal lease.
+                        retryNeedsFreshLink = true;
+                        return C.TIME_UNSET;
                     }
-                    return super.getRetryDelayMsFor(error);
+                    return retryDelay;
                 }
             });
         }
@@ -241,6 +249,10 @@ public final class NativePlayerActivity extends Activity {
                     return;
                 }
                 failed = true;
+                if (retryNeedsFreshLink) {
+                    finish();
+                    return;
+                }
                 showError();
             }
         });

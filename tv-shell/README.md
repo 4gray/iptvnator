@@ -263,9 +263,10 @@ Favorites and Recently Viewed. A live HLS stream needs a usable manifest
 endpoint for ongoing playlist requests, such as a temporary entry link that
 redirects to a stable manifest. When it detects HLS after a redirect, Media3
 opens the resolved manifest and keeps the original provider header scope.
-The player renews the entry link when switching engines. DASH, DRM, Smooth
-Streaming and temporary Stalker VOD links stay in
-the web player. When parental controls are enabled,
+If recovering from a network interruption would reopen the temporary entry
+link, Media3 returns to the web player so the next attempt can get a fresh link.
+DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web
+player. When parental controls are enabled,
 playback stays in the web player so it can enforce the lock.
 The native fullscreen screen supports play/pause, VOD
 seeking, audio tracks and subtitles. Its mute button restores the last
