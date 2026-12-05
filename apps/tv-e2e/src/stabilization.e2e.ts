@@ -241,3 +241,42 @@ test('one home server address can explicitly connect its shared sources', async 
     ).toBeDisabled();
     expect(libraryReads).toBe(1);
 });
+
+test('fast backend refusals still show the initial timeout and recover', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await page.clock.install();
+    await page.route(`${backend}/tv/connection**`, (route) => route.abort());
+    let attempts = 0;
+    await page.route(`${backend}/provider-targets`, (route) => {
+        attempts++;
+        return route.abort();
+    });
+    await page.reload();
+    await expect.poll(() => attempts).toBeGreaterThan(0);
+    await expect(page.locator('.loading')).toBeHidden();
+    const warning = page
+        .getByRole('alert')
+        .filter({ hasText: "Can't reach the IPTVnator server at" });
+    // Initial attempt plus the 2s and 5s retries fail immediately. At 15s
+    // the 10s retry gap is still pending, but the original deadline expires.
+    for (const delay of [2200, 5200, 8000]) {
+        await page.clock.runFor(delay);
+        await expect(page.locator('.loading')).toBeHidden();
+    }
+    await expect(warning).toContainText(backend);
+    const beforeRetry = attempts;
+    await warning
+        .getByRole('button', { name: 'Try again', exact: true })
+        .click();
+    await expect.poll(() => attempts).toBeGreaterThan(beforeRetry);
+    await expect(warning).toHaveCount(0);
+    await page.unroute(`${backend}/provider-targets`);
+    await page.unroute(`${backend}/tv/connection**`);
+    await page.clock.runFor(2500);
+    await expect(page.locator('.loading')).toBeHidden();
+    await expect(page.locator('.hero')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+});

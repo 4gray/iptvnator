@@ -481,6 +481,17 @@ The 30-second backend check updates connection status independently. Its
 failures read as advice: an offline TV, an unreachable or silent server, an
 address without `http://` and an incompatible reply each have their own status;
 raw browser errors such as "Failed to fetch" never reach the status line.
+
+If initial provider initialization remains incomplete for 15 seconds while the
+backend check is disconnected, the shell names the configured server in an
+unreachable alert. Failed attempts and automatic retry gaps share that initial
+deadline; fast connection refusals do not restart it. Changing the server starts
+a fresh deadline. Try again starts a fresh initialization and deadline, while
+Sources / Settings opens the backend entry; the timeout does not cancel the in-flight or scheduled
+reconnection, and a later success clears the alert. Foreground errors and their
+recovery actions remain visible ahead of the backend alert. Without a configured
+home server, device and direct connections do not show this alert.
+
 Failed provider initialization and initial catalog/detail loads retry after 2, 5, 10
 and 30 seconds, then stop with a manual recovery action. An Xtream account the
 provider reports as expired, disabled or refused names that cause instead and

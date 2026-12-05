@@ -368,6 +368,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         providerFailed,
         ...content,
         busy: busy || content.busy,
+        connecting: busy,
+        connectionEnabled: enabled,
         selected,
         setSelected,
         playing,

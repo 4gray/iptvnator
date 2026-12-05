@@ -303,3 +303,4 @@ export * from './up-next';
 export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
+export * from './backend-unavailable';
