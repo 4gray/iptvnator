@@ -237,7 +237,10 @@ describe('source-owned XMLTV channel metadata', () => {
             }));
         `)
         ).toEqual({
-            active: expect.objectContaining({ display_name: 'B News', source_url: 'B' }),
+            active: expect.objectContaining({
+                display_name: 'B News',
+                source_url: 'B',
+            }),
             snapshot: { display_name: 'A News', updated_at: null },
             restored: expect.objectContaining({
                 display_name: 'A News',
@@ -266,6 +269,37 @@ describe('source-owned XMLTV channel metadata', () => {
                 updated_at: null,
             })
         );
+    });
+
+    it('restores legacy channels whose last programme from the refreshed source expired', () => {
+        const legacyRows = `
+            UPDATE epg_channels SET display_name = 'Expired Archive',
+                icon_url = 'https://guide.example.com/expired.png'
+            WHERE id = 'shared';
+            INSERT INTO epg_programs (channel_id, start, stop, title, source_url)
+            VALUES ('shared', '2000-01-01T10:00:00Z', '2000-01-01T11:00:00Z',
+                'Expired Programme', 'A');
+        `;
+        expect(
+            runDatabaseScenario(`
+            importSource('B');
+            sqlite.exec(${JSON.stringify(legacyRows)});
+            const refresh = worker.createImport('A');
+            refresh.insertChannels([{ id: 'other' }]);
+            refresh.commit();
+            const programmes = sqlite.prepare(
+                "SELECT source_url FROM epg_programs WHERE channel_id = 'shared'"
+            ).pluck().all();
+            process.stdout.write(JSON.stringify({ channel: channel(), programmes }));
+        `)
+        ).toEqual({
+            channel: expect.objectContaining({
+                display_name: 'B News',
+                icon_url: 'B.png',
+                source_url: 'B',
+            }),
+            programmes: ['B'],
+        });
     });
 
     it('clears all metadata and permits a clean reimport', () => {

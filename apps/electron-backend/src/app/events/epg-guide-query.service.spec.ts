@@ -122,7 +122,8 @@ const TO_SLACK_ISO = '2026-09-09T00:00:00.000Z';
  */
 function renderQuery(
     epgIds: string[],
-    sourceUrls: string[] = []
+    sourceUrls: string[] = [],
+    inline = false
 ): { sql: string; params: unknown[] } {
     const window = normalizeGuideWindow({
         channelIds: epgIds,
@@ -133,8 +134,9 @@ function renderQuery(
     if (!window) {
         throw new Error('expected a valid window');
     }
+    const predicate = guideWindowCondition(epgIds, window);
     return new SQLiteSyncDialect().sqlToQuery(
-        guideWindowCondition(epgIds, window)
+        inline ? predicate.inlineParams() : predicate
     );
 }
 
@@ -258,16 +260,6 @@ function quote(literal: string): string {
     return `'${literal.replace(/'/g, "''")}'`;
 }
 
-/** Substitutes a Drizzle-rendered query's `?` placeholders with literal SQL values. */
-function inlineParams(sqlText: string, params: unknown[]): string {
-    let index = 0;
-    return sqlText.replace(/\?/g, () => {
-        const value = params[index];
-        index += 1;
-        return typeof value === 'string' ? quote(value) : String(value);
-    });
-}
-
 const describeWithSqlite = hasSqlite() ? describe : describe.skip;
 
 describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
@@ -276,8 +268,7 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
         epgIds: string[],
         sourceUrls: string[] = []
     ): string {
-        const { sql, params } = renderQuery(epgIds, sourceUrls);
-        return inlineParams(sql, params);
+        return renderQuery(epgIds, sourceUrls, true).sql;
     }
 
     const CREATE_TABLE =

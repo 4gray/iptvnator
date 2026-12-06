@@ -96,24 +96,36 @@ export function runEpgDualIndexLockScenario(
                  VALUES (?, ?, ?, 1)`
             )
             .run('ch-1', 'Channel 1', sourceA);
-        seedDb
-            .prepare(
-                `INSERT INTO epg_programs
+        const insertProgramme = seedDb.prepare(
+            `INSERT INTO epg_programs
                     (channel_id, start, stop, title, description, source_url)
                  VALUES (?, ?, ?, ?, ?, ?)`
-            )
-            .run(
+        );
+        if (!withV2) {
+            seedDb.exec(`
+                DROP INDEX idx_epg_programs_dedup_v2;
+                DROP INDEX idx_epg_programs_dedup;
+            `);
+            insertProgramme.run(
                 'ch-1',
                 twoDaysAgo,
-                twoDaysAgoStop,
+                '',
                 'Archive Show',
                 'Old desc',
                 sourceA
             );
+        }
+        insertProgramme.run(
+            'ch-1',
+            twoDaysAgo,
+            twoDaysAgoStop,
+            'Archive Show',
+            'Old desc',
+            sourceA
+        );
 
         // Hold the single SQLite writer lock during EpgDatabase construction:
         // open must not block on busy_timeout waiting to drop the legacy index.
-        if (!withV2) seedDb.exec('DROP INDEX idx_epg_programs_dedup_v2');
         lockDb.exec('BEGIN IMMEDIATE');
         const openStarted = performance.now();
         epgDb = new EpgDatabase(BetterSqlite3);

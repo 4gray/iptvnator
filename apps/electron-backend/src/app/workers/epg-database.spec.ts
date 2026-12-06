@@ -8,7 +8,7 @@ import {
     EpgDatabaseClearOperation,
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
-import { programmeEpoch } from './epg-import-coverage';
+import { retainedProgrammeStart } from './epg-import-coverage';
 import type { ParsedChannel } from './epg-streaming-parser';
 import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
@@ -101,11 +101,8 @@ describe('EpgDatabase', () => {
         );
         const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND NOT COALESCE(
-                  ${programmeEpoch('start')} >= unixepoch('now', 'start of day', '-7 days'),
-                  0
-              )
+            WHERE source_url = @sourceUrl
+              AND NOT ${retainedProgrammeStart('start')}
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
@@ -132,9 +129,10 @@ describe('EpgDatabase', () => {
         expect(preparedSql).not.toContain(
             'DELETE FROM epg_channels WHERE source_url = ?'
         );
-        expect(statements.get(deleteExpiredProgrammesSql)).toHaveBeenCalledWith(
-            sourceUrl
-        );
+        expect(statements.get(deleteExpiredProgrammesSql)).toHaveBeenCalledWith({
+            sourceUrl,
+            archiveCutoff: expect.any(Number),
+        });
         expect(statements.get(deleteOrphanChannelsSql)).toHaveBeenCalledWith(
             sourceUrl
         );
@@ -164,7 +162,7 @@ describe('EpgDatabase', () => {
             normalizeSql(sql)
         );
         const dedupDeleteSql = preparedSql.find((sql) =>
-            sql.startsWith('DELETE FROM epg_programs WHERE id NOT IN')
+            sql.startsWith('DELETE FROM epg_programs WHERE id IN')
         );
         const createIndexSql = preparedSql.find((sql) =>
             sql.startsWith('CREATE UNIQUE INDEX idx_epg_programs_dedup_v2')
@@ -183,7 +181,7 @@ describe('EpgDatabase', () => {
         // The dedup key and index are source-aware so programmes imported
         // from different EPG sources are not collapsed.
         expect(dedupDeleteSql).toContain(
-            'GROUP BY channel_id, start, title, source_url'
+            'PARTITION BY channel_id, start, title, source_url'
         );
         expect(createIndexSql).toContain(
             'epg_programs(channel_id, start, title, source_url)'

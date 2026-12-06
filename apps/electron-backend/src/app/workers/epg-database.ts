@@ -8,10 +8,11 @@ import {
 } from './epg-streaming-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import {
+    DELETE_DUPLICATE_EPG_PROGRAMMES,
     DELETE_OVERLAPPED_EPG_PROGRAMMES,
     MATCH_CACHED_EPG_PROGRAMME_KEYS,
-    programmeEpoch,
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
+    retainedProgrammeStart,
 } from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
 
@@ -121,11 +122,8 @@ export class EpgDatabase {
 
         this.deleteExpiredProgrammesStmt = this.db.prepare(`
             DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND NOT COALESCE(
-                  ${programmeEpoch('start')} >= unixepoch('now', 'start of day', '-7 days'),
-                  0
-              )
+            WHERE source_url = @sourceUrl
+              AND NOT ${retainedProgrammeStart('start')}
         `);
     }
 
@@ -141,9 +139,13 @@ export class EpgDatabase {
         const applyBatch = (batch: ParsedChannel[]) => {
             this.dropLegacyDedupIndexIfPending();
             if (refreshSource) {
-                this.deleteExpiredProgrammesStmt.run(sourceUrl);
+                const cutoff = new Date();
+                cutoff.setUTCHours(0, 0, 0, 0);
+                cutoff.setUTCDate(cutoff.getUTCDate() - 7);
+                const archiveCutoff = cutoff.getTime() / 1000;
                 this.archiveChannelSourcesStmt.run(sourceUrl);
-                restoreSurvivingChannelMetadata(this.db, sourceUrl, true);
+                restoreSurvivingChannelMetadata(this.db, sourceUrl, archiveCutoff);
+                this.deleteExpiredProgrammesStmt.run({ sourceUrl, archiveCutoff });
                 this.deleteExpiredChannelSourcesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
@@ -328,15 +330,7 @@ export class EpgDatabase {
                 this.db
                     .prepare(`DROP INDEX IF EXISTS idx_epg_programs_dedup`)
                     .run();
-                this.db
-                    .prepare(
-                        `DELETE FROM epg_programs
-                         WHERE id NOT IN (
-                             SELECT MIN(id) FROM epg_programs
-                             GROUP BY channel_id, start, title, source_url
-                         )`
-                    )
-                    .run();
+                this.db.prepare(DELETE_DUPLICATE_EPG_PROGRAMMES).run();
                 this.db
                     .prepare(
                         `CREATE UNIQUE INDEX idx_epg_programs_dedup_v2

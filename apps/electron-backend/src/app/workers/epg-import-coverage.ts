@@ -29,7 +29,7 @@ export const PREPARE_EPG_COVERAGE = `
 
 // Fast path for millisecond ISO timestamps. Older spellings and finer
 // fractions use the same normalizer as the parser.
-export function programmeEpoch(value: string): string {
+function programmeEpoch(value: string): string {
     return `CASE WHEN ${value} NOT GLOB '[0-9][0-9][0-9][0-9]-*'
                   OR (instr(${value}, '.') > 0
                       AND substr(${value}, instr(${value}, '.') + 4, 1) GLOB '[0-9]')
@@ -37,6 +37,24 @@ export function programmeEpoch(value: string): string {
         ELSE COALESCE(unixepoch(${value}, 'subsec'), xmltv_legacy_epoch(${value}))
     END`;
 }
+
+export function retainedProgrammeStart(value: string): string {
+    return `COALESCE(${programmeEpoch(value)} >= @archiveCutoff, 0)`;
+}
+
+/** Before adding the unique index, preserve usable ends in legacy exact-key duplicates. */
+export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
+    DELETE FROM epg_programs WHERE id IN (
+        SELECT id FROM (
+            SELECT id, ROW_NUMBER() OVER (
+                PARTITION BY channel_id, start, title, source_url
+                ORDER BY COALESCE(${programmeEpoch('stop')} > ${programmeEpoch('start')}, 0) DESC,
+                         id
+            ) AS priority
+            FROM epg_programs
+        ) WHERE priority > 1
+    )
+`;
 
 // Match timestamps by instant and write the canonical UTC input spelling.
 export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
