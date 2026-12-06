@@ -8,8 +8,8 @@ import { EpgDatabase } from '../epg-database';
 import type { ParsedChannel, ParsedProgram } from '../epg-streaming-parser';
 
 export interface EpgCoverageReplacementResult {
-    cctv6Rows: Array<{ start: string; stop: string; title: string }>;
-    cctv6OverlapCount: number;
+    revisedRows: Array<{ start: string; stop: string; title: string }>;
+    revisedOverlapCount: number;
     forwardOnlyRows: Array<{ start: string; stop: string; title: string }>;
     sparseRows: Array<{ start: string; stop: string; title: string }>;
     sourceBRows: Array<{ start: string; stop: string; title: string }>;
@@ -114,10 +114,10 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ],
             [
                 // UTC yesterday programmes that will shift & gain an extra show
-                makeProgram('ch-revised', daysAgoIso(1, 17, 37), daysAgoIso(1, 19, 18), '密战黑茶山'),
-                makeProgram('ch-revised', daysAgoIso(1, 19, 18), daysAgoIso(1, 22, 52), '叱咤风云'),
+                makeProgram('ch-revised', daysAgoIso(1, 17, 37), daysAgoIso(1, 19, 18), 'Harbor Forecast'),
+                makeProgram('ch-revised', daysAgoIso(1, 19, 18), daysAgoIso(1, 22, 52), 'Orchard Hour'),
                 // Forward-only archive ending strictly at today's 00:00:00Z (no .000)
-                makeProgram('ch-forward', daysAgoIso(1, 22, 0, false), daysAgoIso(0, 0, 0, false), '昨日压轴'),
+                makeProgram('ch-forward', daysAgoIso(1, 22, 0, false), daysAgoIso(0, 0, 0, false), 'Previous Day Finale'),
                 // Sparse channel cached 5..1 days ago
                 makeProgram('ch-sparse', daysAgoIso(5, 10, 0), daysAgoIso(5, 11, 0), 'Day5 Old'),
                 makeProgram('ch-sparse', daysAgoIso(3, 10, 0), daysAgoIso(3, 11, 0), 'Day3 Cached'),
@@ -145,10 +145,10 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             sourceA,
             [makeChannel('ch-revised'), makeChannel('ch-forward'), makeChannel('ch-sparse')],
             [
-                makeProgram('ch-revised', daysAgoIso(1, 17, 30), daysAgoIso(1, 19, 10), '密战黑茶山'),
-                makeProgram('ch-revised', daysAgoIso(1, 19, 10), daysAgoIso(1, 20, 47), '叱咤风云'),
-                makeProgram('ch-revised', daysAgoIso(1, 20, 47), daysAgoIso(1, 22, 57), '小小的我'),
-                makeProgram('ch-forward', daysAgoIso(0, 0, 0, true), daysAgoIso(0, 1, 30, true), '今日首档'),
+                makeProgram('ch-revised', daysAgoIso(1, 17, 30), daysAgoIso(1, 19, 10), 'Harbor Forecast'),
+                makeProgram('ch-revised', daysAgoIso(1, 19, 10), daysAgoIso(1, 20, 47), 'Orchard Hour'),
+                makeProgram('ch-revised', daysAgoIso(1, 20, 47), daysAgoIso(1, 22, 57), 'Midnight Workshop'),
+                makeProgram('ch-forward', daysAgoIso(0, 0, 0, true), daysAgoIso(0, 1, 30, true), 'Morning Preview'),
                 makeProgram('ch-sparse', daysAgoIso(5, 10, 5), daysAgoIso(5, 11, 5), 'Day5 Revised'),
                 makeProgram('ch-sparse', daysAgoIso(0, 12, 0), daysAgoIso(0, 13, 0), 'Today Show'),
                 makeProgram('ch-orphan-prev', daysAgoIso(2, 10, 15), daysAgoIso(2, 11, 15), 'Orphan Ignored'),
@@ -159,7 +159,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             `SELECT start, stop, title FROM epg_programs
              WHERE source_url = ? AND channel_id = ? ORDER BY start, id`
         );
-        const cctv6Rows = selectByChannel.all(sourceA, 'ch-revised') as EpgCoverageReplacementResult['cctv6Rows'];
+        const revisedRows = selectByChannel.all(sourceA, 'ch-revised') as EpgCoverageReplacementResult['revisedRows'];
         const overlapRow = sqlite.prepare(
             `SELECT COUNT(*) AS count FROM (
                 SELECT start, LAG(stop) OVER (ORDER BY start, id) AS prev_stop
@@ -175,8 +175,8 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         }
 
         return {
-            cctv6Rows,
-            cctv6OverlapCount: overlapRow.count,
+            revisedRows,
+            revisedOverlapCount: overlapRow.count,
             forwardOnlyRows: selectByChannel.all(sourceA, 'ch-forward') as EpgCoverageReplacementResult['forwardOnlyRows'],
             sparseRows: selectByChannel.all(sourceA, 'ch-sparse') as EpgCoverageReplacementResult['sparseRows'],
             sourceBRows: selectByChannel.all(sourceB, 'ch-revised') as EpgCoverageReplacementResult['sourceBRows'],

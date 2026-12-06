@@ -493,15 +493,15 @@ describe('EpgDatabase', () => {
             resultLine ? resultLine.slice('RESULT:'.length) : '{}'
         ) as EpgCoverageReplacementResult;
 
-        expect(result.cctv6OverlapCount).toBe(0);
-        expect(result.cctv6Rows.map((row) => row.title)).toEqual([
-            '密战黑茶山',
-            '叱咤风云',
-            '小小的我',
+        expect(result.revisedOverlapCount).toBe(0);
+        expect(result.revisedRows.map((row) => row.title)).toEqual([
+            'Harbor Forecast',
+            'Orchard Hour',
+            'Midnight Workshop',
         ]);
         expect(result.forwardOnlyRows.map((row) => row.title)).toEqual([
-            '昨日压轴',
-            '今日首档',
+            'Previous Day Finale',
+            'Morning Preview',
         ]);
         expect(result.sparseRows.map((row) => row.title)).toEqual([
             'Day5 Revised',
