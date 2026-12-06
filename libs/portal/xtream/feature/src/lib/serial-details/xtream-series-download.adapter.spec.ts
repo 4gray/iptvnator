@@ -124,6 +124,53 @@ describe('createXtreamSeriesDownloadAdapter', () => {
         });
     });
 
+    it('coerces numeric provider episode metadata into a valid request', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter(
+            OPTIONS
+        ).createCandidate(
+            episode({
+                title: 1600 as unknown as string,
+                container_extension: 1600 as unknown as string,
+                info: {
+                    plot: 1600 as unknown as string,
+                    movie_image: POSTER_URL,
+                },
+            }),
+            '1'
+        );
+        if (!candidate) throw new Error('expected a candidate');
+
+        const request = await candidate.prepare();
+
+        expect(request.title).toBe('Signal House - S02E03 - 1600');
+        expect(request.url).toBe('http://host/series/user/pass/55.1600');
+        expect(request.metadataSnapshot?.episode).toEqual({
+            seasonNumber: 2,
+            episodeNumber: 3,
+            title: '1600',
+            plot: '1600',
+            stillUrl: POSTER_URL,
+        });
+    });
+
+    it('omits unusable episode titles and falls back for empty series titles', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter({
+            ...OPTIONS,
+            title: '',
+        }).createCandidate(
+            episode({
+                title: { value: 'object title' } as unknown as string,
+            }),
+            '1'
+        );
+        if (!candidate) throw new Error('expected a candidate');
+
+        const request = await candidate.prepare();
+
+        expect(request.title).toBe('Series - S02E03');
+        expect(request.metadataSnapshot?.episode).not.toHaveProperty('title');
+    });
+
     it('keeps the Xtream client user-agent fallback for episode downloads', async () => {
         const adapter = createXtreamSeriesDownloadAdapter({
             ...OPTIONS,

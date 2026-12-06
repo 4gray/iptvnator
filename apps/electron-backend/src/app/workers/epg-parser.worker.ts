@@ -15,6 +15,11 @@ import {
 import { openEpgSourceStream } from './epg-source-stream';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
 import { StreamingEpgParser } from './epg-streaming-parser';
+import {
+    EPG_CANCEL_SIGNAL_STATES,
+    EpgImportCancelledError,
+    getEpgCancelSignalView,
+} from './epg-cancel-signal';
 import { UnsafeUrlError } from '../events/url-safety';
 import {
     getHostnameFromErrorUrl,
@@ -67,14 +72,18 @@ interface WorkerMessage {
 interface WorkerResponse {
     type:
         | 'EPG_COMPLETE'
+        | 'EPG_CANCELLED'
         | 'EPG_ERROR'
         | 'EPG_PROGRESS'
+        | 'EPG_COMMIT_START'
+        | 'EPG_COMMIT_PROGRESS'
         | 'CLEAR_COMPLETE'
         | 'READY';
     error?: string;
     errorCode?: ElectronBridgeSecurityErrorCode;
     errorHost?: string;
     url?: string;
+    committedPrograms?: number;
     stats?: {
         totalChannels: number;
         totalPrograms: number;
@@ -105,6 +114,22 @@ async function fetchAndParseEpgStreaming(
 
     let decodedStream: Readable | undefined;
     let stats: ReturnType<StreamingEpgParser['finish']>;
+    let cancelled = false;
+    const cancelView = getEpgCancelSignalView(workerData);
+    const isCancelRequested = () =>
+        cancelView
+            ? Atomics.load(cancelView, 0) ===
+              EPG_CANCEL_SIGNAL_STATES.CancelRequested
+            : false;
+    const tryEnterCommit = () =>
+        cancelView
+            ? Atomics.compareExchange(
+                  cancelView,
+                  0,
+                  EPG_CANCEL_SIGNAL_STATES.Running,
+                  EPG_CANCEL_SIGNAL_STATES.Committing
+              ) === EPG_CANCEL_SIGNAL_STATES.Running
+            : true;
 
     try {
         decodedStream = await openEpgSourceStream(url, options);
@@ -159,14 +184,50 @@ async function fetchAndParseEpgStreaming(
                 'EPG parse produced 0 channels — feed may be unreachable or unsupported'
             );
         }
+        if (isCancelRequested()) {
+            throw new EpgImportCancelledError();
+        }
         // Publish all batches, source metadata and freshness together. A SQL
         // failure rolls back the replacement; parsing never changes live rows.
-        staged.commit();
+        // Emit EPG_COMMIT_START immediately so the UI transitions from parsing
+        // to saving before SQLite deletes stale rows, then emit commit
+        // heartbeats every 10k rows so both the watchdog and progress bar move.
+        const commitStartResponse: WorkerResponse = {
+            type: 'EPG_COMMIT_START',
+            stats,
+        };
+        parentPort?.postMessage(commitStartResponse);
+        staged.commit(
+            (committedPrograms) => {
+                const response: WorkerResponse = {
+                    type: 'EPG_COMMIT_PROGRESS',
+                    committedPrograms,
+                    stats,
+                };
+                parentPort?.postMessage(response);
+            },
+            {
+                shouldAbort: isCancelRequested,
+                onBeforeCommit: tryEnterCommit,
+            }
+        );
     } catch (error) {
-        throw toEpgFetchError(error, url);
+        if (error instanceof EpgImportCancelledError) {
+            cancelled = true;
+        } else {
+            throw toEpgFetchError(error, url);
+        }
     } finally {
         decodedStream?.destroy();
         epgDb.close();
+    }
+    if (cancelled) {
+        const cancelledResponse: WorkerResponse = {
+            type: 'EPG_CANCELLED',
+            url,
+        };
+        parentPort?.postMessage(cancelledResponse);
+        return;
     }
     epgLogger.log(
         loggerLabel,

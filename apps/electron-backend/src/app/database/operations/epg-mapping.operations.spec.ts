@@ -33,6 +33,7 @@ import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import {
     deleteEpgMapping,
+    EPG_BATCH_FAST_PATH_DISABLE_ENV,
     getEpgMapping,
     getEpgMappingsBatch,
     searchEpgChannels,
@@ -135,16 +136,52 @@ describe('epg-mapping.operations', () => {
             );
         });
 
-        it('splits large key lists and merges the mappings found in every chunk', async () => {
+        it('returns an empty map without chunked IN queries when the mappings table is empty', async () => {
+            const { db, select } = createDbMock([]);
+            const keys = Array.from({ length: 25_001 }, (_, i) => `key-${i}`);
+
+            const result = await getEpgMappingsBatch(db, keys);
+
+            expect(result.size).toBe(0);
+            expect(select).toHaveBeenCalledTimes(1);
+            expect(inArrayMock).not.toHaveBeenCalled();
+        });
+
+        it('resolves large key lists in one table read when mappings fit within the fast-path threshold', async () => {
+            const { db, select } = createDbMock([
+                { channelKey: 'key-0', epgChannelId: 'epg-0' },
+                { channelKey: 'key-25000', epgChannelId: 'epg-25000' },
+                { channelKey: 'unrelated', epgChannelId: 'epg-other' },
+            ]);
+            const keys = Array.from({ length: 25_001 }, (_, i) => `key-${i}`);
+
+            const result = await getEpgMappingsBatch(db, keys);
+
+            expect(result).toEqual(
+                new Map([
+                    ['key-0', 'epg-0'],
+                    ['key-25000', 'epg-25000'],
+                ])
+            );
+            expect(select).toHaveBeenCalledTimes(1);
+            expect(inArrayMock).not.toHaveBeenCalled();
+        });
+
+        it('splits large key lists and merges the mappings found in every chunk when mappings exceed the fast-path threshold', async () => {
             // One mapping per chunk, including the partial last one.
             const mapped = new Map([
                 ['key-0', 'epg-0'],
                 ['key-15000', 'epg-15000'],
                 ['key-25000', 'epg-25000'],
             ]);
+            const overflowProbe = Array.from({ length: 1_001 }, (_, i) => ({
+                channelKey: `probe-${i}`,
+                epgChannelId: `epg-probe-${i}`,
+            }));
             const select = jest.fn(() => {
                 const chain: Record<string, unknown> = {};
                 chain['from'] = jest.fn().mockReturnValue(chain);
+                chain['limit'] = jest.fn().mockResolvedValue(overflowProbe);
                 chain['where'] = jest.fn((condition: { values: string[] }) =>
                     Promise.resolve(
                         condition.values
@@ -167,6 +204,30 @@ describe('epg-mapping.operations', () => {
             );
             expect(boundCounts).toEqual([10_000, 10_000, 5_001]);
             expect(result).toEqual(mapped);
+        });
+
+        it('restores chunked IN queries without probing when the kill switch is set', async () => {
+            const previous = process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV];
+            process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] = '1';
+            try {
+                const { db, select } = createDbMock([]);
+                const keys = Array.from({ length: 10_001 }, (_, i) => `k-${i}`);
+
+                await getEpgMappingsBatch(db, keys);
+
+                expect(select).toHaveBeenCalledTimes(2);
+                expect(
+                    inArrayMock.mock.calls.map(
+                        ([, values]) => (values as unknown[]).length
+                    )
+                ).toEqual([10_000, 1]);
+            } finally {
+                if (previous === undefined) {
+                    delete process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV];
+                } else {
+                    process.env[EPG_BATCH_FAST_PATH_DISABLE_ENV] = previous;
+                }
+            }
         });
     });
 

@@ -1,4 +1,5 @@
 @use '../../../../../libs/ui/styles/focus-ring';
+@use '../../../../../libs/ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -85,7 +86,7 @@ li:last-child .settings-search-result {
     white-space: nowrap;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .settings-search-result {
         flex-wrap: wrap;
         padding: 12px 14px;

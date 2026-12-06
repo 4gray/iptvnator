@@ -1,21 +1,28 @@
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like, sql } from 'drizzle-orm';
+import { RECENTLY_VIEWED_CHRONOLOGY } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     parseXtreamHistoryRecovery,
     XTREAM_HISTORY_RECOVERY_PREFIX,
     xtreamHistoryRecoveryKey,
-    type XtreamBackupRecentlyViewedItem,
+    type ElectronBridgeRecentItemsBatchItem,
     type XtreamHistoryRecovery,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
+import {
+    historyIdentity as identity,
+    indexLatestHistory,
+    isLaterWatch,
+    type RecoveredHistoryRow,
+} from './xtream-history-chronology';
 
 type HistoryDatabase = Pick<
     AppDatabase,
     'select' | 'insert' | 'delete' | 'update'
 >;
-const identity = (
-    row: Pick<XtreamBackupRecentlyViewedItem, 'contentType' | 'xtreamId'>
-) => `${row.contentType}:${row.xtreamId}`;
+const liveCategoryXtreamId = sql<
+    number | null
+>`case when ${schema.content.type} = 'live' then ${schema.categories.xtreamId} end`;
 
 export function readHistoryRecovery(
     db: HistoryDatabase,
@@ -49,24 +56,32 @@ function writeHistoryRecovery(
 function liveHistory(
     db: HistoryDatabase,
     playlistId: string
-): XtreamBackupRecentlyViewedItem[] {
-    return db
+): RecoveredHistoryRow[] {
+    const rows = db
         .select({
             contentType: schema.content.type,
             xtreamId: schema.content.xtreamId,
             viewedAt: schema.recentlyViewed.viewedAt,
+            liveCategoryXtreamId,
         })
         .from(schema.recentlyViewed)
         .innerJoin(
             schema.content,
             eq(schema.recentlyViewed.contentId, schema.content.id)
         )
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
         .where(eq(schema.recentlyViewed.playlistId, playlistId))
-        .all()
-        .map((row) => ({
-            ...row,
-            viewedAt: row.viewedAt ?? new Date().toISOString(),
-        })) as XtreamBackupRecentlyViewedItem[];
+        // The journal keeps the last row for a provider identity.
+        .orderBy(sql.raw(RECENTLY_VIEWED_CHRONOLOGY), schema.recentlyViewed.id)
+        .all();
+    return rows.map((row) => ({
+        ...row,
+        viewedAt: row.viewedAt ?? new Date().toISOString(),
+        liveCategoryXtreamId: row.liveCategoryXtreamId ?? undefined,
+    })) as RecoveredHistoryRow[];
 }
 
 /** Captures live history and merges owned archives without undoing removals. */
@@ -81,13 +96,11 @@ export function beginHistoryRecovery(
         const archived = incoming.recentlyViewed.filter(
             (row) => !previous?.cleared && !removed.has(identity(row))
         );
-        const rows = new Map(
-            [
-                ...archived,
-                ...(previous?.recentlyViewed ?? []),
-                ...liveHistory(tx, playlistId),
-            ].map((row) => [identity(row), row])
-        );
+        const rows = indexLatestHistory([
+            ...archived,
+            ...(previous?.recentlyViewed ?? []),
+            ...liveHistory(tx, playlistId),
+        ]);
         writeHistoryRecovery(tx, playlistId, {
             ...(previous ?? {}),
             version: 1,
@@ -99,6 +112,35 @@ export function beginHistoryRecovery(
             ],
             recentlyViewed: [...rows.values()],
         });
+    });
+}
+
+/** A confirmed watch can outlive the catalog row it started from. */
+export function retainDeferredLiveHistory(
+    tx: HistoryDatabase,
+    playlistId: string,
+    row: RecoveredHistoryRow
+): void {
+    const existing = readHistoryRecovery(tx, playlistId);
+    const watched = existing?.recentlyViewed ?? liveHistory(tx, playlistId);
+    const rows = indexLatestHistory(watched);
+    const key = identity(row);
+    const previous = rows.get(key);
+    if (previous && !isLaterWatch(row.viewedAt, previous.viewedAt)) return;
+    rows.set(key, {
+        ...row,
+        liveCategoryXtreamId:
+            row.liveCategoryXtreamId ?? previous?.liveCategoryXtreamId,
+    });
+    const unrelated = (entry: Parameters<typeof identity>[0]) =>
+        identity(entry) !== key;
+    writeHistoryRecovery(tx, playlistId, {
+        version: 1,
+        contentTypes: ['live'],
+        ...existing,
+        recentlyViewed: [...rows.values()],
+        removed: existing?.removed?.filter(unrelated),
+        resolved: existing?.resolved?.filter(unrelated),
     });
 }
 
@@ -115,11 +157,16 @@ export function recordRecoveredHistory(
             contentType: schema.content.type,
             xtreamId: schema.content.xtreamId,
             viewedAt: schema.recentlyViewed.viewedAt,
+            liveCategoryXtreamId,
         })
         .from(schema.recentlyViewed)
         .innerJoin(
             schema.content,
             eq(schema.recentlyViewed.contentId, schema.content.id)
+        )
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
         )
         .where(
             and(
@@ -127,12 +174,19 @@ export function recordRecoveredHistory(
                 eq(schema.content.id, contentId)
             )
         )
-        .get() as XtreamBackupRecentlyViewedItem | undefined;
+        .get() as RecoveredHistoryRow | undefined;
     if (!row) return;
+    const previous = journal.recentlyViewed.find(
+        (entry) => identity(entry) === identity(row)
+    );
+    if (previous && isLaterWatch(previous.viewedAt, row.viewedAt)) return;
     journal.recentlyViewed = journal.recentlyViewed.filter(
         (item) => identity(item) !== identity(row)
     );
-    journal.recentlyViewed.push(row);
+    journal.recentlyViewed.push({
+        ...row,
+        liveCategoryXtreamId: row.liveCategoryXtreamId ?? undefined,
+    });
     journal.resolved = [
         ...new Map(
             [
@@ -150,22 +204,31 @@ export function recordRecoveredHistory(
 
 export function removeRecoveredHistory(
     db: HistoryDatabase,
-    items: { contentId: number; playlistId: string }[]
+    items: ElectronBridgeRecentItemsBatchItem[]
 ): void {
-    const grouped = new Map<string, number[]>();
+    const grouped = new Map<string, { rowIds: number[]; liveIds: number[] }>();
     for (const item of items) {
-        const ids = grouped.get(item.playlistId) ?? [];
-        ids.push(item.contentId);
-        grouped.set(item.playlistId, ids);
+        const group = grouped.get(item.playlistId) ?? {
+            rowIds: [],
+            liveIds: [],
+        };
+        if ('contentId' in item) group.rowIds.push(item.contentId);
+        else group.liveIds.push(item.liveXtreamId);
+        grouped.set(item.playlistId, group);
     }
-    for (const [playlistId, ids] of grouped) {
+    for (const [playlistId, { rowIds, liveIds }] of grouped) {
         const journal = readHistoryRecovery(db, playlistId);
         if (!journal) continue;
         const removed = new Set<string>();
         const tombstones = new Map(
             (journal.removed ?? []).map((row) => [identity(row), row])
         );
-        for (let offset = 0; offset < ids.length; offset += 1000) {
+        for (const xtreamId of liveIds) {
+            const entry = { contentType: 'live' as const, xtreamId };
+            removed.add(identity(entry));
+            tombstones.set(identity(entry), entry);
+        }
+        for (let offset = 0; offset < rowIds.length; offset += 1000) {
             for (const row of db
                 .select({
                     contentType: schema.content.type,
@@ -181,7 +244,7 @@ export function removeRecoveredHistory(
                         eq(schema.categories.playlistId, playlistId),
                         inArray(
                             schema.content.id,
-                            ids.slice(offset, offset + 1000)
+                            rowIds.slice(offset, offset + 1000)
                         )
                     )
                 )
@@ -189,7 +252,7 @@ export function removeRecoveredHistory(
                 removed.add(`${row.contentType}:${row.xtreamId}`);
                 const entry = {
                     contentType:
-                        row.contentType as XtreamBackupRecentlyViewedItem['contentType'],
+                        row.contentType as RecoveredHistoryRow['contentType'],
                     xtreamId: row.xtreamId,
                 };
                 tombstones.set(identity(entry), entry);
@@ -262,12 +325,15 @@ export function replayRecoveredHistory(
             ...new Set(journal.recentlyViewed.map((row) => row.xtreamId)),
         ];
         const content = new Map<string, number>();
+        const liveCategoryContent = new Map<string, number>();
+        const duplicates = new Set<string>();
         for (let offset = 0; offset < ids.length; offset += 1000) {
             const rows = tx
                 .select({
                     id: schema.content.id,
                     contentType: schema.content.type,
                     xtreamId: schema.content.xtreamId,
+                    liveCategoryXtreamId,
                 })
                 .from(schema.content)
                 .innerJoin(
@@ -284,12 +350,30 @@ export function replayRecoveredHistory(
                     )
                 )
                 .all();
-            for (const row of rows)
-                content.set(`${row.contentType}:${row.xtreamId}`, row.id);
+            for (const row of rows) {
+                const key = `${row.contentType}:${row.xtreamId}`;
+                if (row.liveCategoryXtreamId != null) {
+                    if (content.has(key)) duplicates.add(key);
+                    liveCategoryContent.set(
+                        `${key}:${row.liveCategoryXtreamId}`,
+                        row.id
+                    );
+                }
+                content.set(key, row.id);
+            }
         }
+        const resolve = (row: RecoveredHistoryRow): number | undefined => {
+            const key = identity(row);
+            const unique = duplicates.has(key) ? undefined : content.get(key);
+            if (row.liveCategoryXtreamId === undefined) return unique;
+            return (
+                liveCategoryContent.get(`${key}:${row.liveCategoryXtreamId}`) ??
+                unique
+            );
+        };
         const rows = journal.recentlyViewed
             .map((row) => ({
-                contentId: content.get(identity(row)),
+                contentId: resolve(row),
                 playlistId,
                 viewedAt: row.viewedAt,
             }))
@@ -314,7 +398,7 @@ export function replayRecoveredHistory(
         // must consume only copies now owned by native history. Keep this proof
         // in the same transaction so remove/rewatch cannot erase it mid-read.
         journal.resolved = journal.recentlyViewed
-            .filter((row) => content.has(identity(row)))
+            .filter((row) => resolve(row) !== undefined)
             .map(({ contentType, xtreamId }) => ({ contentType, xtreamId }));
         writeHistoryRecovery(tx, playlistId, journal);
         return rows.length;

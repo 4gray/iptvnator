@@ -144,6 +144,24 @@ export default class EpgEvents {
             }
         );
 
+        ipcMain.handle(
+            'EPG_CANCEL_FETCH',
+            async (
+                _event,
+                args: string | { url?: string; importId?: number }
+            ) => {
+                const url = typeof args === 'string' ? args : (args?.url ?? '');
+                const importId =
+                    typeof args === 'string' ? undefined : args?.importId;
+                if (importId === undefined) {
+                    await epgWorkerService.cancelFetch(url);
+                } else {
+                    await epgWorkerService.cancelFetch(url, importId);
+                }
+                return { success: true };
+            }
+        );
+
         epgWorkerService.localSourceAuthorizer =
             new PersistedEpgLocalSourceAuthorizer(
                 {

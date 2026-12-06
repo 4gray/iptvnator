@@ -1,3 +1,4 @@
+@use './breakpoints' as bp;
 // ─── Shared mixin for live-stream portal layouts ──────────────────────────────
 // Used by: xtream live-stream-layout and stalker live-stream-layout.
 //
@@ -29,8 +30,7 @@
         // The cap follows the viewport so a stored or default width cannot
         // starve the player on a narrow window: 36vw is 324px at the 900px
         // desktop minimum and stops binding the 400px default above ~1110px.
-        // Below 641px the phone rules release it. (UI-67; the breakpoint map
-        // of UI-36 is meant to take this over.)
+        // At the `phone` step the phone rules release it (UI-67).
         max-width: clamp(250px, 36vw, 600px);
         border-right: 1px solid var(--app-separator);
         display: flex;
@@ -44,7 +44,7 @@
             min-width 0.18s ease,
             border-color 0.18s ease;
 
-        @media (min-width: 641px) {
+        @include bp.width-above(phone) {
             .sidebar-header {
                 // Paint over the resize gutter while keeping controls clear of it.
                 margin-inline-end: -8px;
@@ -204,7 +204,7 @@
     // phone, so the two stack instead. The width needs `!important` because
     // ResizableDirective writes the persisted desktop width inline; dragging
     // is meaningless at full width, so the handle goes too.
-    @media (max-width: 640px) {
+    @include bp.width-below(phone) {
         :host {
             flex-direction: column;
         }
@@ -257,7 +257,7 @@
     // 30vh on the stacked categories panel, so claiming 240px more here left
     // nothing for the channel list; there, the two panes just share what is
     // left. Keyed on height because that, not width, is what runs out.
-    @media (max-width: 640px) and (min-height: 600px) {
+    @media #{bp.width-below(phone)} and #{bp.height-above(compact)} {
         .content-container {
             min-height: 240px;
         }

@@ -117,17 +117,22 @@ engine, so opening the workspace does not fetch those styles.
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains
-no stream URL or provider credentials; the TV
-shell uses format/decode codes for its standalone external-player offer. With
-the Media3 pilot enabled, the shell waits for both engines to fail in the same
-playback attempt before offering an external player. It records a web failure
-by attempt, including network and browser access errors reported by the engine,
-and failures where the media element has only a blob URL. It uses the URL from
-Media3 for the offer.
-Android playback attempts and native launch requests use `createRandomId()`
+no stream URL or provider credentials. In Android TV Shell, the web player's
+diagnostic panel owns the recovery actions. It prioritizes Media3 for format and
+decode errors and reconnecting for network errors. Recommendations to try a
+different web engine remain available. The native bridge checks the current
+stream against installed `ACTION_VIEW` handlers. The explicit external
+action opens the Android chooser regardless of the saved preferred player.
+Unknown playback errors offer this action as a fallback when Android confirms
+a handler, including HLS failures reported as media error code 4.
+On Android TV the panel centers within the video area and uses the app theme
+for actions and focus. The primary action spans the panel. Secondary actions
+stack in narrow players, and the video area scrolls if the panel is taller.
+The active Media3 handoff keeps the web failure visible after Back and can
+promote the external action if both engines fail.
+Android native launch and recovery availability requests use `createRandomId()`
 so they also work on plain HTTP home-network hosts.
-Turning Media3 off rechecks the current attempt for a deferred format or decode
-error and uses the web player's URL for the standalone offer.
+The external launch policy also applies to recovery actions in hosted libraries.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.
@@ -2048,6 +2053,12 @@ capture listeners because media events do not bubble. Release listeners also
 attach to the tracked element: Chromium's pause after DOM removal never reaches
 the document. A playing video holds a display-sleep lock only while the document
 is visible or that video is in picture-in-picture, which survives minimization.
+A tracked video that fires `waiting` or `stalled` and then does not advance for
+60 seconds is released too (`PLAYBACK_STALL_RELEASE_MS`): a stream that dies
+after starting fires neither `pause` nor `ended`. It is judged by `currentTime`,
+since `stalled` also fires while the buffer still plays; a video that moved is
+checked again until `playing` reports it resumed. After a release the next
+`playing` tracks the video again.
 In Electron this relies on the main window keeping Chromium background
 throttling on: with `backgroundThrottling: false` a minimized window keeps
 reporting `visible`, so the gate would never release the display.

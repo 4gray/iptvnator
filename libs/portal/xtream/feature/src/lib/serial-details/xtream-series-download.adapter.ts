@@ -1,6 +1,7 @@
 import type { SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data-access';
 import {
     createSeriesEpisodeDownloadSnapshot,
+    downloadMetadataString,
     type DownloadMovieSnapshotInput,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -75,7 +76,10 @@ function episodeDownloadUrl(
 function episodeInfo(
     episode: XtreamSerieEpisode
 ): XtreamSerieEpisodeInfo | undefined {
-    return Array.isArray(episode.info) ? undefined : episode.info;
+    const info = episode.info;
+    return info && typeof info === 'object' && !Array.isArray(info)
+        ? info
+        : undefined;
 }
 
 export function createXtreamSeriesDownloadAdapter(
@@ -87,6 +91,7 @@ export function createXtreamSeriesDownloadAdapter(
             const serverUrl = options.serverUrl;
             const username = options.username;
             const password = options.password;
+            const episodeId = downloadMetadataString(episode.id);
             const xtreamId = positiveSafeInteger(episode.id);
             const seriesXtreamId = positiveSafeInteger(options.seriesId);
             const seasonNumber = downloadSeasonNumber(
@@ -101,6 +106,7 @@ export function createXtreamSeriesDownloadAdapter(
                 !isPresent(username) ||
                 !isPresent(password) ||
                 !options.metadataContext ||
+                episodeId === undefined ||
                 xtreamId === null ||
                 seriesXtreamId === null ||
                 seasonNumber === null ||
@@ -122,12 +128,14 @@ export function createXtreamSeriesDownloadAdapter(
                 identity,
                 prepare: async () => {
                     const info = episodeInfo(episode);
-                    const extension = episode.container_extension || 'mp4';
+                    const extension =
+                        downloadMetadataString(episode.container_extension) ||
+                        'mp4';
                     const url = episodeDownloadUrl(
                         serverUrl,
                         username,
                         password,
-                        episode.id,
+                        episodeId,
                         extension
                     );
                     if (!url) {
@@ -138,11 +146,19 @@ export function createXtreamSeriesDownloadAdapter(
                         '0'
                     )}E${String(episodeNumber).padStart(2, '0')}`;
 
+                    const seriesTitle =
+                        downloadMetadataString(options.title) || 'Series';
+                    const episodeTitle = downloadMetadataString(episode.title);
+                    const episodePlot = downloadMetadataString(info?.plot);
+                    const stillUrl = downloadMetadataString(info?.movie_image);
+                    const episodeTitleSuffix =
+                        episodeTitle === undefined ? '' : ` - ${episodeTitle}`;
+
                     return {
                         ...identity,
-                        title: `${options.title || 'Series'} - ${episodeCode} - ${episode.title}`,
+                        title: `${seriesTitle} - ${episodeCode}${episodeTitleSuffix}`,
                         url,
-                        posterUrl: info?.movie_image,
+                        posterUrl: stillUrl,
                         headers: {
                             userAgent:
                                 options.userAgent?.trim() ||
@@ -155,9 +171,9 @@ export function createXtreamSeriesDownloadAdapter(
                             episode: {
                                 seasonNumber,
                                 episodeNumber,
-                                title: episode.title,
-                                plot: info?.plot,
-                                stillUrl: info?.movie_image,
+                                title: episodeTitle,
+                                plot: episodePlot,
+                                stillUrl,
                             },
                         }),
                     };

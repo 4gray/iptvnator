@@ -169,7 +169,8 @@ describe('EPG import queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                generation
+                generation,
+                { importId: expect.any(Number) }
             );
         }
     );
@@ -199,5 +200,34 @@ describe('EPG import queue', () => {
         await Promise.all([local, remote, queued]);
         expect(beforeClear).toBe(1);
         expect(mockWorkers).toHaveLength(2);
+    });
+
+    it('emits cancelled immediately for a queued in-flight source when cleared while another import is active', async () => {
+        const progress = jest.spyOn(service, 'sendProgressToRenderer');
+        const first = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const queued = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const generation = epgSourceGeneration(queuedUrl);
+
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+
+        // Must emit cancelled before firstUrl finishes so the queued row clears immediately.
+        expect(progress).toHaveBeenCalledWith(
+            queuedUrl,
+            'cancelled',
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            generation,
+            { importId: expect.any(Number) }
+        );
+        await expect(queued).resolves.toBeUndefined();
+
+        complete(mockWorkers[1]);
+        await clear;
+        complete(mockWorkers[0]);
+        await first;
     });
 });

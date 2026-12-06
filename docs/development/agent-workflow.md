@@ -188,12 +188,19 @@ the fetched destination SHA from above.
 pnpm run pr:check "$review_base"
 ```
 
-The command checks the baseline direction from the merge base, builds the
-production web app without the Nx cache, and runs the
+The command first compares the worktree's installed lockfile with
+`pnpm-lock.yaml` and reports the frozen install command when dependencies
+are missing or stale. It then checks the baseline direction from the merge
+base, builds the production web app without the Nx cache, and runs the
 [initial bytes ratchet](../architecture/performance-journeys.md#rendererinitialbytes).
 For a maintainer-approved baseline increase, append `--allow-increase` to log
 the changed limits and continue locally. CI requires the
 `perf-baseline-increase` label for the exception.
+
+If the target has advanced since branching, the command prints the target,
+merge base and tested head. Build and coverage results describe the checked-out
+head. Apply the combined-tree guidance below when the destination changes
+overlap the PR.
 
 It applies the CI Tier A scope filter to the PR diff from the merge base. When
 coverage is in scope, it generates the same report as `coverage:ci` and shows

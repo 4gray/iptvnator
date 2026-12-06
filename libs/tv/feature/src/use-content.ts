@@ -7,9 +7,10 @@ import {
     Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
+import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
-import { useCatalog } from './use-catalog';
+import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -17,7 +18,7 @@ export function useContent(
     selected: Media | undefined,
     setSelected: (m: Media) => void,
     epgEnabled: boolean,
-    setError: (s: string) => void,
+    setError: (message: string, retryable?: boolean) => void,
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
@@ -62,10 +63,13 @@ export function useContent(
         pendingFocus.current = '';
         pendingScroll.current = undefined;
     };
-    const report = () =>
-        setError(
-            'The request failed. Check your source and backend, then retry.'
-        );
+    // Reconnecting cannot make lists fit under a size limit.
+    const report = (error: unknown) =>
+        exceedsSizeLimit(error)
+            ? setError(SIZE_LIMIT_ADVICE, false)
+            : setError(
+                  'The request failed. Check your source and backend, then retry.'
+              );
     useLayoutEffect(() => {
         const client = provider.current;
         const lane = browse.current;
@@ -85,19 +89,22 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                let failed = 0;
+                const failures: unknown[] = [];
                 const lists = await Promise.all(
                     (['movie', 'series', 'live'] as Kind[]).map((kind) =>
                         client
                             .catalog(kind, '', 0, '', job.signal)
                             .then((c) => c.items.slice(0, 12))
-                            .catch(() => {
-                                failed++;
+                            .catch((error: unknown) => {
+                                failures.push(error);
                                 return [];
                             })
                     )
                 );
-                if (failed === 3) throw new Error('Catalog unavailable');
+                if (failures.length === 3)
+                    throw failures.every(exceedsSizeLimit)
+                        ? failures[0]
+                        : new Error('Catalog unavailable');
                 if (lane.owns(job)) {
                     const items = [...lists[0], ...lists[1], ...lists[2]];
                     setHome(items);
@@ -134,8 +141,8 @@ export function useContent(
                     .then(() => {
                         if (lane.owns(job)) setError('');
                     })
-                    .catch(() => {
-                        if (lane.owns(job)) report();
+                    .catch((error: unknown) => {
+                        if (lane.owns(job)) report(error);
                     })
                     .finally(() => {
                         if (lane.owns(job)) {

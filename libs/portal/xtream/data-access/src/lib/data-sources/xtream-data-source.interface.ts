@@ -31,6 +31,7 @@ export interface XtreamPlayedContent extends ContentMetadataPatch {
     readonly title: string;
     readonly posterUrl?: string;
     readonly categoryId?: number | string;
+    readonly liveCategoryXtreamId?: number;
 }
 
 /** SQLite row id on Electron; provider id on PWA. Always carry type for PWA. */
@@ -323,13 +324,11 @@ export interface IXtreamDataSource {
     // Favorites Operations
     // =========================================================================
 
-    /**
-     * Get all favorites for a playlist
-     */
-    /** Cache-only archive reads keep membership actions independent of provider availability. */
+    /** Cache-only reads avoid contacting the provider. Strict reads reject unavailable membership. */
     getFavorites(
         playlistId: string,
-        hydrate?: boolean
+        hydrate?: boolean,
+        strict?: boolean
     ): Promise<XtreamFavoriteItem[]>;
 
     /**
@@ -379,8 +378,14 @@ export interface IXtreamDataSource {
         contentId: XtreamCollectionRef,
         playlistId: string,
         backdropUrl?: string,
-        playedContent?: XtreamPlayedContent
+        playedContent?: XtreamPlayedContent,
+        viewedAt?: string
     ): Promise<void>;
+
+    deferLiveHistory?(
+        playlistId: string,
+        item: import('@iptvnator/shared/interfaces').ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean>;
 
     /**
      * Remove item from recently viewed
@@ -409,7 +414,9 @@ export interface IXtreamDataSource {
         identity?: ContentMetadataPatch,
         /** SQLite-only local category restriction when verifying route context. */
         categoryId?: number,
-        excludeLocked?: boolean
+        excludeLocked?: boolean,
+        /** If the preferred SQLite category is gone, accept only one typed match. */
+        fallbackToUniqueCategory?: boolean
     ): Promise<XtreamContentItem | null>;
 
     /**

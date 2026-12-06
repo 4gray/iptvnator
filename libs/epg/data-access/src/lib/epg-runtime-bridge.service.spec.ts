@@ -15,6 +15,7 @@ describe('EpgRuntimeBridgeService', () => {
             supportsEpgImport: false,
             supportsEpgFilePicker: false,
             supportsEpgProgress: false,
+            supportsEpgCancel: false,
             supportsEpgProgramLookup: false,
             supportsEpgCurrentProgramBatch: false,
             supportsEpgChannelMetadata: false,
@@ -58,6 +59,30 @@ describe('EpgRuntimeBridgeService', () => {
         runtimeCapabilities.supportsEpgFilePicker = true;
         await expect(service.pickEpgFile()).resolves.toBe(
             '/home/user/epg/guide.xml.gz'
+        );
+    });
+
+    it('cancels an EPG fetch only when the capability is available and the URL is non-empty', async () => {
+        const cancelEpgFetch = jest.fn().mockResolvedValue({ success: true });
+        window.electron = {
+            ...window.electron,
+            cancelEpgFetch,
+        } as unknown as typeof window.electron;
+
+        await expect(
+            service.cancelFetch('https://example.com/epg.xml')
+        ).resolves.toBeNull();
+        expect(cancelEpgFetch).not.toHaveBeenCalled();
+
+        runtimeCapabilities.supportsEpgCancel = true;
+        await expect(service.cancelFetch('   ')).resolves.toBeNull();
+        expect(cancelEpgFetch).not.toHaveBeenCalled();
+
+        await expect(
+            service.cancelFetch(' https://example.com/epg.xml ')
+        ).resolves.toEqual({ success: true });
+        expect(cancelEpgFetch).toHaveBeenCalledWith(
+            'https://example.com/epg.xml'
         );
     });
 

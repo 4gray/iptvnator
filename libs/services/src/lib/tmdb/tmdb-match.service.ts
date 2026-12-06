@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { TmdbMediaType } from '@iptvnator/shared/interfaces';
 import { createBrowserUserDataStorage } from '../user-data-storage';
 
@@ -20,9 +20,11 @@ export interface TmdbMatchContext {
 export type TmdbMatchChoice =
     { mode: 'provider' } | { mode: 'manual'; tmdbId: number; title: string };
 
+const TMDB_MATCH_PREFIX = 'iptvnator:tmdb-match:v1:';
+
 export function tmdbMatchKey(identity: TmdbMatchIdentity): string {
     return (
-        'iptvnator:tmdb-match:v1:' +
+        TMDB_MATCH_PREFIX +
         JSON.stringify([
             identity.provider,
             identity.playlistId,
@@ -36,9 +38,13 @@ export function tmdbMatchKey(identity: TmdbMatchIdentity): string {
 }
 
 /** Local, item-scoped choices, independent of disposable API caches. */
-@Injectable({ providedIn: 'root' })
+@Injectable({
+    providedIn: 'root',
+    useFactory: () => TmdbMatchService.forBrowser(),
+})
 export class TmdbMatchService {
     private readonly storage = createBrowserUserDataStorage();
+    private readonly choiceRevision = signal(0);
     private readonly versions = new Map<string, number>();
     // One current selection per owning store; replacing it releases its snapshot.
     private readonly selections = new Map<
@@ -49,7 +55,21 @@ export class TmdbMatchService {
         }
     >();
 
+    static forBrowser(): TmdbMatchService {
+        const matches = new TmdbMatchService();
+        const onStorage = (event: StorageEvent) => {
+            if (event.key === null || event.key.startsWith(TMDB_MATCH_PREFIX))
+                matches.choiceRevision.update((revision) => revision + 1);
+        };
+        globalThis.addEventListener?.('storage', onStorage);
+        inject(DestroyRef).onDestroy(() =>
+            globalThis.removeEventListener?.('storage', onStorage)
+        );
+        return matches;
+    }
+
     read(identity: TmdbMatchIdentity): TmdbMatchChoice | null {
+        this.choiceRevision();
         try {
             const raw: unknown = JSON.parse(
                 this.storage.getItem(tmdbMatchKey(identity)) ?? 'null'
@@ -98,6 +118,7 @@ export class TmdbMatchService {
         if (choice) this.storage.setItem(key, JSON.stringify(choice));
         else this.storage.removeItem(key);
         this.versions.set(key, this.version(identity) + 1);
+        this.choiceRevision.update((revision) => revision + 1);
         await Promise.all(
             [...this.selections.values()]
                 .filter((selection) => selection.key === key)

@@ -1,3 +1,4 @@
+@use '../../../../../libs/ui/styles/breakpoints' as bp;
 :host {
     display: block;
 }
@@ -73,7 +74,7 @@ button {
 
 // Phone breakpoint: the name takes its own line and the row actions sit under
 // it, with 44px touch targets.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .profiles-row__name {
         flex: 1 1 100%;
         overflow: hidden;

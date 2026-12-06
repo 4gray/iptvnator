@@ -1,6 +1,6 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { BehaviorSubject, from, Observable, of } from 'rxjs';
+import { BehaviorSubject, from, Observable, of, Subject } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import {
     EpgChannelMetadata,
@@ -68,6 +68,7 @@ export class EpgService {
     loadScheduleFeed = () => import('./epg-schedule-feed');
 
     private epgAvailable = new BehaviorSubject<boolean>(false);
+    private epgDataRefreshed = new Subject<void>();
     private currentEpgPrograms = new BehaviorSubject<EpgProgram[]>([]);
 
     /** 60 s "currently airing" memory, keyed by scope + display offset. */
@@ -111,6 +112,8 @@ export class EpgService {
     }
 
     readonly epgAvailable$ = this.epgAvailable.asObservable();
+    /** Emits whenever stored EPG data or channel mappings are invalidated. */
+    readonly epgDataRefreshed$ = this.epgDataRefreshed.asObservable();
     readonly currentEpgPrograms$ = this.currentEpgPrograms.asObservable();
 
     /**
@@ -140,7 +143,7 @@ export class EpgService {
                 this.sourceSettings.guard(),
                 this.epgPreferences.guard(),
                 tap((result) => {
-                    if (result === null) return;
+                    if (result === null || result.cancelled) return;
 
                     if (result.success) {
                         this.refreshEpgData();
@@ -200,6 +203,7 @@ export class EpgService {
      */
     refreshEpgData(): void {
         this.clearCache();
+        this.epgDataRefreshed.next();
         this.withScheduleFeed((feed) => feed.refill());
     }
 

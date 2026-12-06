@@ -87,6 +87,7 @@ describe('receiving-device Stalker favorite playback', () => {
             id: '42',
             title: 'Synthetic received series',
             favoriteContentType: 'series' as const,
+            is_series: true,
         };
         send.mockResolvedValue({
             js: {
@@ -105,9 +106,30 @@ describe('receiving-device Stalker favorite playback', () => {
             id: '42',
             cover: 'https://artwork.example/series.jpg',
         });
+        expect(locked).toHaveBeenCalledWith(playlist._id, 'series', undefined);
         await expect(resolver.resolve(playlist, item)).rejects.toThrow(
             'nothing_to_play'
         );
+    });
+    it('reads commandless legacy episode markers in the VOD catalog', async () => {
+        const item = {
+            id: '42',
+            title: 'Synthetic legacy series',
+            category_id: 'series',
+            is_series: '1',
+        };
+        send.mockResolvedValue({
+            js: {
+                data: [{ ...item, cmd: 'synthetic-provider-command' }],
+                total_items: 1,
+                max_page_items: 1,
+            },
+        });
+        expect(await resolver.resolve(playlist, item)).toMatchObject({
+            favoriteContentType: 'vod',
+            cmd: 'synthetic-provider-command',
+        });
+        expect(locked).toHaveBeenCalledWith(playlist._id, 'vod', 'series');
     });
     it.each(['itv', 'radio', 'vod', 'series'] as const)(
         'resolves the persisted stream alias for %s while retaining a legacy ID',

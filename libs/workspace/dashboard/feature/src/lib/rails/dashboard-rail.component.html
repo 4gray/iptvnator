@@ -85,19 +85,21 @@
                                     class="rail__channel-logo"
                                     [class.rail__channel-logo--fallback]="
                                         !card.imageUrl ||
-                                        failedImages()[card.id]
+                                        failedImages()[card.id] ===
+                                            card.imageUrl
                                     "
                                 >
                                     @if (
                                         card.imageUrl &&
-                                        !failedImages()[card.id]
+                                        failedImages()[card.id] !==
+                                            card.imageUrl
                                     ) {
                                         <img
                                             [src]="card.imageUrl"
                                             [alt]="cardTitle(card)"
                                             loading="lazy"
                                             decoding="async"
-                                            (error)="markFailed(card.id)"
+                                            (error)="markFailed(card)"
                                         />
                                     } @else {
                                         <mat-icon>{{ card.icon }}</mat-icon>
@@ -177,7 +179,8 @@
                                 [style.aspect-ratio]="aspectRatio()"
                             >
                                 @if (
-                                    card.imageUrl && !failedImages()[card.id]
+                                    card.imageUrl &&
+                                    failedImages()[card.id] !== card.imageUrl
                                 ) {
                                     @if (card.contentType === 'live') {
                                         <span
@@ -193,7 +196,7 @@
                                         [alt]="cardTitle(card)"
                                         loading="lazy"
                                         decoding="async"
-                                        (error)="markFailed(card.id)"
+                                        (error)="markFailed(card)"
                                     />
                                 } @else {
                                     <div class="rail__art-fallback">

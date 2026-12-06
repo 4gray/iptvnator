@@ -29,15 +29,19 @@ merge-diff scope detection in one dependency-free runner) in parallel with
 production byte-budget build, performance journeys, and PR E2E depend directly
 on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
-`tools/packaging/pr-e2e-scope.mjs` scopes pure renderer/UI/library PRs to
-Ubuntu Electron E2E and sharded Web Chromium E2E, while PRs touching Electron
-main, SQLite/database, `web-backend`, desktop window/shell/shortcut/capability
-adapters (or diffs referencing OS-specific desktop branches),
-native/embedded-mpv, root build/lockfile configs, E2E workflows/fixtures, or
-carrying the `cross-platform-e2e` label run the full Ubuntu/macOS/Windows
-matrix and Windows hosted-server smoke. Master pushes and manual E2E dispatches
-always run the full cross-platform matrix. Caller/callee concurrency groups
-differ so the reusable workflow cannot cancel its caller.
+`tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
+unit-test-only PRs (outside `apps/*-e2e/`). It also excludes the local
+`tools/coverage/check-before-pr.mjs` script and its test. The
+`cross-platform-e2e` label still opts a PR changing that script into E2E.
+Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
+E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
+window/chrome shell, shortcut, or capability adapters (or diffs referencing
+OS-specific desktop branches), native/embedded-mpv, root build/lockfile
+configs, E2E workflows/fixtures, or carrying the `cross-platform-e2e` label run
+the full Ubuntu/macOS/Windows matrix and Windows hosted-server smoke. Master
+pushes and manual E2E dispatches always run the full cross-platform matrix.
+Caller/callee concurrency groups differ so the reusable workflow cannot cancel
+its caller.
 
 Packaging stays independent to protect rolling draft publication from CI
 cancellation. Selected packaging PRs run affected lint and entry-point
@@ -61,6 +65,8 @@ images.
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |
 | TV runtime, providers, local storage and LG/Tizen package inputs | `corepack pnpm nx test tv`, `corepack pnpm nx run tv:verify-build` and `corepack pnpm nx e2e tv-e2e`; Samsung hardware/signing: [Tizen acceptance](../development/tv-tizen-validation.md) |
+| TV webOS provider service (loopback routes, Luna lifecycle, Node 8 bundle) | `corepack pnpm nx test tv-webos-service`; on the TV runtime: `WEBOS_NODE=<node 8.12> node apps/tv-webos-service/verify-runtime.mjs` ([guide](../development/tv-development.md#webos-provider-service)) |
+| Shared provider gateway (`/xtream`, `/stalker`, `/parse` semantics) | `pnpm nx test shared-interfaces`, `pnpm nx test m3u-utils`, `pnpm nx test web-backend`, then the TV rows above |
 | Packaging metadata                 | `pnpm nx test packaging`            |
 
 `typecheck:spec` (`tools/typecheck/spec-typecheck.mjs`) runs `tsc --noEmit`
@@ -234,9 +240,13 @@ silently exempted.
 Jest's transform cache is kept in `JEST_CACHE_DIRECTORY` and persisted with
 `actions/cache`: pull requests restore it, while only master pushes (starting
 from an empty cache, so it holds exactly the current tree) and maintainer
-dispatches save it. A shared Nx task cache is not used: Nx indexes its local
-cache in a machine-specific database, so a restored cache folder is never hit,
-and sharing it safely needs Nx Cloud or another supported remote cache.
+dispatches save it. After a green master run, a separate `prune-jest-cache` job
+(with `actions: write`, no checkout, never run on pull requests) keeps the two
+newest `jest-transform-*` snapshots on `refs/heads/master` and deletes older
+ones so the repository stays under GitHub's 10 GB cache eviction threshold. A
+shared Nx task cache is not used: Nx indexes its local cache in a
+machine-specific database, so a restored cache folder is never hit, and sharing
+it safely needs Nx Cloud or another supported remote cache.
 `coverage:merge` requires every configured Tier A report before replacing the
 merged output. Strict health validation also requires the merged Istanbul map
 itself to contain usable instrumentation for every runtime-owning Tier A file,
@@ -322,6 +332,14 @@ changing source exclusions or coverage ratchets to correct a reporting problem.
 | Desktop-hosted server | `pnpm nx run electron-backend-e2e:hosted-server` |
 | VOD multi-source      | `pnpm nx run electron-backend-e2e:e2e-ci--src/vod-multi-source.e2e.ts` |
 
+On local macOS runs, the regular Electron Playwright suite keeps the native
+window hidden by default. Playwright still drives the Electron renderer and
+captures page screenshots. Tag specs that exercise native window behavior
+with `@window` and embedded MPV playback with `@embedded-mpv` to run them with
+the window visible. Use `pnpm nx run electron-backend-e2e:e2e -- --headed`
+to show the window for a debugging run. CI and the dedicated performance and
+packaged suites use their existing window behavior.
+
 The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
@@ -388,8 +406,8 @@ as a checksum-verified fallback when the direct download fails. Linux also
 checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
-by spec file because the suite is sequential): three shards on Ubuntu, four
-on Windows, and two on macOS, whose runners are the scarcest and queued longest.
+by spec file because the suite is sequential): three shards on Ubuntu, three
+on macOS, and four on Windows.
 On pull requests that do not touch desktop/backend/native/build inputs (and do
 not carry the `cross-platform-e2e` label), CI runs only the three Ubuntu shards
 and summarizes Ubuntu; cross-platform PRs, `master` pushes, and default manual

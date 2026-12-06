@@ -100,6 +100,65 @@ describe('download metadata snapshot factories', () => {
         });
     });
 
+    it('coerces numeric provider text fields and omits unusable objects', () => {
+        const snapshot = createSeriesEpisodeDownloadSnapshot({
+            language: 'en',
+            title: 'Signal House',
+            originalTitle: null as unknown as string,
+            plot: 1600 as unknown as string,
+            releaseDate: (() => 'callable') as unknown as string,
+            status: { value: 'object status' } as unknown as string,
+            genres: [
+                1600 as unknown as string,
+                { title: 'object genre' } as unknown as string,
+            ],
+            cast: [
+                null as unknown as DownloadMetadataPerson,
+                1600 as unknown as DownloadMetadataPerson,
+                {
+                    name: 1600 as unknown as string,
+                    role: { value: 'object role' } as unknown as string,
+                },
+            ],
+            creators: 1600 as unknown as DownloadMetadataPerson[],
+            episode: {
+                title: 1600 as unknown as string,
+                plot: 42 as unknown as string,
+                stillUrl: 99 as unknown as string,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            },
+        });
+
+        expect(snapshot.plot).toBe('1600');
+        expect(snapshot.genres).toEqual(['1600']);
+        expect(snapshot.cast).toEqual([{ name: '1600' }]);
+        expect(snapshot).not.toHaveProperty('originalTitle');
+        expect(snapshot).not.toHaveProperty('releaseDate');
+        expect(snapshot).not.toHaveProperty('status');
+        expect(snapshot).not.toHaveProperty('creators');
+        expect(snapshot.episode).toEqual({
+            title: '1600',
+            plot: '42',
+            seasonNumber: 1,
+            episodeNumber: 1,
+        });
+    });
+
+    it('keeps required text fields as strings for unusable provider values', () => {
+        const snapshot = createSeriesEpisodeDownloadSnapshot({
+            language: { value: 'en' } as unknown as string,
+            title: null as unknown as string,
+            episode: {
+                seasonNumber: 1,
+                episodeNumber: 1,
+            },
+        });
+
+        expect(snapshot.language).toBe('');
+        expect(snapshot.title).toBe('');
+    });
+
     it('stores a numeric provider category id as a string', () => {
         const episode = {
             seasonNumber: 1,
