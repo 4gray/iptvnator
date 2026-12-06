@@ -1540,7 +1540,11 @@ process) is a window around now in the provider's clock, after applying the
 saved EPG display offset, not the oldest rows: the upcoming
 programmes (the one airing included) and the nearest past ones, oldest
 first, with an ordinary window of up to `CHANNEL_SCHEDULE_LIMIT` (500)
-distinct slots. The past reserves up to `CHANNEL_SCHEDULE_PAST_SLOTS` (250)
+distinct slots. For each channel and title, the schedule groups equal start
+instants before taking its upcoming and past limits. The grid uses the same slot
+identity. Both reads keep the latest eligible end when sources disagree.
+Stored rows remain source-scoped. The past reserves up to
+`CHANNEL_SCHEDULE_PAST_SLOTS` (250)
 and takes whatever the upcoming rows leave, so a long history cannot fill
 the cap and hide today. When the channel advertises catch-up days, the
 M3U player, unified collections and the Xtream XMLTV schedule keep all
@@ -2073,9 +2077,10 @@ final commit reads bounded batches instead of loading the whole feed into JS
 memory. Before publication the worker builds per-channel coverage in file-backed
 temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted
-by the refresh and feeds with channels but no programmes. An omitted channel
-retains its last known name while it has cached listings, without a fresh timestamp. The seven-day archive
-expiry still applies. Listings are replaced only when they overlap the incoming
+by the refresh and feeds with channels but no programmes. An omitted channel's
+snapshot retains its last known name for that source until its cached listings
+expire. It carries no freshness timestamp. The seven-day archive expiry still
+applies. Listings are replaced only when they overlap the incoming
 coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
 
@@ -2210,10 +2215,12 @@ Existing ledgers gain the column with zero for unknowable historical order. Befo
 source provenance, cleanup restores affected global channels from a surviving
 snapshot, including when the legacy channel owner differs from the removed
 metadata writer. Metadata-only owners survive another source's refresh or removal.
-Refresh restores affected metadata before discarding that source's old snapshots;
-clear-all deletes the snapshots too. Freshness reads source-specific snapshot
-timestamps, so legacy sources without snapshots are refreshed on their next import
-check. No legacy snapshot is guessed from global
+Refresh marks existing snapshots for that source as archived before writing the
+current channel metadata. Active snapshots take precedence over archived names.
+If the last active source is removed, an archived source can restore its name.
+Snapshots with no remaining programmes are pruned on refresh. Clear-all removes
+the snapshots too. Freshness only reads timestamps from active snapshots, so an
+archived-only or legacy source is refreshed on its next import check. No legacy snapshot is guessed from global
 channel metadata: its last writer may differ from its recorded owner. Affected
 legacy channels without a surviving snapshot retain programmes with a neutral
 XMLTV ID label, no logo/URL and no freshness timestamp until reimport. Historical

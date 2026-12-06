@@ -15,6 +15,8 @@ import * as schema from '../database/schema';
 import { epgLogger } from '../util/epg-logger';
 import {
     EpgProgramRow,
+    epgProgrammeSlotKey,
+    epgSlotInstant,
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
@@ -62,8 +64,7 @@ type ChannelResolver = Pick<EpgQueryService, 'resolveChannelMetadata'>;
  * the union of rows belonging to the requested sources AND unsourced legacy
  * rows (`source_url` null or `''`) in one pass. Rows that satisfy both a
  * requested source and the legacy leg are not double-counted — identical
- * slots (same channel + start + title) are collapsed later in
- * `groupPrograms`. Legacy rows exist only for programme data imported
+ * slots (same channel + start instant + title) are collapsed in the grouped read. Legacy rows exist only for programme data imported
  * before per-source EPG tracking was added; the `source_url` backfill in
  * `libs/shared/database/src/lib/connection.ts` fills it in where it can
  * still be inferred from the owning channel, but a row it cannot attribute
@@ -138,6 +139,8 @@ export class EpgGuideQueryService {
                 return result;
             }
             const db = await getDatabase();
+            const { channelId, start, stop, title } = schema.epgPrograms;
+            const startTime = epgSlotInstant(start);
             const rows: EpgProgramRow[] = await db
                 .select({
                     channelId: schema.epgPrograms.channelId,
@@ -152,7 +155,10 @@ export class EpgGuideQueryService {
                 })
                 .from(schema.epgPrograms)
                 .where(guideWindowCondition(epgIds, window))
-                .orderBy(schema.epgPrograms.start);
+                .groupBy(channelId, startTime, title)
+                // The row with the latest end represents a slot shared by sources.
+                .having(sql`max(julianday(${stop})) IS NOT NULL`)
+                .orderBy(startTime);
             const byEpgId = this.groupPrograms(rows);
             for (const [requestedId, epgId] of resolved) {
                 // Copy so two requested keys resolving to the same channel
@@ -272,18 +278,18 @@ export class EpgGuideQueryService {
     /**
      * Group by channel, drop rows with an invalid/unparsable start or stop
      * (mirrors `EpgQueryService.isValidEpgProgram`), and collapse duplicate
-     * slots (same start + title).
+     * slots (same start instant + title).
      */
     private groupPrograms(rows: EpgProgramRow[]): Map<string, EpgProgram[]> {
         const grouped = new Map<string, EpgProgram[]>();
         const seen = new Set<string>();
         for (const row of rows) {
-            const key = `${row.channelId}|${row.start}|${row.title}`;
-            if (seen.has(key) || !row.title) {
+            const program = toEpgProgramFromRow(row);
+            if (!row.title || !isValidEpgProgram(program)) {
                 continue;
             }
-            const program = toEpgProgramFromRow(row);
-            if (!isValidEpgProgram(program)) {
+            const key = epgProgrammeSlotKey(program);
+            if (seen.has(key)) {
                 continue;
             }
             seen.add(key);

@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
+import { EpgGuideQueryService } from './epg-guide-query.service';
 import {
     CHANNEL_SCHEDULE_LIMIT,
     CHANNEL_SCHEDULE_PAST_SLOTS,
@@ -107,6 +108,8 @@ describe('EpgQueryService single-channel schedule window', () => {
         );
         seed.close();
         seedSlots('split-history', -600, 47);
+        seedSlots('mixed-formats', -672, 47);
+        seedSlots('fractional-slots', 0, 0);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -129,6 +132,28 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Synthetic Live Event',
             SOURCE_URL
         );
+        for (let slot = -100; slot < 40; slot++) {
+            const start = FIRST_SLOT_MS + slot * SLOT_MS;
+            const offsetStart = new Date(start + 60 * 60_000)
+                .toISOString()
+                .replace('.000Z', '+01:00');
+            insert.run(
+                'mixed-formats',
+                offsetStart,
+                new Date(start + SLOT_MS).toISOString(),
+                `Slot ${slot}`,
+                'https://guide.example.com/other.xml'
+            );
+        }
+        for (const fraction of ['001', '0019', '002']) {
+            insert.run(
+                'fractional-slots',
+                `2026-06-21T12:00:00.${fraction}Z`,
+                '2026-06-21T12:30:00Z',
+                'Repeated Title',
+                'https://guide.example.com/other.xml'
+            );
+        }
         split.close();
     });
 
@@ -136,6 +161,47 @@ describe('EpgQueryService single-channel schedule window', () => {
         shared.closeDatabase();
         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
         rmSync(dataDirectory, { recursive: true, force: true });
+    });
+
+    it('collapses equivalent start instants before reserving schedule slots', async () => {
+        const rows = await service.getChannelPrograms('mixed-formats');
+
+        expect(rows.map(({ title }) => title)).toEqual(
+            Array.from(
+                { length: CHANNEL_SCHEDULE_LIMIT },
+                (_, i) => `Slot ${i + 48 - CHANNEL_SCHEDULE_LIMIT}`
+            )
+        );
+        const seed = new Database(shared.getDatabasePath());
+        try {
+            expect(
+                seed
+                    .prepare(
+                        "SELECT COUNT(*) FROM epg_programs WHERE channel_id = 'mixed-formats' AND title = 'Slot 0'"
+                    )
+                    .pluck()
+                    .get()
+            ).toBe(2);
+        } finally {
+            seed.close();
+        }
+    });
+
+    it('uses the same millisecond slot identity in schedule and guide reads', async () => {
+        const guide = new EpgGuideQueryService(service);
+        const schedule = await service.getChannelPrograms('fractional-slots');
+        const grid = await guide.getProgramsForChannels({
+            channelIds: ['fractional-slots'],
+            fromMs: FIRST_SLOT_MS,
+            toMs: NOW_MS,
+        });
+        for (const rows of [schedule, grid['fractional-slots']]) {
+            expect(
+                rows
+                    .filter(({ title }) => title === 'Repeated Title')
+                    .map(({ start }) => Date.parse(start) - FIRST_SLOT_MS)
+            ).toEqual([1, 2]);
+        }
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {

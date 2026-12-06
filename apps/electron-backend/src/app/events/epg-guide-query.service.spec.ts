@@ -77,13 +77,19 @@ function programRow(
     };
 }
 
-/** `db.select(cols).from().where().orderBy()` resolving to `rows`. */
+/** `db.select(cols).from().where().groupBy().having().orderBy()` resolving to `rows`. */
 function programSelect(rows: unknown[], whereCalls: unknown[]) {
     return jest.fn(() => ({
         from: jest.fn(() => ({
             where: jest.fn((condition: unknown) => {
                 whereCalls.push(condition);
-                return { orderBy: jest.fn().mockResolvedValue(rows) };
+                return {
+                    groupBy: () => ({
+                        having: () => ({
+                            orderBy: jest.fn().mockResolvedValue(rows),
+                        }),
+                    }),
+                };
             }),
         })),
     }));

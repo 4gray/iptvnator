@@ -24,7 +24,8 @@ export class EpgDatabase {
     private legacyDedupCleanupPending = false;
     private readonly insertChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
-    private readonly deleteChannelSourcesStmt: BetterSqlite3.Statement;
+    private readonly archiveChannelSourcesStmt: BetterSqlite3.Statement;
+    private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
     private insertProgramStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
     private readonly deleteExpiredProgrammesStmt: BetterSqlite3.Statement;
@@ -75,9 +76,18 @@ export class EpgDatabase {
                 updated_at = excluded.updated_at,
                 write_order = excluded.write_order
         `);
-        this.deleteChannelSourcesStmt = this.db.prepare(
-            'DELETE FROM epg_channel_sources WHERE source_url = ?'
-        );
+        this.archiveChannelSourcesStmt = this.db.prepare(`
+            UPDATE epg_channel_sources SET updated_at = NULL
+            WHERE source_url = ? AND updated_at IS NOT NULL
+        `);
+        this.deleteExpiredChannelSourcesStmt = this.db.prepare(`
+            DELETE FROM epg_channel_sources WHERE source_url = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM epg_programs
+                  WHERE epg_programs.channel_id = epg_channel_sources.channel_id
+                    AND epg_programs.source_url = epg_channel_sources.source_url
+              )
+        `);
 
         // Guard against duplicate entries when the clearFirst logic misses old
         // rows. The same channel + start + title + source is treated as the
@@ -126,9 +136,10 @@ export class EpgDatabase {
         const applyBatch = (batch: ParsedChannel[]) => {
             this.dropLegacyDedupIndexIfPending();
             if (refreshSource) {
-                restoreSurvivingChannelMetadata(this.db, sourceUrl, true);
                 this.deleteExpiredProgrammesStmt.run(sourceUrl);
-                this.deleteChannelSourcesStmt.run(sourceUrl);
+                this.archiveChannelSourcesStmt.run(sourceUrl);
+                restoreSurvivingChannelMetadata(this.db, sourceUrl, true);
+                this.deleteExpiredChannelSourcesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
             }

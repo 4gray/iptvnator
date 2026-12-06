@@ -216,6 +216,38 @@ describe('source-owned XMLTV channel metadata', () => {
         );
     });
 
+    it('restores an omitted source name after the last active source is removed', () => {
+        expect(
+            runDatabaseScenario(`
+            importSource('A');
+            importSource('B');
+            const refresh = worker.createImport('A');
+            refresh.insertChannels([{ id: 'other', displayName: [{ value: 'Other Channel' }] }]);
+            refresh.commit();
+            const active = channel();
+            const snapshot = sqlite.prepare(
+                "SELECT display_name, updated_at FROM epg_channel_sources WHERE source_url = 'A' AND channel_id = 'shared'"
+            ).get();
+            clear.run('B');
+            const restored = channel();
+            sqlite.exec("UPDATE epg_programs SET start = '2000-01-01T00:00:00Z' WHERE source_url = 'A'");
+            worker.insertChannels([], 'A', true);
+            process.stdout.write(JSON.stringify({
+                active, snapshot, restored, expired: channel() ?? null,
+            }));
+        `)
+        ).toEqual({
+            active: expect.objectContaining({ display_name: 'B News', source_url: 'B' }),
+            snapshot: { display_name: 'A News', updated_at: null },
+            restored: expect.objectContaining({
+                display_name: 'A News',
+                source_url: 'A',
+                updated_at: null,
+            }),
+            expired: null,
+        });
+    });
+
     it('neutralizes ambiguous legacy metadata while preserving surviving programmes', () => {
         expect(
             runDatabaseScenario(`

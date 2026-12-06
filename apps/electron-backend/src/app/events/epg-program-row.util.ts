@@ -1,4 +1,5 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { sql, type SQLWrapper } from 'drizzle-orm';
 
 /**
  * Shared shape for a raw `epg_programs` row as read by both
@@ -44,4 +45,21 @@ export function isValidEpgProgram(program: EpgProgram): boolean {
         !Number.isNaN(new Date(program.start).getTime()) &&
         !Number.isNaN(new Date(program.stop).getTime())
     );
+}
+
+/** SQLite rounds long fractions. Truncate them to the renderer's milliseconds first. */
+export function epgSlotInstant(timestamp: SQLWrapper) {
+    const decimal = sql`instr(${timestamp}, '.')`;
+    const fraction = sql`substr(${timestamp}, ${decimal} + 1)`;
+    return sql`julianday(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
+        THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
+        ELSE ${timestamp} END)`;
+}
+
+export function epgProgrammeSlotKey(program: EpgProgram): string {
+    return JSON.stringify([
+        program.channel,
+        Date.parse(program.start),
+        program.title,
+    ]);
 }

@@ -23,7 +23,12 @@ import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
 } from './epg-channel-candidate-index.util';
-import { isValidEpgProgram, toEpgProgramFromRow } from './epg-program-row.util';
+import {
+    epgProgrammeSlotKey,
+    epgSlotInstant,
+    isValidEpgProgram,
+    toEpgProgramFromRow,
+} from './epg-program-row.util';
 
 interface EpgProgramSelectRow {
     id: number;
@@ -558,7 +563,7 @@ export class EpgQueryService {
         const { channelId: channel, start, stop, title } = schema.epgPrograms;
         // SQLite's single MAX picks the source row with the latest valid
         // stop. A slot on both sides of now therefore belongs to one half.
-        const startTime = sql`julianday(${start})`;
+        const startTime = epgSlotInstant(start);
         const stopTime = sql`julianday(${stop})`;
         const ended = sql`max(${stopTime}) < julianday(${now})`;
         const select = (when: SQL, order: SQL) =>
@@ -574,7 +579,7 @@ export class EpgQueryService {
                         options
                     )
                 )
-                .groupBy(channel, start, title)
+                .groupBy(channel, startTime, title)
                 .having(when)
                 .orderBy(order);
         const upcoming = await select(
@@ -990,7 +995,7 @@ export class EpgQueryService {
             if (!isValidEpgProgram(program)) {
                 continue;
             }
-            const key = `${program.channel}|${program.start}|${program.title}`;
+            const key = epgProgrammeSlotKey(program);
             if (seen.has(key)) {
                 continue;
             }

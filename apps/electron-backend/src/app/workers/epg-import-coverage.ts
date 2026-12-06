@@ -64,6 +64,7 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
           AND EXISTS (
               SELECT 1 FROM epg_channel_sources AS channel
               WHERE channel.channel_id = cached.channel_id AND channel.source_url = @sourceUrl
+                AND channel.updated_at IS NOT NULL
           )
     )
     SELECT sequence, priority, id, start, stop FROM candidates
@@ -95,6 +96,7 @@ export const DELETE_OVERLAPPED_EPG_PROGRAMMES = `
           AND EXISTS (
               SELECT 1 FROM epg_channel_sources AS channel
               WHERE channel.channel_id = epg_programs.channel_id AND channel.source_url = @sourceUrl
+                AND channel.updated_at IS NOT NULL
           )
     ), cached AS (
         SELECT *, CASE WHEN stop_at > start_at THEN stop_at END AS end_at
