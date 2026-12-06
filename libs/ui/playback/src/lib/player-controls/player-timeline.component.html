@@ -1,8 +1,10 @@
 @let position = formatTime(timeline().value());
 @let positionTitle = timeline().segmentTitle();
-<span class="player-controls__time player-controls__time--current">{{
-    position
-}}</span>
+<span
+    class="player-controls__time player-controls__time--current"
+    [style.inline-size.ch]="canSeek() ? clockColumns() : null"
+    >{{ position }}</span
+>
 @if (seekable()) {
     <div
         #bar
@@ -101,6 +103,7 @@
 @if (canSeek() && remaining(); as remaining) {
     <span
         class="player-controls__time player-controls__time--end"
+        [style.inline-size.ch]="clockColumns() + 1"
         data-test-id="player-controls-remaining-time"
         >{{ remaining }}</span
     >
