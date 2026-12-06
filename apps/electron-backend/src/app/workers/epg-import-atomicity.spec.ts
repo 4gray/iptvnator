@@ -99,6 +99,29 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         ]);
         expect(result.fts).toEqual({ count: 0 });
     }, 30000);
+    it('indexes listings without a stop without overwriting a cached end', () => {
+        const result = runScenario('start-only');
+        expect(result.outcome).toBe('EPG_COMPLETE');
+        expect(result.fts).toEqual({ count: 1 });
+        expect(result.titles).toEqual([
+            'New Searchable',
+            'Other programme',
+            'Previous archive',
+            'Previous programme',
+        ]);
+        expect(result.after.programmes).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    title: 'Previous programme',
+                    stop: '2099-01-01T01:00:00.000Z',
+                }),
+                expect.objectContaining({
+                    title: 'New Searchable',
+                    stop: '',
+                }),
+            ])
+        );
+    }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');
         expect(result.outcome).toBe('CANCELLED');

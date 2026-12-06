@@ -2079,8 +2079,11 @@ coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
 
 The parser normalizes XMLTV timestamps before staging. Missing offsets mean UTC.
-Programmes without a valid start and a later end are skipped. Overlap comparisons
-use subsecond precision and preserve exact boundary touches. UTF-8 decoding
+Programmes with invalid timestamps are skipped. A programme with an omitted stop
+remains searchable by its start. It supplies no replacement coverage and cannot
+overwrite a cached end. Coverage uses the final dated listing for each
+deduplication key. Comparisons use subsecond precision and preserve exact
+boundary touches. UTF-8 decoding
 retains partial code points across decoded stream chunks. Progress counts describe
 parsed and staged rows, not visible rows. Success is sent only after commit and
 connection close. A feed with no channels remains an error.

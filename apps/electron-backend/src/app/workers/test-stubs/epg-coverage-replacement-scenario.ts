@@ -11,17 +11,21 @@ import {
     type ParsedProgram,
 } from '../epg-streaming-parser';
 
+type ProgrammeRow = { start: string; stop: string; title: string };
+
 export interface EpgCoverageReplacementResult {
-    revisedRows: Array<{ start: string; stop: string; title: string }>;
+    revisedRows: ProgrammeRow[];
     revisedOverlapCount: number;
-    forwardOnlyRows: Array<{ start: string; stop: string; title: string }>;
-    zoneLessRows: Array<{ start: string; stop: string; title: string }>;
-    sparseRows: Array<{ start: string; stop: string; title: string }>;
-    sourceBRows: Array<{ start: string; stop: string; title: string }>;
-    orphanRows: Array<{ start: string; stop: string; title: string }>;
+    forwardOnlyRows: ProgrammeRow[];
+    zoneLessRows: ProgrammeRow[];
+    sparseRows: ProgrammeRow[];
+    sourceBRows: ProgrammeRow[];
+    orphanRows: ProgrammeRow[];
     gapTitles: string[][];
     precisionTitles: string[];
     invalidTitles: string[];
+    duplicateTitles: string[];
+    legacyTitles: string[];
     repeatKeptProgrammeIds: boolean;
     ftsIntegrityOk: boolean;
 }
@@ -125,9 +129,18 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ...gaps.map(({ name }) => makeChannel(name)),
             makeChannel('ch-precision'),
             makeChannel('ch-invalid'),
+            makeChannel('duplicate'),
+            makeChannel('legacy'),
         ];
-        const precisionStart = daysAgoIso(2, 17).replace('.000Z', '.500Z');
+        const precisionStart = daysAgoIso(2, 17).replace('.000Z', '.5009Z');
         const precisionStop = daysAgoIso(2, 17).replace('.000Z', '.750Z');
+        const hour = (value: number) => daysAgoIso(2, value);
+        const programme = (
+            channel: string,
+            start: number,
+            stop: number,
+            title: string
+        ) => makeProgram(channel, hour(start), hour(stop), title);
 
         // Initial import for source A, including a channel omitted from the next feed.
         runImport(
@@ -141,6 +154,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                 ...testChannels,
             ],
             [
+                programme('duplicate', 11, 12, 'Archived After Correction'),
                 ...gaps.map(({ name, day }) =>
                     makeProgram(
                         name,
@@ -161,12 +175,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                     precisionStop,
                     'Short Overlap'
                 ),
-                makeProgram(
-                    'ch-invalid',
-                    daysAgoIso(2, 16),
-                    daysAgoIso(2, 18),
-                    'Valid Archive'
-                ),
+                programme('ch-invalid', 16, 18, 'Valid Archive'),
                 // UTC yesterday programmes that will shift & gain an extra show
                 makeProgram(
                     'ch-revised',
@@ -187,18 +196,8 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                     daysAgoIso(0, 0, 0, false),
                     'Previous Day Finale'
                 ),
-                makeProgram(
-                    'ch-zone-less',
-                    daysAgoIso(2, 17),
-                    daysAgoIso(2, 18),
-                    'Earlier Slot'
-                ),
-                makeProgram(
-                    'ch-zone-less',
-                    daysAgoIso(2, 18),
-                    daysAgoIso(2, 19),
-                    'Original Slot'
-                ),
+                programme('ch-zone-less', 17, 18, 'Earlier Slot'),
+                programme('ch-zone-less', 18, 19, 'Original Slot'),
                 // Sparse channel cached 5..1 days ago
                 makeProgram(
                     'ch-sparse',
@@ -228,6 +227,17 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ]
         );
 
+        // Older parsers persisted compact offsets in ISO strings unchanged.
+        sqlite
+            .prepare(
+                "INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES ('legacy', ?, ?, 'Legacy Schedule', ?)"
+            )
+            .run(
+                hour(11).replace('Z', '+0100'),
+                hour(12).replace('Z', '+0100'),
+                sourceA
+            );
+
         // Second source B shares ch-revised in the same past window.
         runImport(
             sourceB,
@@ -255,6 +265,9 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ...testChannels,
         ];
         const refreshedProgrammes = [
+            programme('duplicate', 10, 12, 'Corrected Duration'),
+            programme('duplicate', 10, 11, 'Corrected Duration'),
+            programme('legacy', 10, 11, 'Updated Legacy Schedule'),
             ...gaps.flatMap(({ name, hours, day }) => [
                 // Feed order is intentionally reversed for these channels.
                 makeProgram(
@@ -350,20 +363,14 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         const ids = JSON.stringify(programmeIds.all());
         runImport(sourceA, refreshedChannels, refreshedProgrammes);
 
-        const selectByChannel = sqlite.prepare(
+        const selectByChannel = sqlite.prepare<[string, string], ProgrammeRow>(
             `SELECT start, stop, title FROM epg_programs
              WHERE source_url = ? AND channel_id = ? ORDER BY start, id`
         );
+        const sourceRows = (channel: string) =>
+            selectByChannel.all(sourceA, channel);
         const titles = (channel: string) =>
-            (
-                selectByChannel.all(sourceA, channel) as Array<{
-                    title: string;
-                }>
-            ).map(({ title }) => title);
-        const revisedRows = selectByChannel.all(
-            sourceA,
-            'ch-revised'
-        ) as EpgCoverageReplacementResult['revisedRows'];
+            sourceRows(channel).map(({ title }) => title);
         const overlapRow = sqlite
             .prepare(
                 `SELECT COUNT(*) AS count FROM (
@@ -383,31 +390,18 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         }
 
         return {
-            revisedRows,
+            revisedRows: sourceRows('ch-revised'),
             revisedOverlapCount: overlapRow.count,
-            forwardOnlyRows: selectByChannel.all(
-                sourceA,
-                'ch-forward'
-            ) as EpgCoverageReplacementResult['forwardOnlyRows'],
-            zoneLessRows: selectByChannel.all(
-                sourceA,
-                'ch-zone-less'
-            ) as EpgCoverageReplacementResult['zoneLessRows'],
-            sparseRows: selectByChannel.all(
-                sourceA,
-                'ch-sparse'
-            ) as EpgCoverageReplacementResult['sparseRows'],
-            sourceBRows: selectByChannel.all(
-                sourceB,
-                'ch-revised'
-            ) as EpgCoverageReplacementResult['sourceBRows'],
-            orphanRows: selectByChannel.all(
-                sourceA,
-                'ch-orphan-prev'
-            ) as EpgCoverageReplacementResult['orphanRows'],
+            forwardOnlyRows: sourceRows('ch-forward'),
+            zoneLessRows: sourceRows('ch-zone-less'),
+            sparseRows: sourceRows('ch-sparse'),
+            sourceBRows: selectByChannel.all(sourceB, 'ch-revised'),
+            orphanRows: sourceRows('ch-orphan-prev'),
             gapTitles: gaps.map(({ name }) => titles(name)),
             precisionTitles: titles('ch-precision'),
             invalidTitles: titles('ch-invalid'),
+            duplicateTitles: titles('duplicate'),
+            legacyTitles: titles('legacy'),
             repeatKeptProgrammeIds: JSON.stringify(programmeIds.all()) === ids,
             ftsIntegrityOk,
         };

@@ -12,6 +12,7 @@ import { EpgDatabase } from '../epg-database';
 
 export type EpgImportScenario =
     | 'valid'
+    | 'start-only'
     | 'malformed'
     | 'truncated'
     | 'gzip-error'
@@ -147,7 +148,13 @@ export async function runEpgImportScenario(
     const xml =
         scenario === 'empty'
             ? '<tv></tv>'
-            : `<tv>${channels}${programmes}${ending}`;
+            : scenario === 'start-only'
+              ? `<tv>${channels}
+              <programme channel="shared" start="2099-01-01T00:00:00z"><title>Previous programme</title></programme>
+              <programme channel="shared" start="2099-01-02T00:00:00z"><title>New Searchable</title></programme>
+              <programme channel="shared" start="2099-01-02T02:00:00Z" stop="invalid"><title>Invalid Stop</title></programme>
+              </tv>`
+              : `<tv>${channels}${programmes}${ending}`;
     const gzip = gzipSync(xml);
     if (scenario === 'gzip-corrupt') gzip[gzip.length - 8] ^= 0xff;
     pausedFeed = xml;

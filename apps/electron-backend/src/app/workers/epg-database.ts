@@ -93,12 +93,13 @@ export class EpgDatabase {
                        icon_url = excluded.icon_url,
                        rating = excluded.rating,
                        episode_num = excluded.episode_num
-                   WHERE stop IS NOT excluded.stop
-                      OR description IS NOT excluded.description
-                      OR category IS NOT excluded.category
-                      OR icon_url IS NOT excluded.icon_url
-                      OR rating IS NOT excluded.rating
-                      OR episode_num IS NOT excluded.episode_num`
+                   WHERE (excluded.stop <> '' OR epg_programs.stop = '')
+                     AND (stop IS NOT excluded.stop
+                       OR description IS NOT excluded.description
+                       OR category IS NOT excluded.category
+                       OR icon_url IS NOT excluded.icon_url
+                       OR rating IS NOT excluded.rating
+                       OR episode_num IS NOT excluded.episode_num)`
                 : `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );

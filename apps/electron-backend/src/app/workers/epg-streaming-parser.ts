@@ -49,7 +49,7 @@ export function epgProgrammeTitle(programme: ParsedProgram): string {
 const XMLTV_DATE =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-](?:[01]\d|2[0-3])[0-5]\d))?$/;
 const ISO_DATE_TIME =
-    /^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
+    /^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
 
 /** Parse basic XMLTV timestamps and ISO variants. Missing offsets mean UTC. */
 export function parseXmltvDate(input: string): string {
@@ -64,7 +64,9 @@ export function parseXmltvDate(input: string): string {
     }
 
     const iso = ISO_DATE_TIME.exec(value);
-    return iso ? normalizeIsoDateTime(iso[1].replace(' ', 'T'), iso[2]) : '';
+    return iso
+        ? normalizeIsoDateTime(iso[1].replace(' ', 'T'), iso[2]?.toUpperCase())
+        : '';
 }
 
 function normalizeIsoDateTime(dateTime: string, offset = 'Z'): string {
@@ -72,7 +74,15 @@ function normalizeIsoDateTime(dateTime: string, offset = 'Z'): string {
     const normalized = dateTime + offset;
     const date = parseISO(normalized);
     if (!Number.isFinite(date.getTime())) return '';
-    return offset === 'Z' ? normalized : date.toISOString();
+    if (offset === 'Z') return normalized;
+    const fractionAt = dateTime.indexOf('.');
+    if (fractionAt < 0) return date.toISOString();
+
+    // Keep the fraction when changing offsets so SQLite rounds both forms alike.
+    const utcSecond = parseISO(dateTime.slice(0, fractionAt) + offset);
+    return utcSecond
+        .toISOString()
+        .replace('.000Z', dateTime.slice(fractionAt) + 'Z');
 }
 
 /**
@@ -97,7 +107,10 @@ export class StreamingEpgParser {
     constructor(
         private readonly onChannelsBatch: (channels: ParsedChannel[]) => void,
         private readonly onProgramsBatch: (programs: ParsedProgram[]) => void,
-        private readonly onProgress: (channels: number, programs: number) => void,
+        private readonly onProgress: (
+            channels: number,
+            programs: number
+        ) => void,
         private readonly channelBatchSize = 100,
         private readonly programBatchSize = 1000
     ) {
@@ -120,19 +133,21 @@ export class StreamingEpgParser {
                     };
                     break;
 
-                case 'programme':
+                case 'programme': {
                     // XMLTV feeds typically emit all <channel> entries before
                     // the first <programme>. Flush any pending channel batch
                     // so downstream program consumers can resolve late-channel
                     // IDs immediately instead of dropping the first rows.
                     this.flushChannels();
+                    const stop = tag.attributes['stop'];
                     this.currentProgram = {
                         start: parseXmltvDate(
                             (tag.attributes['start'] as string) || ''
                         ),
-                        stop: parseXmltvDate(
-                            (tag.attributes['stop'] as string) || ''
-                        ),
+                        stop:
+                            typeof stop === 'string'
+                                ? parseXmltvDate(stop) || undefined
+                                : '',
                         channel: (tag.attributes['channel'] as string) || '',
                         title: [],
                         desc: [],
@@ -143,6 +158,7 @@ export class StreamingEpgParser {
                         rating: [],
                     };
                     break;
+                }
 
                 case 'icon':
                     if (this.currentChannel) {
@@ -215,7 +231,9 @@ export class StreamingEpgParser {
                         if (text) this.currentChannel.url!.push(text);
                         break;
                     case 'channel':
-                        this.channels.push(this.currentChannel as ParsedChannel);
+                        this.channels.push(
+                            this.currentChannel as ParsedChannel
+                        );
                         this.totalChannels++;
                         this.currentChannel = null;
 
@@ -267,7 +285,14 @@ export class StreamingEpgParser {
                         }
                         break;
                     case 'programme':
-                        this.programs.push(this.currentProgram as ParsedProgram);
+                        if (
+                            this.currentProgram.start &&
+                            this.currentProgram.stop !== undefined
+                        ) {
+                            this.programs.push(
+                                this.currentProgram as ParsedProgram
+                            );
+                        }
                         this.totalPrograms++;
 
                         if (this.programs.length >= this.programBatchSize) {

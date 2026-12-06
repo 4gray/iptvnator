@@ -189,7 +189,8 @@ describe('EpgDatabase', () => {
         expect(insertProgramSql).toContain(
             'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
         );
-        expect(insertProgramSql).toContain('WHERE stop IS NOT excluded.stop');
+        expect(insertProgramSql).toContain('stop IS NOT excluded.stop');
+        expect(insertProgramSql).toContain("excluded.stop <> ''");
         expect(insertProgramSql).not.toContain(
             'source_url = excluded.source_url'
         );
@@ -483,6 +484,11 @@ describe('EpgDatabase', () => {
             'Subsecond Correction',
         ]);
         expect(result.invalidTitles).toEqual(['Valid Archive']);
+        expect(result.duplicateTitles).toEqual([
+            'Corrected Duration',
+            'Archived After Correction',
+        ]);
+        expect(result.legacyTitles).toEqual(['Updated Legacy Schedule']);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);
     }, 30000);
