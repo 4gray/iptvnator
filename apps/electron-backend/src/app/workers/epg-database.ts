@@ -10,6 +10,7 @@ import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import {
     DELETE_OVERLAPPED_EPG_PROGRAMMES,
     MATCH_CACHED_EPG_PROGRAMME_KEYS,
+    programmeEpoch,
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
@@ -120,7 +121,11 @@ export class EpgDatabase {
 
         this.deleteExpiredProgrammesStmt = this.db.prepare(`
             DELETE FROM epg_programs
-            WHERE source_url = ? AND start < date('now', '-7 days')
+            WHERE source_url = ?
+              AND NOT COALESCE(
+                  ${programmeEpoch('start')} >= unixepoch('now', 'start of day', '-7 days'),
+                  0
+              )
         `);
     }
 

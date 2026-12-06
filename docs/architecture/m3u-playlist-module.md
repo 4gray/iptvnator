@@ -2080,8 +2080,9 @@ temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted
 by the refresh and feeds with channels but no programmes. An omitted channel's
 snapshot retains its last known name for that source until its cached listings
-expire. It carries no freshness timestamp. The seven-day archive expiry still
-applies. Listings are replaced only when they overlap the incoming
+expire. It carries no freshness timestamp. The seven-day archive expiry uses
+the cached start in UTC and prunes rows with unparseable starts for the
+refreshed source. Listings are replaced only when they overlap the incoming
 coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
 

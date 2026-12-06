@@ -52,9 +52,9 @@ export function epgSlotInstant(timestamp: SQLWrapper) {
     const decimal = sql`instr(${timestamp}, '.')`;
     const fraction = sql`substr(${timestamp}, ${decimal} + 1)`;
     return sql`CASE WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
-        julianday(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
+        julianday(replace(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
             THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
-            ELSE ${timestamp} END)
+            ELSE ${timestamp} END, 't', 'T'))
         END`;
 }
 

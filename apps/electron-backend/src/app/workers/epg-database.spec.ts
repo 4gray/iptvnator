@@ -8,6 +8,7 @@ import {
     EpgDatabaseClearOperation,
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
+import { programmeEpoch } from './epg-import-coverage';
 import type { ParsedChannel } from './epg-streaming-parser';
 import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
@@ -100,7 +101,11 @@ describe('EpgDatabase', () => {
         );
         const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = ? AND start < date('now', '-7 days')
+            WHERE source_url = ?
+              AND NOT COALESCE(
+                  ${programmeEpoch('start')} >= unixepoch('now', 'start of day', '-7 days'),
+                  0
+              )
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
@@ -500,7 +505,12 @@ describe('EpgDatabase', () => {
             'Corrected Duration',
             'Archived After Correction',
         ]);
-        expect(result.legacyTitles).toEqual(['Updated Legacy Schedule']);
+        expect(result.legacyTitles).toEqual([
+            'Inside UTC Retention',
+            'Updated Legacy Schedule',
+            'Lowercase Correction',
+            'Lowercase Archive',
+        ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);
     }, 30000);

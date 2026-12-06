@@ -139,8 +139,15 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             channel: string,
             start: number,
             stop: number,
-            title: string
-        ) => makeProgram(channel, hour(start), hour(stop), title);
+            title: string,
+            day = 2
+        ) =>
+            makeProgram(
+                channel,
+                daysAgoIso(day, start),
+                daysAgoIso(day, stop),
+                title
+            );
 
         // Initial import for source A, including a channel omitted from the next feed.
         runImport(
@@ -199,57 +206,73 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                 programme('ch-zone-less', 17, 18, 'Earlier Slot'),
                 programme('ch-zone-less', 18, 19, 'Original Slot'),
                 // Sparse channel cached 5..1 days ago
-                makeProgram(
-                    'ch-sparse',
-                    daysAgoIso(5, 10, 0),
-                    daysAgoIso(5, 11, 0),
-                    'Day5 Old'
-                ),
-                makeProgram(
-                    'ch-sparse',
-                    daysAgoIso(3, 10, 0),
-                    daysAgoIso(3, 11, 0),
-                    'Day3 Cached'
-                ),
-                makeProgram(
-                    'ch-sparse',
-                    daysAgoIso(1, 10, 0),
-                    daysAgoIso(1, 11, 0),
-                    'Day1 Cached'
-                ),
+                programme('ch-sparse', 10, 11, 'Day5 Old', 5),
+                programme('ch-sparse', 10, 11, 'Day3 Cached', 3),
+                programme('ch-sparse', 10, 11, 'Day1 Cached', 1),
                 // Pre-existing channel omitted from next feed's <channel> list
-                makeProgram(
-                    'ch-orphan-prev',
-                    daysAgoIso(2, 10, 0),
-                    daysAgoIso(2, 11, 0),
-                    'Kept Archive'
-                ),
+                programme('ch-orphan-prev', 10, 11, 'Kept Archive'),
             ]
         );
 
-        // Older parsers persisted compact offsets in ISO strings unchanged.
-        sqlite
-            .prepare(
-                "INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES ('legacy', ?, ?, 'Legacy Schedule', ?)"
-            )
-            .run(
-                hour(11).replace('Z', '+0100'),
-                hour(12).replace('Z', '+0100'),
-                sourceA
-            );
+        // Write raw cached timestamps that bypass the current import parser.
+        const insertOldProgramme = sqlite.prepare(
+            'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+        );
+        insertOldProgramme.run(
+            'legacy',
+            hour(11).replace('Z', '+0100'),
+            hour(12).replace('Z', '+0100'),
+            'Legacy Schedule',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
+            hour(13).toLowerCase(),
+            hour(14).toLowerCase(),
+            'Obsolete Lowercase Slot',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
+            hour(15).toLowerCase(),
+            hour(16).toLowerCase(),
+            'Lowercase Archive',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
+            daysAgoIso(8, 23, 30, false).replace('Z', '-01:00'),
+            daysAgoIso(8, 23, 45, false).replace('Z', '-01:00'),
+            'Inside UTC Retention',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
+            daysAgoIso(7, 0, 30, false).replace('Z', '+01:00'),
+            daysAgoIso(7, 0, 45, false).replace('Z', '+01:00'),
+            'Outside UTC Retention',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'ch-invalid',
+            'invalid',
+            hour(14),
+            'Unusable Cached Start',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'ch-invalid',
+            'now',
+            hour(14),
+            'SQLite Date Keyword',
+            sourceA
+        );
 
         // Second source B shares ch-revised in the same past window.
         runImport(
             sourceB,
             [makeChannel('ch-revised')],
-            [
-                makeProgram(
-                    'ch-revised',
-                    daysAgoIso(1, 19, 0),
-                    daysAgoIso(1, 21, 0),
-                    'Source B Show'
-                ),
-            ]
+            [programme('ch-revised', 19, 21, 'Source B Show', 1)]
         );
 
         // Refresh source A:
@@ -268,6 +291,12 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             programme('duplicate', 10, 12, 'Corrected Duration'),
             programme('duplicate', 10, 11, 'Corrected Duration'),
             programme('legacy', 10, 11, 'Updated Legacy Schedule'),
+            makeProgram(
+                'legacy',
+                parseXmltvDate(hour(13).toLowerCase()),
+                parseXmltvDate(hour(14).toLowerCase()),
+                'Lowercase Correction'
+            ),
             ...gaps.flatMap(({ name, hours, day }) => [
                 // Feed order is intentionally reversed for these channels.
                 makeProgram(
@@ -276,12 +305,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                     gapDate(day, 2 + hours),
                     'Right Slot'
                 ),
-                makeProgram(
-                    name,
-                    gapDate(day, 0),
-                    gapDate(day, 1),
-                    'Left Slot'
-                ),
+                makeProgram(name, gapDate(day, 0), gapDate(day, 1), 'Left Slot'),
             ]),
             makeProgram(
                 'ch-precision',
@@ -301,12 +325,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                 daysAgoIso(2, 18),
                 'Unsupported Timestamp'
             ),
-            makeProgram(
-                'ch-invalid',
-                daysAgoIso(2, 17),
-                daysAgoIso(2, 17),
-                'Empty Interval'
-            ),
+            programme('ch-invalid', 17, 17, 'Empty Interval'),
             makeProgram(
                 'ch-revised',
                 daysAgoIso(1, 17, 30),
@@ -343,12 +362,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                 daysAgoIso(5, 11, 5),
                 'Day5 Revised'
             ),
-            makeProgram(
-                'ch-sparse',
-                daysAgoIso(0, 12, 0),
-                daysAgoIso(0, 13, 0),
-                'Today Show'
-            ),
+            programme('ch-sparse', 12, 13, 'Today Show', 0),
             makeProgram(
                 'ch-orphan-prev',
                 daysAgoIso(2, 10, 15),

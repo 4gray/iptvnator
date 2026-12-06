@@ -29,9 +29,10 @@ export const PREPARE_EPG_COVERAGE = `
 
 // Fast path for millisecond ISO timestamps. Older spellings and finer
 // fractions use the same normalizer as the parser.
-function programmeEpoch(value: string): string {
-    return `CASE WHEN instr(${value}, '.') > 0
-                  AND substr(${value}, instr(${value}, '.') + 4, 1) GLOB '[0-9]'
+export function programmeEpoch(value: string): string {
+    return `CASE WHEN ${value} NOT GLOB '[0-9][0-9][0-9][0-9]-*'
+                  OR (instr(${value}, '.') > 0
+                      AND substr(${value}, instr(${value}, '.') + 4, 1) GLOB '[0-9]')
         THEN xmltv_legacy_epoch(${value})
         ELSE COALESCE(unixepoch(${value}, 'subsec'), xmltv_legacy_epoch(${value}))
     END`;
