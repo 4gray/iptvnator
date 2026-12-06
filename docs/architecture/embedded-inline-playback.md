@@ -174,7 +174,9 @@ profile leaves the checkpoint pending. The shell advertises
 a named profile requires that capability; older APKs keep playback in the web
 engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
 and closes a dispatched native launch with `finishNative`, retaining its launch
-scope and checkpoint. A deferred launch is cancelled before posting. Older shells
+scope and checkpoint. The shell finishes the matching child through its final
+snapshot path, so a seek just before a profile switch does not fall back to the
+previous timer sample. A deferred launch is cancelled before posting. Older shells
 that do not advertise scoped checkpoints receive `stopNative` instead, so outgoing
 Default playback also stops on a profile switch. Named profiles use the web engine
 on those older shells.

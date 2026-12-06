@@ -4,7 +4,8 @@ area: profiles
 issues: [2224]
 ---
 
-Profiles retain ownership of activity, favorites and history while their UI stays
-hidden. Switching profiles retires queued edits and playback, restores M3U readiness
-and rejects foreign browser-history handoffs. Resume remains local after opt-out;
-refused checkpoints never publish it. Deleted-profile cleanup includes other tabs.
+Household profiles retain separate activity, favorites and history while their UI
+stays hidden. Profile changes retire queued playback and edits, disable stale hearts
+and preserve native Resume; Resume stays local after opt-out. Damaged sibling caches
+cannot block source updates, and unavailable favorite preloads no longer block M3U
+playback.

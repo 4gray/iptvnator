@@ -1570,6 +1570,9 @@ Notices identify the retired incarnation, so delayed delivery cannot remove an
 already verified replacement. A retirement also expires the old runtime client's
 in-flight work. Only a client with current ownership can restore a verified context to the cache;
 observers preserve those links, including a reverified unchanged incarnation.
+History cache retirement checks each profile independently: malformed JSON or a
+non-array sibling cache cannot block a source replacement or retirement of healthy
+contexts. Damaged payloads and unrelated rows remain retained.
 Retirement follows the guarded merge: rejected stale writes and reuse of a
 sibling's completed projection do not invalidate its valid context. Repeated
 identical imports already queued in the current consent generation are no-ops;

@@ -66,15 +66,19 @@ export function retireFavoriteSourceContext(
                 key === historyKey || !!key?.startsWith(`${historyKey}:`)
         );
         for (const key of keys) {
-            const history = JSON.parse(localStorage.getItem(key) ?? '[]') as {
-                sourceId: string;
-            }[];
-            localStorage.setItem(
-                key,
-                JSON.stringify(
-                    history.filter((context) => context.sourceId !== sourceId)
-                )
+            let history: unknown;
+            try {
+                history = JSON.parse(localStorage.getItem(key) ?? '[]');
+            } catch {
+                // A damaged sibling cache cannot block retirement of healthy owners.
+                continue;
+            }
+            if (!Array.isArray(history)) continue;
+            const retained = history.filter(
+                (context) => context?.sourceId !== sourceId
             );
+            if (retained.length !== history.length)
+                localStorage.setItem(key, JSON.stringify(retained));
         }
     }
     const sourceIncarnation = cachedContexts(instanceId).find(

@@ -2177,6 +2177,10 @@ available or changes. It clears its membership map at profile commit,
 invalidates outgoing reads and keeps heart buttons disabled until the incoming
 membership read succeeds. A refused read remains unavailable until a later refresh;
 an outgoing toggle acknowledgement cannot repaint the incoming profile.
+The series/movie detail heart follows the same rule: a switch clears membership
+and disables both the button and edit methods until the incoming read succeeds.
+A failed read stays unavailable until a later refresh; late outgoing reads cannot
+restore readiness.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 uses independent typed membership for live, radio, movie and series. Series
