@@ -79,16 +79,16 @@ export class PlaylistEffects {
     readonly #actions$ = inject(Actions);
     readonly #playlistsService = inject(PlaylistsService);
     readonly #dataService = inject(DataService);
-    private router = inject(Router);
+    readonly #router = inject(Router);
     readonly #notifications = inject(NotificationService);
     readonly #favoriteMembership = inject(FavoriteChannelMembershipEvents);
-    private storage = inject(StorageMap);
+    readonly #storage = inject(StorageMap);
     readonly #store = inject(Store);
     readonly #settingsStore = inject(SettingsStore);
     readonly #runtime = inject(RuntimeCapabilitiesService);
-    private readonly injector = inject(Injector);
-    private epgSources = inject(EpgSourceSettingsService);
-    private epgService?: Promise<EpgService>;
+    readonly #injector = inject(Injector);
+    readonly #epgSources = inject(EpgSourceSettingsService);
+    #epgService?: Promise<EpgService>;
     readonly #playlistScopedEpgFetchKeys = new Map<string, string>();
 
     readonly #favoriteEdits = new Map<string, FavoriteEdit>();
@@ -260,7 +260,7 @@ export class PlaylistEffects {
                         );
                     });
 
-                firstValueFrom(this.storage.get(STORE_KEY.Settings)).then(
+                firstValueFrom(this.#storage.get(STORE_KEY.Settings)).then(
                     (settings: any) => {
                         const payload = buildExternalPlayerPayload(
                             channel,
@@ -322,7 +322,7 @@ export class PlaylistEffects {
                             // Settings can register initial cleanup after the
                             // faster inventory read has already completed.
                             await this.#settingsStore.loadSettings();
-                            await this.epgSources.retryFailedReconciliation();
+                            await this.#epgSources.retryFailedReconciliation();
                             return playlists;
                         })
                     ),
@@ -371,7 +371,7 @@ export class PlaylistEffects {
 
         const parentalLaunch = this.captureExternalLaunch();
         const settings: any = await firstValueFrom(
-            this.storage.get(STORE_KEY.Settings)
+            this.#storage.get(STORE_KEY.Settings)
         );
         if (!settings || Object.keys(settings).length === 0) {
             return;
@@ -395,7 +395,7 @@ export class PlaylistEffects {
 
     private captureExternalLaunch() {
         return this.#runtime.supportsManagedExternalPlayers
-            ? this.injector.get(ParentalLockExternalLaunches).capture()
+            ? this.#injector.get(ParentalLockExternalLaunches).capture()
             : undefined;
     }
 
@@ -638,7 +638,7 @@ export class PlaylistEffects {
             const section = this.#runtime.supportsXtreamSqliteDataSource
                 ? getXtreamContentRoute(playlist.xtreamContentTypes)
                 : null;
-            void this.router.navigate([
+            void this.#router.navigate([
                 '/workspace',
                 'xtreams',
                 playlist._id,
@@ -648,11 +648,11 @@ export class PlaylistEffects {
         }
 
         if (playlist.macAddress) {
-            void this.router.navigate(['/workspace', 'stalker', playlist._id]);
+            void this.#router.navigate(['/workspace', 'stalker', playlist._id]);
             return;
         }
 
-        void this.router.navigate(['/workspace', 'playlists', playlist._id]);
+        void this.#router.navigate(['/workspace', 'playlists', playlist._id]);
     }
 
     private publishRefresh(playlist: Playlist, force = false): void {
@@ -725,9 +725,9 @@ export class PlaylistEffects {
     }
 
     private fetchPlaylistEpg(urls: string[]): void {
-        const revision = this.epgSources.revision();
+        const revision = this.#epgSources.revision();
         void this.withEpgService((epg) => {
-            const current = this.epgSources.retainCurrentSources(
+            const current = this.#epgSources.retainCurrentSources(
                 urls,
                 revision
             );
@@ -738,16 +738,16 @@ export class PlaylistEffects {
     private async withEpgService(
         run: (epg: EpgService) => void | Promise<void>
     ): Promise<void> {
-        const loading = (this.epgService ??=
+        const loading = (this.#epgService ??=
             import('./playlist-epg-service').then(({ getPlaylistEpgService }) =>
-                getPlaylistEpgService(this.injector)
+                getPlaylistEpgService(this.#injector)
             ));
         let epg: EpgService;
         try {
             epg = await loading;
         } catch {
-            if (this.epgService === loading) {
-                this.epgService = undefined;
+            if (this.#epgService === loading) {
+                this.#epgService = undefined;
                 this.#playlistScopedEpgFetchKeys.clear();
             }
             console.error('Could not load the EPG service.');
