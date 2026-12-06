@@ -122,8 +122,8 @@ export async function runEpgImportScenario(
                 },
                 {
                     ...programme('Compact Offset Archive'),
-                    start: '2099-01-04T12:00:00Z',
-                    stop: '',
+                    start: '2099-01-04T12:00:00.000Z',
+                    stop: '2099-01-04T15:00:00.003Z',
                 },
                 {
                     ...programme('Malformed Cached End'),

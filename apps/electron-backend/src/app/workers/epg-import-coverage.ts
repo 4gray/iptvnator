@@ -56,24 +56,34 @@ export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
     )
 `;
 
+/**
+ * For disjoint windows, only the last window starting before the cached end
+ * can overlap it. With no valid end, the listing represents its start alone.
+ */
+function overlapsIncomingCoverage(
+    channelId: string,
+    startAt: string,
+    endAt: string
+): string {
+    return `(
+        SELECT coverage.stop_at FROM temp.epg_import_coverage AS coverage
+        WHERE coverage.channel_id = ${channelId}
+          AND coverage.start_at <= COALESCE(${endAt}, ${startAt})
+          AND (${endAt} IS NULL OR coverage.start_at < ${endAt})
+        ORDER BY coverage.start_at DESC
+        LIMIT 1
+    ) > ${startAt}`;
+}
+
 // Match timestamps by instant and write the canonical UTC input spelling.
+// For start-only updates, prefer usable cached ends outside incoming coverage.
 export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
     INSERT INTO temp.epg_import_matches (sequence, priority, cached_id, start, stop)
-    WITH candidates AS (
-        SELECT incoming.sequence, cached.id,
+    WITH matching AS (
+        SELECT incoming.sequence, cached.id, cached.channel_id,
             cached.start AS cached_start, cached.stop AS cached_stop,
-            incoming.start AS start,
-            CASE
-                WHEN incoming.stop_at IS NOT NULL THEN cached.stop
-                WHEN ${programmeEpoch('cached.stop')} > incoming.start_at THEN
-                    strftime('%Y-%m-%dT%H:%M:%fZ', ${programmeEpoch('cached.stop')}, 'unixepoch')
-                ELSE ''
-            END AS stop,
-            ROW_NUMBER() OVER (
-                PARTITION BY incoming.sequence
-                ORDER BY COALESCE(${programmeEpoch('cached.stop')} > incoming.start_at, 0) DESC,
-                         cached.start = incoming.start DESC, cached.id DESC
-            ) AS priority
+            incoming.start, incoming.start_at, incoming.stop_at,
+            ${programmeEpoch('cached.stop')} AS cached_stop_at
         FROM epg_programs AS cached
         JOIN temp.epg_import_programmes AS incoming
           ON incoming.channel_id = cached.channel_id
@@ -85,6 +95,23 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
               WHERE channel.channel_id = cached.channel_id AND channel.source_url = @sourceUrl
                 AND channel.updated_at IS NOT NULL
           )
+    ), candidates AS (
+        SELECT *,
+            CASE
+                WHEN stop_at IS NOT NULL THEN cached_stop
+                WHEN cached_stop_at > start_at THEN
+                    strftime('%Y-%m-%dT%H:%M:%fZ', cached_stop_at, 'unixepoch')
+                ELSE ''
+            END AS stop,
+            ROW_NUMBER() OVER (
+                PARTITION BY sequence
+                ORDER BY CASE WHEN stop_at IS NULL AND cached_stop_at > start_at
+                            THEN COALESCE(${overlapsIncomingCoverage('matched.channel_id', 'matched.start_at', 'matched.cached_stop_at')}, 0)
+                            ELSE 0 END,
+                         COALESCE(cached_stop_at > start_at, 0) DESC,
+                         cached_start = start DESC, id DESC
+            ) AS priority
+        FROM matching AS matched
     )
     SELECT sequence, priority, id, start, stop FROM candidates
     WHERE priority > 1 OR start <> cached_start OR stop <> cached_stop
@@ -102,10 +129,6 @@ export const RECONCILE_CACHED_EPG_PROGRAMME_KEYS = `
       AND (cached.start IS NOT matches.start OR cached.stop IS NOT matches.stop);
 `;
 
-/**
- * For disjoint windows, only the last window starting before the cached end
- * can overlap it. With no valid end, the listing represents its start alone.
- */
 export const DELETE_OVERLAPPED_EPG_PROGRAMMES = `
     WITH stored AS (
         SELECT id, channel_id, title, start,
@@ -132,13 +155,6 @@ export const DELETE_OVERLAPPED_EPG_PROGRAMMES = `
               AND incoming.title = cached.title
               AND (incoming.stop_at IS NOT NULL OR cached.end_at IS NULL)
         ))
-        AND (
-            SELECT coverage.stop_at FROM temp.epg_import_coverage AS coverage
-            WHERE coverage.channel_id = cached.channel_id
-              AND coverage.start_at <= COALESCE(cached.end_at, cached.start_at)
-              AND (cached.end_at IS NULL OR coverage.start_at < cached.end_at)
-            ORDER BY coverage.start_at DESC
-            LIMIT 1
-        ) > cached.start_at
+        AND ${overlapsIncomingCoverage('cached.channel_id', 'cached.start_at', 'cached.end_at')}
     )
 `;
