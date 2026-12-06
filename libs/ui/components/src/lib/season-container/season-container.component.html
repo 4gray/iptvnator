@@ -38,9 +38,9 @@
         }
         @let showViewToggle =
             hasSeasons() && !showSeasonEmptyState() && metaState() !== 'bare';
-        @if (canPlayRandomEpisode() || showViewToggle) {
+        @if (randomEpisode.canPlay() || showViewToggle) {
             <div class="view-toggle" section-header-end>
-                @if (canPlayRandomEpisode()) {
+                @if (randomEpisode.canPlay()) {
                     <button
                         mat-icon-button
                         class="play-random-episode"
@@ -48,7 +48,7 @@
                             'PORTALS.PLAY_RANDOM_EPISODE' | translate
                         "
                         [matTooltip]="'PORTALS.PLAY_RANDOM_EPISODE' | translate"
-                        (click)="playRandomEpisode()"
+                        (click)="randomEpisode.play()"
                     >
                         <mat-icon>shuffle</mat-icon>
                     </button>

@@ -111,7 +111,7 @@ export class SeasonContainerComponent implements OnInit {
     private readonly logger = createLogger('SeasonContainer');
     /** Auto-select + `seasonSelected` emission; wired in the constructor. */
     private readonly autoSelect: SeasonAutoSelectState;
-    private readonly randomEpisode: SeasonRandomEpisodeState;
+    readonly randomEpisode: SeasonRandomEpisodeState;
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
@@ -362,10 +362,6 @@ export class SeasonContainerComponent implements OnInit {
         this.randomEpisode = createSeasonRandomEpisodeState(this);
     }
 
-    canPlayRandomEpisode(): boolean {
-        return this.randomEpisode.canPlay();
-    }
-
     ngOnInit() {
         this.viewMode.set(readSavedEpisodeViewMode());
     }
@@ -414,10 +410,6 @@ export class SeasonContainerComponent implements OnInit {
     selectEpisode(episode: XtreamSerieEpisode) {
         this.randomEpisode.cancel();
         this.episodeClicked.emit(episode);
-    }
-
-    playRandomEpisode() {
-        this.randomEpisode.play();
     }
 
     /** The host starts other playback: a shuffle still waiting yields. */

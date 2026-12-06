@@ -1,11 +1,4 @@
-import {
-    Signal,
-    WritableSignal,
-    computed,
-    effect,
-    signal,
-    untracked,
-} from '@angular/core';
+import { Signal, computed, effect, signal, untracked } from '@angular/core';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import {
     pickRandomEpisode,
@@ -16,8 +9,12 @@ export interface SeasonRandomEpisodeSources {
     readonly seasons: Signal<Record<string, XtreamSerieEpisode[]>>;
     /** Seasons whose episode lists are not loaded yet (Stalker lazy-VOD). */
     readonly unloadedSeasonKeys: Signal<readonly string[]>;
-    /** Selecting a season makes the host load it when it is lazy. */
-    readonly selectedSeason: WritableSignal<string | undefined>;
+    readonly selectedSeason: Signal<string | undefined>;
+    /**
+     * Selects a season the way the picker does, so auto-select keeps it while
+     * the season loads. Selecting makes the host load a lazy season.
+     */
+    selectSeason(seasonKey: string): void;
     /** Plays an episode through the host's ordinary episode path. */
     selectEpisode(episode: XtreamSerieEpisode): void;
     /**
@@ -117,12 +114,13 @@ export function createSeasonRandomEpisodeState(
             seasonKey: pick.seasonKey,
             playbackEpisodeId: untracked(playbackEpisodeId),
         });
-        if (untracked(sources.selectedSeason) === pick.seasonKey) {
+        const alreadySelected =
+            untracked(sources.selectedSeason) === pick.seasonKey;
+        sources.selectSeason(pick.seasonKey);
+        if (alreadySelected) {
             // Already selected but unloaded (a load that failed): selecting
             // it again changes nothing, so ask the host to load it again.
             sources.seasonSelected.emit(pick.seasonKey);
-        } else {
-            sources.selectedSeason.set(pick.seasonKey);
         }
     }
 

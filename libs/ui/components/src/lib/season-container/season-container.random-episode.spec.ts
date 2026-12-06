@@ -104,7 +104,7 @@ describe('SeasonContainerComponent random episode', () => {
 
         // Total weight 2 (1 loaded episode + season 2 at the loaded average).
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
 
         expect(component.selectedSeason()).toBe('2');
@@ -124,7 +124,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
         component.selectSeason('1');
         fixture.detectChanges();
@@ -142,7 +142,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
         expect(component.selectedSeason()).toBe('2');
 
@@ -163,7 +163,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
         component.selectEpisode(first);
         fixture.detectChanges();
@@ -181,7 +181,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
         // An external launch completes: opening clears, active takes over.
         fixture.componentRef.setInput('openingEpisodeId', null);
@@ -203,7 +203,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
         setInputs({ '1': [first], '2': [] }, []);
         fixture.detectChanges();
@@ -221,7 +221,7 @@ describe('SeasonContainerComponent random episode', () => {
         const before = requested.length;
 
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.playRandomEpisode();
+        component.randomEpisode.play();
         fixture.detectChanges();
 
         expect(requested.slice(before)).toEqual(['2']);
