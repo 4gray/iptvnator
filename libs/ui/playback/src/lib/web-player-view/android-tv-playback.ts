@@ -1,3 +1,4 @@
+import { AndroidPlaybackProfile } from './android-playback-profile';
 import { activePersonalScope } from '@iptvnator/services/profiles';
 import {
     DOCUMENT,
@@ -30,10 +31,8 @@ import {
     type FreshLivePlaybackResolver,
 } from './android-native-playback-request';
 import {
-    emitAndroidPlaybackUpdates,
+    createAndroidPlaybackResultListener,
     ownsAndroidPlayback,
-    readAndroidPlaybackResult,
-    type AndroidPlaybackOwner,
     type AndroidPlaybackSession,
 } from './android-native-playback-result';
 import { AndroidWebPlaybackRetry } from './android-web-playback-retry';
@@ -47,10 +46,10 @@ export class AndroidTvPlayback {
         : null;
     private readonly session = signal<AndroidPlaybackSession | null>(null);
     private readonly webRetry = new AndroidWebPlaybackRetry();
-    private postedId?: string;
-    private readonly personalScope = signal(activePersonalScope());
-    private readonly scopedCheckpoints = signal(
-        this.window?.iptvnatorAndroidScopedCheckpoints === true
+    private readonly profile = new AndroidPlaybackProfile(
+        this.window,
+        inject(DestroyRef),
+        () => this.releaseSession()
     );
 
     private readonly enabled = signal(
@@ -127,42 +126,22 @@ export class AndroidTvPlayback {
         const availability = () => {
             const enabled = window.iptvnatorAndroidPlaybackEnabled === true;
             this.enabled.set(enabled);
-            this.scopedCheckpoints.set(
-                window.iptvnatorAndroidScopedCheckpoints === true
-            );
+            this.profile.availability();
             if (!enabled && this.ownedSession()) {
                 if (this.freshLive) this.freshLive.returnToWeb();
                 else this.returnToWeb();
             }
         };
-        const result = (event: Event) => {
-            const session = this.ownedSession();
-            if (!session) return;
-            const data = readAndroidPlaybackResult(event, session);
-            if (data === undefined) return;
-            const { id } = session;
-            if (!data) {
-                this.handleUnavailable();
-                return;
-            }
-            this.session.set({
-                ...session,
-                pending: false,
-                failed: data.failed,
-            });
-            emitAndroidPlaybackUpdates(data, session, {
-                isCurrent: () => this.ownedSession()?.id === id,
+        const result = createAndroidPlaybackResultListener(
+            () => this.ownedSession(),
+            (session) => this.session.set(session),
+            () => this.handleUnavailable(),
+            {
                 onStarted: this.onStarted,
                 onPosition: this.onPosition,
                 onEnded: this.onEnded,
-            });
-        };
-        const profileSwitched = () => {
-            this.personalScope.set(activePersonalScope());
-            if (this.session()?.personalScope !== activePersonalScope())
-                this.releaseSession();
-        };
-        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+            }
+        );
         window.addEventListener(
             'iptvnator:android-playback-availability',
             availability
@@ -170,10 +149,7 @@ export class AndroidTvPlayback {
         window.addEventListener('iptvnator:android-playback-result', result);
         inject(DestroyRef).onDestroy(() => {
             this.releaseSession();
-            window.removeEventListener(
-                'iptvnator-profile-switched',
-                profileSwitched
-            );
+
             window.removeEventListener(
                 'iptvnator:android-playback-availability',
                 availability
@@ -197,7 +173,7 @@ export class AndroidTvPlayback {
     canOpen(playback: ResolvedPortalPlayback): boolean {
         return (
             this.enabled() &&
-            (this.personalScope() === 'shared' || this.scopedCheckpoints()) &&
+            this.profile.canOpen() &&
             this.isShell &&
             !this.parentalLock?.enabled() &&
             (!playback.requiresFreshStreamUrl ||
@@ -263,7 +239,7 @@ export class AndroidTvPlayback {
                     }
                     window.iptvnatorAndroidCheckpointRequestId = id;
                     bridge.postMessage(message);
-                    this.postedId = id;
+                    this.profile.postedId = id;
                 } catch {
                     if (this.isCurrent(id)) this.handleUnavailable();
                 }
@@ -381,6 +357,7 @@ export class AndroidTvPlayback {
 
     private isCurrent(id: string): boolean {
         const session = this.ownedSession();
+        if (!session && this.session()?.id === id) this.releaseSession();
         return (
             session?.pending === true &&
             session.id === id &&
@@ -422,17 +399,10 @@ export class AndroidTvPlayback {
         const session = this.session();
         this.webRetry.clear();
         this.session.set(null);
-        if (session?.pending && session.refresh !== 'web')
-            stopAndroidNativePlayback(
-                this.window,
-                session.id,
-                this.postedId === session.id &&
-                    session.personalScope !== activePersonalScope()
-            );
-        this.postedId = undefined;
+        this.profile.stop(session);
     }
 
-    private readonly playbackOwner = (): AndroidPlaybackOwner => ({
+    private readonly playbackOwner = () => ({
         owner: this.currentOwner(),
         profile: sourceProfileName(),
         personalScope: activePersonalScope(),

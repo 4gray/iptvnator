@@ -1503,8 +1503,10 @@ The new contract is:
   newest position: it writes at once on a `playing: false` report (pause,
   seek), on `reset()` (the player closes or a new playback supersedes it) and
   on `pagehide`. A held position is written under its own media key; its
-  `onSaved` local resume state is skipped once the host's `ownerKey` shows
-  another item. Nothing is written before the resume latch reaches
+  `onSaved` local resume state follows a successful asynchronous save and is
+  skipped after a profile change, a new playback or a different `ownerKey`.
+  A refused save is handled without publishing Resume; closing the same playback
+  can still publish its acknowledged final row. Nothing is written before the resume latch reaches
   `startTime`. On app quit the `pagehide` write is best effort: nothing in
   the main process waits for it
 

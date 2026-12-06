@@ -135,7 +135,11 @@ export function createInlinePlaybackPositionWriter(
         const owner = pendingOwner;
         const playback = config.playback();
         const saved = () => {
-            if (sequence !== saveSequence || generation !== profileGeneration)
+            if (
+                sequence !== saveSequence ||
+                generation !== profileGeneration ||
+                (config.playback() !== null && config.playback() !== playback)
+            )
                 return;
             lastSaved = position;
             if (!config.ownerKey || config.ownerKey() === owner)
