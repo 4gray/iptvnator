@@ -6,7 +6,10 @@ import {
     type ParsedProgram,
 } from './epg-streaming-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
-import { DELETE_OVERLAPPED_EPG_PROGRAMMES } from './epg-import-coverage';
+import {
+    DELETE_OVERLAPPED_EPG_PROGRAMMES,
+    MATCH_CACHED_EPG_PROGRAMME_KEYS,
+} from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
 
 /**
@@ -87,19 +90,18 @@ export class EpgDatabase {
                 ? `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
-                       stop = excluded.stop,
+                       stop = COALESCE(NULLIF(excluded.stop, ''), epg_programs.stop),
                        description = excluded.description,
                        category = excluded.category,
                        icon_url = excluded.icon_url,
                        rating = excluded.rating,
                        episode_num = excluded.episode_num
-                   WHERE (excluded.stop <> '' OR epg_programs.stop = '')
-                     AND (stop IS NOT excluded.stop
-                       OR description IS NOT excluded.description
-                       OR category IS NOT excluded.category
-                       OR icon_url IS NOT excluded.icon_url
-                       OR rating IS NOT excluded.rating
-                       OR episode_num IS NOT excluded.episode_num)`
+                   WHERE (excluded.stop <> '' AND stop IS NOT excluded.stop)
+                      OR description IS NOT excluded.description
+                      OR category IS NOT excluded.category
+                      OR icon_url IS NOT excluded.icon_url
+                      OR rating IS NOT excluded.rating
+                      OR episode_num IS NOT excluded.episode_num`
                 : `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
@@ -239,6 +241,9 @@ export class EpgDatabase {
                 this.insertPrograms(programmes, sourceUrl, true);
             },
             () => {
+                if (this.canUpsertProgrammes) {
+                    this.db.prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS).run({ sourceUrl });
+                }
                 this.db.prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES).run({
                     sourceUrl,
                     canUpsert: this.canUpsertProgrammes ? 1 : 0,

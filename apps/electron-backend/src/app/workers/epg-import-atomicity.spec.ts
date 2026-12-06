@@ -104,19 +104,29 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.outcome).toBe('EPG_COMPLETE');
         expect(result.fts).toEqual({ count: 1 });
         expect(result.titles).toEqual([
+            'Conflicting Span',
+            'Corrected Point',
             'New Searchable',
             'Other programme',
+            'Point in a Gap',
             'Previous archive',
             'Previous programme',
+            'Timed Replacement',
         ]);
         expect(result.after.programmes).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
                     title: 'Previous programme',
+                    start: '2099-01-01T00:00:00Z',
                     stop: '2099-01-01T01:00:00.000Z',
+                    description: 'Updated Description',
                 }),
                 expect.objectContaining({
                     title: 'New Searchable',
+                    stop: '',
+                }),
+                expect.objectContaining({
+                    title: 'Conflicting Span',
                     stop: '',
                 }),
             ])

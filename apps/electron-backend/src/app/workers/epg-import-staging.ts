@@ -46,7 +46,7 @@ export class EpgImportStaging {
                 title TEXT NOT NULL,
                 start_at REAL NOT NULL,
                 stop_at REAL,
-                UNIQUE (channel_id, start, title)
+                UNIQUE (channel_id, start_at, title)
             );
             CREATE TEMP TABLE epg_import_coverage (
                 channel_id TEXT NOT NULL,
@@ -69,8 +69,9 @@ export class EpgImportStaging {
                    unixepoch(@start, 'subsec'), unixepoch(@stop, 'subsec')
             WHERE unixepoch(@start, 'subsec') IS NOT NULL
               AND (@stop = '' OR unixepoch(@start, 'subsec') < unixepoch(@stop, 'subsec'))
-            ON CONFLICT (channel_id, start, title) DO UPDATE SET
+            ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
                 payload = excluded.payload,
+                start = excluded.start,
                 stop_at = excluded.stop_at
             WHERE excluded.stop_at IS NOT NULL
                OR epg_import_programmes.stop_at IS NULL

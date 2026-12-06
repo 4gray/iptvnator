@@ -295,9 +295,16 @@ export class StreamingEpgParser {
                         }
                         this.totalPrograms++;
 
-                        if (this.programs.length >= this.programBatchSize) {
+                        if (this.totalPrograms % this.programBatchSize === 0) {
                             this.flushChannels();
-                            this.flushPrograms();
+                            if (this.programs.length > 0) {
+                                this.flushPrograms();
+                            } else {
+                                this.onProgress(
+                                    this.totalChannels,
+                                    this.totalPrograms
+                                );
+                            }
                         }
                         this.currentProgram = null;
                         break;

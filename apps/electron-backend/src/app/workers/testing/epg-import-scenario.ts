@@ -95,6 +95,25 @@ export async function runEpgImportScenario(
         ],
         source
     );
+    if (scenario === 'start-only') {
+        seed.insertPrograms(
+            [
+                {
+                    ...programme('Obsolete Point', '2099-01-02T02:00:00Z'),
+                    stop: '',
+                },
+                {
+                    ...programme('Point in a Gap', '2099-01-03T02:00:00Z'),
+                    stop: '',
+                },
+                {
+                    ...programme('Conflicting Span', '2099-01-02T04:00:00Z'),
+                    stop: '2099-01-02T06:00:00Z',
+                },
+            ],
+            source
+        );
+    }
     seed.insertChannels([channel('Other source')], 'other-source');
     seed.insertPrograms([programme('Other programme')], 'other-source');
     sqlite.exec(`
@@ -150,9 +169,12 @@ export async function runEpgImportScenario(
             ? '<tv></tv>'
             : scenario === 'start-only'
               ? `<tv>${channels}
-              <programme channel="shared" start="2099-01-01T00:00:00z"><title>Previous programme</title></programme>
+              <programme channel="shared" start="20990101000000 +0000"><title>Previous programme</title><desc>Updated Description</desc></programme>
               <programme channel="shared" start="2099-01-02T00:00:00z"><title>New Searchable</title></programme>
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="invalid"><title>Invalid Stop</title></programme>
+              <programme channel="shared" start="2099-01-02T02:00:00Z" stop="2099-01-02T03:00:00Z"><title>Corrected Point</title></programme>
+              <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
+              <programme channel="shared" start="2099-01-02T04:30:00Z" stop="2099-01-02T06:00:00Z"><title>Timed Replacement</title></programme>
               </tv>`
               : `<tv>${channels}${programmes}${ending}`;
     const gzip = gzipSync(xml);
