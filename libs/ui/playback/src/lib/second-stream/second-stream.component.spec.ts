@@ -425,6 +425,58 @@ describe('SecondStreamComponent', () => {
         expect(component.active()).toBe(false);
     });
 
+    it.each([false, true])(
+        'rejects a pending movie resume after a profile change (return=%s)',
+        async (returnToDefault) => {
+            const live = { ...playback, isLive: true };
+            Object.defineProperty(first, 'playback', { value: signal(live) });
+            const { result } = await dialogFor(2);
+            // The resolver read Default's resume before finishing its provider request.
+            const oldResume = vodSelection(42, 75);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            afterClosed.next(oldResume);
+            expect(await result).toBeNull();
+            expect(first.playback()).toBe(live);
+            expect(component.selectionAt(2)).toBeNull();
+            expect(savePlaybackPosition).not.toHaveBeenCalled();
+            expect(recordPlayback).not.toHaveBeenCalled();
+            const incoming = await choose(2, vodSelection(42, 18));
+            expect(incoming.playback()?.startTime).toBe(18);
+            report(2, incoming, 24);
+            expect(savePlaybackPosition).toHaveBeenCalled();
+        }
+    );
+
+    it('rejects a profile change while the companion picker chunk is loading', async () => {
+        const pending = component.openPicker(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        // Also drain the old dialog on the unfixed implementation, avoiding a hung test.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        afterClosed.next(vodSelection(42, 75));
+        expect(await pending).toBeNull();
+        expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('rejects a replacement resume when the profile changes during audio handoff', async () => {
+        await choose(2, vodSelection(41));
+        await component.swap();
+        const { result } = await dialogFor(2, true);
+        const mute = deferredAck();
+        volume.mockReturnValueOnce(mute.promise);
+        afterClosed.next(vodSelection(42, 75));
+        await Promise.resolve();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        mute.confirm();
+        expect(await result).toBeNull();
+        expect(
+            component.selectionAt(2)?.playback.contentInfo?.contentXtreamId
+        ).toBe(41);
+    });
+
     it('reclamps the floating window on viewport changes and removes listeners on destroy', () => {
         const stage = document.createElement('section');
         const measure = jest.spyOn(component.placement, 'measure');

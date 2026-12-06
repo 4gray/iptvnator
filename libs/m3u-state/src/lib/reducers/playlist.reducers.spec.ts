@@ -1,5 +1,7 @@
 import { createReducer } from '@ngrx/store';
-import { PlaylistActions } from '../actions';
+import { FavoritesActions, PlaylistActions } from '../actions';
+import { playlistReducer } from './index';
+import { selectFavoritesReady } from '../selectors';
 import { playlistsAdapter } from '../playlists.state';
 import { initialState } from '../state';
 import { playlistReducers } from './playlist.reducers';
@@ -71,6 +73,88 @@ describe('playlistReducers', () => {
             recentlyViewed: [],
         });
         expect(loaded.playlists.entities[source._id]).toEqual(source);
+    });
+
+    it.each([[[]], [['incoming-channel']]])(
+        'restores mounted favorites edits from the incoming projected inventory: %j',
+        (favorites) => {
+            const source = {
+                _id: 'source',
+                favorites: ['outgoing-channel'],
+            } as Playlist;
+            const channel = {
+                id: 'channel',
+                url: 'https://stream.example/live',
+            } as Channel;
+            let state = playlistReducer(
+                initialState,
+                PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+            );
+            state = playlistReducer(
+                state,
+                PlaylistActions.setActivePlaylist({ playlistId: source._id })
+            );
+            state = { ...state, channels: [channel], active: channel };
+            const mounted = state;
+            state = playlistReducer(
+                state,
+                PlaylistActions.personalScopeChanged()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+            expect(
+                playlistReducer(
+                    state,
+                    FavoritesActions.updateFavorites({ channel })
+                )
+            ).toBe(state);
+            state = playlistReducer(
+                state,
+                PlaylistActions.loadPlaylistsFailure()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+            state = playlistReducer(
+                state,
+                PlaylistActions.loadPlaylistsSuccess({
+                    playlists: [{ ...source, favorites }],
+                    authoritative: true,
+                })
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(true);
+            expect(state.channels).toBe(mounted.channels);
+            expect(state.active).toBe(channel);
+            expect(state.channelsLoading).toBe(false);
+            state = playlistReducer(
+                state,
+                FavoritesActions.updateFavorites({ channel })
+            );
+            expect(state.playlists.entities[source._id]?.favorites).toEqual([
+                ...favorites,
+                channel.url,
+            ]);
+            state = playlistReducer(
+                state,
+                FavoritesActions.setFavorites({ channelIds: [channel.url] })
+            );
+            expect(state.playlists.entities[source._id]?.favorites).toEqual([
+                channel.url,
+            ]);
+            state = playlistReducer(
+                state,
+                PlaylistActions.personalScopeChanged()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+        }
+    );
+
+    it('keeps ordinary Default bootstrap readiness unchanged', () => {
+        const state = reducer(
+            initialState,
+            PlaylistActions.loadPlaylistsSuccess({
+                playlists: [{ _id: 'source' } as Playlist],
+                authoritative: true,
+            })
+        );
+        expect(state.favoritesReady).toBeUndefined();
     });
 
     it.each(['url', 'userAgent'] as const)(

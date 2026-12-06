@@ -51,6 +51,14 @@ export const playlistReducers = [
     on(PlaylistActions.loadPlaylistsSuccess, (state, action): PlaylistState => {
         return {
             ...state,
+            // The authoritative inventory already contains scope-verified memberships.
+            ...(action.authoritative && state.favoritesReady
+                ? {
+                      favoritesReady: action.playlists.map(
+                          (playlist) => playlist._id
+                      ),
+                  }
+                : {}),
             playlists: (action.authoritative
                 ? playlistsAdapter.setAll
                 : playlistsAdapter.addMany)(

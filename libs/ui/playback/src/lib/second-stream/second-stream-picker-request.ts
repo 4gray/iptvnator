@@ -6,6 +6,7 @@ import {
     type SecondStreamSelection,
 } from '@iptvnator/portal/shared/data-access';
 import { SourceActivityService } from '@iptvnator/services';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -48,9 +49,13 @@ export class SecondStreamPickerRequest {
     }: PickerRequest): Promise<CompanionSlot | null> {
         if (this.editing()) return null;
         const route = this.route?.snapshot;
+        const scopeGeneration = personalScopeGeneration();
         const epoch = ++this.epoch;
         const requestCurrent = () =>
-            this.epoch === epoch && current() && this.route?.snapshot === route;
+            this.epoch === epoch &&
+            personalScopeGeneration() === scopeGeneration &&
+            current() &&
+            this.route?.snapshot === route;
         this.current = requestCurrent;
         this.editing.set(true);
         try {

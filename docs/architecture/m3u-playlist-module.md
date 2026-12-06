@@ -2360,7 +2360,11 @@ the exact URL and resolves legacy IDs through the local catalog, without title o
 tvg-id inference. Explicit favorite actions use the optional composition bridge;
 source/refresh writes never infer uploads from playlist snapshots. A profile
 switch marks membership unknown per source until its projection hydrates; heart
-buttons and favorite reorders remain disabled while the catalog stays playable. Original local
+buttons and favorite reorders remain disabled while the catalog stays playable.
+The scope-verified authoritative inventory also restores readiness for every
+included source, so a settled all/groups route needs no navigation or catalog
+reload after a profile switch. A failed inventory read leaves membership unknown.
+Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
 A playlist read captures the profile before it joins the write queue. If the

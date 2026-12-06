@@ -2065,7 +2065,7 @@ valid. A successful commit advances it before publishing switch events.
 
 Mounted Xtream details close the outgoing inline player before reloading progress.
 M3U membership is unknown after a profile reset until that source's
-`hydrateFavorites` arrives. Hearts and favorite reorders stay disabled in the
+`hydrateFavorites` or the scope-verified authoritative inventory arrives. Hearts and favorite reorders stay disabled in the
 sidebar/fullscreen list, and reducers/effects reject edits while unknown. The
 catalog and playback stay available. Readiness is transient and source-specific;
 ordinary Default startup retains its existing behavior.
@@ -2081,6 +2081,10 @@ also publish their durable favorites. Only the latest edit for a playlist can
 hydrate its membership, so an older completion or recovery read cannot replace
 a newer optimistic toggle or reorder. Pinned alternate-copy Resume lookups clear and reload on a profile
 switch, retiring pending lookups even when the pinned copy stays the same.
+An in-flight multiview picker retains its opening profile generation through lazy
+loading, stream resolution and audio handoff. Its result cannot carry an outgoing
+Resume into an incoming companion, even after switching away and back with the
+same primary live player; a new picker captures the incoming profile.
 Pending Xtream and Stalker VOD starts, including Stalker Search and explicit menu
 launches, refuse a stream or external-close result
 after the launching profile changes. Episode stream resolution, forced external
