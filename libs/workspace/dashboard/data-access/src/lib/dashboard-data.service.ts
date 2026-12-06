@@ -1240,6 +1240,9 @@ export class DashboardDataService {
         playlistMeta: PlaylistMeta,
         fingerprint: string
     ): Promise<DashboardFavoriteItem[] | null> {
+        // SQLite membership belongs to Default; scoped projections must win.
+        if (this.favoriteSync.active()) return null;
+
         let resolvedChannels: M3uFavoriteChannel[] | null;
         try {
             resolvedChannels = await firstValueFrom(

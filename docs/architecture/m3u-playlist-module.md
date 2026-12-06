@@ -2370,6 +2370,9 @@ recovery cannot enable hearts until a successful personal projection arrives.
 Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
+The dashboard uses the same favorite projection while the composition bridge is
+active; its SQLite resolved-channel shortcut contains Default membership and is
+only authoritative when that bridge is inactive.
 A playlist read captures the profile before it joins the write queue. If the
 profile changes during favorite or history projection, the active M3U route
 retries the read before publishing channels or favorites. The all/groups route
