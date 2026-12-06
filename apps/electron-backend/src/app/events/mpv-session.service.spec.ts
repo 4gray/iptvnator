@@ -452,11 +452,11 @@ describe('external player shutdown on app quit', () => {
         mockMpvSockets({ written });
 
         await openMpvPlayer({
-            title: 'Stalker live stream',
+            title: 'Portal live stream',
             url: 'https://portal.example/ch/1234',
             headers: {
                 'X-User-Agent':
-                    'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250',
+                    'SyntheticBrowser/1.0 (KHTML, like Gecko) TestDevice250',
             },
         });
 
@@ -471,9 +471,9 @@ describe('external player shutdown on app quit', () => {
 
         // The value must survive the JSON IPC transport with the mpv escape
         // intact: mpv re-parses the option as a comma-separated stringlist
-        // on its side, so an unescaped comma truncates the MAG user agent.
+        // on its side, so an unescaped comma truncates the user agent.
         expect(fileOptions?.['http-header-fields']).toContain(
-            '(KHTML\\, like Gecko) MAG250'
+            '(KHTML\\, like Gecko) TestDevice250'
         );
         expect(fileOptions?.['http-header-fields']).not.toContain(
             '(KHTML, like Gecko)'
