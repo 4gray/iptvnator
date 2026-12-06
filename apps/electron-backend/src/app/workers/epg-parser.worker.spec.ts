@@ -128,4 +128,33 @@ describe('EPG worker UTF-8 input', () => {
         expect(insertChannels).not.toHaveBeenCalled();
         expect(closeDatabase).toHaveBeenCalled();
     });
+
+    it('posts EPG_COMMIT_PROGRESS heartbeats during staged commit', async () => {
+        openEpgSourceStream.mockResolvedValue(
+            Readable.from([Buffer.from(xml)])
+        );
+        commitImport.mockImplementationOnce(
+            (onCommitProgress?: (committedPrograms: number) => void) => {
+                onCommitProgress?.(10_000);
+                onCommitProgress?.(20_000);
+            }
+        );
+
+        await handleMessage({ type: 'FETCH_EPG', url: sourceUrl });
+
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_COMMIT_START',
+            stats: { totalChannels: 1, totalPrograms: 1 },
+        });
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_COMMIT_PROGRESS',
+            committedPrograms: 10_000,
+            stats: { totalChannels: 1, totalPrograms: 1 },
+        });
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_COMMIT_PROGRESS',
+            committedPrograms: 20_000,
+            stats: { totalChannels: 1, totalPrograms: 1 },
+        });
+    });
 });

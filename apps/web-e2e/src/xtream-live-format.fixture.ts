@@ -45,7 +45,14 @@ export async function addLiveFormatPortal(page: Page) {
         .click();
     await page.waitForURL(/xtreams.*vod/);
     await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    await page.locator('.context-panel .category-item').first().click();
+    const liveRail = page.locator('app-workspace-context-panel').filter({
+        has: page.getByRole('heading', {
+            name: 'Live Categories',
+            exact: true,
+        }),
+    });
+    // The mock's single Live category has a different ID from the VOD category.
+    await liveRail.locator('.category-item[data-category-id="101"]').click();
     await expect(liveChannels(page).first()).toBeVisible();
 }
 

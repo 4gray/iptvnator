@@ -288,7 +288,10 @@ proper owner instead of weakening a constraint.
 
 The independent TV application and its `tv-setup` phone companion use
 `scope:tv` and `domain:tv`. The companion has `type:app`; it is a build asset
-dependency of `web-backend`, not an imported application module. Its domain
+dependency of `web-backend`, not an imported application module. The
+`tv-webos-service` app (`scope:tv`, `domain:tv`, `type:app`) is the webOS JS
+service packed into the LG package; it runs on Node 8 and may use Node built-ins,
+so the TV runtime import restrictions do not apply to it. Its domain
 constraint permits TV, TMDB, provider, M3U and shared-contract libraries, while the
 same type constraints still apply. TV runtime imports additionally reject
 Angular, Electron and Node. The framework-free provider sub-entrypoints are
@@ -366,6 +369,15 @@ and its scanners with the lazy auto-import form. The eager interfaces barrel
 re-exports only their types; re-exporting the functions shares their code with
 the initial bundle.
 
+`@iptvnator/shared/interfaces/provider-gateway` is the framework-free core of
+the `/xtream` and `/stalker` gateway routes, shared by every transport of those
+routes. It is a separate entry so a transport loads only that code, not the
+eager interfaces barrel. `@iptvnator/shared/m3u-utils/url-playlist` likewise
+keeps the `/parse` playlist builder, and with it `iptv-playlist-parser`, out of
+the eager utility barrel. The library manifest lists that parser as `*`: the
+root `package.json` pins the GitHub fork, and `@nx/dependency-checks` cannot
+match the installed tarball against any version range.
+
 `@iptvnator/services/pwa-xtream-backup-storage` exposes the framework-free browser
 backup persistence implementation without re-exporting it from the eager services
 barrel. The injected backup service wraps it; deferred restore loads it through a
@@ -422,6 +434,10 @@ only while a Stalker route is open). A local file,
 not the library alias, is the dynamic-import target because
 `@nx/enforce-module-boundaries` forbids static imports of a library the same
 project also loads dynamically.
+
+The eager EPG progress panel imports `@iptvnator/epg/data-access/progress`
+to subscribe before imports start. The full XMLTV service stays behind the
+local dynamic imports for startup refresh and playlist effects.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from

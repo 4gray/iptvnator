@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     // Status colours: the app's accent, success and danger text; the queue
@@ -84,7 +85,7 @@
     transition: background 0.15s ease;
     position: relative;
 
-    &:not(:last-child) {
+    &:has(+ .import-item) {
         border-bottom: 1px solid var(--app-separator);
     }
 
@@ -119,6 +120,7 @@
         // Kit ghost icon buttons: the row stays as tall as its text, and the
         // list never grows a horizontal scrollbar from a 48px touch target.
         .dismiss-btn,
+        .cancel-btn,
         .retry-btn {
             @include controls.ghost-icon-button(24px, 16px);
         }
@@ -126,6 +128,14 @@
         .dismiss-btn {
             opacity: 0;
             transition: opacity 0.15s ease;
+        }
+
+        .cancel-btn:not([disabled]):hover {
+            @include mat.icon-button-overrides(
+                (
+                    icon-color: var(--epg-error),
+                )
+            );
         }
 
         // Retry is a deliberate action: always visible, in the accent colour,
@@ -180,10 +190,17 @@
 
 .item-stats {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 6px;
     padding-left: 24px;
     min-height: 20px;
+
+    .phase-label {
+        font-size: var(--app-text-2xs);
+        font-weight: 500;
+        color: var(--app-muted-color);
+    }
 
     .stat-badge {
         display: inline-flex;
@@ -192,6 +209,7 @@
         font-size: var(--app-text-2xs);
         font-weight: 500;
         color: var(--app-muted-color);
+        font-variant-numeric: tabular-nums;
 
         mat-icon {
             font-size: 12px;
@@ -273,8 +291,17 @@
         text-overflow: ellipsis;
     }
 
-    .dismiss-btn {
+    .dismiss-btn,
+    .cancel-btn {
         @include controls.ghost-icon-button(22px, 14px);
+    }
+
+    .cancel-btn:not([disabled]):hover {
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--epg-error),
+            )
+        );
     }
 }
 
@@ -288,7 +315,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .epg-progress-panel {
         left: 12px;
     }

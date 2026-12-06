@@ -7,8 +7,13 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { ParentalLockService } from '@iptvnator/services';
+import {
+    ParentalLockLockStore,
+    ParentalLockService,
+    SourceActivityService,
+} from '@iptvnator/services';
 import { ParentalLockEnforcementService } from './parental-lock-enforcement.service';
+import { DeferredExternalSessions } from './parental-lock-external-sessions.deferred';
 import { PlaybackKeepAwakeService } from './playback-keep-awake.service';
 
 interface Applier {
@@ -92,6 +97,10 @@ describe('ParentalLockEnforcementService', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: ParentalLockService, useValue: parentalLock },
+                {
+                    provide: ParentalLockLockStore,
+                    useValue: { revision: signal(0), lockSet: () => ({}) },
+                },
                 { provide: XtreamStore, useValue: xtreamStore },
                 { provide: XTREAM_DATA_SOURCE, useValue: xtreamDataSource },
                 { provide: StalkerStore, useValue: stalkerStore },
@@ -118,18 +127,24 @@ describe('ParentalLockEnforcementService', () => {
             activeChannel.set({ group: { title: 'Adult' } });
             parentalLock.isM3uGroupLocked.mockReturnValue(true);
             let releaseReload: () => void = () => undefined;
-            xtreamStore.reloadCategories.mockImplementationOnce(
-                () => new Promise<void>((resolve) => (releaseReload = resolve))
-            );
+            const reloadStarted = new Promise<void>((started) => {
+                xtreamStore.reloadCategories.mockImplementationOnce(
+                    () =>
+                        new Promise<void>((resolve) => {
+                            releaseReload = resolve;
+                            started();
+                        })
+                );
+            });
 
             const applying = service.apply();
-            await Promise.resolve();
 
             expect(parentalLock.isM3uGroupLocked).toHaveBeenCalledWith(
                 'm3u-1',
                 'Adult'
             );
             expect(dispatch).toHaveBeenCalledTimes(1);
+            await reloadStarted;
             expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(1);
 
             releaseReload();
@@ -293,6 +308,33 @@ describe('ParentalLockEnforcementService', () => {
             );
         }
 
+        it.each([false, true])(
+            'defers lock-driven catalog reads until source replacement releases (superseded: %s)',
+            async (superseded) => {
+                const activity = TestBed.inject(SourceActivityService);
+                const source = xtreamStore.playlistId()!;
+                const release = activity.begin([source]);
+                const applying = service.applyXtream(parentalLock.version());
+                try {
+                    await Promise.resolve();
+                    expect(xtreamStore.reloadCategories).not.toHaveBeenCalled();
+                    expect(
+                        xtreamStore.reloadCachedContent
+                    ).not.toHaveBeenCalled();
+                    if (superseded) parentalLock.version.update((n) => n + 1);
+                } finally {
+                    release();
+                    await applying;
+                }
+                expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
+                    superseded ? 0 : 1
+                );
+                expect(xtreamStore.reloadCachedContent).toHaveBeenCalledTimes(
+                    superseded ? 0 : 1
+                );
+            }
+        );
+
         it('clears a selected item whose category the lock store withholds', async () => {
             router.url = '/workspace/xtreams/xtream-1/vod/42';
             lockProvider(990);
@@ -454,12 +496,21 @@ describe('ParentalLockEnforcementService apply serialization', () => {
     it('runs applies one at a time and abandons a result superseded by a newer version', async () => {
         const version = signal(0);
         let releaseReload: () => void = () => undefined;
+        let notifyReload: () => void = () => undefined;
+        const nextReload = () =>
+            new Promise<void>((resolve) => {
+                notifyReload = resolve;
+            });
         const xtreamStore = {
             playlistId: signal('xtream-1'),
             selectedCategoryId: signal<number | null>(99),
             selectedItem: signal(null),
             reloadCategories: jest.fn(
-                () => new Promise<void>((resolve) => (releaseReload = resolve))
+                () =>
+                    new Promise<void>((resolve) => {
+                        releaseReload = resolve;
+                        notifyReload();
+                    })
             ),
             reloadCachedContent: jest.fn(async () => undefined),
             refreshSearchResults: jest.fn(async () => undefined),
@@ -481,6 +532,10 @@ describe('ParentalLockEnforcementService apply serialization', () => {
                         isStalkerCategoryLocked: jest.fn(() => false),
                         isM3uGroupLocked: jest.fn(() => false),
                     },
+                },
+                {
+                    provide: ParentalLockLockStore,
+                    useValue: { revision: signal(0), lockSet: () => ({}) },
                 },
                 { provide: XtreamStore, useValue: xtreamStore },
                 {
@@ -518,9 +573,10 @@ describe('ParentalLockEnforcementService apply serialization', () => {
         TestBed.flushEffects();
 
         // Unlock: the reload is held open...
+        const firstReload = nextReload();
         version.set(1);
         TestBed.flushEffects();
-        await Promise.resolve();
+        await firstReload;
         expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(1);
 
         // ...and "Lock now" arrives meanwhile: no second reload starts yet,
@@ -534,8 +590,9 @@ describe('ParentalLockEnforcementService apply serialization', () => {
         expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(1);
 
         // The superseded apply must not act on its (unlocked) rows.
+        const secondReload = nextReload();
         releaseReload();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await secondReload;
         expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(2);
         expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
 
@@ -546,17 +603,48 @@ describe('ParentalLockEnforcementService apply serialization', () => {
 });
 
 describe('ParentalLockEnforcementService busy probe', () => {
-    it('counts playing audio (the radio player) as activity', () => {
-        let probe: (() => boolean) | undefined;
+    let probe: (() => boolean) | undefined;
+    let version: ReturnType<typeof signal<number>>;
+    let active: ReturnType<typeof signal<boolean>>;
+    let externalSessions: {
+        isBusy: jest.SpyInstance<boolean, []>;
+        onLockChange: jest.SpyInstance<void, []>;
+    };
+
+    afterEach(() => {
+        externalSessions.isBusy.mockRestore();
+        externalSessions.onLockChange.mockRestore();
+    });
+
+    beforeEach(() => {
+        probe = undefined;
+        version = signal(0);
+        active = signal(false);
+        // The tracker itself loads after the first screen, where a bridge
+        // reports players outside the page; the eager half is what counts.
+        externalSessions = {
+            isBusy: jest
+                .spyOn(DeferredExternalSessions.prototype, 'isBusy')
+                .mockReturnValue(false),
+            onLockChange: jest
+                .spyOn(DeferredExternalSessions.prototype, 'onLockChange')
+                .mockImplementation(),
+        };
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: ParentalLockService,
                     useValue: {
-                        version: signal(0),
+                        version,
+                        active,
+                        isM3uGroupLocked: () => false,
                         registerBusyProbe: (fn: () => boolean) => (probe = fn),
                     },
+                },
+                {
+                    provide: ParentalLockLockStore,
+                    useValue: { revision: signal(0), lockSet: () => ({}) },
                 },
                 { provide: XtreamStore, useValue: {} },
                 { provide: XTREAM_DATA_SOURCE, useValue: {} },
@@ -574,6 +662,25 @@ describe('ParentalLockEnforcementService busy probe', () => {
         });
         const service = TestBed.inject(ParentalLockEnforcementService);
         TestBed.runInInjectionContext(() => service.start());
+        TestBed.flushEffects();
+    });
+
+    it('counts players outside the page (Embedded MPV, MPV/VLC films)', () => {
+        expect(probe?.()).toBe(false);
+
+        externalSessions.isBusy.mockReturnValue(true);
+        expect(probe?.()).toBe(true);
+    });
+
+    it('hands a relock to the external session closer', () => {
+        active.set(true);
+        version.set(1);
+        TestBed.flushEffects();
+
+        expect(externalSessions.onLockChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts playing audio (the radio player) as activity', () => {
         expect(probe?.()).toBe(false);
 
         const audio = document.createElement('audio');

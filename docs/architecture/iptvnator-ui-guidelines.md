@@ -446,6 +446,9 @@ The detail shell owns vertical scrolling and follows the app's overscroll
 policy so dragging past the content cannot expose a gap beneath the workspace
 header in standalone apps.
 
+Cast and crew cards share a fixed width. Names and roles wrap in full, with
+breaks inside words only when a word is too wide for the card.
+
 The pieces are shared and provider-neutral (`libs/ui/components/src/lib/detail-ui/`):
 `app-meta-chip` (pill; `rating` and `status` variants; facets as projected
 `.meta-chip__facet` buttons), `app-detail-action-button` (the light primary
@@ -516,6 +519,10 @@ legacy aliases map onto it) but have different limits. `ResizableDirective`
 renders the stored width clamped to the host's own limits and never writes
 that clamped value back: only a drag that changes the width persists, so a
 narrow sidebar such as Settings cannot shrink the width a wider one saved.
+
+In Global Favorites Live TV, the folder and channel rails have separate
+width preferences. A narrower viewport caps the rendered widths without
+changing the saved values.
 
 A drag starts from the host's computed CSS `width`, the box that `style.width`
 sizes, not from `offsetWidth`. Hosts may be `content-box` (the workspace
@@ -715,6 +722,10 @@ them size from the `--cover-grid-min-width` / `--cover-rail-width` /
 `--cover-gap` tokens that `Settings.coverSize` writes onto `<html>` as
 `data-cover-size` (`apps/web/src/_cover-size.scss`).
 
+The catalog grid skips artwork fields that contain non-string provider values.
+It tries the remaining artwork fields before showing the default poster or
+channel placeholder.
+
 ### Posters-only wall
 
 `Settings.showCoverTitles` (Settings > Appearance, default on, only an explicit
@@ -842,10 +853,12 @@ remain local when the meaning is explicit.
        its category title into a dropdown that opens the same rail as a
        popover, so switching categories stays one click away.
     3. `collapsed` — player + EPG only ("theater").
-- There is deliberately no "channels hidden, categories visible" state: a
-  category click has to bring the channels back anyway. Surfaces without a
-  categories rail (M3U, the unified-collection live tab) treat level 2 like
-  level 1. The live ROOT (no selected category: Xtream `/live` "All Items",
+- In portals, a category click brings the channels back. M3U and the
+  unified-collection's channel rail treat level 2 like level 1. Global
+  Favorites saves the folder rail under its own sidebar state key so the
+  user can fold it independently of the channel rail. It uses the same
+  header chevrons and focus handoff. The live ROOT (no selected category:
+  Xtream `/live` "All Items",
   Stalker's all-items grid or its select-a-category placeholder) folds at level
   2 like any category, so the rail's hide chevron is offered there too. With no
   channels header to host the way back, each root view renders its own
@@ -887,8 +900,8 @@ remain local when the meaning is explicit.
   basis and the scope chip shrinks twice as fast, so a long scope ellipsizes
   instead of leaving the input only its padding. On Windows/Linux the
   palette trigger shows its bolt icon instead of the ~50px "Ctrl+K" label at
-  that width; the tooltip keeps the shortcut. Both values are local until the
-  breakpoint map (UI-36) absorbs them; `live-layout-compact-width.e2e.ts`
+  that width; the tooltip keeps the shortcut. Both switch at the `laptop`
+  step of the breakpoint map (see Breakpoints); `live-layout-compact-width.e2e.ts`
   pins the player share at 900×700 for Xtream, Stalker and M3U. The Windows
   and macOS CI runners have 1024px screens, inside the band, so
   `launchElectronApp` widens a narrower launch window to the default 1280px
@@ -1818,10 +1831,11 @@ dialog and an Xtream search.
 
 ## Phone Layout
 
-`640px` is the phone breakpoint. Use `@media (max-width: 640px)` rather than
-inventing a nearby value: several surfaces cooperate at this width, and a
-component that picks `599px` leaves a band where the shell has already stacked
-but the component has not.
+`640px` is the phone breakpoint, the `phone` step of the breakpoint map. Use
+`@include bp.width-below(phone)` (`PHONE_VIEWPORT_QUERY` in TypeScript)
+rather than inventing a nearby value: several surfaces cooperate at this
+width, and a component that picks `599px` leaves a band where the shell has
+already stacked but the component has not.
 
 ### Rails become rows, stacks, or drawers
 
@@ -2009,6 +2023,44 @@ and shares nothing with this one.
   (`pnpm run styles:scales:update` after removing literals).
 - A separate app that renders `libs/ui` components declares the scales in its
   own global stylesheet (`apps/remote-control-web/src/styles.scss`).
+
+### Breakpoints
+
+`libs/ui/styles/_breakpoints.scss` names the viewport steps the layouts
+switch at. `@media` cannot read custom properties, so they are Sass values;
+`@iptvnator/ui/breakpoints` (`libs/ui/breakpoints`) carries the same numbers
+for `matchMedia`, and its spec fails when the two files disagree.
+
+| Step | Width | Where the layout changes |
+| --- | --- | --- |
+| `phone-sm` | 480px | small phones: action rows stack, dialogs drop side padding |
+| `phone` | 640px | the phone layout (see Phone Layout) |
+| `compact` | 720px | narrow windows and tablets: rails and toolbars tighten |
+| `tablet` | 800px | detail pages and catalog panes drop to one column |
+| `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
+| `desktop` | 1100px | live TV's compact band (`phone` to `desktop`) collapses the categories rail |
+
+| Step | Height | Where the layout changes |
+| --- | --- | --- |
+| `short` | 400px | landscape phones |
+| `compact` | 600px | short windows: docks and dialogs give up their extra rows |
+
+- A step's `below` query includes it (`width-below(phone)` is
+  `max-width: 640px`); its `above` query starts one pixel later
+  (`min-width: 641px`), so a pair never overlaps or leaves a gap.
+- `@include bp.width-below(tablet) { … }` for one condition;
+  `@media #{bp.width-below(phone)} and #{bp.height-above(compact)}` for a
+  compound one. The same functions exist for heights.
+- TypeScript reads `widthBelow('phone')` and friends, or the named queries
+  (`PHONE_VIEWPORT_QUERY`, `LIVE_COMPACT_VIEWPORT_QUERY`), through
+  `viewportMediaQuery()`, which returns `null` where `matchMedia` is missing.
+- Container queries size a component by its own box and keep local widths;
+  the player controls' 719px container width and its TypeScript mirror
+  (`controls-layout.ts`) are one such pair.
+- `styles:scales:validate` also counts the distinct literal widths and
+  heights left in `@media` queries (11 on introduction: 560, 768, 780px…);
+  the count only goes down. Snap a near miss to a step only when the
+  surface should switch with the rest of the app at that width.
 
 ## Theme Guidance
 

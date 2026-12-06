@@ -2,7 +2,7 @@
 export class EpgFetchQueue {
     private tail: Promise<void> | undefined;
 
-    run(operation: () => Promise<void>): Promise<void> {
+    run<T>(operation: () => Promise<T>): Promise<T> {
         // Start an idle queue immediately. Only admission waits here; callers
         // authorize local files first and retain their own generation fence.
         const result = this.tail ? this.tail.then(operation) : operation();

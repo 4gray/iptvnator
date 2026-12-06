@@ -1521,6 +1521,11 @@ before they can use a late module. The public Observable APIs and source
 priority rules stay the same. This loading boundary needs no feature flag or
 baseline increase.
 
+The app shell keeps the EPG progress listener on the startup path through a
+dedicated entry point. The XMLTV fetch and lookup service loads on demand from
+startup imports and M3U effects. M3U imports carry the source revision across
+that load so removed XMLTV sources stay retired.
+
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.

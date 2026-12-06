@@ -1,6 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
-import { PlaylistMeta, StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import {
+    PlaylistMeta,
+    StalkerPortalItem,
+    stalkerVodCatalog,
+} from '@iptvnator/shared/interfaces';
 import {
     favoriteReferenceKey,
     stalkerFavoriteReference,
@@ -49,15 +53,27 @@ export class StalkerFavoritePlaybackResolver {
             throw new Error('nothing_to_play');
         const reference = stalkerFavoriteReference(item);
         if (!reference) throw new Error('nothing_to_play');
-        const expectedKey = favoriteReferenceKey(reference);
         const type =
             reference.kind === 'live'
                 ? 'itv'
                 : reference.kind === 'radio'
                   ? 'radio'
-                  : reference.kind === 'series' && reference.mode === 'regular'
-                    ? 'series'
-                    : 'vod';
+                  : stalkerVodCatalog(
+                        item,
+                        reference.mode === 'regular' ? 'series' : 'vod'
+                    );
+        const keyFor = (row: StalkerPortalItem) => {
+            const rowReference = stalkerFavoriteReference(row);
+            return (
+                rowReference &&
+                favoriteReferenceKey(
+                    type === 'series' && rowReference.kind === 'series'
+                        ? { ...rowReference, mode: 'regular' }
+                        : rowReference
+                )
+            );
+        };
+        const expectedKey = keyFor(item)!;
         const match = (row: Record<string, unknown>) => {
             const candidate = {
                 ...row,
@@ -72,13 +88,8 @@ export class StalkerFavoritePlaybackResolver {
                         candidate.id
                     ),
                 },
-            ].map(stalkerFavoriteReference);
-            if (
-                !keys.some(
-                    (key) => key && favoriteReferenceKey(key) === expectedKey
-                )
-            )
-                return null;
+            ].map(keyFor);
+            if (!keys.includes(expectedKey)) return null;
             const category =
                 type === 'itv' || type === 'radio'
                     ? row['tv_genre_id']
@@ -101,17 +112,15 @@ export class StalkerFavoritePlaybackResolver {
         const collect = (row: Record<string, unknown>) => {
             const candidate = match(row);
             if (!candidate) return;
-            const canonical = stalkerFavoriteReference({
+            const key = keyFor({
                 ...candidate,
                 id: firstNonBlankStalkerId(candidate.stream_id, candidate.id),
             })!;
-            const key = favoriteReferenceKey(canonical);
             if (key === expectedKey) canonicalFound = true;
             if (
                 key === expectedKey &&
                 (!requireCommand || command(candidate)) &&
-                favoriteReferenceKey(stalkerFavoriteReference(candidate)!) ===
-                    key
+                keyFor(candidate) === key
             )
                 plainFound = true;
             const previous = found.get(key);

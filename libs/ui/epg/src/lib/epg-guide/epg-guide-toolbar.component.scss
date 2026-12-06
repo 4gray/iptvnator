@@ -1,6 +1,7 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -240,7 +241,7 @@
     max-width: 230px;
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     // Too narrow for one row: the flexible spacer goes, the toggle keeps only
     // its switch (the label stays in the DOM for assistive technology and the
     // tooltip still names it) and the programme search takes the second row.
@@ -272,7 +273,7 @@
     white-space: nowrap;
 }
 
-@media (max-height: 400px) {
+@include bp.height-below(short) {
     .guide-toolbar {
         flex-wrap: nowrap;
         overflow-x: auto;

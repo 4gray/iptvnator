@@ -1,5 +1,6 @@
 @use '../styles/skeleton-shimmer' as shimmer;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/breakpoints' as bp;
 
 // ============================================================================
 // Detail hero — cinematic layout shared by movie and series pages
@@ -447,7 +448,7 @@
     }
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .hero__content {
         padding-inline: 16px;
     }

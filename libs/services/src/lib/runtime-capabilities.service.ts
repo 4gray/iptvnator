@@ -146,6 +146,10 @@ export class RuntimeCapabilitiesService {
         return this.hasElectronMethod('onEpgProgress');
     }
 
+    get supportsEpgCancel(): boolean {
+        return this.hasElectronMethod('cancelEpgFetch');
+    }
+
     get supportsEpgProgramLookup(): boolean {
         return this.hasElectronMethod('getChannelPrograms');
     }
@@ -273,6 +277,14 @@ export class RuntimeCapabilitiesService {
             'dbRestoreXtreamUserData',
             'dbRestoreXtreamFavorites',
         ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
+    get supportsXtreamStartupRefresh(): boolean {
+        // Legacy bridges expose these methods but discard startup-only args.
+        return (
+            this.electronBridge?.xtreamStartupRefreshVersion === 1 &&
+            this.supportsXtreamSqliteDataSource
+        );
     }
 
     get supportsPlaybackPositionStorage(): boolean {

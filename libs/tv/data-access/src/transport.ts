@@ -1,14 +1,18 @@
+import {
+    PROVIDER_GATEWAY_TOKEN_REJECTED,
+    PROVIDER_REPLY_HEADER,
+} from '@iptvnator/shared/interfaces/provider-gateway';
 import { httpUrl, Source } from '@iptvnator/tv/util';
-export class ProviderRequestError extends Error {
-    constructor(
-        readonly status: number,
-        readonly upstream = false,
-        readonly missingTarget = false
-    ) {
-        super('Provider request failed. Check the source and backend.');
-    }
-}
-export class ProviderTransport {
+import {
+    failureCode,
+    PROVIDER_CLIENT_TIMEOUT_MS,
+    providerClientTimeout,
+    ProviderGateway,
+    ProviderRequestError,
+    ProviderRoute,
+} from './gateway';
+/** Provider routes of an IPTVnator backend: a home server or a device service. */
+export class ProviderTransport implements ProviderGateway {
     private targets = new Map<string, string>();
     constructor(
         readonly backend: string,
@@ -19,13 +23,16 @@ export class ProviderTransport {
     private async json(
         url: string,
         signal: AbortSignal,
-        init?: RequestInit
+        {
+            timeoutMs = PROVIDER_CLIENT_TIMEOUT_MS.portal,
+            ...init
+        }: RequestInit & { timeoutMs?: number } = {}
     ): Promise<unknown> {
         const controller = new AbortController();
         const cancel = () => controller.abort();
         signal.addEventListener('abort', cancel);
         if (signal.aborted) cancel();
-        const timer = setTimeout(cancel, 35000);
+        const timer = setTimeout(cancel, timeoutMs);
         try {
             const response = await fetch(url, {
                 ...init,
@@ -39,17 +46,57 @@ export class ProviderTransport {
                 },
             });
             if (!response.ok) {
-                const body =
-                    response.status === 404
-                        ? await response.json().catch(() => null)
-                        : null;
+                // These answers name their cause: a lost target, a newer
+                // token or the gateway's size limit.
+                const body = [401, 404, 413].includes(response.status)
+                    ? await response.json().catch(() => null)
+                    : null;
                 throw new ProviderRequestError(
                     response.status,
                     false,
-                    body?.message === 'Provider target not found'
+                    body?.message === 'Provider target not found',
+                    body?.code === PROVIDER_GATEWAY_TOKEN_REJECTED.code,
+                    failureCode(body?.code)
                 );
             }
-            const value = await response.json();
+            const value = await response
+                .json()
+                .catch(async (error: unknown) => {
+                    if (controller.signal.aborted) throw error;
+                    // A reply that broke off rejects with a TypeError; one that
+                    // arrived whole but is not JSON, with a SyntaxError.
+                    if (error instanceof SyntaxError)
+                        throw new ProviderRequestError(
+                            502,
+                            true,
+                            false,
+                            false,
+                            'INVALID_REPLY'
+                        );
+                    const reply = response.headers?.get(PROVIDER_REPLY_HEADER);
+                    // Retrying cannot shrink a list the TV service cut at its limit.
+                    const cut =
+                        !!reply &&
+                        (await this.cutForSize(reply, controller.signal));
+                    // A cancellation or the deadline during the question stays one.
+                    if (controller.signal.aborted)
+                        throw new DOMException('Aborted', 'AbortError');
+                    if (cut)
+                        throw new ProviderRequestError(
+                            413,
+                            false,
+                            false,
+                            false,
+                            'PROVIDER_RESPONSE_TOO_LARGE'
+                        );
+                    throw new ProviderRequestError(
+                        502,
+                        true,
+                        false,
+                        false,
+                        'INTERRUPTED'
+                    );
+                });
             if (
                 value?.type === 'ERROR' ||
                 value?.status >= 400 ||
@@ -57,12 +104,44 @@ export class ProviderTransport {
             )
                 throw new ProviderRequestError(
                     Number(value?.status) || 502,
-                    true
+                    true,
+                    false,
+                    false,
+                    failureCode(value?.code)
                 );
             return value;
         } finally {
             clearTimeout(timer);
             signal.removeEventListener('abort', cancel);
+        }
+    }
+    /** Whether the TV service cut this reply at its size limit; unknown is no. */
+    private async cutForSize(
+        reply: string,
+        signal: AbortSignal
+    ): Promise<boolean> {
+        const controller = new AbortController();
+        const stop = () => controller.abort();
+        signal.addEventListener('abort', stop);
+        const timer = setTimeout(stop, 5000);
+        try {
+            const response = await fetch(
+                `${this.backend.replace(/\/$/, '')}/replies/${encodeURIComponent(reply)}`,
+                {
+                    signal: controller.signal,
+                    redirect: 'error',
+                    headers: this.accessToken
+                        ? { Authorization: `Bearer ${this.accessToken}` }
+                        : {},
+                }
+            );
+            const body = response.ok ? await response.json() : null;
+            return body?.cutForSize === true;
+        } catch {
+            return false;
+        } finally {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', stop);
         }
     }
     private async target(url: string, signal: AbortSignal) {
@@ -83,7 +162,7 @@ export class ProviderTransport {
     }
     async request(
         source: Source,
-        route: 'xtream' | 'stalker' | 'parse',
+        route: ProviderRoute,
         params: Record<string, string | number>,
         signal: AbortSignal,
         endpoint = source.endpoint ?? source.url,
@@ -92,14 +171,17 @@ export class ProviderTransport {
         const targetId = await this.target(endpoint, signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         const query = new URLSearchParams({ targetId });
-        if (route === 'parse' && source.userAgent)
-            query.set('userAgent', source.userAgent);
+        if (route === 'parse') {
+            query.set('keepAlive', '1');
+            if (source.userAgent) query.set('userAgent', source.userAgent);
+        }
         Object.keys(params).forEach((k) => query.set(k, String(params[k])));
         let result: { payload?: unknown };
         try {
             result = (await this.json(
                 `${this.backend.replace(/\/$/, '')}/${route}?${query}`,
-                signal
+                signal,
+                { timeoutMs: providerClientTimeout(route, params) }
             )) as { payload?: unknown };
         } catch (error) {
             if (

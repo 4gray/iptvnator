@@ -67,6 +67,7 @@ export async function runScenarioWorker(
         },
     });
     let progressEvents = 0;
+    const commitProgressCounts: number[] = [];
     let workerError: string | undefined;
     let readDuringPublish: unknown;
     let metrics:
@@ -108,6 +109,11 @@ export async function runScenarioWorker(
                         sqlite.pragma('user_version = 1');
                         finish('CANCELLED');
                     }
+                } else if (
+                    message.type === 'EPG_COMMIT_PROGRESS' &&
+                    typeof message.committedPrograms === 'number'
+                ) {
+                    commitProgressCounts.push(message.committedPrograms);
                 } else if (message.type === 'TEST_PUBLISH_BARRIER') {
                     // A separate WAL reader must still see the previous guide.
                     readDuringPublish = sqlite
@@ -134,6 +140,7 @@ export async function runScenarioWorker(
         return {
             outcome,
             progressEvents,
+            commitProgressCounts,
             workerError,
             readDuringPublish,
             metrics,

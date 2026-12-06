@@ -1,3 +1,4 @@
+@use '../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: block;
     --shortcut-surface: var(--app-widget-bg, #1e2330);
@@ -201,7 +202,7 @@
     );
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .shortcuts-dialog__groups {
         grid-template-columns: 1fr;
     }

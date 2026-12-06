@@ -1,4 +1,5 @@
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -58,7 +59,7 @@
     app-region: no-drag;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .xtream-cached-offline-notice {
         grid-template-columns: 20px minmax(0, 1fr);
         padding-inline: 12px;

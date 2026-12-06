@@ -83,8 +83,10 @@ reverse proxies, playback troubleshooting and platform limits.
 ### LG webOS and Samsung Tizen
 
 LG webOS and Samsung Tizen share a dedicated, experimental TV client for M3U,
-Xtream Codes and Stalker / Ministra sources. It requires a compatible IPTVnator
-web backend. Build and install the package for your TV in Developer Mode.
+Xtream Codes and Stalker / Ministra sources. It connects to your sources without
+a separate server; Stalker portals on Samsung TVs, phone setup and the shared
+source library use a compatible IPTVnator web backend. Build and install the
+package for your TV in Developer Mode.
 
 - [LG webOS installation](apps/tv/README.md#installation)
 - [Samsung Tizen installation and signing](apps/tv/tizen/README.md)

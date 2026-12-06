@@ -476,6 +476,10 @@ Internal structure to preserve:
 The [category visibility contract](./category-management.md#stalker-category-visibility)
 explains how persisted genre IDs apply to navigation, All and search.
 
+Desktop and browser category requests accept the list directly in `js` or
+inside `js.data`. The nested form accepts empty error values. Reported errors
+and authorization refusals retain each section's existing failure behavior.
+
 Category arrays belong to `categoryPlaylistKey`, not just the content type.
 Every category reader checks that owner; a portal switch clears all four
 section caches before loading the destination. Aborted or foreign-portal
@@ -1291,7 +1295,11 @@ A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
 so the rule is to resolve immediately before playback and never persist,
 cache or replay the result. The Android handoff uses the resolver's explicit
 fresh-link flag, including when `create_link` returns the same text as the
-catalog command. What each persisting path actually stores:
+catalog command. On Android TV Shell, a live handoff stops the web engine,
+mints a fresh ITV link through the active portal session and passes that
+result with its scoped headers to Media3. Returning to the web engine also
+resolves a new link. A late result belongs to the source, channel, profile
+and playback attempt that requested it. What each persisting path actually stores:
 
 | Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -2197,9 +2205,13 @@ epoch, typed reference and lock version. Native inventory omits payload-only dev
 identity and revision fields; lookups read the full source and recheck its complete
 identity/revision before publication.
 Relative artwork resolves against the portal URL; only normalized display info is
-cached and merged in memory. Late portal metadata fills the saved provider copy
-as well as the displayed item. TMDB applies its results over the latest provider
-copy, including when the portal responds while the TMDB lookup is in flight.
+cached and merged in memory. History prefers artwork from the portal and keeps
+artwork from a matching favorite as a fallback. The projection records whether
+that artwork supplied the history cover. When it borrows TMDB artwork,
+the projection keeps the match identity and original cover for rendering. Late portal
+metadata fills the saved provider copy as well as the displayed item. TMDB
+applies its results over the latest provider copy, including when the portal
+responds while the TMDB lookup is in flight.
 Commands, membership, history timestamps,
 loaded seasons and playback ownership are unchanged, and no enriched provider
 payload is persisted or sent through synchronization.
@@ -2214,9 +2226,11 @@ explicit removal; historical untyped card identities remain unchanged.
 
 Collection polling also preserves the hydrated Stalker selection and season
 resources for the same source identity and series mode. A real connection edit
-still resets the context. Shared references honor legacy embedded/lazy markers
-before the old `series` category, and accept the existing string radio marker
-without widening the strict `is_series` predicate.
+still resets the context. Shared references honor embedded/lazy markers before
+the `series` category. A snapshot can carry the explicitly recorded Series
+catalog separately so receivers retain the existing sync address. Shared
+references accept the existing string radio marker without widening the strict
+`is_series` predicate.
 
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
@@ -2235,5 +2249,8 @@ retain durable intent, independently of resume and watched synchronization.
 Collection favorite membership uses typed references independently of either
 sync consent, so received history matches local favorites without merging kinds.
 Dashboard history cards with missing artwork can use the saved favorite poster
-from the same source and exact typed reference, including the series mode.
+from the same source, recorded catalog and typed reference. VOD series also
+match by their embedded or lazy mode.
 The favorite's category lock applies, and only the rendered poster is filled.
+The projected cover stays provider artwork. TMDB artwork remains in the
+history metadata or favorite artwork candidate for renderers to check.

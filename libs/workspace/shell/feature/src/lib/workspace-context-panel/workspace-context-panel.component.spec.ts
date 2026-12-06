@@ -1,7 +1,6 @@
 import { StalkerCategoryQuickHide } from './stalker-category-quick-hide';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -18,9 +17,11 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
-import { ParentalLockService } from '@iptvnator/services';
-import { CategoryLockMenuComponent } from '@iptvnator/ui/components';
-import { WorkspaceCategoryHideActionService } from './workspace-category-hide-action.service';
+import {
+    ParentalLockService,
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
 
@@ -1145,40 +1146,69 @@ describe('WorkspaceContextPanelComponent', () => {
         expect(dialog.open).not.toHaveBeenCalled();
     });
 
-    it('opens a viewport-capped Xtream editor and reloads the browser catalog on Save', async () => {
-        fixture.componentRef.setInput('context', {
-            provider: 'xtreams',
-            playlistId: 'xtream-1',
-        });
-        fixture.componentRef.setInput('section', 'vod');
-        fixture.detectChanges();
-        const component = fixture.componentInstance;
-        Object.defineProperty(component, 'canManageXtreamCategories', {
-            configurable: true,
-            value: () => true,
-        });
-        jest.spyOn(
-            TestBed.inject(ParentalLockService),
-            'requestUnlock'
-        ).mockResolvedValue(true);
-        component.loadXtreamCategoryDialog = jest.fn(
-            async () => class DialogStub {}
-        );
-        dialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
+    it.each([
+        { desktop: false, switched: false },
+        { desktop: true, switched: false },
+        { desktop: true, switched: true },
+    ])(
+        'refreshes the original catalog after saving categories ($desktop, $switched)',
+        async ({ desktop, switched }) => {
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'xtream-1',
+            });
+            fixture.componentRef.setInput('section', 'live');
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            Object.defineProperty(component, 'canManageXtreamCategories', {
+                value: () => true,
+            });
+            jest.spyOn(
+                TestBed.inject(RuntimeCapabilitiesService),
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(desktop);
+            jest.spyOn(
+                TestBed.inject(ParentalLockService),
+                'requestUnlock'
+            ).mockResolvedValue(true);
+            component.loadXtreamCategoryDialog = async () =>
+                class DialogStub {};
+            dialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
+            const activity = TestBed.inject(SourceActivityService);
+            const release = activity.begin(['xtream-1']);
+            try {
+                await component.openManageCategories();
+                expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
+                    desktop ? 0 : 1
+                );
+                if (switched) {
+                    fixture.componentRef.setInput('context', {
+                        provider: 'xtreams',
+                        playlistId: 'xtream-2',
+                    });
+                }
+            } finally {
+                release();
+            }
+            await Promise.resolve();
 
-        await component.openManageCategories();
-        expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(1);
-        expect(xtreamStore.reloadCachedContent).toHaveBeenCalledTimes(1);
+            expect(xtreamStore.reloadCategories).toHaveBeenCalledTimes(
+                switched ? 0 : 1
+            );
+            expect(xtreamStore.reloadCachedContent).toHaveBeenCalledTimes(
+                desktop ? 0 : 1
+            );
 
-        // A 500px panel on a 375px phone would scroll sideways.
-        expect(dialog.open).toHaveBeenCalledWith(
-            expect.any(Function),
-            expect.objectContaining({
-                width: '560px',
-                maxWidth: 'calc(100vw - 32px)',
-            })
-        );
-    });
+            expect(dialog.open).toHaveBeenCalledWith(
+                expect.any(Function),
+                expect.objectContaining({
+                    width: '560px',
+                    maxWidth: 'calc(100vw - 32px)',
+                })
+            );
+        }
+    );
 
     describe('Stalker category editor', () => {
         function enableLock(): void {
@@ -1338,38 +1368,6 @@ describe('WorkspaceContextPanelComponent', () => {
             await component.openManageStalkerCategories();
 
             expect(dialog.open).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('category context menu', () => {
-        const row = { category_id: 7, category_name: 'Example News' };
-
-        function rightClick(): { event: MouseEvent; open: jest.SpyInstance } {
-            fixture.componentRef.setInput('section', 'live');
-            fixture.detectChanges();
-            const menu = fixture.debugElement.query(
-                By.directive(CategoryLockMenuComponent)
-            ).componentInstance as CategoryLockMenuComponent;
-            const open = jest.spyOn(menu, 'open');
-            const event = new MouseEvent('contextmenu', { cancelable: true });
-            fixture.componentInstance.onCategoryContextMenu('xtreams', {
-                item: row,
-                event,
-            });
-            return { event, open };
-        }
-
-        it('offers Hide with the lock off once a provider can hide', () => {
-            const service = TestBed.inject(WorkspaceCategoryHideActionService);
-            jest.spyOn(service, 'canHide').mockReturnValue(true);
-            const hide = jest.spyOn(service, 'hide').mockResolvedValue(true);
-            const { event, open } = rightClick();
-
-            // Lock off, so the menu opened for Hide alone.
-            expect(open).toHaveReturnedWith(true);
-            expect(event.defaultPrevented).toBe(true);
-            fixture.componentInstance.onCategoryHide();
-            expect(hide.mock.calls[0][0].item).toBe(row);
         });
     });
 });

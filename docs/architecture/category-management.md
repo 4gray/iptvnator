@@ -71,7 +71,11 @@ ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0
 - The workspace context panel lazy-loads `CategoryManagementDialogComponent`
   from `@iptvnator/portal/xtream/feature`, opens it with playlist ID, content
   type, and item counts, then calls `xtreamStore.reloadCategories()` after a
-  successful dialog save.
+  successful dialog save. On desktop, both the save and the sidebar reload
+  wait for source activity and hold the source while they run. A startup
+  replacement can then restore retained SQLite category IDs before a sidebar
+  cache miss can fetch categories. A delayed reload checks the current source
+  and lock version before reading.
 
 ### Store
 
@@ -165,6 +169,13 @@ lock store keyed by provider category id and are mirrored into
 `categories.locked` through `DB_SET_CATEGORY_LOCKS`, so a refresh keeps them
 the same way it keeps `hidden`. Stalker and Xtream share the category editor. A right-click on a category
 row offers a single-row Lock/Unlock through the same lock store. Contract: [parental lock](parental-lock.md).
+
+### Right-click Hide
+
+Right-clicking an Xtream or Stalker category, or an M3U group, also offers Hide,
+whether or not the parental lock is on. It saves to the same visibility storage
+as the management dialogs. Undo in the notification or the dialog restores the
+row. Stalker's "All" category offers no menu.
 
 ## Stalker category visibility
 

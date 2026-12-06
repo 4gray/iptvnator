@@ -3,6 +3,7 @@ import {
     Component,
     effect,
     inject,
+    Injector,
     OnInit,
     signal,
     ChangeDetectionStrategy,
@@ -12,10 +13,6 @@ import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
-    EpgRuntimeBridgeService,
-    EpgService,
-} from '@iptvnator/epg/data-access';
-import {
     WorkspaceShellContextDrawerService,
     WORKSPACE_SHELL_ACTIONS,
 } from '@iptvnator/workspace/shell/util';
@@ -24,21 +21,18 @@ import { EpgProgressPanelComponent } from '@iptvnator/ui/epg/progress-panel';
 // library (channel lists, EPG, forms, date-fns) on the initial path.
 import { WindowControlsComponent } from '@iptvnator/ui/components/window-controls';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { filter, take } from 'rxjs';
+import { take } from 'rxjs';
 import {
-    DataService,
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
 } from '@iptvnator/services';
 import {
-    AUTO_UPDATE_PLAYLISTS,
     Language,
     Settings,
     STORE_KEY,
     Theme,
-    createDevLogger,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
 import { AppDateLocaleService } from './app-date-locales';
@@ -50,8 +44,6 @@ import { AppUpdateNotificationPanelComponent } from './app-update-notification-p
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
-
-const debugAppComponent = createDevLogger('AppComponent');
 
 @Component({
     selector: 'app-root',
@@ -90,10 +82,7 @@ export class AppComponent implements OnInit {
         return this.runtime.usesCustomWindowControls;
     }
     private actions$ = inject(Actions);
-    private dataService = inject(DataService);
     private readonly dateLocales = inject(AppDateLocaleService);
-    private epgBridge = inject(EpgRuntimeBridgeService);
-    private epgService = inject(EpgService);
     private router = inject(Router);
     private store = inject(Store);
     private translate = inject(TranslateService);
@@ -107,6 +96,7 @@ export class AppComponent implements OnInit {
     );
     private playlistOpenRequests = inject(PlaylistOpenRequestService);
     private runtime = inject(RuntimeCapabilitiesService);
+    private readonly injector = inject(Injector);
     private readonly workspaceShellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
 
@@ -167,11 +157,11 @@ export class AppComponent implements OnInit {
     }
 
     ngOnInit() {
+        this.triggerAutoUpdatePlaylists();
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
 
         this.initSettings();
-        this.triggerAutoUpdatePlaylists();
     }
 
     /**
@@ -187,11 +177,13 @@ export class AppComponent implements OnInit {
                     // Settings are stored in IndexedDB and loaded by the settings store
                     // Only specific Electron settings (MPV/VLC paths) are sent when changed in settings component
 
-                    const resolvedLang = normalizeAppLanguage(settings.language);
+                    const resolvedLang = normalizeAppLanguage(
+                        settings.language
+                    );
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    if (this.epgBridge.supportsImport)
+                    if (this.runtime.supportsEpgImport)
                         void this.fetchStaleEpgData();
 
                     // System resolves through the saved pair.
@@ -228,90 +220,44 @@ export class AppComponent implements OnInit {
         this.router.navigateByUrl(route);
     }
 
-    /**
-     * Fetches EPG data only for URLs that have stale or missing data.
-     * Data is considered fresh if updated within the last 12 hours.
-     */
     private async fetchStaleEpgData(): Promise<void> {
         await this.settingsStore.loadSettings();
         const urls = this.settingsStore.epgUrl();
-        if (urls.length === 0) return;
+        if (!urls.length) return;
 
         const revision = this.epgSources.revision();
-        const fetchCurrentSources = async (sources: string[]) => {
-            await this.epgSources.waitForReconciliation();
-            this.epgService.fetchEpg(
-                this.epgSources.retainCurrentSources(sources, revision)
-            );
-        };
-        if (!this.epgBridge.supportsSourceFreshness) {
-            await fetchCurrentSources(urls);
-            return;
-        }
-
-        try {
-            const result = await this.epgBridge.checkFreshness(urls, 12);
-
-            if (!result) {
-                await fetchCurrentSources(urls);
-                return;
-            }
-
-            if (result.freshUrls.length > 0) {
-                // Fresh sources are not news: no toast, only the debug log.
-                debugAppComponent(
-                    `EPG: ${result.freshUrls.length} source(s) already fresh, skipping fetch`
-                );
-            }
-
-            if (result.staleUrls.length > 0) {
-                debugAppComponent(
-                    `EPG: Fetching ${result.staleUrls.length} stale source(s)`
-                );
-                await fetchCurrentSources(result.staleUrls);
-            }
-        } catch (error) {
-            console.error('Error checking EPG freshness, fetching all:', error);
-            // Fallback: fetch all URLs if freshness check fails
-            await fetchCurrentSources(urls);
-        }
+        const { refreshStartupEpg } =
+            await import('./services/startup-epg-refresh');
+        await refreshStartupEpg(this.injector, urls, revision);
     }
 
     /**
      * Triggers auto-update for playlists that have autoRefresh enabled
      */
     private triggerAutoUpdatePlaylists(): void {
-        // Wait for playlists to be loaded successfully
         this.actions$
             .pipe(
                 ofType(PlaylistActions.loadPlaylistsSuccess),
                 take(1) // Only trigger once on app startup
             )
             .subscribe(() => {
-                // Get all playlists from store
-                this.store
-                    .select(selectAllPlaylistsMeta)
-                    .pipe(
-                        take(1),
-                        filter((playlists) => playlists.length > 0)
+                const playlists = this.store.selectSignal(
+                    selectAllPlaylistsMeta
+                )();
+                if (
+                    !playlists.some((playlist) => playlist.autoRefresh === true)
+                )
+                    return;
+                void import('./services/startup-playlist-refresh')
+                    .then(({ refreshStartupPlaylists }) =>
+                        refreshStartupPlaylists(this.injector, playlists)
                     )
-                    .subscribe((playlists) => {
-                        // Filter playlists with autoRefresh enabled
-                        const playlistsToUpdate = playlists.filter(
-                            (playlist) => playlist.autoRefresh === true
-                        );
-
-                        // Trigger auto-update if there are playlists to update
-                        if (playlistsToUpdate.length > 0) {
-                            debugAppComponent(
-                                `Auto-updating ${playlistsToUpdate.length} playlist(s) on startup`
-                            );
-                            this.dataService.sendIpcEvent(
-                                AUTO_UPDATE_PLAYLISTS,
-                                playlistsToUpdate
-                            );
-                        }
-                    });
+                    .catch((error: unknown) =>
+                        console.error(
+                            'Could not refresh sources on startup.',
+                            error
+                        )
+                    );
             });
     }
 }

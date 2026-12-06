@@ -3,10 +3,21 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
+import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgService } from '@iptvnator/epg/data-access';
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
-import type { Channel } from '@iptvnator/shared/interfaces';
+import {
+    DataService,
+    ParentalLockExternalLaunches,
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
+import {
+    type Channel,
+    OPEN_MPV_PLAYER,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { of, Subject } from 'rxjs';
 import { ChannelActions } from './actions';
 import { PlaylistEffects } from './effects';
@@ -14,10 +25,19 @@ import { PlaylistEffects } from './effects';
 describe('PlaylistEffects setActiveChannel$ programme panel', () => {
     let actions$: Subject<unknown>;
     let epgService: { getChannelPrograms: jest.Mock; clearSchedule: jest.Mock };
+    let settings$: Subject<{ player: VideoPlayer }>;
+    let sendIpcEvent: jest.Mock;
+    let capture: jest.Mock;
 
     beforeEach(() => {
         actions$ = new Subject();
-        epgService = { getChannelPrograms: jest.fn(), clearSchedule: jest.fn() };
+        settings$ = new Subject();
+        sendIpcEvent = jest.fn();
+        capture = jest.fn();
+        epgService = {
+            getChannelPrograms: jest.fn(),
+            clearSchedule: jest.fn(),
+        };
         const injector = Injector.create({
             parent: { get: () => ({}) } as unknown as Injector,
             providers: [
@@ -25,6 +45,16 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
                 { provide: Store, useValue: { select: () => of(undefined) } },
                 { provide: PlaylistsService, useValue: {} },
                 { provide: EpgService, useValue: epgService },
+                { provide: DataService, useValue: { sendIpcEvent } },
+                { provide: StorageMap, useValue: { get: () => settings$ } },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsManagedExternalPlayers: true },
+                },
+                {
+                    provide: ParentalLockExternalLaunches,
+                    useValue: { capture },
+                },
                 { provide: Router, useValue: {} },
                 {
                     provide: NotificationService,
@@ -47,7 +77,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
         effects.setActiveChannel$.subscribe();
     });
 
-    it('reads the schedule with the channel’s advertised archive days', () => {
+    it('reads the schedule with the channel’s advertised archive days', async () => {
         actions$.next(
             ChannelActions.setActiveChannel({
                 channel: {
@@ -59,6 +89,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
             })
         );
 
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(epgService.getChannelPrograms).toHaveBeenCalledWith(
             'news.example',
             7
@@ -66,7 +97,7 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
         expect(epgService.clearSchedule).not.toHaveBeenCalled();
     });
 
-    it('clears the panel for a channel without one', () => {
+    it('clears the panel for a channel without one', async () => {
         actions$.next(
             ChannelActions.setActiveChannel({
                 channel: {
@@ -76,7 +107,35 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
             })
         );
 
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(epgService.clearSchedule).toHaveBeenCalled();
         expect(epgService.getChannelPrograms).not.toHaveBeenCalled();
+    });
+
+    it('captures the external launch context before the settings read settles', async () => {
+        const parentalLaunch = {
+            sourceId: 'synthetic-playlist',
+            openedLocked: false,
+            lockKey: '[]',
+        };
+        capture.mockReturnValueOnce(parentalLaunch);
+        actions$.next(
+            ChannelActions.setActiveChannel({
+                channel: {
+                    url: 'https://streams.example.test/a.m3u8',
+                    name: 'Synthetic Channel',
+                } as Channel,
+            })
+        );
+
+        expect(capture).toHaveBeenCalledTimes(1);
+        expect(sendIpcEvent).not.toHaveBeenCalled();
+        settings$.next({ player: VideoPlayer.MPV });
+        await Promise.resolve();
+
+        expect(sendIpcEvent).toHaveBeenCalledWith(
+            OPEN_MPV_PLAYER,
+            expect.objectContaining({ parentalLaunch })
+        );
     });
 });
