@@ -32,6 +32,11 @@ it('reads the captured profile cache again after another tab adds contexts, even
     );
     setActivePersonalScope('shared');
     expect(context.storedContexts()).toEqual([scope, extra]);
+    localStorage.setItem(key, 'synthetic malformed JSON');
+    expect(context.storedContexts()).toEqual([]);
+    localStorage.setItem(key, JSON.stringify({ malformed: true }));
+    expect(context.storedContexts()).toEqual([]);
+
     const householdKey = historyContextsKey('synthetic-instance', 'shared');
     localStorage.setItem(
         householdKey,

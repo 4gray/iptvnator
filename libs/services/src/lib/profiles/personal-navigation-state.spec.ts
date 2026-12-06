@@ -19,3 +19,9 @@ it('keeps personal navigation snapshots with their owner, with legacy entries ow
     expect(currentPersonalNavigationState(owned)).toBeNull();
     expect(ownPersonalNavigationState(owned)).toEqual(legacy);
 });
+
+it('accepts empty legacy navigation without manufacturing a detail handoff', () => {
+    expect(ownPersonalNavigationState(undefined)).toBeUndefined();
+    expect(currentPersonalNavigationState(undefined)).toBeUndefined();
+    expect(currentPersonalNavigationState(null)).toBeNull();
+});

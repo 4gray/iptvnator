@@ -248,6 +248,32 @@ describe('VodDetailsMenuService', () => {
         }
     });
 
+    it('silently retires a failed outgoing reset while the incoming movie stays visible', async () => {
+        let reject!: (error: Error) => void;
+        clearPlaybackPositionOrThrow.mockImplementationOnce(
+            () => new Promise<void>((_resolve, fail) => (reject = fail))
+        );
+        const reset = service.run(VOD_MENU_ACTION.ResetProgress);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        const incoming = {
+            playlistId: 'playlist-1',
+            contentXtreamId: 7,
+            contentType: 'vod' as const,
+            positionSeconds: 93,
+        };
+        routePlaybackPosition.set(incoming);
+        vodPlaybackPosition.set(incoming);
+        try {
+            reject(new Error('Synthetic retired reset'));
+            await expect(reset).resolves.toBeUndefined();
+            expect(routePlaybackPosition()).toBe(incoming);
+            expect(vodPlaybackPosition()).toBe(incoming);
+            expect(discardPendingPositionLoads).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('holds every start while the reset is still writing', async () => {
         primaryPosition.set({
             playlistId: 'playlist-1',
