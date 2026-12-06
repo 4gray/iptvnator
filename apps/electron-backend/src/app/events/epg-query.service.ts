@@ -4,6 +4,7 @@ import {
     asc,
     desc,
     eq,
+    getTableColumns,
     inArray,
     isNull,
     or,
@@ -26,6 +27,7 @@ import {
 import {
     epgProgrammeSlotKey,
     epgSlotInstant,
+    epgSlotUtc,
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
@@ -564,11 +566,15 @@ export class EpgQueryService {
         // SQLite's single MAX picks the source row with the latest valid
         // stop. A slot on both sides of now therefore belongs to one half.
         const startTime = epgSlotInstant(start);
-        const stopTime = sql`julianday(${stop})`;
+        const stopTime = epgSlotInstant(stop);
         const ended = sql`max(${stopTime}) < julianday(${now})`;
         const select = (when: SQL, order: SQL) =>
             db
-                .select()
+                .select({
+                    ...getTableColumns(schema.epgPrograms),
+                    start: epgSlotUtc(startTime),
+                    stop: epgSlotUtc(stopTime),
+                })
                 .from(schema.epgPrograms)
                 .where(
                     this.withProgramSourceScope(

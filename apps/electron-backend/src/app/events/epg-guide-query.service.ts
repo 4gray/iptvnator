@@ -17,6 +17,7 @@ import {
     EpgProgramRow,
     epgProgrammeSlotKey,
     epgSlotInstant,
+    epgSlotUtc,
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
@@ -44,10 +45,10 @@ export type {
 type ChannelResolver = Pick<EpgQueryService, 'resolveChannelMetadata'>;
 
 /**
- * Overlap test in SQLite `datetime()` so provider-local offsets in the
+ * Overlap test on SQLite instants so provider-local offsets in the
  * stored ISO strings compare correctly against the UTC window bounds.
  *
- * `datetime()` around the indexed `start`/`stop` columns is opaque to the
+ * Normalizing the indexed `start`/`stop` columns is opaque to the
  * planner, which would use `idx_epg_programs_time_range` for `channel_id`
  * only and then run the function over the channel's ENTIRE retained history —
  * on a multi-week XMLTV database a 2000-key coverage probe stalls on that. So
@@ -64,8 +65,9 @@ type ChannelResolver = Pick<EpgQueryService, 'resolveChannelMetadata'>;
  * the union of rows belonging to the requested sources AND unsourced legacy
  * rows (`source_url` null or `''`) in one pass. Rows that satisfy both a
  * requested source and the legacy leg are not double-counted — identical
- * slots (same channel + start instant + title) are collapsed in the grouped read. Legacy rows exist only for programme data imported
- * before per-source EPG tracking was added; the `source_url` backfill in
+ * slots (same channel + start instant + title) are collapsed in the grouped
+ * read. Legacy rows exist only for programme data imported before per-source
+ * EPG tracking was added; the `source_url` backfill in
  * `libs/shared/database/src/lib/connection.ts` fills it in where it can
  * still be inferred from the owning channel, but a row it cannot attribute
  * stays unsourced permanently. In v1 the M3U host never scopes this query to
@@ -80,8 +82,8 @@ export function guideWindowCondition(
         inArray(schema.epgPrograms.channelId, epgIds),
         lt(schema.epgPrograms.start, window.toSlackIso),
         gt(schema.epgPrograms.stop, window.fromSlackIso),
-        sql`datetime(${schema.epgPrograms.start}) < datetime(${window.toIso})`,
-        sql`datetime(${schema.epgPrograms.stop}) > datetime(${window.fromIso})`
+        sql`${epgSlotInstant(schema.epgPrograms.start)} < julianday(${window.toIso})`,
+        sql`${epgSlotInstant(schema.epgPrograms.stop)} > julianday(${window.fromIso})`
     ) as SQL;
     if (window.sourceUrls.length === 0) {
         return overlap;
@@ -141,11 +143,12 @@ export class EpgGuideQueryService {
             const db = await getDatabase();
             const { channelId, start, stop, title } = schema.epgPrograms;
             const startTime = epgSlotInstant(start);
+            const stopTime = epgSlotInstant(stop);
             const rows: EpgProgramRow[] = await db
                 .select({
                     channelId: schema.epgPrograms.channelId,
-                    start: schema.epgPrograms.start,
-                    stop: schema.epgPrograms.stop,
+                    start: epgSlotUtc(startTime),
+                    stop: epgSlotUtc(stopTime),
                     title: schema.epgPrograms.title,
                     description: schema.epgPrograms.description,
                     category: schema.epgPrograms.category,
@@ -157,7 +160,7 @@ export class EpgGuideQueryService {
                 .where(guideWindowCondition(epgIds, window))
                 .groupBy(channelId, startTime, title)
                 // The row with the latest end represents a slot shared by sources.
-                .having(sql`max(julianday(${stop})) IS NOT NULL`)
+                .having(sql`max(${stopTime}) IS NOT NULL`)
                 .orderBy(startTime);
             const byEpgId = this.groupPrograms(rows);
             for (const [requestedId, epgId] of resolved) {

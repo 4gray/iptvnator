@@ -1542,7 +1542,8 @@ programmes (the one airing included) and the nearest past ones, oldest
 first, with an ordinary window of up to `CHANNEL_SCHEDULE_LIMIT` (500)
 distinct slots. For each channel and title, the schedule groups equal start
 instants before taking its upcoming and past limits. The grid uses the same slot
-identity. Both reads keep the latest eligible end when sources disagree.
+identity. Both reads keep the latest eligible end at millisecond precision
+when sources disagree and return the selected times as UTC.
 Stored rows remain source-scoped. The past reserves up to
 `CHANNEL_SCHEDULE_PAST_SLOTS` (250)
 and takes whatever the upcoming rows leave, so a long history cannot fill

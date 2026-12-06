@@ -47,13 +47,20 @@ export function isValidEpgProgram(program: EpgProgram): boolean {
     );
 }
 
-/** SQLite rounds long fractions. Truncate them to the renderer's milliseconds first. */
+/** Read persisted ISO dates as UTC instants at the renderer's precision. */
 export function epgSlotInstant(timestamp: SQLWrapper) {
     const decimal = sql`instr(${timestamp}, '.')`;
     const fraction = sql`substr(${timestamp}, ${decimal} + 1)`;
-    return sql`julianday(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
-        THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
-        ELSE ${timestamp} END)`;
+    return sql`CASE WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
+        julianday(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
+            THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
+            ELSE ${timestamp} END)
+        END`;
+}
+
+/** Serialize the selected instant so legacy spellings cannot change it in JS. */
+export function epgSlotUtc(instant: SQLWrapper) {
+    return sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${instant})`;
 }
 
 export function epgProgrammeSlotKey(program: EpgProgram): string {

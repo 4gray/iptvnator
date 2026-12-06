@@ -110,6 +110,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('split-history', -600, 47);
         seedSlots('mixed-formats', -672, 47);
         seedSlots('fractional-slots', 0, 0);
+        seedSlots('legacy-winners', 0, 2);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -154,6 +155,26 @@ describe('EpgQueryService single-channel schedule window', () => {
                 'https://guide.example.com/other.xml'
             );
         }
+        for (const [slot, start, stop] of [
+            [0, '2026-06-21T13:00:00 +01:00', '2026-06-21T12:31:00 +00:00'],
+            [1, '2026-06-21T12:30:00', '2026-06-21T13:01:00'],
+            [2, '2026-06-21T13:00:00.000Z', '2026-06-21T13:30:00.0019Z'],
+        ]) {
+            insert.run(
+                'legacy-winners',
+                start,
+                stop,
+                `Slot ${slot}`,
+                'https://guide.example.com/other.xml'
+            );
+        }
+        insert.run(
+            'legacy-winners',
+            '2026-06-21T14:00:00+01:00',
+            '2026-06-21T13:30:00.002Z',
+            'Slot 2',
+            'https://guide.example.com/third.xml'
+        );
         split.close();
     });
 
@@ -202,6 +223,44 @@ describe('EpgQueryService single-channel schedule window', () => {
                     .map(({ start }) => Date.parse(start) - FIRST_SLOT_MS)
             ).toEqual([1, 2]);
         }
+    });
+
+    it('returns the latest stop per slot in UTC, including legacy winners', async () => {
+        const guide = new EpgGuideQueryService(service);
+        const schedule = await service.getChannelPrograms('legacy-winners');
+        const grid = await guide.getProgramsForChannels({
+            channelIds: ['legacy-winners'],
+            fromMs: FIRST_SLOT_MS,
+            toMs: FIRST_SLOT_MS + 2 * 60 * 60_000,
+        });
+        for (const rows of [schedule, grid['legacy-winners']]) {
+            expect(rows.map(({ start, stop }) => [start, stop])).toEqual([
+                ['2026-06-21T12:00:00.000Z', '2026-06-21T12:31:00.000Z'],
+                ['2026-06-21T12:30:00.000Z', '2026-06-21T13:01:00.000Z'],
+                ['2026-06-21T13:00:00.000Z', '2026-06-21T13:30:00.002Z'],
+            ]);
+        }
+    });
+
+    it('agrees on coverage and displayed slots at a millisecond boundary', async () => {
+        const guide = new EpgGuideQueryService(service);
+        const end = Date.parse('2026-06-21T13:30:00.002Z');
+        const window = {
+            channelIds: ['legacy-winners'],
+            fromMs: end - 1,
+            toMs: end + 1,
+        };
+        expect(await guide.getProgramCoverage(window)).toEqual([
+            'legacy-winners',
+        ]);
+        expect(
+            (await guide.getProgramsForChannels(window))['legacy-winners'].map(
+                ({ stop }) => stop
+            )
+        ).toEqual(['2026-06-21T13:30:00.002Z']);
+        expect(
+            await guide.getProgramCoverage({ ...window, fromMs: end })
+        ).toEqual([]);
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {

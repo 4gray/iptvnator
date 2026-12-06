@@ -224,15 +224,15 @@ describe('normalizeGuideWindow', () => {
 });
 
 describe('guideWindowCondition rendered SQL', () => {
-    it('pairs index-usable plain comparisons with the exact datetime test', () => {
+    it('pairs index-usable plain comparisons with exact instant bounds', () => {
         const { sql, params } = renderQuery(['a', 'b']);
         // Plain comparisons on the bare indexed columns: what lets the planner
         // bound its `(channel_id, start, stop)` range scan.
         expect(sql).toContain('"epg_programs"."start" < ?');
         expect(sql).toContain('"epg_programs"."stop" > ?');
         // The exact overlap test stays — the prefilter only narrows the scan.
-        expect(sql).toContain('datetime("epg_programs"."start") < datetime(?)');
-        expect(sql).toContain('datetime("epg_programs"."stop") > datetime(?)');
+        expect(sql).toContain('< julianday(?)');
+        expect(sql).toContain('> julianday(?)');
         expect(params).toEqual([
             'a',
             'b',
