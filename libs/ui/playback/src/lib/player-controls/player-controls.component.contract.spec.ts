@@ -465,11 +465,14 @@ describe('PlayerControlsComponent capability contract', () => {
         expect(fixture.componentInstance.feedback.current()).toBeNull();
     });
 
-    it('zeroes the invisible timeline range thumb so clicks match hover projection', () => {
-        expect(PLAYER_TIMELINE_STYLE_SOURCE).toMatch(
+    it('zeroes the timeline range thumb only on devices with fine pointers and no coarse pointer', () => {
+        const finePointerRules = PLAYER_TIMELINE_STYLE_SOURCE.match(
+            /@media \(pointer: fine\) and \(not \(any-pointer: coarse\)\) \{([\s\S]*?)\n\}/
+        )?.[1];
+        expect(finePointerRules).toMatch(
             /\.player-controls__slider--timeline::-webkit-slider-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
         );
-        expect(PLAYER_TIMELINE_STYLE_SOURCE).toMatch(
+        expect(finePointerRules).toMatch(
             /\.player-controls__slider--timeline::-moz-range-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
         );
     });

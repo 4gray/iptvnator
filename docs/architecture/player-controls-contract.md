@@ -431,9 +431,11 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   The `<input type="range">` stays as the interaction and accessibility
   layer, invisible and full-size over the drawn track: dragging, arrow
   keys, `aria-valuetext` and the focus ring (drawn on the track through
-  `:has(:focus-visible)`) all belong to it, so scrubbing semantics are
-  unchanged. Hovering the bar with a mouse shows a white marker and a
-  `1:40` label above the pointer. Keyboard focus on the slider
+  `:has(:focus-visible)`) all belong to it. On devices with a fine pointer
+  and no coarse pointer, the invisible native thumb has zero size so clicks
+  map across the full track. Touch-capable devices keep the native thumb
+  size for drag hit testing. Hovering the bar with a mouse shows a white
+  marker and a `1:40` label above the pointer. Keyboard focus on the slider
   (`:focus-visible`, or any seek key) and a drag preview — the only way
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
