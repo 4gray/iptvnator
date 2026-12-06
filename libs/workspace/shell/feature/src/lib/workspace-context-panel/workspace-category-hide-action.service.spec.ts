@@ -21,12 +21,18 @@ describe('WorkspaceCategoryHideActionService', () => {
         section: 'live',
         item: { category_id: 7, category_name: 'Example News' },
     };
+    /**
+     * A handler that offers neither method. Spelled out here rather than
+     * taken from a real provider's class, so that wiring a provider up does
+     * not turn the stub cases into wired ones.
+     */
+    const stubHandler = {};
     let service: WorkspaceCategoryHideActionService;
 
     /** Xtream wired with the fake handler; Stalker the stub by default. */
     function setUp(
         xtream: object = xtreamHandler,
-        stalker: object = {}
+        stalker: object = stubHandler
     ): void {
         TestBed.configureTestingModule({
             providers: [
@@ -64,7 +70,7 @@ describe('WorkspaceCategoryHideActionService', () => {
     });
 
     it('cannot hide while the provider handler is a stub', async () => {
-        setUp(new XtreamCategoryQuickHide());
+        setUp(stubHandler);
         expect(service.canHide(news)).toBe(false);
         expect(
             service.canHide({ ...news, provider: 'stalker', section: 'itv' })

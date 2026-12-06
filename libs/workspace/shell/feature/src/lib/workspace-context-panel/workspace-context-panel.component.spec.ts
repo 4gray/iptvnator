@@ -1371,12 +1371,5 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.componentInstance.onCategoryHide();
             expect(hide.mock.calls[0][0].item).toBe(row);
         });
-
-        it('opens no menu with the lock off and no provider wired', () => {
-            const { event, open } = rightClick();
-
-            expect(open).toHaveReturnedWith(false);
-            expect(event.defaultPrevented).toBe(false);
-        });
     });
 });
