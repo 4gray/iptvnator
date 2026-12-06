@@ -290,10 +290,13 @@ export function withStalkerPlayer() {
                 };
 
                 const resolveItvPlaybackInternal = async (
-                    item: StalkerPlayableItem
+                    item: StalkerPlayableItem,
+                    freshLink = false
                 ): Promise<ResolvedPortalPlayback> => {
                     const playlist = storeState.currentPlaylist();
-                    const recordRecent = captureRecentlyViewed();
+                    const recordRecent = freshLink
+                        ? null
+                        : captureRecentlyViewed();
                     if (!item.cmd && playlist) {
                         item = (await injector
                             .get(StalkerFavoritePlaybackResolver)
@@ -327,21 +330,26 @@ export function withStalkerPlayer() {
                             cmd: item.cmd,
                             forcedContentType: 'itv',
                             linkFlags: item,
+                            freshLink,
                         });
 
+                    const playbackPlaylist = freshLink
+                        ? portalRepair.applyOverride(playlist)
+                        : playlist;
                     const token = stalkerSession.getCachedToken(playlist._id);
                     const headers = buildStalkerExternalPlaybackHeaders(
-                        playlist,
+                        playbackPlaylist,
                         token,
                         streamUrl
                     );
                     const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
+                        playbackPlaylist,
                         streamUrl
                     );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
+                    const portalOrigin =
+                        getStalkerPortalOrigin(playbackPlaylist);
 
-                    recordRecent(
+                    recordRecent?.(
                         streamUrl,
                         item,
                         item.cmd,
@@ -365,14 +373,14 @@ export function withStalkerPlayer() {
                         headers,
                         userAgent:
                             headers['User-Agent'] ||
-                            playlist.userAgent ||
+                            playbackPlaylist.userAgent ||
                             STALKER_MAG_USER_AGENT,
                         referer: crossOriginStream
                             ? undefined
-                            : playlist.referrer || portalOrigin,
+                            : playbackPlaylist.referrer || portalOrigin,
                         origin: crossOriginStream
                             ? undefined
-                            : playlist.origin || portalOrigin,
+                            : playbackPlaylist.origin || portalOrigin,
                     };
                 };
 
@@ -542,9 +550,10 @@ export function withStalkerPlayer() {
                         );
                     },
                     async resolveItvPlayback(
-                        item: StalkerPlayableItem
+                        item: StalkerPlayableItem,
+                        { freshLink = false }: { freshLink?: boolean } = {}
                     ): Promise<ResolvedPortalPlayback> {
-                        return resolveItvPlaybackInternal(item);
+                        return resolveItvPlaybackInternal(item, freshLink);
                     },
                     async resolveRadioPlayback(
                         item: StalkerPlayableItem

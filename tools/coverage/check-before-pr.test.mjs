@@ -11,7 +11,16 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 
-function fixture(t, { run, baseline = 100 }) {
+function fixture(
+    t,
+    {
+        run,
+        baseline = 100,
+        lockfile = 'current\n',
+        installedLock = 'current\n',
+        advanceTarget = false,
+    }
+) {
     const cwd = mkdtempSync(join(tmpdir(), 'check-before-pr-'));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     const git = (...args) =>
@@ -20,6 +29,13 @@ function fixture(t, { run, baseline = 100 }) {
     git('config', 'user.email', 'test@example.test');
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
+    writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n');
+    writeFileSync(join(cwd, 'pnpm-lock.yaml'), lockfile);
+    if (installedLock !== null) {
+        const store = join(cwd, 'node_modules', '.pnpm');
+        mkdirSync(store, { recursive: true });
+        writeFileSync(join(store, 'lock.yaml'), installedLock);
+    }
 
     const coverageTools = join(cwd, 'tools', 'coverage');
     const performanceTools = join(cwd, 'tools', 'performance');
@@ -96,8 +112,17 @@ function fixture(t, { run, baseline = 100 }) {
     writeFileSync(source, 'unchanged\nchanged\nadded\n');
     writeBaseline(baseline);
     git('commit', '--quiet', '-am', 'change');
+    let target = base;
+    if (advanceTarget) {
+        const head = git('rev-parse', 'HEAD');
+        git('checkout', '--quiet', '--detach', base);
+        git('commit', '--quiet', '--allow-empty', '-m', 'advance target');
+        target = git('rev-parse', 'HEAD');
+        git('checkout', '--quiet', '--detach', head);
+    }
+
     return (failScript = '', ...args) =>
-        spawnSync(process.execPath, [script, base, ...args], {
+        spawnSync(process.execPath, [script, target, ...args], {
             cwd,
             encoding: 'utf8',
             env: {
@@ -128,6 +153,40 @@ test('skips Tier A when it is out of scope', (t) => {
     assert.equal(status, 0, stderr);
     assert.match(stdout, /run perf:initial-bytes:check/);
     assert.doesNotMatch(stdout, /run coverage:ci|uncovered lines/);
+});
+
+test('stops before the build when the worktree install is missing or stale', async (t) => {
+    for (const [label, installedLock] of [
+        ['missing', null],
+        ['stale', 'old\n'],
+    ]) {
+        await t.test(label, (t) => {
+            const check = fixture(t, { run: true, installedLock });
+            const { status, stderr, stdout } = check();
+            assert.equal(status, 1);
+            assert.match(stderr, new RegExp(`installed dependencies are ${label}`));
+            assert.match(stderr, /pnpm install --frozen-lockfile/);
+            assert.doesNotMatch(stdout, /nx build web|run coverage:ci/);
+        });
+    }
+});
+
+test('accepts a lockfile checked out with CRLF line endings', (t) => {
+    const check = fixture(t, { run: false, lockfile: 'current\r\n' });
+    const { status, stderr, stdout } = check();
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /nx build web/);
+});
+
+test('identifies the worktree tested when the PR target has advanced', (t) => {
+    const check = fixture(t, { run: true, advanceTarget: true });
+    const { status, stderr, stdout } = check();
+    assert.equal(status, 0, stderr);
+    assert.match(
+        stderr,
+        /PR target [0-9a-f]+ differs from merge base [0-9a-f]+\. This build and coverage run use branch head [0-9a-f]+\./
+    );
+    assert.match(stdout, /nx build web/);
 });
 
 test('stops at a failing ratchet', (t) => {

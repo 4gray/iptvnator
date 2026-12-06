@@ -6,8 +6,6 @@ import {
 import {
     Catalog,
     CatalogSort,
-    sortCatalog,
-    catalogTitleMatcher,
     Kind,
     Media,
     Source,
@@ -19,20 +17,17 @@ import {
     withSeriesContext,
 } from '@iptvnator/tv/util';
 import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
-import { ProviderTransport } from './transport';
+import type { ProviderGateway } from './gateway';
+import { validList, type CatalogCache } from './catalog-cache';
+import { CatalogLists } from './catalog-lists';
+import { defaultCatalogCache } from './catalog-store';
+import { tvLog } from './tv-log';
+import { XtreamCatalogOrder } from './xtream-order';
+import { slimXtreamRows } from './xtream-rows';
 
-function isCatalogOrderCacheEnabled(): boolean {
-    try {
-        return (
-            typeof window === 'undefined' ||
-            window.localStorage.getItem(
-                'iptvnator.tv.disableXtreamCatalogOrderCache'
-            ) !== '1'
-        );
-    } catch {
-        return true;
-    }
-}
+/** The whole list behind a kind; episodes come from their series. */
+const listOf = (kind: Kind) =>
+    kind === 'movie' ? 'vod' : kind === 'episode' ? undefined : kind;
 
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
@@ -42,24 +37,82 @@ export class XtreamProvider implements ProviderClient {
         epg: true,
     };
     private client: XtreamClient;
-    private catalogs = new Map<string, Record<string, unknown>[]>();
-    private readonly reuseCatalogOrder = isCatalogOrderCacheEnabled();
-    private sortedRows?: {
-        key: string;
-        data: Record<string, unknown>[];
-        order: Record<string, unknown>[];
-    };
+    private lists: CatalogLists;
+    private order = new XtreamCatalogOrder();
     constructor(
         private source: Source,
-        transport: ProviderTransport
+        transport: ProviderGateway,
+        cache: CatalogCache | undefined = defaultCatalogCache()
     ) {
         this.client = new XtreamClient(source, (params, signal) =>
             transport.request(source, 'xtream', params, signal)
+        );
+        this.lists = new CatalogLists(
+            source,
+            async (type, signal) =>
+                slimXtreamRows(
+                    validList(
+                        await this.client.request(
+                            type === 'series'
+                                ? 'get_series'
+                                : `get_${type}_streams`,
+                            {},
+                            signal
+                        )
+                    )
+                ),
+            cache
+        );
+        // An adopted list replaces the one an order was built from; let that go.
+        this.lists.watch(() =>
+            this.order.retain((type) => this.lists.peek(type))
         );
     }
     async connect(signal: AbortSignal) {
         await this.client.account(signal);
         return this.source;
+    }
+    revision(kind: Kind) {
+        return this.lists.revision(kind === 'movie' ? 'vod' : kind);
+    }
+    sync(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.sync(part) : undefined;
+    }
+    update(kind: Kind) {
+        const part = listOf(kind);
+        return part ? this.lists.update(part) : Promise.resolve(false);
+    }
+    forgetRefusal(kind: Kind) {
+        const part = listOf(kind);
+        if (part) this.lists.forgetRefusal(part);
+    }
+    watch(listener: () => void) {
+        return this.lists.watch(listener);
+    }
+    /**
+     * Categories are asked for with every page, so labels stay current. When
+     * the provider fails them, a stored list still opens with the categories
+     * it answered last, or none.
+     */
+    private async categories(type: string, signal: AbortSignal) {
+        const key = `${type}:categories`;
+        try {
+            // A page or an error object is no answer: only a list replaces the last one.
+            const value = validList(
+                await this.client.request(`get_${type}_categories`, {}, signal)
+            );
+            this.lists.remember(key, value);
+            return value;
+        } catch (error) {
+            if (signal.aborted) throw error;
+            const kept = this.lists.recall(key);
+            tvLog().warn(
+                'lists',
+                `Xtream ${type} categories did not load; showing ${kept ? 'the last ones received' : 'none'}`
+            );
+            return kept ?? [];
+        }
     }
     private media(
         raw: Record<string, unknown>,
@@ -98,54 +151,21 @@ export class XtreamProvider implements ProviderClient {
         sort: CatalogSort = 'recent'
     ): Promise<Catalog> {
         const type = kind === 'movie' ? 'vod' : kind;
-        let data = this.catalogs.get(type);
-        if (!data) {
-            data = rows(
-                await this.client.request(
-                    kind === 'series' ? 'get_series' : `get_${type}_streams`,
-                    {},
-                    signal
-                )
-            );
-            if (!signal.aborted) this.catalogs.set(type, data);
-        }
-        const categories = rows(
-            await this.client.request(`get_${type}_categories`, {}, signal)
-        ).map((r) => ({
+        // A first page may adopt a list refreshed in the background; later pages keep theirs.
+        const [data, categoryRows] = await Promise.all([
+            this.lists.get(type, page === 0, signal),
+            this.categories(type, signal),
+        ]);
+        const categories = rows(categoryRows).map((r) => ({
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const order = kind === 'live' ? 'provider' : sort;
-        const listKey = JSON.stringify([kind, category, query, order]);
-        const cached = this.sortedRows;
-        let sorted =
-            cached?.data === data && cached.key === listKey
-                ? cached.order
-                : undefined;
-        if (!sorted) {
-            const matchesTitle = catalogTitleMatcher(query);
-            const matching = [];
-            for (const raw of data) {
-                if (category && text(raw.category_id) !== category) continue;
-                const title = text(raw.name ?? raw.title);
-                if (!matchesTitle(title)) continue;
-                matching.push({
-                    raw,
-                    title,
-                    addedAt:
-                        order === 'recent'
-                            ? xtreamCatalogTimestamp(raw, kind === 'series')
-                            : undefined,
-                });
-            }
-            sorted = sortCatalog(matching, order).map(({ raw }) => raw);
-            if (
-                this.reuseCatalogOrder &&
-                !signal.aborted &&
-                this.catalogs.get(type) === data
-            )
-                this.sortedRows = { key: listKey, data, order: sorted };
-        }
+        const sorted = this.order.rows(
+            type,
+            data,
+            { kind, category, query, sort },
+            () => !signal.aborted && this.lists.peek(type) === data
+        );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
             items: sorted
@@ -283,7 +303,7 @@ export class XtreamProvider implements ProviderClient {
         };
     }
     dispose() {
-        this.catalogs.clear();
-        this.sortedRows = undefined;
+        this.lists.dispose();
+        this.order.clear();
     }
 }

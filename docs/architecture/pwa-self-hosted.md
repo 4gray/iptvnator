@@ -315,6 +315,19 @@ The playlist route sets the JSON media type, `nosniff`, and a sandboxed content
 security policy before streaming any bytes. The heartbeat changes only the
 leading whitespace, so it preserves the Android bridge's JSON byte budget.
 
+The route semantics that do not depend on Express live in shared, framework-free
+entries, so another transport of these routes (the TV app's webOS service and
+its direct gateway) answers identically and supplies only its HTTP client,
+target registry and, where it applies one, host guard.
+`@iptvnator/shared/interfaces/provider-gateway` normalizes the query, builds the
+Xtream and Stalker provider requests and success replies, and owns the request
+timeouts and the `PROVIDER_TARGET_NOT_FOUND` body.
+`@iptvnator/shared/m3u-utils/url-playlist` builds the `/parse` playlist. Neither
+uses a Node built-in. A runtime without the `URL` and `TextEncoder` globals
+(Node 8, for example) must install them before loading either entry; the
+playlist builder also needs `crypto.getRandomValues`, and `atob` or `globalThis`
+to decode Base64 ClearKey keys.
+
 Server storage adds versioned routes under `/v1`. Source synchronization uses
 the source-specific routes below; the older whole-document/user-state routes
 remain compatible but do not enable viewing-activity synchronization:

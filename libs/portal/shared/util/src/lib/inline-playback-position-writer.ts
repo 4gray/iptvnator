@@ -133,6 +133,7 @@ export function createInlinePlaybackPositionWriter(
         const sequence = ++saveSequence;
         const generation = ownerGeneration;
         const owner = pendingOwner;
+        const playback = config.playback();
         const saved = () => {
             if (sequence !== saveSequence || generation !== profileGeneration)
                 return;
@@ -197,7 +198,6 @@ export function createInlinePlaybackPositionWriter(
         reset() {
             flush();
             ownerGeneration = profileGeneration;
-            saveSequence++;
             lastSaveTime = 0;
             lastSaved = undefined;
             resumeSettled = false;

@@ -175,8 +175,9 @@ a named profile requires that capability; older APKs keep playback in the web
 engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
 and closes a dispatched native launch with `finishNative`, retaining its launch
 scope and checkpoint. A deferred launch is cancelled before posting. Older shells
-that do not implement `finishNative` keep the original native session until it
-exits normally, preserving recovery instead of revoking the checkpoint.
+that do not advertise scoped checkpoints receive `stopNative` instead, so outgoing
+Default playback also stops on a profile switch. Named profiles use the web engine
+on those older shells.
 While Android can replay an older
 position, a reset or backup restore records its time with the position change.
 Older checkpoints cannot undo that change. Android reports when the durable
@@ -200,8 +201,20 @@ Autoplay and watch-history confirmation require the original screen.
 The web engine can resume explicitly from that position. The
 [Android shell guide](../../tv-shell/README.md#trying-the-built-in-player)
 documents eligible streams, the bridge's header policy and device validation.
-The pilot is unavailable when parental controls are enabled and for provider
-links that require fresh resolution before another engine can open them.
+The pilot is unavailable when parental controls are enabled. Android can
+handoff temporary live Stalker and Ministra links when the host supplies a
+fresh-link resolver. The player invokes it after releasing the web engine and
+discards the result if the original playback owner changed. A saved web engine
+change loads the target engine before asking for the fresh link, then mounts
+the engine with the result. A preference change during renewal takes effect
+after the current request settles. A retry queued
+during tuning runs if the original channel remains selected. If a link request
+is canceled for that channel without a newer tune, the player offers another
+web recovery attempt. Enabling parental controls cancels the Media3 handoff.
+Web recovery follows the portal's parental access checks and renews the link
+for a channel that remains available. If Android recreates Media3 during a
+temporary live session, the activity returns to the WebView with its playback
+result so a subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 

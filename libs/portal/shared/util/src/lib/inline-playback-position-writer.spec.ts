@@ -41,7 +41,7 @@ describe('createInlinePlaybackPositionWriter', () => {
     });
 
     it('publishes an asynchronous checkpoint only after success and while its playback is current', async () => {
-        const { writer, save, onSaved } = setup();
+        const { playback, writer, save, onSaved } = setup();
         let finish!: () => void;
         save.mockImplementationOnce(
             () => new Promise<void>((resolve) => (finish = resolve))
@@ -49,6 +49,7 @@ describe('createInlinePlaybackPositionWriter', () => {
         writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
         expect(onSaved).not.toHaveBeenCalled();
         writer.reset();
+        playback.set({ ...playbackWithInfo(), startTime: 0 });
         finish();
         await Promise.resolve();
         expect(onSaved).not.toHaveBeenCalled();

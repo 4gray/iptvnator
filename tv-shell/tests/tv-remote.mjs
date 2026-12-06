@@ -82,8 +82,16 @@ console.log('  focused:', await focused());
 
 console.log('1b. real Material checkbox remains reachable and visibly focused');
 await page.goto(URL_ + '/workspace/sources', { waitUntil: 'networkidle' });
-await page.getByRole('button', { name: /Add Stalker/i }).click();
+const addStalker = page.getByRole('button', { name: /Add Stalker/i });
+await addStalker.hover();
+check(await addStalker.evaluate((button) => getComputedStyle(button).cursor !== 'none'),
+    'TV navigation leaves the mouse cursor visible over a source button');
+await addStalker.click();
 const materialDialog = page.locator('mat-dialog-container');
+const dialogHeading = materialDialog.getByRole('heading').first();
+await dialogHeading.hover();
+check(await dialogHeading.evaluate((heading) => getComputedStyle(heading).cursor !== 'none'),
+    'the mouse cursor stays visible after clicking to open a dialog');
 const materialCheckbox = materialDialog.locator('mat-checkbox input[type="checkbox"]').first();
 await materialCheckbox.waitFor({ state: 'attached' });
 const advancedSettings = materialDialog.locator('details').filter({ has: page.locator('mat-checkbox') });

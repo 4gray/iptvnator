@@ -1,4 +1,4 @@
-import { isHlsManifest, supportsAndroidTvStream } from './android-tv-stream';
+import { activePersonalScope } from '@iptvnator/services/profiles';
 import {
     DOCUMENT,
     DestroyRef,
@@ -9,71 +9,52 @@ import {
     inject,
     linkedSignal,
     signal,
+    untracked,
     type WritableSignal,
 } from '@angular/core';
-import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
-import { activePersonalScope } from '@iptvnator/services/profiles';
-import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import {
     createRandomId,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
-    persistVolume,
-    readLastAudibleVolume,
-    rememberAudibleVolume,
-    readStoredVolume,
-} from '../player-controls/controls-format.utils';
-import { readVideoVolume } from '../player-controls/web-video-controls.media-helpers';
-
-type PlaybackResult = {
-    readonly positionMs: number;
-    readonly durationMs: number;
-    readonly playedMs: number;
-    readonly savedAt?: number;
-    readonly started?: boolean;
-    readonly ended?: boolean;
-    readonly failed?: boolean;
-};
-
-type AndroidWindow = Window & {
-    TvShell?: { postMessage(message: string): void };
-    iptvnatorAndroidPlaybackEnabled?: boolean;
-    iptvnatorAndroidScopedCheckpoints?: boolean;
-};
+    captureAndroidPlaybackVolume,
+    createAndroidNativePlaybackMessage,
+    isAndroidNativePlayable,
+    parsePlaybackHttpUrl,
+    restoreAndroidWebVolume,
+    stopAndroidNativePlayback,
+    type AndroidPlaybackWindow,
+    type FreshLivePlaybackResolver,
+} from './android-native-playback-request';
+import {
+    emitAndroidPlaybackUpdates,
+    ownsAndroidPlayback,
+    readAndroidPlaybackResult,
+    type AndroidPlaybackOwner,
+    type AndroidPlaybackSession,
+} from './android-native-playback-result';
+import { AndroidWebPlaybackRetry } from './android-web-playback-retry';
 
 export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
-        .defaultView as AndroidWindow | null;
+        .defaultView as AndroidPlaybackWindow | null;
     private readonly injector = inject(Injector);
     private readonly parentalLock = this.window?.TvShell?.postMessage
         ? inject(ParentalLockService)
         : null;
+    private readonly session = signal<AndroidPlaybackSession | null>(null);
+    private readonly webRetry = new AndroidWebPlaybackRetry();
     private postedId?: string;
-    private readonly session = signal<{
-        readonly id: string;
-        readonly owner: string;
-        readonly profile: string;
-        readonly personalScope: PersonalScope;
-        readonly token: symbol;
-        readonly pending: boolean;
-        readonly live: boolean;
-        readonly volume: number;
-        readonly audibleVolume: number;
-        readonly fromRecovery: boolean;
-        readonly unavailable?: boolean;
-        readonly failed?: boolean;
-    } | null>(null);
-
-    private readonly enabled = signal(
-        this.window?.iptvnatorAndroidPlaybackEnabled === true
-    );
     private readonly personalScope = signal(activePersonalScope());
     private readonly scopedCheckpoints = signal(
         this.window?.iptvnatorAndroidScopedCheckpoints === true
+    );
+
+    private readonly enabled = signal(
+        this.window?.iptvnatorAndroidPlaybackEnabled === true
     );
     readonly isShell = typeof this.window?.TvShell?.postMessage === 'function';
     readonly failed = computed(() => this.ownedSession()?.failed === true);
@@ -82,6 +63,15 @@ export class AndroidTvPlayback {
     );
     readonly suspended = computed(() => this.ownedSession() !== null);
     readonly pending = computed(() => this.ownedSession()?.pending ?? false);
+    readonly refreshingLink = computed(
+        () => this.pending() && this.ownedSession()?.refresh !== undefined
+    );
+    readonly refreshingWeb = computed(
+        () => this.refreshingLink() && this.ownedSession()?.refresh === 'web'
+    );
+    readonly linkFailed = computed(
+        () => this.ownedSession()?.linkFailed === true
+    );
     readonly webVolume: WritableSignal<number>;
 
     constructor(
@@ -100,7 +90,11 @@ export class AndroidTvPlayback {
         private readonly reloadWeb: () => void,
         private readonly waitForActivity?: (
             sessionId: string | undefined
-        ) => Promise<void> | undefined
+        ) => Promise<void> | undefined,
+        private readonly freshLive?: {
+            resolver: () => FreshLivePlaybackResolver | null;
+            returnToWeb: () => void;
+        }
     ) {
         this.webVolume = linkedSignal({
             source: () => [this.currentOwner(), volume()],
@@ -110,12 +104,25 @@ export class AndroidTvPlayback {
         if (!window?.TvShell?.postMessage) return;
         effect(() => {
             const session = this.session();
-            if (
-                session?.pending &&
-                (!this.ownedSession() || this.parentalLock?.enabled())
-            ) {
+            const owned = this.ownedSession();
+            const lockedNative =
+                session?.refresh !== 'web' && this.parentalLock?.enabled();
+            if (owned?.fresh && lockedNative) {
+                this.session.set({
+                    ...owned,
+                    pending: false,
+                    refresh: undefined,
+                    fresh: false,
+                });
+                if (owned.pending) stopAndroidNativePlayback(window, owned.id);
+                untracked(() => this.freshLive?.returnToWeb());
+            } else if (session?.pending && (!owned || lockedNative)) {
                 this.releaseSession();
             }
+            this.webRetry.flush(
+                () => this.playbackOwner(),
+                () => this.freshLive?.resolver()
+            );
         });
         const availability = () => {
             const enabled = window.iptvnatorAndroidPlaybackEnabled === true;
@@ -123,14 +130,17 @@ export class AndroidTvPlayback {
             this.scopedCheckpoints.set(
                 window.iptvnatorAndroidScopedCheckpoints === true
             );
-            if (!enabled && this.ownedSession()) this.returnToWeb();
+            if (!enabled && this.ownedSession()) {
+                if (this.freshLive) this.freshLive.returnToWeb();
+                else this.returnToWeb();
+            }
         };
         const result = (event: Event) => {
-            if (!(event instanceof CustomEvent)) return;
             const session = this.ownedSession();
-            if (!session?.pending || event.detail?.id !== session.id) return;
+            if (!session) return;
+            const data = readAndroidPlaybackResult(event, session);
+            if (data === undefined) return;
             const { id } = session;
-            const data = event.detail.result as PlaybackResult | null;
             if (!data) {
                 this.handleUnavailable();
                 return;
@@ -140,55 +150,16 @@ export class AndroidTvPlayback {
                 pending: false,
                 failed: data.failed,
             });
-            if (
-                Number.isSafeInteger(data.positionMs) &&
-                Number.isSafeInteger(data.durationMs) &&
-                data.positionMs >= 0 &&
-                (data.durationMs === 0 || data.durationMs >= data.positionMs)
-            ) {
-                const played = Number.isSafeInteger(data.playedMs)
-                    ? Math.max(0, data.playedMs) / 1000
-                    : 0;
-                if (played > 0 || data.started === true)
-                    this.onStarted(
-                        played,
-                        !session.fromRecovery && !session.live && !data.failed
-                    );
-                if (this.ownedSession()?.id !== id) return;
-                if (data.durationMs > 0 || data.positionMs > 0) {
-                    const currentTime = data.positionMs / 1000;
-                    this.onPosition(
-                        {
-                            currentTime,
-                            duration: data.durationMs / 1000,
-                            playing: false,
-                            checkpoint: true,
-                            ...(data.savedAt &&
-                            Number.isSafeInteger(data.savedAt) &&
-                            data.savedAt > 0 &&
-                            data.savedAt <= 8_640_000_000_000_000
-                                ? {
-                                      nativeCheckpointAt: new Date(
-                                          data.savedAt
-                                      ).toISOString(),
-                                  }
-                                : {}),
-                        },
-                        data.ended === true ? 0 : currentTime
-                    );
-                }
-            }
-            if (
-                (session.live || data.ended === true) &&
-                this.ownedSession()?.id === id
-            ) {
-                this.onEnded();
-            }
+            emitAndroidPlaybackUpdates(data, session, {
+                isCurrent: () => this.ownedSession()?.id === id,
+                onStarted: this.onStarted,
+                onPosition: this.onPosition,
+                onEnded: this.onEnded,
+            });
         };
         const profileSwitched = () => {
             this.personalScope.set(activePersonalScope());
-            const session = this.session();
-            if (session && session.personalScope !== activePersonalScope())
+            if (this.session()?.personalScope !== activePersonalScope())
                 this.releaseSession();
         };
         window.addEventListener('iptvnator-profile-switched', profileSwitched);
@@ -214,13 +185,25 @@ export class AndroidTvPlayback {
         });
     }
 
+    needsFreshLink(playback: ResolvedPortalPlayback): boolean {
+        return (
+            this.isShell &&
+            playback.isLive === true &&
+            playback.requiresFreshStreamUrl === true &&
+            !!this.freshLive?.resolver()
+        );
+    }
+
     canOpen(playback: ResolvedPortalPlayback): boolean {
         return (
             this.enabled() &&
             (this.personalScope() === 'shared' || this.scopedCheckpoints()) &&
-            typeof this.window?.TvShell?.postMessage === 'function' &&
+            this.isShell &&
             !this.parentalLock?.enabled() &&
-            supportsAndroidTvStream(playback)
+            (!playback.requiresFreshStreamUrl ||
+                (this.needsFreshLink(playback) &&
+                    this.freshLive?.resolver()?.available() === true)) &&
+            isAndroidNativePlayable(playback)
         );
     }
 
@@ -236,98 +219,44 @@ export class AndroidTvPlayback {
         const bridge = window?.TvShell;
         if (!window || !bridge || !this.canOpen(playback) || this.pending())
             return;
-        const video = surface.querySelector('video');
-        const previous = this.ownedSession();
-        const volume = video
-            ? readVideoVolume(video)
-            : (previous?.volume ?? readStoredVolume());
-        const audibleVolume =
-            video?.volume ||
-            previous?.audibleVolume ||
-            readLastAudibleVolume() ||
-            0.5;
-        const id = createRandomId();
-        const profile = sourceProfileName();
-        // Taken with the launch, so a later profile switch cannot restamp it.
-        const personalScope = activePersonalScope();
-        this.session.set({
-            id,
-            owner: this.currentOwner(),
-            profile,
-            personalScope,
-            token: this.currentToken(),
-            pending: true,
+        const resolver = playback.requiresFreshStreamUrl
+            ? this.freshLive?.resolver()
+            : null;
+        const session = this.begin(
+            surface,
             live,
-            volume,
-            audibleVolume,
             fromRecovery,
-        });
-        const extension = getPlaybackMediaExtensionFromUrl(playback.streamUrl);
-        const contentInfo = live ? undefined : playback.contentInfo;
-        const headers = { ...playback.headers };
-        for (const [key, value] of [
-            ['user-agent', playback.userAgent],
-            ['referer', playback.referer],
-            ['origin', playback.origin],
-        ] as const) {
-            if (value === undefined) continue;
-            for (const name of Object.keys(headers)) {
-                if (name.toLowerCase() === key) delete headers[name];
-            }
-            headers[key] = value;
-        }
-        // Let Angular destroy the previous engine before the provider sees a new request.
+            resolver ? 'native' : undefined
+        );
+        const { id } = session;
         afterNextRender(
             async () => {
-                if (this.ownedSession()?.id !== id) return this.abandon(id);
+                if (!this.isCurrent(id)) return;
+                const current = resolver
+                    ? await this.resolveFresh(
+                          id,
+                          resolver,
+                          isAndroidNativePlayable
+                      )
+                    : playback;
+                if (!current || !this.isCurrent(id) || !this.enabled()) return;
                 try {
                     const beginning = this.waitForActivity?.(
-                        contentInfo?.activitySessionId
+                        live
+                            ? undefined
+                            : current.contentInfo?.activitySessionId
                     );
                     if (beginning) await beginning;
-                    if (
-                        this.ownedSession()?.id !== id ||
-                        this.parentalLock?.enabled()
-                    )
-                        return this.abandon(id);
-                    const message = JSON.stringify([
-                        'playNative',
-                        id,
-                        {
-                            url: playback.streamUrl,
-                            hls: isHlsManifest(
-                                decodeURIComponent(
-                                    new URL(playback.streamUrl).pathname
-                                ),
-                                extension
-                            ),
-                            live,
-                            startTime,
-                            headers,
-                            captions,
-                            volume,
-                            audibleVolume,
-                            // Only resume metadata crosses this bridge alongside the stream request.
-                            checkpoint: contentInfo && {
-                                profile,
-                                // The Default's launches stay byte-identical: no scope is sent.
-                                ...(personalScope === 'shared'
-                                    ? {}
-                                    : { personalScope }),
-                                playlistId: contentInfo.playlistId,
-                                contentXtreamId: contentInfo.contentXtreamId,
-                                contentType: contentInfo.contentType,
-                                seriesXtreamId: contentInfo.seriesXtreamId,
-                                seasonNumber: contentInfo.seasonNumber,
-                                seasonGroup:
-                                    contentInfo.nativeCheckpointSeasonGroup,
-                                episodeNumber: contentInfo.episodeNumber,
-                                activitySessionId:
-                                    contentInfo.activitySessionId,
-                                activityIdentity: contentInfo.activityIdentity,
-                            },
-                        },
-                    ]);
+                    if (!this.isCurrent(id) || !this.enabled()) return;
+                    const attempt = this.ownedSession();
+                    if (!attempt) return;
+                    this.session.set({ ...attempt, refresh: undefined });
+                    const message = createAndroidNativePlaybackMessage({
+                        ...session,
+                        playback: current,
+                        startTime,
+                        captions,
+                    });
                     if (message.length > 64 * 1024) {
                         this.handleUnavailable();
                         return;
@@ -336,11 +265,126 @@ export class AndroidTvPlayback {
                     bridge.postMessage(message);
                     this.postedId = id;
                 } catch {
-                    if (this.ownedSession()?.id === id)
-                        this.handleUnavailable();
+                    if (this.isCurrent(id)) this.handleUnavailable();
                 }
             },
             { injector: this.injector }
+        );
+    }
+
+    refreshWeb(
+        surface: HTMLElement,
+        prepare: () => Promise<void>,
+        apply: (playback: ResolvedPortalPlayback) => void
+    ): boolean {
+        const resolver = this.freshLive?.resolver();
+        if (!resolver) return false;
+        if (this.refreshingWeb()) return true;
+        const previous = this.ownedSession();
+        const queueRetry = () =>
+            this.webRetry.queue(this.playbackOwner(), resolver, () =>
+                this.refreshWeb(surface, prepare, apply)
+            );
+        if (!resolver.available()) {
+            queueRetry();
+            return true;
+        }
+        const revision = resolver.selectionRevision?.();
+        const { id } = this.begin(surface, true, false, 'web');
+        if (previous?.pending && previous.refresh !== 'web')
+            stopAndroidNativePlayback(this.window, previous.id);
+        afterNextRender(
+            async () => {
+                if (this.ownedSession()?.id !== id) return;
+                const playback = await this.resolveFresh(
+                    id,
+                    resolver,
+                    (link) => Boolean(parsePlaybackHttpUrl(link)),
+                    prepare
+                );
+                const attempt = this.ownedSession();
+                if (attempt?.id !== id) return;
+                if (!playback) {
+                    if (
+                        !attempt.linkFailed &&
+                        this.freshLive?.resolver() === resolver
+                    ) {
+                        if (revision !== resolver.selectionRevision?.()) {
+                            queueRetry();
+                        } else {
+                            this.session.set({ ...attempt, linkFailed: true });
+                        }
+                    }
+                    return;
+                }
+                this.restoreWebVolume();
+                apply(playback);
+            },
+            { injector: this.injector }
+        );
+        return true;
+    }
+
+    private begin(
+        surface: HTMLElement,
+        live: boolean,
+        fromRecovery: boolean,
+        refresh?: 'native' | 'web'
+    ) {
+        const session = {
+            id: createRandomId(),
+            ...this.playbackOwner(),
+            pending: true,
+            refresh,
+            live,
+            ...captureAndroidPlaybackVolume(surface, this.ownedSession()),
+            fromRecovery,
+            fresh: refresh === 'native',
+        };
+        this.webRetry.clear();
+        this.session.set(session);
+        return session;
+    }
+
+    private async resolveFresh(
+        id: string,
+        resolver: FreshLivePlaybackResolver,
+        playable: (playback: ResolvedPortalPlayback) => boolean,
+        prepare?: () => Promise<void>
+    ): Promise<ResolvedPortalPlayback | null> {
+        let linkFailed = false;
+        try {
+            if (prepare) await prepare();
+            const playback =
+                this.isCurrent(id) && this.freshLive?.resolver() === resolver
+                    ? await resolver.resolve()
+                    : null;
+            if (this.isCurrent(id) && this.freshLive?.resolver() === resolver) {
+                if (playback?.isLive === true && playable(playback))
+                    return playback;
+                linkFailed = playback !== null;
+            }
+        } catch {
+            linkFailed = true;
+        }
+        const attempt = this.ownedSession();
+        if (attempt?.pending && attempt.id === id) {
+            this.session.set({
+                ...attempt,
+                pending: false,
+                refresh: undefined,
+                linkFailed,
+            });
+        }
+        return null;
+    }
+
+    private isCurrent(id: string): boolean {
+        const session = this.ownedSession();
+        return (
+            session?.pending === true &&
+            session.id === id &&
+            (session.refresh === 'web' || !this.parentalLock?.enabled())
         );
     }
 
@@ -351,7 +395,7 @@ export class AndroidTvPlayback {
 
     private handleUnavailable(): void {
         const session = this.ownedSession();
-        if (session?.fromRecovery) {
+        if (session?.fromRecovery || session?.fresh) {
             this.session.set({ ...session, pending: false, unavailable: true });
         } else {
             this.resumeWeb();
@@ -360,41 +404,27 @@ export class AndroidTvPlayback {
 
     private resumeWeb(cancelId?: string): void {
         this.restoreWebVolume();
-        if (cancelId) this.cancel(cancelId);
+        if (cancelId) stopAndroidNativePlayback(this.window, cancelId);
         this.reloadWeb();
     }
 
     restoreWebVolume(): void {
         const session = this.ownedSession();
+        this.webRetry.clear();
         this.session.set(null);
         if (session) {
-            // Shared controls read the persisted volume when they attach to the new engine.
-            try {
-                persistVolume(session.volume);
-            } catch {
-                // The engine input still preserves the volume when storage is unavailable.
-            }
-            rememberAudibleVolume(session.audibleVolume);
+            restoreAndroidWebVolume(session);
             this.webVolume.set(session.volume);
-        }
-    }
-
-    private cancel(id: string, preserveCheckpoint = false): void {
-        const finish = preserveCheckpoint && this.scopedCheckpoints();
-        try {
-            this.window?.TvShell?.postMessage(
-                JSON.stringify([finish ? 'finishNative' : 'stopNative', id])
-            );
-        } catch {
-            // A destroyed document may have already lost access to its bridge.
         }
     }
 
     private releaseSession(): void {
         const session = this.session();
+        this.webRetry.clear();
         this.session.set(null);
-        if (session?.pending)
-            this.cancel(
+        if (session?.pending && session.refresh !== 'web')
+            stopAndroidNativePlayback(
+                this.window,
                 session.id,
                 this.postedId === session.id &&
                     session.personalScope !== activePersonalScope()
@@ -402,19 +432,17 @@ export class AndroidTvPlayback {
         this.postedId = undefined;
     }
 
-    /** The deferred post may have lost its owner while it awaited playback activity. */
-    private abandon(id: string): void {
-        if (this.session()?.id !== id) return;
-        this.releaseSession();
-    }
+    private readonly playbackOwner = (): AndroidPlaybackOwner => ({
+        owner: this.currentOwner(),
+        profile: sourceProfileName(),
+        personalScope: activePersonalScope(),
+        token: this.currentToken(),
+    });
 
     private ownedSession() {
         const session = this.session();
-        return session?.token === this.currentToken() &&
-            session.owner === this.currentOwner() &&
-            session.profile === sourceProfileName() &&
-            session.personalScope === activePersonalScope()
-            ? session
-            : null;
+        if (session && ownsAndroidPlayback(session, this.playbackOwner()))
+            return session;
+        return null;
     }
 }

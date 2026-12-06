@@ -369,6 +369,7 @@ describe('SerialDetailsPlaybackService inline position', () => {
         service.closeInlinePlayer();
 
         expect(savedSeconds(1001)).toEqual([600, 614]);
+        await Promise.resolve();
         expect(service.episodePlaybackPositions().get(1001)).toEqual(
             expect.objectContaining({ positionSeconds: 614 })
         );

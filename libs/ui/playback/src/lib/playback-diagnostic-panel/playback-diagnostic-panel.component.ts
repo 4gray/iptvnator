@@ -89,6 +89,7 @@ export class PlaybackDiagnosticPanelComponent {
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly externalStates = input.required<ExternalRecoveryStates>();
     readonly pending = input(false);
+    readonly androidLinkStatus = input('');
 
     readonly androidRecovery = input<{
         builtIn: boolean;
@@ -96,6 +97,7 @@ export class PlaybackDiagnosticPanelComponent {
         bothFailed: boolean;
         opening: boolean;
         returning: boolean;
+        returnPending: boolean;
     } | null>(null);
     readonly androidBuiltInRequested = output<void>();
     readonly androidExternalRequested = output<void>();
@@ -145,6 +147,8 @@ export class PlaybackDiagnosticPanelComponent {
     };
 
     activateAndroid(action: AndroidRecoveryAction): void {
+        if (action === 'return' && this.androidRecovery()?.returnPending)
+            return;
         if (action === 'builtIn') this.androidBuiltInRequested.emit();
         else if (action === 'external') this.androidExternalRequested.emit();
         else this.retryRequested.emit();

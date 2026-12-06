@@ -23,6 +23,22 @@ function pnpm(command) {
     });
 }
 
+function checkWorktreeInstall() {
+    const installHint = 'Run `pnpm install --frozen-lockfile` in this worktree.';
+    let installedLock;
+    try {
+        installedLock = readFileSync('node_modules/.pnpm/lock.yaml', 'utf8');
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        throw new Error(`The installed dependencies are missing. ${installHint}`);
+    }
+
+    const repositoryLock = readFileSync('pnpm-lock.yaml', 'utf8');
+    if (installedLock.replaceAll('\r\n', '\n') !== repositoryLock.replaceAll('\r\n', '\n')) {
+        throw new Error(`The installed dependencies are stale. ${installHint}`);
+    }
+}
+
 function checkBaselineDirection(base, head, allowIncrease) {
     const baseBaselines = git('ls-tree', base, '--', DEFAULT_HEAD_PATH)
         ? JSON.parse(git('show', `${base}:${DEFAULT_HEAD_PATH}`))
@@ -140,8 +156,14 @@ try {
         `${target}^{commit}`
     ).trim();
     const base = git('merge-base', targetCommit, head).trim();
-    console.log(`Checking ${head} against PR base ${targetCommit}`);
+    console.log(`Checking branch head ${head} for PR target ${targetCommit}`);
+    if (base !== targetCommit) {
+        console.warn(
+            `PR target ${targetCommit} differs from merge base ${base}. This build and coverage run use branch head ${head}.`
+        );
+    }
 
+    checkWorktreeInstall();
     checkBaselineDirection(base, head, option === '--allow-increase');
     pnpm('nx build web --skip-nx-cache');
     pnpm('run perf:initial-bytes:check');

@@ -406,6 +406,12 @@ public class MainActivity extends ComponentActivity {
                 root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 webView.setVisibility(View.GONE);
                 view.setFocusable(true);
+                // The fullscreen view is a wrapper around Chromium's content view. A focusable
+                // ViewGroup takes focus itself (FOCUS_BEFORE_DESCENDANTS), and then the remote's
+                // keys stop at the wrapper and never reach the page: give the inner view focus.
+                if (view instanceof ViewGroup) {
+                    ((ViewGroup) view).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                }
                 view.requestFocus();
             }
 
