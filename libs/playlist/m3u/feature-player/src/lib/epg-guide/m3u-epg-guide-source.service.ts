@@ -202,10 +202,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
             }
             const active = this.inputs()?.activeChannel();
             const isSameChannel =
-                active != null &&
-                active.id === channel.id &&
-                (isSameChannelEntry(active, channel) ||
-                    active.url === channel.url);
+                active != null && isSameChannelEntry(active, channel);
             if (!isSameChannel) {
                 this.store.dispatch(
                     ChannelActions.setActiveChannel({

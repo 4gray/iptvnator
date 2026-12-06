@@ -475,6 +475,44 @@ describe('M3uEpgGuideSourceService', () => {
             );
         });
 
+        it('switches active channel for duplicate entries sharing id and live url with different catchup settings', () => {
+            const firstCopy = makeChannel('dup', {
+                tvgId: 'dup.tv',
+                catchup: {
+                    type: 'default',
+                    days: '7',
+                    source: 'https://archive-a.example.com/dup.m3u8',
+                },
+            });
+            const secondCopy = makeChannel('dup', {
+                tvgId: 'dup.tv',
+                catchup: {
+                    type: 'default',
+                    days: '7',
+                    source: 'https://archive-b.example.com/dup.m3u8',
+                },
+            });
+            channels.set([firstCopy, secondCopy]);
+            activeChannel.set(firstCopy);
+
+            const [, secondRow] = service.channels();
+            const past2h = timedProgram('dup.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(secondRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: secondCopy,
+                    skipExternalPlayback: true,
+                })
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                2,
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
         it('does not dispatch when catch-up is unsupported or outside the archive window', () => {
             const [shiftRow, , noneRow] = service.channels();
             const past2h = timedProgram('none.tv', -2 * 60 * 60_000);
