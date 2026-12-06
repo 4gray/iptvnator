@@ -112,8 +112,8 @@ describe('MPV launch queue', () => {
 
         expect(sockets.map(commandOf)).toEqual([
             'loadfile',
-            'set_property',
             'loadfile',
+            'get_property',
         ]);
         expect(proc.kill).not.toHaveBeenCalled();
         expect(spawnMock).toHaveBeenCalledTimes(1);
