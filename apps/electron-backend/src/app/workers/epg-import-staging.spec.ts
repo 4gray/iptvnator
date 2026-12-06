@@ -1,16 +1,15 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import {
-    type ChannelCoverageWindow,
-    EpgImportStaging,
-} from './epg-import-staging';
+import { EpgImportStaging } from './epg-import-staging';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 
 function createStagingDatabaseMock() {
-    const tables: Record<string, Array<{ sequence: number; payload: string }>> =
-        {
-            epg_import_channels: [],
-            epg_import_programmes: [],
-        };
+    const tables: Record<
+        string,
+        Array<{ sequence: number; payload: string }>
+    > = {
+        epg_import_channels: [],
+        epg_import_programmes: [],
+    };
     let nextSequence = 1;
 
     const db = {
@@ -21,10 +20,11 @@ function createStagingDatabaseMock() {
             if (insertMatch) {
                 const table = insertMatch[1];
                 return {
-                    run: jest.fn((payload: string) => {
+                    run: jest.fn((row: string | { payload: string }) => {
                         tables[table].push({
                             sequence: nextSequence++,
-                            payload,
+                            payload:
+                                typeof row === 'string' ? row : row.payload,
                         });
                     }),
                 };
@@ -84,15 +84,19 @@ describe('EpgImportStaging', () => {
             },
             (rows) => {
                 appliedProgramCount += rows.length;
-            }
+            },
+            () => undefined
         );
 
-        const channels: ParsedChannel[] = Array.from({ length: 120 }, (_, i) => ({
-            id: `ch-${i}`,
-            displayName: [{ lang: '', value: `Channel ${i}` }],
-            icon: [],
-            url: [],
-        }));
+        const channels: ParsedChannel[] = Array.from(
+            { length: 120 },
+            (_, i) => ({
+                id: `ch-${i}`,
+                displayName: [{ lang: '', value: `Channel ${i}` }],
+                icon: [],
+                url: [],
+            })
+        );
         staging.insertChannels(channels);
 
         const batch = Array.from({ length: 1000 }, (_, i) => makeProgram(i));
@@ -128,6 +132,7 @@ describe('EpgImportStaging', () => {
         const staging = new EpgImportStaging(
             db,
             () => undefined,
+            () => undefined,
             () => undefined
         );
         staging.insertChannels([
@@ -160,221 +165,43 @@ describe('EpgImportStaging', () => {
         ).toThrow('EPG import cancelled');
     });
 
-    it('merges contiguous programmes and invokes clearChannelWindows between channel and programme phases', () => {
-        const db = createStagingDatabaseMock();
+    it('clears covered rows after channel metadata and before inserting programmes', () => {
         const phases: string[] = [];
-        const recordedWindows = new Map<
-            string,
-            readonly ChannelCoverageWindow[]
-        >();
         const staging = new EpgImportStaging(
-            db,
+            createStagingDatabaseMock(),
+            () => phases.push('channels'),
+            () => phases.push('programmes'),
+            () => phases.push('replacement')
+        );
+        staging.insertChannels([
+            { id: 'ch-1', displayName: [], icon: [], url: [] },
+        ]);
+        staging.insertPrograms([makeProgram(1)]);
+
+        staging.commit();
+
+        expect(phases).toEqual(['channels', 'replacement', 'programmes']);
+    });
+
+    it('checks cancellation after channel metadata and before clearing covered rows', () => {
+        const replace = jest.fn();
+        let aborted = false;
+        const staging = new EpgImportStaging(
+            createStagingDatabaseMock(),
             () => {
-                phases.push('channels');
+                aborted = true;
             },
-            () => {
-                phases.push('programmes');
-            },
-            (channelId, windows) => {
-                phases.push(`clear:${channelId}`);
-                recordedWindows.set(channelId, windows);
-            }
+            () => undefined,
+            replace
         );
-
         staging.insertChannels([
-            {
-                id: 'ch-1',
-                displayName: [{ lang: '', value: 'Channel 1' }],
-                icon: [],
-                url: [],
-            },
+            { id: 'ch-1', displayName: [], icon: [], url: [] },
         ]);
-        staging.insertPrograms([
-            makeProgram(1, {
-                start: '2026-12-05T16:00:00Z',
-                stop: '2026-12-05T18:00:00Z',
-            }),
-            makeProgram(2, {
-                start: '2026-12-05T18:00:00.000Z',
-                stop: '2026-12-06T12:00:00.000Z',
-            }),
-        ]);
+        staging.insertPrograms([makeProgram(1)]);
 
-        staging.commit();
-
-        expect(phases).toEqual(['channels', 'clear:ch-1', 'programmes']);
-        expect(recordedWindows.get('ch-1')).toEqual([
-            {
-                start: '2026-12-05T16:00:00.000Z',
-                stop: '2026-12-06T12:00:00.000Z',
-            },
-        ]);
-    });
-
-    it('merges out-of-order islands within 24h while keeping >24h sparse gaps disjoint', () => {
-        const db = createStagingDatabaseMock();
-        const recordedWindows = new Map<
-            string,
-            readonly ChannelCoverageWindow[]
-        >();
-        const staging = new EpgImportStaging(
-            db,
-            () => undefined,
-            () => undefined,
-            (channelId, windows) => {
-                recordedWindows.set(channelId, windows);
-            }
-        );
-
-        staging.insertPrograms([
-            makeProgram(1, {
-                channel: 'ch-gap',
-                start: '2026-12-01T00:00:00Z',
-                stop: '2026-12-01T02:00:00Z',
-            }),
-            makeProgram(2, {
-                channel: 'ch-gap',
-                start: '2026-12-05T00:00:00Z',
-                stop: '2026-12-05T02:00:00Z',
-            }),
-            makeProgram(3, {
-                channel: 'ch-bridge',
-                start: '2026-12-01T00:00:00Z',
-                stop: '2026-12-01T02:00:00Z',
-            }),
-            makeProgram(4, {
-                channel: 'ch-bridge',
-                start: '2026-12-02T12:00:00Z',
-                stop: '2026-12-02T14:00:00Z',
-            }),
-            // Out-of-order bridge within 24h of both sides
-            makeProgram(5, {
-                channel: 'ch-bridge',
-                start: '2026-12-01T18:00:00Z',
-                stop: '2026-12-01T20:00:00Z',
-            }),
-        ]);
-
-        staging.commit();
-
-        expect(recordedWindows.get('ch-gap')).toEqual([
-            {
-                start: '2026-12-01T00:00:00.000Z',
-                stop: '2026-12-01T02:00:00.000Z',
-            },
-            {
-                start: '2026-12-05T00:00:00.000Z',
-                stop: '2026-12-05T02:00:00.000Z',
-            },
-        ]);
-        expect(recordedWindows.get('ch-bridge')).toEqual([
-            {
-                start: '2026-12-01T00:00:00.000Z',
-                stop: '2026-12-02T14:00:00.000Z',
-            },
-        ]);
-    });
-
-    it('ignores invalid coverage rows and passes only valid channel windows to clearChannelWindows', () => {
-        const db = createStagingDatabaseMock();
-        const recordedWindows = new Map<
-            string,
-            readonly ChannelCoverageWindow[]
-        >();
-        const staging = new EpgImportStaging(
-            db,
-            () => undefined,
-            () => undefined,
-            (channelId, windows) => {
-                recordedWindows.set(channelId, windows);
-            }
-        );
-
-        staging.insertChannels([
-            {
-                id: 'ch-ok',
-                displayName: [{ lang: '', value: 'Channel OK' }],
-                icon: [],
-                url: [],
-            },
-        ]);
-        staging.insertPrograms([
-            makeProgram(1, { channel: '' }),
-            makeProgram(2, { channel: 'ch-bad', start: '', stop: '' }),
-            makeProgram(3, {
-                channel: 'ch-bad',
-                start: 'not-a-date',
-                stop: '2026-12-01T02:00:00Z',
-            }),
-            makeProgram(4, {
-                channel: 'ch-bad',
-                start: '2026-12-01T02:00:00Z',
-                stop: '2026-12-01T02:00:00Z',
-            }),
-            makeProgram(5, {
-                channel: 'ch-bad',
-                start: '2026-12-01T03:00:00Z',
-                stop: '2026-12-01T02:00:00Z',
-            }),
-            makeProgram(6, {
-                channel: 'ch-ok',
-                start: '2026-12-01T00:00:00Z',
-                stop: '2026-12-01T01:00:00Z',
-            }),
-        ]);
-
-        staging.commit();
-
-        expect(Array.from(recordedWindows.keys())).toEqual(['ch-ok']);
-        expect(recordedWindows.get('ch-ok')).toEqual([
-            {
-                start: '2026-12-01T00:00:00.000Z',
-                stop: '2026-12-01T01:00:00.000Z',
-            },
-        ]);
-    });
-
-    it('aborts clearChannelWindows when cancelled', () => {
-        const db = createStagingDatabaseMock();
-        const recordedWindows = new Map<
-            string,
-            readonly ChannelCoverageWindow[]
-        >();
-        const staging = new EpgImportStaging(
-            db,
-            () => undefined,
-            () => undefined,
-            (channelId, windows) => {
-                recordedWindows.set(channelId, windows);
-            }
-        );
-
-        staging.insertChannels([
-            {
-                id: 'ch-ok',
-                displayName: [{ lang: '', value: 'Channel OK' }],
-                icon: [],
-                url: [],
-            },
-        ]);
-        staging.insertPrograms([
-            makeProgram(1, {
-                channel: 'ch-ok',
-                start: '2026-12-01T00:00:00Z',
-                stop: '2026-12-01T01:00:00Z',
-            }),
-        ]);
-
-        let abortOnClear = false;
         expect(() =>
-            staging.commit(undefined, {
-                shouldAbort: () => {
-                    const abort = abortOnClear;
-                    abortOnClear = true;
-                    return abort;
-                },
-            })
+            staging.commit(undefined, { shouldAbort: () => aborted })
         ).toThrow('EPG import cancelled');
-        expect(recordedWindows.size).toBe(0);
+        expect(replace).not.toHaveBeenCalled();
     });
 });

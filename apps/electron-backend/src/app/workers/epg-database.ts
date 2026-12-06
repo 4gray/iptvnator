@@ -1,11 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
-import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import {
-    type ChannelCoverageWindow,
-    EpgImportStaging,
-} from './epg-import-staging';
+    epgProgrammeTitle,
+    type ParsedChannel,
+    type ParsedProgram,
+} from './epg-streaming-parser';
+import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
+import { DELETE_OVERLAPPED_EPG_PROGRAMMES } from './epg-import-coverage';
+import { EpgImportStaging } from './epg-import-staging';
 
 /**
  * Database helper for worker-owned EPG operations.
@@ -20,8 +22,8 @@ export class EpgDatabase {
     private readonly deleteChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly insertProgramStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
-    private readonly deleteTodayAndFutureStmt: BetterSqlite3.Statement;
-    private readonly deleteCoveredChannelWindowStmt: BetterSqlite3.Statement;
+    private readonly deleteExpiredProgrammesStmt: BetterSqlite3.Statement;
+    private readonly canUpsertProgrammes: boolean;
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
@@ -78,10 +80,10 @@ export class EpgDatabase {
         // The upsert (instead of INSERT OR REPLACE) keeps the epg_programs_fts
         // triggers consistent: REPLACE deletes rows without firing the delete
         // trigger unless recursive_triggers is enabled, leaving ghost FTS rows.
-        const dedupIndexReady = this.ensureProgramDedupIndex();
+        this.canUpsertProgrammes = this.ensureProgramDedupIndex();
 
         this.insertProgramStmt = this.db.prepare(
-            dedupIndexReady
+            this.canUpsertProgrammes
                 ? `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
@@ -115,42 +117,26 @@ export class EpgDatabase {
               )
         `);
 
-        this.deleteTodayAndFutureStmt = this.db.prepare(`
+        this.deleteExpiredProgrammesStmt = this.db.prepare(`
             DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND (start >= date('now') OR start < date('now', '-7 days'))
-        `);
-
-        // Replace cached rows for the same source & channel overlapping an
-        // incoming import's covered time range (e.g. catch-up revisions or
-        // local-midnight shifts before UTC date('now')), while keeping earlier
-        // archive days omitted by forward-only feeds. datetime() compares by
-        // instant across Z, .000Z and legacy offset strings.
-        this.deleteCoveredChannelWindowStmt = this.db.prepare(`
-            DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND channel_id = ?
-              AND datetime(start) < datetime(?)
-              AND datetime(stop) > datetime(?)
+            WHERE source_url = ? AND start < date('now', '-7 days')
         `);
     }
 
     /**
-     * Insert a batch of channels. When `clearTodayAndFuture` is true, the
-     * selective delete (today+future and older-than-7-days) runs inside the
-     * same transaction as this batch. Streaming imports use createImport()
-     * to keep all batches and source replacement in one final transaction.
+     * Insert a batch of channels. The first batch of a refresh replaces source
+     * metadata and prunes the expired archive in the publication transaction.
      */
     insertChannels(
         channels: ParsedChannel[],
         sourceUrl: string,
-        clearTodayAndFuture = false
+        refreshSource = false
     ): void {
         const applyBatch = (batch: ParsedChannel[]) => {
             this.dropLegacyDedupIndexIfPending();
-            if (clearTodayAndFuture) {
+            if (refreshSource) {
                 restoreSurvivingChannelMetadata(this.db, sourceUrl);
-                this.deleteTodayAndFutureStmt.run(sourceUrl);
+                this.deleteExpiredProgrammesStmt.run(sourceUrl);
                 this.deleteChannelSourcesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
@@ -205,7 +191,7 @@ export class EpgDatabase {
             for (const program of batch) {
                 if (!this.knownChannelIds.has(program.channel)) continue;
 
-                const title = program.title?.[0]?.value || 'Unknown';
+                const title = epgProgrammeTitle(program);
                 const description = program.desc?.[0]?.value || null;
                 const category = program.category?.[0]?.value || null;
                 const iconUrl = program.icon?.[0]?.src || null;
@@ -243,36 +229,6 @@ export class EpgDatabase {
         return insertedCount;
     }
 
-    /**
-     * Remove cached rows for `channelId` whose [start, stop) overlaps any
-     * covered window in the incoming feed, preserving earlier archive days.
-     */
-    clearCoveredChannelWindows(
-        sourceUrl: string,
-        channelId: string,
-        windows: readonly ChannelCoverageWindow[]
-    ): void {
-        if (!this.knownChannelIds.has(channelId) || windows.length === 0) {
-            return;
-        }
-        const apply = () => {
-            this.dropLegacyDedupIndexIfPending();
-            for (const window of windows) {
-                this.deleteCoveredChannelWindowStmt.run(
-                    sourceUrl,
-                    channelId,
-                    window.stop,
-                    window.start
-                );
-            }
-        };
-        if (this.db.inTransaction) {
-            apply();
-            return;
-        }
-        this.db.transaction(apply)();
-    }
-
     createImport(sourceUrl: string): EpgImportStaging {
         return new EpgImportStaging(
             this.db,
@@ -281,8 +237,11 @@ export class EpgDatabase {
             (programmes) => {
                 this.insertPrograms(programmes, sourceUrl, true);
             },
-            (channelId, windows) => {
-                this.clearCoveredChannelWindows(sourceUrl, channelId, windows);
+            () => {
+                this.db.prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES).run({
+                    sourceUrl,
+                    canUpsert: this.canUpsertProgrammes ? 1 : 0,
+                });
             }
         );
     }

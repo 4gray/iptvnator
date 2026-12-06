@@ -88,11 +88,15 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         );
         expect(result.fts).toEqual({ count: 1001 });
     }, 30000);
-    it('keeps the existing channel-only feed semantics', () => {
+    it('prunes expired listings while keeping uncovered programmes on a channel-only refresh', () => {
         const result = runScenario('valid', 0);
         expect(result.outcome).toBe('EPG_COMPLETE');
-        expect(result.programmeCount).toEqual({ count: 2 });
-        expect(result.titles).toEqual(['Other programme', 'Previous archive']);
+        expect(result.programmeCount).toEqual({ count: 3 });
+        expect(result.titles).toEqual([
+            'Other programme',
+            'Previous archive',
+            'Previous programme',
+        ]);
         expect(result.fts).toEqual({ count: 0 });
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
@@ -123,7 +127,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.fts).toEqual({ count: 1001 });
         expect(result.programmeCount).toEqual({ count: 1003 });
     }, 30000);
-    it('imports 137,000 programmes with a 64 MiB V8 old-generation limit', () => {
+    it('imports 137,000 sparse programmes with a 64 MiB V8 old-generation limit', () => {
         const result = runScenario('valid', 137000);
         expect(result.outcome).toBe('EPG_COMPLETE');
         expect(result.programmeCount).toEqual({ count: 137002 });

@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns';
 import { SaxesParser, SaxesTagPlain } from 'saxes';
 
 export interface ParsedTextValue {
@@ -41,54 +42,37 @@ export interface ParsedProgram {
     rating: ParsedRating[];
 }
 
-const ISO_WITHOUT_OFFSET =
-    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+export function epgProgrammeTitle(programme: ParsedProgram): string {
+    return programme.title?.[0]?.value || 'Unknown';
+}
 
-/**
- * Parse XMLTV datetime format to ISO string
- * Format: YYYYMMDDHHmmss +HHMM or YYYYMMDDHHmmss
- */
-export function parseXmltvDate(dateStr: string): string {
-    if (!dateStr) return '';
+const XMLTV_DATE =
+    /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-](?:[01]\d|2[0-3])[0-5]\d))?$/;
+const ISO_DATE_TIME =
+    /^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
 
-    const match = dateStr.match(
-        /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?$/
-    );
-
-    if (!match) {
-        // SQLite treats offset-less ISO date-times as UTC. Give JS the same instant.
-        return ISO_WITHOUT_OFFSET.test(dateStr)
-            ? `${dateStr.replace(' ', 'T')}Z`
-            : dateStr;
-    }
-
-    const [, year, month, day, hour, minute, second, tz] = match;
-
-    if (tz) {
-        // Normalise to UTC so all stored timestamps have a consistent
-        // representation.  Without this, lexicographic comparisons in the
-        // SQL queries (e.g. lte(start, now)) produce incorrect results
-        // when offset-containing strings like "+01:00" are compared against
-        // the always-UTC `now` string.
-        // The sign is parsed from the string rather than derived from the
-        // hours value: Math.sign(0) would silently drop the minutes of
-        // offsets like "+0030".
-        const offsetSign = tz.startsWith('-') ? -1 : 1;
-        const offsetTotalMinutes =
-            offsetSign *
-            (Number(tz.slice(1, 3)) * 60 + Number(tz.slice(3)));
-        const utcMs = Date.UTC(
-            Number(year),
-            Number(month) - 1,
-            Number(day),
-            Number(hour),
-            Number(minute) - offsetTotalMinutes,
-            Number(second)
+/** Parse basic XMLTV timestamps and ISO variants. Missing offsets mean UTC. */
+export function parseXmltvDate(input: string): string {
+    const value = input.trim();
+    const xmltv = XMLTV_DATE.exec(value);
+    if (xmltv) {
+        const [, year, month, day, hour, minute, second, offset] = xmltv;
+        return normalizeIsoDateTime(
+            `${year}-${month}-${day}T${hour}:${minute}:${second}`,
+            offset
         );
-        return new Date(utcMs).toISOString();
     }
 
-    return `${year}-${month}-${day}T${hour}:${minute}:${second}Z`;
+    const iso = ISO_DATE_TIME.exec(value);
+    return iso ? normalizeIsoDateTime(iso[1].replace(' ', 'T'), iso[2]) : '';
+}
+
+function normalizeIsoDateTime(dateTime: string, offset = 'Z'): string {
+    // parseISO accepts compact offsets. SQLite needs an ISO timestamp it can read.
+    const normalized = dateTime + offset;
+    const date = parseISO(normalized);
+    if (!Number.isFinite(date.getTime())) return '';
+    return offset === 'Z' ? normalized : date.toISOString();
 }
 
 /**

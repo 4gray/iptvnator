@@ -129,11 +129,15 @@ export async function runEpgImportScenario(
         (_, index) =>
             `<channel id="${index === 0 ? 'shared' : `new-${index}`}"><display-name>Updated ${index}</display-name></channel>`
     ).join('');
-    const programmes = Array.from(
-        { length: programmeCount },
-        (_, index) =>
-            `<programme channel="shared" start="20990101000000 +0000" stop="20990101010000 +0000"><title>New ${index}</title></programme>`
-    ).join('');
+    const programmes = Array.from({ length: programmeCount }, (_, index) => {
+        const hours = programmeCount > 1001 ? index * 48 : 0;
+        const timestamp = (offset: number) =>
+            new Date(Date.UTC(2099, 0, 1, hours + offset))
+                .toISOString()
+                .slice(0, 19)
+                .replace(/[-T:]/g, '') + ' +0000';
+        return `<programme channel="shared" start="${timestamp(0)}" stop="${timestamp(1)}"><title>New ${index}</title></programme>`;
+    }).join('');
     const ending =
         scenario === 'malformed'
             ? '<broken></tv>'

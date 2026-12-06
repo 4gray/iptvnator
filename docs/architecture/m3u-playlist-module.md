@@ -2070,13 +2070,20 @@ replacement. A truncated stream, invalid XML, empty feed or worker terminated
 before publication leaves the previous guide available. Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
 final commit reads bounded batches instead of loading the whole feed into JS
-memory. The existing source isolation and seven-day archive policy still apply.
-UTF-8 decoding retains partial code points across decoded stream chunks.
-The XMLTV parser treats offset-less ISO date-times as UTC so historical coverage
-replacement and SQLite guide queries use the same instants. Progress
-counts describe staged rows, not visible rows; success is sent only after commit
-and connection close. An empty feed remains an error. Channel-only feeds keep
-the existing replacement semantics.
+memory. Before publication the worker builds per-channel coverage in file-backed
+temporary tables by merging only overlapping or adjacent incoming programmes.
+Uncovered listings remain available, including listings from channels omitted
+by the refresh and feeds with channels but no programmes. The seven-day archive
+expiry still applies. Listings are replaced only when they overlap the incoming
+coverage for the same source and channel. Listings present under the same
+deduplication key use the existing metadata upsert, which skips unchanged rows.
+
+The parser normalizes XMLTV timestamps before staging. Missing offsets mean UTC.
+Programmes without a valid start and a later end are skipped. Overlap comparisons
+use subsecond precision and preserve exact boundary touches. UTF-8 decoding
+retains partial code points across decoded stream chunks. Progress counts describe
+parsed and staged rows, not visible rows. Success is sent only after commit and
+connection close. A feed with no channels remains an error.
 
 Temporary storage grows with the serialized feed (in addition to live database
 and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.

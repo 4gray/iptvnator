@@ -97,10 +97,9 @@ describe('EpgDatabase', () => {
         const preparedSql = database.prepare.mock.calls.map(([sql]) =>
             normalizeSql(sql)
         );
-        const deleteTodayAndFutureSql = normalizeSql(`
+        const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND (start >= date('now') OR start < date('now', '-7 days'))
+            WHERE source_url = ? AND start < date('now', '-7 days')
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
@@ -116,7 +115,7 @@ describe('EpgDatabase', () => {
               )
         `);
 
-        expect(preparedSql).toContain(deleteTodayAndFutureSql);
+        expect(preparedSql).toContain(deleteExpiredProgrammesSql);
         expect(preparedSql).toContain(deleteOrphanChannelsSql);
         // A refresh must not wipe the whole source: the last 7 days of
         // programmes stay behind so catch-up remains browsable (#1138),
@@ -127,7 +126,7 @@ describe('EpgDatabase', () => {
         expect(preparedSql).not.toContain(
             'DELETE FROM epg_channels WHERE source_url = ?'
         );
-        expect(statements.get(deleteTodayAndFutureSql)).toHaveBeenCalledWith(
+        expect(statements.get(deleteExpiredProgrammesSql)).toHaveBeenCalledWith(
             sourceUrl
         );
         expect(statements.get(deleteOrphanChannelsSql)).toHaveBeenCalledWith(
@@ -417,53 +416,6 @@ describe('EpgDatabase', () => {
         );
     });
 
-    it('clears covered windows only for known channels', () => {
-        const sourceUrl = 'https://example.com/guide.xml';
-        const { Database, database, statements } = createEpgDatabaseMock({
-            dedupIndexExists: true,
-        });
-        const epgDb = new EpgDatabase(Database);
-
-        epgDb.insertChannels(
-            [
-                {
-                    id: 'ch-known',
-                    displayName: [{ lang: '', value: 'Known' }],
-                    icon: [],
-                    url: [],
-                },
-            ],
-            sourceUrl,
-            true
-        );
-
-        const deleteWindowSql = normalizeSql(`
-            DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND channel_id = ?
-              AND datetime(start) < datetime(?)
-              AND datetime(stop) > datetime(?)
-        `);
-        const deleteWindowStmt = statements.get(deleteWindowSql);
-        expect(deleteWindowStmt).toBeDefined();
-
-        epgDb.clearCoveredChannelWindows(sourceUrl, 'ch-unknown', [
-            { start: '2026-12-05T16:00:00.000Z', stop: '2026-12-06T00:00:00.000Z' },
-        ]);
-        expect(deleteWindowStmt).not.toHaveBeenCalled();
-
-        epgDb.clearCoveredChannelWindows(sourceUrl, 'ch-known', [
-            { start: '2026-12-05T16:00:00.000Z', stop: '2026-12-06T00:00:00.000Z' },
-        ]);
-        expect(deleteWindowStmt).toHaveBeenCalledWith(
-            sourceUrl,
-            'ch-known',
-            '2026-12-06T00:00:00.000Z',
-            '2026-12-05T16:00:00.000Z'
-        );
-        expect(database.transaction).toHaveBeenCalled();
-    });
-
     it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {
         const moduleUrl = pathToFileURL(
             resolve(__dirname, 'test-stubs/epg-coverage-replacement-scenario.ts')
@@ -520,6 +472,18 @@ describe('EpgDatabase', () => {
         expect(result.orphanRows.map((row) => row.title)).toEqual([
             'Kept Archive',
         ]);
+        expect(result.gapTitles).toEqual([
+            ['Left Slot', 'Small Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Exact Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Long Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Same-Day Gap Archive', 'Right Slot'],
+        ]);
+        expect(result.precisionTitles).toEqual([
+            'Exact Boundary',
+            'Subsecond Correction',
+        ]);
+        expect(result.invalidTitles).toEqual(['Valid Archive']);
+        expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);
     }, 30000);
 });

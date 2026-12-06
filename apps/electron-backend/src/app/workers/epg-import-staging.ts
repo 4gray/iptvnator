@@ -1,22 +1,14 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { EpgImportCancelledError } from './epg-cancel-signal';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import { PREPARE_EPG_COVERAGE } from './epg-import-coverage';
+import {
+    epgProgrammeTitle,
+    type ParsedChannel,
+    type ParsedProgram,
+} from './epg-streaming-parser';
 
 type StagingTable = 'epg_import_channels' | 'epg_import_programmes';
 type StagedRow = { sequence: number; payload: string };
-
-export interface ChannelCoverageWindow {
-    readonly start: string;
-    readonly stop: string;
-}
-
-interface MutableCoverageInterval {
-    startMs: number;
-    stopMs: number;
-}
-
-/** Merge adjacent programmes separated by <= 24h so sparse multi-day holes keep cached middle days intact. */
-const COVERAGE_MERGE_GAP_MS = 24 * 60 * 60 * 1000;
 
 export interface EpgCommitCancelHooks {
     shouldAbort?: () => boolean;
@@ -26,10 +18,6 @@ export interface EpgCommitCancelHooks {
 /** Keeps streamed batches off the live guide until the entire XML is valid. */
 export class EpgImportStaging {
     private committed = false;
-    private readonly channelCoverage = new Map<
-        string,
-        MutableCoverageInterval[]
-    >();
     private readonly stageChannels: (rows: ParsedChannel[]) => void;
     private readonly stageProgrammes: (rows: ParsedProgram[]) => void;
 
@@ -40,10 +28,7 @@ export class EpgImportStaging {
             clear: boolean
         ) => void,
         private readonly applyProgrammes: (rows: ParsedProgram[]) => void,
-        private readonly clearChannelWindows?: (
-            channelId: string,
-            windows: readonly ChannelCoverageWindow[]
-        ) => void
+        private readonly replaceCoveredProgrammes: () => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
         // hold no live-database write lock while the source is downloading.
@@ -54,11 +39,46 @@ export class EpgImportStaging {
                 sequence INTEGER PRIMARY KEY, payload TEXT NOT NULL
             );
             CREATE TEMP TABLE epg_import_programmes (
-                sequence INTEGER PRIMARY KEY, payload TEXT NOT NULL
+                sequence INTEGER PRIMARY KEY,
+                payload TEXT NOT NULL,
+                channel_id TEXT NOT NULL,
+                start TEXT NOT NULL,
+                title TEXT NOT NULL,
+                start_at REAL NOT NULL,
+                stop_at REAL NOT NULL
             );
+            CREATE TEMP TABLE epg_import_coverage (
+                channel_id TEXT NOT NULL,
+                start_at REAL NOT NULL,
+                stop_at REAL NOT NULL,
+                PRIMARY KEY (channel_id, start_at)
+            ) WITHOUT ROWID;
         `);
-        this.stageChannels = this.createWriter('epg_import_channels');
-        this.stageProgrammes = this.createWriter('epg_import_programmes');
+        const stageChannel = db.prepare(
+            'INSERT INTO epg_import_channels (payload) VALUES (?)'
+        );
+        this.stageChannels = db.transaction((rows: ParsedChannel[]) => {
+            for (const row of rows) stageChannel.run(JSON.stringify(row));
+        });
+
+        const stageProgramme = db.prepare(`
+            INSERT INTO epg_import_programmes
+                (payload, channel_id, start, title, start_at, stop_at)
+            SELECT @payload, @channel, @start, @title,
+                   unixepoch(@start, 'subsec'), unixepoch(@stop, 'subsec')
+            WHERE unixepoch(@start, 'subsec') < unixepoch(@stop, 'subsec')
+        `);
+        this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
+            for (const row of rows) {
+                stageProgramme.run({
+                    payload: JSON.stringify(row),
+                    channel: row.channel,
+                    start: row.start,
+                    stop: row.stop,
+                    title: epgProgrammeTitle(row),
+                });
+            }
+        });
     }
 
     insertChannels(rows: ParsedChannel[]): void {
@@ -69,7 +89,6 @@ export class EpgImportStaging {
     insertPrograms(rows: ParsedProgram[]): void {
         this.assertPending();
         this.stageProgrammes(rows);
-        this.recordCoverage(rows);
     }
 
     commit(
@@ -77,48 +96,32 @@ export class EpgImportStaging {
         cancelHooks?: EpgCommitCancelHooks
     ): void {
         this.assertPending();
+        this.assertNotCancelled(cancelHooks);
+        this.db.exec(PREPARE_EPG_COVERAGE);
+        this.assertNotCancelled(cancelHooks);
         this.db.transaction(() => {
             let clear = true;
             this.readBatches<ParsedChannel>(
                 'epg_import_channels',
                 100,
                 (rows) => {
-                    if (cancelHooks?.shouldAbort?.()) {
-                        throw new EpgImportCancelledError();
-                    }
+                    this.assertNotCancelled(cancelHooks);
                     this.applyChannels(rows, clear);
                     clear = false;
                 }
             );
-            if (this.clearChannelWindows) {
-                for (const [channelId, intervals] of this.channelCoverage) {
-                    if (cancelHooks?.shouldAbort?.()) {
-                        throw new EpgImportCancelledError();
-                    }
-                    this.clearChannelWindows(
-                        channelId,
-                        intervals.map(({ startMs, stopMs }) => ({
-                            start: new Date(startMs).toISOString(),
-                            stop: new Date(stopMs).toISOString(),
-                        }))
-                    );
-                }
-            }
+            this.assertNotCancelled(cancelHooks);
+            this.replaceCoveredProgrammes();
             let committedPrograms = 0;
             let nextReportAt = 10_000;
             this.readBatches<ParsedProgram>(
                 'epg_import_programmes',
                 1000,
                 (rows) => {
-                    if (cancelHooks?.shouldAbort?.()) {
-                        throw new EpgImportCancelledError();
-                    }
+                    this.assertNotCancelled(cancelHooks);
                     this.applyProgrammes(rows);
                     committedPrograms += rows.length;
-                    if (
-                        onCommitProgress &&
-                        committedPrograms >= nextReportAt
-                    ) {
+                    if (onCommitProgress && committedPrograms >= nextReportAt) {
                         onCommitProgress(committedPrograms);
                         nextReportAt = committedPrograms + 10_000;
                     }
@@ -133,13 +136,10 @@ export class EpgImportStaging {
         // after a parse error, failed commit or worker termination.
     }
 
-    private createWriter<T>(table: StagingTable): (rows: T[]) => void {
-        const insert = this.db.prepare(
-            `INSERT INTO ${table} (payload) VALUES (?)`
-        );
-        return this.db.transaction((rows: T[]) => {
-            for (const row of rows) insert.run(JSON.stringify(row));
-        });
+    private assertNotCancelled(cancelHooks?: EpgCommitCancelHooks): void {
+        if (cancelHooks?.shouldAbort?.()) {
+            throw new EpgImportCancelledError();
+        }
     }
 
     private readBatches<T>(
@@ -162,56 +162,5 @@ export class EpgImportStaging {
 
     private assertPending(): void {
         if (this.committed) throw new Error('EPG import has already committed');
-    }
-
-    private recordCoverage(rows: ParsedProgram[]): void {
-        for (const row of rows) {
-            if (!row.channel) continue;
-            const startMs = Date.parse(row.start);
-            const stopMs = Date.parse(row.stop);
-            if (
-                !Number.isFinite(startMs) ||
-                !Number.isFinite(stopMs) ||
-                stopMs <= startMs
-            ) {
-                continue;
-            }
-            const intervals = this.channelCoverage.get(row.channel);
-            if (!intervals) {
-                this.channelCoverage.set(row.channel, [{ startMs, stopMs }]);
-                continue;
-            }
-            const last = intervals[intervals.length - 1];
-            if (startMs >= last.startMs) {
-                if (startMs <= last.stopMs + COVERAGE_MERGE_GAP_MS) {
-                    if (stopMs > last.stopMs) last.stopMs = stopMs;
-                } else {
-                    intervals.push({ startMs, stopMs });
-                }
-                continue;
-            }
-            let insertAt = 0;
-            while (
-                insertAt < intervals.length &&
-                intervals[insertAt].stopMs + COVERAGE_MERGE_GAP_MS < startMs
-            ) {
-                insertAt++;
-            }
-            let mergedStart = startMs;
-            let mergedStop = stopMs;
-            let endAt = insertAt;
-            while (
-                endAt < intervals.length &&
-                intervals[endAt].startMs <= mergedStop + COVERAGE_MERGE_GAP_MS
-            ) {
-                mergedStart = Math.min(mergedStart, intervals[endAt].startMs);
-                mergedStop = Math.max(mergedStop, intervals[endAt].stopMs);
-                endAt++;
-            }
-            intervals.splice(insertAt, endAt - insertAt, {
-                startMs: mergedStart,
-                stopMs: mergedStop,
-            });
-        }
     }
 }
