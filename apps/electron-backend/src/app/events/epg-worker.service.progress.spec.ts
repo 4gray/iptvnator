@@ -292,12 +292,12 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             });
             worker.emit('message', {
                 type: 'EPG_COMMIT_START',
-                stats: { totalChannels: 12, totalPrograms: 25000 },
+                stats: { totalChannels: 12, totalPrograms: 18000 },
             });
             worker.emit('message', {
                 type: 'EPG_COMMIT_PROGRESS',
                 committedPrograms: 10000,
-                stats: { totalChannels: 12, totalPrograms: 25000 },
+                stats: { totalChannels: 12, totalPrograms: 18000 },
             });
             worker.emit('message', {
                 type: 'EPG_COMPLETE',
@@ -323,13 +323,13 @@ describe('EpgWorkerService timeout and progress reporting', () => {
                     status: 'loading',
                     phase: 'saving',
                     committedPrograms: 0,
-                    stats: { totalChannels: 12, totalPrograms: 25000 },
+                    stats: { totalChannels: 12, totalPrograms: 18000 },
                 }),
                 expect.objectContaining({
                     status: 'loading',
                     phase: 'saving',
                     committedPrograms: 10000,
-                    stats: { totalChannels: 12, totalPrograms: 25000 },
+                    stats: { totalChannels: 12, totalPrograms: 18000 },
                 }),
                 expect.objectContaining({
                     status: 'complete',
@@ -1132,6 +1132,10 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             const fetchPromise = service.fetchEpgFromUrl(url);
             const worker = mockWorkerInstances[0];
             worker.emit('message', { type: 'READY' });
+            worker.emit('message', {
+                type: 'EPG_PROGRESS',
+                stats: { totalChannels: 5, totalPrograms: 20_000 },
+            });
             worker.emit('message', {
                 type: 'EPG_COMMIT_START',
                 stats: { totalChannels: 5, totalPrograms: 250 },

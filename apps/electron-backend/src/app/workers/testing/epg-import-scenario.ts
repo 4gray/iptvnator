@@ -121,6 +121,11 @@ export async function runEpgImportScenario(
                     stop: '2099-01-04T14:00:00+0100',
                 },
                 {
+                    ...programme('Compact Offset Archive'),
+                    start: '2099-01-04T12:00:00Z',
+                    stop: '',
+                },
+                {
                     ...programme('Malformed Cached End'),
                     start: '2099-01-04T16:00:00Z',
                     stop: 'invalid',
@@ -201,7 +206,8 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
               <programme channel="shared" start="2099-01-02T04:30:00Z" stop="2099-01-02T06:00:00Z"><title>Timed Replacement</title></programme>
               <programme channel="shared" start="2099-01-02T04:45:00Z"><title>Search Marker During Broadcast</title></programme>
-              <programme channel="shared" start="2099-01-04T10:00:00Z" stop="2099-01-04T11:00:00Z"><title>Offsetless Archive</title></programme>
+              <programme channel="shared" start="2099-01-04 10:00:00 +00:00" stop="2099-01-04 11:00:00 +00:00"><title>Offsetless Archive</title></programme>
+              <programme channel="shared" start="2099-01-04 10:00:00 +00:00"><title>Offsetless Archive</title><desc>Latest Description</desc></programme>
               <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
               <programme channel="shared" start="2099-01-04T16:00:00Z" stop="2099-01-04T17:00:00Z"><title>Replacement of Malformed End</title></programme>
               </tv>`

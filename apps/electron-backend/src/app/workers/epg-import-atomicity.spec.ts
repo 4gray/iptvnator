@@ -143,8 +143,9 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                 expect.objectContaining({
                     title: 'Offsetless Archive',
                     id: priorProgrammeId('Offsetless Archive'),
-                    start: '2099-01-04T10:00:00Z',
-                    stop: '2099-01-04T11:00:00Z',
+                    start: '2099-01-04T10:00:00.000Z',
+                    stop: '2099-01-04T11:00:00.000Z',
+                    description: 'Latest Description',
                 }),
                 expect.objectContaining({
                     title: 'Compact Offset Archive',
@@ -159,6 +160,8 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.after.programmes).toEqual(
             result.failedSnapshot.programmes
         );
+        expect(result.parsedProgrammes).toBe(11);
+        expect(result.stagedProgrammes).toBe(9);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');

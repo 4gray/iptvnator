@@ -67,6 +67,8 @@ export async function runScenarioWorker(
         },
     });
     let progressEvents = 0;
+    let stagedProgrammes: number | undefined;
+    let parsedProgrammes: number | undefined;
     const commitProgressCounts: number[] = [];
     let workerError: string | undefined;
     let readDuringPublish: unknown;
@@ -109,6 +111,8 @@ export async function runScenarioWorker(
                         sqlite.pragma('user_version = 1');
                         finish('CANCELLED');
                     }
+                } else if (message.type === 'EPG_COMMIT_START') {
+                    stagedProgrammes = message.stats?.totalPrograms;
                 } else if (
                     message.type === 'EPG_COMMIT_PROGRESS' &&
                     typeof message.committedPrograms === 'number'
@@ -128,6 +132,7 @@ export async function runScenarioWorker(
                 ) {
                     workerError = message.error;
                     metrics = message.testMetrics;
+                    parsedProgrammes = message.stats?.totalPrograms;
                     finish(message.type);
                 }
             });
@@ -140,6 +145,8 @@ export async function runScenarioWorker(
         return {
             outcome,
             progressEvents,
+            stagedProgrammes,
+            parsedProgrammes,
             commitProgressCounts,
             workerError,
             readDuringPublish,

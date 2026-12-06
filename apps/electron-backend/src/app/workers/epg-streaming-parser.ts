@@ -48,8 +48,9 @@ export function epgProgrammeTitle(programme: ParsedProgram): string {
 
 const XMLTV_DATE =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-](?:[01]\d|2[0-3])[0-5]\d))?$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_TIME =
-    /^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
+    /^(\d{4}-\d{2}-\d{2})[T ]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/;
 
 /** Parse basic XMLTV timestamps and ISO variants. Missing offsets mean UTC. */
 export function parseXmltvDate(input: string): string {
@@ -63,9 +64,10 @@ export function parseXmltvDate(input: string): string {
         );
     }
 
+    if (ISO_DATE.test(value)) return normalizeIsoDateTime(`${value}T00:00:00`);
     const iso = ISO_DATE_TIME.exec(value);
     return iso
-        ? normalizeIsoDateTime(iso[1].replace(' ', 'T'), iso[2]?.toUpperCase())
+        ? normalizeIsoDateTime(`${iso[1]}T${iso[2]}`, iso[3]?.toUpperCase())
         : '';
 }
 

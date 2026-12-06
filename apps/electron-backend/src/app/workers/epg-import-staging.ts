@@ -49,11 +49,13 @@ export class EpgImportStaging {
                 UNIQUE (channel_id, start_at, title)
             );
             CREATE TEMP TABLE epg_import_matches (
-                sequence INTEGER PRIMARY KEY,
+                sequence INTEGER NOT NULL,
+                priority INTEGER NOT NULL,
                 cached_id INTEGER NOT NULL,
                 start TEXT NOT NULL,
-                stop TEXT NOT NULL
-            );
+                stop TEXT NOT NULL,
+                PRIMARY KEY (sequence, priority)
+            ) WITHOUT ROWID;
             CREATE TEMP TABLE epg_import_coverage (
                 channel_id TEXT NOT NULL,
                 start_at REAL NOT NULL,
@@ -76,11 +78,11 @@ export class EpgImportStaging {
             WHERE unixepoch(@start, 'subsec') IS NOT NULL
               AND (@stop = '' OR unixepoch(@start, 'subsec') < unixepoch(@stop, 'subsec'))
             ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
-                payload = excluded.payload,
+                payload = CASE WHEN excluded.stop_at IS NULL AND epg_import_programmes.stop_at IS NOT NULL
+                    THEN json_set(excluded.payload, '$.stop', json_extract(epg_import_programmes.payload, '$.stop'))
+                    ELSE excluded.payload END,
                 start = excluded.start,
-                stop_at = excluded.stop_at
-            WHERE excluded.stop_at IS NOT NULL
-               OR epg_import_programmes.stop_at IS NULL
+                stop_at = COALESCE(excluded.stop_at, epg_import_programmes.stop_at)
         `);
         this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
             for (const row of rows) {
@@ -103,6 +105,18 @@ export class EpgImportStaging {
     insertPrograms(rows: ParsedProgram[]): void {
         this.assertPending();
         this.stageProgrammes(rows);
+    }
+
+    countProgrammes(): number {
+        this.assertPending();
+        return (
+            this.db
+                .prepare<[], number>(
+                    'SELECT COUNT(*) FROM temp.epg_import_programmes'
+                )
+                .pluck()
+                .get() ?? 0
+        );
     }
 
     commit(

@@ -192,9 +192,10 @@ async function fetchAndParseEpgStreaming(
         // Emit EPG_COMMIT_START immediately so the UI transitions from parsing
         // to saving before SQLite deletes stale rows, then emit commit
         // heartbeats every 10k rows so both the watchdog and progress bar move.
+        const savingStats = { ...stats, totalPrograms: staged.countProgrammes() };
         const commitStartResponse: WorkerResponse = {
             type: 'EPG_COMMIT_START',
-            stats,
+            stats: savingStats,
         };
         parentPort?.postMessage(commitStartResponse);
         staged.commit(
@@ -202,7 +203,7 @@ async function fetchAndParseEpgStreaming(
                 const response: WorkerResponse = {
                     type: 'EPG_COMMIT_PROGRESS',
                     committedPrograms,
-                    stats,
+                    stats: savingStats,
                 };
                 parentPort?.postMessage(response);
             },

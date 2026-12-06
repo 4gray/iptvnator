@@ -2084,12 +2084,14 @@ remains searchable by its start and supplies no replacement coverage. Its cached
 end remains available unless a timed replacement overlaps it. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without
 a zone or with a compact offset, and updates those rows with qualified times.
+Duplicate cached keys for the same instant are consolidated, favoring a usable end.
 A cached listing with no usable end is matched at its start. It stays available
 in gaps and on repeated imports that still list it. Coverage uses the last
-dated listing for each channel, start instant and title.
+dated listing for each channel, start instant and title. Later start-only copies
+can update the metadata without erasing that coverage.
 Comparisons use subsecond precision and preserve exact boundary touches. UTF-8 decoding
-retains partial code points across decoded stream chunks. Progress counts describe
-parsed and staged rows, not visible rows. Success is sent only after commit and
+retains partial code points across decoded stream chunks. Parsing reports the
+raw programme count, while saving reports the deduplicated staged count. Success is sent only after commit and
 connection close. A feed with no channels remains an error.
 
 Temporary storage grows with the serialized feed (in addition to live database

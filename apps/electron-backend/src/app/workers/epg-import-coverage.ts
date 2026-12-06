@@ -40,7 +40,8 @@ function programmeEpoch(value: string): string {
 }
 
 function hasQualifiedTimestamp(value: string): string {
-    return `(${value} = trim(${value}) AND unixepoch(${value}, 'subsec') IS NOT NULL
+    return `(${value} GLOB '????-??-??T[0-9][0-9]:*' AND instr(${value}, ' ') = 0
+              AND unixepoch(${value}, 'subsec') IS NOT NULL
               AND (substr(${value}, -1) IN ('Z', 'z')
                    OR substr(${value}, -6) GLOB '[+-][0-9][0-9]:[0-9][0-9]'))`;
 }
@@ -48,9 +49,10 @@ function hasQualifiedTimestamp(value: string): string {
 // Match timestamps by instant, but only reuse a cached spelling when the
 // renderer can read it in the same timezone as SQLite.
 export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
-    INSERT INTO temp.epg_import_matches (sequence, cached_id, start, stop)
+    INSERT INTO temp.epg_import_matches (sequence, priority, cached_id, start, stop)
     WITH candidates AS (
         SELECT incoming.sequence, cached.id,
+            incoming.start AS incoming_start, cached.start AS cached_start, cached.stop AS cached_stop,
             CASE WHEN ${hasQualifiedTimestamp('cached.start')}
                 THEN cached.start ELSE incoming.start END AS start,
             CASE
@@ -63,7 +65,7 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
             ROW_NUMBER() OVER (
                 PARTITION BY incoming.sequence
                 ORDER BY COALESCE(${programmeEpoch('cached.stop')} > incoming.start_at, 0) DESC,
-                         cached.id DESC
+                         cached.start = incoming.start DESC, cached.id DESC
             ) AS priority
         FROM epg_programs AS cached
         JOIN temp.epg_import_programmes AS incoming
@@ -75,35 +77,28 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
               SELECT 1 FROM epg_channel_sources AS channel
               WHERE channel.channel_id = cached.channel_id AND channel.source_url = @sourceUrl
           )
-          AND (
-              (cached.start <> incoming.start AND NOT EXISTS (
-                  SELECT 1 FROM epg_programs AS exact
-                  WHERE exact.source_url = @sourceUrl
-                    AND exact.channel_id = incoming.channel_id
-                    AND exact.start = incoming.start
-                    AND exact.title = incoming.title
-              ))
-              OR (cached.start = incoming.start AND incoming.stop_at IS NULL
-                  AND cached.stop <> ''
-                  AND (NOT ${hasQualifiedTimestamp('cached.stop')}
-                       OR COALESCE(${programmeEpoch('cached.stop')} <= incoming.start_at, 1)))
-          )
     )
-    SELECT sequence, id, start, stop FROM candidates WHERE priority = 1
+    SELECT sequence, priority, id, start, stop FROM candidates
+    WHERE priority > 1 OR start <> incoming_start OR start <> cached_start OR stop <> cached_stop
 `;
 
 export const RECONCILE_CACHED_EPG_PROGRAMME_KEYS = `
+    DELETE FROM epg_programs WHERE id IN (
+        SELECT cached_id FROM temp.epg_import_matches WHERE priority > 1
+    );
+
     UPDATE epg_programs AS cached
     SET start = matches.start, stop = matches.stop
     FROM temp.epg_import_matches AS matches
-    WHERE cached.id = matches.cached_id
+    WHERE cached.id = matches.cached_id AND matches.priority = 1
       AND (cached.start IS NOT matches.start OR cached.stop IS NOT matches.stop);
 
     UPDATE temp.epg_import_programmes AS incoming
     SET start = matches.start,
         payload = json_set(incoming.payload, '$.start', matches.start)
     FROM temp.epg_import_matches AS matches
-    WHERE matches.sequence = incoming.sequence AND incoming.start <> matches.start;
+    WHERE matches.sequence = incoming.sequence AND matches.priority = 1
+      AND incoming.start <> matches.start;
 `;
 
 /**
