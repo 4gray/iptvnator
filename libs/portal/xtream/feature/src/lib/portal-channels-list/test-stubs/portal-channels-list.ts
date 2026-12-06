@@ -1,3 +1,4 @@
+import { of, Subject } from 'rxjs';
 import type { FavoriteItem } from '@iptvnator/portal/xtream/data-access';
 
 export function buildEpgItem(params: {
@@ -44,3 +45,19 @@ export const incomingFavorite: FavoriteItem = {
     xtream_id: 51,
     title: 'Synthetic new channel',
 };
+
+export function createTranslateStub() {
+    return {
+        instant: (key: string) =>
+            key === 'CHANNELS.LOADING' ? 'Loading channels...' : key,
+        get: (key: string) =>
+            of(key === 'CHANNELS.LOADING' ? 'Loading channels...' : key),
+        stream: (key: string) =>
+            of(key === 'CHANNELS.LOADING' ? 'Loading channels...' : key),
+        onLangChange: new Subject(),
+        onTranslationChange: new Subject(),
+        onDefaultLangChange: new Subject(),
+        currentLang: 'en',
+        defaultLang: 'en',
+    };
+}

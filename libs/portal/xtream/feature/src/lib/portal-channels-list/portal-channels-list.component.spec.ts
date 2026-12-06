@@ -27,7 +27,8 @@ import {
     demoPlaylist,
     outgoingFavorite,
     incomingFavorite,
-} from './portal-channels-list.spec-data';
+    createTranslateStub,
+} from './test-stubs/portal-channels-list';
 
 describe('PortalChannelsListComponent', () => {
     const testWindow = window as unknown as { electron?: unknown };
@@ -104,29 +105,7 @@ describe('PortalChannelsListComponent', () => {
             providers: [
                 {
                     provide: TranslateService,
-                    useValue: {
-                        instant: (key: string) =>
-                            key === 'CHANNELS.LOADING'
-                                ? 'Loading channels...'
-                                : key,
-                        get: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
-                        stream: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                    },
+                    useValue: createTranslateStub(),
                 },
                 {
                     provide: XtreamStore,
@@ -1117,6 +1096,17 @@ describe('PortalChannelsListComponent', () => {
             expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
         }
     );
+
+    it('loads favorite readiness when the playlist arrives after the list mounts', () => {
+        fixture.detectChanges();
+        favoritesService.getFavorites.mockReturnValueOnce(
+            of([outgoingFavorite])
+        );
+        currentPlaylist.set({ id: 'synthetic-playlist' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.favorites.get('live:50')).toBe(true);
+        expect(fixture.componentInstance.favoritesReady).toBe(true);
+    });
 
     it('does not mark a live item as favorite when only a colliding movie ID is favorited', () => {
         favoritesService.getFavorites.mockReturnValue(

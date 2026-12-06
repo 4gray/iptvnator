@@ -1542,6 +1542,8 @@ Mounted channel lists clear their own favorite marks at profile commit, cancel
 outgoing reads and disable hearts and favorite-folder actions until the incoming
 membership read succeeds. A failed read leaves the incoming marks empty and
 unavailable until a later refresh; sidebar and fullscreen lists follow the same rule.
+Membership follows late arrival or replacement of the current playlist ID.
+Acknowledged row marks retire older reads before updating either list instance.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 projects typed provider membership through the selected data source in both
