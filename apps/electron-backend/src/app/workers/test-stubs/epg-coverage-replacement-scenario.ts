@@ -1,0 +1,195 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import BetterSqlite3 from 'better-sqlite3';
+import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
+import { EpgDatabase } from '../epg-database';
+import type { ParsedChannel, ParsedProgram } from '../epg-streaming-parser';
+
+export interface EpgCoverageReplacementResult {
+    cctv6Rows: Array<{ start: string; stop: string; title: string }>;
+    cctv6OverlapCount: number;
+    forwardOnlyRows: Array<{ start: string; stop: string; title: string }>;
+    sparseRows: Array<{ start: string; stop: string; title: string }>;
+    sourceBRows: Array<{ start: string; stop: string; title: string }>;
+    orphanRows: Array<{ start: string; stop: string; title: string }>;
+    ftsIntegrityOk: boolean;
+}
+
+function makeChannel(id: string): ParsedChannel {
+    return {
+        id,
+        displayName: [{ lang: '', value: id }],
+        icon: [],
+        url: [],
+    };
+}
+
+function makeProgram(
+    channel: string,
+    start: string,
+    stop: string,
+    title: string
+): ParsedProgram {
+    return {
+        channel,
+        start,
+        stop,
+        title: [{ lang: '', value: title }],
+        desc: [],
+        category: [],
+        date: '',
+        icon: [],
+        rating: [],
+        episodeNum: [],
+    };
+}
+
+function daysAgoIso(daysAgo: number, hour: number, minute = 0, ms = true): string {
+    const now = new Date();
+    const utcMs =
+        Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate() - daysAgo,
+            hour,
+            minute,
+            0,
+            0
+        );
+    const iso = new Date(utcMs).toISOString();
+    return ms ? iso : iso.replace('.000Z', 'Z');
+}
+
+function runImport(
+    sourceUrl: string,
+    channels: ParsedChannel[],
+    programmes: ParsedProgram[]
+): void {
+    const epgDb = new EpgDatabase(BetterSqlite3);
+    try {
+        const staging = epgDb.createImport(sourceUrl);
+        staging.insertChannels(channels);
+        staging.insertPrograms(programmes);
+        staging.commit();
+    } finally {
+        epgDb.close();
+    }
+}
+
+/**
+ * Verifies against a real SQLite database (under Electron's ABI) that
+ * refreshing an XMLTV feed replaces covered historical windows per channel
+ * while preserving forward-only archives, sparse gaps, other sources, and FTS.
+ */
+export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResult {
+    const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'iptvnator-epg-coverage-')
+    );
+    const originalDataDir = process.env['IPTVNATOR_E2E_DATA_DIR'];
+    process.env['IPTVNATOR_E2E_DATA_DIR'] = tempDir;
+
+    const sqlite = new BetterSqlite3(getIptvnatorDatabasePath());
+
+    try {
+        sqlite.pragma('journal_mode = WAL');
+        for (const sql of __databaseConnectionTestHooks.createTableStatements) {
+            if (/(?:TABLE|INDEX|TRIGGER) IF NOT EXISTS (?:idx_)?epg_/.test(sql)) {
+                sqlite.exec(sql);
+            }
+        }
+
+        const sourceA = 'https://source-a.example/epg.xml';
+        const sourceB = 'https://source-b.example/epg.xml';
+
+        // Initial import for source A across four channels plus an orphan row.
+        runImport(
+            sourceA,
+            [
+                makeChannel('ch-revised'),
+                makeChannel('ch-forward'),
+                makeChannel('ch-sparse'),
+                makeChannel('ch-orphan-prev'),
+            ],
+            [
+                // UTC yesterday programmes that will shift & gain an extra show
+                makeProgram('ch-revised', daysAgoIso(1, 17, 37), daysAgoIso(1, 19, 18), '密战黑茶山'),
+                makeProgram('ch-revised', daysAgoIso(1, 19, 18), daysAgoIso(1, 22, 52), '叱咤风云'),
+                // Forward-only archive ending strictly at today's 00:00:00Z (no .000)
+                makeProgram('ch-forward', daysAgoIso(1, 22, 0, false), daysAgoIso(0, 0, 0, false), '昨日压轴'),
+                // Sparse channel cached 5..1 days ago
+                makeProgram('ch-sparse', daysAgoIso(5, 10, 0), daysAgoIso(5, 11, 0), 'Day5 Old'),
+                makeProgram('ch-sparse', daysAgoIso(3, 10, 0), daysAgoIso(3, 11, 0), 'Day3 Cached'),
+                makeProgram('ch-sparse', daysAgoIso(1, 10, 0), daysAgoIso(1, 11, 0), 'Day1 Cached'),
+                // Pre-existing channel omitted from next feed's <channel> list
+                makeProgram('ch-orphan-prev', daysAgoIso(2, 10, 0), daysAgoIso(2, 11, 0), 'Kept Archive'),
+            ]
+        );
+
+        // Second source B shares ch-revised in the same past window.
+        runImport(
+            sourceB,
+            [makeChannel('ch-revised')],
+            [
+                makeProgram('ch-revised', daysAgoIso(1, 19, 0), daysAgoIso(1, 21, 0), 'Source B Show'),
+            ]
+        );
+
+        // Refresh source A:
+        // - ch-revised shifts start/stop & inserts an extra show
+        // - ch-forward sends only today+future starting at 00:00:00.000Z
+        // - ch-sparse revises day -5 and sends today (leaving >24h gap over days -4..-1)
+        // - ch-orphan-prev is omitted from <channel> but referenced by an orphan <programme>
+        runImport(
+            sourceA,
+            [makeChannel('ch-revised'), makeChannel('ch-forward'), makeChannel('ch-sparse')],
+            [
+                makeProgram('ch-revised', daysAgoIso(1, 17, 30), daysAgoIso(1, 19, 10), '密战黑茶山'),
+                makeProgram('ch-revised', daysAgoIso(1, 19, 10), daysAgoIso(1, 20, 47), '叱咤风云'),
+                makeProgram('ch-revised', daysAgoIso(1, 20, 47), daysAgoIso(1, 22, 57), '小小的我'),
+                makeProgram('ch-forward', daysAgoIso(0, 0, 0, true), daysAgoIso(0, 1, 30, true), '今日首档'),
+                makeProgram('ch-sparse', daysAgoIso(5, 10, 5), daysAgoIso(5, 11, 5), 'Day5 Revised'),
+                makeProgram('ch-sparse', daysAgoIso(0, 12, 0), daysAgoIso(0, 13, 0), 'Today Show'),
+                makeProgram('ch-orphan-prev', daysAgoIso(2, 10, 15), daysAgoIso(2, 11, 15), 'Orphan Ignored'),
+            ]
+        );
+
+        const selectByChannel = sqlite.prepare(
+            `SELECT start, stop, title FROM epg_programs
+             WHERE source_url = ? AND channel_id = ? ORDER BY start, id`
+        );
+        const cctv6Rows = selectByChannel.all(sourceA, 'ch-revised') as EpgCoverageReplacementResult['cctv6Rows'];
+        const overlapRow = sqlite.prepare(
+            `SELECT COUNT(*) AS count FROM (
+                SELECT start, LAG(stop) OVER (ORDER BY start, id) AS prev_stop
+                FROM epg_programs WHERE source_url = ? AND channel_id = 'ch-revised'
+             ) WHERE prev_stop > start`
+        ).get(sourceA) as { count: number };
+
+        let ftsIntegrityOk = true;
+        try {
+            sqlite.exec("INSERT INTO epg_programs_fts(epg_programs_fts, rank) VALUES('integrity-check', 1)");
+        } catch {
+            ftsIntegrityOk = false;
+        }
+
+        return {
+            cctv6Rows,
+            cctv6OverlapCount: overlapRow.count,
+            forwardOnlyRows: selectByChannel.all(sourceA, 'ch-forward') as EpgCoverageReplacementResult['forwardOnlyRows'],
+            sparseRows: selectByChannel.all(sourceA, 'ch-sparse') as EpgCoverageReplacementResult['sparseRows'],
+            sourceBRows: selectByChannel.all(sourceB, 'ch-revised') as EpgCoverageReplacementResult['sourceBRows'],
+            orphanRows: selectByChannel.all(sourceA, 'ch-orphan-prev') as EpgCoverageReplacementResult['orphanRows'],
+            ftsIntegrityOk,
+        };
+    } finally {
+        sqlite.close();
+        if (originalDataDir === undefined) {
+            delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+        } else {
+            process.env['IPTVNATOR_E2E_DATA_DIR'] = originalDataDir;
+        }
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+}
