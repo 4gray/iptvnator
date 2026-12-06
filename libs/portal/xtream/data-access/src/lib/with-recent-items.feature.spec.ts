@@ -87,6 +87,33 @@ describe('withRecentItems', () => {
         });
     });
 
+    it('does not republish a stale overlapping history read after a newer empty result', async () => {
+        await store.prepareRecentActions();
+        const finish: Array<(rows: unknown[]) => void> = [];
+        dataSource.getRecentItems.mockImplementation(
+            () => new Promise((resolve) => finish.push(resolve))
+        );
+        store.loadRecentItems({ id: 'playlist-1' });
+        while (finish.length < 1)
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        store.loadRecentItems({ id: 'playlist-1' });
+        while (finish.length < 2)
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        finish[1]([]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        finish[0]([
+            {
+                id: 42,
+                xtream_id: 42,
+                title: 'Synthetic removed movie',
+                type: 'movie',
+                viewed_at: '2026-12-01T10:00:00Z',
+            },
+        ]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.recentItems()).toEqual([]);
+    });
+
     it.each(['clear', 'remove'] as const)(
         'keeps %s actions alive after a refused profile history edit',
         async (kind) => {

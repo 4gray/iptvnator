@@ -25,7 +25,7 @@ import {
 } from '@iptvnator/services/profiles';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { ActivitySessionScopes } from './activity-session-scopes';
-import { personalPositionsUnavailable } from './activity-personal-positions';
+import { invokeActivityPositions } from './activity-personal-positions';
 import {
     ActivitySyncClient,
     ActivitySupersededError,
@@ -245,33 +245,17 @@ export class ActivitySyncRuntime {
         method: string,
         args: unknown[]
     ): Promise<unknown> {
-        if (this.sessionScopes.foreignWrite(method, args))
-            throw new ActivitySupersededError('The profile has changed');
-        // The raw store is the household's: another profile has no progress
-        // without its own activity sync, and must not overwrite the household's.
-        if (
-            !activityEnabled() &&
-            ActivityPositionAdapter.handles(method) &&
-            activePersonalScope() !== DEFAULT_PERSONAL_SCOPE
-        )
-            return personalPositionsUnavailable(method);
-        if (!activityEnabled() || !ActivityPositionAdapter.handles(method)) {
-            this.adapter?.supersede(method, args);
-            return Reflect.get(raw, method).apply(raw, args);
-        }
-        this.ensureClient();
-        try {
-            return await this.adapter!.invoke(
-                raw,
-                method,
-                args,
-                this.isDisabling()
-            );
-        } catch (error) {
-            if (!(error instanceof ActivitySupersededError))
-                this.reportStorageFailure();
-            throw error;
-        }
+        return invokeActivityPositions(raw, method, args, {
+            foreign: this.sessionScopes.foreignWrite(method, args),
+            supportsStorage: this.capabilities.supportsActivityStorage,
+            adapter: () => {
+                this.ensureClient();
+                return this.adapter!;
+            },
+            supersede: () => this.adapter?.supersede(method, args),
+            localOnly: this.isDisabling(),
+            failed: () => this.reportStorageFailure(),
+        });
     }
 
     refresh(): Promise<void> {
@@ -343,7 +327,11 @@ export class ActivitySyncRuntime {
 
     private ensureClient(): ActivitySyncClient {
         // A scope change retires the client; its delivery was drained first.
-        if (this.client && this.client.scope !== activePersonalScope()) {
+        if (
+            this.client &&
+            (this.client.scope !== activePersonalScope() ||
+                this.client.options.profileActive?.() === false)
+        ) {
             void this.client.stopDelivery().catch(() => undefined);
             this.client = this.adapter = undefined;
         }
@@ -408,7 +396,11 @@ export class ActivitySyncRuntime {
             client,
             await this.sourceIds()
         );
-        if (client !== this.client || client.scope !== activePersonalScope())
+        if (
+            client !== this.client ||
+            client.scope !== activePersonalScope() ||
+            client.options.profileActive?.() === false
+        )
             return;
         this.pending.set(summary.pending);
         this.conflicts.set(summary.conflicts);

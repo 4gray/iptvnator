@@ -60,7 +60,7 @@ export class StalkerVodPlaybackController {
         this.positionWriter = createInlinePlaybackPositionWriter({
             playback: config.inlinePlayback,
             save: (playlistId, position) =>
-                void config.playbackPositions.savePlaybackPosition(
+                config.playbackPositions.savePlaybackPosition(
                     playlistId,
                     position
                 ),

@@ -1,6 +1,6 @@
 import {
     activePersonalScope,
-    requirePersonalScope,
+    capturePersonalScopeGuard,
 } from '@iptvnator/services/profiles/active-scope';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -434,7 +434,7 @@ export class UnifiedFavoritesDataService {
             return;
         }
 
-        const scope = activePersonalScope();
+        const requireProfile = capturePersonalScopeGuard();
         const updates = this.buildXtreamPositionUpdates(items);
         const nativeSources = new Set<string>();
         let electron: Window['electron'] | undefined;
@@ -445,7 +445,7 @@ export class UnifiedFavoritesDataService {
                 electron = bridge;
             }
         }
-        requirePersonalScope(scope);
+        requireProfile();
         const xtreamUpdates = updates.filter((update) =>
             nativeSources.has(update.playlist_id)
         );
@@ -464,7 +464,7 @@ export class UnifiedFavoritesDataService {
                 const merged = (await this.getSavedOrder()).map((uid) =>
                     subset.has(uid) ? reordered[index++] : uid
                 );
-                requirePersonalScope(scope);
+                requireProfile();
                 await this.saveOrder([...merged, ...reordered.slice(index)]);
             }
             return;

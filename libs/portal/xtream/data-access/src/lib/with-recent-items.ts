@@ -59,6 +59,7 @@ export const withRecentItems = function () {
                     if (current() && store.playlistId() === id)
                         patchState(store, { recentItems: items });
                 };
+                let loadSequence = 0;
                 let refresh: (() => void) | undefined;
                 const changes = new AbortController();
                 window.addEventListener(
@@ -74,10 +75,14 @@ export const withRecentItems = function () {
                     },
                     { signal: changes.signal }
                 );
-                inject(DestroyRef).onDestroy(() => changes.abort());
+                inject(DestroyRef).onDestroy(() => {
+                    loadSequence++;
+                    changes.abort();
+                });
                 const loadRecentItems = rxMethod<{ id: string }>(
                     pipe(
                         switchMap(async (playlist) => {
+                            const requestId = ++loadSequence;
                             const sourceCurrent = captureHistorySource(
                                 sourceConnection()?.instanceId,
                                 playlist.id,
@@ -103,7 +108,8 @@ export const withRecentItems = function () {
                                 // A retired/offline read must not terminate this mounted rxMethod.
                                 return;
                             }
-                            publish(playlist.id, current, items);
+                            if (requestId === loadSequence)
+                                publish(playlist.id, current, items);
                         })
                     )
                 );

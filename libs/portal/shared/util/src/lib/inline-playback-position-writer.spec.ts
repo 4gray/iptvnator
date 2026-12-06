@@ -27,6 +27,37 @@ function setup(initial: ResolvedPortalPlayback | null = playbackWithInfo()) {
 }
 
 describe('createInlinePlaybackPositionWriter', () => {
+    it('does not publish an unavailable asynchronous checkpoint and handles its refusal', async () => {
+        const { writer, save, onSaved } = setup();
+        const refused = Promise.reject(
+            new Error('Synthetic profile state unavailable')
+        );
+        void refused.catch(() => undefined);
+        save.mockReturnValue(refused);
+        writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('publishes an asynchronous checkpoint only after success and while its playback is current', async () => {
+        const { writer, save, onSaved } = setup();
+        let finish!: () => void;
+        save.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (finish = resolve))
+        );
+        writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
+        expect(onSaved).not.toHaveBeenCalled();
+        writer.reset();
+        finish();
+        await Promise.resolve();
+        expect(onSaved).not.toHaveBeenCalled();
+        save.mockResolvedValue(undefined);
+        writer.handleTimeUpdate({ currentTime: 20, duration: 100 });
+        await Promise.resolve();
+        expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
     it('retires held progress before an earlier parent listener tears down playback', () => {
         let reset!: () => void;
         const close = () => reset();

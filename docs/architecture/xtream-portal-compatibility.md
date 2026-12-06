@@ -71,7 +71,9 @@ for browsing and visible-only portal search, which defaults on. The editor
 and saved-item lookups retain access to raw rows, subject to the parental lock.
 Global recent-item collection reads and clears belong to
 `UnifiedRecentDataService`; `withRecentItems` retains playlist-local history and
-played-content metadata work only.
+played-content metadata work only. Overlapping refreshes publish only the newest
+request for the mounted source; an unsubscribed older promise cannot restore a
+removed row or an older order after the latest read completes.
 
 Category initialization starts live, VOD and series reads in parallel, then
 publishes the results together. A failed session waits for every sibling

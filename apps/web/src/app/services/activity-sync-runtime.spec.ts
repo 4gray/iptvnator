@@ -137,7 +137,7 @@ function fixture() {
                 _method: string,
                 _args: unknown[],
                 _local?: boolean
-            ) => undefined
+            ): Promise<unknown> => undefined
         ),
         exportPositions: jest.fn(
             async (_id: string, local: PlaybackPositionData[]) => local
@@ -225,6 +225,47 @@ function fixture() {
 }
 
 describe('activity runtime lifecycle and settings orchestration', () => {
+    it('reads named-profile local Resume after opt-out without using raw storage', async () => {
+        const f = fixture();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        Object.assign(f.client, {
+            scope: 'profile:11111111-1111-4111-8111-111111111111',
+        });
+        f.adapter.invoke.mockResolvedValue([position]);
+        try {
+            await expect(
+                f.runtime.invoke(f.raw as never, 'getAllPlaybackPositions', [
+                    address.sourceId,
+                ])
+            ).resolves.toEqual([position]);
+            expect(f.adapter.invoke).toHaveBeenCalled();
+            expect(f.raw.getAllPlaybackPositions).not.toHaveBeenCalled();
+            expect(f.refresh).not.toHaveBeenCalled();
+            await expect(
+                f.runtime.invoke(f.raw as never, 'savePlaybackPosition', [
+                    address.sourceId,
+                    position,
+                ])
+            ).rejects.toThrow();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('rebuilds an activity client whose ownership is invalid even with the same scope', async () => {
+        const f = fixture();
+        f.activate();
+        await f.runtime.invoke(f.raw as never, 'getAllPlaybackPositions', [
+            address.sourceId,
+        ]);
+        const calls = createClient.mock.calls.length;
+        Object.assign(f.client.options, { profileActive: () => false });
+        await f.runtime.invoke(f.raw as never, 'getAllPlaybackPositions', [
+            address.sourceId,
+        ]);
+        expect(createClient.mock.calls.length).toBe(calls + 1);
+    });
+
     beforeEach(async () => {
         localStorage.clear();
         localStorage.setItem(

@@ -1231,7 +1231,10 @@ entries and sources before explicit import; existing server entries become
 conflicts rather than being overwritten. Episodes without a verified provider
 identity stay local. Open the series to register its aliases, then retry import.
 Disabling retains local and remote data, mirrors the current projection into
-local playback storage and parks pending intent. It first persists a pending
+local playback storage and parks pending intent. Named profiles continue reading
+that scoped local projection after opt-out, without server requests or household
+fallbacks; disabling sync does not remove their Resume or Continue Watching data.
+It first persists a pending
 opt-out and pauses delivery while keeping shared reads active. Only acknowledged
 local writes complete the disabled state. Failed writes or an interrupted app
 restart retry the mirror on startup, focus, online and the visible-page timer;
@@ -1963,7 +1966,7 @@ from the client's is refused.
 writes to it, lists only it, and filters `positions()`, `entries()` and the history
 context by it. When the active scope moves, the old client reports itself
 superseded (through `profileActive`, `consent` or `active`) and the runtime builds
-a new one on next use. Favorites clients bind their activity and consent callbacks
+a new one on next use. Activity and favorites clients bind their activity and consent callbacks
 to the captured profile generation, so even a disabled-sync local edit cannot revive
 after switching away and back. An old client's late write therefore fails instead of landing
 in the new profile. Playlist favorite and history edits also capture their profile before
@@ -2036,7 +2039,9 @@ began before it, and gives Continue Watching a fresh episode-lookup timeout. Syn
 settings clear the previous profile’s counts, conflicts and last-sync timestamp
 even while offline. Conflict choices apply only to their owning profile and server.
 A mounted Favorites or Recent page discards its rows and pending reads when the
-scope moves. Collection detail and live handoff entries in browser history retain
+scope moves. Stalker movie catalog hosts also close the outgoing inline player and
+retire its pending-start gate immediately, even when the same movie stays selected.
+Collection detail and live handoff entries in browser history retain
 their creating profile; Back/Forward cannot restore a foreign item or series Resume.
 Legacy unstamped entries belong to Default. Playlist projections and playback-position reads belong to the
 profile that started them. An open M3U route retries an interrupted read for
@@ -2064,6 +2069,8 @@ remaining writes and any episode start held by that batch, even after returning
 to the original profile. The outgoing batch's UI gate and held choice retire at
 the switch, so incoming Play and watched edits can start immediately; its eventual
 completion cannot clear a newer batch or that batch's held episode.
+Inline checkpoint writers handle refused saves and publish Resume only after an
+acknowledged asynchronous save, still owned by the same playback and profile.
 Inline progress writers retire in the capture phase of the profile-switch event,
 before mounted views can flush during teardown. Old held positions and later
 ticks cannot persist or refill Resume caches; a fresh launch resets ownership.

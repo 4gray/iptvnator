@@ -273,10 +273,7 @@ export class VodDetailsPlaybackService {
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
         save: (playlistId, position) =>
-            void this.playbackPositions.savePlaybackPosition(
-                playlistId,
-                position
-            ),
+            this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => this.positions.track(position),
         // The route effect closes the player after the route has moved on.
         ownerKey: () =>

@@ -125,8 +125,7 @@ export class SerialDetailsPlaybackService {
      */
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
-        save: (playlistId, position) =>
-            void this.savePosition(playlistId, position),
+        save: (playlistId, position) => this.savePosition(playlistId, position),
         onSaved: (position) => this.playbackPositionState.update(position),
         // A switch to another series closes the player after the page
         // already shows it; its episode map must not take the old row.

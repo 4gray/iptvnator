@@ -75,7 +75,10 @@ const DEFAULT_THROTTLE_MS = 15000;
 export interface InlinePlaybackPositionWriterConfig {
     /** The playback currently mounted in the inline player. */
     playback: Signal<ResolvedPortalPlayback | null>;
-    save: (playlistId: string, position: PlaybackPositionData) => void;
+    save: (
+        playlistId: string,
+        position: PlaybackPositionData
+    ) => void | Promise<void>;
     /** Called with each persisted position, for local resume state. */
     onSaved?: (position: PlaybackPositionData) => void;
     /**
@@ -119,6 +122,7 @@ export function createInlinePlaybackPositionWriter(
     let pending: HeldPosition | undefined;
     let pendingOwner: string | null = null;
     let lastSaved: HeldPosition | undefined;
+    let saveSequence = 0;
     const flush = () => {
         heldWriters.delete(flush);
         if (!pending) return;
@@ -126,10 +130,23 @@ export function createInlinePlaybackPositionWriter(
         pending = undefined;
         if (ownerGeneration !== profileGeneration) return;
         lastSaveTime = Date.now();
-        lastSaved = position;
-        config.save(position.playlistId, position);
-        if (!config.ownerKey || config.ownerKey() === pendingOwner)
-            config.onSaved?.(position);
+        const sequence = ++saveSequence;
+        const generation = ownerGeneration;
+        const owner = pendingOwner;
+        const saved = () => {
+            if (sequence !== saveSequence || generation !== profileGeneration)
+                return;
+            lastSaved = position;
+            if (!config.ownerKey || config.ownerKey() === owner)
+                config.onSaved?.(position);
+        };
+        try {
+            const result = config.save(position.playlistId, position);
+            if (result) void result.then(saved).catch(() => undefined);
+            else saved();
+        } catch {
+            /* A refused checkpoint cannot become a durable Resume point. */
+        }
     };
 
     return {
@@ -180,6 +197,7 @@ export function createInlinePlaybackPositionWriter(
         reset() {
             flush();
             ownerGeneration = profileGeneration;
+            saveSequence++;
             lastSaveTime = 0;
             lastSaved = undefined;
             resumeSettled = false;
