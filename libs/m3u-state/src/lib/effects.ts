@@ -76,7 +76,7 @@ import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 
 @Injectable({ providedIn: 'any' })
 export class PlaylistEffects {
-    private actions$ = inject(Actions);
+    readonly #actions$ = inject(Actions);
     readonly #playlistsService = inject(PlaylistsService);
     private dataService = inject(DataService);
     private router = inject(Router);
@@ -95,7 +95,7 @@ export class PlaylistEffects {
 
     persistFavorites$ = createEffect(
         () =>
-            this.actions$.pipe(
+            this.#actions$.pipe(
                 ofType(
                     FavoritesActions.updateFavorites,
                     FavoritesActions.setFavorites
@@ -171,7 +171,7 @@ export class PlaylistEffects {
     }
 
     resolveActiveEpgProgram$ = createEffect(() => {
-        return this.actions$.pipe(
+        return this.#actions$.pipe(
             ofType(EpgActions.setActiveEpgProgram),
             withLatestFrom(this.#store.select(selectActive)),
             map(([action, activeChannel]) =>
@@ -187,7 +187,7 @@ export class PlaylistEffects {
 
     openArchivedPlayback$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(EpgActions.setActivePlaybackUrl),
                 withLatestFrom(
                     this.#store.select(selectActive),
@@ -207,7 +207,7 @@ export class PlaylistEffects {
 
     returnToLivePlayback$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(EpgActions.returnToLivePlayback),
                 withLatestFrom(
                     this.#store.select(selectActive),
@@ -227,7 +227,7 @@ export class PlaylistEffects {
     );
 
     setActiveChannel$ = createEffect(() => {
-        return this.actions$.pipe(
+        return this.#actions$.pipe(
             ofType(ChannelActions.setActiveChannel),
             // Skip the effect entirely when channel is falsy
             filter((action) => !!action.channel),
@@ -307,7 +307,7 @@ export class PlaylistEffects {
     });
 
     loadPlaylists$ = createEffect(() => {
-        return this.actions$.pipe(
+        return this.#actions$.pipe(
             ofType(
                 PlaylistActions.loadPlaylists,
                 PlaylistActions.loadSharedPlaylists
@@ -342,7 +342,7 @@ export class PlaylistEffects {
                         of(PlaylistActions.loadPlaylistsFailure())
                     ),
                     takeUntil(
-                        this.actions$.pipe(
+                        this.#actions$.pipe(
                             ofType(PlaylistActions.personalScopeChanged)
                         )
                     )
@@ -401,7 +401,7 @@ export class PlaylistEffects {
 
     playlistRemovalCommitted$ = createEffect(
         () =>
-            this.actions$.pipe(
+            this.#actions$.pipe(
                 ofType(PlaylistActions.playlistRemovalCommitted),
                 tap(({ playlistId }) =>
                     this.#playlistScopedEpgFetchKeys.delete(playlistId)
@@ -412,7 +412,7 @@ export class PlaylistEffects {
 
     updatePlaylist$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(PlaylistActions.updatePlaylist),
                 tap((action) => {
                     if (action.persist === false) {
@@ -439,7 +439,7 @@ export class PlaylistEffects {
     );
 
     parsePlaylist$ = createEffect(() => {
-        return this.actions$.pipe(
+        return this.#actions$.pipe(
             ofType(PlaylistActions.parsePlaylist),
             mergeMap((action) =>
                 from(
@@ -474,7 +474,7 @@ export class PlaylistEffects {
     // the last-added playlist as the one that ends up active.
     addPlaylist$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(
                     PlaylistActions.addPlaylist,
                     PlaylistActions.handleAddingPlaylistByUrl
@@ -526,7 +526,7 @@ export class PlaylistEffects {
 
     updatePlaylistMeta$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(PlaylistActions.updatePlaylistMeta),
                 tap((action) => {
                     if (
@@ -561,7 +561,7 @@ export class PlaylistEffects {
 
     updatePlaylistPositions$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(PlaylistActions.updatePlaylistPositions),
                 switchMap((action) =>
                     this.#playlistsService.updatePlaylistPositions(
@@ -575,7 +575,7 @@ export class PlaylistEffects {
 
     addManyPlaylists$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(PlaylistActions.addManyPlaylists),
                 switchMap((action) =>
                     this.#playlistsService.addManyPlaylists(action.playlists)
@@ -587,7 +587,7 @@ export class PlaylistEffects {
 
     updateManyPlaylists$ = createEffect(
         () => {
-            return this.actions$.pipe(
+            return this.#actions$.pipe(
                 ofType(PlaylistActions.updateManyPlaylists),
                 switchMap((action) =>
                     this.#playlistsService
@@ -606,7 +606,7 @@ export class PlaylistEffects {
     );
 
     setAdjacentChannelAsActive$ = createEffect(() => {
-        return this.actions$.pipe(
+        return this.#actions$.pipe(
             ofType(ChannelActions.setAdjacentChannelAsActive),
             withLatestFrom(
                 this.#store.select(selectChannels),
