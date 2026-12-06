@@ -38,7 +38,6 @@ import {
 import {
     clearNavigationStateKeys,
     CollectionScope,
-    getOpenLiveCollectionItemState,
     isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
@@ -66,6 +65,7 @@ import { createCollectionDetailState } from './unified-collection-detail-state';
 import { createFavoritesSortState } from './unified-collection-favorites-sort';
 import {
     CollectionViewStateHistory,
+    currentLiveCollectionItemState,
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
@@ -144,9 +144,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly allItems = this.data.allItems;
     readonly favoriteUidSet = this.data.favoriteUidSet;
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
-    readonly pendingAutoOpenLiveItem = signal(
-        getOpenLiveCollectionItemState(window.history.state)
-    );
+    readonly pendingAutoOpenLiveItem = signal(currentLiveCollectionItemState());
 
     private readonly contentType = injectCollectionContentTypeState(
         this.allItems,

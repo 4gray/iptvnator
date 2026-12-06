@@ -411,6 +411,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     readonly isSerialSeasonsLoading = this.stalkerStore.isSerialSeasonsLoading;
 
     private readonly profileSwitched = () => {
+        this.launchQueue.retire();
         this.closeInlinePlayer();
         this.pendingStart.set(null);
     };

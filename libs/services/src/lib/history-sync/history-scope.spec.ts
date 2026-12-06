@@ -229,6 +229,7 @@ describe('history delivery', () => {
                 sourceId,
                 personalScope: KIDS,
             }));
+            const otherTab = { ...contexts[0], sourceId: 'other-tab-source' };
             let deleted = false;
             const options = {
                 instanceId: 'nas',
@@ -244,6 +245,7 @@ describe('history delivery', () => {
                 remember: jest.fn(),
                 scope: KIDS,
                 contexts,
+                storedContexts: () => [otherTab, base],
             };
             const client = new HistorySyncClient(memory, options);
             const command = {
@@ -268,11 +270,16 @@ describe('history delivery', () => {
                 ),
                 household.flush(base.sourceId).catch(() => undefined),
             ]);
+            const secondTab = new HistorySyncClient(memory, {
+                ...options,
+                contexts: [otherTab],
+            });
+            await secondTab.command(otherTab.sourceId, command);
             deleted = true;
             if (refusal === 'read')
                 await client.refresh('source').catch(() => undefined);
             else await client.flush('source');
-            for (const context of contexts)
+            for (const context of [...contexts, otherTab])
                 expect((await memory.read(context))?.pending).toHaveLength(0);
             expect((await memory.read(base))?.pending).toHaveLength(1);
             expect(client.contexts.size).toBe(0);

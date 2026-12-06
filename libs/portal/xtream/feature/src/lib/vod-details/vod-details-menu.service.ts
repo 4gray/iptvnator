@@ -1,3 +1,4 @@
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Router } from '@angular/router';
@@ -184,6 +185,7 @@ export class VodDetailsMenuService {
      * pinned copy has its own row): the next Play starts from the beginning.
      */
     private async resetProgress(): Promise<void> {
+        const scopeGeneration = personalScopeGeneration();
         const target = this.msUi.primaryTarget();
         if (!target) {
             return;
@@ -199,15 +201,21 @@ export class VodDetailsMenuService {
                 'vod'
             );
         } catch (error) {
-            this.logger.error('Resetting the playback position failed', error);
+            if (scopeGeneration === personalScopeGeneration())
+                this.logger.error(
+                    'Resetting the playback position failed',
+                    error
+                );
             return;
         } finally {
             // Only this reset's entry: another copy's, or an overlapping
             // reset of the same copy, keeps holding its starts.
-            this.playback.pendingResets.update((pending) =>
-                withoutVodResetTarget(pending, target)
-            );
+            if (scopeGeneration === personalScopeGeneration())
+                this.playback.pendingResets.update((pending) =>
+                    withoutVodResetTarget(pending, target)
+                );
         }
+        if (scopeGeneration !== personalScopeGeneration()) return;
         // The clear was async: the route may show another movie by now
         // (the Similar rail reuses it), or the pin may have moved, and that
         // state must stay.

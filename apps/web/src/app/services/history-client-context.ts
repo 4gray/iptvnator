@@ -1,7 +1,10 @@
 import { activePersonalScope } from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
-import type { HistoryScope } from '@iptvnator/shared/interfaces/history-sync';
+import {
+    parseHistoryScope,
+    type HistoryScope,
+} from '@iptvnator/shared/interfaces/history-sync';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { historyContextsKey } from './history-contexts-key';
 
@@ -44,6 +47,25 @@ export function createHistoryClientContext(
             : localStorage.getItem(retirementKey) === epoch);
     return {
         contexts,
+        storedContexts: (): HistoryScope[] => {
+            try {
+                const rows: unknown = JSON.parse(
+                    localStorage.getItem(key) ?? '[]'
+                );
+                const parsed: HistoryScope[] = [];
+                if (Array.isArray(rows))
+                    for (const row of rows) {
+                        try {
+                            parsed.push(parseHistoryScope(row));
+                        } catch {
+                            /* Skip malformed cache rows. */
+                        }
+                    }
+                return parsed;
+            } catch {
+                return [];
+            }
+        },
         active,
         remember: (rows: HistoryScope[]) => {
             if (!active()) throw new Error('History profile changed');

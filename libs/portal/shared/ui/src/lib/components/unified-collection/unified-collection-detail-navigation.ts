@@ -1,3 +1,4 @@
+import { ownPersonalNavigationState } from '@iptvnator/services/profiles/active-scope';
 import {
     buildGlobalCollectionDetailNavigationTarget,
     getUnifiedCollectionNavigation,
@@ -53,11 +54,15 @@ export function buildCollectionDetailNavigation(
         return null;
     }
 
-    return buildGlobalCollectionDetailNavigationTarget(
+    const navigation = buildGlobalCollectionDetailNavigationTarget(
         mode,
         item,
         seriesResume
     );
+    return {
+        ...navigation,
+        state: ownPersonalNavigationState(navigation.state),
+    };
 }
 
 /**

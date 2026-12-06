@@ -1,4 +1,4 @@
-import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { signal } from '@angular/core';
 import type {
     ExternalPlayerSession,
@@ -391,6 +391,35 @@ describe('createStalkerVodDetailActions resetProgress', () => {
             settlePendingStart,
         };
     }
+
+    it.each([false, true])(
+        'retires a reset completion after a profile change (return=%s)',
+        async (returnToDefault) => {
+            const t = setup(() => 42);
+            let finish!: () => void;
+            t.clearPlaybackPositionOrThrow.mockImplementationOnce(
+                () => new Promise<void>((resolve) => (finish = resolve))
+            );
+            const reset = t.actions.resetProgress(MOVIE);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            const incoming = { ...POSITION, positionSeconds: 93 };
+            t.selectedVodPosition.set(incoming);
+            try {
+                finish();
+                await reset;
+                expect(t.selectedVodPosition()).toBe(incoming);
+                expect(t.discardPendingPositionLoad).not.toHaveBeenCalled();
+                expect(t.afterProgressReset).not.toHaveBeenCalled();
+                expect(t.open).not.toHaveBeenCalled();
+                expect(t.settlePendingStart).toHaveBeenCalledTimes(1);
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
 
     it("holds the movie's starts until the clear landed", async () => {
         const t = setup(() => 42);

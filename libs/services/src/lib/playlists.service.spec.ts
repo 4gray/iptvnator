@@ -1426,46 +1426,86 @@ describe('PlaylistsService', () => {
         );
     });
 
-    it('keeps a portal favorite removal in the profile it was asked in, even if the profile switches during its import', async () => {
-        const playlist = {
-            _id: 'portal-remove-favorite',
-            title: 'Portal',
-            count: 0,
-            importDate: '2026-07-01T00:00:00.000Z',
-            lastUsage: '2026-07-01T00:00:00.000Z',
-            autoRefresh: false,
-            favorites: [{ series_id: 20, title: 'Series' }],
-        } as Playlist;
-        const dbService = {
-            getAll: jest.fn(() => of([])),
-            getByID: jest.fn(() => of(playlist)),
-            update: jest.fn((_storeName: string, updated: Playlist) =>
-                of(updated)
-            ),
-        };
-        testWindow.electron = undefined;
-        const service = createService(dbService);
-        Object.assign(service, {
-            favoriteSync: {
-                active: () => true,
-                project: async (p: Playlist) => p,
-                mutate: jest.fn(async () => null),
-            },
-        });
-        try {
-            setActivePersonalScope(
-                'profile:11111111-1111-4111-8111-111111111111'
-            );
-            const removal = firstValueFrom(
-                service.removeFromPortalFavorites('portal-remove-favorite', 20)
-            );
-            // The Default becomes active while the favorite actions load.
-            setActivePersonalScope('shared');
-            await expect(removal).rejects.toThrow();
-            expect(dbService.update).not.toHaveBeenCalled();
-        } finally {
-            setActivePersonalScope('shared');
+    it.each([false, true])(
+        'retires a portal favorite removal during its import (return=%s)',
+        async (returnToProfile) => {
+            const playlist = {
+                _id: 'portal-remove-favorite',
+                title: 'Portal',
+                count: 0,
+                importDate: '2026-07-01T00:00:00.000Z',
+                lastUsage: '2026-07-01T00:00:00.000Z',
+                autoRefresh: false,
+                favorites: [{ series_id: 20, title: 'Series' }],
+            } as Playlist;
+            const dbService = {
+                getAll: jest.fn(() => of([])),
+                getByID: jest.fn(() => of(playlist)),
+                update: jest.fn((_storeName: string, updated: Playlist) =>
+                    of(updated)
+                ),
+            };
+            testWindow.electron = undefined;
+            const service = createService(dbService);
+            Object.assign(service, {
+                favoriteSync: {
+                    active: () => true,
+                    project: async (p: Playlist) => p,
+                    mutate: jest.fn(async () => playlist),
+                },
+            });
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                const removal = firstValueFrom(
+                    service.removeFromPortalFavorites(
+                        'portal-remove-favorite',
+                        20
+                    )
+                );
+                // The Default becomes active while the favorite actions load.
+                setActivePersonalScope('shared');
+                if (returnToProfile)
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                await expect(removal).rejects.toThrow();
+                expect(dbService.update).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
         }
+    );
+
+    it('retires a queued favorite add after switching away and back to Default', async () => {
+        const playlist = {
+            _id: 'queued-source',
+            favorites: [],
+        } as unknown as Playlist;
+        const update = jest.fn((_store: string, row: Playlist) => of(row));
+        const service = createService({
+            getAll: () => of([]),
+            getByID: () => of(playlist),
+            update,
+        });
+        let release!: () => void;
+        Object.assign(service, {
+            playlistWriteQueues: new Map([
+                [
+                    playlist._id,
+                    new Promise<void>((resolve) => (release = resolve)),
+                ],
+            ]),
+        });
+        const pending = firstValueFrom(
+            service.addPortalFavorite(playlist._id, { id: 7 })
+        );
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        release();
+        await expect(pending).rejects.toThrow();
+        expect(update).not.toHaveBeenCalled();
     });
 
     it('updates browser playlist positions through individual reads and writes', async () => {

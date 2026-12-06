@@ -1875,7 +1875,9 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
   (`StalkerSeriesLaunchQueue.hold`); the latest choice per series wins. On
   release it is dropped when the series is no longer shown. Otherwise
   `replacePlayer` closes what the launch opened before the choice starts, and
-  an unconfirmed close drops the choice.
+  an unconfirmed close drops the choice. A profile switch retires this launch queue
+  immediately; its eventual launch/close completion cannot drop or release the
+  incoming profile's choice or clear its pending launch count.
 - Lazy-series Quick Start captures the profile generation and series owner before
   season hydration, and rechecks both before starting or recursing.
 - An episode chosen while a watched or reset batch runs is held in one slot

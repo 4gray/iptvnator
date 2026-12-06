@@ -1965,7 +1965,8 @@ context by it. When the active scope moves, the old client reports itself
 superseded (through `profileActive`, `consent` or `active`) and the runtime builds
 a new one on next use. An old client's late write therefore fails instead of landing
 in the new profile. Playlist favorite and history edits also capture their profile before
-entering the per-playlist write queue and check it before using the sync client.
+entering the per-playlist write queue and check its generation before using the
+sync client, including lazy action loading and a switch away and back.
 
 **No leaks into the household's stores.** Three stores predate profiles and stay the
 Default profile's: the playlist document's `favorites` and `recentlyViewed`, the raw
@@ -2005,7 +2006,9 @@ deleted profile's history queues for every cached source are dropped on
 their records, so later delivery or deletion cleanup can still address them.
 A confirmed `profile_missing` response also cleans a retired client's queues and
 context key for its captured instance and profile; it does not require that profile
-to remain selected, and never clears Default or another server's records.
+to remain selected, and never clears Default or another server's records. Cleanup
+unions its in-memory contexts with the latest persisted contexts for that captured
+key, so a source queued by another browser tab is included before the key is removed.
 In activity settings, the pending count and the choices to send or keep parked
 progress local apply
 only to the active profile.
@@ -2031,13 +2034,18 @@ began before it, and gives Continue Watching a fresh episode-lookup timeout. Syn
 settings clear the previous profile’s counts, conflicts and last-sync timestamp
 even while offline. Conflict choices apply only to their owning profile and server.
 A mounted Favorites or Recent page discards its rows and pending reads when the
-scope moves. Playlist projections and playback-position reads belong to the
+scope moves. Collection detail and live handoff entries in browser history retain
+their creating profile; Back/Forward cannot restore a foreign item or series Resume.
+Legacy unstamped entries belong to Default. Playlist projections and playback-position reads belong to the
 profile that started them. An open M3U route retries an interrupted read for
 the new profile. An open Xtream source clears
 and reloads its recent items and favorite indicator on a profile switch. Mounted
 Xtream and Stalker catalogs and movie/series details clear their cached positions
 and invalidate pending position reads immediately when the scope moves, before any
-network refresh finishes.
+network refresh finishes. Late movie Reset progress completions cannot clear the
+incoming profile's position, invalidate its read or publish feedback, including a
+switch away and back. Xtream external episode bookkeeping checks ownership before
+saving a resolved fallback launch and handles a refusal while that save waits.
 The source's history listener stays attached across profile changes until the source
 itself is replaced.
 Only Default uses SQLite's retained live favorites and deferred live history,

@@ -1,8 +1,4 @@
-import {
-    activePersonalScope,
-    capturePersonalScopeGuard,
-    requirePersonalScope,
-} from './profiles/active-scope';
+import { capturePersonalScopeGuard } from './profiles/active-scope';
 import {
     HISTORY_PLAYLIST_BRIDGE,
     type HistoryPlaylistAction,
@@ -1039,21 +1035,21 @@ export class PlaylistsService {
         transform: (
             current: NonNullable<Playlist['favorites']>
         ) => NonNullable<Playlist['favorites']>,
-        scope = activePersonalScope()
+        requireScope = capturePersonalScopeGuard()
     ): Observable<Playlist> {
         return this.serializePlaylistWrite(id, async () => {
             const playlist = await firstValueFrom(this.getPlaylistById(id));
-            requirePersonalScope(scope);
+            requireScope();
             const result = await mutateFavoritePlaylist(
                 playlist,
                 transform,
                 this.favoriteSync,
                 (row) => {
-                    requirePersonalScope(scope);
+                    requireScope();
                     return this.persistPlaylistMutation(row);
                 }
             );
-            requirePersonalScope(scope);
+            requireScope();
             return result;
         });
     }
@@ -1246,14 +1242,14 @@ export class PlaylistsService {
         context?: StalkerPortalItem
     ) {
         // Read before the import: a switch while it loads must not move the removal.
-        const scope = activePersonalScope();
+        const requireScope = capturePersonalScopeGuard();
         return from(this.preparePortalFavoriteActions()).pipe(
             switchMap(({ removePortalFavorite }) =>
                 this.favoriteMutation(
                     portalId,
                     (current) =>
                         removePortalFavorite(current, favoriteId, context),
-                    scope
+                    requireScope
                 )
             )
         );

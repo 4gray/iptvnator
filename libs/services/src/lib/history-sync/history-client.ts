@@ -39,6 +39,8 @@ export interface HistoryOptions {
     request(value: SourceServerRequest): Promise<SourceServerResponse>;
     changed(): void;
     contexts?: HistoryScope[];
+    /** Latest durable contexts for deletion cleanup, including another tab's sources. */
+    storedContexts?(): HistoryScope[];
     remember(contexts: HistoryScope[]): void;
     /** Clear this captured instance/profile cache after a confirmed deletion, even when retired. */
     forgetDeletedProfile?(): void;
@@ -352,7 +354,10 @@ export class HistorySyncClient {
         }
     }
     private async dropProfileQueues(): Promise<void> {
-        for (const scope of this.contexts.values()) {
+        for (const scope of [
+            ...this.contexts.values(),
+            ...(this.options.storedContexts?.() ?? []),
+        ]) {
             if (
                 scope.instanceId === this.options.instanceId &&
                 (scope.personalScope ?? DEFAULT_PERSONAL_SCOPE) ===

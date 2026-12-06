@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -189,6 +190,62 @@ describe('VodDetailsMenuService', () => {
         );
         expect(pendingResets()).toEqual([]);
         warn.mockRestore();
+    });
+
+    it.each([false, true])(
+        'keeps incoming same-movie progress after an old reset (return=%s)',
+        async (returnToDefault) => {
+            let finish!: () => void;
+            clearPlaybackPositionOrThrow.mockImplementationOnce(
+                () => new Promise<void>((resolve) => (finish = resolve))
+            );
+            const reset = service.run(VOD_MENU_ACTION.ResetProgress);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            const incoming = {
+                playlistId: 'playlist-1',
+                contentXtreamId: 7,
+                contentType: 'vod' as const,
+                positionSeconds: 93,
+            };
+            routePlaybackPosition.set(incoming);
+            vodPlaybackPosition.set(incoming);
+            try {
+                finish();
+                await reset;
+                expect(routePlaybackPosition()).toBe(incoming);
+                expect(vodPlaybackPosition()).toBe(incoming);
+                expect(discardPendingPositionLoads).not.toHaveBeenCalled();
+                expect(forgetPinnedPosition).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
+    it('keeps an incoming same-copy reset pending when the outgoing reset settles', async () => {
+        const finish: Array<() => void> = [];
+        clearPlaybackPositionOrThrow.mockImplementation(
+            () => new Promise<void>((resolve) => finish.push(resolve))
+        );
+        const oldReset = service.run(VOD_MENU_ACTION.ResetProgress);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        // The mounted playback service retires the outgoing UI gate on the switch event.
+        pendingResets.set([]);
+        const incoming = service.run(VOD_MENU_ACTION.ResetProgress);
+        try {
+            finish[0]();
+            await oldReset;
+            expect(pendingResets()).toHaveLength(1);
+            expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBe(true);
+            finish[1]();
+            await incoming;
+            expect(pendingResets()).toEqual([]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('holds every start while the reset is still writing', async () => {

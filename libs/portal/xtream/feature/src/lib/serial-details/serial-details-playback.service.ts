@@ -354,12 +354,19 @@ export class SerialDetailsPlaybackService {
         );
         request.trackLaunch(launch);
         const token = this.pageToken();
-        void this.playbackPositionState.recordExternalLaunch(
-            request.playback,
-            launch,
-            this.savePosition,
-            () => this.pageToken() === token
-        );
+        void this.playbackPositionState
+            .recordExternalLaunch(
+                request.playback,
+                launch,
+                this.savePosition,
+                () => this.pageToken() === token
+            )
+            .catch((error) =>
+                this.logger.warn(
+                    'Saving external launch progress failed',
+                    error
+                )
+            );
     }
 
     handlePlaybackToggleRequested(
@@ -440,12 +447,19 @@ export class SerialDetailsPlaybackService {
             this.logger.warn('External launch failed', error);
             return undefined;
         });
-        void this.playbackPositionState.recordExternalLaunch(
-            playback,
-            settled.then((session) => (stillShown() ? session : undefined)),
-            this.savePosition,
-            stillShown
-        );
+        void this.playbackPositionState
+            .recordExternalLaunch(
+                playback,
+                settled.then((session) => (stillShown() ? session : undefined)),
+                this.savePosition,
+                stillShown
+            )
+            .catch((error) =>
+                this.logger.warn(
+                    'Saving external launch progress failed',
+                    error
+                )
+            );
         return launch;
     }
 }

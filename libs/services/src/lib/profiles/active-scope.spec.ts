@@ -1,5 +1,7 @@
 import {
     capturePersonalScopeGuard,
+    ownPersonalNavigationState,
+    currentPersonalNavigationState,
     setActivePersonalScope,
 } from './active-scope';
 
@@ -19,4 +21,18 @@ it('preserves outstanding reads when the current profile is selected again', () 
     const guard = capturePersonalScopeGuard();
     setActivePersonalScope(profile);
     expect(guard).not.toThrow();
+});
+
+it('keeps personal navigation snapshots with their owner, with legacy entries owned by Default', () => {
+    const legacy = {
+        openCollectionDetailItem: { item: { uid: 'synthetic-series' } },
+    };
+    expect(currentPersonalNavigationState(legacy)).toBe(legacy);
+    setActivePersonalScope(profile);
+    expect(currentPersonalNavigationState(legacy)).toBeNull();
+    const owned = ownPersonalNavigationState(legacy);
+    expect(currentPersonalNavigationState(owned)).toBe(owned);
+    setActivePersonalScope('shared');
+    expect(currentPersonalNavigationState(owned)).toBeNull();
+    expect(ownPersonalNavigationState(owned)).toEqual(legacy);
 });

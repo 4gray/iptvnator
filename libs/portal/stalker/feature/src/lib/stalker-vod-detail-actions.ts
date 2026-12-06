@@ -1,4 +1,7 @@
-import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import {
+    capturePersonalScopeGuard,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles/active-scope';
 import type { WritableSignal } from '@angular/core';
 import type { NotificationService } from '@iptvnator/services/notifications';
 import type { TranslateService } from '@ngx-translate/core';
@@ -204,6 +207,7 @@ export function createStalkerVodDetailActions(
         },
 
         async resetProgress(item: VodDetailsItem): Promise<void> {
+            const scopeGeneration = personalScopeGeneration();
             const playlistId = deps.playlistId();
             const vodId = Number(item.type === 'stalker' ? item.data.id : NaN);
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) {
@@ -220,11 +224,13 @@ export function createStalkerVodDetailActions(
                     'vod'
                 );
             } catch (error) {
-                deps.logError('Resetting the VOD position failed', error);
+                if (scopeGeneration === personalScopeGeneration())
+                    deps.logError('Resetting the VOD position failed', error);
                 return;
             } finally {
                 pending?.settle();
             }
+            if (scopeGeneration !== personalScopeGeneration()) return;
             // The clear was async: only the movie still on screen loses its
             // shown progress, and no older read may put it back.
             if (

@@ -1,3 +1,4 @@
+import { ownPersonalNavigationState } from '@iptvnator/services/profiles/active-scope';
 import {
     PlaylistMeta,
     PlaybackPositionData,
@@ -65,10 +66,12 @@ export function getRecentItemNavigationState(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget['state'] {
-    return getRecentItemNavigation(
-        item,
-        buildRecentSeriesResumeTarget(item, playbackPosition)
-    ).state;
+    return ownPersonalNavigationState(
+        getRecentItemNavigation(
+            item,
+            buildRecentSeriesResumeTarget(item, playbackPosition)
+        ).state
+    );
 }
 
 /**
@@ -84,11 +87,13 @@ export function getRecentItemDetailNavigationState(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget['state'] {
-    return getRecentItemNavigation(
-        item,
-        buildRecentSeriesIdentityTarget(item, playbackPosition),
-        { resumeIdentityOnly: true }
-    ).state;
+    return ownPersonalNavigationState(
+        getRecentItemNavigation(
+            item,
+            buildRecentSeriesIdentityTarget(item, playbackPosition),
+            { resumeIdentityOnly: true }
+        ).state
+    );
 }
 
 /**
@@ -101,7 +106,12 @@ export function getRecentItemResumeNavigation(
     playbackPosition?: PlaybackPositionData | null
 ): WorkspaceNavigationTarget | null {
     const resumeTarget = buildRecentSeriesResumeTarget(item, playbackPosition);
-    return resumeTarget ? getRecentItemNavigation(item, resumeTarget) : null;
+    if (!resumeTarget) return null;
+    const navigation = getRecentItemNavigation(item, resumeTarget);
+    return {
+        ...navigation,
+        state: ownPersonalNavigationState(navigation.state),
+    };
 }
 
 export function buildRecentSeriesResumeTarget(
@@ -175,7 +185,7 @@ export function getGlobalFavoriteLink(item: PortalFavoriteItem): string[] {
 export function getGlobalFavoriteNavigationState(
     item: PortalFavoriteItem
 ): WorkspaceNavigationTarget['state'] {
-    return getGlobalFavoriteNavigation(item).state;
+    return ownPersonalNavigationState(getGlobalFavoriteNavigation(item).state);
 }
 
 export function getRecentlyAddedLink(item: PortalAddedItem): string[] {
