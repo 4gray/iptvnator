@@ -275,7 +275,7 @@ describe('EpgImportStaging', () => {
         ]);
     });
 
-    it('ignores invalid coverage rows and aborts clearChannelWindows when cancelled', () => {
+    it('ignores invalid coverage rows and passes only valid channel windows to clearChannelWindows', () => {
         const db = createStagingDatabaseMock();
         const recordedWindows = new Map<
             string,
@@ -312,6 +312,53 @@ describe('EpgImportStaging', () => {
                 stop: '2026-12-01T02:00:00Z',
             }),
             makeProgram(5, {
+                channel: 'ch-bad',
+                start: '2026-12-01T03:00:00Z',
+                stop: '2026-12-01T02:00:00Z',
+            }),
+            makeProgram(6, {
+                channel: 'ch-ok',
+                start: '2026-12-01T00:00:00Z',
+                stop: '2026-12-01T01:00:00Z',
+            }),
+        ]);
+
+        staging.commit();
+
+        expect(Array.from(recordedWindows.keys())).toEqual(['ch-ok']);
+        expect(recordedWindows.get('ch-ok')).toEqual([
+            {
+                start: '2026-12-01T00:00:00.000Z',
+                stop: '2026-12-01T01:00:00.000Z',
+            },
+        ]);
+    });
+
+    it('aborts clearChannelWindows when cancelled', () => {
+        const db = createStagingDatabaseMock();
+        const recordedWindows = new Map<
+            string,
+            readonly ChannelCoverageWindow[]
+        >();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined,
+            (channelId, windows) => {
+                recordedWindows.set(channelId, windows);
+            }
+        );
+
+        staging.insertChannels([
+            {
+                id: 'ch-ok',
+                displayName: [{ lang: '', value: 'Channel OK' }],
+                icon: [],
+                url: [],
+            },
+        ]);
+        staging.insertPrograms([
+            makeProgram(1, {
                 channel: 'ch-ok',
                 start: '2026-12-01T00:00:00Z',
                 stop: '2026-12-01T01:00:00Z',
