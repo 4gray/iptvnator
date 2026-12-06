@@ -84,8 +84,8 @@ export class PlaylistEffects {
     readonly #favoriteMembership = inject(FavoriteChannelMembershipEvents);
     private storage = inject(StorageMap);
     readonly #store = inject(Store);
-    private settingsStore = inject(SettingsStore);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
+    readonly #settingsStore = inject(SettingsStore);
+    readonly #runtime = inject(RuntimeCapabilitiesService);
     private readonly injector = inject(Injector);
     private epgSources = inject(EpgSourceSettingsService);
     private epgService?: Promise<EpgService>;
@@ -321,7 +321,7 @@ export class PlaylistEffects {
                         defer(async () => {
                             // Settings can register initial cleanup after the
                             // faster inventory read has already completed.
-                            await this.settingsStore.loadSettings();
+                            await this.#settingsStore.loadSettings();
                             await this.epgSources.retryFailedReconciliation();
                             return playlists;
                         })
@@ -394,7 +394,7 @@ export class PlaylistEffects {
     }
 
     private captureExternalLaunch() {
-        return this.runtime.supportsManagedExternalPlayers
+        return this.#runtime.supportsManagedExternalPlayers
             ? this.injector.get(ParentalLockExternalLaunches).capture()
             : undefined;
     }
@@ -635,7 +635,7 @@ export class PlaylistEffects {
 
     private navigateToPlaylist(playlist: Playlist): void {
         if (playlist.serverUrl) {
-            const section = this.runtime.supportsXtreamSqliteDataSource
+            const section = this.#runtime.supportsXtreamSqliteDataSource
                 ? getXtreamContentRoute(playlist.xtreamContentTypes)
                 : null;
             void this.router.navigate([
@@ -761,6 +761,6 @@ export class PlaylistEffects {
     }
 
     private getGlobalEpgUrls(): string[] {
-        return normalizeEpgUrls(this.settingsStore.getSettings().epgUrl ?? []);
+        return normalizeEpgUrls(this.#settingsStore.getSettings().epgUrl ?? []);
     }
 }
