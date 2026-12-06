@@ -14,7 +14,11 @@ import {
     externalPlayerSessions,
     traceExternalPlayer,
 } from './external-player-runtime';
-import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
+import {
+    sendMpvCommand,
+    type MpvIpcCommandArgument,
+    type MpvIpcCommandOptions,
+} from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
 
 /**
@@ -29,6 +33,16 @@ function reuseStartSeconds(startTime: number | undefined): number {
         startTime >= 0
         ? startTime
         : 0;
+}
+
+/**
+ * mpv's own HTTP user-agent when a fresh launch passes no `--user-agent`.
+ * A blank value would instead emit an empty User-Agent header.
+ */
+const MPV_DEFAULT_USER_AGENT = 'MPlayer';
+
+function reuseUserAgent(userAgent: string | undefined): string {
+    return userAgent?.trim() ? userAgent : MPV_DEFAULT_USER_AGENT;
 }
 
 export interface MpvReuseAttemptState {
@@ -408,49 +422,27 @@ export class MpvReusableProcess {
         onContentDispatched: () => void,
         media?: MpvIpcCommandOptions['media']
     ): Promise<void> {
-        if (options.effectiveUserAgent) {
-            const dispatched = await sendMpvCommand(
-                socketPath,
-                'set_property',
-                ['user-agent', options.effectiveUserAgent],
-                { shouldDispatch }
-            );
-            if (!dispatched) return;
-        }
-        if (options.effectiveReferer) {
-            const dispatched = await sendMpvCommand(
-                socketPath,
-                'set_property',
-                ['referrer', options.effectiveReferer],
-                { shouldDispatch }
-            );
-            if (!dispatched) return;
-        }
-        if (options.headerFields.length > 0) {
-            const dispatched = await sendMpvCommand(
-                socketPath,
-                'set_property',
-                [
-                    'http-header-fields',
-                    joinMpvHeaderFields(options.headerFields),
-                ],
-                { shouldDispatch }
-            );
-            if (!dispatched) return;
-        }
+        const userAgent = reuseUserAgent(options.effectiveUserAgent);
+        const referrer = options.effectiveReferer ?? '';
+        const headerFields = joinMpvHeaderFields(options.headerFields);
         if (!shouldDispatch()) return;
-        // The reused process was launched with a global `--start=<resume>`,
-        // which mpv applies to every later file too. A per-file `start`
-        // (0 when nothing is resumed) keeps each load at its own offset.
-        const fileOptions = [`start=${reuseStartSeconds(options.startTime)}`];
+        // The reused process was launched with global HTTP and `--start`
+        // values. Every load overrides them with its own native per-file
+        // values, so neither stale globals nor commas can corrupt the load.
+        const fileOptions: Record<string, string> = {
+            'user-agent': userAgent,
+            referrer,
+            'http-header-fields': headerFields,
+            start: String(reuseStartSeconds(options.startTime)),
+        };
         if (options.title) {
-            fileOptions.push(`force-media-title=${options.title}`);
+            fileOptions['force-media-title'] = options.title;
         }
-        const loadFileArgs: Array<string | number> = [
+        const loadFileArgs: MpvIpcCommandArgument[] = [
             options.url,
             'replace',
             -1,
-            fileOptions.join(','),
+            fileOptions,
         ];
         const reply = await sendMpvCommand(
             socketPath,

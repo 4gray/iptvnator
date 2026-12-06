@@ -98,20 +98,46 @@ describe('reused MPV per-file options', () => {
         const commands = writtenRequests(written).map(
             (request) => request.command
         );
-        expect(commands.slice(0, 3)).toEqual([
-            ['set_property', 'user-agent', 'MPlayer'],
-            ['set_property', 'referrer', ''],
-            ['set_property', 'http-header-fields', ''],
+        expect(commands).toEqual([
+            [
+                'loadfile',
+                'https://example.test/plain.m3u8',
+                'replace',
+                -1,
+                {
+                    'user-agent': 'MPlayer',
+                    referrer: '',
+                    'http-header-fields': '',
+                    start: '0',
+                    'force-media-title': 'Plain stream',
+                },
+            ],
         ]);
-        expect(commands[3]).toEqual([
+    });
+
+    it('uses a comma-safe object for a reused stream with its own HTTP values', async () => {
+        await launchHeaderedReusableInstance();
+        const written: string[] = [];
+        mockMpvSockets({ written });
+
+        const session = await openMpvPlayer({
+            title: 'Plain stream',
+            url: 'https://example.test/custom.m3u8',
+            userAgent: 'SecondAgent/1.0',
+            referer: 'https://second.example/',
+            headers: { 'X-Second': 'yes, indeed' },
+        });
+
+        expect(session.status).toBe('opened');
+        expect(writtenRequests(written)[0]?.command).toEqual([
             'loadfile',
-            'https://example.test/plain.m3u8',
+            'https://example.test/custom.m3u8',
             'replace',
             -1,
             {
-                'user-agent': 'MPlayer',
-                referrer: '',
-                'http-header-fields': '',
+                'user-agent': 'SecondAgent/1.0',
+                referrer: 'https://second.example/',
+                'http-header-fields': 'X-Second: yes\\, indeed',
                 start: '0',
                 'force-media-title': 'Plain stream',
             },
