@@ -1118,6 +1118,12 @@ the reply wait settles the right session and no poll can save the new stream's
 position under the old content; a child that exited while its reply was in
 flight is returned as the session its exit handler settled, never reported as
 opened and never replaced by a fresh launch under that terminal session.
+A reused MPV `loadfile` carries HTTP, start and title values as a native JSON
+options object after insertion index `-1`; every value is a string. Each load
+sets its own user agent, referrer and header list, using mpv's normal HTTP
+user agent and empty values when the stream has none, so launch-time globals
+cannot leak into it. The header list keeps mpv stringlist comma escaping;
+the object form keeps commas and leading brackets in titles intact.
 MPV launches run one at a time. A reused launch waits for mpv's replies and a
 failed one for its teardown and fallback spawn, so a launch that arrives
 meanwhile, such as a quick channel switch, starts only once the previous one

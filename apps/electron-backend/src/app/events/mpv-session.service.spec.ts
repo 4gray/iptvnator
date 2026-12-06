@@ -404,24 +404,27 @@ describe('external player shutdown on app quit', () => {
                 .map(
                     (chunk) =>
                         JSON.parse(chunk.trim()).command as Array<
-                            string | number
+                            string | number | Record<string, string>
                         >
                 )
                 .find((command) => command[0] === 'loadfile');
             expect(loadfile).toBeDefined();
             // ['loadfile', url, 'replace', index, options]
-            return String(loadfile?.[4]);
+            return loadfile?.[4] as Record<string, string>;
         };
 
-        expect(await loadfileOptionsOf(0)).toBe(
-            'start=0,force-media-title=Episode 4'
-        );
-        expect(await loadfileOptionsOf(undefined)).toBe(
-            'start=0,force-media-title=Episode 4'
-        );
-        expect(await loadfileOptionsOf(90)).toBe(
-            'start=90,force-media-title=Episode 4'
-        );
+        expect(await loadfileOptionsOf(0)).toMatchObject({
+            start: '0',
+            'force-media-title': 'Episode 4',
+        });
+        expect(await loadfileOptionsOf(undefined)).toMatchObject({
+            start: '0',
+            'force-media-title': 'Episode 4',
+        });
+        expect(await loadfileOptionsOf(90)).toMatchObject({
+            start: '90',
+            'force-media-title': 'Episode 4',
+        });
 
         shutdownMpvSession();
     });
@@ -449,30 +452,32 @@ describe('external player shutdown on app quit', () => {
         mockMpvSockets({ written });
 
         await openMpvPlayer({
-            title: 'Stalker live stream',
+            title: 'Portal live stream',
             url: 'https://portal.example/ch/1234',
             headers: {
                 'X-User-Agent':
-                    'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250',
+                    'SyntheticBrowser/1.0 (KHTML, like Gecko) TestDevice250',
             },
         });
 
         const commands = written.map(
             (chunk) =>
-                JSON.parse(chunk.trim()).command as Array<string | number>
+                JSON.parse(chunk.trim()).command as Array<
+                    string | number | Record<string, string>
+                >
         );
-        const setHeaderFields = commands.find(
-            (command) =>
-                command[0] === 'set_property' &&
-                command[1] === 'http-header-fields'
-        );
+        const loadfile = commands.find((command) => command[0] === 'loadfile');
+        const fileOptions = loadfile?.[4] as Record<string, string>;
 
         // The value must survive the JSON IPC transport with the mpv escape
-        // intact: mpv re-parses the property as a comma-separated stringlist
-        // on its side, so an unescaped comma truncates the MAG user agent.
-        expect(setHeaderFields).toBeDefined();
-        expect(setHeaderFields?.[2]).toContain('(KHTML\\, like Gecko) MAG250');
-        expect(setHeaderFields?.[2]).not.toContain('(KHTML, like Gecko)');
+        // intact: mpv re-parses the option as a comma-separated stringlist
+        // on its side, so an unescaped comma truncates the user agent.
+        expect(fileOptions?.['http-header-fields']).toContain(
+            '(KHTML\\, like Gecko) TestDevice250'
+        );
+        expect(fileOptions?.['http-header-fields']).not.toContain(
+            '(KHTML, like Gecko)'
+        );
 
         shutdownMpvSession();
     });
