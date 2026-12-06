@@ -45,6 +45,7 @@ function setup(projected: string[] | null, resolved = true) {
         {
             profileEpoch: signal(0),
             m3uFavoritesCache: new Map(),
+            m3uFavoriteRevisions: new Map(),
             playlistsService: {
                 getM3uFavoriteChannels: raw,
                 getPlaylistById: read,

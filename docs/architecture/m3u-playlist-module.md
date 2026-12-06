@@ -2373,6 +2373,10 @@ unresolved; switching profiles does not transplant memberships or queued actions
 The dashboard uses the same favorite projection while the composition bridge is
 active; its SQLite resolved-channel shortcut contains Default membership and is
 only authoritative when that bridge is inactive.
+An optimistic favorite change can reach the dashboard before its SQLite write.
+The confirmed M3U membership notification advances that source's cache revision
+and reloads mounted dashboard favorites; reads from before that acknowledgement
+cannot refill the cache or rail with stale results. Other sources keep their caches.
 A playlist read captures the profile before it joins the write queue. If the
 profile changes during favorite or history projection, the active M3U route
 retries the read before publishing channels or favorites. The all/groups route

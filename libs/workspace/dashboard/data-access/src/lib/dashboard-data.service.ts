@@ -1,5 +1,8 @@
 import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
-import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
+import {
+    FAVORITES_PLAYLIST_BRIDGE,
+    FavoriteChannelMembershipEvents,
+} from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
@@ -137,6 +140,7 @@ export class DashboardDataService {
         string,
         { fingerprint: string; items: DashboardFavoriteItem[] }
     >();
+    private readonly m3uFavoriteRevisions = new Map<string, number>();
 
     private readonly m3uGlobalFavorites = computed<DashboardFavoriteItem[]>(
         () => {
@@ -435,6 +439,21 @@ export class DashboardDataService {
     });
 
     constructor() {
+        const membership = inject(
+            FavoriteChannelMembershipEvents
+        ).changed$.subscribe((change) => {
+            if (change.sourceType !== 'm3u') return;
+            const id = change.playlistId;
+            this.m3uFavoriteRevisions.set(
+                id,
+                (this.m3uFavoriteRevisions.get(id) ?? 0) + 1
+            );
+            // The optimistic store update can precede the SQLite write.
+            // Its acknowledgement retires even an in-flight cached read.
+            if (this.favoritesAutoRefreshEnabled())
+                void this.reloadPlaylistBackedGlobalFavorites();
+        });
+        inject(DestroyRef).onDestroy(() => membership.unsubscribe());
         const reset = () => this.resetForProfileSwitch();
         window.addEventListener('iptvnator-profile-switched', reset);
         inject(DestroyRef).onDestroy(() =>
@@ -536,6 +555,7 @@ export class DashboardDataService {
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
         this.m3uFavoritesCache.clear();
+        this.m3uFavoriteRevisions.clear();
         this.playbackPositionsLoadGeneration++;
         this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
         this.playbackPositionPlaylistIds.set(null);
@@ -865,6 +885,7 @@ export class DashboardDataService {
         // longer pins the rest behind a Promise.all on the slowest one.
         await Promise.all(
             m3uPlaylists.map(async (playlist) => {
+                const revision = this.m3uFavoriteRevisions.get(playlist._id);
                 let items: DashboardFavoriteItem[];
                 try {
                     items = await this.loadM3uPlaylistFavorites(playlist);
@@ -877,7 +898,11 @@ export class DashboardDataService {
                     items = [];
                 }
 
-                if (epoch !== this.profileEpoch()) return;
+                if (
+                    epoch !== this.profileEpoch() ||
+                    revision !== this.m3uFavoriteRevisions.get(playlist._id)
+                )
+                    return;
                 this.m3uPlaylistFavoritesMap.update((prev) => {
                     const next = new Map(prev);
                     next.set(playlist._id, items);
@@ -1174,11 +1199,7 @@ export class DashboardDataService {
             : [];
 
         if (favorites.length === 0) {
-            this.m3uFavoritesCache.set(playlistMeta._id, {
-                fingerprint,
-                items: [],
-            });
-            return [];
+            return this.cacheM3uFavorites(playlistMeta, fingerprint, []);
         }
 
         const items: Channel[] = Array.isArray(playlist?.playlist?.items)
@@ -1229,11 +1250,7 @@ export class DashboardDataService {
             []
         );
 
-        this.m3uFavoritesCache.set(playlistMeta._id, {
-            fingerprint,
-            items: computedItems,
-        });
-        return computedItems;
+        return this.cacheM3uFavorites(playlistMeta, fingerprint, computedItems);
     }
 
     private async loadM3uPlaylistFavoritesFromResolvedChannels(
@@ -1274,10 +1291,16 @@ export class DashboardDataService {
                 )
             );
 
-        this.m3uFavoritesCache.set(playlistMeta._id, {
-            fingerprint,
-            items,
-        });
+        return this.cacheM3uFavorites(playlistMeta, fingerprint, items);
+    }
+
+    private cacheM3uFavorites(
+        playlist: PlaylistMeta,
+        fingerprint: string,
+        items: DashboardFavoriteItem[]
+    ): DashboardFavoriteItem[] {
+        if (fingerprint === this.buildM3uFavoritesFingerprint(playlist))
+            this.m3uFavoritesCache.set(playlist._id, { fingerprint, items });
         return items;
     }
 
@@ -1321,7 +1344,8 @@ export class DashboardDataService {
         const updatePart = String(
             playlist.updateDate ?? playlist.importDate ?? ''
         );
-        return `${this.profileEpoch()}::${updatePart}::${favoritesPart}`;
+        const revision = this.m3uFavoriteRevisions.get(playlist._id) ?? 0;
+        return `${this.profileEpoch()}::${revision}::${updatePart}::${favoritesPart}`;
     }
 
     private getM3uFavoriteTimestamp(playlist: PlaylistMeta): string | null {
