@@ -9,6 +9,7 @@ import {
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
 import type { ParsedChannel } from './epg-streaming-parser';
+import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
 
 function createDatabaseMock(exec: jest.Mock) {
@@ -415,6 +416,107 @@ describe('EpgDatabase', () => {
             'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
         );
     });
+
+    it('clears covered windows only for known channels', () => {
+        const sourceUrl = 'https://example.com/guide.xml';
+        const { Database, database, statements } = createEpgDatabaseMock({
+            dedupIndexExists: true,
+        });
+        const epgDb = new EpgDatabase(Database);
+
+        epgDb.insertChannels(
+            [
+                {
+                    id: 'ch-known',
+                    displayName: [{ lang: '', value: 'Known' }],
+                    icon: [],
+                    url: [],
+                },
+            ],
+            sourceUrl,
+            true
+        );
+
+        const deleteWindowSql = normalizeSql(`
+            DELETE FROM epg_programs
+            WHERE source_url = ?
+              AND channel_id = ?
+              AND datetime(start) < datetime(?)
+              AND datetime(stop) > datetime(?)
+        `);
+        const deleteWindowStmt = statements.get(deleteWindowSql);
+        expect(deleteWindowStmt).toBeDefined();
+
+        epgDb.clearCoveredChannelWindows(sourceUrl, 'ch-unknown', [
+            { start: '2026-12-05T16:00:00.000Z', stop: '2026-12-06T00:00:00.000Z' },
+        ]);
+        expect(deleteWindowStmt).not.toHaveBeenCalled();
+
+        epgDb.clearCoveredChannelWindows(sourceUrl, 'ch-known', [
+            { start: '2026-12-05T16:00:00.000Z', stop: '2026-12-06T00:00:00.000Z' },
+        ]);
+        expect(deleteWindowStmt).toHaveBeenCalledWith(
+            sourceUrl,
+            'ch-known',
+            '2026-12-06T00:00:00.000Z',
+            '2026-12-05T16:00:00.000Z'
+        );
+        expect(database.transaction).toHaveBeenCalled();
+    });
+
+    it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {
+        const moduleUrl = pathToFileURL(
+            resolve(__dirname, 'test-stubs/epg-coverage-replacement-scenario.ts')
+        ).href;
+        const script = `const { runEpgCoverageReplacementScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgCoverageReplacementScenario();
+            process.stdout.write('RESULT:' + JSON.stringify(result));`;
+        const output = execFileSync(
+            createRequire(__filename)('electron'),
+            ['--input-type=module', '--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                timeout: 30000,
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                },
+            }
+        );
+        const resultLine = output
+            .split('\n')
+            .find((line) => line.startsWith('RESULT:'));
+        expect(resultLine).toBeDefined();
+        const result = JSON.parse(
+            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+        ) as EpgCoverageReplacementResult;
+
+        expect(result.cctv6OverlapCount).toBe(0);
+        expect(result.cctv6Rows.map((row) => row.title)).toEqual([
+            '密战黑茶山',
+            '叱咤风云',
+            '小小的我',
+        ]);
+        expect(result.forwardOnlyRows.map((row) => row.title)).toEqual([
+            '昨日压轴',
+            '今日首档',
+        ]);
+        expect(result.sparseRows.map((row) => row.title)).toEqual([
+            'Day5 Revised',
+            'Day3 Cached',
+            'Day1 Cached',
+            'Today Show',
+        ]);
+        expect(result.sourceBRows.map((row) => row.title)).toEqual([
+            'Source B Show',
+        ]);
+        expect(result.orphanRows.map((row) => row.title)).toEqual([
+            'Kept Archive',
+        ]);
+        expect(result.ftsIntegrityOk).toBe(true);
+    }, 30000);
 });
 
 describe('EpgDatabaseClearOperation', () => {

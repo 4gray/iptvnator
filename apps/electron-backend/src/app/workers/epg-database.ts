@@ -2,7 +2,10 @@ import type BetterSqlite3 from 'better-sqlite3';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
-import { EpgImportStaging } from './epg-import-staging';
+import {
+    type ChannelCoverageWindow,
+    EpgImportStaging,
+} from './epg-import-staging';
 
 /**
  * Database helper for worker-owned EPG operations.
@@ -18,6 +21,7 @@ export class EpgDatabase {
     private readonly insertProgramStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
     private readonly deleteTodayAndFutureStmt: BetterSqlite3.Statement;
+    private readonly deleteCoveredChannelWindowStmt: BetterSqlite3.Statement;
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
@@ -115,6 +119,19 @@ export class EpgDatabase {
             DELETE FROM epg_programs
             WHERE source_url = ?
               AND (start >= date('now') OR start < date('now', '-7 days'))
+        `);
+
+        // Replace cached rows for the same source & channel overlapping an
+        // incoming import's covered time range (e.g. catch-up revisions or
+        // local-midnight shifts before UTC date('now')), while keeping earlier
+        // archive days omitted by forward-only feeds. datetime() compares by
+        // instant across Z, .000Z and legacy offset strings.
+        this.deleteCoveredChannelWindowStmt = this.db.prepare(`
+            DELETE FROM epg_programs
+            WHERE source_url = ?
+              AND channel_id = ?
+              AND datetime(start) < datetime(?)
+              AND datetime(stop) > datetime(?)
         `);
     }
 
@@ -226,6 +243,36 @@ export class EpgDatabase {
         return insertedCount;
     }
 
+    /**
+     * Remove cached rows for `channelId` whose [start, stop) overlaps any
+     * covered window in the incoming feed, preserving earlier archive days.
+     */
+    clearCoveredChannelWindows(
+        sourceUrl: string,
+        channelId: string,
+        windows: readonly ChannelCoverageWindow[]
+    ): void {
+        if (!this.knownChannelIds.has(channelId) || windows.length === 0) {
+            return;
+        }
+        const apply = () => {
+            this.dropLegacyDedupIndexIfPending();
+            for (const window of windows) {
+                this.deleteCoveredChannelWindowStmt.run(
+                    sourceUrl,
+                    channelId,
+                    window.stop,
+                    window.start
+                );
+            }
+        };
+        if (this.db.inTransaction) {
+            apply();
+            return;
+        }
+        this.db.transaction(apply)();
+    }
+
     createImport(sourceUrl: string): EpgImportStaging {
         return new EpgImportStaging(
             this.db,
@@ -233,6 +280,9 @@ export class EpgDatabase {
                 this.insertChannels(channels, sourceUrl, clear),
             (programmes) => {
                 this.insertPrograms(programmes, sourceUrl, true);
+            },
+            (channelId, windows) => {
+                this.clearCoveredChannelWindows(sourceUrl, channelId, windows);
             }
         );
     }
