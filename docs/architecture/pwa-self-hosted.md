@@ -2104,17 +2104,23 @@ Default's raw `recentlyViewed` from the persisted playlist; hydration still acce
 the new profile's projection. Post-save hydration and bulk refreshes are
 catalog-only and retain both personal collections already projected in the store.
 Remote shared-source changes hydrate through `getProjectedPlaylist`, never the raw
-household row. Refused optimistic M3U favorite edits restore that profile's durable
+household row. Their final promise callback rechecks the profile generation before
+publishing, including a switch away and back. Refused optimistic M3U favorite edits restore that profile's durable
 projection, report the existing favorites error and leave the effect listening;
 late refusal feedback cannot overwrite the next profile's view. Successful writes
 also publish their durable favorites. Only the latest edit for a playlist can
 hydrate its membership, so an older completion or recovery read cannot replace
 a newer optimistic toggle or reorder. Pinned alternate-copy Resume lookups clear and reload on a profile
 switch, retiring pending lookups even when the pinned copy stays the same.
+Xtream forced episode launch chains, pending gates and queued choices also belong
+to a profile generation. Incoming Play never waits for an outgoing launch; its late
+completion cannot release the incoming gate or discard its queued choice.
 An in-flight multiview picker retains its opening profile generation through lazy
 loading, stream resolution and audio handoff. Its result cannot carry an outgoing
 Resume into an incoming companion, even after switching away and back with the
-same primary live player; a new picker captures the incoming profile.
+same primary live player; a switch also closes the old dialog and releases its
+editing gate immediately. The old completion cannot clear a newly opened picker.
+A new picker captures the incoming profile.
 Pending Xtream and Stalker VOD starts, including Stalker Search and explicit menu
 launches, refuse a stream or external-close result
 after the launching profile changes. Episode stream resolution, forced external

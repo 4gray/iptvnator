@@ -425,6 +425,25 @@ describe('SecondStreamComponent', () => {
         expect(component.active()).toBe(false);
     });
 
+    it('closes the old picker and allows a new one while the same live primary stays mounted', async () => {
+        const live = { ...playback, isLive: true };
+        Object.defineProperty(first, 'playback', { value: signal(live) });
+        const { result } = await dialogFor(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(dialogClose).toHaveBeenCalledTimes(1);
+        expect(component.editing()).toBe(false);
+        // Reopen before the old afterClosed continuation gets a turn.
+        const incoming = dialogFor(2);
+        expect(await result).toBeNull();
+        const openedIncoming = await incoming;
+        expect(component.editing()).toBe(true);
+        afterClosed.next(vodSelection(42, 18));
+        expect(await openedIncoming.result).toBe(2);
+        expect(first.playback()).toBe(live);
+        expect(component.selectionAt(2)?.playback.startTime).toBe(18);
+    });
+
     it.each([false, true])(
         'rejects a pending movie resume after a profile change (return=%s)',
         async (returnToDefault) => {

@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { historyEnabled } from './history-consent';
 import { loadHistoryRuntime } from './history-sync.providers';
 import { favoritesEnabled } from './favorites-consent';
@@ -40,10 +41,12 @@ export function initializeSourceSync(): Promise<void> {
             /\/workspace\/playlists\/([^/?]+)/
         )?.[1];
         if (activeM3uId) {
+            const requireOwner = capturePersonalScopeGuard();
             const url = router.url;
             const id = decodeURIComponent(activeM3uId);
             void firstValueFrom(playlists.getProjectedPlaylist(id))
                 .then((playlist) => {
+                    requireOwner();
                     if (router.url === url && playlist?.playlist)
                         store.dispatch(
                             PlaylistActions.hydrateSharedPlaylist({
