@@ -29,6 +29,13 @@ const PLAYER_CONTROLS_STYLE_SOURCE = readFileSync(
     ),
     'utf8'
 );
+const PLAYER_TIMELINE_STYLE_SOURCE = readFileSync(
+    resolve(
+        process.cwd(),
+        'libs/ui/playback/src/lib/player-controls/player-timeline.component.scss'
+    ),
+    'utf8'
+);
 
 function createFakeController(): FakeController {
     const capabilities = signal({ ...DEFAULT_PLAYER_CAPABILITIES });
@@ -456,5 +463,14 @@ describe('PlayerControlsComponent capability contract', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.feedback.current()).toBeNull();
+    });
+
+    it('zeroes the invisible timeline range thumb so clicks match hover projection', () => {
+        expect(PLAYER_TIMELINE_STYLE_SOURCE).toMatch(
+            /\.player-controls__slider--timeline::-webkit-slider-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
+        );
+        expect(PLAYER_TIMELINE_STYLE_SOURCE).toMatch(
+            /\.player-controls__slider--timeline::-moz-range-thumb\s*\{[^}]*width:\s*0;[^}]*height:\s*0;/
+        );
     });
 });
