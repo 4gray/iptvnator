@@ -244,8 +244,8 @@ features in IPTVnator).
 On a phone or tablet, open the gear and choose **Playback → External player
 settings**. On a TV remote, hold Menu or Back. Turn on
 **Enable built-in player (experimental)**. Open a channel or start a
-video, then select **Try built-in player** in the video area. It is also
-available when the web engine reports an error. The built-in player starts at
+video, then select **Playback options → Open in built-in player**. The action
+is also available when the web engine reports an error. The built-in player starts at
 the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page.
 Home ends native playback and keeps the position when you return to the app.
@@ -256,9 +256,23 @@ player** to compare the two engines on the same stream.
 The pilot plays HLS, including HLS variants of Smooth Streaming manifest paths,
 and direct HTTP(S) video such as MP4, MPEG-TS and MKV. Audio
 and video codec support varies by device. The built-in player uses FFmpeg to
-decode AC-3 when the device cannot handle it. DASH, DRM, Smooth Streaming and
-temporary Stalker links stay in the web player. When parental controls are
-enabled, playback stays in the web player so it can enforce the lock.
+decode AC-3 when the device cannot handle it. For live Stalker and Ministra
+channels with temporary links, IPTVnator asks the portal for a fresh link
+when opening Media3 or returning to the web player. This works from Live TV,
+Favorites and Recently Viewed. A live HLS stream needs a usable manifest
+endpoint for ongoing playlist requests, such as a temporary entry link that
+redirects to a stable manifest. Media3 uses the resolved URL when it detects
+HLS after a redirect or requests another byte range of a redirected MP4.
+When the initial request returns a compact HLS master playlist, Media3 uses
+the fetched playlist and its final URL when switching parsers. Provider
+headers remain scoped to the original stream origin. A direct MP4 can make
+additional byte-range requests while the link is valid. If recovering from a network
+interruption would resend a request to the temporary entry, Media3 returns
+to the web player so the next attempt can get a fresh link. This also applies
+when the resolved media URL redirects back to the original temporary entry.
+DASH, DRM, Smooth Streaming and temporary Stalker VOD links stay in the web
+player. When parental controls are enabled,
+playback stays in the web player so it can enforce the lock.
 The native fullscreen screen supports play/pause, VOD
 seeking, audio tracks and subtitles. Its mute button restores the last
 audible app volume when unmuting. The Show subtitles setting picks the
@@ -502,6 +516,7 @@ ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-background-media.mjs emula
 # to check that the recovery action opens the chooser with a preferred player set.
 # On a phone emulator, also set TVSHELL_TEST_PREFERRED_PLAYER_LABEL to the handler's label.
 ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-native-playback.mjs emulator-5554
+ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-stalker-native-playback.mjs emulator-5554
 # the real Java backend on the JDK, without Android (same classes as the APK)
 cd tv-shell/android && ./gradlew :backend:check
 # regenerate the parser fixtures after an iptv-playlist-parser upgrade
