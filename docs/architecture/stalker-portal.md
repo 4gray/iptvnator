@@ -1295,7 +1295,11 @@ A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
 so the rule is to resolve immediately before playback and never persist,
 cache or replay the result. The Android handoff uses the resolver's explicit
 fresh-link flag, including when `create_link` returns the same text as the
-catalog command. What each persisting path actually stores:
+catalog command. On Android TV Shell, a live handoff stops the web engine,
+mints a fresh ITV link through the active portal session and passes that
+result with its scoped headers to Media3. Returning to the web engine also
+resolves a new link. A late result belongs to the source, channel, profile
+and playback attempt that requested it. What each persisting path actually stores:
 
 | Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
