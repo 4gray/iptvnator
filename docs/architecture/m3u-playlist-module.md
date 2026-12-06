@@ -2071,7 +2071,9 @@ before publication leaves the previous guide available. Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
 final commit reads bounded batches instead of loading the whole feed into JS
 memory. The existing source isolation and seven-day archive policy still apply.
-UTF-8 decoding retains partial code points across decoded stream chunks. Progress
+UTF-8 decoding retains partial code points across decoded stream chunks.
+The XMLTV parser treats offset-less ISO date-times as UTC so historical coverage
+replacement and SQLite guide queries use the same instants. Progress
 counts describe staged rows, not visible rows; success is sent only after commit
 and connection close. An empty feed remains an error. Channel-only feeds keep
 the existing replacement semantics.

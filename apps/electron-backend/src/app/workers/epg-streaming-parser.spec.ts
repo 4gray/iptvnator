@@ -42,6 +42,18 @@ describe('parseXmltvDate', () => {
     it('treats offset-less timestamps as UTC', () => {
         expect(parseXmltvDate('20260415053700')).toBe('2026-04-15T05:37:00Z');
     });
+
+    it.each([
+        ['2026-04-15T05:37:00', '2026-04-15T05:37:00Z'],
+        ['2026-04-15 05:37:00.125', '2026-04-15T05:37:00.125Z'],
+        ['2026-04-15T05:37', '2026-04-15T05:37Z'],
+        ['2026-04-15T05:37:00+02:00', '2026-04-15T05:37:00+02:00'],
+    ])(
+        'keeps ISO timestamps consistent with SQLite for %s',
+        (input, expected) => {
+            expect(parseXmltvDate(input)).toBe(expected);
+        }
+    );
 });
 
 describe('StreamingEpgParser', () => {

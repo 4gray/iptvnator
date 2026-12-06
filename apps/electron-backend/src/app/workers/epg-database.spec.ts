@@ -481,6 +481,7 @@ describe('EpgDatabase', () => {
                 env: {
                     ...process.env,
                     ELECTRON_RUN_AS_NODE: '1',
+                    TZ: 'Europe/Madrid',
                     TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
                 },
             }
@@ -502,6 +503,10 @@ describe('EpgDatabase', () => {
         expect(result.forwardOnlyRows.map((row) => row.title)).toEqual([
             'Previous Day Finale',
             'Morning Preview',
+        ]);
+        expect(result.zoneLessRows.map((row) => row.title)).toEqual([
+            'Earlier Slot',
+            'Corrected Slot',
         ]);
         expect(result.sparseRows.map((row) => row.title)).toEqual([
             'Day5 Revised',

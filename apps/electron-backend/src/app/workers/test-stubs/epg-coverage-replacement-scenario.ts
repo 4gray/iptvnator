@@ -5,12 +5,17 @@ import BetterSqlite3 from 'better-sqlite3';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { EpgDatabase } from '../epg-database';
-import type { ParsedChannel, ParsedProgram } from '../epg-streaming-parser';
+import {
+    parseXmltvDate,
+    type ParsedChannel,
+    type ParsedProgram,
+} from '../epg-streaming-parser';
 
 export interface EpgCoverageReplacementResult {
     revisedRows: Array<{ start: string; stop: string; title: string }>;
     revisedOverlapCount: number;
     forwardOnlyRows: Array<{ start: string; stop: string; title: string }>;
+    zoneLessRows: Array<{ start: string; stop: string; title: string }>;
     sparseRows: Array<{ start: string; stop: string; title: string }>;
     sourceBRows: Array<{ start: string; stop: string; title: string }>;
     orphanRows: Array<{ start: string; stop: string; title: string }>;
@@ -46,22 +51,6 @@ function makeProgram(
     };
 }
 
-function daysAgoIso(daysAgo: number, hour: number, minute = 0, ms = true): string {
-    const now = new Date();
-    const utcMs =
-        Date.UTC(
-            now.getUTCFullYear(),
-            now.getUTCMonth(),
-            now.getUTCDate() - daysAgo,
-            hour,
-            minute,
-            0,
-            0
-        );
-    const iso = new Date(utcMs).toISOString();
-    return ms ? iso : iso.replace('.000Z', 'Z');
-}
-
 function runImport(
     sourceUrl: string,
     channels: ParsedChannel[],
@@ -84,6 +73,15 @@ function runImport(
  * while preserving forward-only archives, sparse gaps, other sources, and FTS.
  */
 export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResult {
+    const utcDay = new Date();
+    utcDay.setUTCHours(0, 0, 0, 0);
+    const daysAgoIso = (daysAgo: number, hour: number, minute = 0, ms = true) => {
+        const date = new Date(utcDay);
+        date.setUTCDate(date.getUTCDate() - daysAgo);
+        date.setUTCHours(hour, minute);
+        const iso = date.toISOString();
+        return ms ? iso : iso.replace('.000Z', 'Z');
+    };
     const tempDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'iptvnator-epg-coverage-')
     );
@@ -103,12 +101,13 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         const sourceA = 'https://source-a.example/epg.xml';
         const sourceB = 'https://source-b.example/epg.xml';
 
-        // Initial import for source A across four channels plus an orphan row.
+        // Initial import for source A, including a channel omitted from the next feed.
         runImport(
             sourceA,
             [
                 makeChannel('ch-revised'),
                 makeChannel('ch-forward'),
+                makeChannel('ch-zone-less'),
                 makeChannel('ch-sparse'),
                 makeChannel('ch-orphan-prev'),
             ],
@@ -118,6 +117,18 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
                 makeProgram('ch-revised', daysAgoIso(1, 19, 18), daysAgoIso(1, 22, 52), 'Orchard Hour'),
                 // Forward-only archive ending strictly at today's 00:00:00Z (no .000)
                 makeProgram('ch-forward', daysAgoIso(1, 22, 0, false), daysAgoIso(0, 0, 0, false), 'Previous Day Finale'),
+                makeProgram(
+                    'ch-zone-less',
+                    daysAgoIso(2, 17),
+                    daysAgoIso(2, 18),
+                    'Earlier Slot'
+                ),
+                makeProgram(
+                    'ch-zone-less',
+                    daysAgoIso(2, 18),
+                    daysAgoIso(2, 19),
+                    'Original Slot'
+                ),
                 // Sparse channel cached 5..1 days ago
                 makeProgram('ch-sparse', daysAgoIso(5, 10, 0), daysAgoIso(5, 11, 0), 'Day5 Old'),
                 makeProgram('ch-sparse', daysAgoIso(3, 10, 0), daysAgoIso(3, 11, 0), 'Day3 Cached'),
@@ -143,12 +154,23 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         // - ch-orphan-prev is omitted from <channel> but referenced by an orphan <programme>
         runImport(
             sourceA,
-            [makeChannel('ch-revised'), makeChannel('ch-forward'), makeChannel('ch-sparse')],
+            [
+                makeChannel('ch-revised'),
+                makeChannel('ch-forward'),
+                makeChannel('ch-zone-less'),
+                makeChannel('ch-sparse'),
+            ],
             [
                 makeProgram('ch-revised', daysAgoIso(1, 17, 30), daysAgoIso(1, 19, 10), 'Harbor Forecast'),
                 makeProgram('ch-revised', daysAgoIso(1, 19, 10), daysAgoIso(1, 20, 47), 'Orchard Hour'),
                 makeProgram('ch-revised', daysAgoIso(1, 20, 47), daysAgoIso(1, 22, 57), 'Midnight Workshop'),
                 makeProgram('ch-forward', daysAgoIso(0, 0, 0, true), daysAgoIso(0, 1, 30, true), 'Morning Preview'),
+                makeProgram(
+                    'ch-zone-less',
+                    parseXmltvDate(daysAgoIso(2, 18, 0, false).slice(0, -1)),
+                    parseXmltvDate(daysAgoIso(2, 19, 0, false).slice(0, -1)),
+                    'Corrected Slot'
+                ),
                 makeProgram('ch-sparse', daysAgoIso(5, 10, 5), daysAgoIso(5, 11, 5), 'Day5 Revised'),
                 makeProgram('ch-sparse', daysAgoIso(0, 12, 0), daysAgoIso(0, 13, 0), 'Today Show'),
                 makeProgram('ch-orphan-prev', daysAgoIso(2, 10, 15), daysAgoIso(2, 11, 15), 'Orphan Ignored'),
@@ -178,6 +200,10 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             revisedRows,
             revisedOverlapCount: overlapRow.count,
             forwardOnlyRows: selectByChannel.all(sourceA, 'ch-forward') as EpgCoverageReplacementResult['forwardOnlyRows'],
+            zoneLessRows: selectByChannel.all(
+                sourceA,
+                'ch-zone-less'
+            ) as EpgCoverageReplacementResult['zoneLessRows'],
             sparseRows: selectByChannel.all(sourceA, 'ch-sparse') as EpgCoverageReplacementResult['sparseRows'],
             sourceBRows: selectByChannel.all(sourceB, 'ch-revised') as EpgCoverageReplacementResult['sourceBRows'],
             orphanRows: selectByChannel.all(sourceA, 'ch-orphan-prev') as EpgCoverageReplacementResult['orphanRows'],

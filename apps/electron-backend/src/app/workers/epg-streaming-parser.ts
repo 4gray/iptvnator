@@ -41,6 +41,9 @@ export interface ParsedProgram {
     rating: ParsedRating[];
 }
 
+const ISO_WITHOUT_OFFSET =
+    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+
 /**
  * Parse XMLTV datetime format to ISO string
  * Format: YYYYMMDDHHmmss +HHMM or YYYYMMDDHHmmss
@@ -52,7 +55,12 @@ export function parseXmltvDate(dateStr: string): string {
         /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?$/
     );
 
-    if (!match) return dateStr;
+    if (!match) {
+        // SQLite treats offset-less ISO date-times as UTC. Give JS the same instant.
+        return ISO_WITHOUT_OFFSET.test(dateStr)
+            ? `${dateStr.replace(' ', 'T')}Z`
+            : dateStr;
+    }
 
     const [, year, month, day, hour, minute, second, tz] = match;
 
