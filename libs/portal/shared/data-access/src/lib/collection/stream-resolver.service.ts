@@ -62,7 +62,7 @@ type PlaylistWithChannels = Playlist & {
 };
 
 interface StalkerCreateLinkResponse {
-    readonly js?: { readonly cmd?: string };
+    readonly js?: { readonly cmd?: string; readonly error?: string };
 }
 
 interface StalkerEpgEntry {
@@ -207,6 +207,12 @@ export class StreamResolverService {
         item: UnifiedCollectionItem
     ): Promise<ResolvedLiveCollectionDetail> {
         return this.buildM3uDetail(item, false);
+    }
+
+    resolveFreshStalkerLivePlayback(
+        item: UnifiedCollectionItem
+    ): Promise<ResolvedPortalPlayback> {
+        return this.resolveStalker(item, true);
     }
 
     async loadM3uProgramsForItem(
@@ -452,7 +458,8 @@ export class StreamResolverService {
     }
 
     private async resolveStalker(
-        item: UnifiedCollectionItem
+        item: UnifiedCollectionItem,
+        freshLink = false
     ): Promise<ResolvedPortalPlayback> {
         const playlist = (await firstValueFrom(
             this.playlistsService.getPlaylistById(item.playlistId)
@@ -510,7 +517,7 @@ export class StreamResolverService {
             linkFlags,
             item.stalkerCmd ?? ''
         );
-        if (staticUrl) {
+        if (staticUrl && !freshLink) {
             // Skipping `create_link` also skips the only authenticated
             // request this route used to make, and it was what warmed the
             // session. Tokens live in memory only, so on a cold start from
@@ -583,6 +590,9 @@ export class StreamResolverService {
         }
 
         const rawCmd = response?.js?.cmd ?? '';
+        if (freshLink && (response?.js?.error || !rawCmd.trim())) {
+            throw new Error('nothing_to_play');
+        }
 
         // Re-read the override AFTER the request: a lazy repair may have
         // moved the endpoint during this very call, and both the relative
