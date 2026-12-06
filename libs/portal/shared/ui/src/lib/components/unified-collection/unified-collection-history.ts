@@ -1,7 +1,7 @@
 import {
     ownPersonalNavigationState,
     currentPersonalNavigationState,
-} from '@iptvnator/services/profiles/active-scope';
+} from '@iptvnator/services/profiles';
 import {
     DestroyRef,
     inject,

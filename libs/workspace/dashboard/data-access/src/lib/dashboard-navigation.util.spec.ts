@@ -1,7 +1,7 @@
 import {
     currentPersonalNavigationState,
     setActivePersonalScope,
-} from '@iptvnator/services/profiles/active-scope';
+} from '@iptvnator/services/profiles';
 import type {
     PlaybackPositionData,
     PortalRecentItem,

@@ -1,4 +1,4 @@
-import { ownPersonalNavigationState } from '@iptvnator/services/profiles/active-scope';
+import { ownPersonalNavigationState } from '@iptvnator/services/profiles';
 import {
     PlaylistMeta,
     PlaybackPositionData,

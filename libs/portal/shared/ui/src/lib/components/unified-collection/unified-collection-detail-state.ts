@@ -1,4 +1,4 @@
-import { currentPersonalNavigationState } from '@iptvnator/services/profiles/active-scope';
+import { currentPersonalNavigationState } from '@iptvnator/services/profiles';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     computed,
