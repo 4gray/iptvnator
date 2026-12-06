@@ -425,12 +425,17 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   `--:--` placeholder (`UNKNOWN_TIME_TEXT`) are `role="img"` elements named
   `LIVE_STREAM` / `DURATION_UNKNOWN`: a name on a role-less span is never
   announced, and the dashes are not words.
+  For seekable media, the elapsed and remaining clocks reserve space for the
+  full duration, including the remaining clock's minus sign. The seek bar
+  keeps its position and width when the preview gains or loses digits.
   The `<input type="range">` stays as the interaction and accessibility
   layer, invisible and full-size over the drawn track: dragging, arrow
   keys, `aria-valuetext` and the focus ring (drawn on the track through
-  `:has(:focus-visible)`) all belong to it, so scrubbing semantics are
-  unchanged. Hovering the bar with a mouse shows a white marker and a
-  `1:40` label above the pointer. Keyboard focus on the slider
+  `:has(:focus-visible)`) all belong to it. On devices with a fine pointer
+  and no coarse pointer, the invisible native thumb has zero size so clicks
+  map across the full track. Touch-capable devices keep the native thumb
+  size for drag hit testing. Hovering the bar with a mouse shows a white
+  marker and a `1:40` label above the pointer. Keyboard focus on the slider
   (`:focus-visible`, or any seek key) and a drag preview — the only way
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
@@ -524,7 +529,9 @@ the bar is narrower than the player. A `ResizeObserver` on the bar and the
 player re-places it when only the size changes (a paused player whose
 slider the keyboard holds, in a narrowed window). `xtream-catchup-timeline-label.e2e.ts`
 tabs to the bar with a 120-character programme title at 1280 and 800px, in
-both themes and in de and ru.
+both themes and in de and ru. `player-timeline-seek.e2e.ts` clicks several
+positions on a multi-hour timeline and compares the hovered time with the
+seek sent to the player in both dock layouts.
 
 **Chapter producer.** Embedded MPV reports the file's own chapters: the
 addons and the frame-copy helper observe mpv `chapter-list` and publish it

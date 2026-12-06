@@ -19,6 +19,7 @@
 
 .player-controls__time--end {
     color: var(--pc-text-secondary);
+    text-align: end;
 }
 
 .player-controls__timeline-spacer {
@@ -238,6 +239,24 @@
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
+}
+
+// A zero-size thumb maps pointer clicks across the entire drawn track.
+// Touch dragging in WebKit needs the native thumb's hit area, including
+// on devices with both fine and coarse pointers.
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+    .player-controls__slider--timeline::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 0;
+        height: 0;
+    }
+
+    .player-controls__slider--timeline::-moz-range-thumb {
+        width: 0;
+        height: 0;
+        border: 0;
+    }
 }
 
 .player-controls__slider--timeline:disabled {
