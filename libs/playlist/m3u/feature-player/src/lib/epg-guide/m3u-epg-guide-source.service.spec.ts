@@ -4,7 +4,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { ChannelActions } from '@iptvnator/m3u-state';
+import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from './m3u-epg-guide-source.service';
@@ -30,6 +30,8 @@ function makeChannel(
         },
         http: { referrer: '', 'user-agent': '', origin: '' },
         radio: overrides.radio ?? 'false',
+        ...(overrides.catchup ? { catchup: overrides.catchup } : {}),
+        ...(overrides.timeshift ? { timeshift: overrides.timeshift } : {}),
     } as Channel;
 }
 
@@ -50,6 +52,7 @@ describe('M3uEpgGuideSourceService', () => {
     const activeChannel = signal<Channel | null>(null);
     const activePlaybackUrl = signal<string | null>(null);
     const selectedGroup = signal<string | null>(null);
+    const resolvedEpgOffsetMinutes = signal(0);
     const dispatch = jest.fn();
     const getProgramsForChannels = jest.fn();
     const getProgramCoverage = jest.fn();
@@ -73,6 +76,7 @@ describe('M3uEpgGuideSourceService', () => {
         favoriteKeys.set(['https://example.com/b.m3u8']);
         activeChannel.set(channels()[0]);
         selectedGroup.set(null);
+        resolvedEpgOffsetMinutes.set(0);
         TestBed.configureTestingModule({
             providers: [
                 M3uEpgGuideSourceService,
@@ -87,7 +91,10 @@ describe('M3uEpgGuideSourceService', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { stripCountryPrefix: signal(false) },
+                    useValue: {
+                        stripCountryPrefix: signal(false),
+                        resolvedEpgOffsetMinutes,
+                    },
                 },
                 {
                     provide: TranslateService,
@@ -353,5 +360,130 @@ describe('M3uEpgGuideSourceService', () => {
             'XMLTV Name'
         );
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
+    });
+
+    describe('catchUp', () => {
+        const nowMs = Date.UTC(2026, 11, 6, 12, 0, 0);
+        let nowSpy: jest.SpyInstance<number, []>;
+
+        function timedProgram(
+            channel: string,
+            startOffsetMs: number,
+            durationMs = 60 * 60_000
+        ): EpgProgram {
+            const startMs = nowMs + startOffsetMs;
+            const stopMs = startMs + durationMs;
+            return {
+                start: new Date(startMs).toISOString(),
+                stop: new Date(stopMs).toISOString(),
+                startTimestamp: Math.floor(startMs / 1000),
+                stopTimestamp: Math.floor(stopMs / 1000),
+                channel,
+                title: `${channel} show`,
+                desc: null,
+                category: null,
+            };
+        }
+
+        beforeEach(() => {
+            nowSpy = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+            channels.set([
+                makeChannel('shift', {
+                    tvgId: 'shift.tv',
+                    catchup: { type: 'shift', days: '7' },
+                }),
+                makeChannel('source', {
+                    tvgId: 'source.tv',
+                    catchup: {
+                        type: 'default',
+                        days: '3',
+                        source: 'https://archive.example.com/source.m3u8',
+                    },
+                }),
+                makeChannel('none', {
+                    tvgId: 'none.tv',
+                    catchup: { type: 'none', days: '7' },
+                }),
+                makeChannel('plain', { tvgId: 'plain.tv' }),
+            ]);
+            activeChannel.set(channels()[0]);
+        });
+
+        afterEach(() => {
+            nowSpy.mockRestore();
+        });
+
+        it('gates catch-up availability per channel type and archive window', () => {
+            const [shiftRow, sourceRow, noneRow, plainRow] =
+                service.channels();
+            const past2h = timedProgram('shift.tv', -2 * 60 * 60_000);
+            const past10d = timedProgram('shift.tv', -10 * 24 * 60 * 60_000);
+            const airing = timedProgram('shift.tv', -30 * 60_000);
+            const future = timedProgram('shift.tv', 60 * 60_000);
+
+            expect(service.catchUp.canWatch(shiftRow, past2h)).toBe(true);
+            expect(service.catchUp.canWatch(sourceRow, past2h)).toBe(true);
+            expect(service.catchUp.canWatch(shiftRow, past10d)).toBe(false);
+            expect(service.catchUp.canWatch(shiftRow, airing)).toBe(false);
+            expect(service.catchUp.canWatch(shiftRow, future)).toBe(false);
+            expect(service.catchUp.canWatch(noneRow, past2h)).toBe(false);
+            expect(service.catchUp.canWatch(plainRow, past2h)).toBe(false);
+        });
+
+        it('respects EPG display offset when checking whether a programme has ended', () => {
+            const [shiftRow] = service.channels();
+            // Ends 30 minutes ago in raw UTC, so +60 min display offset puts its end 30 min in the future.
+            const ended30mAgo = timedProgram(
+                'shift.tv',
+                -90 * 60_000,
+                60 * 60_000
+            );
+            expect(service.catchUp.canWatch(shiftRow, ended30mAgo)).toBe(true);
+
+            resolvedEpgOffsetMinutes.set(60);
+            expect(service.catchUp.canWatch(shiftRow, ended30mAgo)).toBe(false);
+        });
+
+        it('dispatches only setActiveEpgProgram when watching catch-up on the active channel', () => {
+            const [shiftRow] = service.channels();
+            const past2h = timedProgram('shift.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(shiftRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenCalledTimes(1);
+            expect(dispatch).toHaveBeenCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('switches active channel without launching external live playback before starting catch-up', () => {
+            const [, sourceRow] = service.channels();
+            const past2h = timedProgram('source.tv', -2 * 60 * 60_000);
+
+            service.catchUp.watch(sourceRow, past2h, service.channels());
+
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: channels()[1],
+                    skipExternalPlayback: true,
+                })
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                2,
+                EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('does not dispatch when catch-up is unsupported or outside the archive window', () => {
+            const [shiftRow, , noneRow] = service.channels();
+            const past2h = timedProgram('none.tv', -2 * 60 * 60_000);
+            const past10d = timedProgram('shift.tv', -10 * 24 * 60 * 60_000);
+
+            service.catchUp.watch(noneRow, past2h, service.channels());
+            service.catchUp.watch(shiftRow, past10d, service.channels());
+
+            expect(dispatch).not.toHaveBeenCalled();
+        });
     });
 });

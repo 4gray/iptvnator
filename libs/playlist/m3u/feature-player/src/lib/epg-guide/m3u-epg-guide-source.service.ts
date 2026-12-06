@@ -2,17 +2,29 @@ import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
+import {
+    ChannelActions,
+    EpgActions,
+    resolveChannelEpgLookupKey,
+} from '@iptvnator/m3u-state';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
-import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import {
+    applyChannelNameStrip,
+    getM3uArchiveDays,
+    isM3uCatchupPlaybackSupported,
+    resolveM3uCatchupUrl,
+} from '@iptvnator/shared/m3u-utils';
 import { Channel } from '@iptvnator/shared/interfaces';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
+    EpgGuideCatchUp,
     EpgGuideChannel,
     EpgGuideScope,
     EpgGuideSearchHit,
     EpgGuideSource,
     EpgGuideWindow,
+    getProgramTimeMs,
+    isWithinArchiveWindow,
 } from '@iptvnator/ui/epg';
 import { createM3uChannelPlaybackRequest } from '../video-player/m3u-channel-playback-actions';
 import { isSameChannelEntry } from './channel-entry-identity.util';
@@ -180,6 +192,32 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     /** Live unless the host plays a catch-up URL for the active channel. */
     readonly livePlayback = computed(() => !this.inputs()?.activePlaybackUrl());
 
+    readonly catchUp: EpgGuideCatchUp = {
+        canWatch: (guideChannel, program) =>
+            Boolean(this.resolveCatchUpChannel(guideChannel, program)),
+        watch: (guideChannel, program) => {
+            const channel = this.resolveCatchUpChannel(guideChannel, program);
+            if (!channel) {
+                return;
+            }
+            const active = this.inputs()?.activeChannel();
+            const isSameChannel =
+                active != null &&
+                active.id === channel.id &&
+                (isSameChannelEntry(active, channel) ||
+                    active.url === channel.url);
+            if (!isSameChannel) {
+                this.store.dispatch(
+                    ChannelActions.setActiveChannel({
+                        channel,
+                        skipExternalPlayback: true,
+                    })
+                );
+            }
+            this.store.dispatch(EpgActions.setActiveEpgProgram({ program }));
+        },
+    };
+
     bind(inputs: M3uEpgGuideInputs): void {
         this.inputs.set(inputs);
     }
@@ -305,6 +343,39 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
                 program,
             };
         });
+    }
+
+    private resolveCatchUpChannel(
+        guideChannel: EpgGuideChannel,
+        program: EpgProgram
+    ): Channel | undefined {
+        const channel = this.channelsByRowId().get(guideChannel.id);
+        if (!channel || !isM3uCatchupPlaybackSupported(channel)) {
+            return undefined;
+        }
+        const offsetMinutes =
+            this.settingsStore.resolvedEpgOffsetMinutes?.() ?? 0;
+        const startMs = getProgramTimeMs(
+            program.start,
+            program.startTimestamp,
+            offsetMinutes
+        );
+        const stopMs = getProgramTimeMs(
+            program.stop,
+            program.stopTimestamp,
+            offsetMinutes
+        );
+        const nowMs = Date.now();
+        if (
+            !Number.isFinite(startMs) ||
+            !Number.isFinite(stopMs) ||
+            stopMs <= startMs ||
+            stopMs > nowMs ||
+            !isWithinArchiveWindow(startMs, getM3uArchiveDays(channel), nowMs)
+        ) {
+            return undefined;
+        }
+        return resolveM3uCatchupUrl(channel, program) ? channel : undefined;
     }
 
     private keyedChannels(
