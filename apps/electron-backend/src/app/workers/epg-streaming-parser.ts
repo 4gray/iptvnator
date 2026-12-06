@@ -72,19 +72,11 @@ export function parseXmltvDate(input: string): string {
 }
 
 function normalizeIsoDateTime(dateTime: string, offset = 'Z'): string {
-    // parseISO accepts compact offsets. SQLite needs an ISO timestamp it can read.
-    const normalized = dateTime + offset;
+    // Match the renderer's millisecond precision, including for fractions
+    // with more than three digits that SQLite would otherwise round up.
+    const normalized = dateTime.replace(/(\.\d{3})\d+$/, '$1') + offset;
     const date = parseISO(normalized);
-    if (!Number.isFinite(date.getTime())) return '';
-    if (offset === 'Z') return normalized;
-    const fractionAt = dateTime.indexOf('.');
-    if (fractionAt < 0) return date.toISOString();
-
-    // Keep the fraction when changing offsets so SQLite rounds both forms alike.
-    const utcSecond = parseISO(dateTime.slice(0, fractionAt) + offset);
-    return utcSecond
-        .toISOString()
-        .replace('.000Z', dateTime.slice(fractionAt) + 'Z');
+    return Number.isFinite(date.getTime()) ? date.toISOString() : '';
 }
 
 /**
@@ -141,15 +133,14 @@ export class StreamingEpgParser {
                     // so downstream program consumers can resolve late-channel
                     // IDs immediately instead of dropping the first rows.
                     this.flushChannels();
-                    const stop = tag.attributes['stop'];
+                    const rawStop = tag.attributes['stop'];
+                    const stop =
+                        typeof rawStop === 'string' ? rawStop.trim() : '';
                     this.currentProgram = {
                         start: parseXmltvDate(
                             (tag.attributes['start'] as string) || ''
                         ),
-                        stop:
-                            typeof stop === 'string'
-                                ? parseXmltvDate(stop) || undefined
-                                : '',
+                        stop: stop ? parseXmltvDate(stop) || undefined : '',
                         channel: (tag.attributes['channel'] as string) || '',
                         title: [],
                         desc: [],

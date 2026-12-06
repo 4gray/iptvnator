@@ -2073,7 +2073,8 @@ final commit reads bounded batches instead of loading the whole feed into JS
 memory. Before publication the worker builds per-channel coverage in file-backed
 temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted
-by the refresh and feeds with channels but no programmes. The seven-day archive
+by the refresh and feeds with channels but no programmes. An omitted channel
+retains its last known name while it has cached listings, without a fresh timestamp. The seven-day archive
 expiry still applies. Listings are replaced only when they overlap the incoming
 coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
@@ -2083,13 +2084,14 @@ Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Its cached
 end remains available unless a timed replacement overlaps it. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without
-a zone or with a compact offset, and updates those rows with qualified times.
+a zone or with a compact offset, and updates those rows with canonical UTC times.
 Duplicate cached keys for the same instant are consolidated, favoring a usable end.
 A cached listing with no usable end is matched at its start. It stays available
 in gaps and on repeated imports that still list it. Coverage uses the last
 dated listing for each channel, start instant and title. Later start-only copies
 can update the metadata without erasing that coverage.
-Comparisons use subsecond precision and preserve exact boundary touches. UTF-8 decoding
+Timestamps use the renderer's truncated millisecond precision, so fractional
+seconds cannot cross a coverage boundary when SQLite compares them. UTF-8 decoding
 retains partial code points across decoded stream chunks. Parsing reports the
 raw programme count, while saving reports the deduplicated staged count. Success is sent only after commit and
 connection close. A feed with no channels remains an error.

@@ -68,6 +68,7 @@ function createEpgDatabaseMock(
     const database = {
         close: jest.fn(),
         inTransaction: options.inTransaction ?? false,
+        function: jest.fn(),
         pragma: jest.fn(),
         prepare,
         transaction,
@@ -306,48 +307,56 @@ describe('EpgDatabase', () => {
         expect(insertProgramSql).not.toContain('ON CONFLICT');
     });
 
-    it('keeps _v2 upsert readiness when legacy dedup index cleanup hits a SQLite writer lock and drops it on commit', () => {
-        const moduleUrl = pathToFileURL(
-            resolve(__dirname, 'test-stubs/epg-dual-index-lock-scenario.ts')
-        ).href;
-        const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
-            const result = runEpgDualIndexLockScenario();
+    it.each([
+        { withV2: true, setup: 'an existing index' },
+        { withV2: false, setup: 'startup index creation blocked' },
+    ])(
+        'commits without duplicate programmes after a writer lock with $setup',
+        ({ withV2 }) => {
+            const moduleUrl = pathToFileURL(
+                resolve(__dirname, 'test-stubs/epg-dual-index-lock-scenario.ts')
+            ).href;
+            const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgDualIndexLockScenario(${withV2});
             process.stdout.write('RESULT:' + JSON.stringify(result));`;
-        const output = execFileSync(
-            createRequire(__filename)('electron'),
-            ['--input-type=module', '--import', 'tsx', '--eval', script],
-            {
-                cwd: process.cwd(),
-                encoding: 'utf8',
-                timeout: 30000,
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
-                },
-            }
-        );
-        const resultLine = output
-            .split('\n')
-            .find((line) => line.startsWith('RESULT:'));
-        expect(resultLine).toBeDefined();
-        const result = JSON.parse(
-            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
-        ) as EpgDualIndexLockResult;
+            const output = execFileSync(
+                createRequire(__filename)('electron'),
+                ['--input-type=module', '--import', 'tsx', '--eval', script],
+                {
+                    cwd: process.cwd(),
+                    encoding: 'utf8',
+                    timeout: 30000,
+                    env: {
+                        ...process.env,
+                        ELECTRON_RUN_AS_NODE: '1',
+                        TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                    },
+                }
+            );
+            const resultLine = output
+                .split('\n')
+                .find((line) => line.startsWith('RESULT:'));
+            expect(resultLine).toBeDefined();
+            const result = JSON.parse(
+                resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+            ) as EpgDualIndexLockResult;
 
-        expect(result.openMs).toBeLessThan(2000);
-        expect(result.legacyIndexPresentAfterCommit).toBe(false);
-        expect(result.rows).toEqual([
-            {
-                source_url: 'https://source-a.example/epg.xml',
-                description: 'Updated desc',
-            },
-            {
-                source_url: 'https://source-b.example/epg.xml',
-                description: 'Source B desc',
-            },
-        ]);
-    }, 30000);
+            if (withV2) expect(result.openMs).toBeLessThan(2000);
+            expect(result.retainedStop).toBe(true);
+            expect(result.legacyIndexPresentAfterCommit).toBe(false);
+            expect(result.rows).toEqual([
+                {
+                    source_url: 'https://source-a.example/epg.xml',
+                    description: 'Updated desc',
+                },
+                {
+                    source_url: 'https://source-b.example/epg.xml',
+                    description: 'Source B desc',
+                },
+            ]);
+        },
+        30000
+    );
 
     it('skips nested savepoint transactions when insertChannels and insertPrograms run inside an outer transaction', () => {
         const { Database, database, statements } = createEpgDatabaseMock({
@@ -419,7 +428,10 @@ describe('EpgDatabase', () => {
 
     it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {
         const moduleUrl = pathToFileURL(
-            resolve(__dirname, 'test-stubs/epg-coverage-replacement-scenario.ts')
+            resolve(
+                __dirname,
+                'test-stubs/epg-coverage-replacement-scenario.ts'
+            )
         ).href;
         const script = `const { runEpgCoverageReplacementScenario } = await import(${JSON.stringify(moduleUrl)});
             const result = runEpgCoverageReplacementScenario();

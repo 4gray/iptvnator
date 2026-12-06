@@ -105,12 +105,14 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.outcome).toBe('EPG_COMPLETE');
         expect(result.fts).toEqual({ count: 1 });
         expect(result.titles).toEqual([
+            'After Fractional Point',
             'Compact Offset Archive',
             'Conflicting Span',
             'Corrected Point',
             'New Searchable',
             'Offsetless Archive',
             'Other programme',
+            'Point Just Before Window',
             'Point at Window End',
             'Point in a Gap',
             'Previous archive',
@@ -128,7 +130,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             expect.arrayContaining([
                 expect.objectContaining({
                     title: 'Previous programme',
-                    start: '2099-01-01T00:00:00Z',
+                    start: '2099-01-01T00:00:00.000Z',
                     stop: '2099-01-01T01:00:00.000Z',
                     description: 'Updated Description',
                 }),
@@ -150,7 +152,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                 expect.objectContaining({
                     title: 'Compact Offset Archive',
                     id: priorProgrammeId('Compact Offset Archive'),
-                    start: '2099-01-04T12:00:00Z',
+                    start: '2099-01-04T12:00:00.000Z',
                     stop: '2099-01-04T13:00:00.000Z',
                     description: 'Updated Legacy Description',
                 }),
@@ -160,8 +162,8 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.after.programmes).toEqual(
             result.failedSnapshot.programmes
         );
-        expect(result.parsedProgrammes).toBe(11);
-        expect(result.stagedProgrammes).toBe(9);
+        expect(result.parsedProgrammes).toBe(12);
+        expect(result.stagedProgrammes).toBe(10);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');

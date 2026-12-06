@@ -136,6 +136,11 @@ export async function runEpgImportScenario(
                     stop: '2099-01-04T14:00:00Z',
                 },
                 {
+                    ...programme('Point Just Before Window'),
+                    start: '2099-01-04T15:00:00.0019Z',
+                    stop: '',
+                },
+                {
                     ...programme('Point at Window End'),
                     start: '2099-01-04T17:00:00Z',
                     stop: '',
@@ -200,7 +205,7 @@ export async function runEpgImportScenario(
             : scenario === 'start-only'
               ? `<tv>${channels}
               <programme channel="shared" start="20990101000000 +0000"><title>Previous programme</title><desc>Updated Description</desc></programme>
-              <programme channel="shared" start="2099-01-02T00:00:00z"><title>New Searchable</title></programme>
+              <programme channel="shared" start="2099-01-02T00:00:00z" stop=" "><title>New Searchable</title></programme>
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="invalid"><title>Invalid Stop</title></programme>
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="2099-01-02T03:00:00Z"><title>Corrected Point</title></programme>
               <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
@@ -210,6 +215,7 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-04 10:00:00 +00:00"><title>Offsetless Archive</title><desc>Latest Description</desc></programme>
               <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
               <programme channel="shared" start="2099-01-04T16:00:00Z" stop="2099-01-04T17:00:00Z"><title>Replacement of Malformed End</title></programme>
+              <programme channel="shared" start="2099-01-04T15:00:00.002Z" stop="2099-01-04T15:01:00Z"><title>After Fractional Point</title></programme>
               </tv>`
               : `<tv>${channels}${programmes}${ending}`;
     const gzip = gzipSync(xml);

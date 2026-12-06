@@ -8,6 +8,7 @@ import { EpgDatabase } from '../epg-database';
 export interface EpgDualIndexLockResult {
     openMs: number;
     legacyIndexPresentAfterCommit: boolean;
+    retainedStop: boolean;
     rows: Array<{ source_url: string; description: string }>;
 }
 
@@ -18,7 +19,9 @@ export interface EpgDualIndexLockResult {
  * construction, drops the legacy index once the lock clears on commit, and
  * allows subsequent multi-source inserts without `SQLITE_CONSTRAINT_UNIQUE`.
  */
-export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
+export function runEpgDualIndexLockScenario(
+    withV2 = true
+): EpgDualIndexLockResult {
     const tempDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'iptvnator-epg-dual-index-')
     );
@@ -110,6 +113,7 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
 
         // Hold the single SQLite writer lock during EpgDatabase construction:
         // open must not block on busy_timeout waiting to drop the legacy index.
+        if (!withV2) seedDb.exec('DROP INDEX idx_epg_programs_dedup_v2');
         lockDb.exec('BEGIN IMMEDIATE');
         const openStarted = performance.now();
         epgDb = new EpgDatabase(BetterSqlite3);
@@ -131,7 +135,7 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
             {
                 channel: 'ch-1',
                 start: twoDaysAgo,
-                stop: twoDaysAgoStop,
+                stop: withV2 ? twoDaysAgoStop : '',
                 title: [{ lang: '', value: 'Archive Show' }],
                 desc: [{ lang: '', value: 'Updated desc' }],
                 category: [],
@@ -188,6 +192,13 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
         return {
             openMs,
             legacyIndexPresentAfterCommit: Boolean(legacyAfterCommit),
+            retainedStop: Boolean(
+                seedDb
+                    .prepare(
+                        'SELECT 1 FROM epg_programs WHERE source_url = ? AND stop = ?'
+                    )
+                    .get(sourceA, twoDaysAgoStop)
+            ),
             rows,
         };
     } finally {

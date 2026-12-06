@@ -199,6 +199,23 @@ describe('source-owned XMLTV channel metadata', () => {
         );
     });
 
+    it('keeps an archived channel name through repeated refreshes without marking it fresh', () => {
+        expect(
+            runDatabaseScenario(`
+            importSource('A');
+            worker.insertChannels([], 'A', true);
+            worker.insertChannels([], 'A', true);
+            process.stdout.write(JSON.stringify(channel()));
+        `)
+        ).toEqual(
+            expect.objectContaining({
+                display_name: 'A News',
+                source_url: 'A',
+                updated_at: null,
+            })
+        );
+    });
+
     it('neutralizes ambiguous legacy metadata while preserving surviving programmes', () => {
         expect(
             runDatabaseScenario(`

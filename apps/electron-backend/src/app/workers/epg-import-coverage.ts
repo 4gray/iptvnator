@@ -27,39 +27,27 @@ export const PREPARE_EPG_COVERAGE = `
     GROUP BY channel_id, coverage_group;
 `;
 
-// Older imports could store ISO offsets without a colon.
+// Fast path for millisecond ISO timestamps. Older spellings and finer
+// fractions use the same normalizer as the parser.
 function programmeEpoch(value: string): string {
-    const trimmed = `trim(${value})`;
-    return `COALESCE(
-        unixepoch(${value}, 'subsec'),
-        CASE WHEN substr(${trimmed}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'
-            THEN unixepoch(substr(${trimmed}, 1, length(${trimmed}) - 2)
-                           || ':' || substr(${trimmed}, -2), 'subsec')
-        END
-    )`;
+    return `CASE WHEN instr(${value}, '.') > 0
+                  AND substr(${value}, instr(${value}, '.') + 4, 1) GLOB '[0-9]'
+        THEN xmltv_legacy_epoch(${value})
+        ELSE COALESCE(unixepoch(${value}, 'subsec'), xmltv_legacy_epoch(${value}))
+    END`;
 }
 
-function hasQualifiedTimestamp(value: string): string {
-    return `(${value} GLOB '????-??-??T[0-9][0-9]:*' AND instr(${value}, ' ') = 0
-              AND unixepoch(${value}, 'subsec') IS NOT NULL
-              AND (substr(${value}, -1) IN ('Z', 'z')
-                   OR substr(${value}, -6) GLOB '[+-][0-9][0-9]:[0-9][0-9]'))`;
-}
-
-// Match timestamps by instant, but only reuse a cached spelling when the
-// renderer can read it in the same timezone as SQLite.
+// Match timestamps by instant and write the canonical UTC input spelling.
 export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
     INSERT INTO temp.epg_import_matches (sequence, priority, cached_id, start, stop)
     WITH candidates AS (
         SELECT incoming.sequence, cached.id,
-            incoming.start AS incoming_start, cached.start AS cached_start, cached.stop AS cached_stop,
-            CASE WHEN ${hasQualifiedTimestamp('cached.start')}
-                THEN cached.start ELSE incoming.start END AS start,
+            cached.start AS cached_start, cached.stop AS cached_stop,
+            incoming.start AS start,
             CASE
                 WHEN incoming.stop_at IS NOT NULL THEN cached.stop
                 WHEN ${programmeEpoch('cached.stop')} > incoming.start_at THEN
-                    CASE WHEN ${hasQualifiedTimestamp('cached.stop')} THEN cached.stop
-                         ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ${programmeEpoch('cached.stop')}, 'unixepoch') END
+                    strftime('%Y-%m-%dT%H:%M:%fZ', ${programmeEpoch('cached.stop')}, 'unixepoch')
                 ELSE ''
             END AS stop,
             ROW_NUMBER() OVER (
@@ -79,7 +67,7 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
           )
     )
     SELECT sequence, priority, id, start, stop FROM candidates
-    WHERE priority > 1 OR start <> incoming_start OR start <> cached_start OR stop <> cached_stop
+    WHERE priority > 1 OR start <> cached_start OR stop <> cached_stop
 `;
 
 export const RECONCILE_CACHED_EPG_PROGRAMME_KEYS = `
@@ -92,13 +80,6 @@ export const RECONCILE_CACHED_EPG_PROGRAMME_KEYS = `
     FROM temp.epg_import_matches AS matches
     WHERE cached.id = matches.cached_id AND matches.priority = 1
       AND (cached.start IS NOT matches.start OR cached.stop IS NOT matches.stop);
-
-    UPDATE temp.epg_import_programmes AS incoming
-    SET start = matches.start,
-        payload = json_set(incoming.payload, '$.start', matches.start)
-    FROM temp.epg_import_matches AS matches
-    WHERE matches.sequence = incoming.sequence AND matches.priority = 1
-      AND incoming.start <> matches.start;
 `;
 
 /**
