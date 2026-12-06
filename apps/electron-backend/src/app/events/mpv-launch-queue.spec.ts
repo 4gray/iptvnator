@@ -80,11 +80,12 @@ describe('MPV launch queue', () => {
                     command: string[];
                 }
             ).command[0];
-        const answer = (socket: MpvSocketMock, id: number) =>
+        const answer = (socket: MpvSocketMock, id: number, data?: unknown) =>
             socket.emit(
                 'data',
                 Buffer.from(
-                    JSON.stringify({ request_id: id, error: 'success' }) + '\n'
+                    JSON.stringify({ request_id: id, error: 'success', data }) +
+                        '\n'
                 )
             );
 
@@ -105,15 +106,27 @@ describe('MPV launch queue', () => {
 
         answer(sockets[0], firstId);
         await expect(first).resolves.toMatchObject({ status: 'opened' });
-        answer(sockets[1], await writtenRequestId(sockets[1]));
-        while (sockets.length < 3) await nextTick();
-        answer(sockets[2], await writtenRequestId(sockets[2]));
+        const replies = [
+            undefined,
+            true,
+            'MPV test default',
+            undefined,
+            undefined,
+        ];
+        for (const [index, data] of replies.entries()) {
+            while (sockets.length <= index + 1) await nextTick();
+            const socket = sockets[index + 1];
+            answer(socket, await writtenRequestId(socket), data);
+        }
         await expect(second).resolves.toMatchObject({ status: 'opened' });
 
         expect(sockets.map(commandOf)).toEqual([
             'loadfile',
-            'loadfile',
+            'stop',
             'get_property',
+            'get_property',
+            'set_property',
+            'loadfile',
         ]);
         expect(proc.kill).not.toHaveBeenCalled();
         expect(spawnMock).toHaveBeenCalledTimes(1);
@@ -809,8 +822,8 @@ describe('MPV launch queue', () => {
         jest.useFakeTimers();
 
         try {
-            // The first launch still waits on its user-agent reply, so the
-            // child still belongs to the session before it.
+            // The first launch still waits for MPV to acknowledge Stop.
+            // Its write has transferred ownership to the attempted session.
             const first = openMpvPlayer({
                 title: 'Channel A',
                 url: 'https://example.com/a.m3u8',

@@ -5,7 +5,6 @@ import {
     readExternalPlayerErrorCode,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
-import { joinMpvHeaderFields } from '../util/mpv-string-list.util';
 import {
     externalPlayerProcessTeardownGate,
     hasExited,
@@ -14,12 +13,9 @@ import {
     externalPlayerSessions,
     traceExternalPlayer,
 } from './external-player-runtime';
-import {
-    sendMpvCommand,
-    type MpvIpcCommandArgument,
-    type MpvIpcCommandOptions,
-} from './mpv-ipc-command';
+import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
+import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
 
 /**
  * The per-file start of a reuse load: the requested offset, else zero. A
@@ -35,16 +31,6 @@ function reuseStartSeconds(startTime: number | undefined): number {
         : 0;
 }
 
-/**
- * mpv's own HTTP user-agent when a fresh launch passes no `--user-agent`.
- * A blank value would instead emit an empty User-Agent header.
- */
-const MPV_DEFAULT_USER_AGENT = 'MPlayer';
-
-function reuseUserAgent(userAgent: string | undefined): string {
-    return userAgent?.trim() ? userAgent : MPV_DEFAULT_USER_AGENT;
-}
-
 export interface MpvReuseAttemptState {
     contentMutated: boolean;
     teardownUnconfirmed: boolean;
@@ -55,9 +41,7 @@ interface MpvReuseOptions {
     previousProcessSessionId: string | null;
     url: string;
     title: string;
-    effectiveUserAgent?: string;
-    effectiveReferer?: string;
-    headerFields: string[];
+    httpOptions: MpvHttpOptions;
     contentInfo?: PlayerContentInfo;
     startTime?: number;
     state: MpvReuseAttemptState;
@@ -73,6 +57,7 @@ interface MpvReuseOptions {
 export class MpvReusableProcess {
     private process: ChildProcess | null = null;
     private socketPath: string | null = null;
+    private httpOverrides: MpvHttpOverrides | null = null;
     private readonly mediaObservers = new WeakMap<
         ChildProcess,
         AbortController
@@ -113,9 +98,15 @@ export class MpvReusableProcess {
         return this.processSessionIds.get(process) === sessionId;
     }
 
-    track(process: ChildProcess, socketPath: string, sessionId: string): void {
+    track(
+        process: ChildProcess,
+        socketPath: string,
+        sessionId: string,
+        httpOverrides: MpvHttpOverrides | null
+    ): void {
         this.process = process;
         this.socketPath = socketPath;
+        this.httpOverrides = httpOverrides;
         this.processSessionId = sessionId;
         this.processSessionIds.set(process, sessionId);
     }
@@ -124,6 +115,7 @@ export class MpvReusableProcess {
         if (this.process !== process) return false;
         this.process = null;
         this.socketPath = null;
+        this.httpOverrides = null;
         this.processSessionId = null;
         return true;
     }
@@ -156,6 +148,7 @@ export class MpvReusableProcess {
     ): Promise<ExternalPlayerSession | null> {
         const reusedProcess = this.process;
         const reusedSocketPath = this.socketPath;
+        const httpOverrides = this.httpOverrides;
         if (!reusedProcess || reusedProcess.killed || !reusedSocketPath) {
             return null;
         }
@@ -197,7 +190,7 @@ export class MpvReusableProcess {
         // Launches run one at a time, so nothing else acts on this child while
         // this attempt is in flight: its Stop always reaches the child then,
         // whoever the per-child mapping names (the previous owner before
-        // loadfile or during a failed attempt's teardown, possibly closed
+        // the input changes or during a failed attempt's teardown, possibly closed
         // already). Once the attempt settles, ownership decides as before.
         let attemptInFlight = true;
         // A Stop of this session that could not confirm the exit keeps the
@@ -271,7 +264,7 @@ export class MpvReusableProcess {
             return retryableClose;
         });
 
-        // Once `loadfile` reaches the socket the player content may have
+        // Once Stop or `loadfile` reaches the socket the player content may have
         // changed, whatever mpv replies, so the attempted session owns the
         // child from the write onwards: an exit or a stale Stop for the
         // previous session during the reply wait then lands on the right
@@ -283,6 +276,7 @@ export class MpvReusableProcess {
                 ? new AbortController()
                 : undefined;
         const onContentDispatched = () => {
+            if (state.contentMutated) return;
             this.mediaObservers.get(reusedProcess)?.abort();
             if (media) {
                 this.mediaObservers.set(reusedProcess, media);
@@ -303,6 +297,7 @@ export class MpvReusableProcess {
             await this.applyReuseCommands(
                 options,
                 reusedSocketPath,
+                httpOverrides,
                 () => {
                     if (closeRequested || cancelled()) return false;
                     externalPlayerProcessTeardownGate.assertLaunchAllowed();
@@ -353,7 +348,10 @@ export class MpvReusableProcess {
             if (current?.status === 'closed') return current;
             if (closeRequested) return await finishRequestedClose();
             if (cancelled()) return await settleCancelled();
-            if (readExternalPlayerErrorCode(error) === 'previous-closing') {
+            if (
+                !state.contentMutated &&
+                readExternalPlayerErrorCode(error) === 'previous-closing'
+            ) {
                 const owner = this.processSessionIds.get(reusedProcess);
                 if (
                     owner &&
@@ -371,10 +369,12 @@ export class MpvReusableProcess {
                 // this terminal session could never be shown as opened.
                 return current;
             }
-            console.error(
-                'Failed to send command to existing MPV:',
-                redactSensitiveData(error)
-            );
+            if (httpOverrides) {
+                console.error(
+                    'Failed to send command to existing MPV:',
+                    redactSensitiveData(error)
+                );
+            }
 
             if (state.contentMutated) {
                 if (reusedProcessSessionId) {
@@ -418,36 +418,38 @@ export class MpvReusableProcess {
     private async applyReuseCommands(
         options: MpvReuseOptions,
         socketPath: string,
+        httpOverrides: MpvHttpOverrides | null,
         shouldDispatch: () => boolean,
         onContentDispatched: () => void,
         media?: MpvIpcCommandOptions['media']
     ): Promise<void> {
-        const userAgent = reuseUserAgent(options.effectiveUserAgent);
-        const referrer = options.effectiveReferer ?? '';
-        const headerFields = joinMpvHeaderFields(options.headerFields);
+        if (!httpOverrides) {
+            // A positional fallback used startup flags. Replace that child
+            // because its original HTTP settings were never captured.
+            throw new Error('MPV HTTP defaults are unavailable');
+        }
         if (!shouldDispatch()) return;
-        // The reused process was launched with global HTTP and `--start`
-        // values. Every load overrides them with its own native per-file
-        // values, so neither stale globals nor commas can corrupt the load.
+        if (
+            httpOverrides.needsUpdate(options.httpOptions) &&
+            !(await httpOverrides.apply(
+                socketPath,
+                options.httpOptions,
+                shouldDispatch,
+                onContentDispatched
+            ))
+        )
+            return;
         const fileOptions: Record<string, string> = {
-            'user-agent': userAgent,
-            referrer,
-            'http-header-fields': headerFields,
+            ...options.httpOptions,
             start: String(reuseStartSeconds(options.startTime)),
         };
         if (options.title) {
             fileOptions['force-media-title'] = options.title;
         }
-        const loadFileArgs: MpvIpcCommandArgument[] = [
-            options.url,
-            'replace',
-            -1,
-            fileOptions,
-        ];
         const reply = await sendMpvCommand(
             socketPath,
             'loadfile',
-            loadFileArgs,
+            [options.url, 'replace', -1, fileOptions],
             { shouldDispatch, onDispatched: onContentDispatched, media }
         );
         if (!reply) return;

@@ -449,7 +449,11 @@ describe('external player shutdown on app quit', () => {
 
         // Capture the JSON IPC traffic of the second, reused launch.
         const written: string[] = [];
-        mockMpvSockets({ written });
+        mockMpvSockets({
+            written,
+            dataForCommand: ([, property]) =>
+                property === 'idle-active' ? true : [],
+        });
 
         await openMpvPlayer({
             title: 'Portal live stream',

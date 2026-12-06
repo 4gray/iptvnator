@@ -18,7 +18,8 @@ export interface MpvIpcReply {
 export type MpvMediaOutcome = boolean | 'unsupported' | undefined;
 
 /** Native JSON values mpv accepts as command parameters. */
-export type MpvIpcCommandArgument = string | number | Record<string, string>;
+export type MpvIpcCommandArgument =
+    string | number | Record<string, string> | string[];
 
 export interface MpvIpcCommandOptions {
     /** Checked once connected; a `false` skips the write and resolves `false`. */

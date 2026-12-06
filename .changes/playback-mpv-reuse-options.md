@@ -4,4 +4,4 @@ area: playback
 issues: [1737]
 ---
 
-External MPV instance reuse no longer carries a previous stream's HTTP headers into the next stream, and titles containing commas or opening brackets load correctly.
+External MPV restores your saved HTTP settings when you switch from a stream with its own headers to one without them. Titles containing commas or opening brackets load correctly.

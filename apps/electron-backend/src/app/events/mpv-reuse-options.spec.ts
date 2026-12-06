@@ -31,6 +31,7 @@ jest.mock('../services/store.service', () => ({
 }));
 
 import {
+    MPV_PLAYER_ARGUMENTS,
     MPV_PLAYER_PATH,
     MPV_REUSE_INSTANCE,
     store,
@@ -42,39 +43,72 @@ import {
 } from './mpv-session.test-helpers';
 import { openMpvPlayer, shutdownMpvSession } from './mpv-session.service';
 
-type MpvCommandArgument = string | number | Record<string, string>;
+type MpvCommandArgument = string | number | Record<string, string> | string[];
 
-interface WrittenMpvRequest {
-    command: MpvCommandArgument[];
-    request_id: number;
+function commandsWritten(written: string[]): MpvCommandArgument[][] {
+    return written.map((chunk) => JSON.parse(chunk.trim()).command);
 }
 
-function writtenRequests(written: string[]): WrittenMpvRequest[] {
-    return written.map(
-        (chunk) => JSON.parse(chunk.trim()) as WrittenMpvRequest
+const stream = {
+    title: 'Headered stream',
+    url: 'https://example.test/playlist.m3u',
+    userAgent: 'Stream Agent/1.0',
+    referer: 'https://stream.example/',
+    headers: { 'X-Stream': 'yes, indeed' },
+};
+const plain = {
+    title: 'Plain stream',
+    url: 'https://example.test/plain.m3u8',
+};
+const headerOptions = {
+    'options/user-agent': 'Saved Agent/1.0',
+    'options/referrer': 'https://saved.example/',
+    'options/http-header-fields': ['X-Default: one, two', 'X-Mode: saved'],
+};
+const savedArguments = [
+    '--user-agent=Saved Agent/1.0',
+    '--referrer=https://saved.example/',
+    '--http-header-fields=X-Default: one\\, two,X-Mode: saved',
+];
+
+function mockReusableMpv(): void {
+    spawnMock.mockReturnValueOnce(createMockChildProcess());
+    (store.get as jest.Mock).mockImplementation(
+        (key, fallback) =>
+            ({
+                [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+                [MPV_REUSE_INSTANCE]: true,
+                [MPV_PLAYER_ARGUMENTS]: savedArguments.join('\n'),
+            })[key] ?? fallback
     );
 }
 
-async function launchHeaderedReusableInstance(): Promise<void> {
-    const proc = createMockChildProcess();
-    spawnMock.mockReturnValueOnce(proc);
-    (store.get as jest.Mock).mockImplementation((key, fallback) =>
-        key === MPV_PLAYER_PATH
-            ? '/usr/bin/mpv'
-            : key === MPV_REUSE_INSTANCE
-              ? true
-              : fallback
-    );
-    await openMpvPlayer({
-        title: 'Headered stream',
-        url: 'https://example.test/headered.m3u8',
-        userAgent: 'FirstAgent/1.0',
-        referer: 'https://first.example/',
-        headers: { 'X-First': 'yes' },
+function captureMpvCommands(
+    written: string[],
+    rejectCommand?: 'get_property' | 'loadfile'
+): void {
+    mockMpvSockets({
+        written,
+        reply: ([command]) =>
+            command === rejectCommand ? 'error running command' : 'success',
+        dataForCommand: ([command, property]) => {
+            if (command !== 'get_property') return undefined;
+            if (property === 'idle-active') return true;
+            return headerOptions[property as keyof typeof headerOptions];
+        },
     });
 }
 
-describe('reused MPV per-file options', () => {
+const streamPropertyUpdates = [
+    ['get_property', 'options/user-agent'],
+    ['set_property', 'options/user-agent', stream.userAgent],
+    ['get_property', 'options/referrer'],
+    ['set_property', 'options/referrer', stream.referer],
+    ['get_property', 'options/http-header-fields'],
+    ['set_property', 'options/http-header-fields', 'X-Stream: yes\\, indeed'],
+];
+
+describe('reused MPV HTTP options', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         shutdownMpvSession();
@@ -84,72 +118,109 @@ describe('reused MPV per-file options', () => {
         shutdownMpvSession();
     });
 
-    it('resets HTTP options for a reused stream without its own values', async () => {
-        await launchHeaderedReusableInstance();
+    it('restores saved HTTP arguments after the overridden stream stops', async () => {
+        mockReusableMpv();
         const written: string[] = [];
-        mockMpvSockets({ written });
+        captureMpvCommands(written);
 
-        const session = await openMpvPlayer({
-            title: 'Plain stream',
-            url: 'https://example.test/plain.m3u8',
-        });
+        expect((await openMpvPlayer(plain)).status).toBe('opened');
+        expect(spawnMock.mock.calls[0][1].slice(0, 3)).toEqual(savedArguments);
 
-        expect(session.status).toBe('opened');
-        const commands = writtenRequests(written).map(
-            (request) => request.command
-        );
-        expect(commands).toEqual([
+        expect((await openMpvPlayer(stream)).status).toBe('opened');
+        expect((await openMpvPlayer(plain)).status).toBe('opened');
+
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+        expect(commandsWritten(written)).toEqual([
+            ['stop'],
+            ['get_property', 'idle-active'],
+            ...streamPropertyUpdates,
             [
                 'loadfile',
-                'https://example.test/plain.m3u8',
+                stream.url,
                 'replace',
                 -1,
                 {
-                    'user-agent': 'MPlayer',
-                    referrer: '',
-                    'http-header-fields': '',
+                    'user-agent': stream.userAgent,
+                    referrer: stream.referer,
+                    'http-header-fields': 'X-Stream: yes\\, indeed',
                     start: '0',
-                    'force-media-title': 'Plain stream',
+                    'force-media-title': stream.title,
+                },
+            ],
+            ['stop'],
+            ['get_property', 'idle-active'],
+            ...Object.entries(headerOptions).map(([name, value]) => [
+                'set_property',
+                name,
+                value,
+            ]),
+            [
+                'loadfile',
+                plain.url,
+                'replace',
+                -1,
+                {
+                    start: '0',
+                    'force-media-title': plain.title,
                 },
             ],
         ]);
     });
 
-    it('uses a comma-safe object for a reused stream with its own HTTP values', async () => {
-        await launchHeaderedReusableInstance();
-        const written: string[] = [];
-        mockMpvSockets({ written });
+    it.each([undefined, 'synthetic-guide-launch'])(
+        "keeps the first playlist tune's HTTP settings global (launch ID: %s)",
+        async (launchId) => {
+            mockReusableMpv();
+            const written: string[] = [];
+            captureMpvCommands(written);
+            const session = await openMpvPlayer({ ...stream, launchId });
 
-        const session = await openMpvPlayer({
-            title: 'Plain stream',
-            url: 'https://example.test/custom.m3u8',
-            userAgent: 'SecondAgent/1.0',
-            referer: 'https://second.example/',
-            headers: { 'X-Second': 'yes, indeed' },
-        });
+            expect(session.status).toBe('opened');
+            expect(spawnMock.mock.calls[0][1]).not.toContain(stream.url);
+            expect(spawnMock.mock.calls[0][1]).not.toContain(
+                '--user-agent=Stream Agent/1.0'
+            );
+            expect(commandsWritten(written).slice(0, 7)).toEqual([
+                ...streamPropertyUpdates,
+                ['loadfile', stream.url, 'replace'],
+            ]);
+        }
+    );
 
-        expect(session.status).toBe('opened');
-        expect(writtenRequests(written)[0]?.command).toEqual([
-            'loadfile',
-            'https://example.test/custom.m3u8',
-            'replace',
-            -1,
-            {
-                'user-agent': 'SecondAgent/1.0',
-                referrer: 'https://second.example/',
-                'http-header-fields': 'X-Second: yes\\, indeed',
-                start: '0',
-                'force-media-title': 'Plain stream',
-            },
-        ]);
-    });
+    it.each(['get_property', 'loadfile'] as const)(
+        'replaces a positional fallback after the first %s is rejected',
+        async (rejectCommand) => {
+            mockReusableMpv();
+            spawnMock.mockReturnValueOnce(createMockChildProcess());
+            spawnMock.mockReturnValueOnce(createMockChildProcess());
+            captureMpvCommands([], rejectCommand);
+
+            expect((await openMpvPlayer(stream)).status).toBe('opened');
+            expect(spawnMock.mock.calls[1][1]).toEqual(
+                expect.arrayContaining([
+                    '--user-agent=Stream Agent/1.0',
+                    stream.url,
+                ])
+            );
+
+            expect((await openMpvPlayer(plain)).status).toBe('opened');
+            expect(spawnMock).toHaveBeenCalledTimes(3);
+            expect(spawnMock.mock.calls[2][1].slice(0, 3)).toEqual(
+                savedArguments
+            );
+            expect(spawnMock.mock.calls[2][1]).not.toContain(
+                '--user-agent=Stream Agent/1.0'
+            );
+        }
+    );
 
     it.each(['Synthetic News, HD', '[HD] Synthetic News'])(
         'passes a title with punctuation as an unambiguous value: %s',
         async (title) => {
-            await launchHeaderedReusableInstance();
+            mockReusableMpv();
+            await openMpvPlayer(plain);
             const written: string[] = [];
-            mockMpvSockets({ written });
+            captureMpvCommands(written);
 
             const session = await openMpvPlayer({
                 title,
@@ -157,14 +228,13 @@ describe('reused MPV per-file options', () => {
             });
 
             expect(session.status).toBe('opened');
-            const loadfile = writtenRequests(written).find(
-                (request) => request.command[0] === 'loadfile'
-            )?.command;
-            expect(loadfile?.[4]).toEqual(
-                expect.objectContaining({
-                    'force-media-title': title,
-                })
+            const loadfile = commandsWritten(written).find(
+                (command) => command[0] === 'loadfile'
             );
+            expect(loadfile?.[4]).toEqual({
+                start: '0',
+                'force-media-title': title,
+            });
         }
     );
 });
