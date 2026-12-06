@@ -61,6 +61,10 @@ import {
     buildWatchedEpisodePosition,
     resolveEpisodeInfo,
 } from './season-watch-toggle.util';
+import {
+    type SeasonRandomEpisodeState,
+    createSeasonRandomEpisodeState,
+} from './season-random-episode.state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
@@ -107,6 +111,7 @@ export class SeasonContainerComponent implements OnInit {
     private readonly logger = createLogger('SeasonContainer');
     /** Auto-select + `seasonSelected` emission; wired in the constructor. */
     private readonly autoSelect: SeasonAutoSelectState;
+    readonly randomEpisode: SeasonRandomEpisodeState;
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
@@ -353,6 +358,8 @@ export class SeasonContainerComponent implements OnInit {
             emitSeasonSelected: (seasonKey) =>
                 this.seasonSelected.emit(seasonKey),
         });
+
+        this.randomEpisode = createSeasonRandomEpisodeState(this);
     }
 
     ngOnInit() {
@@ -401,10 +408,17 @@ export class SeasonContainerComponent implements OnInit {
     }
 
     selectEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeClicked.emit(episode);
     }
 
+    /** The host starts other playback: a shuffle still waiting yields. */
+    cancelRandomEpisode() {
+        this.randomEpisode.cancel();
+    }
+
     restartEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeRestartRequested.emit(episode);
     }
 
