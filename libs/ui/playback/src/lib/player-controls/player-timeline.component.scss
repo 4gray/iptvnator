@@ -240,6 +240,22 @@
     cursor: pointer;
 }
 
+// Zero the invisible native thumb so pointer clicks map across [0, width]
+// like the drawn segments, knob, and hover tooltip instead of insetting by
+// half the browser's default thumb width.
+.player-controls__slider--timeline::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 0;
+    height: 0;
+}
+
+.player-controls__slider--timeline::-moz-range-thumb {
+    width: 0;
+    height: 0;
+    border: 0;
+}
+
 .player-controls__slider--timeline:disabled {
     cursor: default;
 }
