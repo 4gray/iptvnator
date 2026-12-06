@@ -225,6 +225,79 @@ async function recordVisibleHiddenGroups(
 }
 
 test.describe('Electron M3U group management', () => {
+    test('quick-hides a group with Undo and persists it after restart', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const filePath = writeTemporaryM3uFile(
+                dataDir,
+                `${SOURCE_TITLE}.m3u`,
+                CHANNELS
+            );
+            await importM3uPlaylistFromNativeDialog(app, filePath);
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Movies',
+                'News',
+                'Sports',
+            ]);
+
+            const sports = app.mainWindow.locator(
+                '.group-nav-item[data-group-key="Sports"]'
+            );
+            await sports.click({ button: 'right' });
+            await app.mainWindow
+                .locator('[data-test-id="category-menu-hide"]')
+                .click();
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Movies',
+                'News',
+            ]);
+            await expect
+                .poll(() => storedHiddenGroupTitles(app.mainWindow))
+                .toEqual(['Sports']);
+
+            await app.mainWindow
+                .getByRole('button', { name: 'Undo', exact: true })
+                .click();
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Movies',
+                'News',
+                'Sports',
+            ]);
+            await expect
+                .poll(() => storedHiddenGroupTitles(app.mainWindow))
+                .toEqual([]);
+
+            await sports.click({ button: 'right' });
+            await app.mainWindow
+                .locator('[data-test-id="category-menu-hide"]')
+                .click();
+            await expect
+                .poll(() => storedHiddenGroupTitles(app.mainWindow))
+                .toEqual(['Sports']);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+            await openSources(app.mainWindow);
+            await sourceRowByTitle(app.mainWindow, SOURCE_TITLE)
+                .first()
+                .click();
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Movies',
+                'News',
+            ]);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('keeps groups hidden in Manage groups after a restart (#1894)', async ({
         dataDir,
     }) => {

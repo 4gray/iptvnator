@@ -62,6 +62,7 @@ import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
 import { GroupsViewComponent } from './groups-view/groups-view.component';
 import type { GroupManagementDialogGroup } from './groups-view/group-management-dialog/group-management-dialog.component';
+import { createM3uGroupVisibility } from './m3u-group-quick-hide';
 import {
     RecentViewComponent,
     RecentViewItem,
@@ -129,6 +130,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.playlistContext.resolvedPlaylistId;
     protected readonly activePlaylist = this.playlistContext.activePlaylist;
 
+    readonly m3uGroupVisibility = createM3uGroupVisibility(
+        this.activePlaylist,
+        this.store,
+        this.notifications
+    );
     /** Map of channel ID to current EPG program */
     readonly channelEpgMap = signal(new Map<string, EpgProgram | null>());
     readonly channelIconMap = signal(new Map<string, string>());
@@ -646,23 +652,6 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         if (!saved) {
             this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
         }
-    }
-
-    onHiddenGroupTitlesChanged(hiddenGroupTitles: string[]): void {
-        const playlist = this.activePlaylist();
-
-        if (!playlist || playlist.serverUrl || playlist.macAddress) {
-            return;
-        }
-
-        this.store.dispatch(
-            PlaylistActions.updatePlaylistMeta({
-                playlist: {
-                    _id: playlist._id,
-                    hiddenGroupTitles,
-                } as PlaylistMeta,
-            })
-        );
     }
 
     /**
