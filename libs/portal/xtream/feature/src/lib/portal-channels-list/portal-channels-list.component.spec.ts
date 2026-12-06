@@ -22,35 +22,12 @@ import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
 
-function buildEpgItem(params: {
-    id: string;
-    title: string;
-    start: string;
-    stop: string;
-    startTimestamp: number;
-    stopTimestamp: number;
-}) {
-    return {
-        id: params.id,
-        epg_id: `epg-${params.id}`,
-        title: params.title,
-        description: `${params.title} description`,
-        lang: 'en',
-        start: params.start,
-        end: params.stop,
-        stop: params.stop,
-        channel_id: 'channel-1',
-        start_timestamp: String(params.startTimestamp),
-        stop_timestamp: String(params.stopTimestamp),
-    };
-}
-
-const demoPlaylist = {
-    id: 'playlist-1',
-    password: 'secret',
-    serverUrl: 'http://demo.example',
-    username: 'demo',
-};
+import {
+    buildEpgItem,
+    demoPlaylist,
+    outgoingFavorite,
+    incomingFavorite,
+} from './portal-channels-list.spec-data';
 
 describe('PortalChannelsListComponent', () => {
     const testWindow = window as unknown as { electron?: unknown };
@@ -115,7 +92,9 @@ describe('PortalChannelsListComponent', () => {
         selectedContentType.set('live');
         currentPlaylist.set(null);
         selectedCategoryId.set(1);
-        favoritesService.getFavorites.mockReturnValue(of([] as FavoriteItem[]));
+        favoritesService.getFavorites
+            .mockReset()
+            .mockReturnValue(of([] as FavoriteItem[]));
         epgQueueService.getCached.mockReturnValue(null);
         epgQueueService.enqueue.mockClear();
         epgQueueService.invalidate.mockClear();
@@ -1071,20 +1050,8 @@ describe('PortalChannelsListComponent', () => {
     });
 
     it('refreshes live hearts on synchronization and discards superseded loads', () => {
-        const old: FavoriteItem = {
-            content_id: 50,
-            playlist_id: 'synthetic-playlist',
-            type: 'live',
-            title: 'Synthetic old channel',
-            category_id: 1,
-            xtream_id: 50,
-        };
-        const next: FavoriteItem = {
-            ...old,
-            content_id: 51,
-            xtream_id: 51,
-            title: 'Synthetic new channel',
-        };
+        const old = outgoingFavorite;
+        const next = incomingFavorite;
         favoritesService.getFavorites.mockReturnValue(of([old]));
         currentPlaylist.set({
             id: 'synthetic-playlist',
@@ -1112,6 +1079,44 @@ describe('PortalChannelsListComponent', () => {
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
     });
+
+    it.each([false, true])(
+        'clears mounted hearts and waits for incoming membership (failure=%s)',
+        (failure) => {
+            const old = outgoingFavorite;
+            const incoming = new Subject<FavoriteItem[]>();
+            favoritesService.getFavorites
+                .mockReturnValueOnce(of([old]))
+                .mockReturnValueOnce(incoming);
+            currentPlaylist.set({ id: 'synthetic-playlist' });
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            expect(component.favorites.has('live:50')).toBe(true);
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(component.favorites.size).toBe(0);
+            component.toggleFavorite(new MouseEvent('click'), {
+                xtream_id: 50,
+                type: 'live',
+            } as never);
+            expect(storeSignals.toggleFavorite).not.toHaveBeenCalled();
+            if (failure) {
+                incoming.error(
+                    new Error('Synthetic unavailable incoming favorites')
+                );
+                expect(component.favorites.size).toBe(0);
+                const next = new Subject<FavoriteItem[]>();
+                favoritesService.getFavorites.mockReturnValueOnce(next);
+                window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+                next.next([{ ...old, xtream_id: 51 }]);
+            } else incoming.next([{ ...old, xtream_id: 51 }]);
+            expect(component.favorites.has('live:50')).toBe(false);
+            expect(component.favorites.has('live:51')).toBe(true);
+            const calls = favoritesService.getFavorites.mock.calls.length;
+            fixture.destroy();
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
+        }
+    );
 
     it('does not mark a live item as favorite when only a colliding movie ID is favorited', () => {
         favoritesService.getFavorites.mockReturnValue(

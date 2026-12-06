@@ -123,18 +123,40 @@ export function createInlinePlaybackPositionWriter(
     let pendingOwner: string | null = null;
     let lastSaved: HeldPosition | undefined;
     let saveSequence = 0;
+    let inFlight:
+        | {
+              position: HeldPosition;
+              playback: ResolvedPortalPlayback | null;
+              generation: number;
+              owner: string | null;
+          }
+        | undefined;
     const flush = () => {
         heldWriters.delete(flush);
         if (!pending) return;
         const position = pending;
         pending = undefined;
         if (ownerGeneration !== profileGeneration) return;
+        const playback = config.playback();
+        if (
+            inFlight &&
+            samePosition(inFlight.position, position) &&
+            inFlight.playback === playback &&
+            inFlight.generation === ownerGeneration &&
+            inFlight.owner === pendingOwner
+        )
+            return;
         lastSaveTime = Date.now();
         const sequence = ++saveSequence;
         const generation = ownerGeneration;
         const owner = pendingOwner;
-        const playback = config.playback();
+        const flight = { position, playback, generation, owner };
+        inFlight = flight;
+        const clear = () => {
+            if (inFlight === flight) inFlight = undefined;
+        };
         const saved = () => {
+            clear();
             if (
                 sequence !== saveSequence ||
                 generation !== profileGeneration ||
@@ -147,9 +169,10 @@ export function createInlinePlaybackPositionWriter(
         };
         try {
             const result = config.save(position.playlistId, position);
-            if (result) void result.then(saved).catch(() => undefined);
+            if (result) void result.then(saved).catch(clear);
             else saved();
         } catch {
+            clear();
             /* A refused checkpoint cannot become a durable Resume point. */
         }
     };
@@ -210,12 +233,20 @@ export function createInlinePlaybackPositionWriter(
 
     /** A paused engine keeps reporting the same second; one write is enough. */
     function isLastSaved(position: HeldPosition): boolean {
+        return samePosition(lastSaved, position);
+    }
+
+    function samePosition(
+        left: HeldPosition | undefined,
+        right: HeldPosition
+    ): boolean {
         return (
-            lastSaved !== undefined &&
-            lastSaved.playlistId === position.playlistId &&
-            lastSaved.contentXtreamId === position.contentXtreamId &&
-            lastSaved.contentType === position.contentType &&
-            lastSaved.positionSeconds === position.positionSeconds
+            left !== undefined &&
+            left.playlistId === right.playlistId &&
+            left.contentXtreamId === right.contentXtreamId &&
+            left.contentType === right.contentType &&
+            left.positionSeconds === right.positionSeconds &&
+            left.durationSeconds === right.durationSeconds
         );
     }
 }

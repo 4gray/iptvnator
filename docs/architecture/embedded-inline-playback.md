@@ -1507,6 +1507,9 @@ The new contract is:
   on `pagehide`. A held position is written under its own media key; its
   `onSaved` local resume state follows a successful asynchronous save and is
   skipped after a profile change, a new playback or a different `ownerKey`.
+  Identical paused reports share the pending save until acknowledgement, without
+  advancing its publication sequence; a failed save can retry. A changed position,
+  duration, playback or profile still receives its own save.
   A refused save is handled without publishing Resume; closing the same playback
   can still publish its acknowledged final row. Nothing is written before the resume latch reaches
   `startTime`. On app quit the `pagehide` write is best effort: nothing in

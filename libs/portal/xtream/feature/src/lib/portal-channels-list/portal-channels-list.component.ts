@@ -29,7 +29,13 @@ import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { FavoriteFolderDialogs } from '@iptvnator/portal/shared/ui';
 import {
@@ -201,6 +207,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     });
 
     favorites = new Map<string, boolean>();
+    favoritesReady = false;
     epgPrograms = new Map<number, EpgProgram>();
     currentProgramsProgress = new Map<number, number>();
     /** The playlist `epgPrograms` was filled for. */
@@ -358,6 +365,13 @@ export class PortalChannelsListComponent implements OnDestroy {
                 merge(
                     of(null),
                     fromEvent(window, 'iptvnator-favorites-changed'),
+                    fromEvent(window, 'iptvnator-profile-switched').pipe(
+                        tap(() => {
+                            this.favorites.clear();
+                            this.favoritesReady = false;
+                            this.cdr.markForCheck();
+                        })
+                    ),
                     this.favoriteMarks.changes$.pipe(
                         filter((change) => change.playlistId === playlist.id)
                     )
@@ -370,6 +384,7 @@ export class PortalChannelsListComponent implements OnDestroy {
                         )
                     )
                     .subscribe((favorites) => {
+                        this.favoritesReady = true;
                         this.favorites.clear();
                         favorites.forEach((fav) => {
                             this.favorites.set(
@@ -717,6 +732,7 @@ export class PortalChannelsListComponent implements OnDestroy {
 
     toggleFavorite(event: Event, item: XtreamChannelListItem) {
         event.stopPropagation();
+        if (!this.favoritesReady) return;
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         if (!playlistId) {
             return;
@@ -813,6 +829,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
         const channel = this.contextMenuChannel();
         if (
+            !this.favoritesReady ||
             !this.showFavoriteFolderMenu() ||
             !channel ||
             this.getContentTypeForItem(channel) !== 'live' ||
