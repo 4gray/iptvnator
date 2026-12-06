@@ -6,6 +6,8 @@ import {
     ChannelActions,
     FavoritesActions,
     PlaylistActions,
+    playlistReducer,
+    selectFavoritesReady,
 } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PlaylistsService } from '@iptvnator/services';
@@ -334,7 +336,7 @@ describe('M3uWorkspaceRouteSession', () => {
         ).toHaveLength(1);
     });
 
-    it('clears in-memory favorites without dispatching persistence when playlist loading fails', async () => {
+    it('does not overwrite or verify favorites when playlist loading fails', async () => {
         playlistsService.getPlaylist.mockReturnValue(
             throwError(() => new Error('Playlist loading failed'))
         );
@@ -345,14 +347,104 @@ describe('M3uWorkspaceRouteSession', () => {
         expect(store.dispatch).toHaveBeenCalledWith(
             ChannelActions.setChannels({ channels: [] })
         );
-        expect(store.dispatch).toHaveBeenCalledWith(
-            FavoritesActions.hydrateFavorites({ channelIds: [] })
-        );
+        expect(
+            store.dispatch.mock.calls.some(
+                ([action]) =>
+                    action.type === FavoritesActions.hydrateFavorites.type
+            )
+        ).toBe(false);
         expect(
             store.dispatch.mock.calls.some(
                 ([action]) => action.type === FavoritesActions.setFavorites.type
             )
         ).toBe(false);
+    });
+
+    it('does not verify empty favorites after a failed profile projection and catalog-only recovery', async () => {
+        const source = {
+            _id: PLAYLIST_ID,
+            favorites: [PRIMARY_CHANNEL.url],
+            playlist: { items: [PRIMARY_CHANNEL] },
+        } as Playlist;
+        let state = playlistReducer(undefined, { type: 'init' });
+        state = playlistReducer(
+            state,
+            PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+        );
+        state = playlistReducer(
+            state,
+            PlaylistActions.setActivePlaylist({ playlistId: PLAYLIST_ID })
+        );
+        state = playlistReducer(state, PlaylistActions.personalScopeChanged());
+        playlistsService.getPlaylist.mockReturnValue(
+            throwError(() => new Error('Synthetic projection unavailable'))
+        );
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+        for (const [action] of store.dispatch.mock.calls)
+            state = playlistReducer(state, action);
+        state = playlistReducer(
+            state,
+            PlaylistActions.updatePlaylist({
+                playlistId: PLAYLIST_ID,
+                playlist: source,
+            })
+        );
+        expect(state.channels).toEqual([PRIMARY_CHANNEL]);
+        expect(selectFavoritesReady.projector(state)).toBe(false);
+        const unchanged = playlistReducer(
+            state,
+            FavoritesActions.updateFavorites({ channel: PRIMARY_CHANNEL })
+        );
+        expect(unchanged).toBe(state);
+        state = playlistReducer(
+            state,
+            FavoritesActions.hydrateFavorites({
+                playlistId: PLAYLIST_ID,
+                channelIds: [PRIMARY_CHANNEL.url],
+            })
+        );
+        state = playlistReducer(
+            state,
+            FavoritesActions.updateFavorites({ channel: PRIMARY_CHANNEL })
+        );
+        expect(selectFavoritesReady.projector(state)).toBe(true);
+        expect(state.playlists.entities[PLAYLIST_ID]?.favorites).toEqual([]);
+    });
+
+    it('retains a verified current-profile membership when a later route read fails', async () => {
+        const source = {
+            _id: PLAYLIST_ID,
+            favorites: [],
+        } as unknown as Playlist;
+        let state = playlistReducer(undefined, { type: 'init' });
+        state = playlistReducer(
+            state,
+            PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+        );
+        state = playlistReducer(
+            state,
+            PlaylistActions.setActivePlaylist({ playlistId: PLAYLIST_ID })
+        );
+        state = playlistReducer(state, PlaylistActions.personalScopeChanged());
+        state = playlistReducer(
+            state,
+            FavoritesActions.hydrateFavorites({
+                playlistId: PLAYLIST_ID,
+                channelIds: [PRIMARY_CHANNEL.url],
+            })
+        );
+        playlistsService.getPlaylist.mockReturnValue(
+            throwError(() => new Error('Synthetic later read failure'))
+        );
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+        for (const [action] of store.dispatch.mock.calls)
+            state = playlistReducer(state, action);
+        expect(selectFavoritesReady.projector(state)).toBe(true);
+        expect(state.playlists.entities[PLAYLIST_ID]?.favorites).toEqual([
+            PRIMARY_CHANNEL.url,
+        ]);
     });
 
     it('retries an interrupted playlist load on the same route without publishing empty channels', async () => {

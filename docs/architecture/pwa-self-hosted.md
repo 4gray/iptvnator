@@ -1963,7 +1963,9 @@ from the client's is refused.
 writes to it, lists only it, and filters `positions()`, `entries()` and the history
 context by it. When the active scope moves, the old client reports itself
 superseded (through `profileActive`, `consent` or `active`) and the runtime builds
-a new one on next use. An old client's late write therefore fails instead of landing
+a new one on next use. Favorites clients bind their activity and consent callbacks
+to the captured profile generation, so even a disabled-sync local edit cannot revive
+after switching away and back. An old client's late write therefore fails instead of landing
 in the new profile. Playlist favorite and history edits also capture their profile before
 entering the per-playlist write queue and check its generation before using the
 sync client, including lazy action loading and a switch away and back.
@@ -2114,7 +2116,10 @@ accepted only by that scope; a launch from before profiles has none and belongs 
 the Default. Android compares pending checkpoint timestamps within each profile.
 On a profile switch, the WebView releases the previous player session, stops a
 pending native launch, and asks the Android shell to replay pending
-checkpoints. Only Default consults reset markers in the household playback store.
+checkpoints. `finishNative` preserves the old checkpoint only on shells that advertise
+scoped-checkpoint support; older shells receive their existing `stopNative` command
+when Default playback retires. Named profiles stay on the web engine on those hosts.
+Only Default consults reset markers in the household playback store.
 
 **Household-wide, by design.** These do not follow the profile:
 

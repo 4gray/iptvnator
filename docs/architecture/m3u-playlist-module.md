@@ -2363,7 +2363,9 @@ switch marks membership unknown per source until its projection hydrates; heart
 buttons and favorite reorders remain disabled while the catalog stays playable.
 The scope-verified authoritative inventory also restores readiness for every
 included source, so a settled all/groups route needs no navigation or catalog
-reload after a profile switch. A failed inventory read leaves membership unknown.
+reload after a profile switch. A failed inventory or route projection read leaves
+membership unknown; it never hydrates a verified empty favorites list. A catalog-only
+recovery cannot enable hearts until a successful personal projection arrives.
 Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.

@@ -169,9 +169,8 @@ export class M3uWorkspaceRouteSession {
                 return;
             }
             this.store.dispatch(ChannelActions.setChannels({ channels: [] }));
-            this.store.dispatch(
-                FavoritesActions.hydrateFavorites({ channelIds: [] })
-            );
+            // A failed projection is unknown, not verified empty membership.
+            // Retain any earlier verified projection; only a successful read hydrates it.
         }
     }
 

@@ -7,7 +7,10 @@ import {
 } from '@iptvnator/services/favorites-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import {
+    activePersonalScope,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles';
 import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
@@ -29,6 +32,7 @@ export function createFavoritesRuntimeClient(
         throw new Error('Favorite storage unavailable');
 
     const scope = activePersonalScope();
+    const scopeGeneration = personalScopeGeneration();
     const key = favoriteSourceContextsKey(instanceId);
     const retirementKey = favoriteSourceRetirementKey(instanceId);
     const epoch = localStorage.getItem(retirementKey);
@@ -47,29 +51,25 @@ export function createFavoritesRuntimeClient(
               window.electron!.favoritesLocalRequest!(request)
           )
         : new IndexedDbFavoriteLocalStore(instanceId);
+    const profileActive = () =>
+        sourceConnection()?.instanceId === instanceId &&
+        personalScopeGeneration() === scopeGeneration &&
+        activePersonalScope() === scope &&
+        localStorage.getItem(retirementKey) === epoch;
     const client = new FavoritesSyncClient(local, {
         instanceId,
         scope,
-        profileActive: () =>
-            sourceConnection()?.instanceId === instanceId &&
-            activePersonalScope() === scope &&
-            localStorage.getItem(retirementKey) === epoch,
+        profileActive,
         deviceId: consent.deviceId,
         contexts,
         request: requestSourceServer,
         consent: () =>
-            sourceConnection()?.instanceId === instanceId &&
-            activePersonalScope() === scope &&
-            favoritesEnabled()
+            profileActive() && favoritesEnabled()
                 ? readFavoritesConsent()!.generation
                 : null,
         remember: (value) => {
             const serialized = JSON.stringify(value);
-            if (
-                sourceConnection()?.instanceId !== instanceId ||
-                localStorage.getItem(retirementKey) !== epoch
-            )
-                throw new Error('Favorite profile changed');
+            if (!profileActive()) throw new Error('Favorite profile changed');
             localStorage.setItem(key, serialized);
         },
         changed,

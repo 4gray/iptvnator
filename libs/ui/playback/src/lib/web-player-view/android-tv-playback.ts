@@ -380,12 +380,10 @@ export class AndroidTvPlayback {
     }
 
     private cancel(id: string, preserveCheckpoint = false): void {
+        const finish = preserveCheckpoint && this.scopedCheckpoints();
         try {
             this.window?.TvShell?.postMessage(
-                JSON.stringify([
-                    preserveCheckpoint ? 'finishNative' : 'stopNative',
-                    id,
-                ])
+                JSON.stringify([finish ? 'finishNative' : 'stopNative', id])
             );
         } catch {
             // A destroyed document may have already lost access to its bridge.

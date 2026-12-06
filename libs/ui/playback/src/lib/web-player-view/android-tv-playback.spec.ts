@@ -238,6 +238,30 @@ it.each([true, false])(
     }
 );
 
+it('stops outgoing Default native playback on a shell without scoped-checkpoint support', () => {
+    const { clear, events, open, playback, postMessage, reply } = setup();
+    try {
+        Reflect.deleteProperty(window, 'iptvnatorAndroidScopedCheckpoints');
+        window.dispatchEvent(
+            new Event('iptvnator:android-playback-availability')
+        );
+        const id = open();
+        postMessage.mockClear();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(JSON.parse(postMessage.mock.lastCall![0])).toEqual([
+            'stopNative',
+            id,
+        ]);
+        expect(playback.suspended()).toBe(false);
+        reply(id, true);
+        expect(events).toEqual([]);
+    } finally {
+        setActivePersonalScope('shared');
+        clear();
+    }
+});
+
 it('preserves a dispatched checkpoint when the owner effect retires before the event', () => {
     const {
         clear,
