@@ -9,6 +9,7 @@ import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import {
     DELETE_OVERLAPPED_EPG_PROGRAMMES,
     MATCH_CACHED_EPG_PROGRAMME_KEYS,
+    RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
 
@@ -243,6 +244,7 @@ export class EpgDatabase {
             () => {
                 if (this.canUpsertProgrammes) {
                     this.db.prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS).run({ sourceUrl });
+                    this.db.exec(RECONCILE_CACHED_EPG_PROGRAMME_KEYS);
                 }
                 this.db.prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES).run({
                     sourceUrl,

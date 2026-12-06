@@ -2081,9 +2081,12 @@ deduplication key use the existing metadata upsert, which skips unchanged rows.
 The parser normalizes XMLTV timestamps before staging. Missing offsets mean UTC.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Its cached
-end remains available unless a timed replacement overlaps it. A cached start-only
-listing is replaced if its start falls within an incoming timed interval.
-Coverage uses the last dated listing for each channel, start instant and title.
+end remains available unless a timed replacement overlaps it. Refresh resolves
+equivalent cached starts on the same listing, including old ISO values without
+a zone or with a compact offset, and updates those rows with qualified times.
+A cached listing with no usable end is matched at its start. It stays available
+in gaps and on repeated imports that still list it. Coverage uses the last
+dated listing for each channel, start instant and title.
 Comparisons use subsecond precision and preserve exact boundary touches. UTF-8 decoding
 retains partial code points across decoded stream chunks. Progress counts describe
 parsed and staged rows, not visible rows. Success is sent only after commit and

@@ -48,6 +48,12 @@ export class EpgImportStaging {
                 stop_at REAL,
                 UNIQUE (channel_id, start_at, title)
             );
+            CREATE TEMP TABLE epg_import_matches (
+                sequence INTEGER PRIMARY KEY,
+                cached_id INTEGER NOT NULL,
+                start TEXT NOT NULL,
+                stop TEXT NOT NULL
+            );
             CREATE TEMP TABLE epg_import_coverage (
                 channel_id TEXT NOT NULL,
                 start_at REAL NOT NULL,

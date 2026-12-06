@@ -28,6 +28,7 @@ function runScenario(
             env: {
                 ...process.env,
                 ELECTRON_RUN_AS_NODE: '1',
+                ...(scenario === 'start-only' && { TZ: 'America/New_York' }),
                 TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
             },
         }
@@ -104,15 +105,25 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.outcome).toBe('EPG_COMPLETE');
         expect(result.fts).toEqual({ count: 1 });
         expect(result.titles).toEqual([
+            'Compact Offset Archive',
             'Conflicting Span',
             'Corrected Point',
             'New Searchable',
+            'Offsetless Archive',
             'Other programme',
+            'Point at Window End',
             'Point in a Gap',
             'Previous archive',
             'Previous programme',
+            'Replacement of Malformed End',
+            'Reversed End in a Gap',
+            'Search Marker During Broadcast',
             'Timed Replacement',
         ]);
+        const priorProgrammeId = (title: string) =>
+            (
+                result.before.programmes as Array<{ id: number; title: string }>
+            ).find((programme) => programme.title === title)?.id;
         expect(result.after.programmes).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
@@ -129,7 +140,24 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                     title: 'Conflicting Span',
                     stop: '',
                 }),
+                expect.objectContaining({
+                    title: 'Offsetless Archive',
+                    id: priorProgrammeId('Offsetless Archive'),
+                    start: '2099-01-04T10:00:00Z',
+                    stop: '2099-01-04T11:00:00Z',
+                }),
+                expect.objectContaining({
+                    title: 'Compact Offset Archive',
+                    id: priorProgrammeId('Compact Offset Archive'),
+                    start: '2099-01-04T12:00:00Z',
+                    stop: '2099-01-04T13:00:00.000Z',
+                    description: 'Updated Legacy Description',
+                }),
             ])
+        );
+        expect(result.retryResult?.outcome).toBe('EPG_COMPLETE');
+        expect(result.after.programmes).toEqual(
+            result.failedSnapshot.programmes
         );
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {

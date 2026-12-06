@@ -110,6 +110,31 @@ export async function runEpgImportScenario(
                     ...programme('Conflicting Span', '2099-01-02T04:00:00Z'),
                     stop: '2099-01-02T06:00:00Z',
                 },
+                {
+                    ...programme('Offsetless Archive'),
+                    start: '2099-01-04T10:00:00',
+                    stop: '2099-01-04T11:00:00',
+                },
+                {
+                    ...programme('Compact Offset Archive'),
+                    start: '2099-01-04T13:00:00+0100',
+                    stop: '2099-01-04T14:00:00+0100',
+                },
+                {
+                    ...programme('Malformed Cached End'),
+                    start: '2099-01-04T16:00:00Z',
+                    stop: 'invalid',
+                },
+                {
+                    ...programme('Reversed End in a Gap'),
+                    start: '2099-01-04T15:00:00Z',
+                    stop: '2099-01-04T14:00:00Z',
+                },
+                {
+                    ...programme('Point at Window End'),
+                    start: '2099-01-04T17:00:00Z',
+                    stop: '',
+                },
             ],
             source
         );
@@ -175,6 +200,10 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="2099-01-02T03:00:00Z"><title>Corrected Point</title></programme>
               <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
               <programme channel="shared" start="2099-01-02T04:30:00Z" stop="2099-01-02T06:00:00Z"><title>Timed Replacement</title></programme>
+              <programme channel="shared" start="2099-01-02T04:45:00Z"><title>Search Marker During Broadcast</title></programme>
+              <programme channel="shared" start="2099-01-04T10:00:00Z" stop="2099-01-04T11:00:00Z"><title>Offsetless Archive</title></programme>
+              <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
+              <programme channel="shared" start="2099-01-04T16:00:00Z" stop="2099-01-04T17:00:00Z"><title>Replacement of Malformed End</title></programme>
               </tv>`
               : `<tv>${channels}${programmes}${ending}`;
     const gzip = gzipSync(xml);
@@ -218,6 +247,14 @@ export async function runEpgImportScenario(
             Awaited<ReturnType<typeof runScenarioWorker>> | undefined;
         if (scenario === 'retry') {
             sqlite.exec('DROP TRIGGER fail_fixture');
+            retryResult = await runScenarioWorker(
+                bundle,
+                source,
+                sqlite,
+                undefined
+            );
+        }
+        if (scenario === 'start-only') {
             retryResult = await runScenarioWorker(
                 bundle,
                 source,
