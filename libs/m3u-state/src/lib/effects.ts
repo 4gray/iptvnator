@@ -78,7 +78,7 @@ import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 export class PlaylistEffects {
     readonly #actions$ = inject(Actions);
     readonly #playlistsService = inject(PlaylistsService);
-    private dataService = inject(DataService);
+    readonly #dataService = inject(DataService);
     private router = inject(Router);
     readonly #notifications = inject(NotificationService);
     readonly #favoriteMembership = inject(FavoriteChannelMembershipEvents);
@@ -279,7 +279,7 @@ export class PlaylistEffects {
                                 VideoPlayer.MPV
                             )
                         ) {
-                            this.dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
+                            this.#dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
                                 ...payload,
                                 parentalLaunch,
                             });
@@ -291,7 +291,7 @@ export class PlaylistEffects {
                                 VideoPlayer.VLC
                             )
                         ) {
-                            this.dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
+                            this.#dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
                                 ...payload,
                                 parentalLaunch,
                             });
@@ -378,7 +378,7 @@ export class PlaylistEffects {
         }
 
         if (settings.player === VideoPlayer.MPV) {
-            this.dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
+            this.#dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
                 ...payload,
                 parentalLaunch,
             });
@@ -386,7 +386,7 @@ export class PlaylistEffects {
         }
 
         if (settings.player === VideoPlayer.VLC) {
-            this.dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
+            this.#dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
                 ...payload,
                 parentalLaunch,
             });
