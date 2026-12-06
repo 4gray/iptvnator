@@ -1,3 +1,4 @@
+import { StalkerCategoryQuickHide } from './stalker-category-quick-hide';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -184,6 +185,7 @@ describe('WorkspaceContextPanelComponent', () => {
         await TestBed.configureTestingModule({
             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
             providers: [
+                { provide: StalkerCategoryQuickHide, useValue: {} },
                 {
                     provide: WorkspaceShellSearchSyncService,
                     useValue: { searchQuery },
@@ -201,14 +203,8 @@ describe('WorkspaceContextPanelComponent', () => {
                         defaultLang: 'en',
                     },
                 },
-                {
-                    provide: XtreamStore,
-                    useValue: xtreamStore,
-                },
-                {
-                    provide: StalkerStore,
-                    useValue: stalkerStore,
-                },
+                { provide: XtreamStore, useValue: xtreamStore },
+                { provide: StalkerStore, useValue: stalkerStore },
                 {
                     provide: Router,
                     useValue: router,

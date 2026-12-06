@@ -26,7 +26,7 @@ describe('WorkspaceCategoryHideActionService', () => {
     /** Xtream wired with the fake handler; Stalker the stub by default. */
     function setUp(
         xtream: object = xtreamHandler,
-        stalker: object = new StalkerCategoryQuickHide()
+        stalker: object = {}
     ): void {
         TestBed.configureTestingModule({
             providers: [
