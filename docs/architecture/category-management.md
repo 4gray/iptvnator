@@ -170,6 +170,13 @@ lock store keyed by provider category id and are mirrored into
 the same way it keeps `hidden`. Stalker and Xtream share the category editor. A right-click on a category
 row offers a single-row Lock/Unlock through the same lock store. Contract: [parental lock](parental-lock.md).
 
+### Right-click Hide
+
+Right-clicking an Xtream or Stalker category, or an M3U group, also offers Hide,
+whether or not the parental lock is on. It saves to the same visibility storage
+as the management dialogs. Undo in the notification or the dialog restores the
+row. Stalker's "All" category offers no menu.
+
 ## Stalker category visibility
 
 Manage Categories is available in Stalker Live TV, Radio, Movies and Series on
