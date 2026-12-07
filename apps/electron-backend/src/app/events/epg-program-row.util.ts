@@ -1,4 +1,8 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    EPG_UTC_MILLISECOND_PATTERN,
+    EPG_UTC_SECOND_PATTERN,
+} from '@iptvnator/shared/database';
 import { sql, type SQLWrapper } from 'drizzle-orm';
 
 /**
@@ -52,8 +56,8 @@ export function epgSlotInstant(timestamp: SQLWrapper) {
     const removeSuffix = (length: number) =>
         sql`rtrim(substr(${time}, 1, length(${time}) - ${sql.raw(String(length))}), ${whitespace})`;
     return sql`CASE
-        WHEN ${epgHasCanonicalTimestampShape(timestamp)}
-          OR ${timestamp} GLOB '????-??-??T??:??:??Z' THEN julianday(${timestamp})
+        WHEN ${timestamp} GLOB '${sql.raw(EPG_UTC_MILLISECOND_PATTERN)}'
+          OR ${timestamp} GLOB '${sql.raw(EPG_UTC_SECOND_PATTERN)}' THEN julianday(${timestamp})
         WHEN ${trimmed} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
             julianday(CASE
                 WHEN ${namedZone} IN ('UTC', 'GMT', 'BST') THEN
@@ -80,20 +84,17 @@ function compactXmltvInstant(timestamp: SQLWrapper, whitespace: SQLWrapper) {
     END`;
 }
 
-export function epgHasCanonicalTimestampShape(timestamp: SQLWrapper) {
-    return sql`${timestamp} GLOB '????-??-??T??:??:??.???Z'`;
-}
-
 /** Use the channel and time-range index for both timestamp spellings. */
 export function epgStartBelowBound(
-    channels: SQLWrapper,
     start: SQLWrapper,
-    toSlackIso: string
+    toSlackIso: string,
+    channels?: SQLWrapper
 ) {
     const compactYear = toSlackIso.slice(0, 4) + '0';
     const compactDay = toSlackIso.slice(0, 10).replace(/-/g, '');
-    return sql`((${channels} AND ${start} < ${toSlackIso})
-        OR (${channels} AND ${start} BETWEEN ${compactYear} AND ${compactDay + '~'}))`;
+    const channelScope = channels ? sql`${channels} AND ` : sql.empty();
+    return sql`((${channelScope}${start} < ${toSlackIso})
+        OR (${channelScope}${start} BETWEEN ${compactYear} AND ${compactDay + '~'}))`;
 }
 
 /** Widen the raw stop filter for older strings with leading whitespace. */

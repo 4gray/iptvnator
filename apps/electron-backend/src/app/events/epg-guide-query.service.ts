@@ -74,9 +74,9 @@ export function guideWindowCondition(
     const stopTime = epgSlotInstant(schema.epgPrograms.stop);
     const overlap = and(
         epgStartBelowBound(
-            inArray(schema.epgPrograms.channelId, epgIds),
             schema.epgPrograms.start,
-            window.toSlackIso
+            window.toSlackIso,
+            inArray(schema.epgPrograms.channelId, epgIds)
         ),
         epgStopAboveBound(schema.epgPrograms.stop, window.fromSlackIso),
         sql`${startTime} < julianday(${window.toIso})`,

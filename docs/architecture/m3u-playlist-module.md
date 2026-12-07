@@ -2095,7 +2095,9 @@ Guide queries also recognize compact timestamps stored by earlier imports.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
-the guide before limiting results, reusing matches from the first indexed pass.
+the guide before limiting results. It reuses the first indexed matches and
+uses a partial index for offset and compact timestamps. UTC timestamps with
+or without milliseconds use the ordinary start index.
 Search results use the saved channel name
 from each programme's source, falling back to the global channel name when no
 source snapshot exists. A start-only programme's cached

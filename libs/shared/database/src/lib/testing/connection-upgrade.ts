@@ -5,6 +5,10 @@ import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
+import {
+    EPG_LEGACY_START_INDEX,
+    epgLegacyStartPredicate,
+} from '../epg-start-index';
 import * as currentSchema from '../schema';
 
 const tables = [
@@ -32,6 +36,11 @@ function seed(sqlite: Database.Database) {
         VALUES ('saved', 7, 'vod', 123, 1800);
         INSERT INTO downloads (playlist_id, xtream_id, content_type, title, url, status)
         VALUES ('saved', 7, 'vod', 'Saved movie', 'https://source.invalid/movie', 'completed');
+        INSERT INTO epg_channels (id, display_name, source_url)
+        VALUES ('saved-guide', 'Saved channel', 'https://epg.invalid/a.xml');
+        INSERT INTO epg_programs (channel_id, start, stop, title)
+        VALUES ('saved-guide', '202606211230 UTC', '202606211300 UTC', 'Saved compact programme'),
+               ('saved-guide', '2026-06-21T13:00:00Z', '2026-06-21T13:30:00Z', 'Saved UTC programme');
     `);
     const favoriteColumns = sqlite.pragma('table_info(favorites)') as {
         name: string;
@@ -245,6 +254,31 @@ async function main() {
             const sqlite = new Database(databasePath);
             try {
                 verifyCurrentSchema(sqlite);
+                assert.deepEqual(
+                    sqlite
+                        .prepare(
+                            `SELECT title, start FROM epg_programs ORDER BY id`
+                        )
+                        .all(),
+                    [
+                        {
+                            title: 'Saved compact programme',
+                            start: '202606211230 UTC',
+                        },
+                        {
+                            title: 'Saved UTC programme',
+                            start: '2026-06-21T13:00:00Z',
+                        },
+                    ]
+                );
+                assert.deepEqual(
+                    sqlite
+                        .prepare(
+                            `SELECT start FROM epg_programs INDEXED BY ${EPG_LEGACY_START_INDEX} WHERE ${epgLegacyStartPredicate('start')}`
+                        )
+                        .all(),
+                    [{ start: '202606211230 UTC' }]
+                );
                 const policy = sqlite
                     .prepare(
                         "SELECT auto_import_epg AS value FROM playlists WHERE id = 'saved'"

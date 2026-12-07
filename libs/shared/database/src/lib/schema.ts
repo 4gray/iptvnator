@@ -8,6 +8,10 @@
  */
 
 import { sql } from 'drizzle-orm';
+import {
+    EPG_LEGACY_START_INDEX,
+    epgLegacyStartPredicate,
+} from './epg-start-index';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import {
     index,
@@ -279,6 +283,9 @@ export const epgPrograms = sqliteTable(
         channelIdx: index('idx_epg_programs_channel').on(table.channelId),
         sourceIdx: index('idx_epg_programs_source').on(table.sourceUrl),
         startIdx: index('idx_epg_programs_start').on(table.start),
+        legacyStartIdx: index(EPG_LEGACY_START_INDEX)
+            .on(table.start)
+            .where(sql.raw(epgLegacyStartPredicate('start'))),
         stopIdx: index('idx_epg_programs_stop').on(table.stop),
         timeRangeIdx: index('idx_epg_programs_time_range').on(
             table.channelId,

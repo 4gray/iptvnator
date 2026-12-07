@@ -9,14 +9,14 @@
 
 import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
+import {
+    EPG_LEGACY_START_INDEX,
+    epgLegacyStartPredicate,
+} from '@iptvnator/shared/database';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
 import { EPG_TIMESTAMP_SLACK_DAYS } from '../epg-guide-window.util';
-import {
-    epgHasCanonicalTimestampShape,
-    epgSlotInstant,
-    epgSlotUtc,
-} from '../epg-program-row.util';
+import { epgSlotInstant, epgSlotUtc } from '../epg-program-row.util';
 
 /** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
 interface EpgSearchRow {
@@ -78,10 +78,11 @@ ipcMain.handle(
                 OR p.description LIKE ${likePattern}
                 OR p.category LIKE ${likePattern}`;
             const startTime = epgSlotInstant(sql`p.start`);
+            const legacyStart = sql.raw(epgLegacyStartPredicate('p.start'));
             // The first valid hits bound the latest possible result. Keep the
             // hits and resume the ordered scan at the last (start, id). The
-            // widened tail covers offset dates and the compact XMLTV spellings
-            // that sort after ISO dates within the same year.
+            // legacy index covers offsets and compact dates. For a fractional
+            // cutoff, include the bare UTC spelling of that second as well.
             const results = (await db.all(sql`
                 WITH first_hits AS MATERIALIZED (
                     SELECT p.*, ${startTime} AS start_at
@@ -92,7 +93,10 @@ ipcMain.handle(
                 ), split AS MATERIALIZED (
                     SELECT start, id FROM first_hits ORDER BY start DESC, id DESC LIMIT 1
                 ), bounds AS MATERIALIZED (
-                    SELECT ${epgSlotUtc(sql`MAX(start_at)`)} AS utc_limit,
+                    SELECT CASE WHEN strftime('%f', MAX(start_at)) LIKE '%.000'
+                            THEN ${epgSlotUtc(sql`MAX(start_at)`)}
+                            ELSE strftime('%Y-%m-%dT%H:%M:%SZ', MAX(start_at))
+                        END AS utc_limit,
                         ${epgSlotUtc(sql`MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}`)} AS iso_limit,
                         strftime('%Y%m%d%H%M%S', MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}) AS compact_limit
                     FROM first_hits
@@ -109,10 +113,18 @@ ipcMain.handle(
                     SELECT * FROM first_hits
                     UNION ALL
                     SELECT p.*, ${startTime} AS start_at
-                    FROM ranges CROSS JOIN split CROSS JOIN bounds CROSS JOIN epg_programs p
+                    FROM bounds CROSS JOIN split CROSS JOIN epg_programs p
+                    WHERE p.start BETWEEN split.start AND bounds.utc_limit
+                      AND (p.start, p.id) > (split.start, split.id)
+                      AND NOT (${legacyStart})
+                      AND (${matches})
+                    UNION ALL
+                    SELECT p.*, ${startTime} AS start_at
+                    FROM ranges CROSS JOIN split
+                    CROSS JOIN epg_programs p INDEXED BY ${sql.raw(EPG_LEGACY_START_INDEX)}
                     WHERE p.start BETWEEN ranges.lower AND ranges.upper
                       AND (p.start, p.id) > (split.start, split.id)
-                      AND (p.start <= bounds.utc_limit OR NOT ${epgHasCanonicalTimestampShape(sql`p.start`)})
+                      AND ${legacyStart}
                       AND (${matches})
                 )
                 SELECT

@@ -1,3 +1,6 @@
+import Database from 'better-sqlite3';
+import type { SQL } from 'drizzle-orm';
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import { EpgQueryService } from './epg-query.service';
 
 const getDatabase = jest.fn();
@@ -592,8 +595,8 @@ describe('EpgQueryService', () => {
 
     // GROUP BY picks a channel's row by query plan when sources overlap, so a
     // request that fits one statement must not be split. Each query binds the
-    // ids in both index ranges, six time bounds and the LIMIT, plus the
-    // source URLs (scoped) or one '' (legacy).
+    // ids, six time bounds and the LIMIT, plus source scope where used. An
+    // unscoped query binds the ids separately for each timestamp range.
     it.each([
         {
             name: 'unscoped ids at the limit',
@@ -603,12 +606,12 @@ describe('EpgQueryService', () => {
         },
         {
             name: 'scoped and legacy queries with two source URLs',
-            idCount: 16_378,
+            idCount: 32_757,
             sourceUrls: [
                 'https://a.example.com/epg.xml',
                 'https://b.example.com/epg.xml',
             ],
-            expected: [16_378, 16_378],
+            expected: [32_757, 32_757],
         },
     ])(
         'keeps one current-programme statement for $name',
@@ -632,6 +635,47 @@ describe('EpgQueryService', () => {
 
         expect(programLimits).toEqual([16_379, 16_379, 7_242]);
         expect(Object.keys(result)).toHaveLength(40_000);
+    });
+
+    it('seeks scoped current programmes by both source and channel', async () => {
+        const conditions: unknown[] = [];
+        const channelIds = ['guide-a', 'guide-b'];
+        const programmes = channelIds.map((channelId) => ({
+            channelId,
+            start: '2026-06-21T11:30:00.000Z',
+            stop: '2026-06-21T12:30:00.000Z',
+            title: 'Synthetic programme',
+        }));
+        const select = jest
+            .fn()
+            .mockReturnValue(createLimitedSelectChain(programmes, conditions));
+        getDatabase.mockResolvedValue({ select });
+        await service.getCurrentProgramsBatch(channelIds, {
+            sourceUrls: ['https://guide.example.com/guide.xml'],
+            nowMs: Date.parse('2026-06-21T12:00:00Z'),
+        });
+        const where = new SQLiteSyncDialect().sqlToQuery(conditions[0] as SQL);
+        const sqlite = new Database(':memory:');
+        try {
+            sqlite.exec(`
+                CREATE TABLE epg_programs (source_url TEXT, channel_id TEXT, start TEXT, stop TEXT, title TEXT);
+                CREATE INDEX idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop);
+            `);
+            const plan = sqlite
+                .prepare(
+                    `EXPLAIN QUERY PLAN SELECT * FROM epg_programs WHERE ${where.sql} GROUP BY channel_id LIMIT 2`
+                )
+                .all(...where.params) as { detail: string }[];
+            expect(plan.map(({ detail }) => detail)).toEqual(
+                expect.arrayContaining([
+                    expect.stringContaining(
+                        'idx_epg_programs_source_time_range (source_url=? AND channel_id=?)'
+                    ),
+                ])
+            );
+        } finally {
+            sqlite.close();
+        }
     });
 
     it('scopes channel metadata by program source ownership for shared channels', async () => {

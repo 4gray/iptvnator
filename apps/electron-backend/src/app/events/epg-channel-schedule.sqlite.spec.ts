@@ -274,6 +274,18 @@ describe('EpgQueryService single-channel schedule window', () => {
                 SOURCE_URL
             );
         }
+        for (const [start, title] of [
+            ['2026-06-21T12:05:00.250Z', 'Fractional'],
+            ['2026-06-21T12:05:00Z', 'Whole'],
+        ]) {
+            insert.run(
+                'compact-archive',
+                start,
+                '2026-06-21T12:30:00Z',
+                `Synthetic UTC Second ${title}`,
+                SOURCE_URL
+            );
+        }
         split.close();
     });
 
@@ -449,6 +461,12 @@ describe('EpgQueryService single-channel schedule window', () => {
             compact,
             expect.objectContaining({ title: 'Synthetic Split First' }),
             expect.objectContaining({ title: 'Synthetic Split Second' }),
+        ]);
+        expect(await search?.({}, 'Synthetic UTC Second', 1)).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic UTC Second Whole',
+                start: '2026-06-21T12:05:00.000Z',
+            }),
         ]);
         const guide = new EpgGuideQueryService(service);
         const grid = await guide.getProgramsForChannels({

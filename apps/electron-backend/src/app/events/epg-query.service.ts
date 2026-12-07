@@ -635,8 +635,9 @@ export class EpgQueryService {
             return [];
         }
 
-        // The ISO and compact index ranges each bind the channel ids. Keep
-        // one statement when both lists fit within SQLite's variable limit.
+        // Scoped reads bind the ids once to seek by (source_url, channel_id).
+        // Unscoped reads bind the ids inside each of the two start ranges.
+        const scoped = sourceUrls.length > 0;
         const scopeParameters = options.legacyOnly ? 1 : sourceUrls.length;
         const chunkSize = Math.max(
             1,
@@ -644,7 +645,7 @@ export class EpgQueryService {
                 (SQLITE_MAX_BOUND_PARAMETERS -
                     CURRENT_PROGRAM_FIXED_PARAMETERS -
                     scopeParameters) /
-                    2
+                    (scoped ? 1 : 2)
             )
         );
         const startTime = epgSlotInstant(schema.epgPrograms.start);
@@ -656,6 +657,7 @@ export class EpgQueryService {
         );
         const chunkRows: EpgProgramSelectRow[][] = [];
         for (const chunk of chunkValues(channelIds, chunkSize)) {
+            const channels = inArray(schema.epgPrograms.channelId, chunk);
             chunkRows.push(
                 await db
                     .select({
@@ -667,13 +669,11 @@ export class EpgQueryService {
                     .where(
                         this.withProgramSourceScope(
                             and(
+                                scoped ? channels : undefined,
                                 epgStartBelowBound(
-                                    inArray(
-                                        schema.epgPrograms.channelId,
-                                        chunk
-                                    ),
                                     schema.epgPrograms.start,
-                                    toSlackIso
+                                    toSlackIso,
+                                    scoped ? undefined : channels
                                 ),
                                 epgStopAboveBound(
                                     schema.epgPrograms.stop,
