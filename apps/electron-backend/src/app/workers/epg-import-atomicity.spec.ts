@@ -121,6 +121,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             'Reversed End in a Gap',
             'Search Marker During Broadcast',
             'Timed Replacement',
+            'Uncovered Alternate',
         ]);
         const priorProgrammeId = (title: string) =>
             (
@@ -156,14 +157,20 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                     stop: '2099-01-04T13:00:00.000Z',
                     description: 'Updated Legacy Description',
                 }),
+                expect.objectContaining({
+                    title: 'Uncovered Alternate',
+                    id: priorProgrammeId('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00.000Z',
+                    stop: '2099-01-05T11:30:00.000Z',
+                }),
             ])
         );
         expect(result.retryResult?.outcome).toBe('EPG_COMPLETE');
         expect(result.after.programmes).toEqual(
             result.failedSnapshot.programmes
         );
-        expect(result.parsedProgrammes).toBe(12);
-        expect(result.stagedProgrammes).toBe(10);
+        expect(result.parsedProgrammes).toBe(13);
+        expect(result.stagedProgrammes).toBe(11);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');

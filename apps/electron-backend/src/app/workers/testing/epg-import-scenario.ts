@@ -126,6 +126,16 @@ export async function runEpgImportScenario(
                     stop: '2099-01-04T15:00:00.003Z',
                 },
                 {
+                    ...programme('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00Z',
+                    stop: '2099-01-05T11:30:00Z',
+                },
+                {
+                    ...programme('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00.000Z',
+                    stop: '2099-01-05T11:00:00.000Z',
+                },
+                {
                     ...programme('Malformed Cached End'),
                     start: '2099-01-04T16:00:00Z',
                     stop: 'invalid',
@@ -214,6 +224,7 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-04 10:00:00 +00:00" stop="2099-01-04 11:00:00 +00:00"><title>Offsetless Archive</title></programme>
               <programme channel="shared" start="2099-01-04 10:00:00 +00:00"><title>Offsetless Archive</title><desc>Latest Description</desc></programme>
               <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
+              <programme channel="shared" start="2099-01-05T10:00:00Z"><title>Uncovered Alternate</title></programme>
               <programme channel="shared" start="2099-01-04T16:00:00Z" stop="2099-01-04T17:00:00Z"><title>Replacement of Malformed End</title></programme>
               <programme channel="shared" start="2099-01-04T15:00:00.002Z" stop="2099-01-04T15:01:00Z"><title>After Fractional Point</title></programme>
               </tv>`

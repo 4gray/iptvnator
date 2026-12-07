@@ -76,7 +76,7 @@ function overlapsIncomingCoverage(
 }
 
 // Match timestamps by instant and write the canonical UTC input spelling.
-// For start-only updates, prefer usable cached ends outside incoming coverage.
+// For start-only updates, prefer the latest usable end outside incoming coverage.
 export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
     INSERT INTO temp.epg_import_matches (sequence, priority, cached_id, start, stop)
     WITH matching AS (
@@ -109,6 +109,8 @@ export const MATCH_CACHED_EPG_PROGRAMME_KEYS = `
                             THEN COALESCE(${overlapsIncomingCoverage('matched.channel_id', 'matched.start_at', 'matched.cached_stop_at')}, 0)
                             ELSE 0 END,
                          COALESCE(cached_stop_at > start_at, 0) DESC,
+                         CASE WHEN stop_at IS NULL AND cached_stop_at > start_at
+                              THEN cached_stop_at END DESC,
                          cached_start = start DESC, id DESC
             ) AS priority
         FROM matching AS matched

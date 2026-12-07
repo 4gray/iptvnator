@@ -2092,8 +2092,8 @@ remains searchable by its start and supplies no replacement coverage. Its cached
 end remains available unless a timed replacement overlaps it. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without
 a zone or with a compact offset, and updates those rows with canonical UTC times.
-Duplicate cached keys for the same instant are consolidated, favoring a usable
-end outside incoming coverage when the feed lists only the start.
+Duplicate cached keys for the same instant are consolidated. When the feed
+lists only the start, the latest usable end outside incoming coverage wins.
 A cached listing with no usable end is matched at its start. It stays available
 in gaps and on repeated imports that still list it. Coverage uses the last
 dated listing for each channel, start instant and title. Later start-only copies
