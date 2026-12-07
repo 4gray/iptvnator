@@ -26,7 +26,11 @@ import {
     serializeIndex,
     upsertRelease,
 } from './release-index.mjs';
-import { readIndex, serializeManifest } from './release-index-store.mjs';
+import {
+    readIndex,
+    serializeManifest,
+    writeIndex,
+} from './release-index-store.mjs';
 import { parseNote } from './release-notes.mjs';
 
 const root = path.resolve(
@@ -736,5 +740,151 @@ test('index previews cannot downgrade a changelog section that has not been inde
     assert.equal(
         readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
         original
+    );
+});
+
+test('interrupted preparation preserves the complete changelog until all notes are restored', () => {
+    for (const prior of ['missing', 'historical', 'preview', 'prepared']) {
+        const dir = fixture();
+        const filename = path.join(dir, 'tools/release/release-index.json');
+        if (prior === 'historical')
+            assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+        if (['preview', 'prepared'].includes(prior))
+            assert.equal(
+                run(dir, 'build-release-notes.mjs', [
+                    '--format',
+                    prior === 'preview' ? 'index' : 'changelog',
+                ]).status,
+                0
+            );
+        const previous = existsSync(filename) ? readIndex(filename) : null;
+        const second = path.join(dir, '.changes/second.md');
+        const text =
+            '---\ntype: fix\narea: playback\n---\nKeep the complete second change.';
+        writeFileSync(second, text);
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const changelogPath = path.join(dir, 'CHANGELOG.md');
+        const saved = readFileSync(changelogPath, 'utf8');
+        // Recreate interruption between the changelog and archive writes.
+        if (previous) {
+            writeIndex(filename, previous);
+            if (
+                !previous.releases.some(
+                    (release) => release.version === '1.3.0'
+                )
+            )
+                rmSync(path.join(dir, 'tools/release/releases/1.3.0.json'));
+        } else {
+            rmSync(filename);
+            rmSync(path.join(dir, 'tools/release/releases'), {
+                recursive: true,
+            });
+        }
+        rmSync(second);
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 1, prior);
+        assert.match(result.stderr, /differs from the complete note batch/);
+        assert.equal(readFileSync(changelogPath, 'utf8'), saved);
+        writeFileSync(second, text);
+        const retry = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(retry.status, 0, `${prior}: ${retry.stderr}`);
+        assert.equal(readIndex(filename).releases[0].entries.length, 2);
+        assert.equal(
+            readIndex(filename).releases[0].entries.find(
+                (entry) => entry.notePath === '.changes/audio.md'
+            ).highlight,
+            'Audio choices'
+        );
+    }
+});
+
+test('release-index check verifies consumed prepared notes against the tag-build section', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    const indexPath = path.join(dir, 'tools/release/release-index.json');
+    const savedIndex = readFileSync(indexPath, 'utf8');
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    const missingEntry = original
+        .split('\n')
+        .filter((line) => !line.includes('Choose a track.'))
+        .join('\n');
+    for (const changed of [
+        changelog,
+        missingEntry,
+        original.replace('Choose a track.', 'A stale entry.'),
+        original.replace('# 1.3.0 (', '## 1.3.0 ('),
+    ]) {
+        writeFileSync(filename, changed);
+        const result = run(dir, 'build-release-index.mjs', ['--check']);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Changelog.*missing or stale/);
+        assert.equal(readFileSync(filename, 'utf8'), changed);
+        assert.equal(readFileSync(indexPath, 'utf8'), savedIndex);
+    }
+    writeFileSync(filename, original);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});
+
+test('release-index check exempts pending previews and verifies legacy prepared records', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'index']).status,
+        0
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const index = readIndex(filename);
+    delete index.releases[0].source.changelogPrepared;
+    writeIndex(filename, index);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    writeFileSync(path.join(dir, 'CHANGELOG.md'), changelog);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 1);
+});
+
+test('complete prepared notes can be edited and regenerated without weakening recovery guards', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const note = path.join(dir, '.changes/audio.md');
+    writeFileSync(
+        note,
+        readFileSync(note, 'utf8').replace(
+            'Choose a track.',
+            'Choose a different audio track.'
+        )
+    );
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+    assert.match(
+        readIndex(path.join(dir, 'tools/release/release-index.json'))
+            .releases[0].entries[0].body,
+        /different audio track/
     );
 });

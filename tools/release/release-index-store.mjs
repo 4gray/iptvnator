@@ -8,6 +8,7 @@ import {
     writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
     digest,
     emptyIndex,
@@ -131,7 +132,17 @@ export function readIndex(filename) {
         }
         return emptyIndex();
     }
-    if (manifest.schemaVersion === 1) return manifest;
+    if (manifest.schemaVersion === 1) {
+        if (
+            readReleaseFiles(filename).releases.length !==
+            manifest.releases.length
+        ) {
+            throw new Error(
+                'Legacy manifest has additional split release documents. Run release:index:backfill to recover the interrupted migration.'
+            );
+        }
+        return manifest;
+    }
     const listed = new Set(
         manifest.releases.map((descriptor) => path.basename(descriptor.file))
     );
@@ -173,27 +184,39 @@ export function readIndex(filename) {
 /** Explicit rebuild accepts valid edits/new release files, but never silently drops a missing file. */
 export function readReleaseFiles(filename) {
     const manifest = manifestAt(filename);
-    if (manifest?.schemaVersion === 1)
-        return {
-            ...manifest,
-            historyLimitations: emptyIndex().historyLimitations,
-        };
-    for (const descriptor of manifest?.releases ?? []) {
+    for (const descriptor of manifest?.schemaVersion === 2
+        ? manifest.releases
+        : []) {
         if (!existsSync(path.join(path.dirname(filename), descriptor.file))) {
             throw new Error(`Missing indexed release: ${descriptor.file}`);
         }
     }
     const directory = path.join(path.dirname(filename), 'releases');
-    let index = emptyIndex();
+    let index =
+        manifest?.schemaVersion === 1
+            ? {
+                  ...manifest,
+                  historyLimitations: emptyIndex().historyLimitations,
+              }
+            : emptyIndex();
     if (!existsSync(directory)) return index;
     for (const name of readdirSync(directory).sort()) {
         if (!name.endsWith('.json')) continue;
         if (!/^\d+\.\d+\.\d+\.json$/.test(name))
             throw new Error(`Invalid release filename: ${name}`);
-        index = upsertRelease(
-            index,
-            releaseAt(path.join(directory, name), name.slice(0, -5))
+        const release = releaseAt(
+            path.join(directory, name),
+            name.slice(0, -5)
         );
+        const existing = index.releases.find(
+            (record) => record.version === release.version
+        );
+        if (existing && !isDeepStrictEqual(existing, release)) {
+            throw new Error(
+                `Conflicting legacy and split release: ${release.version}. Reconcile both records before migration; neither has been overwritten.`
+            );
+        }
+        if (!existing) index = upsertRelease(index, release);
     }
     return index;
 }

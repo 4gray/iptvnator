@@ -2,7 +2,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backfillIndex } from './release-index-changelog.mjs';
+import {
+    assertPreparedReleasesMatchChangelog,
+    backfillIndex,
+} from './release-index-changelog.mjs';
 import {
     assertSeparateIndexPath,
     checkIndexFiles,
@@ -56,11 +59,13 @@ try {
         if (check) throw new Error('--export and --check cannot be combined');
         process.stdout.write(serializeIndex(readIndex(output)));
     } else {
+        const content = readFileSync(changelog, 'utf8');
         const index = backfillIndex(
-            readFileSync(changelog, 'utf8'),
+            content,
             check ? readIndex(output) : readReleaseFiles(output)
         );
         if (check) {
+            assertPreparedReleasesMatchChangelog(content, index);
             checkIndexFiles(output, index);
             console.log(
                 `Release index valid: ${index.releases.length} release sections.`

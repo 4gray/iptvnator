@@ -29,6 +29,7 @@ import { loadNotes } from './release-notes.mjs';
 import {
     assertChangelogMatchesNotes,
     backfillIndex,
+    indexedChangelogSection,
     releasesFromChangelog,
 } from './release-index-changelog.mjs';
 import {
@@ -37,7 +38,6 @@ import {
     writeIndex,
 } from './release-index-store.mjs';
 import {
-    archivedLinks,
     archivedNotes,
     assertNotesIndexed,
     INDEX_PATH,
@@ -297,14 +297,14 @@ function writeAnnouncement(post, label) {
 function assertWritableRelease(options, version, indexPath, notes, links) {
     const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
     if (options.format === 'index' && indexPath !== trackedPath) return;
-    const existing = readIndex(trackedPath).releases.find(
+    const trackedIndex = readIndex(trackedPath);
+    const existing = trackedIndex.releases.find(
         (release) => release.version === version
     );
-    const recordedChangelog =
-        options.format === 'index' &&
-        releasesFromChangelog(readFileSync(CHANGELOG_PATH, 'utf8')).some(
-            (release) => release.version === version
-        );
+    const changelog = readFileSync(CHANGELOG_PATH, 'utf8');
+    const recordedChangelog = releasesFromChangelog(changelog).some(
+        (release) => release.version === version
+    );
     let tagged = false;
     try {
         tagged = Boolean(
@@ -315,11 +315,15 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
     }
     if (
         !tagged &&
-        existing?.source.kind === 'changelog' &&
-        options.format === 'changelog'
+        options.format === 'changelog' &&
+        (existing?.source.kind === 'changelog' ||
+            (recordedChangelog &&
+                (!existing ||
+                    (existing.source.kind === 'notes' &&
+                        existing.source.changelogPrepared === false))))
     ) {
         assertChangelogMatchesNotes(
-            readFileSync(CHANGELOG_PATH, 'utf8'),
+            changelog,
             renderChangelogSection(notes, {
                 version,
                 date: options.date,
@@ -343,10 +347,32 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
                 'The archived note batch is incomplete locally. Retry --consume, or restore all archived note files before regeneration.'
             );
         }
+        assertNotesIndexed(trackedIndex, archivedNotes(existing), version);
+        if (recordedChangelog) {
+            try {
+                // A previously completed preparation may be regenerated after editing notes.
+                assertChangelogMatchesNotes(
+                    changelog,
+                    indexedChangelogSection(existing),
+                    { exact: true }
+                );
+            } catch {
+                // Otherwise the section may be newer than the archive after an interrupted write.
+                assertChangelogMatchesNotes(
+                    changelog,
+                    renderChangelogSection(notes, {
+                        version,
+                        date: options.date,
+                        links,
+                    }),
+                    { exact: true }
+                );
+            }
+        }
     }
     if (
         tagged ||
-        recordedChangelog ||
+        (options.format === 'index' && recordedChangelog) ||
         (existing &&
             (existing.source.kind !== 'notes' || options.format === 'index'))
     ) {
@@ -500,11 +526,7 @@ function main() {
         if (notes.length) {
             assertChangelogMatchesNotes(
                 readFileSync(CHANGELOG_PATH, 'utf8'),
-                renderChangelogSection(archivedNotes(release), {
-                    version,
-                    date: release.date,
-                    links: archivedLinks(release),
-                })
+                indexedChangelogSection(release)
             );
         }
         for (const note of notes) {

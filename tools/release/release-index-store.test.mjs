@@ -22,8 +22,10 @@ import {
     writeIndex,
 } from './release-index-store.mjs';
 import {
+    archivedNotes,
     digest,
     emptyIndex,
+    noteFingerprint,
     releaseFromNotes,
     serializeIndex,
     upsertRelease,
@@ -362,4 +364,80 @@ test('Git attributes preserve manifest hashes under an autocrlf checkout', () =>
     }
     assert.ok(!readFileSync(filename, 'utf8').includes('\r\n'));
     assert.deepEqual(readIndex(filename), index);
+});
+
+test('legacy migration recovery retains additional split note records and their metadata', () => {
+    const filename = manifestPath();
+    const legacy = upsertRelease(emptyIndex(), release('1.1.0'));
+    const complete = upsertRelease(legacy, release());
+    writeIndex(filename, complete);
+    // Split files survived, but publishing the schema-2 manifest was interrupted.
+    writeFileSync(filename, serializeIndex(legacy));
+    assert.throws(
+        () => readIndex(filename),
+        /additional split release documents/
+    );
+    assert.deepEqual(readReleaseFiles(filename), complete);
+    const changelogPath = path.join(path.dirname(filename), 'CHANGELOG.md');
+    writeFileSync(
+        changelogPath,
+        '# 1.2.0 (2026-12-07)\n### Features\n- **playback** — Choose a track.\n# 1.1.0 (2026-12-07)\n### Features\n- **playback** — Choose a track.\n'
+    );
+    const result = spawnSync(
+        process.execPath,
+        [
+            path.join(root, 'tools/release/build-release-index.mjs'),
+            '--changelog',
+            changelogPath,
+            '--output',
+            filename,
+        ],
+        { encoding: 'utf8' }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readIndex(filename), complete);
+    assert.equal(
+        readIndex(filename).releases[0].entries[0].highlight,
+        'Audio choices'
+    );
+});
+
+test('legacy migration conflicts stop strict reads and recovery before either record is overwritten', () => {
+    const filename = manifestPath();
+    const legacy = upsertRelease(emptyIndex(), release());
+    const updated = structuredClone(legacy);
+    updated.releases[0].entries[0].highlight = 'Updated archived highlight';
+    updated.releases[0].source.digest = noteFingerprint(
+        archivedNotes(updated.releases[0])
+    );
+    writeIndex(filename, updated);
+    const document = path.join(path.dirname(filename), 'releases/1.2.0.json');
+    const savedDocument = readFileSync(document, 'utf8');
+    const savedLegacy = serializeIndex(legacy);
+    writeFileSync(filename, savedLegacy);
+    for (const read of [readIndex, readReleaseFiles])
+        assert.throws(
+            () => read(filename),
+            /Conflicting legacy and split release/
+        );
+    const changelogPath = path.join(path.dirname(filename), 'CHANGELOG.md');
+    writeFileSync(
+        changelogPath,
+        '# 1.2.0 (2026-12-07)\n### Features\n- **playback** — Choose a track.\n'
+    );
+    const result = spawnSync(
+        process.execPath,
+        [
+            path.join(root, 'tools/release/build-release-index.mjs'),
+            '--changelog',
+            changelogPath,
+            '--output',
+            filename,
+        ],
+        { encoding: 'utf8' }
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Conflicting legacy and split release/);
+    assert.equal(readFileSync(document, 'utf8'), savedDocument);
+    assert.equal(readFileSync(filename, 'utf8'), savedLegacy);
 });

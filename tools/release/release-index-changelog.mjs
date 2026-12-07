@@ -1,10 +1,14 @@
 import {
+    archivedLinks,
+    archivedNotes,
+    assertNotesIndexed,
     digest,
     emptyIndex,
     upsertRelease,
     validateReleaseIdentity,
 } from './release-index.mjs';
 import { REPO_URL } from './release-notes.mjs';
+import { renderChangelogSection } from './release-notes-render.mjs';
 import { extractSection } from './extract-changelog-section.mjs';
 
 const RELEASE_HEADING =
@@ -194,5 +198,29 @@ export function assertChangelogMatchesNotes(
                 `Changelog for ${expected.version} is missing or stale. Run release:notes:changelog before --consume.`
             );
         counts.set(key(entry), remaining - 1);
+    }
+}
+
+export function indexedChangelogSection(release) {
+    return renderChangelogSection(archivedNotes(release), {
+        version: release.version,
+        date: release.date,
+        links: archivedLinks(release),
+    });
+}
+
+/** A prepared archive is useful only while the tag build can still read its notes. */
+export function assertPreparedReleasesMatchChangelog(changelog, index) {
+    for (const release of index.releases) {
+        if (
+            release.source.kind !== 'notes' ||
+            release.source.changelogPrepared === false
+        )
+            continue;
+        assertNotesIndexed(index, archivedNotes(release), release.version);
+        assertChangelogMatchesNotes(
+            changelog,
+            indexedChangelogSection(release)
+        );
     }
 }

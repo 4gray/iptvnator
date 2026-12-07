@@ -60,7 +60,10 @@ with document schema version 1. Both belong to `release-tools`. Changelog
 preparation updates the release file and manifest; stage both before tagging.
 Canonical generation refuses tagged versions and historical records. An
 untagged changelog import created during interrupted preparation can be promoted
-back to original notes only when its complete entries match the current notes. Index-only
+back to original notes only when its complete entries match the current notes.
+The same full-batch check protects a surviving section when its archive write
+was interrupted, including when the old record is absent or only a preview.
+A section newer than a prepared archive also requires the complete current batch. Index-only
 previews of existing versions require a separate output directory. Unchanged
 release files are not rewritten. Generation and checks stay offline.
 
@@ -118,11 +121,18 @@ refresh its manifest hash. Invalid records and missing previously indexed files
 fail instead of silently removing history. Changelog-backed records whose
 source section disappeared also fail; neither check nor backfill retains them
 as falsely verified history. The old monolithic schema-version-1
-index is accepted and migrated to per-version files on the next write.
+index is accepted and migrated to per-version files on the next write. During
+interrupted migration recovery, backfill merges additional valid split records
+with the legacy aggregate. Conflicting records for the same version stop the
+operation before either copy is overwritten. Strict reads reject additional or
+conflicting split records until recovery is complete.
 
 `pnpm run release:index:check` validates the structure, exact relative paths,
 file hashes, counts, unindexed files and historical reproducibility without
-writing. Release-tools tests also check these invariants and citation coverage.
+writing. Prepared note-backed releases, including legacy records without the
+preparation flag, must still have every archived entry in the tag-build changelog
+section after source notes are consumed. Index-only previews are exempt from
+this changelog check. Release-tools tests also check these invariants and citation coverage.
 Consumers and `--consume` use strict reads; modified or missing release files
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild
