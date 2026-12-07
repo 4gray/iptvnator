@@ -2098,11 +2098,11 @@ Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
 the guide before limiting results. The SQLite expression index on normalized
-starts lets search stop at the result limit even on older offset-heavy caches.
+starts lets search stop at the result limit for indexed timestamp formats.
 The database worker runs search and also checks the index's null entries for
-formats that need the legacy parser. Small caches get the index at database
-initialization. Existing large caches can search before the index is available,
-and the worker schedules it after the first search.
+formats that need the legacy parser. Database initialization creates the index
+for caches with up to 10,000 rows. Larger existing caches without the index
+use a read-only scan in the worker, so search never takes SQLite's writer lock.
 The guide coverage probe stops at the first qualifying programme per channel.
 Search results use the saved channel name
 from each programme's source, falling back to the global channel name when no

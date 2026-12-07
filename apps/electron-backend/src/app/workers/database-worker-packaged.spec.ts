@@ -9,6 +9,7 @@ import { Worker } from 'node:worker_threads';
 import {
     __databaseConnectionTestHooks,
     hasEpgStartSearchIndex,
+    prepareSmallEpgStartSearchIndex,
 } from '@iptvnator/shared/database';
 import type {
     DbWorkerOperation,
@@ -126,7 +127,21 @@ describe('database worker in a packaged resource layout', () => {
                         limit: 1,
                     })
                 ).toMatchObject({ success: true, result: [] });
-                await waitForEpgIndex(serverProfile);
+                // Allow the former delayed index build to run before checking
+                // the profile through an independent read-write connection.
+                await delay(1_250);
+                const writer = new Database(serverProfile, { timeout: 0 });
+                try {
+                    const write = writer
+                        .prepare(
+                            "UPDATE playlists SET name = 'Renamed source' WHERE id = 'server'"
+                        )
+                        .run();
+                    expect(write.changes).toBe(1);
+                    expect(hasEpgStartSearchIndex(writer)).toBe(false);
+                } finally {
+                    writer.close();
+                }
                 expect(
                     await request(
                         worker,
@@ -183,21 +198,12 @@ function seedEpgArchive(filename: string): void {
                  'Archived Bulletin', 'Legacy listing', 'https://first.example/guide.xml'),
                 ('synthetic.news', '20260619240100 +0000', '',
                  'Invalid Bulletin', 'Invalid listing', 'https://first.example/guide.xml');
+            WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM n WHERE i < 10_001)
+            INSERT INTO epg_programs (channel_id, start, stop, title)
+            SELECT 'synthetic.news', '20260621110000 EST', '', 'Other programme' FROM n;
         `);
+        prepareSmallEpgStartSearchIndex(sqlite);
         expect(hasEpgStartSearchIndex(sqlite)).toBe(false);
-    } finally {
-        sqlite.close();
-    }
-}
-
-async function waitForEpgIndex(filename: string): Promise<void> {
-    const sqlite = new Database(filename, { readonly: true });
-    try {
-        const deadline = Date.now() + 10_000;
-        while (!hasEpgStartSearchIndex(sqlite) && Date.now() < deadline)
-            await delay(50);
-
-        expect(hasEpgStartSearchIndex(sqlite)).toBe(true);
     } finally {
         sqlite.close();
     }

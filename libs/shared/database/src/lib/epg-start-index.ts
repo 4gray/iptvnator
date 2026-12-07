@@ -82,7 +82,7 @@ export function epgStartInstant(column: 'start' | 'p.start'): string {
     );
 }
 
-export const CREATE_EPG_START_INSTANT_INDEX = `CREATE INDEX IF NOT EXISTS ${EPG_START_INSTANT_INDEX} ON epg_programs(${epgStartInstant('start')})`;
+const CREATE_EPG_START_INSTANT_INDEX = `CREATE INDEX IF NOT EXISTS ${EPG_START_INSTANT_INDEX} ON epg_programs(${epgStartInstant('start')})`;
 
 export function hasEpgStartSearchIndex(sqlite: Database): boolean {
     return !!sqlite
@@ -97,7 +97,8 @@ const STARTUP_INDEX_ROW_LIMIT = 10_000;
 export function prepareSmallEpgStartSearchIndex(sqlite: Database): void {
     if (hasEpgStartSearchIndex(sqlite)) return;
 
-    // Checking a bounded prefix keeps opening an upgraded profile cheap.
+    // Check a bounded prefix. Bulk index creation holds SQLite's writer
+    // lock for the whole build, so large existing caches use unindexed search.
     const large = sqlite
         .prepare('SELECT 1 FROM epg_programs LIMIT 1 OFFSET ?')
         .get(STARTUP_INDEX_ROW_LIMIT);

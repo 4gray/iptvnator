@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3';
 import {
-    CREATE_EPG_START_INSTANT_INDEX,
     epgStartInstant,
     hasEpgStartSearchIndex,
     prepareSmallEpgStartSearchIndex,
@@ -120,7 +119,7 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
     }
 });
 
-it('defers indexing a large existing SQLite cache until the worker can build it', () => {
+it('leaves a large existing SQLite cache unindexed during initialization', () => {
     const raw = new Database(':memory:');
     try {
         raw.exec(`
@@ -131,9 +130,6 @@ it('defers indexing a large existing SQLite cache until the worker can build it'
         prepareSmallEpgStartSearchIndex(raw);
         expect(hasEpgStartSearchIndex(raw)).toBe(false);
 
-        raw.exec(CREATE_EPG_START_INSTANT_INDEX);
-        prepareSmallEpgStartSearchIndex(raw);
-        expect(hasEpgStartSearchIndex(raw)).toBe(true);
         expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
     } finally {
         raw.close();

@@ -1,6 +1,5 @@
 import type { Database } from 'better-sqlite3';
 import {
-    CREATE_EPG_START_INSTANT_INDEX,
     EPG_START_INSTANT_INDEX,
     epgStartInstant,
     hasEpgStartSearchIndex,
@@ -31,7 +30,7 @@ const stop = epgSqlTimestamp(
 );
 
 // Sort invalid starts last and filter them from the bounded hits. This lets
-// SQLite normalize each legacy match once, even before the index is available.
+// SQLite normalize each legacy match once, including on unindexed caches.
 const indexedHits = `
     indexed_hits AS MATERIALIZED (
         SELECT p.*, ${start} AS start_at
@@ -60,32 +59,13 @@ const unindexedHits = `
         LIMIT @limit
     )`;
 
-const pendingBuilds = new WeakSet<Database>();
-
-function scheduleStartIndex(sqlite: Database): void {
-    if (pendingBuilds.has(sqlite)) return;
-
-    pendingBuilds.add(sqlite);
-    // Let the worker return this search before taking the SQLite write lock.
-    setTimeout(() => {
-        try {
-            if (sqlite.open) sqlite.exec(CREATE_EPG_START_INSTANT_INDEX);
-        } catch {
-            // Search remains available and can schedule another attempt.
-            console.warn('[DB Worker] Could not build the EPG start index');
-        } finally {
-            pendingBuilds.delete(sqlite);
-        }
-    }, 1000).unref();
-}
-
 export function searchEpgPrograms(
     sqlite: Database,
     { term, limit }: EpgSearchRequest
 ): ElectronBridgeEpgSearchProgram[] {
     const indexed = hasEpgStartSearchIndex(sqlite);
     // LIKE preserves substring matching for titles, descriptions and categories.
-    const rows = sqlite
+    return sqlite
         .prepare<
             { pattern: string; limit: number },
             ElectronBridgeEpgSearchProgram
@@ -109,7 +89,4 @@ export function searchEpgPrograms(
     `
         )
         .all({ pattern: `%${term}%`, limit });
-
-    if (!indexed) scheduleStartIndex(sqlite);
-    return rows;
 }
