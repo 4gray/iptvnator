@@ -18,7 +18,8 @@ describe('programme search on an unindexed SQLite cache', () => {
             verbose: (statement) => {
                 if (
                     typeof statement === 'string' &&
-                    statement.includes('OR (start_at, p.id) >')
+                    statement.trimStart().startsWith('SELECT p.id,') &&
+                    statement.includes('ORDER BY start_at NULLS LAST, id')
                 ) {
                     candidatePages++;
                 }
@@ -139,5 +140,27 @@ describe('programme search on an unindexed SQLite cache', () => {
             }),
         ]);
         expect(candidatePages).toBe(1);
+    });
+    it('streams the remaining range once when duplicates consume the first page', () => {
+        for (let i = 0; i < 1_000; i++) {
+            insert('Duplicated Bulletin', '2026-06-21T10:00:00Z');
+        }
+        insert(
+            'Duplicated Bulletin',
+            '20260621110000 +0100',
+            '2026-06-21T10:25:00Z'
+        );
+        insert('Later Bulletin', '2026-06-25T10:00:00Z');
+
+        expect(
+            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 20 })
+        ).toEqual([
+            expect.objectContaining({
+                title: 'Duplicated Bulletin',
+                stop: '2026-06-21T10:25:00.000Z',
+            }),
+            expect.objectContaining({ title: 'Later Bulletin' }),
+        ]);
+        expect(candidatePages).toBe(2);
     });
 });

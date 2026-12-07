@@ -40,12 +40,13 @@ const indexedCandidates = `
     ORDER BY start_at NULLS LAST, id
 `;
 
-const unindexedCandidates = `
+const unindexedMatches = `
     SELECT p.id, ${unindexedStart} AS start_at
     FROM epg_programs p
-    WHERE ${matches}
-    ORDER BY start_at NULLS LAST, id
+    WHERE (${matches})
 `;
+const chronological = 'ORDER BY start_at NULLS LAST, id';
+const unindexedCandidates = `${unindexedMatches} ${chronological}`;
 
 type SearchCandidate = {
     id: number;
@@ -53,10 +54,10 @@ type SearchCandidate = {
     lastAtStart?: boolean;
 };
 type SearchPattern = { pattern: string };
-type SearchPage = SearchPattern & {
+type SearchPage = SearchPattern & { pageSize: number };
+type SearchCursor = SearchPattern & {
     afterStart: number | null;
     afterId: number;
-    pageSize: number;
 };
 type RawDateBounds = {
     isoEnd: string;
@@ -80,26 +81,23 @@ const boundProbe = `
     ORDER BY start_at NULLS LAST, id
 `;
 
-function candidatePages(rawRange = ''): string {
-    return `
-        SELECT p.id, ${unindexedStart} AS start_at
-        FROM epg_programs p
-        WHERE (${matches}) ${rawRange}
-          AND (@afterStart IS NULL OR (start_at, p.id) > (@afterStart, @afterId))
-        ORDER BY start_at NULLS LAST, id
-        LIMIT @pageSize
-    `;
-}
-
-const boundedCandidates = candidatePages(`
+const boundedCandidates = `
+    ${unindexedMatches}
     AND (
         p.start < @isoEnd
         OR p.start BETWEEN @compactYear AND @compactEnd
         OR (p.start >= char(160) AND p.start < char(65280))
     )
-`);
+    ${chronological} LIMIT @pageSize
+`;
 
-const allCandidatePages = candidatePages();
+const unboundedPage = `${unindexedCandidates} LIMIT @pageSize`;
+
+const remainingCandidates = `
+    ${unindexedMatches}
+    AND (@afterStart IS NULL OR (start_at, p.id) > (@afterStart, @afterId))
+    ${chronological}
+`;
 
 function rawDateBounds(upper: number): RawDateBounds | undefined {
     // ISO and compact dates carry the wall date before the zone. Allow a full
@@ -142,55 +140,50 @@ function* unindexedPages(
         sample.filter(({ start_at }) => start_at !== null).at(-1)?.start_at ??
         null;
     const bounds = upper === null ? undefined : rawDateBounds(upper);
-    let afterStart: number | null = null;
-    let afterId = 0;
+    const pageParams = { pattern, pageSize: SEARCH_PAGE_SIZE };
+    const page = bounds
+        ? sqlite
+              .prepare<SearchPage & RawDateBounds, SearchCandidate>(
+                  boundedCandidates
+              )
+              .all({ ...pageParams, ...bounds })
+        : sqlite
+              .prepare<SearchPage, SearchCandidate>(unboundedPage)
+              .all(pageParams);
+    let cursor: SearchCandidate | undefined;
 
-    // The sample provides an optional upper bound. If it contains too few
-    // distinct slots, resume with the whole cache from the same cursor.
-    const passes = bounds && upper !== null ? [upper, null] : [null];
-    for (const bound of passes) {
-        const statement =
-            bound === null
-                ? sqlite.prepare<SearchPage, SearchCandidate>(allCandidatePages)
-                : sqlite.prepare<
-                      SearchPage & Partial<RawDateBounds>,
-                      SearchCandidate
-                  >(boundedCandidates);
-        const range = bound === null ? {} : bounds;
-        for (;;) {
-            const page = statement.all({
-                pattern,
-                pageSize: SEARCH_PAGE_SIZE,
-                afterStart,
-                afterId,
-                ...range,
-            });
+    for (const [index, candidate] of page.entries()) {
+        if (
+            candidate.start_at === null ||
+            (bounds && upper !== null && candidate.start_at > upper)
+        )
+            break;
 
-            let passedBound = false;
-            for (const [index, candidate] of page.entries()) {
-                if (candidate.start_at === null) break;
-                if (bound !== null && candidate.start_at > bound) {
-                    passedBound = true;
-                    break;
-                }
-                afterStart = candidate.start_at;
-                afterId = candidate.id;
-                const next = page[index + 1];
-                yield {
-                    ...candidate,
-                    lastAtStart: next
-                        ? next.start_at !== candidate.start_at
-                        : page.length < SEARCH_PAGE_SIZE,
-                };
-            }
-            if (
-                passedBound ||
-                page.length < SEARCH_PAGE_SIZE ||
-                page.at(-1)?.start_at === null
-            )
-                break;
-        }
+        const next = page[index + 1];
+        cursor = candidate;
+        yield {
+            ...candidate,
+            lastAtStart: next
+                ? next.start_at !== candidate.start_at
+                : page.length < SEARCH_PAGE_SIZE,
+        };
     }
+
+    if (
+        !bounds &&
+        (page.length < SEARCH_PAGE_SIZE || page.at(-1)?.start_at === null)
+    )
+        return;
+
+    // After the fast first page, stream the remainder once. Resuming a bounded
+    // sort for each page would renormalize the same rows on duplicate-heavy caches.
+    yield* sqlite
+        .prepare<SearchCursor, SearchCandidate>(remainingCandidates)
+        .iterate({
+            pattern,
+            afterStart: cursor?.start_at ?? null,
+            afterId: cursor?.id ?? 0,
+        });
 }
 
 type ProgrammeRow = Omit<ElectronBridgeEpgSearchProgram, 'stop'> & {
@@ -288,6 +281,18 @@ export function searchEpgPrograms(
                           indexed ? indexedCandidates : unindexedCandidates
                       )
                       .iterate({ pattern });
+        const identity = sqlite.prepare<
+            number,
+            {
+                sourceUrl: string | null;
+                channel: string;
+                title: string;
+                hasStop: number;
+            }
+        >(`
+            SELECT source_url AS sourceUrl, channel_id AS channel, title, stop <> '' AS hasStop
+            FROM epg_programs WHERE id = ?
+        `);
         const details = sqlite.prepare<
             { id: number; startAt: number },
             ProgrammeRow
@@ -307,19 +312,22 @@ export function searchEpgPrograms(
                 slots.clear();
             }
 
+            const stored = identity.get(id);
+            if (!stored) continue;
+
+            const key = JSON.stringify([
+                stored.sourceUrl,
+                stored.channel,
+                stored.title,
+            ]);
+            const slot = slots.get(key);
+            if (slot && (results[slot.index].stop || !stored.hasStop)) continue;
+
             const row = details.get({ id, startAt });
             if (!row) continue;
             const programme = searchProgramme(row);
-            const key = JSON.stringify([
-                row.sourceUrl,
-                programme.channel,
-                programme.title,
-            ]);
-            const slot = slots.get(key);
             if (slot) {
-                if (programme.stop && !results[slot.index].stop) {
-                    results[slot.index] = programme;
-                }
+                if (programme.stop) results[slot.index] = programme;
                 continue;
             }
 
