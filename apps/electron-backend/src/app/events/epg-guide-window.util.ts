@@ -29,7 +29,8 @@ const MAX_SERIALIZABLE_MS = 8.64e15;
  * four days. Rows with unparseable timestamps fail the exact
  * predicate anyway, so the prefilter can never change the answer.
  */
-const GUIDE_WINDOW_SLACK_MS = 48 * 60 * 60 * 1000;
+export const EPG_TIMESTAMP_SLACK_DAYS = 2;
+const GUIDE_WINDOW_SLACK_MS = EPG_TIMESTAMP_SLACK_DAYS * 24 * 60 * 60 * 1000;
 
 export interface EpgGuideWindowRequest {
     channelIds: string[];

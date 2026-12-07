@@ -117,6 +117,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('invalid-intervals-with-archive', 0, 19);
         seedSlots('invalid-intervals-only', 0, -1);
         seedSlots('search-times', 0, -1);
+        seedSlots('search-order', 0, -1);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -207,6 +208,20 @@ describe('EpgQueryService single-channel schedule window', () => {
             '2026-06-21T12:30:00+0100',
             '',
             'Synthetic Search Marker',
+            SOURCE_URL
+        );
+        insert.run(
+            'search-order',
+            '2026-06-21T11:30:00-01:00',
+            '2026-06-21T12:00:00-01:00',
+            'Synthetic Order Later',
+            SOURCE_URL
+        );
+        insert.run(
+            'search-order',
+            '2026-06-21T12:00:00',
+            '2026-06-21T12:30:00',
+            'Synthetic Order Earlier',
             SOURCE_URL
         );
         split.close();
@@ -339,6 +354,12 @@ describe('EpgQueryService single-channel schedule window', () => {
                 title: 'Synthetic Search Marker',
                 start: '2026-06-21T11:30:00.000Z',
                 stop: '',
+            }),
+        ]);
+        expect(await search?.({}, 'Synthetic Order', 1)).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic Order Earlier',
+                start: '2026-06-21T12:00:00.000Z',
             }),
         ]);
     });

@@ -47,13 +47,17 @@ export function epgSlotInstant(timestamp: SQLWrapper) {
         ELSE ${timestamp} END, 't', 'T')`;
     const compactOffset = sql`substr(${timestamp}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
     return sql`CASE
-        WHEN ${timestamp} GLOB '????-??-??T??:??:??.???Z'
+        WHEN ${epgHasCanonicalTimestampShape(timestamp)}
           OR ${timestamp} GLOB '????-??-??T??:??:??Z' THEN julianday(${timestamp})
         WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
             julianday(CASE WHEN ${compactOffset}
                 THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${timestamp}, -2)
                 ELSE ${time} END)
     END`;
+}
+
+export function epgHasCanonicalTimestampShape(timestamp: SQLWrapper) {
+    return sql`${timestamp} GLOB '????-??-??T??:??:??.???Z'`;
 }
 
 /** Serialize the selected instant so legacy spellings cannot change it in JS. */

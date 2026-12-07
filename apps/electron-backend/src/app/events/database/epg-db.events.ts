@@ -11,7 +11,12 @@ import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
-import { epgSlotInstant, epgSlotUtc } from '../epg-program-row.util';
+import { EPG_TIMESTAMP_SLACK_DAYS } from '../epg-guide-window.util';
+import {
+    epgHasCanonicalTimestampShape,
+    epgSlotInstant,
+    epgSlotUtc,
+} from '../epg-program-row.util';
 
 /** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
 interface EpgSearchRow {
@@ -52,9 +57,7 @@ export function toSearchProgram(
 const loggerLabel = '[EPG DB]';
 
 /**
- * Full-text search EPG programs using FTS5 with LIKE fallback
- * Handles Cyrillic and other Unicode text properly
- * Includes channel display name via JOIN
+ * Search EPG programmes with LIKE substring matching and channel names.
  */
 ipcMain.handle(
     'EPG_DB_SEARCH_PROGRAMS',
@@ -71,27 +74,54 @@ ipcMain.handle(
             // This is more intuitive for users expecting exact substring matches
             const likePattern = `%${trimmedTerm}%`;
 
-            // Keep the search order and limit, then normalize the selected
-            // times using the same rules as the guide. Start-only hits stay searchable.
+            const matches = sql`p.title LIKE ${likePattern}
+                OR p.description LIKE ${likePattern}
+                OR p.category LIKE ${likePattern}`;
+            const startTime = epgSlotInstant(sql`p.start`);
+            // The first hits bound the start of the final hit. Widen that bound
+            // to account for offsets and reuse the start index. For a sparse
+            // search the first scan already collected every match.
             const results = (await db.all(sql`
-                WITH hits AS (
-                    SELECT p.*
+                WITH first_hits AS MATERIALIZED (
+                    SELECT p.*, ${startTime} AS start_at
                     FROM epg_programs p
-                    WHERE p.title LIKE ${likePattern}
-                       OR p.description LIKE ${likePattern}
-                       OR p.category LIKE ${likePattern}
+                    WHERE ${matches}
                     ORDER BY p.start
                     LIMIT ${limit}
+                ), bounds AS MATERIALIZED (
+                    SELECT COUNT(*) AS hit_count,
+                        CASE WHEN COUNT(start_at) = COUNT(*) THEN
+                            MAX(start_at)
+                        END AS latest_start
+                    FROM first_hits
+                ), hits AS (
+                    SELECT * FROM first_hits
+                    WHERE ${limit} < 0 OR (SELECT hit_count FROM bounds) < ${limit}
+                    UNION ALL
+                    SELECT p.*, ${startTime} AS start_at
+                    FROM epg_programs p
+                    WHERE ${limit} > 0 AND (SELECT hit_count FROM bounds) = ${limit}
+                      AND p.start <= COALESCE(
+                          (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', latest_start + ${EPG_TIMESTAMP_SLACK_DAYS}) FROM bounds),
+                          (SELECT MAX(start) FROM epg_programs)
+                      )
+                      AND (
+                          (SELECT latest_start FROM bounds) IS NULL
+                          OR p.start <= (SELECT ${epgSlotUtc(sql`latest_start`)} FROM bounds)
+                          OR NOT ${epgHasCanonicalTimestampShape(sql`p.start`)}
+                      )
+                      AND (${matches})
                 )
                 SELECT
                     hits.channel_id,
-                    COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.start`))}, hits.start) AS start,
+                    COALESCE(${epgSlotUtc(sql`hits.start_at`)}, hits.start) AS start,
                     COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.stop`))}, hits.stop) AS stop,
                     hits.title, hits.description, hits.category, hits.icon_url,
                     hits.rating, hits.episode_num, c.display_name AS channel_name
                 FROM hits
                 LEFT JOIN epg_channels c ON hits.channel_id = c.id
-                ORDER BY hits.start
+                ORDER BY hits.start_at NULLS LAST, hits.start, hits.id
+                LIMIT ${limit}
             `)) as EpgSearchRow[];
 
             return results.map(toSearchProgram);

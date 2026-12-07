@@ -216,12 +216,12 @@ export async function runEpgImportScenario(
             : scenario === 'start-only'
               ? `<tv>${channels}
               <programme channel="shared" start="20990101000000 +0000"><title>Previous programme</title><desc>Updated Description</desc></programme>
-              <programme channel="shared" start="2099-01-02T00:00:00z" stop=" "><title>New Searchable</title></programme>
+              <programme channel="shared" start="209901020000 +0000" stop=" "><title>New Searchable</title></programme>
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="invalid"><title>Invalid Stop</title></programme>
               <programme channel="shared" start="2099-01-02T02:00:00Z" stop="2099-01-02T03:00:00Z"><title>Corrected Point</title></programme>
               <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
               <programme channel="shared" start="2099-01-02T04:30:00Z" stop="2099-01-02T06:00:00Z"><title>Timed Replacement</title></programme>
-              <programme channel="shared" start="2099-01-02T04:45:00Z"><title>Search Marker During Broadcast</title></programme>
+              <programme channel="shared" start="20990102044500 UTC"><title>Search Marker During Broadcast</title></programme>
               <programme channel="shared" start="2099-01-04 10:00:00 +00:00" stop="2099-01-04 11:00:00 +00:00"><title>Offsetless Archive</title></programme>
               <programme channel="shared" start="2099-01-04 10:00:00 +00:00"><title>Offsetless Archive</title><desc>Latest Description</desc></programme>
               <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
