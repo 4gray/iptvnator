@@ -1,3 +1,4 @@
+import type { WritableSignal } from '@angular/core';
 import { fileURLToPath } from 'node:url';
 import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -121,5 +122,47 @@ describe('profileSwitcherFactory: what the rail shows while a switch is running'
         finish();
         await choosing;
         expect(switcher.active()?.id).toBe(ADULT_ID);
+    });
+});
+
+describe('profileSwitcherFactory: availability and navigation', () => {
+    const navigate = jest.fn(async () => true);
+
+    function build() {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: Router, useValue: { navigate } },
+                { provide: NotificationService, useValue: { error: jest.fn() } },
+            ],
+        });
+        return runInInjectionContext(
+            TestBed.inject(EnvironmentInjector),
+            profileSwitcherFactory
+        );
+    }
+
+    it('is unavailable until the runtime has loaded, then follows capable and enabled', async () => {
+        const switcher = build();
+        expect(switcher.available()).toBe(false);
+        expect(switcher.active()).toBeNull();
+        expect(switcher.others()).toEqual([]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const capable = fake.runtime.capable as unknown as WritableSignal<boolean>;
+        expect(switcher.available()).toBe(true);
+        capable.set(false);
+        expect(switcher.available()).toBe(false);
+        capable.set(true);
+    });
+
+    it('opens Settings > Profiles on manage', () => {
+        navigate.mockClear();
+        build().manage();
+        expect(navigate).toHaveBeenCalledWith(['/workspace/settings', 'profiles']);
+    });
+
+    it('ignores a choice for an unknown profile', async () => {
+        const switcher = build();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await expect(switcher.choose('profile:none')).resolves.toBeUndefined();
     });
 });
