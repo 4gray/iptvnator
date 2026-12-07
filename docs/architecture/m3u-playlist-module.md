@@ -2094,7 +2094,9 @@ with minute precision and UTC, GMT or BST suffixes. Missing offsets mean UTC.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
-the guide before limiting results. A start-only programme's cached
+the guide before limiting results. Search results use the saved channel name
+from each programme's source, falling back to the global channel name when no
+source snapshot exists. A start-only programme's cached
 end remains available unless a timed replacement overlaps it, including when
 the feed still lists a programme beyond the normal archive expiry. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without

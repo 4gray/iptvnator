@@ -115,9 +115,13 @@ ipcMain.handle(
                     ${epgSlotUtc(sql`hits.start_at`)} AS start,
                     COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.stop`))}, hits.stop) AS stop,
                     hits.title, hits.description, hits.category, hits.icon_url,
-                    hits.rating, hits.episode_num, c.display_name AS channel_name
+                    hits.rating, hits.episode_num,
+                    COALESCE(snapshot.display_name, c.display_name) AS channel_name
                 FROM hits
                 LEFT JOIN epg_channels c ON hits.channel_id = c.id
+                LEFT JOIN epg_channel_sources snapshot
+                    ON hits.channel_id = snapshot.channel_id
+                    AND hits.source_url = snapshot.source_url
                 ORDER BY hits.start_at NULLS LAST, hits.start, hits.id
                 LIMIT ${limit}
             `)) as EpgSearchRow[];

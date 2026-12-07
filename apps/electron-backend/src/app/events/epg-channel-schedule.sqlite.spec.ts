@@ -208,7 +208,22 @@ describe('EpgQueryService single-channel schedule window', () => {
             '2026-06-21T12:30:00+0100',
             '',
             'Synthetic Search Marker',
-            SOURCE_URL
+            'https://guide.example.com/other.xml'
+        );
+        const searchChannelSnapshot = split.prepare(`
+            INSERT INTO epg_channel_sources
+                (channel_id, source_url, display_name, updated_at)
+            VALUES ('search-times', ?, ?, ?)
+        `);
+        searchChannelSnapshot.run(
+            SOURCE_URL,
+            'Synthetic Archived Channel',
+            null
+        );
+        searchChannelSnapshot.run(
+            'https://guide.example.com/other.xml',
+            'Channel search-times',
+            '2026-06-21 12:00:00'
         );
         insert.run(
             'search-order',
@@ -349,7 +364,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         });
     });
 
-    it('agrees with search on legacy UTC times and keeps start-only hits', async () => {
+    it('returns normalized search times, start-only hits and source channel names', async () => {
         const { ipcMain } = jest.requireMock('electron') as {
             ipcMain: { handle: jest.Mock };
         };
@@ -370,17 +385,20 @@ describe('EpgQueryService single-channel schedule window', () => {
                 title: broadcast.title,
                 start: broadcast.start,
                 stop: broadcast.stop,
+                channelName: 'Synthetic Archived Channel',
             }),
             expect.objectContaining({
                 title: 'Synthetic Search Marker',
                 start: '2026-06-21T11:30:00.000Z',
                 stop: '',
+                channelName: 'Channel search-times',
             }),
         ]);
         expect(await search?.({}, 'Synthetic Order', 1)).toEqual([
             expect.objectContaining({
                 title: 'Synthetic Order Earlier',
                 start: '2026-06-21T12:00:00.000Z',
+                channelName: 'Channel search-order',
             }),
         ]);
         expect(await search?.({}, 'Synthetic Named', 1)).toEqual([
