@@ -1130,6 +1130,18 @@ the reply wait settles the right session and no poll can save the new stream's
 position under the old content; a child that exited while its reply was in
 flight is returned as the session its exit handler settled, never reported as
 opened and never replaced by a fresh launch under that terminal session.
+A reused MPV `loadfile` carries the stream's start offset, title and optional
+HTTP values as a native JSON options object after insertion index `-1`. MPV
+does not copy these options into entries expanded from a plain M3U. The app
+also applies each stream's HTTP options to the process for the duration of
+the tune, before first loading the input over IPC. When a reuse needs different
+HTTP values, the app stops the previous input and waits for MPV to go idle
+before changing them. The Stop write transfers session ownership like a
+`loadfile` write. The app reads the original value of each option before its
+first override and restores that value when a new stream omits the option.
+A positional fallback with HTTP flags is replaced on the next tune because
+those original values are unavailable. The header list keeps MPV stringlist
+comma escaping, and the options object preserves punctuation in titles.
 MPV launches run one at a time. A reused launch waits for mpv's replies and a
 failed one for its teardown and fallback spawn, so a launch that arrives
 meanwhile, such as a quick channel switch, starts only once the previous one
