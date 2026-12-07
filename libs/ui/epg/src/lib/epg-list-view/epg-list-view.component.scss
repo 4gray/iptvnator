@@ -422,7 +422,8 @@
 
 .sk-time,
 .sk-title {
-    @include shimmer.block(6px);
+    // Text-sized bars on the guide panel: the strength the list had before.
+    @include shimmer.block(6px, 18%);
 
     height: 12px;
 }

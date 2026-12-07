@@ -36,10 +36,12 @@ $highlight-ink: 9%;
     }
 }
 
-@mixin block($radius: 4px) {
+// `$base`: a stronger fill for placeholders that sit on a tinted panel or
+// stand for text, such as the EPG list's rows (18%, at least 1.3:1).
+@mixin block($radius: 4px, $base: $base-ink) {
     --skeleton-base: color-mix(
         in srgb,
-        var(--app-on-surface) #{$base-ink},
+        var(--app-on-surface) #{$base},
         transparent
     );
     --skeleton-highlight: color-mix(
