@@ -110,7 +110,7 @@ only read and print. `--format changelog` writes the changelog and release index
 `--format index` writes only the index, and `--format blog` writes its target
 file. Rerunning `changelog` for the same version replaces that section rather
 than duplicating it. Only `--consume` deletes anything, and it refuses deletion
-until the current notes match the indexed version. Regenerate the changelog
+until the current notes match both the indexed version and its changelog section. Regenerate the changelog
 after editing notes. Commit the manifest and changed per-version files with the
 other release files.
 

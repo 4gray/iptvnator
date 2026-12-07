@@ -142,6 +142,17 @@ export function backfillIndex(changelog, index = emptyIndex()) {
     const releases = releasesFromChangelog(changelog);
     if (releases.length === 0)
         throw new Error('No release sections found in changelog');
+    const versions = new Set(releases.map((release) => release.version));
+    const missing = index.releases.filter(
+        (release) =>
+            release.source.kind === 'changelog' &&
+            !versions.has(release.version)
+    );
+    if (missing.length) {
+        throw new Error(
+            `Missing changelog source sections: ${missing.map((release) => release.version).join(', ')}`
+        );
+    }
     for (const release of releases) {
         // A lossy historical import must never replace original note metadata.
         if (
@@ -153,4 +164,24 @@ export function backfillIndex(changelog, index = emptyIndex()) {
         }
     }
     return index;
+}
+
+/** Editorial introductions may change, but every generated note must remain. */
+export function assertChangelogMatchesNotes(changelog, generatedSection) {
+    const expected = releasesFromChangelog(generatedSection)[0];
+    const actual = releasesFromChangelog(changelog).find(
+        (release) => release.version === expected.version
+    );
+    const key = (entry) => JSON.stringify([entry.type, entry.area, entry.body]);
+    const counts = new Map();
+    for (const entry of actual?.entries ?? [])
+        counts.set(key(entry), (counts.get(key(entry)) ?? 0) + 1);
+    for (const entry of expected.entries) {
+        const remaining = counts.get(key(entry)) ?? 0;
+        if (remaining === 0)
+            throw new Error(
+                `Changelog for ${expected.version} is missing or stale. Run release:notes:changelog before --consume.`
+            );
+        counts.set(key(entry), remaining - 1);
+    }
 }

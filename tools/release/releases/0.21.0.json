@@ -7,7 +7,7 @@
   "publishedAt": "2026-05-06T20:36:52Z",
   "source": {
     "kind": "external",
-    "digest": "5051484bfde9505b334bdf80f747f47ca125c6d0f5e90f6c180bb1876313f48b",
+    "digest": "dcba343ac38c99c63916a268f7b4bca215eb049ca29274ff3772112f61f171e7",
     "sources": [
       {
         "id": "github",
@@ -23,6 +23,15 @@
         "path": "apps/website/src/content/blog/v0-21-release-notes.mdx",
         "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
         "contentDigest": "07540f1903e9c3cf8690446120d189ee71ee58779a3ea867ea02922613e05713",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/ed6302c05956365ecc21a385f4d5bd3cee0d4fc8/apps/electron-backend/src/app/events/player.events.ts",
+        "path": "apps/electron-backend/src/app/events/player.events.ts",
+        "revision": "ed6302c05956365ecc21a385f4d5bd3cee0d4fc8",
+        "contentDigest": "9adfd59e0b28f294136dd2f9a4e1be791fbc3995ebbaf21f295baf01e465975a",
         "retrievedOn": "2026-12-07"
       }
     ]
@@ -671,7 +680,7 @@
       "id": "history:24",
       "type": "feature",
       "area": "playback",
-      "body": "Optionally reuse an external VLC window through its RC interface instead of spawning a new window for every stream.",
+      "body": "Optionally reuse an external VLC window through its RC interface instead of spawning a new window for every stream. VLC reuse is disabled in Flatpak even when the setting is enabled.",
       "issues": [
         893
       ],
@@ -683,6 +692,10 @@
         {
           "source": "blog",
           "section": "Playback & playlists"
+        },
+        {
+          "source": "tagged-code",
+          "section": "shouldReuseVlcInstance, lines 177–182"
         }
       ],
       "unavailableFields": [

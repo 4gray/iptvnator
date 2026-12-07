@@ -42,7 +42,8 @@ the saved post starts with two lines of build noise.
 
 `build-release-notes.mjs --consume` is the destructive boundary: it deletes the
 note files only after verifying that the current version's index holds matching
-notes. The changelog keeps the text and the index keeps structured metadata,
+notes and the matching changelog section. Index-only previews cannot authorize
+consumption. The changelog keeps the text and the index keeps structured metadata,
 including `highlight:` and `screenshot:`. Announcements and cards still read
 the note files, so they must run before `--consume`. The cards additionally need
 `release:screenshots` to have already published its frames, since they composite them.
@@ -82,7 +83,9 @@ exist. Missing note metadata remains null/unavailable; it is not guessed.
   and retrieval dates; website sources additionally record a repository path,
   revision and content digest. Each entry's `evidence` points to source IDs and
   section names. The source digest fingerprints citation metadata, not a raw
-  page snapshot. Publication dates come from GitHub; blog posts can contain
+  page snapshot. `tagged-file` citations with repository paths, revisions and
+  content digests correct known announcement ambiguities against released code.
+  Publication dates come from GitHub; blog posts can contain
   later clarifications. Social links, contributor details, donation identifiers,
   screenshots and provider payloads are not copied into the records.
 
@@ -99,14 +102,18 @@ The unrelated missing 0.3.0 changelog section remains outside this recovery.
 rebuilds the manifest from valid per-version files, preserving note-backed and
 externally curated versions. Edit a curated release file, then run backfill to
 refresh its manifest hash. Invalid records and missing previously indexed files
-fail instead of silently removing history. The old monolithic schema-version-1
+fail instead of silently removing history. Changelog-backed records whose
+source section disappeared also fail; neither check nor backfill retains them
+as falsely verified history. The old monolithic schema-version-1
 index is accepted and migrated to per-version files on the next write.
 
 `pnpm run release:index:check` validates the structure, exact relative paths,
 file hashes, counts, unindexed files and historical reproducibility without
 writing. Release-tools tests also check these invariants and citation coverage.
 Consumers and `--consume` use strict reads; modified or missing release files
-stop consumption before any note is deleted. Writes validate the whole batch
+stop consumption before any note is deleted. A missing manifest alongside
+surviving release documents refuses normal generation; use backfill to rebuild
+the manifest while retaining those documents. Writes validate the whole batch
 and replace each file atomically, publishing the manifest last. An interrupted
 multi-file write is detected by the next strict read; rerun backfill to reconcile
 valid documents before continuing. This is not a multi-file filesystem transaction.

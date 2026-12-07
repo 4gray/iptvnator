@@ -7,13 +7,22 @@
   "publishedAt": "2025-12-11T11:49:22Z",
   "source": {
     "kind": "external",
-    "digest": "58c274eb0a5cbc90f6268862a653e8044dcc457b8f02918915ad370c8301890c",
+    "digest": "a948dead98b2fd8e33162d81819caceeab19a1e234b32b9ee37e729682b4c8e1",
     "sources": [
       {
         "id": "github",
         "kind": "github-release",
         "url": "https://github.com/4gray/iptvnator/releases/tag/v0.17.0",
         "publishedAt": "2025-12-11T11:49:22Z",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/6b0436e78846292a5afe258036d4ffdb6b2e3ebc/libs/ui/components/src/lib/recent-playlists/playlist-item/playlist-item.component.html",
+        "path": "libs/ui/components/src/lib/recent-playlists/playlist-item/playlist-item.component.html",
+        "revision": "6b0436e78846292a5afe258036d4ffdb6b2e3ebc",
+        "contentDigest": "dec823b2cdef709f79dee06b1d23f53ce9b3ec5fed4627bf792e56ebc2a20d5d",
         "retrievedOn": "2026-12-07"
       }
     ]
@@ -149,7 +158,7 @@
       "id": "history:6",
       "type": "feature",
       "area": "xtream",
-      "body": "Refresh an Xtream playlist manually.",
+      "body": "Refresh an Xtream playlist manually in Electron desktop. The refresh action is not rendered in the browser/PWA at this release.",
       "issues": [],
       "pullRequests": [],
       "commits": [],
@@ -159,6 +168,10 @@
         {
           "source": "github",
           "section": "Xtream Codes / Stalker Portal"
+        },
+        {
+          "source": "tagged-code",
+          "section": "Xtream refresh action, lines 114–125"
         }
       ],
       "unavailableFields": [

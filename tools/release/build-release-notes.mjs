@@ -26,7 +26,10 @@ import {
     renderTelegramPost,
 } from './release-announcements.mjs';
 import { loadNotes } from './release-notes.mjs';
-import { backfillIndex } from './release-index-changelog.mjs';
+import {
+    assertChangelogMatchesNotes,
+    backfillIndex,
+} from './release-index-changelog.mjs';
 import { readIndex, writeIndex } from './release-index-store.mjs';
 import {
     assertNotesIndexed,
@@ -395,11 +398,21 @@ function main() {
     }
 
     if (options.consume) {
-        assertNotesIndexed(
-            readIndex(path.resolve(workspaceRoot, options.index)),
-            notes,
-            resolveVersion(options)
-        );
+        const version = resolveVersion(options);
+        const index = readIndex(path.resolve(workspaceRoot, options.index));
+        assertNotesIndexed(index, notes, version);
+        if (notes.length) {
+            assertChangelogMatchesNotes(
+                readFileSync(CHANGELOG_PATH, 'utf8'),
+                renderChangelogSection(notes, {
+                    version,
+                    date: index.releases.find(
+                        (release) => release.version === version
+                    ).date,
+                    links: resolveLinks(notes),
+                })
+            );
+        }
         for (const note of notes) {
             rmSync(note.sourcePath);
         }

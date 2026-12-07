@@ -7,7 +7,7 @@
   "publishedAt": "2026-07-05T14:33:38Z",
   "source": {
     "kind": "external",
-    "digest": "a1db1474500c524e84df9e69cb5e94af51327f0f4f839f1d87b35e303763815c",
+    "digest": "23967daeb48cf237c3022eac458fa8f5487ee532910828f364727f958cb9b587",
     "sources": [
       {
         "id": "github",
@@ -23,6 +23,15 @@
         "path": "apps/website/src/content/blog/v0-22-release-notes.mdx",
         "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
         "contentDigest": "7f912d7f341b2522128f450b4a148d412615fe8187ba75890c5654951312a6ac",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/c55acfb1d99111d6249aaffaef3571ee5380155f/docs/architecture/electron-security.md",
+        "path": "docs/architecture/electron-security.md",
+        "revision": "c55acfb1d99111d6249aaffaef3571ee5380155f",
+        "contentDigest": "7173f56700745532b499120bfdf3a3b63dad60d0d298237fc9dc9df1a0e77e40",
         "retrievedOn": "2026-12-07"
       }
     ]
@@ -336,7 +345,7 @@
       "id": "history:11",
       "type": "feature",
       "area": "updates",
-      "body": "Check GitHub releases for desktop updates and show release notes in Settings.",
+      "body": "Check GitHub releases and show release notes in Settings. Packaged macOS, Windows NSIS and Linux AppImage builds support user-requested download and installation; other Linux packages offer a browser handoff to GitHub.",
       "issues": [],
       "pullRequests": [],
       "commits": [],
@@ -350,6 +359,10 @@
         {
           "source": "blog",
           "section": "Desktop auto-updater"
+        },
+        {
+          "source": "tagged-code",
+          "section": "Application updater, lines 69–83"
         }
       ],
       "unavailableFields": [

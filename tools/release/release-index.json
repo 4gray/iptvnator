@@ -41,7 +41,7 @@
       "file": "releases/0.22.0.json",
       "entryCount": 30,
       "sourceKind": "external",
-      "sha256": "16964a038a22c526ebfda8af0fd906cbab1feec2b0b1d26b3b40adad7aa98272"
+      "sha256": "1b1b4f46b62a1ca6b344b475d027beea3ed4738919d13071f09fb32688707edb"
     },
     {
       "version": "0.21.0",
@@ -50,7 +50,7 @@
       "file": "releases/0.21.0.json",
       "entryCount": 29,
       "sourceKind": "external",
-      "sha256": "d81ceee503f38d9d1534f7993a4e11c0435bd98f6d84fbe2a0cf5340a4d8f4c0"
+      "sha256": "c19abcc477c4d20f8214ef285692f815d969e7988f8b6c832c9d746a4fcf9d7f"
     },
     {
       "version": "0.20.0",
@@ -86,7 +86,7 @@
       "file": "releases/0.17.1.json",
       "entryCount": 6,
       "sourceKind": "external",
-      "sha256": "f98930de19e984fdd6475841463f3c6bf659ff2417bd0980e357731480bf5c09"
+      "sha256": "da6324cb61139ad91774e0e586420c634658ba4ce8a54cfd31c851ed774a116e"
     },
     {
       "version": "0.17.0",
@@ -95,7 +95,7 @@
       "file": "releases/0.17.0.json",
       "entryCount": 12,
       "sourceKind": "external",
-      "sha256": "1d9e10c7f26a329bf21f95c9fec4b76faee101ff829240f159501a320c8da8a9"
+      "sha256": "89807f80de198a32eee0deb8fbebb377eed55f1a50b75a40bf0e38a185e83d9e"
     },
     {
       "version": "0.16.0",

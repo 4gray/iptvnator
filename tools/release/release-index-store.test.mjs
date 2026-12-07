@@ -279,3 +279,57 @@ test('published history includes all twelve stable tags and traces website evide
     assert.match(mac.body, /macOS-only/);
     assert.match(linux.body, /Snap and Flatpak/);
 });
+
+test('website evidence rejects missing or malformed snapshot fields even after citation rehashing', () => {
+    const original = readIndex(
+        path.join(root, 'tools/release/release-index.json')
+    ).releases.find((record) => record.version === '0.21.0');
+    for (const field of ['path', 'revision', 'contentDigest']) {
+        for (const value of [undefined, '../outside', 'invalid']) {
+            const record = structuredClone(original);
+            const source = record.source.sources.find(
+                (source) => source.kind === 'website-post'
+            );
+            if (value === undefined) delete source[field];
+            else source[field] = value;
+            record.source.digest = digest(
+                JSON.stringify(record.source.sources)
+            );
+            assert.throws(
+                () => validateIndex({ ...emptyIndex(), releases: [record] }),
+                /Invalid historical source/
+            );
+        }
+    }
+});
+
+test('corrected historical claims retain tagged evidence and platform or package limits', () => {
+    const index = readIndex(
+        path.join(root, 'tools/release/release-index.json')
+    );
+    for (const [version, id, expected] of [
+        ['0.17.1', 'history:2', /imported playlist title/],
+        [
+            '0.17.0',
+            'history:6',
+            /Electron desktop.*not rendered in the browser\/PWA/,
+        ],
+        ['0.21.0', 'history:24', /disabled in Flatpak/],
+        [
+            '0.22.0',
+            'history:11',
+            /macOS, Windows NSIS and Linux AppImage.*other Linux packages.*browser handoff/,
+        ],
+    ]) {
+        const record = index.releases.find(
+            (record) => record.version === version
+        );
+        const entry = record.entries.find((entry) => entry.id === id);
+        assert.match(entry.body, expected);
+        const source = record.source.sources.find(
+            (source) => source.kind === 'tagged-file'
+        );
+        assert.ok(source);
+        assert.ok(entry.evidence.some((ref) => ref.source === source.id));
+    }
+});

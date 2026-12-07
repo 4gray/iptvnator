@@ -92,7 +92,18 @@ function releaseAt(filename, version) {
 /** Strict read for consumers and destructive operations. */
 export function readIndex(filename) {
     const manifest = manifestAt(filename);
-    if (!manifest) return emptyIndex();
+    if (!manifest) {
+        const directory = path.join(path.dirname(filename), 'releases');
+        if (
+            existsSync(directory) &&
+            readdirSync(directory).some((name) => name.endsWith('.json'))
+        ) {
+            throw new Error(
+                'Release manifest is missing but release documents remain. Run release:index:backfill to rebuild it.'
+            );
+        }
+        return emptyIndex();
+    }
     if (manifest.schemaVersion === 1) return manifest;
     const releases = manifest.releases.map((descriptor) => {
         const target = path.join(path.dirname(filename), descriptor.file);

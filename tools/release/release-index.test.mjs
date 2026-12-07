@@ -282,3 +282,77 @@ test('committed historical index covers every source section and stays reproduci
         assert.ok(index.releases.some((r) => r.version === release.version));
     }
 });
+
+test('index-only previews cannot consume notes without a matching changelog', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'index']).status,
+        0
+    );
+    const result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Changelog.*missing or stale/);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+});
+
+test('consumption rejects stale changelog text but allows editorial introductions', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    writeFileSync(
+        filename,
+        original.replace('Choose a track.', 'A stale description.')
+    );
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 1);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    writeFileSync(
+        filename,
+        original.replace(
+            '### Features',
+            'An editorial introduction.\n\n### Features'
+        )
+    );
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+});
+
+test('normal generation preserves surviving release documents when the manifest is lost', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const document = path.join(dir, 'tools/release/releases/1.3.0.json');
+    const saved = readFileSync(document, 'utf8');
+    rmSync(filename);
+    const result = run(dir, 'build-release-notes.mjs', ['--format', 'index']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /manifest is missing/);
+    assert.equal(readFileSync(document, 'utf8'), saved);
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    assert.equal(
+        readIndex(filename).releases[0].entries[0].highlight,
+        'Audio choices'
+    );
+});
+
+test('history checks and backfill reject deleted changelog source sections', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const saved = readFileSync(filename, 'utf8');
+    writeFileSync(
+        path.join(dir, 'CHANGELOG.md'),
+        changelog.slice(0, changelog.indexOf('# 1.1.0'))
+    );
+    for (const args of [[], ['--check']]) {
+        const result = run(dir, 'build-release-index.mjs', args);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Missing changelog source sections: 1.1.0/);
+    }
+    assert.equal(readFileSync(filename, 'utf8'), saved);
+});

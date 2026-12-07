@@ -7,7 +7,7 @@
   "publishedAt": "2025-12-14T17:23:43Z",
   "source": {
     "kind": "external",
-    "digest": "2c4fe61891ef20f9e8a9b0d8817a3ee4b4b5ab749b1f4b201a4a07991904215b",
+    "digest": "2367842bfba5ae83cc0792c4be0a0dee81234c35bf1cc7e937ae65ef42836608",
     "sources": [
       {
         "id": "github",
@@ -15,13 +15,23 @@
         "url": "https://github.com/4gray/iptvnator/releases/tag/v0.17.1",
         "publishedAt": "2025-12-14T17:23:43Z",
         "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/d3915140153ce1f9de9a4c9ea6b074550223e383/apps/electron-backend/src/app/events/playlist.events.ts",
+        "path": "apps/electron-backend/src/app/events/playlist.events.ts",
+        "revision": "d3915140153ce1f9de9a4c9ea6b074550223e383",
+        "contentDigest": "bad76785f0494bf853c91a5ff5df34b05a89bfb0f4bcb6564aa6b8980dbb1659",
+        "retrievedOn": "2026-12-07"
       }
     ]
   },
   "limitations": [
     "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
     "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
-    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed.",
+    "The filename-title wording in the release announcement is corrected using the tagged playlist import handler."
   ],
   "entries": [
     {
@@ -52,7 +62,7 @@
       "id": "history:2",
       "type": "fix",
       "area": "m3u",
-      "body": "Use the filename as the channel title when importing from a file.",
+      "body": "Use the file basename as the imported playlist title. The release announcement calls it a channel title; the tagged import handler confirms that it names the playlist.",
       "issues": [],
       "pullRequests": [],
       "commits": [],
@@ -62,6 +72,10 @@
         {
           "source": "github",
           "section": "Bugfix Release"
+        },
+        {
+          "source": "tagged-code",
+          "section": "File import handler, lines 111–118"
         }
       ],
       "unavailableFields": [

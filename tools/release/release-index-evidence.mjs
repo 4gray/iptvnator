@@ -20,15 +20,34 @@ export function validateExternalEvidence(release) {
     const ids = new Set();
     for (const source of sources) {
         const expectedRelease = `https://github.com/4gray/iptvnator/releases/tag/${release.tag}`;
+        const snapshotValid =
+            typeof source.path === 'string' &&
+            !source.path.startsWith('/') &&
+            !source.path.split('/').includes('..') &&
+            /^[a-zA-Z0-9._/-]+$/.test(source.path) &&
+            typeof source.revision === 'string' &&
+            typeof source.contentDigest === 'string' &&
+            /^[a-f0-9]{40}$/.test(source.revision ?? '') &&
+            /^[a-f0-9]{64}$/.test(source.contentDigest ?? '');
         const validUrl =
             source.kind === 'github-release'
                 ? source.url === expectedRelease
-                : source.kind === 'website-post' &&
-                  /^https:\/\/4gray\.github\.io\/iptvnator\/blog\/[a-z0-9-]+\/$/.test(
-                      source.url
-                  );
+                : source.kind === 'website-post'
+                  ? /^https:\/\/4gray\.github\.io\/iptvnator\/blog\/[a-z0-9-]+\/$/.test(
+                        source.url
+                    ) &&
+                    /^apps\/website\/src\/content\/blog\/[a-z0-9-]+\.mdx$/.test(
+                        source.path ?? ''
+                    ) &&
+                    snapshotValid
+                  : source.kind === 'tagged-file' &&
+                    snapshotValid &&
+                    source.url ===
+                        `https://github.com/4gray/iptvnator/blob/${source.revision}/${source.path}`;
         if (
             typeof source.id !== 'string' ||
+            typeof source.url !== 'string' ||
+            typeof source.retrievedOn !== 'string' ||
             ids.has(source.id) ||
             !validUrl ||
             !/^\d{4}-\d{2}-\d{2}$/.test(source.retrievedOn ?? '')
