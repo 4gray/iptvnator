@@ -2096,14 +2096,16 @@ Missing offsets mean UTC. Validated ISO times with UTC and numeric offsets use
 SQLite's native conversion. Invalid calendar dates cannot extend cached coverage.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Search
+returns unusable end times as missing. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
 the guide. Before applying the result limit, search collapses equivalent
 starts for the same title, channel and source, preferring a valid end. The SQLite expression index on normalized
 starts lets search stop at the result limit for indexed timestamp formats.
 A dedicated read-only worker runs search and checks the index's null entries for
-formats that need the legacy parser. Database initialization creates the index
-for caches with up to 10,000 rows. Larger existing caches without the index
-use a read-only scan in the worker, so search never takes SQLite's writer lock.
+formats that need the legacy parser. At startup, caches with up to 10,000 rows
+can get the index when SQLite has space and the writer lock is available.
+Caches without the index use a read-only scan, so search never takes SQLite's
+writer lock.
 The guide coverage probe stops at the first qualifying programme per channel.
 Search results use the saved channel name
 from each programme's source, falling back to the global channel name when no

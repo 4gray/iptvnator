@@ -53,7 +53,6 @@ const programmeDetails = `
         p.channel_id AS channel,
         strftime('%Y-%m-%dT%H:%M:%fZ', @startAt, 'unixepoch') AS start,
         strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}) AS normalizedStop,
-        p.stop AS rawStop,
         p.title, p.description AS "desc", p.category,
         p.icon_url AS iconUrl, p.rating, p.episode_num AS episodeNum,
         COALESCE(snapshot.display_name, c.display_name) AS channelName
@@ -84,7 +83,6 @@ export function searchEpgPrograms(
             Omit<ElectronBridgeEpgSearchProgram, 'stop'> & {
                 sourceUrl: string | null;
                 normalizedStop: string | null;
-                rawStop: string;
             }
         >(programmeDetails);
         const results: ElectronBridgeEpgSearchProgram[] = [];
@@ -107,11 +105,14 @@ export function searchEpgPrograms(
 
             const row = details.get({ id, startAt });
             if (!row) continue;
-            const { sourceUrl, normalizedStop, rawStop, ...fields } = row;
-            const programme = { ...fields, stop: normalizedStop ?? rawStop };
-            const hasValidEnd =
-                normalizedStop !== null &&
-                Date.parse(normalizedStop) > startAt * 1000;
+            const { sourceUrl, normalizedStop, ...fields } = row;
+            const stop =
+                normalizedStop &&
+                Date.parse(normalizedStop) > Date.parse(fields.start)
+                    ? normalizedStop
+                    : '';
+            const programme = { ...fields, stop };
+            const hasValidEnd = stop !== '';
             const key = JSON.stringify([
                 sourceUrl,
                 programme.channel,

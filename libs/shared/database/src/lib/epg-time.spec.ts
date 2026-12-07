@@ -1,4 +1,7 @@
 import Database from 'better-sqlite3';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
     epgStartInstant,
     hasEpgStartSearchIndex,
@@ -133,5 +136,54 @@ it('leaves a large existing SQLite cache unindexed during initialization', () =>
         expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
     } finally {
         raw.close();
+    }
+});
+
+it('keeps an existing SQLite cache readable when another connection is writing', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'iptvnator-epg-index-'));
+    const path = join(directory, 'archive.sqlite');
+    const writer = new Database(path);
+    const reader = new Database(path, { timeout: 100 });
+    try {
+        writer.pragma('journal_mode = WAL');
+        writer.exec(`
+            CREATE TABLE epg_programs (start TEXT NOT NULL);
+            INSERT INTO epg_programs VALUES ('2026-06-21T11:00:00Z');
+            BEGIN IMMEDIATE;
+        `);
+        expect(() => prepareSmallEpgStartSearchIndex(reader)).not.toThrow();
+        expect(hasEpgStartSearchIndex(reader)).toBe(false);
+        expect(reader.pragma('busy_timeout', { simple: true })).toBe(100);
+        expect(
+            reader.prepare('SELECT start FROM epg_programs').pluck().get()
+        ).toBe('2026-06-21T11:00:00Z');
+
+        writer.exec('ROLLBACK');
+        prepareSmallEpgStartSearchIndex(reader);
+        expect(hasEpgStartSearchIndex(reader)).toBe(true);
+    } finally {
+        reader.close();
+        writer.close();
+        rmSync(directory, { force: true, recursive: true });
+    }
+});
+
+it('keeps an existing SQLite cache readable when there is no space for an index', () => {
+    const db = new Database(':memory:');
+    try {
+        db.exec(`
+            CREATE TABLE epg_programs (start TEXT NOT NULL);
+            INSERT INTO epg_programs VALUES ('2026-06-21T11:00:00Z');
+        `);
+        db.pragma(
+            `max_page_count = ${db.pragma('page_count', { simple: true })}`
+        );
+        expect(() => prepareSmallEpgStartSearchIndex(db)).not.toThrow();
+        expect(hasEpgStartSearchIndex(db)).toBe(false);
+        expect(
+            db.prepare('SELECT count(*) FROM epg_programs').pluck().get()
+        ).toBe(1);
+    } finally {
+        db.close();
     }
 });

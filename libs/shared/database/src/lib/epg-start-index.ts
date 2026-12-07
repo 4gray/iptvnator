@@ -95,12 +95,32 @@ export function hasEpgStartSearchIndex(sqlite: Database): boolean {
 const STARTUP_INDEX_ROW_LIMIT = 10_000;
 
 export function prepareSmallEpgStartSearchIndex(sqlite: Database): void {
-    if (hasEpgStartSearchIndex(sqlite)) return;
+    try {
+        if (hasEpgStartSearchIndex(sqlite)) return;
 
-    // Check a bounded prefix. Bulk index creation holds SQLite's writer
-    // lock for the whole build, so large existing caches use unindexed search.
-    const large = sqlite
-        .prepare('SELECT 1 FROM epg_programs LIMIT 1 OFFSET ?')
-        .get(STARTUP_INDEX_ROW_LIMIT);
-    if (!large) sqlite.exec(CREATE_EPG_START_INSTANT_INDEX);
+        // A bulk index build holds SQLite's writer lock. Large existing caches
+        // use the unindexed search path.
+        const large = sqlite
+            .prepare('SELECT 1 FROM epg_programs LIMIT 1 OFFSET ?')
+            .get(STARTUP_INDEX_ROW_LIMIT);
+        if (large) return;
+
+        const busyTimeout = sqlite.pragma('busy_timeout', { simple: true });
+        sqlite.pragma('busy_timeout = 0');
+        try {
+            sqlite.exec(CREATE_EPG_START_INSTANT_INDEX);
+        } finally {
+            sqlite.pragma(`busy_timeout = ${busyTimeout}`);
+        }
+    } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        // The index is optional. A busy or full database can still be read,
+        // and a later startup can retry when conditions allow.
+        if (
+            typeof code !== 'string' ||
+            !/^(?:SQLITE_(?:BUSY|LOCKED)(?:_\w+)?|SQLITE_FULL)$/.test(code)
+        ) {
+            throw error;
+        }
+    }
 }

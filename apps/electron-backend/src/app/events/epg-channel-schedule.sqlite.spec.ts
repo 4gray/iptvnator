@@ -255,6 +255,13 @@ describe('EpgQueryService single-channel schedule window', () => {
         ]) {
             insert.run('search-times', start, stop, title, source);
         }
+        insert.run(
+            'search-times',
+            '2026-02-28T23:45:00Z',
+            '2026-02-29T00:15:00Z',
+            'Synthetic Rejected End',
+            SOURCE_URL
+        );
         const searchChannelSnapshot = split.prepare(`
             INSERT INTO epg_channel_sources
                 (channel_id, source_url, display_name, updated_at)
@@ -492,6 +499,15 @@ describe('EpgQueryService single-channel schedule window', () => {
         ]);
         expect(search('Synthetic Legacy Fallback', 1)).toEqual([
             expect.objectContaining({ start: '2026-06-21T09:45:00.000Z' }),
+        ]);
+    });
+
+    it('keeps a search hit available with an empty stop when its end fails validation', () => {
+        expect(search('Synthetic Rejected End', 1)).toEqual([
+            expect.objectContaining({
+                start: '2026-02-28T23:45:00.000Z',
+                stop: '',
+            }),
         ]);
     });
 
