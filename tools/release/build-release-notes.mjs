@@ -16,13 +16,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import {
-    existsSync,
-    readFileSync,
-    realpathSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +30,14 @@ import {
     assertChangelogMatchesNotes,
     backfillIndex,
 } from './release-index-changelog.mjs';
-import { readIndex, writeIndex } from './release-index-store.mjs';
 import {
+    assertSeparateIndexPath,
+    readIndex,
+    writeIndex,
+} from './release-index-store.mjs';
+import {
+    archivedLinks,
+    archivedNotes,
     assertNotesIndexed,
     INDEX_PATH,
     releaseFromNotes,
@@ -293,7 +293,7 @@ function writeAnnouncement(post, label) {
     process.stdout.write(post.endsWith('\n') ? post : `${post}\n`);
 }
 
-function assertWritableRelease(options, version, indexPath) {
+function assertWritableRelease(options, version, indexPath, notes, links) {
     const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
     if (options.format === 'index' && indexPath !== trackedPath) return;
     const existing = readIndex(trackedPath).releases.find(
@@ -306,6 +306,36 @@ function assertWritableRelease(options, version, indexPath) {
         );
     } catch {
         /* Untagged release or isolated preview fixture. */
+    }
+    if (
+        !tagged &&
+        existing?.source.kind === 'changelog' &&
+        options.format === 'changelog'
+    ) {
+        assertChangelogMatchesNotes(
+            readFileSync(CHANGELOG_PATH, 'utf8'),
+            renderChangelogSection(notes, {
+                version,
+                date: options.date,
+                links,
+            }),
+            { exact: true }
+        );
+        return;
+    }
+    if (
+        !tagged &&
+        existing?.source.kind === 'notes' &&
+        options.format === 'changelog'
+    ) {
+        const paths = new Set(
+            notes.map((note) => `.changes/${path.basename(note.sourcePath)}`)
+        );
+        if (existing.entries.some((entry) => !paths.has(entry.notePath))) {
+            throw new Error(
+                'The archived note batch is incomplete locally. Retry --consume, or restore all archived note files before regeneration.'
+            );
+        }
     }
     if (
         tagged ||
@@ -322,14 +352,14 @@ function main() {
     const options = parseArgs(process.argv.slice(2));
     const indexPath = path.resolve(workspaceRoot, options.index);
     const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
+    assertSeparateIndexPath(indexPath, trackedPath);
     if (
         indexPath !== trackedPath &&
-        existsSync(path.dirname(indexPath)) &&
-        realpathSync(path.dirname(indexPath)) ===
-            realpathSync(path.dirname(trackedPath))
+        options.format &&
+        options.format !== 'index'
     ) {
         throw new Error(
-            'Custom preview indexes must use a separate directory so their release documents cannot overwrite the tracked archive.'
+            'Custom --index previews require --format index and cannot rewrite the tracked changelog or other release surfaces.'
         );
     }
     if (
@@ -415,7 +445,7 @@ function main() {
 
         if (['changelog', 'index'].includes(options.format)) {
             const indexPath = path.resolve(workspaceRoot, options.index);
-            assertWritableRelease(options, version, indexPath);
+            assertWritableRelease(options, version, indexPath, notes, links);
             const index = upsertRelease(
                 backfillIndex(
                     readFileSync(CHANGELOG_PATH, 'utf8'),
@@ -453,16 +483,14 @@ function main() {
     if (options.consume) {
         const version = resolveVersion(options);
         const index = readIndex(path.resolve(workspaceRoot, options.index));
-        assertNotesIndexed(index, notes, version);
+        const release = assertNotesIndexed(index, notes, version);
         if (notes.length) {
             assertChangelogMatchesNotes(
                 readFileSync(CHANGELOG_PATH, 'utf8'),
-                renderChangelogSection(notes, {
+                renderChangelogSection(archivedNotes(release), {
                     version,
-                    date: index.releases.find(
-                        (release) => release.version === version
-                    ).date,
-                    links: resolveLinks(notes),
+                    date: release.date,
+                    links: archivedLinks(release),
                 })
             );
         }

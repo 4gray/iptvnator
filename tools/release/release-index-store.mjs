@@ -3,6 +3,7 @@ import {
     mkdirSync,
     readFileSync,
     readdirSync,
+    realpathSync,
     renameSync,
     writeFileSync,
 } from 'node:fs';
@@ -17,6 +18,32 @@ import {
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 const releasePath = (version) => `releases/${version}.json`;
+
+/** A manifest owns its sibling releases directory, even through symlinks. */
+export function assertSeparateIndexPath(filename, canonical) {
+    if (filename === canonical) return;
+    const physical = (directory) => {
+        if (existsSync(directory)) return realpathSync(directory);
+        return path.join(
+            physical(path.dirname(directory)),
+            path.basename(directory)
+        );
+    };
+    const archive = physical(path.join(path.dirname(canonical), 'releases'));
+    const target = physical(filename);
+    if (
+        target === physical(canonical) ||
+        target === archive ||
+        target.startsWith(`${archive}${path.sep}`) ||
+        physical(path.dirname(filename)) ===
+            physical(path.dirname(canonical)) ||
+        physical(path.join(path.dirname(filename), 'releases')) === archive
+    ) {
+        throw new Error(
+            'Custom preview indexes must use a separate directory so their release documents cannot overwrite the tracked archive.'
+        );
+    }
+}
 
 export function serializeManifest(index) {
     validateIndex(index);

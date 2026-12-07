@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backfillIndex } from './release-index-changelog.mjs';
 import {
+    assertSeparateIndexPath,
     checkIndexFiles,
     readIndex,
     readReleaseFiles,
@@ -40,6 +41,7 @@ try {
             else output = path.resolve(value);
         } else throw new Error(`Unknown argument: ${args[i]}`);
     }
+    assertSeparateIndexPath(output, path.join(root, INDEX_PATH));
     if (exportAll) {
         if (check) throw new Error('--export and --check cannot be combined');
         process.stdout.write(serializeIndex(readIndex(output)));

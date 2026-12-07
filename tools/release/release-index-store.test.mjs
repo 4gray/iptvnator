@@ -317,6 +317,8 @@ test('corrected historical claims retain tagged evidence and platform or package
             /Electron desktop.*not rendered in the browser\/PWA/,
         ],
         ['0.21.0', 'history:24', /disabled in Flatpak/],
+        ['0.19.0', 'history:11', /Electron desktop.*browser\/PWA/],
+        ['0.19.0', 'history:17', /Electron desktop.*browser\/PWA/],
         [
             '0.22.0',
             'history:11',

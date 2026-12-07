@@ -8,6 +8,7 @@ import {
     readFileSync,
     readdirSync,
     rmSync,
+    symlinkSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -427,7 +428,7 @@ test('temporary index output cannot authorize destructive consumption', () => {
     assert.equal(
         run(dir, 'build-release-notes.mjs', [
             '--format',
-            'changelog',
+            'index',
             '--index',
             preview,
         ]).status,
@@ -476,4 +477,139 @@ test('temporary manifests cannot share the tracked release-document directory', 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /separate directory/);
     assert.equal(readFileSync(document, 'utf8'), saved);
+});
+
+test('backfill previews reject canonical archive directories and symlink aliases', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const document = path.join(dir, 'tools/release/releases/1.2.0.json');
+    const saved = readFileSync(document, 'utf8');
+    const custom = path.join(dir, 'custom.md');
+    writeFileSync(
+        custom,
+        changelog.replace('Choose an audio track.', 'A preview only.')
+    );
+    symlinkSync(
+        path.join(dir, 'tools/release'),
+        path.join(dir, 'alias'),
+        'dir'
+    );
+    mkdirSync(path.join(dir, 'preview'));
+    symlinkSync(
+        path.join(dir, 'tools/release/releases'),
+        path.join(dir, 'preview/releases'),
+        'dir'
+    );
+    symlinkSync(
+        path.join(dir, 'tools/release/release-index.json'),
+        path.join(dir, 'preview/alias.json')
+    );
+    for (const output of [
+        'tools/release/releases/1.2.0.json',
+        'tools/release/releases/nested/index.json',
+        'preview/alias.json',
+        'tools/release/preview.json',
+        'alias/preview.json',
+        'preview/index.json',
+    ]) {
+        const result = run(dir, 'build-release-index.mjs', [
+            '--changelog',
+            custom,
+            '--output',
+            path.join(dir, output),
+        ]);
+        assert.equal(result.status, 1, output);
+        assert.match(result.stderr, /separate directory/);
+    }
+    assert.equal(readFileSync(document, 'utf8'), saved);
+});
+
+test('recovery promotes an exact untagged changelog import back to original notes', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const index = path.join(dir, 'tools/release/release-index.json');
+    rmSync(index);
+    rmSync(path.join(dir, 'tools/release/releases/1.3.0.json'));
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    assert.equal(readIndex(index).releases[0].source.kind, 'changelog');
+    let result = run(dir, 'build-release-notes.mjs', ['--format', 'changelog']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readIndex(index).releases[0].source.kind, 'notes');
+    result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test('consumption verifies entries inside the actual tag-build section', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace(
+            '### Features',
+            '# Editorial heading\n\n### Features'
+        )
+    );
+    const result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Changelog.*missing or stale/);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+});
+
+test('interrupted consumption preserves the complete archive and safely retries remaining notes', () => {
+    const dir = fixture();
+    const second = path.join(dir, '.changes/second.md');
+    writeFileSync(
+        second,
+        '---\ntype: fix\narea: playback\n---\nKeep the second change.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    const index = path.join(dir, 'tools/release/release-index.json');
+    const archive = readFileSync(index, 'utf8');
+    rmSync(path.join(dir, '.changes/audio.md'));
+    let result = run(dir, 'build-release-notes.mjs', ['--format', 'changelog']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /batch is incomplete/);
+    assert.equal(readFileSync(filename, 'utf8'), original);
+    writeFileSync(
+        filename,
+        original.replace('Choose a track.', 'Missing archived change.')
+    );
+    result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.ok(existsSync(second));
+    writeFileSync(filename, original);
+    result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(second));
+    assert.equal(readFileSync(index, 'utf8'), archive);
+    assert.equal(readIndex(index).releases[0].entries.length, 2);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+});
+
+test('custom index previews cannot rewrite the tracked changelog', () => {
+    const dir = fixture();
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+        '--index',
+        path.join(dir, 'preview/index.json'),
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /require --format index/);
+    assert.equal(
+        readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
+        changelog
+    );
 });

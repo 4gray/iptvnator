@@ -44,7 +44,11 @@ the saved post starts with two lines of build noise.
 note files only after verifying that the current version's index holds matching
 notes and the matching changelog section. Index-only previews cannot authorize
 consumption. The changelog keeps the text and the index keeps structured metadata,
-including `highlight:` and `screenshot:`. Announcements and cards still read
+including `highlight:` and `screenshot:`. If deletion is interrupted, rerun
+`--consume`: it verifies the complete archived batch against the tag-build
+section and removes only remaining files whose metadata still matches.
+Regeneration refuses a locally incomplete archived batch; restore all original
+files before changing that batch. Announcements and cards still read
 the note files, so they must run before `--consume`. The cards additionally need
 `release:screenshots` to have already published its frames, since they composite them.
 
@@ -54,7 +58,9 @@ the note files, so they must run before `--consume`. The cards additionally need
 Full records live in `tools/release/releases/<version>.json`, one per release,
 with document schema version 1. Both belong to `release-tools`. Changelog
 preparation updates the release file and manifest; stage both before tagging.
-Canonical generation refuses tagged versions and historical records; index-only
+Canonical generation refuses tagged versions and historical records. An
+untagged changelog import created during interrupted preparation can be promoted
+back to original notes only when its complete entries match the current notes. Index-only
 previews of existing versions require a separate output directory. Unchanged
 release files are not rewritten. Generation and checks stay offline.
 
@@ -119,11 +125,14 @@ surviving release documents refuses normal generation; use backfill to rebuild
 the manifest while retaining those documents. Writes validate the whole batch
 and replace each file atomically, publishing the manifest last. Unlisted JSON files also fail strict reads. An interrupted
 multi-file write is detected by the next strict read; rerun backfill to reconcile
-valid documents before continuing. This is not a multi-file filesystem transaction.
+valid documents before continuing. If only the changelog was written, regenerate
+it from the complete original notes after backfill to restore note metadata.
+This is not a multi-file filesystem transaction.
 
 `--index <path>` on the note generator and `--changelog <path> --output <path>`
 on the backfill CLI allow isolated previews; the `releases` directory is a sibling
-of the chosen manifest. Custom previews must use a separate directory, including
+of the chosen manifest. Custom `--index` paths require `--format index` and cannot
+rewrite the tracked changelog or authorize consumption. Custom previews must use a separate directory, including
 when the parent is reached through a symlink. Tests use synthetic data in temporary directories.
 
 Space or a future Site can consume this data to present history. A generated

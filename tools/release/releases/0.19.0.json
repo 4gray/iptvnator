@@ -7,7 +7,7 @@
   "publishedAt": "2026-02-19T12:32:39Z",
   "source": {
     "kind": "external",
-    "digest": "04eba119bac207386152b76451d4c63be4d273e7f9d2df84a9cbc0058198833c",
+    "digest": "1fd63947791de9b935707aa337132a88ed412bedb434b9b53af7bb6fc5d7c5f4",
     "sources": [
       {
         "id": "github",
@@ -23,6 +23,15 @@
         "path": "apps/website/src/content/blog/v0-19-release-notes.mdx",
         "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
         "contentDigest": "dd6c5b4c0293cf4b57abb0285810ef11ac277ded47779a28bcaa1d8aebd75453",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/4a32898a2f32e0c4daec5b25605658863649b368/apps/web/src/app/services/downloads.service.ts",
+        "path": "apps/web/src/app/services/downloads.service.ts",
+        "revision": "4a32898a2f32e0c4daec5b25605658863649b368",
+        "contentDigest": "e6631347ed901aeb0e7ed2db85dd6f786eea9640abc1f1d0f7790cfea2142120",
         "retrievedOn": "2026-12-07"
       }
     ]
@@ -313,7 +322,7 @@
       "id": "history:11",
       "type": "feature",
       "area": "xtream",
-      "body": "Download content with the Download Manager.",
+      "body": "Download content with the Download Manager in Electron desktop; unavailable in the browser/PWA because it requires the Electron download bridge.",
       "issues": [],
       "pullRequests": [],
       "commits": [],
@@ -327,6 +336,10 @@
         {
           "source": "blog",
           "section": "Xtream"
+        },
+        {
+          "source": "tagged-code",
+          "section": "DownloadsService / isAvailable"
         }
       ],
       "unavailableFields": [
@@ -481,7 +494,7 @@
       "id": "history:17",
       "type": "feature",
       "area": "stalker",
-      "body": "Download content with the Download Manager.",
+      "body": "Download content with the Download Manager in Electron desktop; unavailable in the browser/PWA because it requires the Electron download bridge.",
       "issues": [],
       "pullRequests": [],
       "commits": [],
@@ -495,6 +508,10 @@
         {
           "source": "blog",
           "section": "Stalker"
+        },
+        {
+          "source": "tagged-code",
+          "section": "DownloadsService / isAvailable"
         }
       ],
       "unavailableFields": [

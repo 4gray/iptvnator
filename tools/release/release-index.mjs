@@ -162,22 +162,43 @@ export function releaseFromNotes(notes, { version, date, links = new Map() }) {
     };
 }
 
+/** Restore the full archived batch, including references already rendered in changelog. */
+export function archivedNotes(release) {
+    return release.entries.map((entry) => ({
+        ...entry,
+        sourcePath: entry.notePath,
+    }));
+}
+
+export function archivedLinks(release) {
+    return new Map(
+        release.entries.map((entry) => [
+            entry.notePath,
+            {
+                pr: entry.pullRequests[0],
+                commit: entry.commits[0],
+            },
+        ])
+    );
+}
+
 export function assertNotesIndexed(index, notes, version) {
     if (notes.length === 0) return;
     const release = index.releases.find((r) => r.version === version);
+    const archived =
+        release?.source.kind === 'notes' ? archivedNotes(release) : [];
     if (
         release?.source.kind !== 'notes' ||
-        release.source.digest !== noteFingerprint(notes) ||
-        release.source.digest !==
-            noteFingerprint(
-                release.entries.map((entry) => ({
-                    ...entry,
-                    sourcePath: entry.notePath,
-                }))
+        release.source.digest !== noteFingerprint(archived) ||
+        !notes.every((note) =>
+            archived.some(
+                (saved) => noteFingerprint([saved]) === noteFingerprint([note])
             )
+        )
     ) {
         throw new Error(
-            `Release index for ${version} is missing or stale. Run release:notes:changelog before --consume.`
+            `Release index for ${version} is missing or stale. Restore the complete note batch and run release:notes:changelog before --consume.`
         );
     }
+    return release;
 }

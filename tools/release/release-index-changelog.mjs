@@ -168,19 +168,27 @@ export function backfillIndex(changelog, index = emptyIndex()) {
 }
 
 /** Editorial introductions may change, but every generated note must remain. */
-export function assertChangelogMatchesNotes(changelog, generatedSection) {
+export function assertChangelogMatchesNotes(
+    changelog,
+    generatedSection,
+    { exact = false } = {}
+) {
     const expected = releasesFromChangelog(generatedSection)[0];
-    if (extractSection(changelog, expected.version) === null) {
+    const extracted = extractSection(changelog, expected.version);
+    if (extracted === null) {
         throw new Error(
             `Changelog for ${expected.version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
         );
     }
-    const actual = releasesFromChangelog(changelog).find(
-        (release) => release.version === expected.version
-    );
+    const actual = parseEntries(extracted.split('\n'), 1);
+    if (exact && actual.length !== expected.entries.length) {
+        throw new Error(
+            `Changelog for ${expected.version} differs from the complete note batch; cannot recover its index.`
+        );
+    }
     const key = (entry) => JSON.stringify([entry.type, entry.area, entry.body]);
     const counts = new Map();
-    for (const entry of actual?.entries ?? [])
+    for (const entry of actual)
         counts.set(key(entry), (counts.get(key(entry)) ?? 0) + 1);
     for (const entry of expected.entries) {
         const remaining = counts.get(key(entry)) ?? 0;
