@@ -35,6 +35,30 @@ type HeldPosition = PlaybackPositionData & { playlistId: string };
  */
 const heldWriters = new Set<() => void>();
 let pageHideListening = false;
+let profileSwitchListening = false;
+let profileGeneration = 0;
+
+/** One listener retires every inline writer without importing app/profile runtimes. */
+function observeProfileSwitches(): void {
+    if (profileSwitchListening || typeof window === 'undefined') return;
+    profileSwitchListening = true;
+    window.addEventListener(
+        'iptvnator-profile-switched',
+        () => {
+            profileGeneration++;
+            // Flush retires a foreign pending row without persisting or publishing it.
+            for (const held of [...heldWriters]) held();
+        },
+        { capture: true }
+    );
+}
+
+/** Profile ownership for delayed detail actions, using the same fence as inline checkpoints. */
+export function capturePlaybackProfileOwner(): () => boolean {
+    observeProfileSwitches();
+    const owner = profileGeneration;
+    return () => owner === profileGeneration;
+}
 
 function holdUntilPageHide(flush: () => void): void {
     heldWriters.add(flush);
@@ -51,7 +75,10 @@ const DEFAULT_THROTTLE_MS = 15000;
 export interface InlinePlaybackPositionWriterConfig {
     /** The playback currently mounted in the inline player. */
     playback: Signal<ResolvedPortalPlayback | null>;
-    save: (playlistId: string, position: PlaybackPositionData) => void;
+    save: (
+        playlistId: string,
+        position: PlaybackPositionData
+    ) => void | Promise<void>;
     /** Called with each persisted position, for local resume state. */
     onSaved?: (position: PlaybackPositionData) => void;
     /**
@@ -86,6 +113,8 @@ export interface InlinePlaybackPositionWriter {
 export function createInlinePlaybackPositionWriter(
     config: InlinePlaybackPositionWriterConfig
 ): InlinePlaybackPositionWriter {
+    observeProfileSwitches();
+    let ownerGeneration = profileGeneration;
     const throttleMs = config.throttleMs ?? DEFAULT_THROTTLE_MS;
     let lastSaveTime = 0;
     /** Cleared on every start; latches once playback reaches `startTime`. */
@@ -93,20 +122,64 @@ export function createInlinePlaybackPositionWriter(
     let pending: HeldPosition | undefined;
     let pendingOwner: string | null = null;
     let lastSaved: HeldPosition | undefined;
+    let saveSequence = 0;
+    let inFlight:
+        | {
+              position: HeldPosition;
+              playback: ResolvedPortalPlayback | null;
+              generation: number;
+              owner: string | null;
+          }
+        | undefined;
     const flush = () => {
         heldWriters.delete(flush);
         if (!pending) return;
         const position = pending;
         pending = undefined;
+        if (ownerGeneration !== profileGeneration) return;
+        const playback = config.playback();
+        if (
+            inFlight &&
+            samePosition(inFlight.position, position) &&
+            inFlight.playback === playback &&
+            inFlight.generation === ownerGeneration &&
+            inFlight.owner === pendingOwner
+        )
+            return;
         lastSaveTime = Date.now();
-        lastSaved = position;
-        config.save(position.playlistId, position);
-        if (!config.ownerKey || config.ownerKey() === pendingOwner)
-            config.onSaved?.(position);
+        const sequence = ++saveSequence;
+        const generation = ownerGeneration;
+        const owner = pendingOwner;
+        const flight = { position, playback, generation, owner };
+        inFlight = flight;
+        const clear = () => {
+            if (inFlight === flight) inFlight = undefined;
+        };
+        const saved = () => {
+            clear();
+            if (
+                sequence !== saveSequence ||
+                generation !== profileGeneration ||
+                (config.playback() !== null && config.playback() !== playback)
+            )
+                return;
+            lastSaved = position;
+            if (!config.ownerKey || config.ownerKey() === owner)
+                config.onSaved?.(position);
+        };
+        try {
+            const result = config.save(position.playlistId, position);
+            if (result) void result.then(saved).catch(clear);
+            else saved();
+        } catch {
+            clear();
+            /* A refused checkpoint cannot become a durable Resume point. */
+        }
     };
 
     return {
         handleTimeUpdate(event) {
+            if (ownerGeneration !== profileGeneration) return false;
             const playback = config.playback();
             // Without contentInfo there is no key to store the position under.
             // The latch never ran, so the answer is whatever it already was —
@@ -151,6 +224,7 @@ export function createInlinePlaybackPositionWriter(
 
         reset() {
             flush();
+            ownerGeneration = profileGeneration;
             lastSaveTime = 0;
             lastSaved = undefined;
             resumeSettled = false;
@@ -159,12 +233,20 @@ export function createInlinePlaybackPositionWriter(
 
     /** A paused engine keeps reporting the same second; one write is enough. */
     function isLastSaved(position: HeldPosition): boolean {
+        return samePosition(lastSaved, position);
+    }
+
+    function samePosition(
+        left: HeldPosition | undefined,
+        right: HeldPosition
+    ): boolean {
         return (
-            lastSaved !== undefined &&
-            lastSaved.playlistId === position.playlistId &&
-            lastSaved.contentXtreamId === position.contentXtreamId &&
-            lastSaved.contentType === position.contentType &&
-            lastSaved.positionSeconds === position.positionSeconds
+            left !== undefined &&
+            left.playlistId === right.playlistId &&
+            left.contentXtreamId === right.contentXtreamId &&
+            left.contentType === right.contentType &&
+            left.positionSeconds === right.positionSeconds &&
+            left.durationSeconds === right.durationSeconds
         );
     }
 }

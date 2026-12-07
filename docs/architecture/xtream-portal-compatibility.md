@@ -71,7 +71,9 @@ for browsing and visible-only portal search, which defaults on. The editor
 and saved-item lookups retain access to raw rows, subject to the parental lock.
 Global recent-item collection reads and clears belong to
 `UnifiedRecentDataService`; `withRecentItems` retains playlist-local history and
-played-content metadata work only.
+played-content metadata work only. Overlapping refreshes publish only the newest
+request for the mounted source; an unsubscribed older promise cannot restore a
+removed row or an older order after the latest read completes.
 
 Category initialization starts live, VOD and series reads in parallel, then
 publishes the results together. A failed session waits for every sibling
@@ -1536,6 +1538,13 @@ The Angular selection store's sort behavior is unchanged.
 
 ## Optional shared favorites
 
+Mounted channel lists clear their own favorite marks at profile commit, cancel
+outgoing reads and disable hearts and favorite-folder actions until the incoming
+membership read succeeds. A failed read leaves the incoming marks empty and
+unavailable until a later refresh; sidebar and fullscreen lists follow the same rule.
+Membership follows late arrival or replacement of the current playlist ID.
+Acknowledged row marks retire older reads before updating either list instance.
+
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 projects typed provider membership through the selected data source in both
 runtimes. Collection references can carry a portable `providerId` alongside the
@@ -1604,7 +1613,11 @@ Ordinary native sources still require that row; metadata backfill remains row-on
 The series detail menu can hide portable history without a native catalog row,
 using the typed provider ID and the same source/profile ownership fence.
 The active recent-items cache reloads on shared-history invalidation, keeping an
-open series menu's Hide action current. Reloads discard retired source/profile
+open series menu's Hide action current. A superseded or failed read is caught inside
+the request, so later menu reads remain subscribed even after a source switch.
+Refused clear/remove operations likewise keep their per-request error boundary,
+so a later explicit edit can still run.
+Reloads discard retired source/profile
 results, and the store removes its listener when destroyed.
 Both active-store and late-confirmation writers recheck source ownership after
 asynchronous lookups. Shared native Dashboard rows retain TMDB, year and original

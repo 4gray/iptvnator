@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -380,6 +381,37 @@ describe('UnifiedFavoritesDataService', () => {
                 }),
             ])
         );
+    });
+
+    it('routes a non-Default profile through the scoped source even when portable favorites are unavailable', async () => {
+        const item = {
+            sourceType: 'xtream',
+            contentType: 'movie',
+            playlistId: 'source',
+            xtreamId: 7,
+            contentId: 7,
+        } as UnifiedCollectionItem;
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            await service.getFavorites('playlist', item.playlistId, 'xtream');
+            await service.isXtreamFavorite(item);
+            await service.addFavorite(item);
+            await service.removeFavorite(item);
+            expect(xtreamDataSource.getFavorites).toHaveBeenCalledWith(
+                item.playlistId
+            );
+            expect(xtreamDataSource.isFavorite).toHaveBeenCalled();
+            expect(xtreamDataSource.addFavorite).toHaveBeenCalled();
+            expect(xtreamDataSource.removeFavorite).toHaveBeenCalled();
+            expect(databaseService.getFavorites).not.toHaveBeenCalled();
+            expect(databaseService.isFavorite).not.toHaveBeenCalled();
+            expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+            expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('loads Xtream playlist favorites through the active data source in PWA', async () => {

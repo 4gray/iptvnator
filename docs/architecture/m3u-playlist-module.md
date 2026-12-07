@@ -21,6 +21,8 @@ owned action payloads used by effects. Shared-source inventory replacement keeps
 the active cache and removes deleted metadata without retaining another parsed
 payload. Shared hydration replaces the active channels while preserving local
 favorites and EPG preferences, and clears any previously retained entity payload.
+Catalog-only refreshes also retain the current profile's projected history;
+the persisted playlist's raw `recentlyViewed` never replaces that projection.
 
 ## Adding a URL source
 
@@ -2394,9 +2396,32 @@ The [self-hosted favorites contract](pwa-self-hosted.md#favorites-synchronizatio
 keeps M3U URL-based membership: duplicate URLs share a favorite. Version 1 hashes
 the exact URL and resolves legacy IDs through the local catalog, without title or
 tvg-id inference. Explicit favorite actions use the optional composition bridge;
-source/refresh writes never infer uploads from playlist snapshots. Original local
+source/refresh writes never infer uploads from playlist snapshots. A profile
+switch marks membership unknown per source until its projection hydrates; heart
+buttons and favorite reorders remain disabled while the catalog stays playable.
+The scope-verified authoritative inventory also restores readiness for every
+included source, so a settled all/groups route needs no navigation or catalog
+reload after a profile switch. A failed inventory or route projection read leaves
+membership unknown; it never hydrates a verified empty favorites list. A catalog-only
+recovery cannot enable hearts until a successful personal projection arrives.
+Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
+The dashboard uses the same favorite projection while the composition bridge is
+active; its SQLite resolved-channel shortcut contains Default membership and is
+only authoritative when that bridge is inactive.
+An optimistic favorite change can reach the dashboard before its SQLite write.
+The confirmed M3U membership notification advances that source's cache revision
+and reloads mounted dashboard favorites; reads from before that acknowledgement
+cannot refill the cache or rail with stale results. Other sources keep their caches.
+A playlist read captures the profile before it joins the write queue. If the
+profile changes during favorite or history projection, the active M3U route
+retries the read before publishing channels or favorites. The all/groups route
+preloads the favorite-edit handler before mounting the channel list, so its first
+offline edit never depends on a new JS download after the viewer presses the heart.
+A failed preload does not reject playlist navigation or playback. The favorite
+effect retains its existing persistence-error handling when the handler remains
+unavailable.
 
 
 ## Optional shared recently-viewed history
@@ -2404,8 +2429,13 @@ unresolved; switching profiles does not transplant memberships or queued actions
 The [history consent](pwa-self-hosted.md#recently-viewed-synchronization) keeps
 exact URL-based membership and resolves received hashes against this source's
 current channel catalog. Duplicate URLs share one history entry; names, tvg-id and
-random local channel IDs do not establish a match. Playback-confirmation ownership
-is captured before waiting and retired with its source/profile. Legacy rows remain
+random local channel IDs do not establish a match. A refused profile history
+confirmation is handled without updating Default metadata or raising an unhandled
+playback promise; subsequent confirmations remain usable. Queued history writes
+capture the profile generation before joining the playlist queue, so an A→B→A
+round trip cannot revive an earlier confirmation. Playback-confirmation ownership
+is captured before waiting and retired with its source/profile generation, including
+a switch away and back. Legacy rows remain
 local until explicit preview/import; URL and credential-bearing metadata do not
 travel through the history API.
 Received and newly confirmed rows recover artwork, XMLTV identifiers/names and

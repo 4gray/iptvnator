@@ -108,6 +108,7 @@
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"
                 [showFavoriteButton]="true"
+                [canFavorite]="canFavorite()"
                 [isFavorite]="
                     favoriteIds().has(channel.url) ||
                     favoriteIds().has(channel.id)

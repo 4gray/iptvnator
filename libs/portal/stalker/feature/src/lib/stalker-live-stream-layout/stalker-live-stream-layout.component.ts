@@ -1,3 +1,4 @@
+import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     ChannelContextMenuComponent,
@@ -716,6 +717,7 @@ export class StalkerLiveStreamLayoutComponent
     } | null>(null);
     private lastPlaylistId: string | null | undefined = undefined;
     private favoritesRequestId = 0;
+    favoritesReady = false;
 
     constructor() {
         void this.folderStore.load().catch(() => undefined);
@@ -749,37 +751,56 @@ export class StalkerLiveStreamLayoutComponent
                 this.playlistService
                     .getPortalFavorites(playlistId)
                     .pipe(takeUntilDestroyed(destroyRef))
-                    .subscribe((favs) => {
-                        if (
-                            requestId !== this.favoritesRequestId ||
-                            playlistId !==
-                                this.stalkerStore.currentPlaylist()?._id
-                        )
-                            return;
-                        this.favorites.clear();
-                        favs.forEach((fav: StalkerFavoriteItem) => {
-                            const reference = stalkerFavoriteReference(
-                                fav as StalkerPortalItem
-                            );
+                    .subscribe({
+                        next: (favs) => {
                             if (
-                                reference &&
-                                reference.kind !==
-                                    (this.isRadioMode() ? 'radio' : 'live')
+                                requestId !== this.favoritesRequestId ||
+                                playlistId !==
+                                    this.stalkerStore.currentPlaylist()?._id
                             )
                                 return;
-                            if (fav.id !== undefined) {
-                                this.favorites.set(
-                                    normalizeStalkerEntityId(fav.id),
-                                    true
+                            this.favorites.clear();
+                            this.favoritesReady = true;
+                            favs.forEach((fav: StalkerFavoriteItem) => {
+                                const reference = stalkerFavoriteReference(
+                                    fav as StalkerPortalItem
                                 );
-                            }
-                        });
-                        // OnPush: the Map changed outside any template event.
-                        this.cdr.markForCheck();
+                                if (
+                                    reference &&
+                                    reference.kind !==
+                                        (this.isRadioMode() ? 'radio' : 'live')
+                                )
+                                    return;
+                                if (fav.id !== undefined) {
+                                    this.favorites.set(
+                                        normalizeStalkerEntityId(fav.id),
+                                        true
+                                    );
+                                }
+                            });
+                            // OnPush: the Map changed outside any template event.
+                            this.cdr.markForCheck();
+                        },
+                        error: () => {
+                            /* Keep unknown incoming membership unavailable until a retry. */
+                        },
                     });
             }
         };
-        refreshFavorites();
+        const profileSwitched = () => {
+            this.favoritesRequestId++;
+            this.favorites.clear();
+            this.favoritesReady = false;
+            this.cdr.markForCheck();
+            refreshFavorites();
+        };
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+        destroyRef.onDestroy(() =>
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            )
+        );
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -884,6 +905,7 @@ export class StalkerLiveStreamLayoutComponent
             }
 
             this.lastPlaylistId = playlistId;
+            untracked(profileSwitched);
             this.epgLoadRequestId += 1;
             this.fallbackEpgPrograms.set(null);
             this.isLoadingFallbackEpg.set(false);
@@ -1250,6 +1272,8 @@ export class StalkerLiveStreamLayoutComponent
     }
 
     toggleFavorite(item: StalkerItvChannel) {
+        if (this.favoritesReady === false) return;
+        const owner = personalScopeGeneration();
         const playlistId = this.stalkerStore.currentPlaylist()?._id;
         const providerId = firstNonBlankStalkerIdText(item.stream_id, item.id);
         const itemId = this.favorites.has(providerId)
@@ -1266,7 +1290,10 @@ export class StalkerLiveStreamLayoutComponent
             this.stalkerStore.removeFromFavorites(
                 itemId,
                 () => {
-                    if (this.stalkerStore.currentPlaylist()?._id !== playlistId)
+                    if (
+                        owner !== personalScopeGeneration() ||
+                        this.stalkerStore.currentPlaylist()?._id !== playlistId
+                    )
                         return;
                     this.favoritesRequestId++;
                     this.favorites.delete(itemId);
@@ -1276,7 +1303,10 @@ export class StalkerLiveStreamLayoutComponent
             );
         } else {
             this.stalkerStore.addToFavorites(favorite, () => {
-                if (this.stalkerStore.currentPlaylist()?._id !== playlistId)
+                if (
+                    owner !== personalScopeGeneration() ||
+                    this.stalkerStore.currentPlaylist()?._id !== playlistId
+                )
                     return;
                 this.favoritesRequestId++;
                 this.favorites.set(providerId, true);

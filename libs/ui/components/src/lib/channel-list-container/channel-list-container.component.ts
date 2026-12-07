@@ -29,6 +29,7 @@ import {
     resolveChannelEpgLookupKey,
     selectActive,
     selectFavorites,
+    selectFavoritesReady,
 } from '@iptvnator/m3u-state';
 import {
     BehaviorSubject,
@@ -476,6 +477,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly activeChannelUrl = computed(() => this.activeChannel()?.url);
 
     /** Set of favorite channel URLs for quick lookup */
+    readonly canFavorite = this.store.selectSignal(selectFavoritesReady);
     private readonly _favorites = this.store.selectSignal(selectFavorites);
     readonly favoriteIds = computed(() => new Set(this._favorites()));
 
@@ -504,7 +506,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         const epgInvalidations$ = [
-            this.epgService.epgAvailable$.pipe(filter((available) => available)),
+            this.epgService.epgAvailable$.pipe(
+                filter((available) => available)
+            ),
             ...(this.epgService.epgDataRefreshed$
                 ? [this.epgService.epgDataRefreshed$]
                 : []),
@@ -652,6 +656,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     onFavoriteToggled(event: { channel: Channel; event: MouseEvent }): void {
         event.event.stopPropagation();
+        if (!this.canFavorite()) return;
         this.store.dispatch(
             FavoritesActions.updateFavorites({ channel: event.channel })
         );
@@ -730,6 +735,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * Handles favorites reorder from drag-drop
      */
     onFavoritesReordered(channelIds: string[]): void {
+        if (!this.canFavorite()) return;
         this.store.dispatch(FavoritesActions.setFavorites({ channelIds }));
     }
 

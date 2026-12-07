@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
     effect,
     inject,
@@ -246,6 +247,23 @@ export class StalkerSearchComponent {
     readonly isSelectedVodFavorite = signal<boolean>(false);
 
     constructor() {
+        const switched = () => {
+            this.vodPlayback.retirePendingStart(this.currentPlaybackOwnerKey);
+            this.closeInlinePlayer();
+            this.vodPlayback.discardPendingPositionLoad();
+            this.selectedVodPosition.set(null);
+            this.isSelectedVodFavorite.set(false);
+            const item = this.vodDetailsItem();
+            if (item?.type === 'stalker')
+                void this.loadSelectedVodPosition(
+                    this.currentPlaylist()?._id ?? '',
+                    Number(item.data.id)
+                ).catch(() => undefined);
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
         this.currentPlaybackOwnerKey = this.playbackOwnerKey();
         effect(() => {
             const ownerKey = this.playbackOwnerKey();

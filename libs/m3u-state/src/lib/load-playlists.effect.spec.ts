@@ -53,6 +53,29 @@ describe('PlaylistEffects loadPlaylists$', () => {
 
     afterEach(() => jest.useRealTimers());
 
+    it('ignores inventory captured under a previous profile and accepts the fresh inventory', async () => {
+        const slow = new Subject<unknown[]>();
+        getAllPlaylists.mockReturnValueOnce(slow);
+        const results: unknown[] = [];
+        const subscription = effects.loadPlaylists$.subscribe((value) =>
+            results.push(value)
+        );
+        actions$.next(PlaylistActions.loadPlaylists());
+        actions$.next(PlaylistActions.personalScopeChanged());
+        slow.next([{ _id: 'old', favorites: ['old'] }]);
+        await jest.runAllTimersAsync();
+        expect(results).toEqual([]);
+        actions$.next(PlaylistActions.loadSharedPlaylists());
+        await jest.runAllTimersAsync();
+        expect(results).toEqual([
+            PlaylistActions.loadPlaylistsSuccess({
+                playlists: [],
+                authoritative: true,
+            }),
+        ]);
+        subscription.unsubscribe();
+    });
+
     it('waits for slow settings to register initial cleanup before publishing inventory', async () => {
         let finishSettings!: () => void;
         loadSettings.mockReturnValueOnce(

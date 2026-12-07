@@ -12,7 +12,11 @@ import { Store } from '@ngrx/store';
 import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    ChannelActions,
+    PlaylistActions,
+    selectFavoritesReady,
+} from '@iptvnator/m3u-state';
 import {
     ParentalLockService,
     PlaylistsService,
@@ -163,7 +167,13 @@ describe('ChannelListContainerComponent', () => {
                             .mockReturnValue(
                                 favoriteChannelIds$.asObservable()
                             ),
-                        selectSignal: jest.fn(() => signal(undefined)),
+                        selectSignal: jest.fn((selector) =>
+                            signal(
+                                selector === selectFavoritesReady
+                                    ? true
+                                    : undefined
+                            )
+                        ),
                     },
                 },
                 {
@@ -195,6 +205,30 @@ describe('ChannelListContainerComponent', () => {
             .compileComponents();
 
         fixture = TestBed.createComponent(ChannelListContainerComponent);
+    });
+
+    it('does not dispatch favorite edits or reorders before membership is ready', () => {
+        const component = fixture.componentInstance;
+        dispatch.mockClear();
+        const readiness = component.canFavorite as WritableSignal<boolean>;
+        readiness.set(false);
+        const channel = createChannel(
+            'synthetic-channel',
+            'https://streams.example.test/live'
+        );
+        component.onFavoriteToggled({
+            channel,
+            event: new MouseEvent('click'),
+        });
+        component.onFavoritesReordered([channel.url]);
+        expect(dispatch).not.toHaveBeenCalled();
+        readiness.set(true);
+        component.onFavoriteToggled({
+            channel,
+            event: new MouseEvent('click'),
+        });
+        component.onFavoritesReordered([channel.url]);
+        expect(dispatch).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the groups view (and its unlock row) when every group is withheld', () => {
@@ -600,12 +634,12 @@ describe('ChannelListContainerComponent', () => {
             fixture.componentInstance.channelList = [
                 createChannel('guide-news', 'https://example.com/news.m3u8'),
             ];
-            expect(fixture.componentInstance.channelIconMap().get('guide-news')).toBe(
-                'https://cdn.example.com/news.png'
-            );
-            expect(fixture.componentInstance.channelIconMap().has('guide-empty')).toBe(
-                false
-            );
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/news.png');
+            expect(
+                fixture.componentInstance.channelIconMap().has('guide-empty')
+            ).toBe(false);
 
             // Active EPG with entries ticks every 30 s.
             jest.advanceTimersByTime(30_000);

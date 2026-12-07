@@ -66,6 +66,7 @@ export class ChannelListItemComponent {
         )
     );
     readonly showFavoriteButton = input(false);
+    readonly canFavorite = input(true);
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);

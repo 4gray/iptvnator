@@ -31,6 +31,25 @@ const deferred = <T>() => {
 };
 
 describe('Stalker catalog hide watched', () => {
+    it('drops the outgoing profile snapshot and its pending read immediately', async () => {
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(100);
+        const old = deferred<PlaybackPositionData[]>();
+        const next = deferred<PlaybackPositionData[]>();
+        read.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
+        const pending = positions.refresh('a');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(positions.hasSnapshot()).toBe(false);
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(0);
+        old.resolve([position(1)]);
+        await pending;
+        expect(positions.hasSnapshot()).toBe(false);
+        next.resolve([]);
+        await next.promise;
+        await flush();
+        expect(positions.hasSnapshot()).toBe(true);
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(0);
+    });
+
     let runtimeUpdate: (row: PlaybackPositionData) => void;
     const read = jest.fn<Promise<PlaybackPositionData[]>, [string]>();
     const write = jest.fn<Promise<void>, [string, PlaybackPositionData]>();

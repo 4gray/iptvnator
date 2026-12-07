@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { computed, signal } from '@angular/core';
 import type {
     ExternalPlayerSession,
     ResolvedPortalPlayback,
@@ -77,6 +78,8 @@ function session(
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('openEpisodeExternally', () => {
+    afterEach(() => setActivePersonalScope('shared'));
+
     function host(active: ExternalPlayerSession | null) {
         const openExternalPlayback = jest.fn().mockResolvedValue(undefined);
         const closeSession = jest.fn().mockResolvedValue(undefined);
@@ -98,6 +101,72 @@ describe('openEpisodeExternally', () => {
             },
         };
     }
+
+    it('drops a forced episode launch after a profile switch while its predecessor closes', async () => {
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        const t = host(session());
+        let closed!: () => void;
+        t.closeSession.mockReturnValueOnce(
+            new Promise<void>((done) => (closed = done))
+        );
+        const pending = openEpisodeExternally(
+            t.host,
+            { ...PLAYBACK, startTime: 120 },
+            'mpv'
+        );
+        await flush();
+        setActivePersonalScope('shared');
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        closed();
+        await pending;
+        expect(t.openExternalPlayback).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+        'retires old pending launches and choices without clearing the incoming profile gate (return=%s)',
+        async (returned) => {
+            const t = host(null);
+            let settleOld!: () => void;
+            let settleIncoming!: () => void;
+            t.openExternalPlayback
+                .mockImplementationOnce(
+                    () => new Promise<void>((done) => (settleOld = done))
+                )
+                .mockImplementationOnce(
+                    () => new Promise<void>((done) => (settleIncoming = done))
+                );
+            const old = openEpisodeExternally(t.host, PLAYBACK, 'mpv');
+            const oldChoice = jest.fn();
+            queueEpisodeChoice(t.host, 'xtream-1:103', 'old', oldChoice);
+            await flush();
+            const pending = computed(() =>
+                isEpisodeLaunchPending('xtream-1:103')
+            );
+            expect(pending()).toBe(true);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returned) setActivePersonalScope('shared');
+            expect(pending()).toBe(false);
+            expect(isEpisodeLaunchPending('xtream-1:103')).toBe(false);
+            const incoming = openEpisodeExternally(t.host, PLAYBACK, 'mpv');
+            const nextChoice = jest.fn();
+            queueEpisodeChoice(t.host, 'xtream-1:103', 'incoming', nextChoice);
+            await flush();
+            expect(t.openExternalPlayback).toHaveBeenCalledTimes(2);
+            settleOld();
+            await old;
+            await flush();
+            expect(isEpisodeLaunchPending('xtream-1:103')).toBe(true);
+            expect(oldChoice).not.toHaveBeenCalled();
+            expect(nextChoice).not.toHaveBeenCalled();
+            settleIncoming();
+            await incoming;
+            await flush();
+            expect(nextChoice).toHaveBeenCalledWith('incoming');
+            expect(isEpisodeLaunchPending('xtream-1:103')).toBe(false);
+        }
+    );
 
     it('closes the running episode of this series before launching', async () => {
         const running = session();

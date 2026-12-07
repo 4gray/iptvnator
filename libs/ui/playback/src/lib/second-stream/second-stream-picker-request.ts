@@ -1,4 +1,4 @@
-import { effect, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, effect, inject, signal } from '@angular/core';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -6,6 +6,7 @@ import {
     type SecondStreamSelection,
 } from '@iptvnator/portal/shared/data-access';
 import { SourceActivityService } from '@iptvnator/services';
+import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -36,6 +37,13 @@ export class SecondStreamPickerRequest {
     readonly editing = signal(false);
 
     constructor() {
+        const window = inject(DOCUMENT).defaultView;
+        const switched = () => this.cancel();
+        window?.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() => {
+            window?.removeEventListener('iptvnator-profile-switched', switched);
+            this.cancel();
+        });
         effect(() => {
             if (this.editing() && this.current?.() === false) this.cancel();
         });
@@ -48,9 +56,13 @@ export class SecondStreamPickerRequest {
     }: PickerRequest): Promise<CompanionSlot | null> {
         if (this.editing()) return null;
         const route = this.route?.snapshot;
+        const scopeGeneration = personalScopeGeneration();
         const epoch = ++this.epoch;
         const requestCurrent = () =>
-            this.epoch === epoch && current() && this.route?.snapshot === route;
+            this.epoch === epoch &&
+            personalScopeGeneration() === scopeGeneration &&
+            current() &&
+            this.route?.snapshot === route;
         this.current = requestCurrent;
         this.editing.set(true);
         try {
@@ -85,7 +97,7 @@ export class SecondStreamPickerRequest {
             const selection = await firstValueFrom(this.ref.afterClosed(), {
                 defaultValue: undefined,
             });
-            this.ref = undefined;
+            if (this.epoch === epoch) this.ref = undefined;
             if (!selection) return null;
             const { item, catalogRevision } = selection;
             const allowed = () =>
@@ -99,9 +111,11 @@ export class SecondStreamPickerRequest {
                 ? data.slot
                 : null;
         } finally {
-            this.current = undefined;
-            this.ref = undefined;
-            this.editing.set(false);
+            if (this.epoch === epoch) {
+                this.current = undefined;
+                this.ref = undefined;
+                this.editing.set(false);
+            }
         }
     }
 
@@ -109,6 +123,8 @@ export class SecondStreamPickerRequest {
         this.epoch++;
         const ref = this.ref;
         this.ref = undefined;
+        this.current = undefined;
+        this.editing.set(false);
         ref?.close();
     }
 }
