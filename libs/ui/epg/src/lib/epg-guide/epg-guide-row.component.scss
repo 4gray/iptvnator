@@ -42,8 +42,8 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 0 12px 0 14px;
+    gap: var(--app-space-2-5);
+    padding: 0 var(--app-space-3) 0 14px;
     box-sizing: border-box;
     cursor: pointer;
     color: $text-primary;
@@ -95,7 +95,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 
     b {
         font-weight: 500;
@@ -157,7 +157,7 @@
     bottom: 7px;
     box-sizing: border-box;
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: var(--app-space-1-5) var(--app-space-2-5);
     border: 1px solid $line-strong;
     background: $surface-1;
     color: $text-primary;
@@ -166,7 +166,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
     // The width is set inline from the programme length; the container lets
     // the ON NOW tag adapt to it.
@@ -210,7 +210,7 @@
         padding-right: 18px;
     }
     &[data-tier='narrow'] {
-        padding: 6px 8px;
+        padding: var(--app-space-1-5) var(--app-space-2);
 
         .epg-guide-row__meta {
             display: none;
@@ -230,7 +230,7 @@
         bottom: 5px;
         flex-direction: row;
         align-items: center;
-        gap: 8px;
+        gap: var(--app-space-2);
         border-radius: 6px;
         padding: 0 9px;
     }
@@ -254,7 +254,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    column-gap: 6px;
+    column-gap: var(--app-space-1-5);
     min-width: 0;
     :host(.is-compact) & {
         // Compact blocks are one row: time, title, then the tag at the end.
@@ -304,7 +304,7 @@
         height: 5px;
         border-radius: 50%;
         background: $accent-live;
-        margin-right: 4px;
+        margin-right: var(--app-space-1);
         vertical-align: 1px;
     }
     :host(.is-compact) & {
@@ -322,7 +322,7 @@
     // A 30-minute block at the default zoom: "19:30 – 20:00" at the 11px
     // floor plus the dot fits only with a tighter gap and tracking.
     .epg-guide-row__meta {
-        column-gap: 4px;
+        column-gap: var(--app-space-1);
     }
 
     .epg-guide-row__time {

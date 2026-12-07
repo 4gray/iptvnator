@@ -11,7 +11,7 @@
     z-index: var(--app-z-floating);
     width: 300px;
     max-width: calc(100vw - 96px);
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     font-size: var(--app-text-sm);
     line-height: 1.4;
 }
