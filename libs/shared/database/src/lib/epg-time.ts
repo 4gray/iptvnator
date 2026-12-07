@@ -17,9 +17,13 @@ export const EPG_NAMED_OFFSETS = {
     PDT: '-07:00',
 } as const;
 
-// Match the fixed offsets the renderer understood in older cached listings.
-// A numeric offset may also have an explicit GMT or UTC prefix.
-const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?|${Object.keys(EPG_NAMED_OFFSETS).join('|')}`;
+// Accept unpadded offsets present in older cached listings. Normalize them
+// before parseISO, which expects two-digit hours and minutes.
+const OFFSET_HOURS = String.raw`[01]\d|2[0-3]|\d`;
+const NUMERIC_OFFSET = new RegExp(
+    String.raw`^([+-])(${OFFSET_HOURS})(?::([0-5]?\d)|([0-5]\d))?$`
+);
+const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:${OFFSET_HOURS})(?::[0-5]?\d|[0-5]\d)?|${Object.keys(EPG_NAMED_OFFSETS).join('|')}`;
 const COMPACT_DATE_TIME = new RegExp(
     String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(${TIMESTAMP_ZONE}))?$`,
     'i'
@@ -34,7 +38,19 @@ function parseWallTime(dateTime: string, zone = 'Z'): number {
     const upperZone = zone.toUpperCase();
     const offset =
         EPG_NAMED_OFFSETS[upperZone as keyof typeof EPG_NAMED_OFFSETS] ??
-        upperZone.replace(/^(GMT|UTC)\s*/, '');
+        upperZone
+            .replace(/^(GMT|UTC)\s*/, '')
+            .replace(
+                NUMERIC_OFFSET,
+                (
+                    _,
+                    sign: string,
+                    hour: string,
+                    colonMinute?: string,
+                    compactMinute?: string
+                ) =>
+                    `${sign}${hour.padStart(2, '0')}:${(colonMinute ?? compactMinute ?? '0').padStart(2, '0')}`
+            );
     // SQLite rounds extra fractional digits. Truncate them to the precision
     // the renderer uses before both import and comparison.
     const normalized = dateTime.replace(/(\.\d{3})\d+$/, '$1') + offset;

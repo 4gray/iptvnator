@@ -476,6 +476,7 @@ describe('EpgDatabase', () => {
             'Lowercase Correction',
             'Whitespace Archive',
             'Named Zone Archive',
+            'Short GMT Offset Archive',
         ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);

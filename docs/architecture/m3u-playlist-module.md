@@ -2092,6 +2092,7 @@ deduplication key use the existing metadata upsert, which skips unchanged rows.
 Import, archive expiry and guide queries share timestamp normalization for
 legacy values. It supports minute-precision compact XMLTV, numeric offsets and
 the fixed abbreviations recognized by the renderer, including EST and EDT.
+Legacy unpadded numeric offsets such as `GMT+1` are normalized to UTC.
 Missing offsets mean UTC. Validated ISO times with UTC and numeric offsets use
 SQLite's native conversion. Invalid calendar dates cannot extend cached coverage.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop

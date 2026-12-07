@@ -236,6 +236,11 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             'Named Zone Archive'
         );
         seedCachedProgramme(
+            daysAgoIso(1, 19, 0, false).replace('T', ' ').replace('Z', ' GMT+1'),
+            daysAgoIso(1, 20, 0, false).replace('T', ' ').replace('Z', ' GMT+1'),
+            'Short GMT Offset Archive'
+        );
+        seedCachedProgramme(
             hour(8).replace('T', ' ').replace('Z', ' EST'),
             hour(9).replace('T', ' ').replace('Z', ' EST'),
             'Covered Named Zone Slot'
