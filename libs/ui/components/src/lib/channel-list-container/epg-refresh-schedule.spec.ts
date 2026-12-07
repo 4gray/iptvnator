@@ -3,6 +3,7 @@ import {
     EPG_REFRESH_BOUNDARY_GRACE_MS,
     EPG_REFRESH_GAP_DELAY_MS,
     EPG_REFRESH_MAX_DELAY_MS,
+    EPG_UNKNOWN_COVERAGE_MS,
     EpgGapTracker,
     EPG_REFRESH_MIN_DELAY_MS,
     EpgRefreshTimer,
@@ -52,10 +53,7 @@ describe('nextEpgRefreshDelayMs', () => {
             EPG_REFRESH_MAX_DELAY_MS
         );
         expect(
-            nextEpgRefreshDelayMs(
-                new Map([['b', program('not a date')]]),
-                NOW
-            )
+            nextEpgRefreshDelayMs(new Map([['b', program('not a date')]]), NOW)
         ).toBe(EPG_REFRESH_MAX_DELAY_MS);
     });
 
@@ -86,28 +84,37 @@ describe('gaps in a guide', () => {
         );
     });
 
-    it('treats only channels that showed a programme as gaps', () => {
+    it('treats a channel guided before as a gap whenever it shows nothing', () => {
         const tracker = new EpgGapTracker();
-        const aired = program('2026-04-11T11:00:00.000Z');
-
-        // `b` is not in this guide at all: never a gap.
+        const t0 = NOW;
         expect(
             tracker.hasGaps(
-                new Map<string, EpgProgram | null>([
-                    ['a', aired],
-                    ['b', null],
-                ])
+                new Map([['a', program('2026-04-11T11:00:00.000Z')]]),
+                t0
             )
         ).toBe(false);
         expect(
             tracker.hasGaps(
-                new Map<string, EpgProgram | null>([
-                    ['a', null],
-                    ['b', null],
-                ])
+                new Map<string, EpgProgram | null>([['a', null]]),
+                t0 + 60 * 60_000
             )
         ).toBe(true);
+    });
 
+    it('polls a never-guided channel for a while, then treats it as not covered', () => {
+        const tracker = new EpgGapTracker();
+        const t0 = NOW;
+        const empty = new Map<string, EpgProgram | null>([['b', null]]);
+
+        // Opened between two programmes: the next one must still be found.
+        expect(tracker.hasGaps(empty, t0)).toBe(true);
+        expect(tracker.hasGaps(empty, t0 + EPG_UNKNOWN_COVERAGE_MS - 1)).toBe(
+            true
+        );
+        // Still nothing after the window: not in this guide.
+        expect(tracker.hasGaps(empty, t0 + EPG_UNKNOWN_COVERAGE_MS)).toBe(
+            false
+        );
     });
 });
 

@@ -70,25 +70,44 @@ export class EpgRefreshTimer {
 }
 
 /**
- * Remembers which channels have shown a programme, so a
- * later `null` for one of them reads as a gap in its guide rather than a
- * channel the guide does not cover.
+ * A channel that has shown no programme yet may simply be in a gap of its
+ * guide (the list opened between two programmes). Keep the short poll for
+ * this long before reading it as a channel the guide does not cover.
+ */
+export const EPG_UNKNOWN_COVERAGE_MS = 10 * 60_000;
+
+/**
+ * Remembers which channels have shown a programme, so a later `null` for
+ * one of them reads as a gap in its guide. A channel that has only ever
+ * answered `null` counts as a gap for `EPG_UNKNOWN_COVERAGE_MS` after its
+ * first such answer, then as not covered by the guide.
  */
 export class EpgGapTracker {
     // Kept across refreshes and list changes: a channel id stands for the
     // same guide channel, and a reset would hide a gap until it shows a
     // programme again.
     private readonly guided = new Set<string>();
+    private readonly firstEmptyAt = new Map<string, number>();
 
-    /** Records `epgMap` and reports whether a guided channel has no programme. */
-    hasGaps(epgMap: ReadonlyMap<string, EpgProgram | null>): boolean {
+    /** Records `epgMap` and reports whether any channel may be in a gap. */
+    hasGaps(
+        epgMap: ReadonlyMap<string, EpgProgram | null>,
+        nowMs = Date.now()
+    ): boolean {
         let gaps = false;
         for (const [channelId, program] of epgMap) {
             if (program) {
                 this.guided.add(channelId);
-            } else if (this.guided.has(channelId)) {
-                gaps = true;
+                this.firstEmptyAt.delete(channelId);
+                continue;
             }
+            if (this.guided.has(channelId)) {
+                gaps = true;
+                continue;
+            }
+            const since = this.firstEmptyAt.get(channelId) ?? nowMs;
+            this.firstEmptyAt.set(channelId, since);
+            if (nowMs - since < EPG_UNKNOWN_COVERAGE_MS) gaps = true;
         }
         return gaps;
     }
