@@ -23,26 +23,27 @@ import { EpgImportStaging } from './epg-import-staging';
 export class EpgDatabase {
     private readonly db: BetterSqlite3.Database;
     private readonly knownChannelIds = new Set<string>();
-    private legacyDedupCleanupPending = false;
     private readonly insertChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
     private readonly archiveChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
-    private insertProgramStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
     private readonly deleteExpiredProgrammesStmt: BetterSqlite3.Statement;
-    private canUpsertProgrammes: boolean;
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
         this.db.pragma('foreign_keys = ON');
         this.db.pragma('journal_mode = WAL');
         this.db.pragma('busy_timeout = 5000');
-        this.db.function('xmltv_legacy_epoch', { deterministic: true }, (value) => {
-            if (typeof value !== 'string') return null;
-            const iso = parseXmltvDate(value);
-            return iso ? Date.parse(iso) / 1000 : null;
-        });
+        this.db.function(
+            'xmltv_legacy_epoch',
+            { deterministic: true },
+            (value) => {
+                if (typeof value !== 'string') return null;
+                const iso = parseXmltvDate(value);
+                return iso ? Date.parse(iso) / 1000 : null;
+            }
+        );
         // Match the DB worker's WAL tuning so large multi-hundred-thousand-row
         // EPG commits don't thrash a 2 MiB default page cache or fsync every
         // checkpoint while holding the single SQLite writer lock. Kill switch:
@@ -91,21 +92,6 @@ export class EpgDatabase {
               )
         `);
 
-        // Guard against duplicate entries when the clearFirst logic misses old
-        // rows. The same channel + start + title + source is treated as the
-        // same programme — a later import with a corrected stop time simply
-        // updates the earlier row. `source_url` is part of the key so that
-        // programmes imported from different EPG sources that happen to share
-        // channel_id/start/title stay isolated: the query layer scopes by
-        // source_url, and source-scoped deletes must not clobber another
-        // source's rows.
-        // The upsert (instead of INSERT OR REPLACE) keeps the epg_programs_fts
-        // triggers consistent: REPLACE deletes rows without firing the delete
-        // trigger unless recursive_triggers is enabled, leaving ghost FTS rows.
-        this.canUpsertProgrammes = this.ensureProgramDedupIndex();
-
-        this.insertProgramStmt = this.prepareProgramInsert();
-
         this.deleteOrphanChannelsForSourceStmt = this.db.prepare(`
             DELETE FROM epg_channels
             WHERE source_url = ?
@@ -137,15 +123,24 @@ export class EpgDatabase {
         refreshSource = false
     ): void {
         const applyBatch = (batch: ParsedChannel[]) => {
-            this.dropLegacyDedupIndexIfPending();
             if (refreshSource) {
+                this.db
+                    .prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup')
+                    .run();
                 const cutoff = new Date();
                 cutoff.setUTCHours(0, 0, 0, 0);
                 cutoff.setUTCDate(cutoff.getUTCDate() - 7);
                 const archiveCutoff = cutoff.getTime() / 1000;
                 this.archiveChannelSourcesStmt.run(sourceUrl);
-                restoreSurvivingChannelMetadata(this.db, sourceUrl, archiveCutoff);
-                this.deleteExpiredProgrammesStmt.run({ sourceUrl, archiveCutoff });
+                restoreSurvivingChannelMetadata(
+                    this.db,
+                    sourceUrl,
+                    archiveCutoff
+                );
+                this.deleteExpiredProgrammesStmt.run({
+                    sourceUrl,
+                    archiveCutoff,
+                });
                 this.deleteExpiredChannelSourcesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
@@ -193,10 +188,23 @@ export class EpgDatabase {
         sourceUrl: string,
         strict = false
     ): number {
+        return this.writeProgrammeBatch(
+            programs,
+            sourceUrl,
+            strict,
+            this.prepareProgramInsert(this.hasProgramDedupIndex())
+        );
+    }
+
+    private writeProgrammeBatch(
+        programs: ParsedProgram[],
+        sourceUrl: string,
+        strict: boolean,
+        insertProgramme: BetterSqlite3.Statement
+    ): number {
         let insertedCount = 0;
 
         const applyBatch = (batch: ParsedProgram[]) => {
-            this.dropLegacyDedupIndexIfPending();
             for (const program of batch) {
                 if (!this.knownChannelIds.has(program.channel)) continue;
 
@@ -208,7 +216,7 @@ export class EpgDatabase {
                 const episodeNum = program.episodeNum?.[0]?.value || null;
 
                 try {
-                    this.insertProgramStmt.run(
+                    insertProgramme.run(
                         program.channel,
                         program.start,
                         program.stop,
@@ -239,26 +247,35 @@ export class EpgDatabase {
     }
 
     createImport(sourceUrl: string): EpgImportStaging {
+        let upsertProgramme: BetterSqlite3.Statement;
         return new EpgImportStaging(
             this.db,
             (channels, clear) =>
                 this.insertChannels(channels, sourceUrl, clear),
             (programmes) => {
-                this.insertPrograms(programmes, sourceUrl, true);
+                this.writeProgrammeBatch(
+                    programmes,
+                    sourceUrl,
+                    true,
+                    upsertProgramme
+                );
             },
             () => {
-                if (!this.canUpsertProgrammes && this.ensureProgramDedupIndex()) {
-                    this.canUpsertProgrammes = true;
-                    this.insertProgramStmt = this.prepareProgramInsert();
+                // Reconcile and remove covered variants before enforcing
+                // uniqueness. Opening a legacy DB leaves its archive intact.
+                this.db
+                    .prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS)
+                    .run({ sourceUrl });
+                this.db.exec(RECONCILE_CACHED_EPG_PROGRAMME_KEYS);
+                this.db
+                    .prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES)
+                    .run({ sourceUrl });
+                if (!this.hasProgramDedupIndex()) {
+                    this.db.prepare(DELETE_DUPLICATE_EPG_PROGRAMMES).run();
+                    this.db.exec(`CREATE UNIQUE INDEX idx_epg_programs_dedup_v2
+                        ON epg_programs(channel_id, start, title, source_url)`);
                 }
-                if (this.canUpsertProgrammes) {
-                    this.db.prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS).run({ sourceUrl });
-                    this.db.exec(RECONCILE_CACHED_EPG_PROGRAMME_KEYS);
-                }
-                this.db.prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES).run({
-                    sourceUrl,
-                    canUpsert: this.canUpsertProgrammes ? 1 : 0,
-                });
+                upsertProgramme = this.prepareProgramInsert(true);
             }
         );
     }
@@ -267,9 +284,10 @@ export class EpgDatabase {
         this.db.close();
     }
 
-    private prepareProgramInsert(): BetterSqlite3.Statement {
+    private prepareProgramInsert(upsert: boolean): BetterSqlite3.Statement {
+        // Upsert fires the normal update triggers for the FTS index.
         return this.db.prepare(
-            this.canUpsertProgrammes
+            upsert
                 ? `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
@@ -290,79 +308,15 @@ export class EpgDatabase {
         );
     }
 
-    /**
-     * Create the unique (channel_id, start, title, source_url) dedup index.
-     *
-     * Databases that predate the index may already contain duplicate rows —
-     * exactly the situation the index is meant to prevent — so those are
-     * removed first; a plain `CREATE UNIQUE INDEX` would otherwise throw in
-     * this constructor and permanently break EPG imports for upgrading users.
-     *
-     * The `_v2` name migrates users off the earlier source-blind index
-     * (`idx_epg_programs_dedup` on `channel_id, start, title`), which
-     * collapsed programmes imported from different EPG sources that shared
-     * those three columns. The old index is dropped so it can no longer
-     * enforce the source-blind uniqueness.
-     *
-     * Returns false when the index could not be created, in which case the
-     * insert statement falls back to the previous plain-INSERT behaviour.
-     */
-    private dropLegacyDedupIndexIfPending(): void {
-        if (!this.legacyDedupCleanupPending) {
-            return;
-        }
-        this.db.prepare(`DROP INDEX IF EXISTS idx_epg_programs_dedup`).run();
-        this.legacyDedupCleanupPending = false;
-    }
-
-    private ensureProgramDedupIndex(): boolean {
-        let v2Exists = false;
-        try {
-            v2Exists = Boolean(
-                this.db
-                    .prepare(
-                        `SELECT 1 FROM sqlite_master
-                         WHERE type = 'index' AND name = 'idx_epg_programs_dedup_v2'`
-                    )
-                    .get()
-            );
-            if (!v2Exists) {
-                this.db
-                    .prepare(`DROP INDEX IF EXISTS idx_epg_programs_dedup`)
-                    .run();
-                this.db.prepare(DELETE_DUPLICATE_EPG_PROGRAMMES).run();
-                this.db
-                    .prepare(
-                        `CREATE UNIQUE INDEX idx_epg_programs_dedup_v2
-                         ON epg_programs(channel_id, start, title, source_url)`
-                    )
-                    .run();
-                v2Exists = true;
-            }
-        } catch {
-            return v2Exists;
-        }
-
-        // Databases upgraded across intermediate releases can still carry the
-        // legacy source-blind `idx_epg_programs_dedup` alongside `_v2`. Only
-        // check `sqlite_master` at open time so another SQLite writer cannot
-        // stall XMLTV download start, then drop the legacy index inside the
-        // publication write transaction while keeping `_v2` upsert mode active.
-        try {
-            const legacyExists = this.db
+    private hasProgramDedupIndex(): boolean {
+        return Boolean(
+            this.db
                 .prepare(
                     `SELECT 1 FROM sqlite_master
-                     WHERE type = 'index' AND name = 'idx_epg_programs_dedup'`
+            WHERE type = 'index' AND name = 'idx_epg_programs_dedup_v2'`
                 )
-                .get();
-            if (legacyExists) {
-                this.legacyDedupCleanupPending = true;
-            }
-        } catch {
-            // Keep `_v2` upsert mode active if reading sqlite_master failed.
-        }
-
-        return true;
+                .get()
+        );
     }
 }
 

@@ -171,6 +171,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         );
         expect(result.parsedProgrammes).toBe(13);
         expect(result.stagedProgrammes).toBe(11);
+        expect(result.completedProgrammes).toBe(result.stagedProgrammes);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');

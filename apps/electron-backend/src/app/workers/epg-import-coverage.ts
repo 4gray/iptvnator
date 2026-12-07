@@ -48,7 +48,8 @@ export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
         SELECT id FROM (
             SELECT id, ROW_NUMBER() OVER (
                 PARTITION BY channel_id, start, title, source_url
-                ORDER BY COALESCE(${programmeEpoch('stop')} > ${programmeEpoch('start')}, 0) DESC,
+                ORDER BY CASE WHEN ${programmeEpoch('stop')} > ${programmeEpoch('start')}
+                              THEN ${programmeEpoch('stop')} END DESC,
                          id
             ) AS priority
             FROM epg_programs
@@ -149,14 +150,14 @@ export const DELETE_OVERLAPPED_EPG_PROGRAMMES = `
     DELETE FROM epg_programs
     WHERE id IN (
         SELECT cached.id FROM cached
-        WHERE (@canUpsert = 0 OR NOT EXISTS (
+        WHERE NOT EXISTS (
             SELECT 1 FROM temp.epg_import_programmes AS incoming
             WHERE incoming.channel_id = cached.channel_id
               AND incoming.start_at = cached.start_at
               AND incoming.start = cached.start
               AND incoming.title = cached.title
               AND (incoming.stop_at IS NOT NULL OR cached.end_at IS NULL)
-        ))
+        )
         AND ${overlapsIncomingCoverage('cached.channel_id', 'cached.start_at', 'cached.end_at')}
     )
 `;

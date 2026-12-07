@@ -69,6 +69,7 @@ export async function runScenarioWorker(
     let progressEvents = 0;
     let stagedProgrammes: number | undefined;
     let parsedProgrammes: number | undefined;
+    let completedProgrammes: number | undefined;
     const commitProgressCounts: number[] = [];
     let workerError: string | undefined;
     let readDuringPublish: unknown;
@@ -103,6 +104,7 @@ export async function runScenarioWorker(
                     });
                 } else if (message.type === 'EPG_PROGRESS') {
                     progressEvents++;
+                    parsedProgrammes = message.stats?.totalPrograms;
                     if (
                         cancel === 'download' &&
                         message.stats.totalPrograms >= 1000
@@ -132,7 +134,7 @@ export async function runScenarioWorker(
                 ) {
                     workerError = message.error;
                     metrics = message.testMetrics;
-                    parsedProgrammes = message.stats?.totalPrograms;
+                    completedProgrammes = message.stats?.totalPrograms;
                     finish(message.type);
                 }
             });
@@ -147,6 +149,7 @@ export async function runScenarioWorker(
             progressEvents,
             stagedProgrammes,
             parsedProgrammes,
+            completedProgrammes,
             commitProgressCounts,
             workerError,
             readDuringPublish,

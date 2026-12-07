@@ -2094,6 +2094,8 @@ equivalent cached starts on the same listing, including old ISO values without
 a zone or with a compact offset, and updates those rows with canonical UTC times.
 Duplicate cached keys for the same instant are consolidated. When the feed
 lists only the start, the latest usable end outside incoming coverage wins.
+On older databases, publication resolves coverage before enforcing the
+source-aware unique index. A failed publication rolls back the index upgrade.
 A cached listing with no usable end is matched at its start. It stays available
 in gaps and on repeated imports that still list it. Coverage uses the last
 dated listing for each channel, start instant and title. Later start-only copies
@@ -2101,7 +2103,8 @@ can update the metadata without erasing that coverage.
 Timestamps use the renderer's truncated millisecond precision, so fractional
 seconds cannot cross a coverage boundary when SQLite compares them. UTF-8 decoding
 retains partial code points across decoded stream chunks. Parsing reports the
-raw programme count, while saving reports the deduplicated staged count. Success is sent only after commit and
+raw programme count, while saving and completion report the deduplicated
+staged count. Success is sent only after commit and
 connection close. A feed with no channels remains an error.
 
 Temporary storage grows with the serialized feed (in addition to live database

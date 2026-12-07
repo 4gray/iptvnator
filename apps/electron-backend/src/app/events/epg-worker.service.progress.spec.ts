@@ -301,7 +301,7 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             });
             worker.emit('message', {
                 type: 'EPG_COMPLETE',
-                stats: { totalChannels: 12, totalPrograms: 25000 },
+                stats: { totalChannels: 12, totalPrograms: 18000 },
             });
             await fetchPromise;
 
@@ -333,7 +333,7 @@ describe('EpgWorkerService timeout and progress reporting', () => {
                 }),
                 expect.objectContaining({
                     status: 'complete',
-                    stats: { totalChannels: 12, totalPrograms: 25000 },
+                    stats: { totalChannels: 12, totalPrograms: 18000 },
                 }),
             ]);
         });
