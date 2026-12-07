@@ -33,30 +33,25 @@ export function toEpgProgramFromRow(row: EpgProgramRow): EpgProgram {
     };
 }
 
-/**
- * A programme is only usable once its start/stop are non-empty AND parse to
- * a real instant — a malformed XMLTV timestamp must not reach the renderer
- * as a bogus block.
- */
+/** A renderable programme has two valid instants and a positive duration. */
 export function isValidEpgProgram(program: EpgProgram): boolean {
-    return Boolean(
-        program.start &&
-        program.stop &&
-        !Number.isNaN(new Date(program.start).getTime()) &&
-        !Number.isNaN(new Date(program.stop).getTime())
-    );
+    return Date.parse(program.stop) > Date.parse(program.start);
 }
 
 /** Read persisted ISO dates as UTC instants at the renderer's precision. */
 export function epgSlotInstant(timestamp: SQLWrapper) {
     const decimal = sql`instr(${timestamp}, '.')`;
     const fraction = sql`substr(${timestamp}, ${decimal} + 1)`;
+    const time = sql`replace(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
+        THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
+        ELSE ${timestamp} END, 't', 'T')`;
+    const compactOffset = sql`substr(${timestamp}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
     return sql`CASE
         WHEN ${timestamp} GLOB '????-??-??T??:??:??.???Z' THEN julianday(${timestamp})
         WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
-            julianday(replace(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
-                THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
-                ELSE ${timestamp} END, 't', 'T'))
+            julianday(CASE WHEN ${compactOffset}
+                THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${timestamp}, -2)
+                ELSE ${time} END)
     END`;
 }
 

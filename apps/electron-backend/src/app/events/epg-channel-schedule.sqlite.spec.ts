@@ -111,6 +111,8 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('mixed-formats', -672, 47);
         seedSlots('fractional-slots', 0, 0);
         seedSlots('legacy-winners', 0, 2);
+        seedSlots('invalid-intervals-with-archive', 0, 19);
+        seedSlots('invalid-intervals-only', 0, -1);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -157,7 +159,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         }
         for (const [slot, start, stop] of [
             [0, '2026-06-21t13:00:00 +01:00', '2026-06-21t12:31:00 +00:00'],
-            [1, '2026-06-21T12:30:00', '2026-06-21T13:01:00'],
+            [1, '2026-06-21T12:30:00', '2026-06-21T14:01:00+0100'],
             [2, '2026-06-21T13:00:00.000Z', '2026-06-21T13:30:00.0019Z'],
         ]) {
             insert.run(
@@ -175,6 +177,20 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Slot 2',
             'https://guide.example.com/third.xml'
         );
+        for (const [channel, count] of [
+            ['invalid-intervals-with-archive', CHANNEL_SCHEDULE_LIMIT],
+            ['invalid-intervals-only', 2],
+        ] as const) {
+            for (let i = 0; i < count; i++) {
+                insert.run(
+                    channel,
+                    '2026-06-21t12:20:00z',
+                    i % 2 ? '2026-06-21t12:20:00z' : '2026-06-21t12:15:00z',
+                    `Invalid Slot ${i}`,
+                    SOURCE_URL
+                );
+            }
+        }
         split.close();
     });
 
@@ -261,6 +277,22 @@ describe('EpgQueryService single-channel schedule window', () => {
         expect(
             await guide.getProgramCoverage({ ...window, fromMs: end })
         ).toEqual([]);
+    });
+
+    it('excludes nonpositive intervals from schedule limits and guide coverage', async () => {
+        expect(await titles('invalid-intervals-with-archive')).toEqual(
+            Array.from({ length: 20 }, (_, i) => `Slot ${i}`)
+        );
+        const guide = new EpgGuideQueryService(service);
+        const window = {
+            channelIds: ['invalid-intervals-only'],
+            fromMs: FIRST_SLOT_MS,
+            toMs: FIRST_SLOT_MS + SLOT_MS,
+        };
+        expect(await guide.getProgramCoverage(window)).toEqual([]);
+        expect(await guide.getProgramsForChannels(window)).toEqual({
+            'invalid-intervals-only': [],
+        });
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {

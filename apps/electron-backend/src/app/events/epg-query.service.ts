@@ -579,8 +579,7 @@ export class EpgQueryService {
                 .where(
                     this.withProgramSourceScope(
                         sql`${eq(channel, channelId)}
-                            AND ${startTime} IS NOT NULL
-                            AND ${stopTime} IS NOT NULL`,
+                            AND ${stopTime} > ${startTime}`,
                         sourceUrls,
                         options
                     )

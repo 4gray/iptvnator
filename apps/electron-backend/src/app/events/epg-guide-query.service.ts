@@ -78,12 +78,15 @@ export function guideWindowCondition(
     epgIds: string[],
     window: NormalizedGuideWindow
 ): SQL {
+    const startTime = epgSlotInstant(schema.epgPrograms.start);
+    const stopTime = epgSlotInstant(schema.epgPrograms.stop);
     const overlap = and(
         inArray(schema.epgPrograms.channelId, epgIds),
         lt(schema.epgPrograms.start, window.toSlackIso),
         gt(schema.epgPrograms.stop, window.fromSlackIso),
-        sql`${epgSlotInstant(schema.epgPrograms.start)} < julianday(${window.toIso})`,
-        sql`${epgSlotInstant(schema.epgPrograms.stop)} > julianday(${window.fromIso})`
+        sql`${startTime} < julianday(${window.toIso})`,
+        sql`${stopTime} > julianday(${window.fromIso})`,
+        sql`${stopTime} > ${startTime}`
     ) as SQL;
     if (window.sourceUrls.length === 0) {
         return overlap;

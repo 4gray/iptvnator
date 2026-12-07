@@ -472,7 +472,7 @@ describe('EpgDatabase', () => {
             'Inside UTC Retention',
             'Updated Legacy Schedule',
             'Lowercase Correction',
-            'Lowercase Archive',
+            'Whitespace Archive',
         ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);

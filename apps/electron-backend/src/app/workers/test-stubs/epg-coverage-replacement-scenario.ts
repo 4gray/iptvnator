@@ -121,10 +121,6 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             { name: 'Long Gap', hours: 25, day: 5 },
             { name: 'Same-Day Gap', hours: 6, day: 0 },
         ];
-        const gapDate = (day: number, hour: number) =>
-            new Date(
-                Date.parse(daysAgoIso(day, 0)) + hour * 3_600_000
-            ).toISOString();
         const testChannels = [
             ...gaps.map(({ name }) => makeChannel(name)),
             makeChannel('ch-precision'),
@@ -163,12 +159,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             [
                 programme('duplicate', 11, 12, 'Archived After Correction'),
                 ...gaps.map(({ name, day }) =>
-                    makeProgram(
-                        name,
-                        gapDate(day, 2),
-                        gapDate(day, 3),
-                        name + ' Archive'
-                    )
+                    programme(name, 2, 3, name + ' Archive', day)
                 ),
                 makeProgram(
                     'ch-precision',
@@ -234,9 +225,9 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         );
         insertOldProgramme.run(
             'legacy',
-            hour(15).toLowerCase(),
-            hour(16).toLowerCase(),
-            'Lowercase Archive',
+            daysAgoIso(1, 15).replace('T', '\t').replace('.000Z', '.0019Z'),
+            daysAgoIso(1, 16).replace('T', '\t'),
+            'Whitespace Archive',
             sourceA
         );
         insertOldProgramme.run(
@@ -299,13 +290,8 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ),
             ...gaps.flatMap(({ name, hours, day }) => [
                 // Feed order is intentionally reversed for these channels.
-                makeProgram(
-                    name,
-                    gapDate(day, 1 + hours),
-                    gapDate(day, 2 + hours),
-                    'Right Slot'
-                ),
-                makeProgram(name, gapDate(day, 0), gapDate(day, 1), 'Left Slot'),
+                programme(name, 1 + hours, 2 + hours, 'Right Slot', day),
+                programme(name, 0, 1, 'Left Slot', day),
             ]),
             makeProgram(
                 'ch-precision',

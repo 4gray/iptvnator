@@ -50,7 +50,7 @@ const XMLTV_DATE =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-](?:[01]\d|2[0-3])[0-5]\d))?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_TIME =
-    /^(\d{4}-\d{2}-\d{2})[Tt ]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/;
+    /^(\d{4}-\d{2}-\d{2})[Tt\s]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*([Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/;
 
 /** Parse basic XMLTV timestamps and ISO variants. Missing offsets mean UTC. */
 export function parseXmltvDate(input: string): string {
