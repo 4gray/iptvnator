@@ -23,6 +23,7 @@ const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
 const mockGetDatabase = jest.fn();
+const epgDatabasePath = '/synthetic/profile/iptvnator.db';
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -191,7 +192,9 @@ describe('database worker IPC contract', () => {
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
-        mockGetDatabase.mockReset().mockResolvedValue({});
+        mockGetDatabase.mockReset().mockResolvedValue({
+            $client: { name: epgDatabasePath },
+        });
 
         await importDatabaseEventModules();
     });
@@ -222,7 +225,13 @@ describe('database worker IPC contract', () => {
 
             await handler(ipcEvent, ...args);
 
-            if (forwardsEvents) {
+            if (operation === 'DB_SEARCH_EPG_PROGRAMS') {
+                expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+                    operation,
+                    payload,
+                    { epgDatabasePath }
+                );
+            } else if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,

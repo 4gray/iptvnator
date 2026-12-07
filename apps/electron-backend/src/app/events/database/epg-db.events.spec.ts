@@ -1,6 +1,8 @@
 const getDatabase = jest.fn();
 const request = jest.fn();
 const writeWorkerRequest = jest.fn();
+const epgDatabasePath = '/synthetic/profile/iptvnator.db';
+const database = { $client: { name: epgDatabasePath } };
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -51,7 +53,7 @@ function getIpcMainHandler(channel: string): (...args: unknown[]) => unknown {
 describe('epg-db.events', () => {
     beforeEach(async () => {
         jest.resetModules();
-        getDatabase.mockReset();
+        getDatabase.mockReset().mockResolvedValue(database);
         request.mockReset();
         writeWorkerRequest.mockReset();
         const { ipcMain } = jest.requireMock('electron') as {
@@ -80,8 +82,8 @@ describe('epg-db.events', () => {
     it('uses the dedicated read-only worker after the schema is ready', async () => {
         let openSchema!: () => void;
         getDatabase.mockReturnValue(
-            new Promise<void>((resolve) => {
-                openSchema = resolve;
+            new Promise<typeof database>((resolve) => {
+                openSchema = () => resolve(database);
             })
         );
         request.mockResolvedValue([{ title: 'Synthetic Bulletin' }]);
@@ -96,19 +98,21 @@ describe('epg-db.events', () => {
         await expect(result).resolves.toEqual([
             { title: 'Synthetic Bulletin' },
         ]);
-        expect(request).toHaveBeenCalledWith('DB_SEARCH_EPG_PROGRAMS', {
-            term: 'news',
-            limit: 25,
-        });
+        expect(request).toHaveBeenCalledWith(
+            'DB_SEARCH_EPG_PROGRAMS',
+            { term: 'news', limit: 25 },
+            { epgDatabasePath }
+        );
         expect(writeWorkerRequest).not.toHaveBeenCalled();
     });
 
     it('preserves the default search limit', async () => {
         request.mockResolvedValue([]);
         await getIpcMainHandler('DB_SEARCH_EPG_PROGRAMS')({}, 'news');
-        expect(request).toHaveBeenCalledWith('DB_SEARCH_EPG_PROGRAMS', {
-            term: 'news',
-            limit: 50,
-        });
+        expect(request).toHaveBeenCalledWith(
+            'DB_SEARCH_EPG_PROGRAMS',
+            { term: 'news', limit: 50 },
+            { epgDatabasePath }
+        );
     });
 });

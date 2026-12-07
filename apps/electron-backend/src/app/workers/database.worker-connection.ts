@@ -58,8 +58,10 @@ function getDrizzleFactory(): (typeof import('drizzle-orm/better-sqlite3'))['dri
 }
 
 export const Database = loadBetterSqlite3();
-export const isEpgSearchWorker =
-    (workerData as { epgSearchOnly?: boolean } | undefined)?.epgSearchOnly === true;
+const startup = workerData as
+    | { epgSearchOnly?: boolean; epgDatabasePath?: string }
+    | undefined;
+export const isEpgSearchWorker = startup?.epgSearchOnly === true;
 
 let db: AppDatabase | null = null;
 let sqlite: BetterSqlite3.Database | null = null;
@@ -90,7 +92,10 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
         return db;
     }
 
-    const filePath = getIptvnatorDatabasePath();
+    const filePath = isEpgSearchWorker
+        ? startup?.epgDatabasePath
+        : getIptvnatorDatabasePath();
+    if (!filePath) throw new Error('EPG database path is required');
     sqlite = new Database(filePath, {
         readonly: isEpgSearchWorker,
         verbose: isSqlTraceEnabled()

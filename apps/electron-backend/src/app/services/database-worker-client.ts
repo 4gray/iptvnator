@@ -39,6 +39,7 @@ type PendingRequest = {
 
 type RequestOptions = {
     onEvent?: (event: DbOperationEvent) => void;
+    epgDatabasePath?: string;
 };
 
 type CloseTimeouts = {
@@ -63,6 +64,7 @@ function createWorkerError(error: {
 
 export class DatabaseWorkerClient {
     private worker: Worker | null = null;
+    private epgDatabasePath?: string;
     private readyPromise: Promise<void> | null = null;
     private readyResolve: (() => void) | null = null;
     private readyReject: ((reason?: unknown) => void) | null = null;
@@ -101,7 +103,7 @@ export class DatabaseWorkerClient {
         payload: unknown,
         options?: RequestOptions
     ): Promise<TResult> {
-        const worker = await this.ensureWorker();
+        const worker = await this.ensureWorker(options?.epgDatabasePath);
         if (this.worker !== worker) {
             throw new Error('Database worker shut down or replaced');
         }
@@ -221,18 +223,23 @@ export class DatabaseWorkerClient {
         await currentWorker.terminate().catch(noop);
     }
 
-    private async ensureWorker(): Promise<Worker> {
+    private async ensureWorker(epgDatabasePath?: string): Promise<Worker> {
         // Closing for good: never start a worker the exiting process would
         // abandon mid-write.
         if (this.closed || (this.closing && !this.worker)) {
             throw new Error('Database worker shut down');
         }
-        const worker = this.worker ?? this.createWorker();
+        if (this.mode === 'epg-search') {
+            if (!epgDatabasePath) throw new Error('EPG database path is required');
+            if (this.worker && this.epgDatabasePath !== epgDatabasePath)
+                void this.shutdown().catch(noop);
+        }
+        const worker = this.worker ?? this.createWorker(epgDatabasePath);
         await this.readyPromise;
         return worker;
     }
 
-    private createWorker(): Worker {
+    private createWorker(epgDatabasePath?: string): Worker {
         const bootstrap = resolveWorkerRuntimeBootstrap({
             isPackaged: app.isPackaged,
             workerFilename: 'database.worker.js',
@@ -267,6 +274,7 @@ export class DatabaseWorkerClient {
                     // the lock state is still in flight.
                     parentalLockActive: getParentalLockActive(),
                     epgSearchOnly: this.mode === 'epg-search',
+                    ...(epgDatabasePath ? { epgDatabasePath } : {}),
                 },
             });
         } catch (error) {
@@ -276,6 +284,7 @@ export class DatabaseWorkerClient {
         }
 
         const currentWorker = this.worker;
+        this.epgDatabasePath = epgDatabasePath;
         currentWorker.on('message', (message: DbWorkerMessage) => {
             if (this.worker === currentWorker) {
                 this.handleMessage(message);
@@ -415,6 +424,7 @@ export class DatabaseWorkerClient {
 
     private resetWorkerState(): void {
         this.worker = null;
+        this.epgDatabasePath = undefined;
         this.readyPromise = null;
         this.readyResolve = null;
         this.readyReject = null;

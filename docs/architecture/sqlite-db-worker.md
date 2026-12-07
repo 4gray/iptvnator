@@ -143,6 +143,9 @@ Worker operations use the shared table contract in
 
 EPG programme search reuses the worker bundle with a separate read-only
 connection. Long scans leave the writable worker available for its own requests.
+The search worker opens the file from the initialized main SQLite connection.
+It keeps that profile during disconnect, even after the profile selector is
+cleared for relaunch.
 
 ### Shutdown on quit
 

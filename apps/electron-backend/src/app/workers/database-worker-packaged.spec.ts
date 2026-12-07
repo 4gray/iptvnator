@@ -67,6 +67,7 @@ describe('database worker in a packaged resource layout', () => {
                     join(dataRoot, 'databases'),
                     'original'
                 );
+                seedStandaloneProgramme(original);
                 const serverProfile = seedPlaylist(
                     join(dataRoot, 'server-profiles', profile, 'databases'),
                     'server'
@@ -107,9 +108,14 @@ describe('database worker in a packaged resource layout', () => {
                 searchWorker = new Worker(pausedSearchEntry(bundle), {
                     ...workerOptions,
                     eval: true,
+                    env: {
+                        ...workerOptions.env,
+                        IPTVNATOR_SOURCE_PROFILE: '',
+                    },
                     workerData: {
                         ...workerOptions.workerData,
                         epgSearchOnly: true,
+                        epgDatabasePath: serverProfile,
                         searchResume,
                     },
                 });
@@ -265,6 +271,22 @@ function seedEpgArchive(filename: string): void {
         `);
         prepareSmallEpgStartSearchIndex(sqlite);
         expect(hasEpgStartSearchIndex(sqlite)).toBe(false);
+    } finally {
+        sqlite.close();
+    }
+}
+
+function seedStandaloneProgramme(filename: string): void {
+    const sqlite = new Database(filename);
+    try {
+        __databaseConnectionTestHooks.createTables(sqlite);
+        sqlite.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url)
+            VALUES ('synthetic.standalone', 'Standalone News', 'https://standalone.example/guide.xml');
+            INSERT INTO epg_programs (channel_id, start, stop, title)
+            VALUES ('synthetic.standalone', '2026-06-21T09:45:00Z',
+                    '2026-06-21T10:00:00Z', 'Standalone Bulletin');
+        `);
     } finally {
         sqlite.close();
     }

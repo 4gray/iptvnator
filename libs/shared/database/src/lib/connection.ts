@@ -43,7 +43,9 @@ import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
 import { registerEpgTimestampFunction } from './epg-time';
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
+    $client: Database.Database;
+};
 
 const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
