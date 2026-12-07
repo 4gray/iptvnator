@@ -146,6 +146,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /** Refetches the current programmes when the earliest one ends. */
     private readonly epgRefreshTimer = new EpgRefreshTimer();
     private readonly epgGaps = new EpgGapTracker();
+    private epgMetadataFailed = false;
     /** In-flight EPG fetches; cancelled on supersede so stale maps never land. */
     private epgProgramFetchSubscription?: Subscription;
     private epgMetadataFetchSubscription?: Subscription;
@@ -619,6 +620,10 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgMetadataFetchSubscription = this.epgService
             .getChannelMetadataForChannels(metadataChannelIds, epgLookupOptions)
             .subscribe((metadataMap) => {
+                // A failed read answers with an empty map; a successful one
+                // lists every id. Retry a failure at the next refresh.
+                this.epgMetadataFailed =
+                    metadataChannelIds.length > 0 && metadataMap.size === 0;
                 const iconMap = new Map<string, string>();
                 metadataMap.forEach((metadata, channelId) => {
                     const iconUrl = metadata?.iconUrl?.trim() || '';
@@ -639,9 +644,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         epgLookupOptions: { sourceUrls: string[] } | undefined
     ): void {
         this.epgProgramFetchSubscription?.unsubscribe();
-        this.epgGaps.scopeTo(
-            JSON.stringify(epgLookupOptions?.sourceUrls ?? [])
-        );
+        this.epgGaps.scopeTo(this.epgSourceRefreshKey());
         const programChannelIds = Array.from(
             new Set(
                 channels
@@ -674,10 +677,12 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 this.epgGaps.hasGaps(epgMap)
             ),
             () =>
-                this.fetchCurrentPrograms(
-                    this._channelList,
-                    this.getPlaylistEpgLookupOptions()
-                )
+                this.epgMetadataFailed
+                    ? this.fetchEpgForChannels(this._channelList)
+                    : this.fetchCurrentPrograms(
+                          this._channelList,
+                          this.getPlaylistEpgLookupOptions()
+                      )
         );
     }
 
