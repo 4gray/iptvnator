@@ -2112,10 +2112,10 @@ starts lets search stop at the result limit for indexed timestamp formats.
 A dedicated read-only worker runs search and checks the index's null entries for
 formats that need the legacy parser. At startup, caches with up to 10,000 rows
 can get the index when SQLite has space and the writer lock is available.
-For caches without the index, search samples the raw start index to bound the
-first read-only page and includes legacy spellings and timezone offsets. If
-that page does not fill the limit, search streams the remaining candidates in
-timestamp order in one scan.
+For caches without the index, search samples the raw start index up to the
+requested limit to bound the first read-only page and includes legacy spellings
+and timezone offsets. If that page does not fill the limit, search streams the
+remaining candidates in timestamp order in one scan.
 After filling the limit, search checks for timed copies only for the selected
 listings with missing ends at the final start instant.
 The guide coverage probe stops at the first qualifying programme per channel.

@@ -119,14 +119,16 @@ function rawDateBounds(upper: number): RawDateBounds | undefined {
 
 function* unindexedPages(
     sqlite: Database,
-    pattern: string
+    pattern: string,
+    limit: number
 ): IterableIterator<SearchCandidate> {
+    const probeSize = Math.min(limit, SEARCH_PAGE_SIZE);
     const sample = sqlite
         .prepare<SearchPattern & { pageSize: number }, SearchCandidate>(
             boundProbe
         )
-        .all({ pattern, pageSize: SEARCH_PAGE_SIZE });
-    if (sample.length < SEARCH_PAGE_SIZE) {
+        .all({ pattern, pageSize: probeSize });
+    if (sample.length < probeSize) {
         for (const [index, candidate] of sample.entries()) {
             yield {
                 ...candidate,
@@ -275,7 +277,7 @@ export function searchEpgPrograms(
         const pattern = `%${term}%`;
         const candidates =
             !indexed && limit > 0
-                ? unindexedPages(sqlite, pattern)
+                ? unindexedPages(sqlite, pattern, limit)
                 : sqlite
                       .prepare<SearchPattern, SearchCandidate>(
                           indexed ? indexedCandidates : unindexedCandidates

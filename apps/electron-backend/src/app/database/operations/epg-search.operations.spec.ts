@@ -45,6 +45,36 @@ describe('programme search on an unindexed SQLite cache', () => {
             .run(title, start, stop, SOURCE);
     }
 
+    it('does not scan unrelated later rows after sampling enough matches', () => {
+        sqlite.exec(`
+            WITH RECURSIVE sequence(i) AS (
+                VALUES (1) UNION ALL SELECT i + 1 FROM sequence WHERE i < 10000
+            )
+            INSERT INTO epg_programs (channel_id, title, start, stop, source_url)
+            SELECT 'synthetic',
+                CASE WHEN i <= 20 THEN 'Matching Bulletin' ELSE 'Other Listing' END,
+                CASE WHEN i <= 20 THEN strftime('%Y-%m-%dT%H:%M:%SZ', '2026-06-21', '+' || i || ' minutes')
+                    ELSE strftime('%Y-%m-%dT%H:%M:%SZ', '2026-07-01', '+' || i || ' minutes') END,
+                '', 'https://guide.example/epg.xml'
+            FROM sequence
+        `);
+        let titleReads = 0;
+        sqlite.function('like', (_pattern, value) => {
+            if (typeof value !== 'string') return 0;
+            titleReads++;
+            return Number(value === 'Matching Bulletin');
+        });
+
+        const results = searchEpgPrograms(sqlite, {
+            term: 'matching',
+            limit: 20,
+        });
+
+        expect(results).toHaveLength(20);
+        expect(titleReads).toBeLessThan(100);
+        expect(candidatePages).toBe(1);
+    });
+
     it('includes earlier normalized starts outside the sampled raw ISO range', () => {
         for (let i = 0; i < 140; i++) {
             insert(`Sample Bulletin ${i}`, '2026-06-21T10:00:00Z');
