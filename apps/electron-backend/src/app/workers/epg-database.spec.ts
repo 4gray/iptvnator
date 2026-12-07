@@ -400,7 +400,9 @@ describe('EpgDatabase', () => {
                 'test-stubs/epg-coverage-replacement-scenario.ts'
             )
         ).href;
-        const script = `const { runEpgCoverageReplacementScenario } = await import(${JSON.stringify(moduleUrl)});
+        const script = `import { mock } from 'node:test';
+            mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-03T12:00:00Z') });
+            const { runEpgCoverageReplacementScenario } = await import(${JSON.stringify(moduleUrl)});
             const result = runEpgCoverageReplacementScenario();
             process.stdout.write('RESULT:' + JSON.stringify(result));`;
         const output = execFileSync(
@@ -469,6 +471,7 @@ describe('EpgDatabase', () => {
         ]);
         expect(result.legacyTitles).toEqual([
             'Inside UTC Retention',
+            'Archive With Invalid End',
             'Updated Legacy Schedule',
             'Lowercase Correction',
             'Whitespace Archive',

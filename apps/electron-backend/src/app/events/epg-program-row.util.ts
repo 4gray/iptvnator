@@ -1,8 +1,5 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import {
-    EPG_UTC_MILLISECOND_PATTERN,
-    EPG_UTC_SECOND_PATTERN,
-} from '@iptvnator/shared/database';
+import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
 import { sql, type SQLWrapper } from 'drizzle-orm';
 
 /**
@@ -44,11 +41,12 @@ export function isValidEpgProgram(program: EpgProgram): boolean {
 
 /** Read persisted guide dates as UTC instants at the renderer's precision. */
 export function epgSlotInstant(timestamp: SQLWrapper) {
-    return sql`CASE
-        WHEN ${timestamp} GLOB '${sql.raw(EPG_UTC_MILLISECOND_PATTERN)}'
-          OR ${timestamp} GLOB '${sql.raw(EPG_UTC_SECOND_PATTERN)}' THEN julianday(${timestamp})
-        ELSE julianday(xmltv_legacy_epoch(${timestamp}), 'unixepoch')
-    END`;
+    return epgSqlTimestamp(
+        sql,
+        sql`${timestamp}`,
+        (value) => sql`julianday(${value})`,
+        sql`julianday(xmltv_legacy_epoch(${timestamp}), 'unixepoch')`
+    );
 }
 
 /** Use the channel and time-range index for both timestamp spellings. */

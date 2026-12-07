@@ -1,0 +1,73 @@
+import Database from 'better-sqlite3';
+import { epgSqlTimestamp, registerEpgTimestampFunction } from './epg-time';
+
+describe('EPG SQLite timestamps', () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = new Database(':memory:');
+        registerEpgTimestampFunction(db);
+    });
+
+    afterEach(() => {
+        db.close();
+    });
+
+    it.each([
+        ['2026-11-31 13:30:00+00:00', null],
+        ['2026-02-29T13:30:00.000Z', null],
+        ['2028-02-29 13:30:00+01:00', '2028-02-29T12:30:00.000Z'],
+        ['2026-11-30T24:30:00.000Z', null],
+        ['2026-11-30T13:30:00.0019+01:00', '2026-11-30T12:30:00.001Z'],
+        ['2026-11-30 13:30:00 EST', '2026-11-30T18:30:00.000Z'],
+    ])('validates and normalizes %s consistently', (value, expected) => {
+        const writer = epgSqlTimestamp(
+            String.raw,
+            'value',
+            (input) => `unixepoch(${input}, 'subsec')`,
+            'xmltv_legacy_epoch(value)'
+        );
+        const reader = epgSqlTimestamp(
+            String.raw,
+            'value',
+            (input) => `julianday(${input})`,
+            "julianday(xmltv_legacy_epoch(value), 'unixepoch')"
+        );
+        const result = db
+            .prepare(
+                `
+            WITH input(value) AS (VALUES (?))
+            SELECT strftime('%Y-%m-%dT%H:%M:%fZ', (${writer}), 'unixepoch') AS write_time,
+                   strftime('%Y-%m-%dT%H:%M:%fZ', (${reader})) AS read_time FROM input
+        `
+            )
+            .get(value);
+        expect(result).toEqual({ write_time: expected, read_time: expected });
+    });
+
+    it.each(['+01:00', ' +0100'])(
+        'handles %s natively at millisecond precision',
+        (offset) => {
+            const fallback = jest.fn(() => null);
+            db.function('legacy_probe', { varargs: true }, fallback);
+            const timestamp = epgSqlTimestamp(
+                String.raw,
+                'value',
+                (input) => `julianday(${input})`,
+                'legacy_probe(value)'
+            );
+            const expected = '2026-11-30T12:30:00.125Z';
+            expect(
+                db
+                    .prepare(
+                        `
+                WITH input(value) AS (VALUES (?))
+                SELECT strftime('%Y-%m-%dT%H:%M:%fZ', (${timestamp})) AS utc FROM input
+            `
+                    )
+                    .get(`2026-11-30T13:30:00.125${offset}`)
+            ).toEqual({ utc: expected });
+            expect(fallback).not.toHaveBeenCalled();
+        }
+    );
+});

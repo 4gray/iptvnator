@@ -1,3 +1,5 @@
+import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
+
 /** File-backed coverage contains only unions of actual incoming programme intervals. */
 export const PREPARE_EPG_COVERAGE = `
     CREATE INDEX IF NOT EXISTS temp.epg_import_programme_times
@@ -27,15 +29,13 @@ export const PREPARE_EPG_COVERAGE = `
     GROUP BY channel_id, coverage_group;
 `;
 
-// Fast path for millisecond ISO timestamps. Older spellings and finer
-// fractions use the same normalizer as the parser.
 function programmeEpoch(value: string): string {
-    return `CASE WHEN ${value} NOT GLOB '[0-9][0-9][0-9][0-9]-*'
-                  OR (instr(${value}, '.') > 0
-                      AND substr(${value}, instr(${value}, '.') + 4, 1) GLOB '[0-9]')
-        THEN xmltv_legacy_epoch(${value})
-        ELSE COALESCE(unixepoch(${value}, 'subsec'), xmltv_legacy_epoch(${value}))
-    END`;
+    return epgSqlTimestamp(
+        String.raw,
+        value,
+        (timestamp) => `unixepoch(${timestamp}, 'subsec')`,
+        `xmltv_legacy_epoch(${value})`
+    );
 }
 
 export function retainedProgrammeStart(value: string): string {

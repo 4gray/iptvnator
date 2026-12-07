@@ -71,3 +71,26 @@ export function registerEpgTimestampFunction(db: Database): void {
         return Number.isFinite(epoch) ? epoch / 1000 : null;
     });
 }
+
+/** Use native SQLite for validated ISO forms, with one fallback for legacy values. */
+export function epgSqlTimestamp<T>(
+    template: (parts: TemplateStringsArray, ...values: T[]) => T,
+    timestamp: T,
+    native: (value: T) => T,
+    legacy: T
+): T {
+    const withColonOffset = template`CASE
+        WHEN substr(${timestamp}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]' THEN
+            rtrim(substr(${timestamp}, 1, length(${timestamp}) - 5), char(9, 10, 13, 32))
+            || substr(${timestamp}, -5, 3) || ':' || substr(${timestamp}, -2)
+    END`;
+    // SQLite accepts some out-of-range days and times by rolling them forward.
+    // Check days above 28 before conversion, and let the parser handle 24:00.
+    return template`CASE WHEN ${timestamp} GLOB '????-??-??[T ]??:??*'
+                       AND substr(${timestamp}, 12, 2) < '24'
+                       AND (substr(${timestamp}, 9, 2) < '29'
+                            OR date(substr(${timestamp}, 1, 10), '+0 days') = substr(${timestamp}, 1, 10))
+                       AND ${timestamp} NOT GLOB '*.[0-9][0-9][0-9][0-9]*'
+                  THEN COALESCE(${native(timestamp)}, ${native(withColonOffset)}, ${legacy})
+                  ELSE ${legacy} END`;
+}

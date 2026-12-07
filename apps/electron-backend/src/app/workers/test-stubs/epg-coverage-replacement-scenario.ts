@@ -209,68 +209,65 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         const insertOldProgramme = sqlite.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
         );
-        insertOldProgramme.run(
-            'legacy',
+        const seedCachedProgramme = (
+            start: string,
+            stop: string,
+            title: string,
+            channel = 'legacy'
+        ) => insertOldProgramme.run(channel, start, stop, title, sourceA);
+        seedCachedProgramme(
             hour(11).replace('Z', '+0100'),
             hour(12).replace('Z', '+0100'),
-            'Legacy Schedule',
-            sourceA
+            'Legacy Schedule'
         );
-        insertOldProgramme.run(
-            'legacy',
+        seedCachedProgramme(
             hour(13).toLowerCase(),
             hour(14).toLowerCase(),
-            'Obsolete Lowercase Slot',
-            sourceA
+            'Obsolete Lowercase Slot'
         );
-        insertOldProgramme.run(
-            'legacy',
+        seedCachedProgramme(
             daysAgoIso(1, 15).replace('T', '\t').replace('.000Z', '.0019Z'),
             daysAgoIso(1, 16).replace('T', '\t'),
-            'Whitespace Archive',
-            sourceA
+            'Whitespace Archive'
         );
-        insertOldProgramme.run(
-            'legacy',
+        seedCachedProgramme(
             daysAgoIso(1, 17, 0, false).replace('T', ' ').replace('Z', ' EST'),
             daysAgoIso(1, 18, 0, false).replace('T', ' ').replace('Z', ' EST'),
-            'Named Zone Archive',
-            sourceA
+            'Named Zone Archive'
         );
-        insertOldProgramme.run(
-            'legacy',
+        seedCachedProgramme(
             hour(8).replace('T', ' ').replace('Z', ' EST'),
             hour(9).replace('T', ' ').replace('Z', ' EST'),
-            'Covered Named Zone Slot',
-            sourceA
+            'Covered Named Zone Slot'
         );
-        insertOldProgramme.run(
-            'legacy',
+        // SQLite rolls November 31 into December 1, but the cached listing
+        // has no valid end and incoming coverage does not reach its start.
+        seedCachedProgramme(
+            daysAgoIso(3, 9),
+            '2026-11-31 13:30:00+00:00',
+            'Archive With Invalid End'
+        );
+        seedCachedProgramme(
             daysAgoIso(8, 23, 30, false).replace('Z', '-01:00'),
             daysAgoIso(8, 23, 45, false).replace('Z', '-01:00'),
-            'Inside UTC Retention',
-            sourceA
+            'Inside UTC Retention'
         );
-        insertOldProgramme.run(
-            'legacy',
+        seedCachedProgramme(
             daysAgoIso(7, 0, 30, false).replace('Z', '+01:00'),
             daysAgoIso(7, 0, 45, false).replace('Z', '+01:00'),
-            'Outside UTC Retention',
-            sourceA
+            'Outside UTC Retention'
         );
-        insertOldProgramme.run(
-            'ch-invalid',
+        seedCachedProgramme(
             'invalid',
             hour(14),
             'Unusable Cached Start',
-            sourceA
+            'ch-invalid'
         );
-        insertOldProgramme.run(
-            'ch-invalid',
+        seedCachedProgramme(
             'now',
             hour(14),
             'SQLite Date Keyword',
-            sourceA
+            'ch-invalid'
         );
 
         // Second source B shares ch-revised in the same past window.
