@@ -1,3 +1,4 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import {
     ChangeDetectionStrategy,
@@ -49,6 +50,7 @@ export interface RecentViewItem {
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatIconModule,
+        ScrollingModule,
         TranslatePipe,
     ],
 })
@@ -74,6 +76,8 @@ export class RecentViewComponent {
     readonly channelIconMap = input.required<Map<string, string>>();
     readonly progressTick = input.required<number>();
     readonly shouldShowEpg = input.required<boolean>();
+    /** Row height for the virtual viewport; rows are uniform per list. */
+    readonly itemSize = input(68);
     readonly openOnDoubleClick = input(false);
     readonly activeChannelUrl = input<string | undefined>();
 

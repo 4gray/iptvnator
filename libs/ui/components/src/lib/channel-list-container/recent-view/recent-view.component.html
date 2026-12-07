@@ -1,16 +1,19 @@
-<div
-    appChannelScrollFocus
-    [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
-    class="channel-list app-scrollbar"
-    id="recent-list"
->
+<div id="recent-list" class="channel-list">
     @if (enrichedRecentItems().length > 0) {
-        @for (
-            item of enrichedRecentItems();
-            track item.channel.url;
-            let i = $index
-        ) {
+        <!-- History can hold hundreds of channels and never reorders by
+             drag, so only the visible window of rows is rendered. -->
+        <cdk-virtual-scroll-viewport
+            appChannelScrollFocus
+            [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
+            [itemSize]="itemSize()"
+            class="scroll-viewport app-scrollbar"
+        >
             <app-channel-list-item
+                *cdkVirtualFor="
+                    let item of enrichedRecentItems();
+                    index as i;
+                    trackBy: trackByFn
+                "
                 [name]="
                     i +
                     1 +
@@ -41,7 +44,7 @@
                 "
                 (auxActionClicked)="onRemoveRecent(item.channel, $event)"
             />
-        }
+        </cdk-virtual-scroll-viewport>
     } @else {
         <app-state-view
             size="panel"
