@@ -1053,6 +1053,9 @@ export async function initDatabase(
         });
         notifyDatabaseConnectionOpened(sqlite);
         registerEpgTimestampFunction(sqlite);
+        sqlite.function('epg_fold_channel_key', { deterministic: true }, (value) =>
+            typeof value === 'string' ? value.toLowerCase() : null
+        );
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {

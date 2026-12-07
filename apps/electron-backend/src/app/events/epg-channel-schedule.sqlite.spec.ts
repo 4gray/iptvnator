@@ -149,39 +149,45 @@ describe('EpgQueryService single-channel schedule window', () => {
         expect(live[archiveName]).toBeNull();
     });
 
-    it('does not use another source’s freshness to rank pre-snapshot archive names', async () => {
-        const first = 'https://guide.example/legacy-north.xml';
-        const second = 'https://guide.example/legacy-south.xml';
-        const archiveId = 'legacy-lineup-a';
-        const liveId = 'legacy-lineup-z';
-        const name = 'Synthetic Nightline';
-        const nowMs = Date.now();
-        const north = { sourceUrls: [first], nowMs };
-        refreshChannel(first, archiveId, name, 'North Archive', nowMs, -48);
-        refreshChannel(second, archiveId, name, 'South Live', nowMs, -1);
-        const sqlite = new Database(shared.getDatabasePath());
-        try {
-            // Model a retained programme from before per-source snapshots
-            // existed, with the global channel still owned by another feed.
-            sqlite
-                .prepare(
-                    'DELETE FROM epg_channel_sources WHERE source_url = ? AND channel_id = ?'
-                )
-                .run(first, archiveId);
-        } finally {
-            sqlite.close();
-        }
-        refreshChannel(first, liveId, name, 'North Live', nowMs, -1);
+    it.each(['before', 'after'])(
+        'preserves source freshness when the other source refreshes %s the legacy source',
+        async (order) => {
+            const first = `https://guide.example/legacy-north-${order}.xml`;
+            const second = `https://guide.example/legacy-south-${order}.xml`;
+            const archiveId = `legacy-lineup-a-${order}`;
+            const liveId = `legacy-lineup-z-${order}`;
+            const name = `Synthetic Nightline ${order}`;
+            const nowMs = Date.now();
+            const north = { sourceUrls: [first], nowMs };
+            const refreshSouth = () =>
+                refreshChannel(second, archiveId, name, 'South Live', nowMs, -1);
 
-        const metadata = await service.resolveChannelMetadata([name], north);
-        expect(metadata[name]?.id).toBe(liveId);
-        const current = await service.getCurrentProgramsBatch([name], north);
-        expect(current[name]?.title).toBe('North Live');
-        const schedule = await service.getChannelPrograms(name, north);
-        expect(schedule.map(({ title }) => title)).toEqual(['North Live']);
-        const archive = await service.getChannelPrograms(archiveId, north);
-        expect(archive.map(({ title }) => title)).toEqual(['North Archive']);
-    });
+            refreshChannel(first, archiveId, name, 'North Archive', nowMs, -48);
+            if (order === 'before') refreshSouth();
+            const sqlite = new Database(shared.getDatabasePath());
+            try {
+                // Model a retained programme from before per-source snapshots.
+                sqlite
+                    .prepare(
+                        'DELETE FROM epg_channel_sources WHERE source_url = ? AND channel_id = ?'
+                    )
+                    .run(first, archiveId);
+            } finally {
+                sqlite.close();
+            }
+            refreshChannel(first, liveId, name, 'North Live', nowMs, -1);
+            if (order === 'after') refreshSouth();
+
+            const metadata = await service.resolveChannelMetadata([name], north);
+            expect(metadata[name]?.id).toBe(liveId);
+            const current = await service.getCurrentProgramsBatch([name], north);
+            expect(current[name]?.title).toBe('North Live');
+            const schedule = await service.getChannelPrograms(name, north);
+            expect(schedule.map(({ title }) => title)).toEqual(['North Live']);
+            const archive = await service.getChannelPrograms(archiveId, north);
+            expect(archive.map(({ title }) => title)).toEqual(['North Archive']);
+        }
+    );
 
     function search(term: string, limit = 50) {
         const sqlite = new Database(shared.getDatabasePath());

@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import type { SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { EpgQueryService } from './epg-query.service';
 
@@ -115,6 +117,49 @@ describe('EpgQueryService', () => {
     beforeEach(() => {
         getDatabase.mockReset();
         service = new EpgQueryService('[Test EPG]');
+    });
+
+    it('uses the channel-name index for an exact active Unicode schedule match', async () => {
+        const statements: string[] = [];
+        const sqlite = new Database(':memory:', {
+            verbose: (statement) => statements.push(String(statement)),
+        });
+        try {
+            __databaseConnectionTestHooks.createTables(sqlite);
+            registerEpgTimestampFunction(sqlite);
+            sqlite.exec(`
+                INSERT INTO epg_channels (id, display_name, source_url)
+                VALUES ('synthetic', 'Chaîne de test', 'https://guide.example');
+                INSERT INTO epg_programs (channel_id, title, start, stop)
+                VALUES (
+                    'synthetic', 'Synthetic Bulletin',
+                    '2026-06-21T11:00:00Z', '2026-06-21T13:00:00Z'
+                );
+            `);
+            getDatabase.mockResolvedValue(drizzle(sqlite));
+
+            const schedule = await service.getChannelPrograms('Chaîne de test', {
+                nowMs: Date.parse('2026-06-21T12:00:00Z'),
+            });
+            expect(schedule.map(({ title }) => title)).toEqual([
+                'Synthetic Bulletin',
+            ]);
+
+            const nameQueries = statements.filter(
+                (statement) =>
+                    /^select [\s\S]*from "epg_channels"/i.test(statement) &&
+                    /"updated_at" IS NOT NULL/i.test(statement)
+            );
+            expect(nameQueries).toHaveLength(1);
+            const plan = sqlite
+                .prepare(`EXPLAIN QUERY PLAN ${nameQueries[0]}`)
+                .all() as { detail: string }[];
+            expect(plan.map(({ detail }) => detail)).toEqual([
+                expect.stringContaining('idx_epg_channels_name (display_name=?)'),
+            ]);
+        } finally {
+            sqlite.close();
+        }
     });
 
     it('distinguishes a failed schedule lookup when requested by the guide', async () => {
@@ -439,7 +484,7 @@ describe('EpgQueryService', () => {
         expect(select).toHaveBeenCalledTimes(6);
     });
 
-    it('resolves a Cyrillic channel by name folding in the scoped candidate scan', async () => {
+    it('filters a Cyrillic channel by its folded name in SQLite', async () => {
         const sourceUrl = 'https://guide.example/cyrillic.xml';
         const name = 'Учебный канал';
         const whereCalls: unknown[] = [];
@@ -481,7 +526,8 @@ describe('EpgQueryService', () => {
         });
 
         expect(result[name]?.title).toBe('Синтетический выпуск');
-        expect(flattenSql(whereCalls[2])).not.toContain(name);
+        expect(flattenSql(whereCalls[2])).toContain('epg_fold_channel_key');
+        expect(flattenSql(whereCalls[2])).toContain(name.toLowerCase());
         expect(select).toHaveBeenCalledTimes(4);
     });
 

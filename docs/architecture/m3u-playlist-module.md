@@ -1216,9 +1216,12 @@ These URLs are playlist-scoped by default:
   per-channel TTL cache and order-insensitive in-flight batch deduplication
   before reaching IPC; missing exact channel-id matches are resolved with batched
   id/display-name candidate queries rather than a per-channel fallback loop.
-  ASCII lookup keys use raw and folded SQLite filters. For a request with
-  non-ASCII keys, the timeline and batch lookups scan the requested scope
-  once and fold candidates with JavaScript's Unicode-aware `toLowerCase()`.
+  The timeline looks for an active exact name in SQLite first, so an exact
+  match in the global guide can use the existing channel-name index.
+  Small candidate requests filter in SQLite. They use `LOWER()` for ASCII
+  keys and a SQLite function backed by JavaScript's Unicode-aware
+  `toLowerCase()` for non-ASCII keys. Large batches scan the scope once and
+  apply the same folding in JavaScript.
   The id and display-name lookup tables are built once per candidate list
   (`epg-channel-candidate-index.util.ts`). Every id list bound into SQL on this path (candidate keys,
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
@@ -1246,8 +1249,8 @@ These URLs are playlist-scoped by default:
   fallback lookups take the requested source's snapshot when it exists,
   including the name of an archived channel. For caches without a snapshot
   in that scope, the channel row or matching programmes can still establish
-  source ownership. The global row's freshness counts only if it belongs to
-  the requested source scope.
+  source ownership. The global row supplies scoped freshness only when its
+  source was requested and the channel has no per-source snapshots.
 - The playlist details dialog shows enabled EPG URLs with explicit actions to
   refresh, remove, or add a source to global Settings. It also allows adding one
   or more manual playlist-local sources and indicates when additional detected

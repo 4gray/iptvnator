@@ -758,6 +758,23 @@ export class EpgQueryService {
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
     ): Promise<EpgChannelCandidate | null> {
+        if (options.legacyOnly && sourceUrls.length === 0) return null;
+
+        const exactCandidates = await this.readChannelCandidates(
+            db,
+            sourceUrls,
+            options,
+            (name) => eq(name, displayName)
+        );
+        const exactMatch = resolveEpgChannelName(
+            indexEpgChannelCandidates(exactCandidates),
+            displayName
+        );
+        // A folded match can displace an exact one only if the latter is
+        // archived. Keep active exact lookups on the SQL name filter.
+        if (exactMatch?.active || (exactMatch && options.legacyOnly))
+            return exactMatch;
+
         const candidates = await this.selectChannelMetadataCandidates(
             db,
             [displayName],
@@ -799,12 +816,11 @@ export class EpgQueryService {
             return [];
         }
 
-        // SQLite only folds ASCII. Use a single scan with JavaScript matching
-        // for non-ASCII keys and avoid repeated scans for large playlists.
+        // Avoid repeated scans for large playlists. Small requests filter
+        // in SQLite so they do not have to load the full channel scope.
         if (
-            uniqueKeys.some((key) => /\P{ASCII}/u.test(key)) ||
-            (isEpgBatchFastPathEnabled() &&
-                uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE)
+            isEpgBatchFastPathEnabled() &&
+            uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE
         ) {
             return this.selectChannelMetadataCandidatesByFullScan(
                 db,
@@ -871,6 +887,9 @@ export class EpgQueryService {
         options: { legacyOnly?: boolean } = {}
     ): Promise<EpgChannelCandidate[]> {
         const rawValues = uniqueKeys.map((key) => sql`${key}`);
+        const fold = uniqueKeys.some((key) => /\P{ASCII}/u.test(key))
+            ? sql`epg_fold_channel_key`
+            : sql`LOWER`;
         const lowerValues = Array.from(
             new Set(uniqueKeys.map((key) => key.toLowerCase()))
         ).map((key) => sql`${key}`);
@@ -883,8 +902,8 @@ export class EpgQueryService {
             (
                 ${schema.epgChannels.id} IN (${sql.join(rawValues, sql`, `)})
                 OR ${displayName} IN (${sql.join(rawValues, sql`, `)})
-                OR LOWER(${schema.epgChannels.id}) IN (${sql.join(lowerValues, sql`, `)})
-                OR LOWER(${displayName}) IN (${sql.join(lowerValues, sql`, `)})
+                OR ${fold}(${schema.epgChannels.id}) IN (${sql.join(lowerValues, sql`, `)})
+                OR ${fold}(${displayName}) IN (${sql.join(lowerValues, sql`, `)})
             )
             `
         );
@@ -914,11 +933,15 @@ export class EpgQueryService {
             sql`${snapshot.iconUrl}`,
             sql`${channel.iconUrl}`
         );
-        // A legacy programme may prove ownership without proving that this
-        // source supplied the global row's metadata or its freshness.
+        // A source can replace the global metadata without changing its
+        // source_url. Prefer the snapshot ledger when it has any writer.
         const fallbackActive = scoped
             ? sql`CASE WHEN ${inArray(channel.sourceUrl, sourceUrls)}
-                  AND ${channel.updatedAt} IS NOT NULL THEN 1 ELSE 0 END`
+                  AND ${channel.updatedAt} IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ${snapshot}
+                      WHERE ${snapshot.channelId} = ${channel.id}
+                  ) THEN 1 ELSE 0 END`
             : sql`${channel.updatedAt} IS NOT NULL`;
         const active = sourceValue<number>(
             sql`${snapshot.updatedAt} IS NOT NULL`,
