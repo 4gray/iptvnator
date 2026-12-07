@@ -10,12 +10,11 @@
 import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
 import {
-    EPG_LEGACY_START_INDEX,
-    epgLegacyStartPredicate,
+    EPG_START_INSTANT_INDEX,
+    epgStartInstant,
 } from '@iptvnator/shared/database';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
-import { EPG_TIMESTAMP_SLACK_DAYS } from '../epg-guide-window.util';
 import { epgSlotInstant, epgSlotUtc } from '../epg-program-row.util';
 
 /** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
@@ -77,59 +76,29 @@ ipcMain.handle(
             const matches = sql`p.title LIKE ${likePattern}
                 OR p.description LIKE ${likePattern}
                 OR p.category LIKE ${likePattern}`;
-            const startTime = epgSlotInstant(sql`p.start`);
-            const legacyStart = sql.raw(epgLegacyStartPredicate('p.start'));
-            // The first valid hits bound the latest possible result. Keep the
-            // hits and resume the ordered scan at the last (start, id). The
-            // legacy index covers offsets and compact dates. For a fractional
-            // cutoff, include the bare UTC spelling of that second as well.
+            const startTime = sql.raw(epgStartInstant('p.start'));
             const results = (await db.all(sql`
-                WITH first_hits AS MATERIALIZED (
+                WITH indexed_hits AS MATERIALIZED (
                     SELECT p.*, ${startTime} AS start_at
-                    FROM epg_programs p
-                    WHERE (CASE WHEN ${matches} THEN ${startTime} END) IS NOT NULL
-                    ORDER BY p.start, p.id
+                    FROM epg_programs p INDEXED BY ${sql.raw(EPG_START_INSTANT_INDEX)}
+                    WHERE ${startTime} IS NOT NULL AND (${matches})
+                    ORDER BY ${startTime}, p.id
                     LIMIT ${limit}
-                ), split AS MATERIALIZED (
-                    SELECT start, id FROM first_hits ORDER BY start DESC, id DESC LIMIT 1
-                ), bounds AS MATERIALIZED (
-                    SELECT CASE WHEN strftime('%f', MAX(start_at)) LIKE '%.000'
-                            THEN ${epgSlotUtc(sql`MAX(start_at)`)}
-                            ELSE strftime('%Y-%m-%dT%H:%M:%SZ', MAX(start_at))
-                        END AS utc_limit,
-                        ${epgSlotUtc(sql`MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}`)} AS iso_limit,
-                        strftime('%Y%m%d%H%M%S', MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}) AS compact_limit
-                    FROM first_hits
-                    HAVING ${limit} > 0 AND COUNT(*) = ${limit}
-                ), ranges AS MATERIALIZED (
-                    SELECT split.start AS lower, COALESCE(iso_limit, char(1114111)) AS upper
-                    FROM bounds CROSS JOIN split
-                    WHERE iso_limit IS NULL OR split.start <= iso_limit
-                    UNION ALL
-                    SELECT MAX(split.start, substr(compact_limit, 1, 4) || '0'), compact_limit || '~'
-                    FROM bounds CROSS JOIN split
-                    WHERE split.start <= compact_limit || '~'
-                ), hits AS (
-                    SELECT * FROM first_hits
-                    UNION ALL
-                    SELECT p.*, ${startTime} AS start_at
-                    FROM bounds CROSS JOIN split CROSS JOIN epg_programs p
-                    WHERE p.start BETWEEN split.start AND bounds.utc_limit
-                      AND (p.start, p.id) > (split.start, split.id)
-                      AND NOT (${legacyStart})
-                      AND (${matches})
-                    UNION ALL
-                    SELECT p.*, ${startTime} AS start_at
-                    FROM ranges CROSS JOIN split
-                    CROSS JOIN epg_programs p INDEXED BY ${sql.raw(EPG_LEGACY_START_INDEX)}
-                    WHERE p.start BETWEEN ranges.lower AND ranges.upper
-                      AND (p.start, p.id) > (split.start, split.id)
-                      AND ${legacyStart}
-                      AND (${matches})
+                ), legacy_hits AS MATERIALIZED (
+                    SELECT p.*, xmltv_legacy_epoch(p.start) AS start_at
+                    FROM epg_programs p INDEXED BY ${sql.raw(EPG_START_INSTANT_INDEX)}
+                    WHERE ${startTime} IS NULL
+                      AND (CASE WHEN ${matches} THEN xmltv_legacy_epoch(p.start) END) IS NOT NULL
+                    ORDER BY start_at, p.id
+                    LIMIT ${limit}
+                ), hits AS MATERIALIZED (
+                    SELECT * FROM indexed_hits UNION ALL SELECT * FROM legacy_hits
+                    ORDER BY start_at, id
+                    LIMIT ${limit}
                 )
                 SELECT
                     hits.channel_id,
-                    ${epgSlotUtc(sql`hits.start_at`)} AS start,
+                    strftime('%Y-%m-%dT%H:%M:%fZ', hits.start_at, 'unixepoch') AS start,
                     COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.stop`))}, hits.stop) AS stop,
                     hits.title, hits.description, hits.category, hits.icon_url,
                     hits.rating, hits.episode_num,
@@ -139,8 +108,7 @@ ipcMain.handle(
                 LEFT JOIN epg_channel_sources snapshot
                     ON hits.channel_id = snapshot.channel_id
                     AND hits.source_url = snapshot.source_url
-                ORDER BY hits.start_at NULLS LAST, hits.start, hits.id
-                LIMIT ${limit}
+                ORDER BY hits.start_at, hits.id
             `)) as EpgSearchRow[];
 
             return results.map(toSearchProgram);

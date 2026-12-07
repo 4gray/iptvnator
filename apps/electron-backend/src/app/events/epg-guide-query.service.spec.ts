@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
+import { inArray } from 'drizzle-orm';
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
+import { epgPrograms } from '../database/schema';
 import {
     EPG_GUIDE_MAX_CHANNELS_PER_REQUEST,
     EPG_GUIDE_MAX_COVERAGE_KEYS_PER_REQUEST,
@@ -96,18 +98,6 @@ function programSelect(rows: unknown[], whereCalls: unknown[]) {
     }));
 }
 
-/** `db.selectDistinct(cols).from().where()` resolving to `rows`. */
-function coverageSelect(rows: unknown[], whereCalls: unknown[]) {
-    return jest.fn(() => ({
-        from: jest.fn(() => ({
-            where: jest.fn((condition: unknown) => {
-                whereCalls.push(condition);
-                return Promise.resolve(rows);
-            }),
-        })),
-    }));
-}
-
 const FROM = Date.UTC(2026, 8, 6, 0, 0, 0);
 const TO = Date.UTC(2026, 8, 7, 0, 0, 0);
 
@@ -134,7 +124,10 @@ function renderQuery(
     if (!window) {
         throw new Error('expected a valid window');
     }
-    const predicate = guideWindowCondition(epgIds, window);
+    const predicate = guideWindowCondition(
+        inArray(epgPrograms.channelId, epgIds),
+        window
+    );
     return new SQLiteSyncDialect().sqlToQuery(predicate);
 }
 
@@ -241,6 +234,8 @@ describe('guideWindowCondition rendered SQL', () => {
             'b',
             '20260',
             '20260909~',
+            'a',
+            'b',
             FROM_SLACK_ISO,
             TO_ISO,
             FROM_ISO,
@@ -614,13 +609,8 @@ describe('EpgGuideQueryService', () => {
             ARTE: { id: 'arte.de', displayName: 'ARTE', iconUrl: null },
             none: null,
         });
-        const whereCalls: unknown[] = [];
-        getDatabase.mockResolvedValue({
-            selectDistinct: coverageSelect(
-                [{ channelId: 'zdf.de' }],
-                whereCalls
-            ),
-        });
+        const all = jest.fn().mockResolvedValue([{ channelId: 'zdf.de' }]);
+        getDatabase.mockResolvedValue({ all });
 
         const covered = await service.getProgramCoverage({
             channelIds: ['ZDF HD', 'ARTE', 'none'],
@@ -629,7 +619,7 @@ describe('EpgGuideQueryService', () => {
         });
 
         expect(covered).toEqual(['ZDF HD']);
-        expect(flattenSql(whereCalls[0])).toContain('channel_id');
+        expect(flattenSql(all.mock.calls[0][0])).toContain('DESC LIMIT 1');
     });
 
     it('does not drop any of 150 requested keys under the larger coverage cap', async () => {

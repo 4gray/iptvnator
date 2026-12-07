@@ -636,7 +636,7 @@ export class EpgQueryService {
         }
 
         // Scoped reads bind the ids once to seek by (source_url, channel_id).
-        // Unscoped reads bind the ids inside each of the two start ranges.
+        // Unscoped reads bind the ids inside each start range.
         const scoped = sourceUrls.length > 0;
         const scopeParameters = options.legacyOnly ? 1 : sourceUrls.length;
         const chunkSize = Math.max(
@@ -645,7 +645,7 @@ export class EpgQueryService {
                 (SQLITE_MAX_BOUND_PARAMETERS -
                     CURRENT_PROGRAM_FIXED_PARAMETERS -
                     scopeParameters) /
-                    (scoped ? 1 : 2)
+                    (scoped ? 1 : 3)
             )
         );
         const startTime = epgSlotInstant(schema.epgPrograms.start);

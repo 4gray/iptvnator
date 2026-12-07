@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { parseISO } from 'date-fns';
 
-const NAMED_OFFSETS = {
+export const EPG_NAMED_OFFSETS = {
     Z: 'Z',
     UT: 'Z',
     UTC: 'Z',
@@ -19,7 +19,7 @@ const NAMED_OFFSETS = {
 
 // Match the fixed offsets the renderer understood in older cached listings.
 // A numeric offset may also have an explicit GMT or UTC prefix.
-const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?|${Object.keys(NAMED_OFFSETS).join('|')}`;
+const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?|${Object.keys(EPG_NAMED_OFFSETS).join('|')}`;
 const COMPACT_DATE_TIME = new RegExp(
     String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(${TIMESTAMP_ZONE}))?$`,
     'i'
@@ -33,7 +33,7 @@ const ISO_DATE_TIME = new RegExp(
 function parseWallTime(dateTime: string, zone = 'Z'): number {
     const upperZone = zone.toUpperCase();
     const offset =
-        NAMED_OFFSETS[upperZone as keyof typeof NAMED_OFFSETS] ??
+        EPG_NAMED_OFFSETS[upperZone as keyof typeof EPG_NAMED_OFFSETS] ??
         upperZone.replace(/^(GMT|UTC)\s*/, '');
     // SQLite rounds extra fractional digits. Truncate them to the precision
     // the renderer uses before both import and comparison.

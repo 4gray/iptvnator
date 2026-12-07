@@ -5,10 +5,7 @@ import Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
-import {
-    EPG_LEGACY_START_INDEX,
-    epgLegacyStartPredicate,
-} from '../epg-start-index';
+import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
 import * as currentSchema from '../schema';
 
 const tables = [
@@ -226,6 +223,7 @@ async function main() {
         closeDatabase();
     }
     const legacy = new Database(databasePath);
+
     legacy.pragma('foreign_keys = ON');
     if (fixture !== 'fresh') legacy.exec(readFileSync(fixture, 'utf8'));
     seed(legacy);
@@ -252,6 +250,7 @@ async function main() {
         try {
             await initDatabase();
             const sqlite = new Database(databasePath);
+
             try {
                 verifyCurrentSchema(sqlite);
                 assert.deepEqual(
@@ -274,10 +273,13 @@ async function main() {
                 assert.deepEqual(
                     sqlite
                         .prepare(
-                            `SELECT start FROM epg_programs INDEXED BY ${EPG_LEGACY_START_INDEX} WHERE ${epgLegacyStartPredicate('start')}`
+                            `SELECT ${epgStartInstant('start')} AS epoch FROM epg_programs INDEXED BY ${EPG_START_INSTANT_INDEX} ORDER BY ${epgStartInstant('start')} DESC`
                         )
                         .all(),
-                    [{ start: '202606211230 UTC' }]
+                    [
+                        { epoch: Date.parse('2026-06-21T13:00:00Z') / 1000 },
+                        { epoch: Date.parse('2026-06-21T12:30:00Z') / 1000 },
+                    ]
                 );
                 const policy = sqlite
                     .prepare(

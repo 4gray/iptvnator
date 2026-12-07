@@ -9,6 +9,7 @@ import {
     epgSlotInstant,
     epgSlotUtc,
     epgStartBelowBound,
+    epgStartRanges,
     epgStopAboveBound,
     isValidEpgProgram,
     toEpgProgramFromRow,
@@ -67,17 +68,23 @@ type ChannelResolver = Pick<EpgQueryService, 'resolveChannelMetadata'>;
  * matters for portal (Xtream/Stalker) hosts, which do pass `sourceUrls`.
  */
 export function guideWindowCondition(
-    epgIds: string[],
+    channels: SQL,
     window: NormalizedGuideWindow
 ): SQL {
-    const startTime = epgSlotInstant(schema.epgPrograms.start);
-    const stopTime = epgSlotInstant(schema.epgPrograms.stop);
-    const overlap = and(
+    return and(
         epgStartBelowBound(
             schema.epgPrograms.start,
             window.toSlackIso,
-            inArray(schema.epgPrograms.channelId, epgIds)
+            channels
         ),
+        guideWindowOverlap(window)
+    ) as SQL;
+}
+
+function guideWindowOverlap(window: NormalizedGuideWindow): SQL {
+    const startTime = epgSlotInstant(schema.epgPrograms.start);
+    const stopTime = epgSlotInstant(schema.epgPrograms.stop);
+    const overlap = and(
         epgStopAboveBound(schema.epgPrograms.stop, window.fromSlackIso),
         sql`${startTime} < julianday(${window.toIso})`,
         sql`${stopTime} > julianday(${window.fromIso})`,
@@ -155,7 +162,7 @@ export class EpgGuideQueryService {
                     episodeNum: schema.epgPrograms.episodeNum,
                 })
                 .from(schema.epgPrograms)
-                .where(guideWindowCondition(epgIds, window))
+                .where(guideWindowCondition(inArray(channelId, epgIds), window))
                 .groupBy(channelId, startTime, title)
                 // The row with the latest end represents a slot shared by sources.
                 .having(sql`max(${stopTime}) IS NOT NULL`)
@@ -200,10 +207,23 @@ export class EpgGuideQueryService {
                 return [];
             }
             const db = await getDatabase();
-            const rows: Array<{ channelId: string }> = await db
-                .selectDistinct({ channelId: schema.epgPrograms.channelId })
-                .from(schema.epgPrograms)
-                .where(guideWindowCondition(epgIds, window));
+            const channel = schema.epgChannels.id;
+            const start = schema.epgPrograms.start;
+            const overlapping = guideWindowOverlap(window);
+            // Seek newest first in each range. The compact and padded ranges
+            // are only probed when the ordinary range has no match.
+            const probes = epgStartRanges(start, window.toSlackIso).map(
+                (range) => sql`(
+                    SELECT 1 FROM ${schema.epgPrograms}
+                    WHERE ${and(eq(schema.epgPrograms.channelId, channel), range, overlapping)}
+                    ORDER BY ${start} DESC LIMIT 1
+                )`
+            );
+            const rows = await db.all<{ channelId: string }>(sql`
+                SELECT ${channel} AS channelId FROM ${schema.epgChannels}
+                WHERE ${inArray(channel, epgIds)}
+                  AND COALESCE(${sql.join(probes, sql`, `)}, 0)
+            `);
             const covered = new Set(rows.map((row) => row.channelId));
             return window.channelIds.filter((requestedId) => {
                 const epgId = resolved.get(requestedId);

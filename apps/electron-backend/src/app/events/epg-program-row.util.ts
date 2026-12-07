@@ -49,17 +49,29 @@ export function epgSlotInstant(timestamp: SQLWrapper) {
     );
 }
 
-/** Use the channel and time-range index for both timestamp spellings. */
+export function epgStartRanges(start: SQLWrapper, toSlackIso: string) {
+    const compactYear = toSlackIso.slice(0, 4) + '0';
+    const compactDay = toSlackIso.slice(0, 10).replace(/-/g, '');
+    // Non-ASCII whitespace trimmed by the parser spans U+00A0 through U+FEFF.
+    // Such leading prefixes sort after every ordinary date in the index.
+    return [
+        sql`${start} < ${toSlackIso}`,
+        sql`${start} BETWEEN ${compactYear} AND ${compactDay + '~'}`,
+        sql`${start} BETWEEN char(160) AND char(65280)`,
+    ];
+}
+
+/** Use the channel and time-range index for each stored timestamp range. */
 export function epgStartBelowBound(
     start: SQLWrapper,
     toSlackIso: string,
     channels?: SQLWrapper
 ) {
-    const compactYear = toSlackIso.slice(0, 4) + '0';
-    const compactDay = toSlackIso.slice(0, 10).replace(/-/g, '');
     const channelScope = channels ? sql`${channels} AND ` : sql.empty();
-    return sql`((${channelScope}${start} < ${toSlackIso})
-        OR (${channelScope}${start} BETWEEN ${compactYear} AND ${compactDay + '~'}))`;
+    const ranges = epgStartRanges(start, toSlackIso).map(
+        (range) => sql`(${channelScope}${range})`
+    );
+    return sql`(${sql.join(ranges, sql` OR `)})`;
 }
 
 /** Widen the raw stop filter for older strings with leading whitespace. */

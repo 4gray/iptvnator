@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { EPG_START_INSTANT_INDEX, epgStartInstant } from './epg-start-index';
 import { epgSqlTimestamp, registerEpgTimestampFunction } from './epg-time';
 
 describe('EPG SQLite timestamps', () => {
@@ -70,4 +71,39 @@ describe('EPG SQLite timestamps', () => {
             expect(fallback).not.toHaveBeenCalled();
         }
     );
+});
+
+it('indexes common legacy formats on a plain SQLite connection', () => {
+    const raw = new Database(':memory:');
+    try {
+        const start = epgStartInstant('start');
+        raw.exec(`CREATE TABLE epg_programs (start TEXT NOT NULL);
+            CREATE INDEX ${EPG_START_INSTANT_INDEX} ON epg_programs (${start});`);
+        const insert = raw.prepare(
+            'INSERT INTO epg_programs (start) VALUES (?)'
+        );
+        for (const value of [
+            '2026-06-21T11:00:00Z',
+            '2026-06-21 06:00:00 EST',
+            '2026-06-21T12:00:00 +0100',
+            '\u00a0202606211230 +0100',
+            '2026-06-21 11:00 GMT+0200',
+            '2026-11-31 13:30:00+00:00',
+        ])
+            insert.run(value);
+        expect(
+            raw
+                .prepare(`SELECT ${start} FROM epg_programs ORDER BY ${start}`)
+                .pluck()
+                .all()
+        ).toEqual([
+            null,
+            null,
+            ...Array(3).fill(Date.parse('2026-06-21T11:00:00Z') / 1000),
+            Date.parse('2026-06-21T11:30:00Z') / 1000,
+        ]);
+        expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
+    } finally {
+        raw.close();
+    }
 });

@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
+
 import { EpgGuideQueryService } from './epg-guide-query.service';
 import {
     CHANNEL_SCHEDULE_LIMIT,
@@ -35,6 +36,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         slotMs = SLOT_MS
     ): void {
         const seed = new Database(shared.getDatabasePath());
+
         const insertChannel = seed.prepare(
             'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
         );
@@ -76,6 +78,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         for (const boundary of ['start', 'stop']) {
             seedSlots(`malformed-${boundary}`, 0, 19);
             const malformed = new Database(shared.getDatabasePath());
+
             const insert = malformed.prepare(
                 'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
             );
@@ -100,6 +103,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('short', -3, 3);
         // Two sources carry the airing slot; one says it already ended.
         const seed = new Database(shared.getDatabasePath());
+
         seed.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
         ).run(
@@ -120,6 +124,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('search-order', 0, -1);
         seedSlots('compact-archive', 0, -1);
         const split = new Database(shared.getDatabasePath());
+
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
         );
@@ -261,10 +266,17 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Synthetic Named Later',
             SOURCE_URL
         );
+        insert.run(
+            'search-order',
+            '2026-06-21 11:45:00 GMT+0200',
+            '2026-06-21 12:00:00 GMT+0200',
+            'Synthetic Legacy Fallback',
+            SOURCE_URL
+        );
         for (const [start, stop, title] of [
             ['2026-06-21T12:05:00.000Z', '2026-06-21T12:30:00.000Z', 'First'],
             ['2026-06-21T12:05:00.000Z', '2026-06-21T12:30:00.000Z', 'Second'],
-            ['202606211300 +0100', ' 20260621134500 BST ', 'Compact'],
+            ['\u00a0202606211300 +0100', ' 20260621134500 BST ', 'Compact'],
         ]) {
             insert.run(
                 'compact-archive',
@@ -305,6 +317,7 @@ describe('EpgQueryService single-channel schedule window', () => {
             )
         );
         const seed = new Database(shared.getDatabasePath());
+
         try {
             expect(
                 seed
@@ -438,6 +451,9 @@ describe('EpgQueryService single-channel schedule window', () => {
             expect.objectContaining({ title: 'Synthetic Order Earlier' }),
             expect.objectContaining({ title: 'Synthetic Order Later' }),
         ]);
+        expect(await search?.({}, 'Synthetic Legacy Fallback', 1)).toEqual([
+            expect.objectContaining({ start: '2026-06-21T09:45:00.000Z' }),
+        ]);
     });
 
     it('keeps compact XMLTV listings searchable and visible in the guide', async () => {
@@ -475,6 +491,13 @@ describe('EpgQueryService single-channel schedule window', () => {
             toMs: NOW_MS,
         });
         expect(grid['compact-archive'][0]).toEqual(compact);
+        expect(
+            await guide.getProgramCoverage({
+                channelIds: ['compact-archive'],
+                fromMs: FIRST_SLOT_MS,
+                toMs: FIRST_SLOT_MS + 60_000,
+            })
+        ).toEqual(['compact-archive']);
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {

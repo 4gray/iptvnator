@@ -601,9 +601,9 @@ describe('EpgQueryService', () => {
     it.each([
         {
             name: 'unscoped ids at the limit',
-            idCount: 16_379,
+            idCount: 10_919,
             sourceUrls: [] as string[],
-            expected: [16_379],
+            expected: [10_919],
         },
         {
             name: 'scoped and legacy queries with two source URLs',
@@ -634,7 +634,7 @@ describe('EpgQueryService', () => {
 
         const result = await service.getCurrentProgramsBatch(ids);
 
-        expect(programLimits).toEqual([16_379, 16_379, 7_242]);
+        expect(programLimits).toEqual([10_919, 10_919, 10_919, 7_243]);
         expect(Object.keys(result)).toHaveLength(40_000);
     });
 
