@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
+import { epgSlotInstant, epgSlotUtc } from '../epg-program-row.util';
 
 /** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
 interface EpgSearchRow {
@@ -70,21 +71,27 @@ ipcMain.handle(
             // This is more intuitive for users expecting exact substring matches
             const likePattern = `%${trimmedTerm}%`;
 
-            // JOIN with epg_channels to get channel display name
-            // Include all programs (past and future) for catchup/archive feature
+            // Keep the search order and limit, then normalize the selected
+            // times using the same rules as the guide. Start-only hits stay searchable.
             const results = (await db.all(sql`
-                SELECT
-                    p.*,
-                    c.display_name as channel_name
-                FROM epg_programs p
-                LEFT JOIN epg_channels c ON p.channel_id = c.id
-                WHERE (
-                    p.title LIKE ${likePattern}
-                    OR p.description LIKE ${likePattern}
-                    OR p.category LIKE ${likePattern}
+                WITH hits AS (
+                    SELECT p.*
+                    FROM epg_programs p
+                    WHERE p.title LIKE ${likePattern}
+                       OR p.description LIKE ${likePattern}
+                       OR p.category LIKE ${likePattern}
+                    ORDER BY p.start
+                    LIMIT ${limit}
                 )
-                ORDER BY p.start
-                LIMIT ${limit}
+                SELECT
+                    hits.channel_id,
+                    COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.start`))}, hits.start) AS start,
+                    COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.stop`))}, hits.stop) AS stop,
+                    hits.title, hits.description, hits.category, hits.icon_url,
+                    hits.rating, hits.episode_num, c.display_name AS channel_name
+                FROM hits
+                LEFT JOIN epg_channels c ON hits.channel_id = c.id
+                ORDER BY hits.start
             `)) as EpgSearchRow[];
 
             return results.map(toSearchProgram);

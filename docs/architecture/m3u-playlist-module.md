@@ -2091,7 +2091,8 @@ deduplication key use the existing metadata upsert, which skips unchanged rows.
 
 The parser normalizes XMLTV timestamps before staging. Missing offsets mean UTC.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
-remains searchable by its start and supplies no replacement coverage. Its cached
+remains searchable by its start and supplies no replacement coverage. Search
+returns the same normalized UTC timestamps as the guide. Its cached
 end remains available unless a timed replacement overlaps it, including when
 the feed still lists a programme beyond the normal archive expiry. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without

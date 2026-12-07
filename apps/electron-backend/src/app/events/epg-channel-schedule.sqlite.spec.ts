@@ -13,6 +13,9 @@ import {
     CHANNEL_SCHEDULE_PAST_SLOTS,
     EpgQueryService,
 } from './epg-query.service';
+import './database/epg-db.events';
+
+jest.mock('electron', () => ({ ipcMain: { handle: jest.fn() } }));
 
 const SOURCE_URL = 'https://guide.example.com/epg.xml';
 const NOW_MS = Date.parse('2026-06-21T12:10:00.000Z');
@@ -113,6 +116,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('legacy-winners', 0, 2);
         seedSlots('invalid-intervals-with-archive', 0, 19);
         seedSlots('invalid-intervals-only', 0, -1);
+        seedSlots('search-times', 0, -1);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -191,6 +195,20 @@ describe('EpgQueryService single-channel schedule window', () => {
                 );
             }
         }
+        insert.run(
+            'search-times',
+            '2026-06-21T11:30:00',
+            '2026-06-21T12:15:00Z',
+            'Synthetic Search Broadcast',
+            SOURCE_URL
+        );
+        insert.run(
+            'search-times',
+            '2026-06-21T12:30:00+0100',
+            '',
+            'Synthetic Search Marker',
+            SOURCE_URL
+        );
         split.close();
     });
 
@@ -293,6 +311,36 @@ describe('EpgQueryService single-channel schedule window', () => {
         expect(await guide.getProgramsForChannels(window)).toEqual({
             'invalid-intervals-only': [],
         });
+    });
+
+    it('agrees with search on legacy UTC times and keeps start-only hits', async () => {
+        const { ipcMain } = jest.requireMock('electron') as {
+            ipcMain: { handle: jest.Mock };
+        };
+        const search = ipcMain.handle.mock.calls.find(
+            ([channel]) => channel === 'EPG_DB_SEARCH_PROGRAMS'
+        )?.[1];
+        expect(search).toBeDefined();
+        const guide = new EpgGuideQueryService(service);
+        const grid = await guide.getProgramsForChannels({
+            channelIds: ['search-times'],
+            fromMs: FIRST_SLOT_MS,
+            toMs: NOW_MS,
+        });
+        const [broadcast] = grid['search-times'];
+        expect(grid['search-times']).toHaveLength(1);
+        expect(await search?.({}, 'Synthetic Search')).toEqual([
+            expect.objectContaining({
+                title: broadcast.title,
+                start: broadcast.start,
+                stop: broadcast.stop,
+            }),
+            expect.objectContaining({
+                title: 'Synthetic Search Marker',
+                start: '2026-06-21T11:30:00.000Z',
+                stop: '',
+            }),
+        ]);
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {
