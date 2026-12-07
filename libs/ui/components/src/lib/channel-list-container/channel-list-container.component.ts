@@ -578,7 +578,6 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgProgramFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.epgRefreshTimer.cancel();
-        this.epgGaps.reset();
 
         const epgEnabled = this.epgPreferences.enabled();
         if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {

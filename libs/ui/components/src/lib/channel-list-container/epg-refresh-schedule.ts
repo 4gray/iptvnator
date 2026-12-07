@@ -15,7 +15,8 @@ export const EPG_REFRESH_BOUNDARY_GRACE_MS = 1_500;
 /**
  * Delay until the current-programme map can next change: the earliest end
  * among the listed programmes, measured in the provider's EPG clock.
- * Without one (no programmes, or all already ended) the maximum applies;
+ * A programme that has already ended retries after the minimum delay.
+ * Without any (no programmes listed) the maximum applies;
  * EPG imports and source changes refetch on their own events. `hasGaps`
  * caps the wait at the gap delay.
  */
@@ -31,9 +32,10 @@ export function nextEpgRefreshDelayMs(
     for (const program of epgMap.values()) {
         if (!program) continue;
         const stop = new Date(program.stop).getTime();
-        if (Number.isFinite(stop) && stop > providerNowMs) {
-            earliestStop = Math.min(earliestStop, stop);
-        }
+        if (!Number.isFinite(stop)) continue;
+        // Ended already (the lookup raced the boundary): retry soon.
+        if (stop <= providerNowMs) return EPG_REFRESH_MIN_DELAY_MS;
+        earliestStop = Math.min(earliestStop, stop);
     }
 
     if (!Number.isFinite(earliestStop)) {
@@ -68,16 +70,15 @@ export class EpgRefreshTimer {
 }
 
 /**
- * Remembers which channels of the current list have shown a programme, so a
+ * Remembers which channels have shown a programme, so a
  * later `null` for one of them reads as a gap in its guide rather than a
  * channel the guide does not cover.
  */
 export class EpgGapTracker {
+    // Kept across refreshes and list changes: a channel id stands for the
+    // same guide channel, and a reset would hide a gap until it shows a
+    // programme again.
     private readonly guided = new Set<string>();
-
-    reset(): void {
-        this.guided.clear();
-    }
 
     /** Records `epgMap` and reports whether a guided channel has no programme. */
     hasGaps(epgMap: ReadonlyMap<string, EpgProgram | null>): boolean {

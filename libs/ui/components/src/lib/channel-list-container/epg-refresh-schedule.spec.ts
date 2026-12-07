@@ -35,16 +35,25 @@ describe('nextEpgRefreshDelayMs', () => {
         );
     });
 
-    it('uses the maximum when nothing is listed or everything has ended', () => {
+    it('retries soon when a listed programme has already ended', () => {
+        expect(
+            nextEpgRefreshDelayMs(
+                new Map([
+                    ['a', program('2026-04-11T10:29:59.000Z')],
+                    ['b', program('2026-04-11T14:00:00.000Z')],
+                ]),
+                NOW
+            )
+        ).toBe(EPG_REFRESH_MIN_DELAY_MS);
+    });
+
+    it('uses the maximum when nothing with a stop time is listed', () => {
         expect(nextEpgRefreshDelayMs(new Map(), NOW)).toBe(
             EPG_REFRESH_MAX_DELAY_MS
         );
         expect(
             nextEpgRefreshDelayMs(
-                new Map([
-                    ['a', program('2026-04-11T10:00:00.000Z')],
-                    ['b', program('not a date')],
-                ]),
+                new Map([['b', program('not a date')]]),
                 NOW
             )
         ).toBe(EPG_REFRESH_MAX_DELAY_MS);
@@ -99,10 +108,6 @@ describe('gaps in a guide', () => {
             )
         ).toBe(true);
 
-        tracker.reset();
-        expect(
-            tracker.hasGaps(new Map<string, EpgProgram | null>([['a', null]]))
-        ).toBe(false);
     });
 });
 
