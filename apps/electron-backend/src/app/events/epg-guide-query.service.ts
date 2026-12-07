@@ -1,14 +1,4 @@
-import {
-    and,
-    eq,
-    gt,
-    inArray,
-    isNull,
-    lt,
-    or,
-    sql,
-    type SQL,
-} from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
 import * as schema from '../database/schema';
@@ -18,6 +8,8 @@ import {
     epgProgrammeSlotKey,
     epgSlotInstant,
     epgSlotUtc,
+    epgStartBelowBound,
+    epgStopAboveBound,
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
@@ -81,9 +73,12 @@ export function guideWindowCondition(
     const startTime = epgSlotInstant(schema.epgPrograms.start);
     const stopTime = epgSlotInstant(schema.epgPrograms.stop);
     const overlap = and(
-        inArray(schema.epgPrograms.channelId, epgIds),
-        lt(schema.epgPrograms.start, window.toSlackIso),
-        gt(schema.epgPrograms.stop, window.fromSlackIso),
+        epgStartBelowBound(
+            inArray(schema.epgPrograms.channelId, epgIds),
+            schema.epgPrograms.start,
+            window.toSlackIso
+        ),
+        epgStopAboveBound(schema.epgPrograms.stop, window.fromSlackIso),
         sql`${startTime} < julianday(${window.toIso})`,
         sql`${stopTime} > julianday(${window.fromIso})`,
         sql`${stopTime} > ${startTime}`

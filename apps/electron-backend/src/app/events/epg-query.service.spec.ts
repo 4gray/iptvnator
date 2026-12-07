@@ -592,23 +592,23 @@ describe('EpgQueryService', () => {
 
     // GROUP BY picks a channel's row by query plan when sources overlap, so a
     // request that fits one statement must not be split. Each query binds the
-    // ids, four time bounds and the LIMIT, plus the source URLs (scoped)
-    // or one '' (legacy).
+    // ids in both index ranges, six time bounds and the LIMIT, plus the
+    // source URLs (scoped) or one '' (legacy).
     it.each([
         {
             name: 'unscoped ids at the limit',
-            idCount: 32_761,
+            idCount: 16_379,
             sourceUrls: [] as string[],
-            expected: [32_761],
+            expected: [16_379],
         },
         {
             name: 'scoped and legacy queries with two source URLs',
-            idCount: 32_759,
+            idCount: 16_378,
             sourceUrls: [
                 'https://a.example.com/epg.xml',
                 'https://b.example.com/epg.xml',
             ],
-            expected: [32_759, 32_759],
+            expected: [16_378, 16_378],
         },
     ])(
         'keeps one current-programme statement for $name',
@@ -630,7 +630,7 @@ describe('EpgQueryService', () => {
 
         const result = await service.getCurrentProgramsBatch(ids);
 
-        expect(programLimits).toEqual([32_761, 7_239]);
+        expect(programLimits).toEqual([16_379, 16_379, 7_242]);
         expect(Object.keys(result)).toHaveLength(40_000);
     });
 

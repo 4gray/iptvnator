@@ -239,6 +239,10 @@ describe('guideWindowCondition rendered SQL', () => {
             'a',
             'b',
             TO_SLACK_ISO,
+            'a',
+            'b',
+            '20260',
+            '20260909~',
             FROM_SLACK_ISO,
             TO_ISO,
             FROM_ISO,
@@ -370,7 +374,12 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
     });
 
     it('keeps and drops the right rows around the 48 h prefilter slack', () => {
-        const predicate = renderPredicate(['far-east', 'far-future', 'junk']);
+        const predicate = renderPredicate([
+            'far-east',
+            'far-future',
+            'compact',
+            'junk',
+        ]);
         const result = matchingChannelIds(predicate, [
             // Stored with the largest real offset (+14:00). In UTC this is
             // [2026-09-06T23:00:00Z, 2026-09-07T00:30:00Z), which overlaps —
@@ -391,12 +400,10 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
                 '2026-09-10T01:00:00.000Z',
                 null,
             ],
-            // XMLTV wire format, never normalized on import: `datetime()`
-            // yields NULL, so the exact predicate excludes it regardless of
-            // what the prefilter's string compare says.
-            ['junk', '20260906180000 +0300', '20260906190000 +0300', null],
+            ['compact', '20260906180000 +0300', '20260906190000 +0300', null],
+            ['junk', '20260906180000 BAD', '20260906190000 +0300', null],
         ]);
-        expect(result).toEqual(['far-east']);
+        expect(result).toEqual(['compact', 'far-east']);
     });
 
     it('lets the planner use the programme time-range index', () => {
@@ -415,6 +422,7 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
         // retained history; `start<?` is the part that bounds that scan.
         expect(plan).toContain('idx_epg_programs_time_range');
         expect(plan).toContain('channel_id=? AND start<?');
+        expect(plan).toContain('channel_id=? AND start>? AND start<?');
     });
 });
 

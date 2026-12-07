@@ -19,7 +19,7 @@ const MAX_SERIALIZABLE_MS = 8.64e15;
  * (`fromSlackIso`/`toSlackIso`) that `guideWindowCondition` puts beside its
  * exact overlap test on normalized instants.
  *
- * Stored `start`/`stop` are ISO-8601 strings, so a lexicographic compare
+ * Stored `start`/`stop` are usually ISO-8601 strings, so a lexicographic compare
  * orders them by their local wall-clock prefix rather than by the instant
  * they denote. A provider offset shifts the true instant by at most 14 h, and
  * a same-day `'YYYY-MM-DD HH:MM'` vs `'…THH:MM'` format difference by less
@@ -27,7 +27,8 @@ const MAX_SERIALIZABLE_MS = 8.64e15;
  * prefilter a strict superset of the exact result — while cutting the
  * per-channel scan from the channel's whole retained history down to about
  * four days. Rows with unparseable timestamps fail the exact
- * predicate anyway, so the prefilter can never change the answer.
+ * predicate anyway. A separate range admits compact XMLTV starts in the
+ * same year because they sort after that year's ISO dates.
  */
 export const EPG_TIMESTAMP_SLACK_DAYS = 2;
 const GUIDE_WINDOW_SLACK_MS = EPG_TIMESTAMP_SLACK_DAYS * 24 * 60 * 60 * 1000;

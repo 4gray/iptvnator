@@ -81,7 +81,7 @@ describe('EpgQueryService single-channel schedule window', () => {
             );
             malformed.transaction(() => {
                 for (let i = 0; i < CHANNEL_SCHEDULE_LIMIT; i++) {
-                    const unknown = String(209901010000 + i);
+                    const unknown = String(209949010000 + i);
                     insert.run(
                         `malformed-${boundary}`,
                         boundary === 'start'
@@ -118,6 +118,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         seedSlots('invalid-intervals-only', 0, -1);
         seedSlots('search-times', 0, -1);
         seedSlots('search-order', 0, -1);
+        seedSlots('compact-archive', 0, -1);
         const split = new Database(shared.getDatabasePath());
         const insert = split.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
@@ -260,6 +261,19 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Synthetic Named Later',
             SOURCE_URL
         );
+        for (const [start, stop, title] of [
+            ['2026-06-21T12:05:00.000Z', '2026-06-21T12:30:00.000Z', 'First'],
+            ['2026-06-21T12:05:00.000Z', '2026-06-21T12:30:00.000Z', 'Second'],
+            ['202606211300 +0100', ' 20260621134500 BST ', 'Compact'],
+        ]) {
+            insert.run(
+                'compact-archive',
+                start,
+                stop,
+                `Synthetic Split ${title}`,
+                SOURCE_URL
+            );
+        }
         split.close();
     });
 
@@ -412,6 +426,37 @@ describe('EpgQueryService single-channel schedule window', () => {
             expect.objectContaining({ title: 'Synthetic Order Earlier' }),
             expect.objectContaining({ title: 'Synthetic Order Later' }),
         ]);
+    });
+
+    it('keeps compact XMLTV listings searchable and visible in the guide', async () => {
+        const { ipcMain } = jest.requireMock('electron') as {
+            ipcMain: { handle: jest.Mock };
+        };
+        const search = ipcMain.handle.mock.calls.find(
+            ([channel]) => channel === 'EPG_DB_SEARCH_PROGRAMS'
+        )?.[1];
+        const compact = expect.objectContaining({
+            title: 'Synthetic Split Compact',
+            start: '2026-06-21T12:00:00.000Z',
+            stop: '2026-06-21T12:45:00.000Z',
+        });
+        expect(await search?.({}, 'Synthetic Split', 1)).toEqual([compact]);
+        expect(await search?.({}, 'Synthetic Split', 2)).toEqual([
+            compact,
+            expect.objectContaining({ title: 'Synthetic Split First' }),
+        ]);
+        expect(await search?.({}, 'Synthetic Split', 3)).toEqual([
+            compact,
+            expect.objectContaining({ title: 'Synthetic Split First' }),
+            expect.objectContaining({ title: 'Synthetic Split Second' }),
+        ]);
+        const guide = new EpgGuideQueryService(service);
+        const grid = await guide.getProgramsForChannels({
+            channelIds: ['compact-archive'],
+            fromMs: FIRST_SLOT_MS,
+            toMs: NOW_MS,
+        });
+        expect(grid['compact-archive'][0]).toEqual(compact);
     });
 
     it('keeps today when the history alone exceeds the cap', async () => {

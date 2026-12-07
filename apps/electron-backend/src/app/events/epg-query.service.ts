@@ -5,10 +5,8 @@ import {
     desc,
     eq,
     getTableColumns,
-    gt,
     inArray,
     isNull,
-    lt,
     or,
     sql,
     type SQL,
@@ -31,6 +29,8 @@ import {
     epgProgrammeSlotKey,
     epgSlotInstant,
     epgSlotUtc,
+    epgStartBelowBound,
+    epgStopAboveBound,
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
@@ -67,7 +67,7 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
  * the exact and widened airing bounds plus the LIMIT. The source scope adds one per
  * source URL, or the single `''` of the legacy-source condition.
  */
-const CURRENT_PROGRAM_FIXED_PARAMETERS = 5;
+const CURRENT_PROGRAM_FIXED_PARAMETERS = 7;
 
 /** Maximum distinct programmes in the ordinary single-channel window. */
 export const CHANNEL_SCHEDULE_LIMIT = 500;
@@ -635,15 +635,17 @@ export class EpgQueryService {
             return [];
         }
 
-        // Split only when the ids exceed SQLite's bound-parameter limit. The
-        // GROUP BY picks a channel's row by query plan when several sources
-        // overlap, so a request that fits keeps its single statement.
+        // The ISO and compact index ranges each bind the channel ids. Keep
+        // one statement when both lists fit within SQLite's variable limit.
         const scopeParameters = options.legacyOnly ? 1 : sourceUrls.length;
         const chunkSize = Math.max(
             1,
-            SQLITE_MAX_BOUND_PARAMETERS -
-                CURRENT_PROGRAM_FIXED_PARAMETERS -
-                scopeParameters
+            Math.floor(
+                (SQLITE_MAX_BOUND_PARAMETERS -
+                    CURRENT_PROGRAM_FIXED_PARAMETERS -
+                    scopeParameters) /
+                    2
+            )
         );
         const startTime = epgSlotInstant(schema.epgPrograms.start);
         const stopTime = epgSlotInstant(schema.epgPrograms.stop);
@@ -665,9 +667,18 @@ export class EpgQueryService {
                     .where(
                         this.withProgramSourceScope(
                             and(
-                                inArray(schema.epgPrograms.channelId, chunk),
-                                lt(schema.epgPrograms.start, toSlackIso),
-                                gt(schema.epgPrograms.stop, fromSlackIso),
+                                epgStartBelowBound(
+                                    inArray(
+                                        schema.epgPrograms.channelId,
+                                        chunk
+                                    ),
+                                    schema.epgPrograms.start,
+                                    toSlackIso
+                                ),
+                                epgStopAboveBound(
+                                    schema.epgPrograms.stop,
+                                    fromSlackIso
+                                ),
                                 this.isAiringAt(startTime, stopTime, now)
                             ) as SQL,
                             sourceUrls,

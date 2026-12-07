@@ -78,36 +78,41 @@ ipcMain.handle(
                 OR p.description LIKE ${likePattern}
                 OR p.category LIKE ${likePattern}`;
             const startTime = epgSlotInstant(sql`p.start`);
-            // The first valid hits bound the start of the final hit. Widen
-            // that bound to account for offsets and reuse the start index.
-            // Evaluate timestamps only after matching text so sparse searches
-            // can reuse the first scan without parsing the whole guide.
+            // The first valid hits bound the latest possible result. Keep the
+            // hits and resume the ordered scan at the last (start, id). The
+            // widened tail covers offset dates and the compact XMLTV spellings
+            // that sort after ISO dates within the same year.
             const results = (await db.all(sql`
                 WITH first_hits AS MATERIALIZED (
                     SELECT p.*, ${startTime} AS start_at
                     FROM epg_programs p
                     WHERE (CASE WHEN ${matches} THEN ${startTime} END) IS NOT NULL
-                    ORDER BY p.start
+                    ORDER BY p.start, p.id
                     LIMIT ${limit}
+                ), split AS MATERIALIZED (
+                    SELECT start, id FROM first_hits ORDER BY start DESC, id DESC LIMIT 1
                 ), bounds AS MATERIALIZED (
-                    SELECT COUNT(*) AS hit_count, MAX(start_at) AS latest_start
+                    SELECT ${epgSlotUtc(sql`MAX(start_at)`)} AS utc_limit,
+                        ${epgSlotUtc(sql`MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}`)} AS iso_limit,
+                        strftime('%Y%m%d%H%M%S', MAX(start_at) + ${EPG_TIMESTAMP_SLACK_DAYS}) AS compact_limit
                     FROM first_hits
+                    HAVING ${limit} > 0 AND COUNT(*) = ${limit}
+                ), ranges AS MATERIALIZED (
+                    SELECT split.start AS lower, COALESCE(iso_limit, char(1114111)) AS upper
+                    FROM bounds CROSS JOIN split
+                    WHERE iso_limit IS NULL OR split.start <= iso_limit
+                    UNION ALL
+                    SELECT MAX(split.start, substr(compact_limit, 1, 4) || '0'), compact_limit || '~'
+                    FROM bounds CROSS JOIN split
+                    WHERE split.start <= compact_limit || '~'
                 ), hits AS (
                     SELECT * FROM first_hits
-                    WHERE ${limit} < 0 OR (SELECT hit_count FROM bounds) < ${limit}
                     UNION ALL
                     SELECT p.*, ${startTime} AS start_at
-                    FROM epg_programs p
-                    WHERE ${limit} > 0 AND (SELECT hit_count FROM bounds) = ${limit}
-                      AND p.start <= COALESCE(
-                          (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', latest_start + ${EPG_TIMESTAMP_SLACK_DAYS}) FROM bounds),
-                          (SELECT MAX(start) FROM epg_programs)
-                      )
-                      AND (
-                          (SELECT latest_start FROM bounds) IS NULL
-                          OR p.start <= (SELECT ${epgSlotUtc(sql`latest_start`)} FROM bounds)
-                          OR NOT ${epgHasCanonicalTimestampShape(sql`p.start`)}
-                      )
+                    FROM ranges CROSS JOIN split CROSS JOIN bounds CROSS JOIN epg_programs p
+                    WHERE p.start BETWEEN ranges.lower AND ranges.upper
+                      AND (p.start, p.id) > (split.start, split.id)
+                      AND (p.start <= bounds.utc_limit OR NOT ${epgHasCanonicalTimestampShape(sql`p.start`)})
                       AND (${matches})
                 )
                 SELECT
