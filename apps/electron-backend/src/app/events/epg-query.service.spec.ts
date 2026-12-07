@@ -67,7 +67,10 @@ function createSelectChain(
         return whereResult;
     });
     return {
-        from: jest.fn(() => ({ where })),
+        from: jest.fn(() => ({
+            leftJoin: jest.fn().mockReturnThis(),
+            where,
+        })),
     };
 }
 
@@ -436,7 +439,9 @@ describe('EpgQueryService', () => {
         expect(select).toHaveBeenCalledTimes(6);
     });
 
-    it('resolves a Cyrillic channel by exact display-name (ASCII-only SQL LOWER would miss it)', async () => {
+    it('resolves a Cyrillic channel by name folding in the scoped candidate scan', async () => {
+        const sourceUrl = 'https://guide.example/cyrillic.xml';
+        const name = 'Учебный канал';
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
@@ -444,7 +449,7 @@ describe('EpgQueryService', () => {
             .mockReturnValueOnce(createLimitedSelectChain([], whereCalls)) // 2 legacy current
             .mockReturnValueOnce(
                 createSelectChain(
-                    [{ id: '2407', displayName: 'Киноман', iconUrl: null }],
+                    [{ id: 'synthetic', displayName: name.toUpperCase(), iconUrl: null }],
                     whereCalls
                 )
             ) // 3 candidate lookup
@@ -453,16 +458,16 @@ describe('EpgQueryService', () => {
                     [
                         {
                             id: 1,
-                            channelId: '2407',
+                            channelId: 'synthetic',
                             start: '2026-06-29T23:10:00+03:00',
                             stop: '2026-06-30T00:50:00+03:00',
-                            title: 'Зной',
+                            title: 'Синтетический выпуск',
                             description: null,
                             category: null,
                             iconUrl: null,
                             rating: null,
                             episodeNum: null,
-                            sourceUrl: 'http://epg.it999.ru/epg2.xml',
+                            sourceUrl,
                         },
                     ],
                     whereCalls
@@ -471,17 +476,13 @@ describe('EpgQueryService', () => {
 
         getDatabase.mockResolvedValue({ select });
 
-        const result = await service.getCurrentProgramsBatch(['Киноман'], {
-            sourceUrls: ['http://epg.it999.ru/epg2.xml'],
+        const result = await service.getCurrentProgramsBatch([name], {
+            sourceUrls: [sourceUrl],
         });
 
-        expect(result['Киноман']?.title).toBe('Зной');
-        // The candidate lookup must include the RAW (non-lowercased) key so the
-        // exact match works — a LOWER()-only query would never match 'Киноман'.
-        const flattened = whereCalls.map((condition) => flattenSql(condition));
-        expect(
-            flattened.some((condition) => condition.includes('Киноман'))
-        ).toBe(true);
+        expect(result[name]?.title).toBe('Синтетический выпуск');
+        expect(flattenSql(whereCalls[2])).not.toContain(name);
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
     it('returns empty metadata in one query when epg_channels is empty', async () => {
@@ -585,6 +586,7 @@ describe('EpgQueryService', () => {
             );
             return {
                 from: jest.fn(() => ({
+                    leftJoin: jest.fn().mockReturnThis(),
                     where,
                     limit: jest.fn().mockResolvedValue([{ id: 1 }]),
                 })),

@@ -6,6 +6,7 @@ import {
     eq,
     getTableColumns,
     inArray,
+    isNotNull,
     isNull,
     or,
     sql,
@@ -23,6 +24,7 @@ import * as schema from '../database/schema';
 import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
+    resolveEpgChannelName,
     type EpgChannelCandidate,
 } from './epg-channel-candidate-index.util';
 import { epgTimePrefilterBounds } from './epg-guide-window.util';
@@ -150,31 +152,21 @@ export class EpgQueryService {
                 }
             }
 
-            channel = await this.selectChannelByDisplayName(
-                db,
-                trimmedChannelId,
-                sourceUrls
-            );
-
-            if (channel.length === 0) {
-                channel = await this.selectLegacyChannelByDisplayName(
+            const namedChannel =
+                (await this.selectChannelByDisplayName(
                     db,
                     trimmedChannelId,
                     sourceUrls
-                );
-            }
-
-            if (channel.length === 0) {
-                channel = await this.selectLegacyChannelByDisplayName(
+                )) ??
+                (await this.selectChannelByDisplayName(
                     db,
                     trimmedChannelId,
                     sourceUrls,
-                    { caseInsensitive: true }
-                );
-            }
+                    { legacyOnly: true }
+                ));
 
-            if (channel.length > 0) {
-                results = await selectSchedule(channel[0].id);
+            if (namedChannel) {
+                results = await selectSchedule(namedChannel.id);
 
                 return this.toEpgPrograms(results);
             }
@@ -760,63 +752,22 @@ export class EpgQueryService {
             .limit(1);
     }
 
-    private channelActivity(sourceUrls: string[]): SQL<number> {
-        const active = sql<number>`${schema.epgChannels.updatedAt} IS NOT NULL`;
-        if (sourceUrls.length === 0) return active;
-
-        const snapshot = schema.epgChannelSources;
-        // A shared ID can be active in a different source than the one the
-        // caller requested. Use that scope's snapshots when available.
-        return sql<number>`COALESCE((
-            SELECT MAX(${snapshot.updatedAt} IS NOT NULL)
-            FROM ${snapshot}
-            WHERE ${snapshot.channelId} = ${schema.epgChannels.id}
-              AND ${inArray(snapshot.sourceUrl, sourceUrls)}
-        ), ${active})`;
-    }
-
     private async selectChannelByDisplayName(
         db: EpgDatabase,
         displayName: string,
-        sourceUrls: string[]
-    ): Promise<EpgChannelRow[]> {
-        const name = schema.epgChannels.displayName;
-        const condition = sql`${name} = ${displayName} COLLATE NOCASE`;
-
-        return db
-            .select()
-            .from(schema.epgChannels)
-            .where(this.withChannelSourceScope(condition, sourceUrls))
-            .orderBy(
-                desc(this.channelActivity(sourceUrls)),
-                desc(eq(name, displayName))
-            )
-            .limit(1);
-    }
-
-    private async selectLegacyChannelByDisplayName(
-        db: EpgDatabase,
-        displayName: string,
         sourceUrls: string[],
-        options: { caseInsensitive?: boolean } = {}
-    ): Promise<EpgChannelRow[]> {
-        if (sourceUrls.length === 0) {
-            return [];
-        }
-
-        const condition = options.caseInsensitive
-            ? (sql`${schema.epgChannels.displayName} = ${displayName} COLLATE NOCASE` as SQL)
-            : eq(schema.epgChannels.displayName, displayName);
-
-        return db
-            .select()
-            .from(schema.epgChannels)
-            .where(
-                this.withChannelSourceScope(condition, sourceUrls, {
-                    legacyOnly: true,
-                })
-            )
-            .limit(1);
+        options: { legacyOnly?: boolean } = {}
+    ): Promise<EpgChannelCandidate | null> {
+        const candidates = await this.selectChannelMetadataCandidates(
+            db,
+            [displayName],
+            sourceUrls,
+            options
+        );
+        return resolveEpgChannelName(
+            indexEpgChannelCandidates(candidates),
+            displayName
+        );
     }
 
     private async selectChannelLookupCandidates(
@@ -848,13 +799,12 @@ export class EpgQueryService {
             return [];
         }
 
-        // For large playlists (> 1 chunk), each LOWER(...) IN (...) chunk would
-        // trigger a full scan of epg_channels and bind thousands of parameters.
-        // Reading the scoped epg_channels rows once and filtering in JS turns
-        // 80–200 scans into a single scan (and returns [] immediately when empty).
+        // SQLite only folds ASCII. Use a single scan with JavaScript matching
+        // for non-ASCII keys and avoid repeated scans for large playlists.
         if (
-            isEpgBatchFastPathEnabled() &&
-            uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE
+            uniqueKeys.some((key) => /\P{ASCII}/u.test(key)) ||
+            (isEpgBatchFastPathEnabled() &&
+                uniqueKeys.length > CHANNEL_LOOKUP_CHUNK_SIZE)
         ) {
             return this.selectChannelMetadataCandidatesByFullScan(
                 db,
@@ -884,19 +834,12 @@ export class EpgQueryService {
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
     ): Promise<EpgChannelCandidate[]> {
-        const rows = await db
-            .select({
-                id: schema.epgChannels.id,
-                displayName: schema.epgChannels.displayName,
-                iconUrl: schema.epgChannels.iconUrl,
-                active: options.legacyOnly
-                    ? sql<number>`0`
-                    : this.channelActivity(sourceUrls),
-            })
-            .from(schema.epgChannels)
-            .where(
-                this.withChannelSourceScope(sql`1 = 1`, sourceUrls, options)
-            );
+        const rows = await this.readChannelCandidates(
+            db,
+            sourceUrls,
+            options,
+            () => sql`1 = 1`
+        );
 
         if (rows.length === 0) {
             return [];
@@ -932,39 +875,76 @@ export class EpgQueryService {
             new Set(uniqueKeys.map((key) => key.toLowerCase()))
         ).map((key) => sql`${key}`);
 
-        // SQLite LOWER()/COLLATE NOCASE only fold ASCII, so for non-ASCII names
-        // (Cyrillic, Greek, …) the lowercased key never matches the stored value.
-        // Match the raw key case-sensitively too — parity with the timeline's
-        // exact display-name lookup — so those channels resolve; the LOWER()
-        // branch keeps ASCII case-insensitivity. The JS resolver
-        // (`resolveEpgChannelCandidate`) then folds with full-Unicode
-        // toLowerCase().
-        const lookupCondition = sql`
+        return this.readChannelCandidates(
+            db,
+            sourceUrls,
+            options,
+            (displayName) => sql`
             (
                 ${schema.epgChannels.id} IN (${sql.join(rawValues, sql`, `)})
-                OR ${schema.epgChannels.displayName} IN (${sql.join(rawValues, sql`, `)})
+                OR ${displayName} IN (${sql.join(rawValues, sql`, `)})
                 OR LOWER(${schema.epgChannels.id}) IN (${sql.join(lowerValues, sql`, `)})
-                OR LOWER(${schema.epgChannels.displayName}) IN (${sql.join(lowerValues, sql`, `)})
+                OR LOWER(${displayName}) IN (${sql.join(lowerValues, sql`, `)})
             )
-        `;
+            `
+        );
+    }
 
-        return db
+    private async readChannelCandidates(
+        db: EpgDatabase,
+        sourceUrls: string[],
+        options: { legacyOnly?: boolean },
+        match: (displayName: SQL<string>) => SQL
+    ): Promise<EpgChannelCandidate[]> {
+        const channel = schema.epgChannels;
+        const snapshot = schema.epgChannelSources;
+        const scoped = sourceUrls.length > 0 && !options.legacyOnly;
+        // A shared ID may have different names and freshness in each source.
+        // Use global metadata when the requested source has no snapshot.
+        const sourceValue = <T>(local: SQL, fallback: SQL) =>
+            scoped
+                ? sql<T>`CASE WHEN ${snapshot.channelId} IS NOT NULL
+                    THEN ${local} ELSE ${fallback} END`
+                : sql<T>`${fallback}`;
+        const displayName = sourceValue<string>(
+            sql`${snapshot.displayName}`,
+            sql`${channel.displayName}`
+        );
+        const iconUrl = sourceValue<string | null>(
+            sql`${snapshot.iconUrl}`,
+            sql`${channel.iconUrl}`
+        );
+        const updatedAt = sourceValue<string | null>(
+            sql`${snapshot.updatedAt}`,
+            sql`${channel.updatedAt}`
+        );
+        const query = db
             .select({
-                id: schema.epgChannels.id,
-                displayName: schema.epgChannels.displayName,
-                iconUrl: schema.epgChannels.iconUrl,
+                id: channel.id,
+                displayName,
+                iconUrl,
                 active: options.legacyOnly
                     ? sql<number>`0`
-                    : this.channelActivity(sourceUrls),
+                    : sql<number>`(${updatedAt}) IS NOT NULL`,
             })
-            .from(schema.epgChannels)
-            .where(
-                this.withChannelSourceScope(
-                    lookupCondition as SQL,
-                    sourceUrls,
-                    options
-                )
-            );
+            .from(channel);
+        const scope = this.withChannelSourceScope(
+            sql`1 = 1`,
+            sourceUrls,
+            options
+        );
+        const condition = match(displayName);
+        return scoped
+            ? query
+                  .leftJoin(
+                      snapshot,
+                      and(
+                          eq(snapshot.channelId, channel.id),
+                          inArray(snapshot.sourceUrl, sourceUrls)
+                      )
+                  )
+                  .where(and(condition, or(isNotNull(snapshot.channelId), scope)))
+            : query.where(and(condition, scope));
     }
 
     private withProgramSourceScope(

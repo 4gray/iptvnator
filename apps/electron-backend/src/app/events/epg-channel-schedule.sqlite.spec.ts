@@ -30,56 +30,58 @@ describe('EpgQueryService single-channel schedule window', () => {
     const service = new EpgQueryService('[Test EPG]', () => NOW_MS);
     let dataDirectory: string;
 
-    it('prefers the active ID for a shared display name and still resolves the archive by ID', async () => {
+    function refreshChannel(
+        sourceUrl: string,
+        id: string,
+        channelName: string,
+        title: string,
+        nowMs: number,
+        hoursFromNow: number
+    ): void {
+        const epg = new EpgDatabase(Database);
+        try {
+            const staged = epg.createImport(sourceUrl);
+            const instant = (hours: number) =>
+                new Date(nowMs + hours * 3_600_000).toISOString();
+            staged.insertChannels([
+                {
+                    id,
+                    displayName: [{ lang: '', value: channelName }],
+                    icon: [],
+                    url: [],
+                },
+            ]);
+            staged.insertPrograms([
+                {
+                    channel: id,
+                    title: [{ lang: '', value: title }],
+                    start: instant(hoursFromNow),
+                    stop: instant(hoursFromNow + 2),
+                    desc: [],
+                    category: [],
+                    date: '',
+                    episodeNum: [],
+                    icon: [],
+                    rating: [],
+                },
+            ]);
+            staged.commit();
+        } finally {
+            epg.close();
+        }
+    }
+
+    it('prefers the active ID for a shared Unicode display name and still resolves the archive by ID', async () => {
         const source = 'https://guide.example/lineup.xml';
         const otherSource = 'https://guide.example/other-lineup.xml';
-        const name = 'Synthetic Lineup News';
+        const name = 'Учебный канал';
         const archiveId = 'lineup-archive';
         const activeId = 'lineup-current';
         const nowMs = Date.now();
         const scoped = { sourceUrls: [source], nowMs };
-        const refresh = (
-            sourceUrl: string,
-            id: string,
-            title: string,
-            hoursFromNow: number,
-            channelName = name
-        ) => {
-            const epg = new EpgDatabase(Database);
-            try {
-                const staged = epg.createImport(sourceUrl);
-                const instant = (hours: number) =>
-                    new Date(nowMs + hours * 3_600_000).toISOString();
-                staged.insertChannels([
-                    {
-                        id,
-                        displayName: [{ lang: '', value: channelName }],
-                        icon: [],
-                        url: [],
-                    },
-                ]);
-                staged.insertPrograms([
-                    {
-                        channel: id,
-                        title: [{ lang: '', value: title }],
-                        start: instant(hoursFromNow),
-                        stop: instant(hoursFromNow + 2),
-                        desc: [],
-                        category: [],
-                        date: '',
-                        episodeNum: [],
-                        icon: [],
-                        rating: [],
-                    },
-                ]);
-                staged.commit();
-            } finally {
-                epg.close();
-            }
-        };
-        refresh(source, archiveId, 'Previous Bulletin', -48);
+        refreshChannel(source, archiveId, name, 'Previous Bulletin', nowMs, -48);
         for (const channelName of [name, name.toUpperCase()]) {
-            refresh(source, activeId, 'Current Bulletin', -1, channelName);
+            refreshChannel(source, activeId, channelName, 'Current Bulletin', nowMs, -1);
             for (const sourceUrls of [[], scoped.sourceUrls]) {
                 const options = { sourceUrls, nowMs };
                 const metadata = await service.resolveChannelMetadata([name], {
@@ -98,7 +100,7 @@ describe('EpgQueryService single-channel schedule window', () => {
             }
         }
 
-        refresh(otherSource, archiveId, 'Other Source Bulletin', -1);
+        refreshChannel(otherSource, archiveId, name, 'Other Source Bulletin', nowMs, -1);
         const current = await service.getCurrentProgramsBatch([name], scoped);
         expect(current[name]?.title).toBe('Current Bulletin');
         const other = await service.getCurrentProgramsBatch([name], {
@@ -108,6 +110,29 @@ describe('EpgQueryService single-channel schedule window', () => {
         expect(other[name]?.title).toBe('Other Source Bulletin');
         const archive = await service.getChannelPrograms(archiveId, scoped);
         expect(archive.map(({ title }) => title)).toEqual(['Previous Bulletin']);
+    });
+
+    it('resolves an archived snapshot name in its source even when another source uses the same ID', async () => {
+        const first = 'https://guide.example/north.xml';
+        const second = 'https://guide.example/south.xml';
+        const sharedId = 'shared-lineup';
+        const archiveName = 'Synthetic North';
+        const activeName = 'Synthetic South';
+        const nowMs = Date.now();
+        refreshChannel(first, sharedId, archiveName, 'North Archive', nowMs, -48);
+        refreshChannel(second, sharedId, activeName, 'South Live', nowMs, -1);
+        refreshChannel(first, 'north-other', 'Synthetic Other', 'Other Bulletin', nowMs, -1);
+
+        const north = { sourceUrls: [first], nowMs };
+        const south = { sourceUrls: [second], nowMs };
+        expect(await service.resolveChannelMetadata([archiveName], north)).toEqual({
+            [archiveName]: { id: sharedId, displayName: archiveName, iconUrl: null },
+        });
+        const archive = await service.getChannelPrograms(archiveName, north);
+        expect(archive.map(({ title }) => title)).toEqual(['North Archive']);
+        const live = await service.getCurrentProgramsBatch([activeName, archiveName], south);
+        expect(live[activeName]?.title).toBe('South Live');
+        expect(live[archiveName]).toBeNull();
     });
 
     function search(term: string, limit = 50) {

@@ -1216,15 +1216,11 @@ These URLs are playlist-scoped by default:
   per-channel TTL cache and order-insensitive in-flight batch deduplication
   before reaching IPC; missing exact channel-id matches are resolved with batched
   id/display-name candidate queries rather than a per-channel fallback loop.
-  Those candidate queries match the **raw key case-sensitively** as well as via
-  `LOWER()`: SQLite's `LOWER()`/`COLLATE NOCASE` only fold ASCII, so for non-ASCII
-  names (Cyrillic, Greek, …) a `LOWER()`-only match would miss channels whose
-  M3U name and EPG `display_name` share the same casing — the raw exact match
-  keeps parity with the timeline's single-channel exact-display-name lookup, and
-  the JS `resolveEpgChannelCandidate` then folds with full-Unicode
-  `toLowerCase()`, using id/display-name lookup tables built once per candidate
-  list (`epg-channel-candidate-index.util.ts`) rather than scanning candidates
-  per key. Every id list bound into SQL on this path (candidate keys,
+  ASCII lookup keys use raw and folded SQLite filters. For a request with
+  non-ASCII keys, the timeline and batch lookups scan the requested scope
+  once and fold candidates with JavaScript's Unicode-aware `toLowerCase()`.
+  The id and display-name lookup tables are built once per candidate list
+  (`epg-channel-candidate-index.util.ts`). Every id list bound into SQL on this path (candidate keys,
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
   32,766-variable limit, so playlists with tens of thousands of channels still
   resolve. The "airing now" window compares normalized UTC instants in SQLite
@@ -1247,8 +1243,10 @@ These URLs are playlist-scoped by default:
   fallback strategy so icons and display names can still come from global EPG
   sources when the playlist-local guide only supplies programs. If multiple EPG
   sources reuse the same XMLTV channel id, channel metadata and display-name
-  fallback lookups treat a channel as source-scoped when either the channel row
-  itself or matching programs are tagged with the requested `source_url`.
+  fallback lookups take the requested source's snapshot when it exists,
+  including the name of an archived channel. For caches without a snapshot
+  in that scope, the channel row or matching programmes can still establish
+  source ownership.
 - The playlist details dialog shows enabled EPG URLs with explicit actions to
   refresh, remove, or add a source to global Settings. It also allows adding one
   or more manual playlist-local sources and indicates when additional detected

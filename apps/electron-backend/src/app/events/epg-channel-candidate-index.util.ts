@@ -53,14 +53,20 @@ export function resolveEpgChannelCandidate(
     channelId: string
 ): EpgChannelCandidate | null {
     const lowerChannelId = channelId.toLowerCase();
-    const exactName = index.byDisplayName.get(channelId);
-    const foldedName = index.byLowerDisplayName.get(lowerChannelId);
     return (
         index.byId.get(channelId) ??
         index.byLowerId.get(lowerChannelId) ??
-        (foldedName ? preferActive(exactName, foldedName) : exactName) ??
-        null
+        resolveEpgChannelName(index, channelId)
     );
+}
+
+export function resolveEpgChannelName(
+    index: EpgChannelCandidateIndex,
+    name: string
+): EpgChannelCandidate | null {
+    const exact = index.byDisplayName.get(name);
+    const folded = index.byLowerDisplayName.get(name.toLowerCase());
+    return (folded ? preferActive(exact, folded) : exact) ?? null;
 }
 
 function preferActive(
