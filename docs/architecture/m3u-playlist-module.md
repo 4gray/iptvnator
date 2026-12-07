@@ -2256,7 +2256,9 @@ metadata writer. Metadata-only owners survive another source's refresh or remova
 Refresh marks existing snapshots for that source as archived before writing the
 current channel metadata. It uses cached programme provenance before expiry
 to locate legacy channels that need metadata restored. Active snapshots take
-precedence over archived names.
+precedence over archived names during restoration and when channel names match
+within the requested sources, including names that differ only by case. An
+exact XMLTV ID can still select an archived channel.
 If the last active source is removed, an archived source can restore its name.
 Snapshots with no remaining programmes are pruned on refresh. Clear-all removes
 the snapshots too. Freshness only reads timestamps from active snapshots, so an

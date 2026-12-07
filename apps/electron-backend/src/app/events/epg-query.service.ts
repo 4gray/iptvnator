@@ -23,6 +23,7 @@ import * as schema from '../database/schema';
 import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
+    type EpgChannelCandidate,
 } from './epg-channel-candidate-index.util';
 import { epgTimePrefilterBounds } from './epg-guide-window.util';
 import {
@@ -154,15 +155,6 @@ export class EpgQueryService {
                 trimmedChannelId,
                 sourceUrls
             );
-
-            if (channel.length === 0) {
-                channel = await this.selectChannelByDisplayName(
-                    db,
-                    trimmedChannelId,
-                    sourceUrls,
-                    { caseInsensitive: true }
-                );
-            }
 
             if (channel.length === 0) {
                 channel = await this.selectLegacyChannelByDisplayName(
@@ -432,10 +424,12 @@ export class EpgQueryService {
         }
 
         return Object.fromEntries(
-            normalizedChannelIds.map((channelId) => [
-                channelId,
-                resolveEpgChannelCandidate(index, channelId),
-            ])
+            normalizedChannelIds.map((channelId) => {
+                const match = resolveEpgChannelCandidate(index, channelId);
+                if (!match) return [channelId, null];
+                const { id, displayName, iconUrl } = match;
+                return [channelId, { id, displayName, iconUrl }];
+            })
         );
     }
 
@@ -766,20 +760,37 @@ export class EpgQueryService {
             .limit(1);
     }
 
+    private channelActivity(sourceUrls: string[]): SQL<number> {
+        const active = sql<number>`${schema.epgChannels.updatedAt} IS NOT NULL`;
+        if (sourceUrls.length === 0) return active;
+
+        const snapshot = schema.epgChannelSources;
+        // A shared ID can be active in a different source than the one the
+        // caller requested. Use that scope's snapshots when available.
+        return sql<number>`COALESCE((
+            SELECT MAX(${snapshot.updatedAt} IS NOT NULL)
+            FROM ${snapshot}
+            WHERE ${snapshot.channelId} = ${schema.epgChannels.id}
+              AND ${inArray(snapshot.sourceUrl, sourceUrls)}
+        ), ${active})`;
+    }
+
     private async selectChannelByDisplayName(
         db: EpgDatabase,
         displayName: string,
-        sourceUrls: string[],
-        options: { caseInsensitive?: boolean } = {}
+        sourceUrls: string[]
     ): Promise<EpgChannelRow[]> {
-        const condition = options.caseInsensitive
-            ? (sql`${schema.epgChannels.displayName} = ${displayName} COLLATE NOCASE` as SQL)
-            : eq(schema.epgChannels.displayName, displayName);
+        const name = schema.epgChannels.displayName;
+        const condition = sql`${name} = ${displayName} COLLATE NOCASE`;
 
         return db
             .select()
             .from(schema.epgChannels)
             .where(this.withChannelSourceScope(condition, sourceUrls))
+            .orderBy(
+                desc(this.channelActivity(sourceUrls)),
+                desc(eq(name, displayName))
+            )
             .limit(1);
     }
 
@@ -813,7 +824,7 @@ export class EpgQueryService {
         channelIds: string[],
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
-    ): Promise<EpgChannelMetadata[]> {
+    ): Promise<EpgChannelCandidate[]> {
         return this.selectChannelMetadataCandidates(
             db,
             channelIds,
@@ -827,7 +838,7 @@ export class EpgQueryService {
         keys: string[],
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
-    ): Promise<EpgChannelMetadata[]> {
+    ): Promise<EpgChannelCandidate[]> {
         if (options.legacyOnly && sourceUrls.length === 0) {
             return [];
         }
@@ -853,7 +864,7 @@ export class EpgQueryService {
             );
         }
 
-        const candidates: EpgChannelMetadata[] = [];
+        const candidates: EpgChannelCandidate[] = [];
         for (let i = 0; i < uniqueKeys.length; i += CHANNEL_LOOKUP_CHUNK_SIZE) {
             candidates.push(
                 ...(await this.selectChannelMetadataCandidatesChunk(
@@ -872,12 +883,15 @@ export class EpgQueryService {
         uniqueKeys: string[],
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
-    ): Promise<EpgChannelMetadata[]> {
+    ): Promise<EpgChannelCandidate[]> {
         const rows = await db
             .select({
                 id: schema.epgChannels.id,
                 displayName: schema.epgChannels.displayName,
                 iconUrl: schema.epgChannels.iconUrl,
+                active: options.legacyOnly
+                    ? sql<number>`0`
+                    : this.channelActivity(sourceUrls),
             })
             .from(schema.epgChannels)
             .where(
@@ -912,7 +926,7 @@ export class EpgQueryService {
         uniqueKeys: string[],
         sourceUrls: string[],
         options: { legacyOnly?: boolean } = {}
-    ): Promise<EpgChannelMetadata[]> {
+    ): Promise<EpgChannelCandidate[]> {
         const rawValues = uniqueKeys.map((key) => sql`${key}`);
         const lowerValues = Array.from(
             new Set(uniqueKeys.map((key) => key.toLowerCase()))
@@ -939,6 +953,9 @@ export class EpgQueryService {
                 id: schema.epgChannels.id,
                 displayName: schema.epgChannels.displayName,
                 iconUrl: schema.epgChannels.iconUrl,
+                active: options.legacyOnly
+                    ? sql<number>`0`
+                    : this.channelActivity(sourceUrls),
             })
             .from(schema.epgChannels)
             .where(

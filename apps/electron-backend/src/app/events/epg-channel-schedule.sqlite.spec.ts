@@ -16,6 +16,7 @@ import {
 } from './epg-query.service';
 import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { searchEpgPrograms } from '../database/operations/epg-search.operations';
+import { EpgDatabase } from '../workers/epg-database';
 
 jest.mock('electron', () => ({}));
 
@@ -28,6 +29,86 @@ const FIRST_SLOT_MS = Date.parse('2026-06-21T12:00:00.000Z');
 describe('EpgQueryService single-channel schedule window', () => {
     const service = new EpgQueryService('[Test EPG]', () => NOW_MS);
     let dataDirectory: string;
+
+    it('prefers the active ID for a shared display name and still resolves the archive by ID', async () => {
+        const source = 'https://guide.example/lineup.xml';
+        const otherSource = 'https://guide.example/other-lineup.xml';
+        const name = 'Synthetic Lineup News';
+        const archiveId = 'lineup-archive';
+        const activeId = 'lineup-current';
+        const nowMs = Date.now();
+        const scoped = { sourceUrls: [source], nowMs };
+        const refresh = (
+            sourceUrl: string,
+            id: string,
+            title: string,
+            hoursFromNow: number,
+            channelName = name
+        ) => {
+            const epg = new EpgDatabase(Database);
+            try {
+                const staged = epg.createImport(sourceUrl);
+                const instant = (hours: number) =>
+                    new Date(nowMs + hours * 3_600_000).toISOString();
+                staged.insertChannels([
+                    {
+                        id,
+                        displayName: [{ lang: '', value: channelName }],
+                        icon: [],
+                        url: [],
+                    },
+                ]);
+                staged.insertPrograms([
+                    {
+                        channel: id,
+                        title: [{ lang: '', value: title }],
+                        start: instant(hoursFromNow),
+                        stop: instant(hoursFromNow + 2),
+                        desc: [],
+                        category: [],
+                        date: '',
+                        episodeNum: [],
+                        icon: [],
+                        rating: [],
+                    },
+                ]);
+                staged.commit();
+            } finally {
+                epg.close();
+            }
+        };
+        refresh(source, archiveId, 'Previous Bulletin', -48);
+        for (const channelName of [name, name.toUpperCase()]) {
+            refresh(source, activeId, 'Current Bulletin', -1, channelName);
+            for (const sourceUrls of [[], scoped.sourceUrls]) {
+                const options = { sourceUrls, nowMs };
+                const metadata = await service.resolveChannelMetadata([name], {
+                    sourceUrls,
+                });
+                expect(metadata[name]?.id).toBe(activeId);
+                const current = await service.getCurrentProgramsBatch(
+                    [name],
+                    options
+                );
+                expect(current[name]?.title).toBe('Current Bulletin');
+                const schedule = await service.getChannelPrograms(name, options);
+                expect(schedule.map(({ title }) => title)).toEqual([
+                    'Current Bulletin',
+                ]);
+            }
+        }
+
+        refresh(otherSource, archiveId, 'Other Source Bulletin', -1);
+        const current = await service.getCurrentProgramsBatch([name], scoped);
+        expect(current[name]?.title).toBe('Current Bulletin');
+        const other = await service.getCurrentProgramsBatch([name], {
+            sourceUrls: [otherSource],
+            nowMs,
+        });
+        expect(other[name]?.title).toBe('Other Source Bulletin');
+        const archive = await service.getChannelPrograms(archiveId, scoped);
+        expect(archive.map(({ title }) => title)).toEqual(['Previous Bulletin']);
+    });
 
     function search(term: string, limit = 50) {
         const sqlite = new Database(shared.getDatabasePath());
