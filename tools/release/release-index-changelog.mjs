@@ -146,7 +146,8 @@ export function backfillIndex(changelog, index = emptyIndex()) {
         // A lossy historical import must never replace original note metadata.
         if (
             index.releases.find((r) => r.version === release.version)?.source
-                .kind !== 'notes'
+                .kind === 'changelog' ||
+            !index.releases.some((r) => r.version === release.version)
         ) {
             index = upsertRelease(index, release);
         }

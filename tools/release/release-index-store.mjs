@@ -1,0 +1,187 @@
+import {
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    readdirSync,
+    renameSync,
+    writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import {
+    digest,
+    emptyIndex,
+    serializeIndex,
+    upsertRelease,
+    validateIndex,
+} from './release-index.mjs';
+
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+const releasePath = (version) => `releases/${version}.json`;
+
+export function serializeManifest(index) {
+    validateIndex(index);
+    return json({
+        schemaVersion: 2,
+        repository: index.repository,
+        historyLimitations: index.historyLimitations,
+        releases: index.releases.map((release) => ({
+            version: release.version,
+            date: release.date,
+            tag: release.tag,
+            file: releasePath(release.version),
+            entryCount: release.entries.length,
+            sourceKind: release.source.kind,
+            sha256: digest(serializeRelease(release, index.repository)),
+        })),
+    });
+}
+
+export function serializeRelease(
+    release,
+    repository = emptyIndex().repository
+) {
+    validateIndex({ ...emptyIndex(), repository, releases: [release] });
+    return json({ schemaVersion: 1, repository, ...release });
+}
+
+function manifestAt(filename) {
+    if (!existsSync(filename)) return null;
+    const manifest = JSON.parse(readFileSync(filename, 'utf8'));
+    if (manifest.schemaVersion === 1) return validateIndex(manifest);
+    if (
+        manifest.schemaVersion !== 2 ||
+        manifest.repository !== emptyIndex().repository ||
+        !Array.isArray(manifest.releases) ||
+        !Array.isArray(manifest.historyLimitations)
+    ) {
+        throw new Error('Invalid release manifest schema or repository');
+    }
+    const versions = new Set();
+    for (const descriptor of manifest.releases) {
+        if (
+            typeof descriptor.version !== 'string' ||
+            !/^\d+\.\d+\.\d+$/.test(descriptor.version) ||
+            versions.has(descriptor.version) ||
+            descriptor.file !== releasePath(descriptor.version)
+        ) {
+            throw new Error(
+                `Invalid release manifest path or duplicate: ${descriptor.version}`
+            );
+        }
+        versions.add(descriptor.version);
+    }
+    return manifest;
+}
+
+function releaseAt(filename, version) {
+    const document = JSON.parse(readFileSync(filename, 'utf8'));
+    if (
+        document.schemaVersion !== 1 ||
+        document.repository !== emptyIndex().repository ||
+        document.version !== version
+    ) {
+        throw new Error(`Invalid release document: ${filename}`);
+    }
+    const release = { ...document };
+    delete release.schemaVersion;
+    delete release.repository;
+    validateIndex({ ...emptyIndex(), releases: [release] });
+    return release;
+}
+
+/** Strict read for consumers and destructive operations. */
+export function readIndex(filename) {
+    const manifest = manifestAt(filename);
+    if (!manifest) return emptyIndex();
+    if (manifest.schemaVersion === 1) return manifest;
+    const releases = manifest.releases.map((descriptor) => {
+        const target = path.join(path.dirname(filename), descriptor.file);
+        const content = readFileSync(target, 'utf8');
+        const release = releaseAt(target, descriptor.version);
+        if (
+            descriptor.sha256 !== digest(content) ||
+            descriptor.date !== release.date ||
+            descriptor.tag !== release.tag ||
+            descriptor.entryCount !== release.entries.length ||
+            descriptor.sourceKind !== release.source.kind
+        ) {
+            throw new Error(
+                `Release manifest is stale or release file changed: ${descriptor.file}`
+            );
+        }
+        return release;
+    });
+    return validateIndex({
+        ...emptyIndex(),
+        historyLimitations: manifest.historyLimitations,
+        releases,
+    });
+}
+
+/** Explicit rebuild accepts valid edits/new release files, but never silently drops a missing file. */
+export function readReleaseFiles(filename) {
+    const manifest = manifestAt(filename);
+    if (manifest?.schemaVersion === 1)
+        return {
+            ...manifest,
+            historyLimitations: emptyIndex().historyLimitations,
+        };
+    for (const descriptor of manifest?.releases ?? []) {
+        if (!existsSync(path.join(path.dirname(filename), descriptor.file))) {
+            throw new Error(`Missing indexed release: ${descriptor.file}`);
+        }
+    }
+    const directory = path.join(path.dirname(filename), 'releases');
+    let index = emptyIndex();
+    if (!existsSync(directory)) return index;
+    for (const name of readdirSync(directory).sort()) {
+        if (!name.endsWith('.json')) continue;
+        if (!/^\d+\.\d+\.\d+\.json$/.test(name))
+            throw new Error(`Invalid release filename: ${name}`);
+        index = upsertRelease(
+            index,
+            releaseAt(path.join(directory, name), name.slice(0, -5))
+        );
+    }
+    return index;
+}
+
+function writeAtomic(filename, content) {
+    if (existsSync(filename) && readFileSync(filename, 'utf8') === content)
+        return;
+    const temporary = `${filename}.${process.pid}.tmp`;
+    writeFileSync(temporary, content, 'utf8');
+    renameSync(temporary, filename);
+}
+
+export function writeIndex(filename, index) {
+    // Validate the whole batch before writing; publish the manifest last.
+    const manifest = serializeManifest(index);
+    const documents = index.releases.map((release) => [
+        path.join(path.dirname(filename), releasePath(release.version)),
+        serializeRelease(release, index.repository),
+    ]);
+    mkdirSync(path.join(path.dirname(filename), 'releases'), {
+        recursive: true,
+    });
+    for (const [target, content] of documents) writeAtomic(target, content);
+    writeAtomic(filename, manifest);
+}
+
+export function checkIndexFiles(filename, expected) {
+    const actual = readIndex(filename);
+    if (
+        readFileSync(filename, 'utf8') !== serializeManifest(expected) ||
+        serializeIndex(actual) !== serializeIndex(expected)
+    ) {
+        throw new Error('Release index is stale; run release:index:backfill.');
+    }
+    // Catch valid, newly added files not yet included in the manifest.
+    if (
+        serializeIndex(readReleaseFiles(filename)) !== serializeIndex(expected)
+    ) {
+        throw new Error(
+            'Release files differ from the manifest; run release:index:backfill.'
+        );
+    }
+}

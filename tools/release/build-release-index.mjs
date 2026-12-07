@@ -4,11 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backfillIndex } from './release-index-changelog.mjs';
 import {
-    INDEX_PATH,
+    checkIndexFiles,
     readIndex,
-    serializeIndex,
+    readReleaseFiles,
     writeIndex,
-} from './release-index.mjs';
+} from './release-index-store.mjs';
+import { INDEX_PATH, serializeIndex } from './release-index.mjs';
 
 const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -17,11 +18,16 @@ const root = path.resolve(
 
 try {
     let check = false;
+    let exportAll = false;
     let changelog = path.join(root, 'CHANGELOG.md');
     let output = path.join(root, INDEX_PATH);
     const args = process.argv.slice(2);
     for (let i = 0; i < args.length; i++) {
         if (args[i] === '--') continue;
+        if (args[i] === '--export') {
+            exportAll = true;
+            continue;
+        }
         if (args[i] === '--check') {
             check = true;
             continue;
@@ -34,24 +40,25 @@ try {
             else output = path.resolve(value);
         } else throw new Error(`Unknown argument: ${args[i]}`);
     }
-    const index = backfillIndex(
-        readFileSync(changelog, 'utf8'),
-        readIndex(output)
-    );
-    if (check) {
-        if (readFileSync(output, 'utf8') !== serializeIndex(index)) {
-            throw new Error(
-                'Release index is stale; run release:index:backfill.'
+    if (exportAll) {
+        if (check) throw new Error('--export and --check cannot be combined');
+        process.stdout.write(serializeIndex(readIndex(output)));
+    } else {
+        const index = backfillIndex(
+            readFileSync(changelog, 'utf8'),
+            check ? readIndex(output) : readReleaseFiles(output)
+        );
+        if (check) {
+            checkIndexFiles(output, index);
+            console.log(
+                `Release index valid: ${index.releases.length} release sections.`
+            );
+        } else {
+            writeIndex(output, index);
+            console.log(
+                `Indexed ${index.releases.length} release sections in ${output}`
             );
         }
-        console.log(
-            `Release index valid: ${index.releases.length} release sections.`
-        );
-    } else {
-        writeIndex(output, index);
-        console.log(
-            `Indexed ${index.releases.length} release sections in ${output}`
-        );
     }
 } catch (error) {
     console.error(error.message);

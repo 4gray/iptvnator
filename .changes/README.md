@@ -6,7 +6,8 @@ in plain language. At release time
 GitHub release body, the `CHANGELOG.md` section, a blog-post scaffold for
 the website, and Telegram/Reddit announcement drafts — then deletes them.
 Generating the changelog also saves the notes and their metadata in the
-versioned `tools/release/release-index.json` before consumption.
+per-version files under `tools/release/releases/`, linked from the small
+`tools/release/release-index.json` manifest, before consumption.
 
 The point is to write the note **while the context is still fresh**, instead of
 reconstructing three months of work from commit titles at release time.
@@ -86,6 +87,7 @@ pnpm run release:notes:changelog
 pnpm run release:notes:index
 pnpm run release:index:backfill
 pnpm run release:index:check
+pnpm --silent run release:index:export
 pnpm run release:notes:blog
 pnpm --silent run release:notes:telegram
 pnpm --silent run release:notes:reddit
@@ -109,11 +111,15 @@ only read and print. `--format changelog` writes the changelog and release index
 file. Rerunning `changelog` for the same version replaces that section rather
 than duplicating it. Only `--consume` deletes anything, and it refuses deletion
 until the current notes match the indexed version. Regenerate the changelog
-after editing notes. Commit the index with the other release files.
+after editing notes. Commit the manifest and changed per-version files with the
+other release files.
 
 `release:index:backfill` imports available changelog sections without replacing
-metadata already saved from notes. `release:index:check` validates the index and
-checks historical entries against the current changelog without writing.
+metadata already saved from notes or curated announcements. It also rebuilds
+the manifest after validated edits to per-version files. `release:index:check`
+validates paths, file hashes and historical entries against the changelog
+without writing. `release:index:export` prints all releases as one aggregate JSON
+for queries or external consumers; use `--silent` when piping its output.
 The [index contract](../docs/architecture/release-pipeline.md#release-index)
 describes coverage limits and fields; absent release sections are not inferred.
 

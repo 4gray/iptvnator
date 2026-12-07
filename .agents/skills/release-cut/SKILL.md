@@ -48,7 +48,7 @@ Steps 5 and 6 read note files: run before `--consume`. The index retains metadat
 consumption requires matching notes. Publish announcements manually after release.
 
 The consume command is the destructive boundary: it deletes the direct note
-files. Stage only release-owned files, including the index, exact website post/assets and
+files. Stage only release-owned files: index, release JSONs, website post/assets and
 `git add -A -- .changes`, then commit and create the exact tag.
 
 ```bash

@@ -143,6 +143,7 @@
         "release:notes:index": "node tools/release/build-release-notes.mjs --format index",
         "release:index:backfill": "node tools/release/build-release-index.mjs",
         "release:index:check": "node tools/release/build-release-index.mjs --check",
+        "release:index:export": "node tools/release/build-release-index.mjs --export",
         "release:notes:blog": "node tools/release/build-release-notes.mjs --format blog",
         "release:notes:telegram": "node tools/release/build-release-notes.mjs --format telegram",
         "release:notes:reddit": "node tools/release/build-release-notes.mjs --format reddit",

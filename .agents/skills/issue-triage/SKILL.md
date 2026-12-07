@@ -15,7 +15,8 @@ Review the repository selected by the user; otherwise resolve it from the Git re
 - Read all open issue bodies and comments, the latest published stable release,
   relevant prereleases, and linked PRs. Record the fetched default-branch SHA.
   Fetch it without checking out, pulling, rebasing or changing the user's files.
-- Search `tools/release/release-index.json` for candidate release references.
+- Use `tools/release/release-index.json` to find per-version files, then search
+  their entries (or `pnpm --silent run release:index:export` for all versions).
   Indexed versions can be unreleased; verify delivery and coverage independently.
 - Inspect relevant committed code and subsystem contracts. Local uncommitted
   changes are not delivered fixes. Installing dependencies is unnecessary for

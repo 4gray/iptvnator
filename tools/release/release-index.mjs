@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { NOTE_TYPES, REPO_URL } from './release-notes.mjs';
+import { validateExternalEvidence } from './release-index-evidence.mjs';
 
 export const INDEX_PATH = 'tools/release/release-index.json';
 export const HISTORY_LIMITATIONS = [
-    'Only release sections present in CHANGELOG.md are backfilled; absent versions are not inferred.',
+    'History combines changelog sections and curated published announcements; absent versions are not inferred.',
     'Changelog entries do not recover note filenames, highlights or screenshot metadata.',
     'References and release headings do not prove complete issue resolution or publication; verify Git tags and GitHub releases.',
 ];
@@ -49,13 +49,17 @@ export function validateIndex(index) {
         if (
             versions.has(release.version) ||
             release.tag !== `v${release.version}` ||
-            !['notes', 'changelog'].includes(release.source?.kind) ||
+            !['notes', 'changelog', 'external'].includes(
+                release.source?.kind
+            ) ||
             !/^[a-f0-9]{64}$/.test(release.source?.digest) ||
             !Array.isArray(release.entries)
         ) {
             throw new Error(`Invalid or duplicate release: ${release.version}`);
         }
         versions.add(release.version);
+        if (release.source.kind === 'external')
+            validateExternalEvidence(release);
         const ids = new Set();
         for (const entry of release.entries) {
             if (
@@ -95,22 +99,9 @@ export function validateIndex(index) {
     return index;
 }
 
-export function readIndex(filename) {
-    return existsSync(filename)
-        ? validateIndex(JSON.parse(readFileSync(filename, 'utf8')))
-        : emptyIndex();
-}
-
 export function serializeIndex(index) {
     validateIndex(index);
     return `${JSON.stringify(index, null, 2)}\n`;
-}
-
-export function writeIndex(filename, index) {
-    // Replace one complete file; never truncate a previous index on failure.
-    const temporary = `${filename}.${process.pid}.tmp`;
-    writeFileSync(temporary, serializeIndex(index), 'utf8');
-    renameSync(temporary, filename);
 }
 
 export function upsertRelease(index, release) {

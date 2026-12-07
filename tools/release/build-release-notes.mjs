@@ -27,13 +27,12 @@ import {
 } from './release-announcements.mjs';
 import { loadNotes } from './release-notes.mjs';
 import { backfillIndex } from './release-index-changelog.mjs';
+import { readIndex, writeIndex } from './release-index-store.mjs';
 import {
     assertNotesIndexed,
     INDEX_PATH,
-    readIndex,
     releaseFromNotes,
     upsertRelease,
-    writeIndex,
 } from './release-index.mjs';
 import { manifestSlugs } from './screenshot-guards.mjs';
 import { renderBlogScaffold } from './release-notes-blog.mjs';

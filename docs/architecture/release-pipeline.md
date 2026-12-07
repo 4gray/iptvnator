@@ -49,47 +49,77 @@ the note files, so they must run before `--consume`. The cards additionally need
 
 ## Release index
 
-`tools/release/release-index.json` is the committed, schema-versioned lookup for
-release history. It belongs to the `release-tools` project. Generate it alongside
-the changelog, review it and commit it before tagging. Index generation uses
-local files and Git history; it makes no GitHub API calls. A release record names
-the intended version and date, not proof of publication: verify the actual tag
-and published release when answering whether users received a change.
+`tools/release/release-index.json` is a compact manifest (schema version 2).
+Full records live in `tools/release/releases/<version>.json`, one per release,
+with document schema version 1. Both belong to `release-tools`. Changelog
+preparation updates the release file and manifest; stage both before tagging.
+Unchanged release files are not rewritten. Generation and checks stay offline.
 
-- Top-level fields: `schemaVersion`, `repository`, `historyLimitations`, `releases`.
-- Each release has `version`, `date`, `tag`, `source` and `entries`.
-- Each entry has an ID, `type`, `area`, Markdown `body`, `issues`, `pullRequests`,
-  `commits`, `highlight`, `screenshot` and `unavailableFields`. An empty reference
-  list means no reference was recovered, not that no related issue or PR exists.
-- Original-note records (`source.kind: notes`) retain `notePath`. Links use the
-  same note-addition commit and optional PR resolution as the changelog generator;
-  a commit reference is not guaranteed to be the feature's first implementation.
-  Uncommitted notes can have no Git links. Issue references do not establish that
-  every requirement of an issue was resolved.
-- Historical records (`source.kind: changelog`) retain the source path and
-  `sectionLine` relative to the version heading (line 1). Missing metadata is
-  `null` and named in `unavailableFields`; highlights are not guessed from prose.
-  `source.digest` fingerprints the source section or normalized original notes.
+The manifest lists `version`, `date`, `tag`, `file` (relative to the manifest),
+`entryCount`, `sourceKind` and the file's `sha256`, plus the repository and
+history limitations. Paths must be exactly `releases/<version>.json` and
+versions must be unique. Consumers can fetch only the version they need.
+`pnpm --silent run release:index:export` produces aggregate schema-version-1 JSON
+on stdout when a search or external consumer needs the complete history.
 
-Use `pnpm run release:index:backfill` to recover sections present in
-`CHANGELOG.md`, including legacy patch headings, internal details, reverts and
-the storage migration paragraph. Editorial summaries are not indexed twice.
-Versions absent from this file remain absent: the initial history covers
-0.0.1–0.12.0 and 0.23.0–0.25.0 where sections exist; 0.3.0 and 0.13–0.22 require
-separate research from their releases or website posts. Backfill is repeatable
-and preserves richer original-note records for the same version.
+Each release document has `schemaVersion`, `repository`, `version`, `date`,
+`tag`, `source` and `entries`. Records from announcements also have
+`publishedAt` and `limitations`. Each entry has an ID, `type`, `area`, Markdown
+`body`, `issues`, `pullRequests`, `commits`, `highlight`, `screenshot` and
+`unavailableFields`. Empty references mean none were recovered, not that none
+exist. Missing note metadata remains null/unavailable; it is not guessed.
 
-`pnpm run release:index:check` validates the saved structure and historical
-reproducibility without writes. The release-tools tests run the same history
-check. Neither check reinterprets note-backed records through the lossy changelog.
-`--consume` separately compares the pending notes against their indexed metadata
-before deleting any note. `--index <path>` on the note generator and
-`--changelog <path> --output <path>` on the backfill CLI allow isolated previews.
+- `source.kind: notes` retains `notePath`; links use the same note-addition
+  commit and optional PR resolution as the changelog generator. That commit is
+  not necessarily the feature's first implementation. Uncommitted notes can
+  have no Git links. The source digest fingerprints normalized note metadata.
+- `source.kind: changelog` retains the source path and `sectionLine` relative
+  to the version heading (line 1); the digest fingerprints that section.
+  Legacy patch headings, internal details, reverts and the storage migration
+  paragraph are retained. Historical `type` can be `revert` or null.
+- `source.kind: external` holds curated summaries from published GitHub
+  Releases and website posts. `source.sources` records source IDs, kinds, URLs
+  and retrieval dates; website sources additionally record a repository path,
+  revision and content digest. Each entry's `evidence` points to source IDs and
+  section names. The source digest fingerprints citation metadata, not a raw
+  page snapshot. Publication dates come from GitHub; blog posts can contain
+  later clarifications. Social links, contributor details, donation identifiers,
+  screenshots and provider payloads are not copied into the records.
 
-The index is tooling data; Space or a future Site can consume it to present
-history. Platform support, delivery flags and current limitations still come
-from code and subsystem contracts. Never treat a matching description as proof
-that a whole issue is fixed.
+The recovered announcement history covers the twelve stable tags from
+0.13.0 through 0.22.0, including 0.15.1 and 0.17.1. Posts exist for 0.18–0.22.
+Related descriptions from both sources are combined into one entry; summaries
+are not duplicated as separate features. Coverage is the documented changes,
+not an exhaustive reconstruction of every commit. Announcements sometimes repeat
+an existing capability, so an entry is not automatically a first-introduced
+version. Platform, opt-in and experimental limits are retained in the prose.
+The unrelated missing 0.3.0 changelog section remains outside this recovery.
+
+`pnpm run release:index:backfill` imports available changelog sections and
+rebuilds the manifest from valid per-version files, preserving note-backed and
+externally curated versions. Edit a curated release file, then run backfill to
+refresh its manifest hash. Invalid records and missing previously indexed files
+fail instead of silently removing history. The old monolithic schema-version-1
+index is accepted and migrated to per-version files on the next write.
+
+`pnpm run release:index:check` validates the structure, exact relative paths,
+file hashes, counts, unindexed files and historical reproducibility without
+writing. Release-tools tests also check these invariants and citation coverage.
+Consumers and `--consume` use strict reads; modified or missing release files
+stop consumption before any note is deleted. Writes validate the whole batch
+and replace each file atomically, publishing the manifest last. An interrupted
+multi-file write is detected by the next strict read; rerun backfill to reconcile
+valid documents before continuing. This is not a multi-file filesystem transaction.
+
+`--index <path>` on the note generator and `--changelog <path> --output <path>`
+on the backfill CLI allow isolated previews; the `releases` directory is a sibling
+of the chosen manifest. Tests use synthetic data in temporary directories.
+
+Space or a future Site can consume this data to present history. A generated
+note-backed record can name an intended release before publication; verify the
+actual tag and published release when deciding what users received. Current
+platform support and feature flags still come from code and subsystem contracts.
+Issue references never prove that every requirement of an issue was completed.
 
 ## `highlight:` — what leads a release
 

@@ -21,11 +21,11 @@ import {
 import {
     assertNotesIndexed,
     emptyIndex,
-    readIndex,
     releaseFromNotes,
     serializeIndex,
     upsertRelease,
 } from './release-index.mjs';
+import { readIndex, serializeManifest } from './release-index-store.mjs';
 import { parseNote } from './release-notes.mjs';
 
 const root = path.resolve(
@@ -229,6 +229,19 @@ test('index-only preview preserves notes and changelog; changed notes stop the e
         readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
         changelog
     );
+    const manifest = JSON.parse(
+        readFileSync(path.join(dir, 'tools/release/release-index.json'))
+    );
+    const target = path.join(
+        dir,
+        'tools/release',
+        manifest.releases.find((r) => r.version === '1.3.0').file
+    );
+    const saved = readFileSync(target, 'utf8');
+    writeFileSync(target, saved.replace('Choose a track.', 'A changed track.'));
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 1);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    writeFileSync(target, saved);
     writeFileSync(
         path.join(dir, '.changes/another.md'),
         '---\ntype: fix\narea: playback\n---\nAnother change.'
@@ -263,7 +276,7 @@ test('committed historical index covers every source section and stays reproduci
     const index = readIndex(filename);
     assert.equal(
         readFileSync(filename, 'utf8'),
-        serializeIndex(backfillIndex(history, index))
+        serializeManifest(backfillIndex(history, index))
     );
     for (const release of releasesFromChangelog(history)) {
         assert.ok(index.releases.some((r) => r.version === release.version));
