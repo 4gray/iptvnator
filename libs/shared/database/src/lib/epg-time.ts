@@ -24,13 +24,16 @@ const NUMERIC_OFFSET = new RegExp(
     String.raw`^([+-])(${OFFSET_HOURS})(?::([0-5]?\d)|([0-5]\d))?$`
 );
 const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:${OFFSET_HOURS})(?::[0-5]?\d|[0-5]\d)?|${Object.keys(EPG_NAMED_OFFSETS).join('|')}`;
+// Some cached dates say e.g. GMT+0100 (CET). The explicit zone carries
+// the offset; the display label does not participate in normalization.
+const ZONE_SUFFIX = String.raw`(?:\s*(${TIMESTAMP_ZONE})(?:[ \t]*\([^()\r\n]+\))?)?`;
 const COMPACT_DATE_TIME = new RegExp(
-    String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(${TIMESTAMP_ZONE}))?$`,
+    String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?${ZONE_SUFFIX}$`,
     'i'
 );
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_TIME = new RegExp(
-    String.raw`^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*(${TIMESTAMP_ZONE}))?$`,
+    String.raw`^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)${ZONE_SUFFIX}$`,
     'i'
 );
 

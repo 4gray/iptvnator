@@ -230,16 +230,15 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             daysAgoIso(1, 16).replace('T', '\t'),
             'Whitespace Archive'
         );
-        seedCachedProgramme(
-            daysAgoIso(1, 17, 0, false).replace('T', ' ').replace('Z', ' EST'),
-            daysAgoIso(1, 18, 0, false).replace('T', ' ').replace('Z', ' EST'),
-            'Named Zone Archive'
-        );
-        seedCachedProgramme(
-            daysAgoIso(1, 19, 0, false).replace('T', ' ').replace('Z', ' GMT+1'),
-            daysAgoIso(1, 20, 0, false).replace('T', ' ').replace('Z', ' GMT+1'),
-            'Short GMT Offset Archive'
-        );
+        for (const [title, start, zone] of [
+            ['Named Zone Archive', 17, 'EST'],
+            ['Short GMT Offset Archive', 19, 'GMT+1'],
+            ['Annotated Zone Archive', 21, 'GMT+0100 (CET)'],
+        ] as const) {
+            const cachedTime = (hour: number) =>
+                daysAgoIso(1, hour, 0, false).replace('T', ' ').replace('Z', ` ${zone}`);
+            seedCachedProgramme(cachedTime(start), cachedTime(start + 1), title);
+        }
         seedCachedProgramme(
             hour(8).replace('T', ' ').replace('Z', ' EST'),
             hour(9).replace('T', ' ').replace('Z', ' EST'),

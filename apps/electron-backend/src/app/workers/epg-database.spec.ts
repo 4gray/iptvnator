@@ -477,6 +477,7 @@ describe('EpgDatabase', () => {
             'Whitespace Archive',
             'Named Zone Archive',
             'Short GMT Offset Archive',
+            'Annotated Zone Archive',
         ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);
