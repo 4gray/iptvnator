@@ -50,6 +50,7 @@ jest.mock('../../database/connection', () => ({
 async function importDatabaseEventModules(): Promise<void> {
     await import('./category.events');
     await import('./content.events');
+    await import('./epg-db.events');
     await import('./favorites.events');
     await import('./playback-position.events');
     await import('./playlist.events');

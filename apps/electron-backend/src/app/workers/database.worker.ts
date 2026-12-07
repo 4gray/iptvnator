@@ -66,6 +66,10 @@ import {
     saveContent,
     searchContent,
 } from '../database/operations/content.operations';
+import {
+    searchEpgPrograms,
+    type EpgSearchRequest,
+} from '../database/operations/epg-search.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -677,6 +681,12 @@ async function executeRequest(
                 payload.patch
             );
         }
+
+        case 'DB_SEARCH_EPG_PROGRAMS':
+            return searchEpgPrograms(
+                getWorkerSqlite(),
+                message.payload as EpgSearchRequest
+            );
 
         case 'DB_SEARCH_CONTENT': {
             const payload = message.payload as {

@@ -1,5 +1,10 @@
 import Database from 'better-sqlite3';
-import { EPG_START_INSTANT_INDEX, epgStartInstant } from './epg-start-index';
+import {
+    CREATE_EPG_START_INSTANT_INDEX,
+    epgStartInstant,
+    hasEpgStartSearchIndex,
+    prepareSmallEpgStartSearchIndex,
+} from './epg-start-index';
 import { epgSqlTimestamp, registerEpgTimestampFunction } from './epg-time';
 
 describe('EPG SQLite timestamps', () => {
@@ -77,8 +82,9 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
     const raw = new Database(':memory:');
     try {
         const start = epgStartInstant('start');
-        raw.exec(`CREATE TABLE epg_programs (start TEXT NOT NULL);
-            CREATE INDEX ${EPG_START_INSTANT_INDEX} ON epg_programs (${start});`);
+        raw.exec('CREATE TABLE epg_programs (start TEXT NOT NULL)');
+        prepareSmallEpgStartSearchIndex(raw);
+        expect(hasEpgStartSearchIndex(raw)).toBe(true);
         const insert = raw.prepare(
             'INSERT INTO epg_programs (start) VALUES (?)'
         );
@@ -92,6 +98,8 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
             '2026-06-21 11:00 GMT+0200',
             '2026-06-2112:00:00 EST',
             '2026-11-31 13:30:00+00:00',
+            '20260621240100 +0000',
+            '2026-06-21 24:01:00 EST',
         ])
             insert.run(value);
         expect(
@@ -100,14 +108,32 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
                 .pluck()
                 .all()
         ).toEqual([
-            null,
-            null,
-            null,
+            ...Array(5).fill(null),
             ...Array(3).fill(Date.parse('2026-06-21T11:00:00Z') / 1000),
             Date.parse('2026-06-21T11:00:00.123Z') / 1000,
             Date.parse('2026-06-21T11:00:00.124Z') / 1000,
             Date.parse('2026-06-21T11:30:00Z') / 1000,
         ]);
+        expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
+    } finally {
+        raw.close();
+    }
+});
+
+it('defers indexing a large existing SQLite cache until the worker can build it', () => {
+    const raw = new Database(':memory:');
+    try {
+        raw.exec(`
+            CREATE TABLE epg_programs (start TEXT NOT NULL);
+            WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i+1 FROM n WHERE i < 10_001)
+            INSERT INTO epg_programs SELECT '2026-06-21 06:00:00 EST' FROM n
+        `);
+        prepareSmallEpgStartSearchIndex(raw);
+        expect(hasEpgStartSearchIndex(raw)).toBe(false);
+
+        raw.exec(CREATE_EPG_START_INSTANT_INDEX);
+        prepareSmallEpgStartSearchIndex(raw);
+        expect(hasEpgStartSearchIndex(raw)).toBe(true);
         expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
     } finally {
         raw.close();

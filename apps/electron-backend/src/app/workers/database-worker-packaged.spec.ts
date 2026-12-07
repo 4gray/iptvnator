@@ -4,8 +4,12 @@ import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Worker } from 'node:worker_threads';
-import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
+import {
+    __databaseConnectionTestHooks,
+    hasEpgStartSearchIndex,
+} from '@iptvnator/shared/database';
 import type {
     DbWorkerOperation,
     DbWorkerResponseMessage,
@@ -60,10 +64,11 @@ describe('database worker in a packaged resource layout', () => {
                     join(dataRoot, 'databases'),
                     'original'
                 );
-                seedPlaylist(
+                const serverProfile = seedPlaylist(
                     join(dataRoot, 'server-profiles', profile, 'databases'),
                     'server'
                 );
+                seedEpgArchive(serverProfile);
                 const originalBytes = readFileSync(original);
                 worker = new Worker(bundle, {
                     execArgv: [],
@@ -95,6 +100,40 @@ describe('database worker in a packaged resource layout', () => {
                         { _id: 'original', favorites: ['saved-favorite'] },
                     ],
                 });
+                const searchPayload = { term: 'bulletin', limit: 1 };
+                const fallback = await request(
+                    worker,
+                    'DB_SEARCH_EPG_PROGRAMS',
+                    searchPayload
+                );
+                expect(fallback).toMatchObject({
+                    success: true,
+                    result: [
+                        {
+                            channel: 'synthetic.news',
+                            title: 'Archived Bulletin',
+                            start: '2026-06-21T09:45:00.000Z',
+                            stop: '',
+                            channelName: 'First Guide News',
+                            desc: 'Legacy listing',
+                        },
+                    ],
+                });
+
+                expect(
+                    await request(worker, 'DB_SEARCH_EPG_PROGRAMS', {
+                        term: 'Invalid Bulletin',
+                        limit: 1,
+                    })
+                ).toMatchObject({ success: true, result: [] });
+                await waitForEpgIndex(serverProfile);
+                expect(
+                    await request(
+                        worker,
+                        'DB_SEARCH_EPG_PROGRAMS',
+                        searchPayload
+                    )
+                ).toEqual(fallback);
                 expect(readFileSync(original)).toEqual(originalBytes);
             } finally {
                 await worker?.terminate();
@@ -127,6 +166,43 @@ function seedPlaylist(directory: string, id: string): string {
     return filename;
 }
 
+function seedEpgArchive(filename: string): void {
+    const sqlite = new Database(filename);
+    try {
+        __databaseConnectionTestHooks.createTables(sqlite);
+        sqlite.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url)
+            VALUES ('synthetic.news', 'Second Guide News', 'https://second.example/guide.xml');
+            INSERT INTO epg_channel_sources (channel_id, display_name, source_url)
+            VALUES ('synthetic.news', 'First Guide News', 'https://first.example/guide.xml');
+            INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url)
+            VALUES
+                ('synthetic.news', '2026-06-21T10:00:00Z', '2026-06-21T10:30:00Z',
+                 'Live Bulletin', 'Timed listing', 'https://second.example/guide.xml'),
+                ('synthetic.news', '2026-06-21 11:45:00 GMT+0200', '',
+                 'Archived Bulletin', 'Legacy listing', 'https://first.example/guide.xml'),
+                ('synthetic.news', '20260619240100 +0000', '',
+                 'Invalid Bulletin', 'Invalid listing', 'https://first.example/guide.xml');
+        `);
+        expect(hasEpgStartSearchIndex(sqlite)).toBe(false);
+    } finally {
+        sqlite.close();
+    }
+}
+
+async function waitForEpgIndex(filename: string): Promise<void> {
+    const sqlite = new Database(filename, { readonly: true });
+    try {
+        const deadline = Date.now() + 10_000;
+        while (!hasEpgStartSearchIndex(sqlite) && Date.now() < deadline)
+            await delay(50);
+
+        expect(hasEpgStartSearchIndex(sqlite)).toBe(true);
+    } finally {
+        sqlite.close();
+    }
+}
+
 async function nextMessage(worker: Worker): Promise<unknown> {
     const [message] = await once(worker, 'message', {
         signal: AbortSignal.timeout(15_000),
@@ -136,14 +212,15 @@ async function nextMessage(worker: Worker): Promise<unknown> {
 
 async function request(
     worker: Worker,
-    operation: DbWorkerOperation
+    operation: DbWorkerOperation,
+    payload = {}
 ): Promise<DbWorkerResponseMessage> {
     const response = nextMessage(worker);
     worker.postMessage({
         type: 'request',
         requestId: operation,
         operation,
-        payload: {},
+        payload,
     });
     return (await response) as DbWorkerResponseMessage;
 }

@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import * as schema from '@iptvnator/shared/database/schema';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { parentPort, workerData } from 'worker_threads';
 import type { AppDatabase } from '../database/database.types';
@@ -96,6 +97,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     if (sqlStatementCount) {
         countSqlStatementExecutions(sqlite, sqlStatementCount.record);
     }
+    registerEpgTimestampFunction(sqlite);
     sqlite.pragma('foreign_keys = ON');
     sqlite.pragma('journal_mode = WAL');
     sqlite.pragma('busy_timeout = 5000');

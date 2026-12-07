@@ -1,3 +1,4 @@
+import type { Database } from 'better-sqlite3';
 import {
     EPG_NAMED_OFFSETS,
     epgSqlColonOffset,
@@ -79,4 +80,26 @@ export function epgStartInstant(column: 'start' | 'p.start'): string {
             END
         )`
     );
+}
+
+export const CREATE_EPG_START_INSTANT_INDEX = `CREATE INDEX IF NOT EXISTS ${EPG_START_INSTANT_INDEX} ON epg_programs(${epgStartInstant('start')})`;
+
+export function hasEpgStartSearchIndex(sqlite: Database): boolean {
+    return !!sqlite
+        .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?"
+        )
+        .get(EPG_START_INSTANT_INDEX);
+}
+
+const STARTUP_INDEX_ROW_LIMIT = 10_000;
+
+export function prepareSmallEpgStartSearchIndex(sqlite: Database): void {
+    if (hasEpgStartSearchIndex(sqlite)) return;
+
+    // Checking a bounded prefix keeps opening an upgraded profile cheap.
+    const large = sqlite
+        .prepare('SELECT 1 FROM epg_programs LIMIT 1 OFFSET ?')
+        .get(STARTUP_INDEX_ROW_LIMIT);
+    if (!large) sqlite.exec(CREATE_EPG_START_INSTANT_INDEX);
 }

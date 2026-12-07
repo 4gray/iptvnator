@@ -1,4 +1,5 @@
 const getDatabase = jest.fn();
+const request = jest.fn();
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -8,6 +9,12 @@ jest.mock('electron', () => ({
 
 jest.mock('../../database/connection', () => ({
     getDatabase: (...args: unknown[]) => getDatabase(...args),
+}));
+
+jest.mock('../../services/database-worker-client', () => ({
+    databaseWorkerClient: {
+        request: (...args: unknown[]) => request(...args),
+    },
 }));
 
 function getRegisteredChannels(): string[] {
@@ -40,83 +47,64 @@ function getIpcMainHandler(channel: string): (...args: unknown[]) => unknown {
 }
 
 describe('epg-db.events', () => {
-    let consoleErrorSpy: jest.SpyInstance;
-
     beforeEach(async () => {
         jest.resetModules();
         getDatabase.mockReset();
+        request.mockReset();
         const { ipcMain } = jest.requireMock('electron') as {
             ipcMain: { handle: jest.Mock };
         };
         ipcMain.handle.mockClear();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
 
         await import('./epg-db.events');
-    });
-
-    afterEach(() => {
-        consoleErrorSpy.mockRestore();
     });
 
     it('registers only the programme-search channel', () => {
         // Every other EPG persistence/lookup path lives in the EPG worker and
         // epg-query.service.ts; the removed EPG_DB_* handlers must not return.
-        expect(getRegisteredChannels()).toEqual(['EPG_DB_SEARCH_PROGRAMS']);
+        expect(getRegisteredChannels()).toEqual(['DB_SEARCH_EPG_PROGRAMS']);
     });
 
     it('returns an empty result for a blank search term without querying', async () => {
-        const all = jest.fn();
-        getDatabase.mockResolvedValue({ all });
-
         await expect(
-            getIpcMainHandler('EPG_DB_SEARCH_PROGRAMS')({}, '   ')
+            getIpcMainHandler('DB_SEARCH_EPG_PROGRAMS')({}, '   ')
         ).resolves.toEqual([]);
 
-        expect(all).not.toHaveBeenCalled();
+        expect(getDatabase).not.toHaveBeenCalled();
+        expect(request).not.toHaveBeenCalled();
     });
 
-    it('searches programmes with a LIKE pattern built from the trimmed term', async () => {
-        const rows = [
-            {
-                channel_id: 'nhk.jp',
-                start: '2026-09-06T16:00:00.000Z',
-                stop: '2026-09-06T16:30:00.000Z',
-                title: 'News',
-                description: 'Evening bulletin',
-                category: 'news',
-                icon_url: 'https://x/icon.png',
-                rating: null,
-                episode_num: 'S1E2',
-                channel_name: 'NHK',
-            },
-        ];
-        const all = jest.fn().mockResolvedValue(rows);
-        getDatabase.mockResolvedValue({ all });
+    it('forwards a trimmed search and limit after the schema is ready', async () => {
+        let openSchema!: () => void;
+        getDatabase.mockReturnValue(
+            new Promise<void>((resolve) => {
+                openSchema = resolve;
+            })
+        );
+        request.mockResolvedValue([{ title: 'Synthetic Bulletin' }]);
 
-        // Raw snake_case columns become the public `EpgProgram` shape.
-        await expect(
-            getIpcMainHandler('EPG_DB_SEARCH_PROGRAMS')({}, '  news  ', 25)
-        ).resolves.toEqual([
-            {
-                start: '2026-09-06T16:00:00.000Z',
-                stop: '2026-09-06T16:30:00.000Z',
-                channel: 'nhk.jp',
-                title: 'News',
-                desc: 'Evening bulletin',
-                category: 'news',
-                iconUrl: 'https://x/icon.png',
-                rating: null,
-                episodeNum: 'S1E2',
-                channelName: 'NHK',
-            },
+        const result = getIpcMainHandler('DB_SEARCH_EPG_PROGRAMS')(
+            {},
+            '  news  ',
+            25
+        );
+        expect(request).not.toHaveBeenCalled();
+        openSchema();
+        await expect(result).resolves.toEqual([
+            { title: 'Synthetic Bulletin' },
         ]);
+        expect(request).toHaveBeenCalledWith('DB_SEARCH_EPG_PROGRAMS', {
+            term: 'news',
+            limit: 25,
+        });
+    });
 
-        expect(all).toHaveBeenCalledTimes(1);
-        const query = all.mock.calls[0][0] as {
-            queryChunks?: unknown[];
-        };
-        const boundParams = JSON.stringify(query);
-        expect(boundParams).toContain('%news%');
-        expect(boundParams).toContain('25');
+    it('preserves the default search limit', async () => {
+        request.mockResolvedValue([]);
+        await getIpcMainHandler('DB_SEARCH_EPG_PROGRAMS')({}, 'news');
+        expect(request).toHaveBeenCalledWith('DB_SEARCH_EPG_PROGRAMS', {
+            term: 'news',
+            limit: 50,
+        });
     });
 });

@@ -14,9 +14,10 @@ import {
     CHANNEL_SCHEDULE_PAST_SLOTS,
     EpgQueryService,
 } from './epg-query.service';
-import './database/epg-db.events';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
+import { searchEpgPrograms } from '../database/operations/epg-search.operations';
 
-jest.mock('electron', () => ({ ipcMain: { handle: jest.fn() } }));
+jest.mock('electron', () => ({}));
 
 const SOURCE_URL = 'https://guide.example.com/epg.xml';
 const NOW_MS = Date.parse('2026-06-21T12:10:00.000Z');
@@ -27,6 +28,16 @@ const FIRST_SLOT_MS = Date.parse('2026-06-21T12:00:00.000Z');
 describe('EpgQueryService single-channel schedule window', () => {
     const service = new EpgQueryService('[Test EPG]', () => NOW_MS);
     let dataDirectory: string;
+
+    function search(term: string, limit = 50) {
+        const sqlite = new Database(shared.getDatabasePath());
+        try {
+            registerEpgTimestampFunction(sqlite);
+            return searchEpgPrograms(sqlite, { term, limit });
+        } finally {
+            sqlite.close();
+        }
+    }
 
     /** Slots relative to the airing one: -1 ended at 12:00, 0 airs now. */
     function seedSlots(
@@ -411,13 +422,6 @@ describe('EpgQueryService single-channel schedule window', () => {
     });
 
     it('returns normalized search times, start-only hits and source channel names', async () => {
-        const { ipcMain } = jest.requireMock('electron') as {
-            ipcMain: { handle: jest.Mock };
-        };
-        const search = ipcMain.handle.mock.calls.find(
-            ([channel]) => channel === 'EPG_DB_SEARCH_PROGRAMS'
-        )?.[1];
-        expect(search).toBeDefined();
         const guide = new EpgGuideQueryService(service);
         const grid = await guide.getProgramsForChannels({
             channelIds: ['search-times'],
@@ -426,7 +430,7 @@ describe('EpgQueryService single-channel schedule window', () => {
         });
         const [broadcast] = grid['search-times'];
         expect(grid['search-times']).toHaveLength(1);
-        expect(await search?.({}, 'Synthetic Search')).toEqual([
+        expect(search('Synthetic Search')).toEqual([
             expect.objectContaining({
                 title: broadcast.title,
                 start: broadcast.start,
@@ -440,52 +444,46 @@ describe('EpgQueryService single-channel schedule window', () => {
                 channelName: 'Channel search-times',
             }),
         ]);
-        expect(await search?.({}, 'Synthetic Order', 1)).toEqual([
+        expect(search('Synthetic Order', 1)).toEqual([
             expect.objectContaining({
                 title: 'Synthetic Order Earlier',
                 start: '2026-06-21T12:00:00.000Z',
                 channelName: 'Channel search-order',
             }),
         ]);
-        expect(await search?.({}, 'Synthetic Named', 1)).toEqual([
+        expect(search('Synthetic Named', 1)).toEqual([
             expect.objectContaining({
                 title: 'Synthetic Named Earlier',
                 start: '2026-06-21T10:00:00.000Z',
                 stop: '2026-06-21T10:30:00.000Z',
             }),
         ]);
-        expect(await search?.({}, 'Synthetic Order', 3)).toEqual([
+        expect(search('Synthetic Order', 3)).toEqual([
             expect.objectContaining({ title: 'Synthetic Order Earlier' }),
             expect.objectContaining({ title: 'Synthetic Order Later' }),
         ]);
-        expect(await search?.({}, 'Synthetic Legacy Fallback', 1)).toEqual([
+        expect(search('Synthetic Legacy Fallback', 1)).toEqual([
             expect.objectContaining({ start: '2026-06-21T09:45:00.000Z' }),
         ]);
     });
 
     it('keeps compact XMLTV listings searchable and visible in the guide', async () => {
-        const { ipcMain } = jest.requireMock('electron') as {
-            ipcMain: { handle: jest.Mock };
-        };
-        const search = ipcMain.handle.mock.calls.find(
-            ([channel]) => channel === 'EPG_DB_SEARCH_PROGRAMS'
-        )?.[1];
         const compact = expect.objectContaining({
             title: 'Synthetic Split Compact',
             start: '2026-06-21T12:00:00.000Z',
             stop: '2026-06-21T12:45:00.000Z',
         });
-        expect(await search?.({}, 'Synthetic Split', 1)).toEqual([compact]);
-        expect(await search?.({}, 'Synthetic Split', 2)).toEqual([
+        expect(search('Synthetic Split', 1)).toEqual([compact]);
+        expect(search('Synthetic Split', 2)).toEqual([
             compact,
             expect.objectContaining({ title: 'Synthetic Split First' }),
         ]);
-        expect(await search?.({}, 'Synthetic Split', 3)).toEqual([
+        expect(search('Synthetic Split', 3)).toEqual([
             compact,
             expect.objectContaining({ title: 'Synthetic Split First' }),
             expect.objectContaining({ title: 'Synthetic Split Second' }),
         ]);
-        expect(await search?.({}, 'Synthetic UTC Second', 1)).toEqual([
+        expect(search('Synthetic UTC Second', 1)).toEqual([
             expect.objectContaining({
                 title: 'Synthetic UTC Second Whole',
                 start: '2026-06-21T12:05:00.000Z',
