@@ -329,13 +329,6 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: embedded-mpv-live-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes embedded-mpv-live-pulse {
-    50% {
-        opacity: 0.35;
-    }
 }
 
 .embedded-mpv-player__actions {
