@@ -1504,6 +1504,15 @@ without that rule read 1,098,535 for the same build. Of the CDK, the overlay, sc
 portal chunks (about 78 KB) stay through the `FullscreenOverlayContainer`
 provider in `app.config.ts`, whose token lives in the overlay chunk.
 
+Household profiles phase 2 (#2224) raised the baseline to 1,201,583 bytes.
+`master` had reached 1,200,298, 3 bytes under its limit, and phase 2 adds
+1,285 bytes of startup code that cannot wait for a lazy chunk: the picker
+guard's start preference and kids-profile flag, the parental lock held on for
+a kids profile before the first catalog read, and the active personal scope
+that every store reads. The rest loads on demand: the rail's profile switcher
+is a small stand-in at startup and loads with the server connection, and the
+picker, PIN prompts and the switch itself load when used.
+
 The OS file-open listener also stays eager so startup files cannot be lost,
 but it imports the file-import adapter only after receiving a valid request.
 `PlaylistFileImportService` is shared with the lazy picker and drop zone;
