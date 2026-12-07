@@ -87,7 +87,10 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
             '2026-06-21 06:00:00 EST',
             '2026-06-21T12:00:00 +0100',
             '\u00a0202606211230 +0100',
+            '2026-06-21T12:00:00.1234567+01:00',
+            '2026-06-21 06:00:00.1245678 EST',
             '2026-06-21 11:00 GMT+0200',
+            '2026-06-2112:00:00 EST',
             '2026-11-31 13:30:00+00:00',
         ])
             insert.run(value);
@@ -99,7 +102,10 @@ it('indexes common legacy formats on a plain SQLite connection', () => {
         ).toEqual([
             null,
             null,
+            null,
             ...Array(3).fill(Date.parse('2026-06-21T11:00:00Z') / 1000),
+            Date.parse('2026-06-21T11:00:00.123Z') / 1000,
+            Date.parse('2026-06-21T11:00:00.124Z') / 1000,
             Date.parse('2026-06-21T11:30:00Z') / 1000,
         ]);
         expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');

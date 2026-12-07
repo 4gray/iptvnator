@@ -1,4 +1,10 @@
-import { EPG_NAMED_OFFSETS, epgSqlTimestamp } from './epg-time';
+import {
+    EPG_NAMED_OFFSETS,
+    epgSqlColonOffset,
+    epgSqlHasSubmillisecondDigits,
+    epgSqlIsIsoDateTime,
+    epgSqlTimestamp,
+} from './epg-time';
 
 // Rebuild the index under a new version if the normalization rules change.
 export const EPG_START_INSTANT_INDEX = 'idx_epg_programs_start_instant_v1';
@@ -28,15 +34,31 @@ function compactStart(value: string): string {
     END`;
 }
 
-function isoWithNamedOffset(value: string): string {
-    const date = `substr(${value}, 1, 10)`;
+function withNamedOffset(value: string): string {
     const named = [3, 2].map(
         (length) =>
             `rtrim(substr(${value}, 1, length(${value}) - ${length}), ${SPACE}) || (${namedOffset(`substr(${value}, -${length})`, length)})`
     );
-    return `CASE WHEN (substr(${value}, 9, 2) < '29' OR date(${date}, '+0 days') = ${date})
-                       AND ${value} NOT GLOB '*.[0-9][0-9][0-9][0-9]*'
-                  THEN unixepoch(COALESCE(${named.join(', ')}), 'subsec') END`;
+    return `COALESCE(${named.join(', ')})`;
+}
+
+function isoWithNamedOffset(value: string): string {
+    return `CASE WHEN ${epgSqlIsIsoDateTime(String.raw, value)}
+                       AND NOT ${epgSqlHasSubmillisecondDigits(String.raw, value)}
+                  THEN unixepoch(${withNamedOffset(value)}, 'subsec') END`;
+}
+
+function preciseIsoStart(value: string): string {
+    const decimal = `instr(${value}, '.')`;
+    const tail = `substr(${value}, ${decimal} + 1)`;
+    const truncated = `substr(${value}, 1, ${decimal} + 3) || ltrim(${tail}, '0123456789')`;
+    return `CASE WHEN ${epgSqlIsIsoDateTime(String.raw, value)}
+                      AND ${epgSqlHasSubmillisecondDigits(String.raw, value)}
+                      AND substr(${value}, 12, 2) < '24' THEN COALESCE(
+                          unixepoch((${truncated}), 'subsec'),
+                          unixepoch(${epgSqlColonOffset(String.raw, `(${truncated})`)}, 'subsec'),
+                          unixepoch(${withNamedOffset(`(${truncated})`)}, 'subsec')
+                      ) END`;
 }
 
 /** An expression usable from any SQLite connection. NULL selects the legacy fallback. */
@@ -50,9 +72,10 @@ export function epgStartInstant(column: 'start' | 'p.start'): string {
         `COALESCE(
             CASE WHEN ${column} GLOB '????-??-??[T ]??:??*[A-Za-z][A-Za-z]'
                  THEN ${isoWithNamedOffset(column)} END,
+            ${preciseIsoStart(column)},
             CASE
                 WHEN ${trimmed} GLOB '${'[0-9]'.repeat(12)}*' THEN ${compactStart(trimmed)}
-                WHEN ${trimmed} GLOB '????-??-??*' THEN ${epgSqlTimestamp(String.raw, trimmed, native, isoWithNamedOffset(trimmed))}
+                WHEN ${trimmed} GLOB '????-??-??*' THEN COALESCE(${epgSqlTimestamp(String.raw, trimmed, native, isoWithNamedOffset(trimmed))}, ${preciseIsoStart(trimmed)})
             END
         )`
     );

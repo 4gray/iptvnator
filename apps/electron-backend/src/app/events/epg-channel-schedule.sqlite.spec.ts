@@ -261,6 +261,13 @@ describe('EpgQueryService single-channel schedule window', () => {
         );
         insert.run(
             'search-order',
+            '2026-06-2103:00:00 EST',
+            '2026-06-21 04:00:00 EST',
+            'Synthetic Named Invalid',
+            SOURCE_URL
+        );
+        insert.run(
+            'search-order',
             '2026-06-21T11:00:00.000Z',
             '2026-06-21T11:30:00.000Z',
             'Synthetic Named Later',
