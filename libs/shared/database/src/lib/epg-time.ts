@@ -1,0 +1,73 @@
+import type { Database } from 'better-sqlite3';
+import { parseISO } from 'date-fns';
+
+const NAMED_OFFSETS = {
+    Z: 'Z',
+    UT: 'Z',
+    UTC: 'Z',
+    GMT: 'Z',
+    BST: '+01:00',
+    EST: '-05:00',
+    EDT: '-04:00',
+    CST: '-06:00',
+    CDT: '-05:00',
+    MST: '-07:00',
+    MDT: '-06:00',
+    PST: '-08:00',
+    PDT: '-07:00',
+} as const;
+
+// Match the fixed offsets the renderer understood in older cached listings.
+// A numeric offset may also have an explicit GMT or UTC prefix.
+const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?|${Object.keys(NAMED_OFFSETS).join('|')}`;
+const COMPACT_DATE_TIME = new RegExp(
+    String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(${TIMESTAMP_ZONE}))?$`,
+    'i'
+);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_TIME = new RegExp(
+    String.raw`^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*(${TIMESTAMP_ZONE}))?$`,
+    'i'
+);
+
+function parseWallTime(dateTime: string, zone = 'Z'): number {
+    const upperZone = zone.toUpperCase();
+    const offset =
+        NAMED_OFFSETS[upperZone as keyof typeof NAMED_OFFSETS] ??
+        upperZone.replace(/^(GMT|UTC)\s*/, '');
+    // SQLite rounds extra fractional digits. Truncate them to the precision
+    // the renderer uses before both import and comparison.
+    const normalized = dateTime.replace(/(\.\d{3})\d+$/, '$1') + offset;
+    return parseISO(normalized).getTime();
+}
+
+function parseEpgTimestamp(input: string): number {
+    const value = input.trim();
+    const compact = COMPACT_DATE_TIME.exec(value);
+    if (compact) {
+        const [, year, month, day, hour, minute, second = '00', zone] = compact;
+        return parseWallTime(
+            `${year}-${month}-${day}T${hour}:${minute}:${second}`,
+            zone
+        );
+    }
+    if (ISO_DATE.test(value)) return parseWallTime(`${value}T00:00:00`);
+
+    const iso = ISO_DATE_TIME.exec(value);
+    return iso ? parseWallTime(`${iso[1]}T${iso[2]}`, iso[3]) : NaN;
+}
+
+/** Normalize feed timestamps to UTC before SQLite staging. */
+export function parseXmltvDate(input: string): string {
+    const epoch = parseEpgTimestamp(input);
+    return Number.isFinite(epoch) ? new Date(epoch).toISOString() : '';
+}
+
+/** Used for legacy data in both the read connection and the XMLTV writer. */
+export function registerEpgTimestampFunction(db: Database): void {
+    db.function('xmltv_legacy_epoch', { deterministic: true }, (value) => {
+        if (typeof value !== 'string') return null;
+        const epoch = parseEpgTimestamp(value);
+        return Number.isFinite(epoch) ? epoch / 1000 : null;
+    });
+}

@@ -232,6 +232,20 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         );
         insertOldProgramme.run(
             'legacy',
+            daysAgoIso(1, 17, 0, false).replace('T', ' ').replace('Z', ' EST'),
+            daysAgoIso(1, 18, 0, false).replace('T', ' ').replace('Z', ' EST'),
+            'Named Zone Archive',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
+            hour(8).replace('T', ' ').replace('Z', ' EST'),
+            hour(9).replace('T', ' ').replace('Z', ' EST'),
+            'Covered Named Zone Slot',
+            sourceA
+        );
+        insertOldProgramme.run(
+            'legacy',
             daysAgoIso(8, 23, 30, false).replace('Z', '-01:00'),
             daysAgoIso(8, 23, 45, false).replace('Z', '-01:00'),
             'Inside UTC Retention',
@@ -307,7 +321,7 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             ),
             makeProgram(
                 'ch-invalid',
-                parseXmltvDate(daysAgoIso(2, 16).replace('Z', ' GMT+0000')),
+                parseXmltvDate(daysAgoIso(2, 16).replace('Z', ' UNKNOWN')),
                 daysAgoIso(2, 18),
                 'Unsupported Timestamp'
             ),

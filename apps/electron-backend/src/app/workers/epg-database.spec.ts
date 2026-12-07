@@ -472,6 +472,7 @@ describe('EpgDatabase', () => {
             'Updated Legacy Schedule',
             'Lowercase Correction',
             'Whitespace Archive',
+            'Named Zone Archive',
         ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
         expect(result.ftsIntegrityOk).toBe(true);

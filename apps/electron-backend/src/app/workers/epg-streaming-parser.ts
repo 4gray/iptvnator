@@ -1,5 +1,7 @@
-import { parseISO } from 'date-fns';
+import { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
 import { SaxesParser, SaxesTagPlain } from 'saxes';
+
+export { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
 
 export interface ParsedTextValue {
     lang: string;
@@ -44,46 +46,6 @@ export interface ParsedProgram {
 
 export function epgProgrammeTitle(programme: ParsedProgram): string {
     return programme.title?.[0]?.value || 'Unknown';
-}
-
-const TIMESTAMP_ZONE = String.raw`[+-](?:[01]\d|2[0-3]):?[0-5]\d|Z|UT|UTC|GMT|BST`;
-const XMLTV_DATE = new RegExp(
-    String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(${TIMESTAMP_ZONE}))?$`,
-    'i'
-);
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ISO_DATE_TIME = new RegExp(
-    String.raw`^(\d{4}-\d{2}-\d{2})[T\s]+(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:\s*(${TIMESTAMP_ZONE}))?$`,
-    'i'
-);
-
-/** Parse basic XMLTV timestamps and ISO variants. Missing offsets mean UTC. */
-export function parseXmltvDate(input: string): string {
-    const value = input.trim();
-    const xmltv = XMLTV_DATE.exec(value);
-    if (xmltv) {
-        const [, year, month, day, hour, minute, second = '00', zone] = xmltv;
-        return normalizeIsoDateTime(
-            `${year}-${month}-${day}T${hour}:${minute}:${second}`,
-            zone
-        );
-    }
-
-    if (ISO_DATE.test(value)) return normalizeIsoDateTime(`${value}T00:00:00`);
-    const iso = ISO_DATE_TIME.exec(value);
-    return iso ? normalizeIsoDateTime(`${iso[1]}T${iso[2]}`, iso[3]) : '';
-}
-
-function normalizeIsoDateTime(dateTime: string, zone = 'Z'): string {
-    let offset = zone;
-    if (zone[0] !== '+' && zone[0] !== '-') {
-        offset = zone.toUpperCase() === 'BST' ? '+0100' : 'Z';
-    }
-    // Match the renderer's millisecond precision, including for fractions
-    // with more than three digits that SQLite would otherwise round up.
-    const normalized = dateTime.replace(/(\.\d{3})\d+$/, '$1') + offset;
-    const date = parseISO(normalized);
-    return Number.isFinite(date.getTime()) ? date.toISOString() : '';
 }
 
 /**

@@ -44,6 +44,7 @@ import {
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import { registerEpgTimestampFunction } from './epg-time';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -1055,6 +1056,7 @@ export async function initDatabase(
                 : undefined,
         });
         notifyDatabaseConnectionOpened(sqlite);
+        registerEpgTimestampFunction(sqlite);
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {

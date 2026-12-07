@@ -44,43 +44,10 @@ export function isValidEpgProgram(program: EpgProgram): boolean {
 
 /** Read persisted guide dates as UTC instants at the renderer's precision. */
 export function epgSlotInstant(timestamp: SQLWrapper) {
-    const whitespace = sql`char(9, 10, 13, 32)`;
-    const trimmed = sql`trim(${timestamp}, ${whitespace})`;
-    const decimal = sql`instr(${trimmed}, '.')`;
-    const fraction = sql`substr(${trimmed}, ${decimal} + 1)`;
-    const time = sql`replace(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
-        THEN substr(${trimmed}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
-        ELSE ${trimmed} END, 't', 'T')`;
-    const compactOffset = sql`substr(${trimmed}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
-    const namedZone = sql`upper(substr(${trimmed}, -3))`;
-    const removeSuffix = (length: number) =>
-        sql`rtrim(substr(${time}, 1, length(${time}) - ${sql.raw(String(length))}), ${whitespace})`;
     return sql`CASE
         WHEN ${timestamp} GLOB '${sql.raw(EPG_UTC_MILLISECOND_PATTERN)}'
           OR ${timestamp} GLOB '${sql.raw(EPG_UTC_SECOND_PATTERN)}' THEN julianday(${timestamp})
-        WHEN ${trimmed} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
-            julianday(CASE
-                WHEN ${namedZone} IN ('UTC', 'GMT', 'BST') THEN
-                    ${removeSuffix(3)} || CASE WHEN ${namedZone} = 'BST' THEN '+01:00' ELSE 'Z' END
-                WHEN upper(substr(${trimmed}, -2)) = 'UT' THEN ${removeSuffix(2)} || 'Z'
-                WHEN ${compactOffset} THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${trimmed}, -2)
-                ELSE ${time} END)
-        WHEN ${trimmed} GLOB '${sql.raw('[0-9]'.repeat(12))}*' THEN ${compactXmltvInstant(trimmed, whitespace)}
-    END`;
-}
-
-function compactXmltvInstant(timestamp: SQLWrapper, whitespace: SQLWrapper) {
-    const date = sql`substr(${timestamp}, 1, 4) || '-' || substr(${timestamp}, 5, 2) || '-' || substr(${timestamp}, 7, 2)`;
-    const hasSeconds = sql`substr(${timestamp}, 13, 2) GLOB '[0-9][0-9]'`;
-    const seconds = sql`CASE WHEN ${hasSeconds} THEN substr(${timestamp}, 13, 2) ELSE '00' END`;
-    const zone = sql`ltrim(substr(${timestamp}, CASE WHEN ${hasSeconds} THEN 15 ELSE 13 END), ${whitespace})`;
-    const offset = sql`CASE
-        WHEN upper(${zone}) IN ('', 'Z', 'UT', 'UTC', 'GMT') THEN 'Z'
-        WHEN upper(${zone}) = 'BST' THEN '+01:00'
-        WHEN ${zone} GLOB '[+-][0-9][0-9][0-9][0-9]' THEN substr(${zone}, 1, 3) || ':' || substr(${zone}, 4)
-        ELSE ${zone} END`;
-    return sql`CASE WHEN date(${date}, '+0 days') = (${date}) THEN
-        julianday((${date}) || 'T' || substr(${timestamp}, 9, 2) || ':' || substr(${timestamp}, 11, 2) || ':' || (${seconds}) || (${offset}))
+        ELSE julianday(xmltv_legacy_epoch(${timestamp}), 'unixepoch')
     END`;
 }
 

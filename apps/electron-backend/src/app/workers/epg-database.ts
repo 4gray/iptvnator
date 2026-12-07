@@ -1,8 +1,8 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import {
     epgProgrammeTitle,
-    parseXmltvDate,
     type ParsedChannel,
     type ParsedProgram,
 } from './epg-streaming-parser';
@@ -35,15 +35,7 @@ export class EpgDatabase {
         this.db.pragma('foreign_keys = ON');
         this.db.pragma('journal_mode = WAL');
         this.db.pragma('busy_timeout = 5000');
-        this.db.function(
-            'xmltv_legacy_epoch',
-            { deterministic: true },
-            (value) => {
-                if (typeof value !== 'string') return null;
-                const iso = parseXmltvDate(value);
-                return iso ? Date.parse(iso) / 1000 : null;
-            }
-        );
+        registerEpgTimestampFunction(this.db);
         // Match the DB worker's WAL tuning so large multi-hundred-thousand-row
         // EPG commits don't thrash a 2 MiB default page cache or fsync every
         // checkpoint while holding the single SQLite writer lock. Kill switch:

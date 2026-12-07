@@ -249,8 +249,8 @@ describe('EpgQueryService single-channel schedule window', () => {
         );
         insert.run(
             'search-order',
-            '2026-06-21 10:00:00 UTC',
-            '2026-06-21 10:30:00 gmt',
+            '2026-06-21 05:00:00 EST',
+            '2026-06-21 06:30:00 edt',
             'Synthetic Named Earlier',
             SOURCE_URL
         );

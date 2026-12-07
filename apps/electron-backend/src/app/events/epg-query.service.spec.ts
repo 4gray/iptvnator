@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import type { SQL } from 'drizzle-orm';
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { EpgQueryService } from './epg-query.service';
 
 const getDatabase = jest.fn();
@@ -657,6 +658,7 @@ describe('EpgQueryService', () => {
         const where = new SQLiteSyncDialect().sqlToQuery(conditions[0] as SQL);
         const sqlite = new Database(':memory:');
         try {
+            registerEpgTimestampFunction(sqlite);
             sqlite.exec(`
                 CREATE TABLE epg_programs (source_url TEXT, channel_id TEXT, start TEXT, stop TEXT, title TEXT);
                 CREATE INDEX idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop);
