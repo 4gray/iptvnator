@@ -69,7 +69,12 @@ test('fenced examples remain public text without becoming release boundaries, no
 
 test('generation ignores fenced root-marker examples and preserves their source through regeneration', () => {
     const dir = fixture();
-    const { source, example } = fencedHistory('````markdown', '````');
+    const history = fencedHistory('````markdown', '````');
+    const source = history.source.replace(
+        /\n<!-- release-notes-digest: c+ -->\n$/,
+        '\n'
+    );
+    const { example } = history;
     const preface =
         '# Changelog\n\n```markdown\n## 7.7.7 (2026-12-07)\n<!-- next-release -->\n```\n\n<!-- next-release -->\n\n';
     const filename = path.join(dir, 'CHANGELOG.md');
@@ -92,6 +97,117 @@ test('generation ignores fenced root-marker examples and preserves their source 
             run(dir, 'build-release-index.mjs', ['--check']).status,
             0
         );
+    }
+});
+
+test('commented-out notes cannot authorize checks or source consumption', () => {
+    for (const opener of ['<!--\n### Features', '### Features <!--']) {
+        const dir = fixture();
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const filename = path.join(dir, 'CHANGELOG.md');
+        const source = readFileSync(filename, 'utf8');
+        writeFileSync(
+            filename,
+            source
+                .replace('### Features', opener)
+                .replace(/(Choose a track\.[^\n]*)/, '$1\n-->')
+        );
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 1, `${opener}: ${result.stderr}`);
+            assert.match(result.stderr, /missing|stale|differs/);
+            assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+        }
+    }
+});
+
+test('HTML comments hide structural examples while inline and indented code remain literal', () => {
+    const source =
+        '# 1.2.0 (2026-12-07)\n\n### Features\n- **playback** — Before the comment.\n<!--\n# 9.9.9 (2026-12-07)\n### Fixes\n- **playback** — Hidden change.\n<!-- release-notes-digest: invalid -->\n\n### Features\n- **playback** — A literal `<!--` token.\n- **playback** — After the token.\n    <!--\n- **playback** — After indented code.\n';
+    const releases = releasesFromChangelog(source);
+    assert.deepEqual(
+        releases.map((release) => release.version),
+        ['1.2.0']
+    );
+    assert.deepEqual(
+        releases[0].entries.map((entry) => entry.body),
+        [
+            'Before the comment.',
+            'A literal `<!--` token.',
+            'After the token. <!--',
+            'After indented code.',
+        ]
+    );
+    assert.equal(readNoteFingerprint(source), null);
+});
+
+test('backfill keeps a fingerprinted interrupted release incomplete until original metadata is restored', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const old = readIndex(filename);
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const complete = readIndex(filename).releases[0];
+    writeIndex(filename, old);
+    rmSync(path.join(dir, 'tools/release/releases/1.3.0.json'));
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const lossy = readIndex(filename).releases[0];
+    assert.equal(lossy.source.kind, 'changelog');
+    assert.equal(lossy.source.noteDigest, complete.source.digest);
+    assert.equal(lossy.entries[0].highlight, null);
+    for (const flag of ['--check', '--export']) {
+        const result = run(dir, 'build-release-index.mjs', [flag]);
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /incomplete.*original note archive/);
+        assert.equal(result.stdout, '');
+    }
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    assert.deepEqual(readIndex(filename).releases[0], complete);
+    for (const flag of ['--check', '--export']) {
+        const result = run(dir, 'build-release-index.mjs', [flag]);
+        assert.equal(result.status, 0, result.stderr);
+    }
+});
+
+test('leading indented examples preserve indentation and cannot hide notes or leak the active digest', () => {
+    for (const indentation of ['    ', '\t', '  \t']) {
+        const dir = fixture();
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const filename = path.join(dir, 'CHANGELOG.md');
+        const example = `${indentation}\x60\x60\x60\n${indentation}<!-- release-notes-digest: literal-example -->`;
+        const source = readFileSync(filename, 'utf8').replace(
+            /(# 1\.3\.0[^\n]*\n)/,
+            `$1\n${example}\n`
+        );
+        writeFileSync(filename, source);
+        const publicBody = extractPublicSection(source, '1.3.0');
+        assert.ok(publicBody.startsWith(example), publicBody);
+        assert.ok(!publicBody.includes(readNoteFingerprint(source)));
+        assert.match(publicBody, /Choose a track/);
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 0, result.stderr);
+        }
     }
 });
 

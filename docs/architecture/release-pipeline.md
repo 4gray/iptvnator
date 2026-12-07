@@ -69,7 +69,9 @@ batch in the changelog. Recovery requires that proof before allowing automatical
 resolved commit/PR links to change after committing or rebasing the notes. Authored
 type, area, prose, issues, filenames, highlights and screenshots must still match.
 Legacy sections without that proof retain strict reference comparison. Public
-extraction omits the fingerprint. Index-only
+extraction omits the fingerprint. Backfill retains that proof as `source.noteDigest`
+on a lossy changelog import; canonical checks and export remain incomplete until
+regeneration restores the original note-backed archive. Index-only
 previews of existing versions require a separate output directory. Unchanged
 release files are not rewritten. Generation and checks stay offline.
 
@@ -153,9 +155,12 @@ line numbers. A following H1 or legacy H2 version heading ends the current relea
 ordinary H2 subsections stay inside it. Extraction, replacement and backfill share
 that boundary, including non-version H1 appendices. The insertion anchor must be
 one standalone root marker before the releases; inline mentions are preserved
-and never used as insertion points. Fenced examples are ignored when scanning
+and never used as insertion points. Fenced and indented examples are ignored when scanning
 headings, insertion markers, summary boundaries and note fingerprints. Literal
 example text remains in public notes, while example bullets are not backfilled.
+Surrounding blank lines are removed without changing content indentation. HTML
+comments cannot supply visible notes or headings; standalone protocol comments
+are recognized only outside code and other comments.
 Consumption also requires matching dates. While original notes remain, regenerate
 with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
 previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.

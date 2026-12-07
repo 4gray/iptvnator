@@ -1,4 +1,4 @@
-import { markdownLines } from './changelog-markdown.mjs';
+import { markdownLines, trimBlankLines } from './changelog-markdown.mjs';
 /**
  * Renderers turning grouped `.changes/*.md` notes into the GitHub release
  * body and the CHANGELOG.md section, plus the text helpers shared with the
@@ -221,7 +221,7 @@ export function upsertChangelogSection(changelog, section, version, marker) {
         .join('\n')
         .replace(/^\n+/, '');
     return {
-        content: `${before}${lines[markerIndex]}\n\n${section.trim()}\n\n${after}`,
+        content: `${before}${lines[markerIndex]}\n\n${trimBlankLines(section)}\n\n${after}`,
         replaced,
     };
 }

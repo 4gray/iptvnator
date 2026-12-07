@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { markdownLines } from './changelog-markdown.mjs';
+import { markdownLines, trimBlankLines } from './changelog-markdown.mjs';
 
 const workspaceRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -68,10 +68,9 @@ export function extractSection(changelog, version) {
     const range = findReleaseSection(changelog, version);
     return range === null
         ? null
-        : range.lines
-              .slice(range.start + 1, range.end)
-              .join('\n')
-              .trim();
+        : trimBlankLines(
+              range.lines.slice(range.start + 1, range.end).join('\n')
+          );
 }
 
 /** Recognize a standalone summary boundary, including an empty detailed appendix. */
@@ -83,7 +82,7 @@ export function splitGithubSummary(section) {
     if (!marker)
         return { summary: null, detailed: normalized, detailedOffset: 0 };
     return {
-        summary: normalized.slice(0, marker.offset).trim(),
+        summary: trimBlankLines(normalized.slice(0, marker.offset)),
         detailed: normalized.slice(marker.offset + marker.line.length),
         detailedOffset: marker.index,
     };
@@ -116,7 +115,7 @@ export function readNoteFingerprint(section) {
 export function withNoteFingerprint(section, fingerprint) {
     if (!/^[a-f0-9]{64}$/.test(fingerprint))
         throw new Error('Invalid note-batch fingerprint.');
-    return `${withoutNoteFingerprint(section).trim()}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
+    return `${trimBlankLines(withoutNoteFingerprint(section))}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
 }
 
 function withoutInternalDetails(section) {
@@ -162,7 +161,7 @@ export function extractPublicSection(changelog, version) {
     if (section === null) return null;
     const { summary, detailed } = splitGithubSummary(section);
     const publicText = (body) =>
-        withoutInternalDetails(withoutNoteFingerprint(body)).trim();
+        trimBlankLines(withoutInternalDetails(withoutNoteFingerprint(body)));
     return publicText(summary ?? '') || publicText(detailed);
 }
 

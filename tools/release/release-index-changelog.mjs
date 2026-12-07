@@ -89,11 +89,12 @@ function parseEntries(lines, offset) {
         });
         pending = null;
     };
-    for (const { index, line, root, fenced } of rows) {
+    for (const { index, content: line, line: original, root, fenced } of rows) {
         if (fenced) {
             flush();
             continue;
         }
+        if (!line.trim() && original.trim()) continue;
         const heading = root !== null ? line.match(/^#{2,6}\s+(.+)$/) : null;
         const internal = root !== null && root.trim() === INTERNAL_SUMMARY;
         if (
@@ -145,6 +146,7 @@ export function releasesFromChangelog(changelog) {
         seen.add(heading.version);
         const end = releaseSectionEnd(rows, heading.index);
         const section = lines.slice(heading.index, end);
+        const noteDigest = readNoteFingerprint(section.join('\n'));
         const { detailed, detailedOffset } = splitGithubSummary(
             section.slice(1).join('\n')
         );
@@ -156,6 +158,7 @@ export function releasesFromChangelog(changelog) {
                 kind: 'changelog',
                 path: 'CHANGELOG.md',
                 digest: digest(section.join('\n').trim()),
+                ...(noteDigest ? { noteDigest } : {}),
             },
             entries: parseEntries(detailed.split('\n'), 1 + detailedOffset),
         };
@@ -342,11 +345,25 @@ export function assertPreparedReleasesMatchChangelog(
     index,
     { rejectOverlappingPreviews = false } = {}
 ) {
-    const versions = rejectOverlappingPreviews
-        ? new Set(
-              releasesFromChangelog(changelog).map((release) => release.version)
-          )
-        : new Set();
+    const sections = rejectOverlappingPreviews
+        ? releasesFromChangelog(changelog)
+        : [];
+    const versions = new Set(sections.map((release) => release.version));
+    for (const section of sections) {
+        if (!section.source.noteDigest) continue;
+        const archived = index.releases.find(
+            (release) => release.version === section.version
+        );
+        if (
+            archived?.source.kind !== 'notes' ||
+            archived.source.changelogPrepared === false ||
+            archived.source.digest !== section.source.noteDigest
+        ) {
+            throw new Error(
+                `Release preparation for ${section.version} is incomplete: its fingerprinted changelog needs the original note archive. Regenerate from the complete original notes.`
+            );
+        }
+    }
     for (const release of index.releases) {
         if (release.source.kind !== 'notes') continue;
         if (release.source.changelogPrepared === false) {

@@ -58,6 +58,16 @@ export function validateIndex(index) {
             throw new Error(`Invalid or duplicate release: ${release.version}`);
         }
         versions.add(release.version);
+        if (
+            release.source.noteDigest !== undefined &&
+            (release.source.kind !== 'changelog' ||
+                typeof release.source.noteDigest !== 'string' ||
+                !/^[a-f0-9]{64}$/.test(release.source.noteDigest))
+        ) {
+            throw new Error(
+                `Invalid changelog note fingerprint: ${release.version}`
+            );
+        }
         if (release.source.kind === 'external')
             validateExternalEvidence(release);
         if (
