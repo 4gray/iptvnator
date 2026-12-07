@@ -25,6 +25,7 @@ chosen deliberately by bumping `package.json`.
 | Surface | Command | Writes |
 | --- | --- | --- |
 | `CHANGELOG.md` section | `release:notes:changelog` | the file |
+| Release index | `release:notes:changelog` (or `release:notes:index`) | `tools/release/release-index.json` |
 | Website blog scaffold | `release:notes:blog` | `apps/website/src/content/blog/<vX-Y>-release-notes.mdx` |
 | GitHub release body | (tag build) | via `extract-changelog-section.mjs --public` |
 | Telegram announcement | `release:notes:telegram` | stdout |
@@ -40,11 +41,55 @@ the saved post starts with two lines of build noise.
 ### The ordering constraint that matters
 
 `build-release-notes.mjs --consume` is the destructive boundary: it deletes the
-note files. The `CHANGELOG.md` keeps every entry's text, but **`highlight:`
-lives only in the note files** and is not recoverable afterwards. Every surface
-that reads it — both announcements and the cards — must therefore run before
-`--consume`. The cards additionally need `release:screenshots` to have already
-published its frames, since they composite them.
+note files only after verifying that the current version's index holds matching
+notes. The changelog keeps the text and the index keeps structured metadata,
+including `highlight:` and `screenshot:`. Announcements and cards still read
+the note files, so they must run before `--consume`. The cards additionally need
+`release:screenshots` to have already published its frames, since they composite them.
+
+## Release index
+
+`tools/release/release-index.json` is the committed, schema-versioned lookup for
+release history. It belongs to the `release-tools` project. Generate it alongside
+the changelog, review it and commit it before tagging. Index generation uses
+local files and Git history; it makes no GitHub API calls. A release record names
+the intended version and date, not proof of publication: verify the actual tag
+and published release when answering whether users received a change.
+
+- Top-level fields: `schemaVersion`, `repository`, `historyLimitations`, `releases`.
+- Each release has `version`, `date`, `tag`, `source` and `entries`.
+- Each entry has an ID, `type`, `area`, Markdown `body`, `issues`, `pullRequests`,
+  `commits`, `highlight`, `screenshot` and `unavailableFields`. An empty reference
+  list means no reference was recovered, not that no related issue or PR exists.
+- Original-note records (`source.kind: notes`) retain `notePath`. Links use the
+  same note-addition commit and optional PR resolution as the changelog generator;
+  a commit reference is not guaranteed to be the feature's first implementation.
+  Uncommitted notes can have no Git links. Issue references do not establish that
+  every requirement of an issue was resolved.
+- Historical records (`source.kind: changelog`) retain the source path and
+  `sectionLine` relative to the version heading (line 1). Missing metadata is
+  `null` and named in `unavailableFields`; highlights are not guessed from prose.
+  `source.digest` fingerprints the source section or normalized original notes.
+
+Use `pnpm run release:index:backfill` to recover sections present in
+`CHANGELOG.md`, including legacy patch headings, internal details, reverts and
+the storage migration paragraph. Editorial summaries are not indexed twice.
+Versions absent from this file remain absent: the initial history covers
+0.0.1–0.12.0 and 0.23.0–0.25.0 where sections exist; 0.3.0 and 0.13–0.22 require
+separate research from their releases or website posts. Backfill is repeatable
+and preserves richer original-note records for the same version.
+
+`pnpm run release:index:check` validates the saved structure and historical
+reproducibility without writes. The release-tools tests run the same history
+check. Neither check reinterprets note-backed records through the lossy changelog.
+`--consume` separately compares the pending notes against their indexed metadata
+before deleting any note. `--index <path>` on the note generator and
+`--changelog <path> --output <path>` on the backfill CLI allow isolated previews.
+
+The index is tooling data; Space or a future Site can consume it to present
+history. Platform support, delivery flags and current limitations still come
+from code and subsystem contracts. Never treat a matching description as proof
+that a whole issue is fixed.
 
 ## `highlight:` — what leads a release
 

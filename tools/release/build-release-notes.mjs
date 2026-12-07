@@ -5,6 +5,7 @@
  *   node tools/release/build-release-notes.mjs --validate
  *   node tools/release/build-release-notes.mjs --version 0.24.0 --format github
  *   node tools/release/build-release-notes.mjs --version 0.24.0 --format changelog
+ *   node tools/release/build-release-notes.mjs --version 0.24.0 --format index
  *   node tools/release/build-release-notes.mjs --version 0.24.0 --format blog
  *   node tools/release/build-release-notes.mjs --version 0.24.0 --format telegram
  *   node tools/release/build-release-notes.mjs --version 0.24.0 --format reddit
@@ -25,6 +26,15 @@ import {
     renderTelegramPost,
 } from './release-announcements.mjs';
 import { loadNotes } from './release-notes.mjs';
+import { backfillIndex } from './release-index-changelog.mjs';
+import {
+    assertNotesIndexed,
+    INDEX_PATH,
+    readIndex,
+    releaseFromNotes,
+    upsertRelease,
+    writeIndex,
+} from './release-index.mjs';
 import { manifestSlugs } from './screenshot-guards.mjs';
 import { renderBlogScaffold } from './release-notes-blog.mjs';
 import {
@@ -44,7 +54,14 @@ const BLOG_DIR = path.join(workspaceRoot, 'apps/website/src/content/blog');
 /** Generated sections are inserted directly below this marker. */
 const CHANGELOG_MARKER = '<!-- next-release -->';
 
-const FORMATS = new Set(['github', 'changelog', 'blog', 'telegram', 'reddit']);
+const FORMATS = new Set([
+    'github',
+    'changelog',
+    'blog',
+    'telegram',
+    'reddit',
+    'index',
+]);
 
 function parseArgs(argv) {
     const options = {
@@ -56,6 +73,7 @@ function parseArgs(argv) {
         validate: false,
         consume: false,
         force: false,
+        index: INDEX_PATH,
     };
 
     for (let index = 0; index < argv.length; index += 1) {
@@ -86,6 +104,9 @@ function parseArgs(argv) {
                 break;
             case '--dir':
                 options.dir = takeValue();
+                break;
+            case '--index':
+                options.index = takeValue();
                 break;
             case '--validate':
                 options.validate = true;
@@ -211,7 +232,9 @@ function writeChangelog(section, version) {
     );
 
     if (replaced) {
-        console.error(`Replacing existing CHANGELOG.md section for ${version}.`);
+        console.error(
+            `Replacing existing CHANGELOG.md section for ${version}.`
+        );
     }
 
     writeFileSync(CHANGELOG_PATH, content, 'utf8');
@@ -272,7 +295,10 @@ function main() {
     const slugs = manifestSlugs(
         JSON.parse(
             readFileSync(
-                path.join(workspaceRoot, 'tools/release/screenshots.manifest.json'),
+                path.join(
+                    workspaceRoot,
+                    'tools/release/screenshots.manifest.json'
+                ),
                 'utf8'
             )
         )
@@ -291,9 +317,7 @@ function main() {
         for (const error of errors) {
             console.error(`  ${error}`);
         }
-        console.error(
-            '\nSee .changes/README.md for the expected format.'
-        );
+        console.error('\nSee .changes/README.md for the expected format.');
         process.exit(1);
     }
 
@@ -322,25 +346,41 @@ function main() {
         }
 
         // Announcements are dry runs to stdout, like `github`. They must be
-        // rendered before `--consume`: the CHANGELOG keeps the entries, but
-        // the `highlight:` metadata lives only in the note files.
+        // rendered before `--consume`: these renderers still load the notes,
+        // although the index also preserves their metadata.
         if (options.format === 'telegram') {
-            writeAnnouncement(renderTelegramPost(notes, { version }), 'Telegram');
+            writeAnnouncement(
+                renderTelegramPost(notes, { version }),
+                'Telegram'
+            );
         }
 
         if (options.format === 'reddit') {
             writeAnnouncement(renderRedditPost(notes, { version }), 'Reddit');
         }
 
-        if (options.format === 'changelog') {
-            const section = renderChangelogSection(notes, {
-                version,
-                date: options.date,
-                previousVersion: options.previous ?? detectPreviousVersion(),
-                links,
-            });
-            const target = writeChangelog(section, version);
-            console.log(`Updated ${path.relative(workspaceRoot, target)}`);
+        if (['changelog', 'index'].includes(options.format)) {
+            const indexPath = path.resolve(workspaceRoot, options.index);
+            const index = upsertRelease(
+                backfillIndex(
+                    readFileSync(CHANGELOG_PATH, 'utf8'),
+                    readIndex(indexPath)
+                ),
+                releaseFromNotes(notes, { version, date: options.date, links })
+            );
+            if (options.format === 'changelog') {
+                const section = renderChangelogSection(notes, {
+                    version,
+                    date: options.date,
+                    previousVersion:
+                        options.previous ?? detectPreviousVersion(),
+                    links,
+                });
+                const target = writeChangelog(section, version);
+                console.log(`Updated ${path.relative(workspaceRoot, target)}`);
+            }
+            writeIndex(indexPath, index);
+            console.log(`Updated ${path.relative(workspaceRoot, indexPath)}`);
         }
 
         if (options.format === 'blog') {
@@ -356,6 +396,11 @@ function main() {
     }
 
     if (options.consume) {
+        assertNotesIndexed(
+            readIndex(path.resolve(workspaceRoot, options.index)),
+            notes,
+            resolveVersion(options)
+        );
         for (const note of notes) {
             rmSync(note.sourcePath);
         }

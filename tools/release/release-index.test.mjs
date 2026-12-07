@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+    cpSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, test } from 'node:test';
+import {
+    backfillIndex,
+    releasesFromChangelog,
+} from './release-index-changelog.mjs';
+import {
+    assertNotesIndexed,
+    emptyIndex,
+    readIndex,
+    releaseFromNotes,
+    serializeIndex,
+    upsertRelease,
+} from './release-index.mjs';
+import { parseNote } from './release-notes.mjs';
+
+const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../..'
+);
+const temporary = [];
+const repo = 'https://github.com/4gray/iptvnator';
+const changelog = `# Changelog
+<!-- next-release -->
+# [1.2.0](${repo}/compare/v1.1.1...v1.2.0) (2026-12-07)
+- **Overview**: an editorial summary, not another feature.
+### Features
+- **playback** — Choose an audio track. ([#12](${repo}/pull/12), closes [#9](${repo}/issues/9))
+  The choice survives a channel change.
+<details>
+<summary>Internal changes</summary>
+- **build** — Preserve build metadata. ([abcdef0](${repo}/commit/abcdef0123456789abcdef0123456789abcdef01))
+</details>
+## [1.1.1](${repo}/compare/v1.1.0...v1.1.1) (2026-12-01)
+### Important change
+Storage moves to a new location.
+Existing data is retained.
+### Bug Fixes
+* **epg:** Keep the guide. ([abcdef0](${repo}/commit/**abcdef0123456789abcdef0123456789abcdef01**))
+### Reverts
+* Revert an earlier change.
+# 1.1.0 (2026-11-01)
+* An entry with unknown category and area.
+`;
+
+after(() =>
+    temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true }))
+);
+
+test('backfill keeps modern, legacy, internal and unclassified evidence without editorial duplicates', () => {
+    const releases = releasesFromChangelog(changelog.replaceAll('\n', '\r\n'));
+    assert.deepEqual(
+        releases.map((r) => [r.version, r.entries.length]),
+        [
+            ['1.2.0', 2],
+            ['1.1.1', 3],
+            ['1.1.0', 1],
+        ]
+    );
+    const feature = releases[0].entries[0];
+    assert.equal(feature.type, 'feature');
+    assert.equal(feature.area, 'playback');
+    assert.match(feature.body, /survives a channel change/);
+    assert.deepEqual(feature.issues, [9]);
+    assert.deepEqual(feature.pullRequests, [12]);
+    assert.equal(releases[0].entries[1].type, 'internal');
+    assert.equal(releases[1].entries[0].type, 'breaking');
+    assert.match(releases[1].entries[0].body, /Existing data is retained/);
+    assert.equal(releases[1].entries[1].area, 'epg');
+    assert.deepEqual(releases[1].entries[1].commits, [
+        'abcdef0123456789abcdef0123456789abcdef01',
+    ]);
+    assert.equal(releases[1].entries[2].type, 'revert');
+    assert.equal(releases[2].entries[0].type, null);
+    assert.ok(releases[2].entries[0].unavailableFields.includes('area'));
+    assert.equal(feature.highlight, null);
+    assert.ok(feature.unavailableFields.includes('highlight'));
+    const sourceLine = changelog
+        .slice(changelog.indexOf('# [1.2.0]'))
+        .split('\n')[feature.sectionLine - 1];
+    assert.match(sourceLine, /Choose an audio track/);
+});
+
+test('backfill rejects duplicate versions, invalid dates and missing release sections', () => {
+    assert.throws(
+        () => backfillIndex('# Changelog\nNo releases'),
+        /No release sections/
+    );
+    assert.throws(
+        () => backfillIndex(changelog + '# 1.2.0 (2026-12-07)\n'),
+        /Duplicate/
+    );
+    assert.throws(
+        () => backfillIndex(changelog.replace('2026-12-07', '2026-02-30')),
+        /Invalid release identity/
+    );
+});
+
+test('original note metadata survives lossy history rebuild and consumption detects edited notes', () => {
+    const note = parseNote(
+        '---\ntype: feature\narea: playback\nhighlight: Audio choices\nissues: [9]\n---\nChoose a track.',
+        '.changes/audio.md'
+    );
+    const links = new Map([
+        [note.sourcePath, { pr: 12, commit: 'a'.repeat(40) }],
+    ]);
+    const release = releaseFromNotes([note], {
+        version: '1.2.0',
+        date: '2026-12-07',
+        links,
+    });
+    const index = backfillIndex(
+        changelog,
+        upsertRelease(emptyIndex(), release)
+    );
+    assert.deepEqual(index.releases[0], release);
+    assert.equal(index.releases[0].entries[0].highlight, 'Audio choices');
+    assert.deepEqual(index.releases[0].entries[0].commits, ['a'.repeat(40)]);
+    assert.doesNotThrow(() => assertNotesIndexed(index, [note], '1.2.0'));
+    const damaged = structuredClone(index);
+    damaged.releases[0].entries = [];
+    assert.throws(() => assertNotesIndexed(damaged, [note], '1.2.0'), /stale/);
+    assert.throws(
+        () =>
+            assertNotesIndexed(index, [{ ...note, body: 'Changed.' }], '1.2.0'),
+        /stale/
+    );
+    assert.throws(() => assertNotesIndexed(index, [note], '1.3.0'), /missing/);
+    assert.equal(
+        serializeIndex(backfillIndex(changelog, index)),
+        serializeIndex(index)
+    );
+});
+
+function fixture() {
+    const dir = mkdtempSync(path.join(tmpdir(), 'release-index-'));
+    temporary.push(dir);
+    mkdirSync(path.join(dir, 'tools/release'), { recursive: true });
+    mkdirSync(path.join(dir, '.changes'));
+    for (const name of readdirSync(path.join(root, 'tools/release'))) {
+        if (name.endsWith('.mjs') || name === 'screenshots.manifest.json') {
+            cpSync(
+                path.join(root, 'tools/release', name),
+                path.join(dir, 'tools/release', name)
+            );
+        }
+    }
+    writeFileSync(path.join(dir, 'CHANGELOG.md'), changelog);
+    writeFileSync(path.join(dir, 'package.json'), '{"version":"1.3.0"}');
+    writeFileSync(
+        path.join(dir, '.changes/audio.md'),
+        '---\ntype: feature\narea: playback\nhighlight: Audio choices\n---\nChoose a track.\n'
+    );
+    return dir;
+}
+
+function run(dir, script, args = []) {
+    return spawnSync(
+        process.execPath,
+        [path.join(dir, 'tools/release', script), ...args],
+        { cwd: dir, encoding: 'utf8' }
+    );
+}
+
+test('release CLI writes changelog and index together, then consumes only indexed notes', () => {
+    const dir = fixture();
+    const note = path.join(dir, '.changes/audio.md');
+    const index = path.join(dir, 'tools/release/release-index.json');
+    let result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /missing or stale/);
+    assert.ok(existsSync(note));
+    result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+        '--date',
+        '2026-12-07',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(
+        readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
+        /# (?:\[)?1\.3\.0/
+    );
+    assert.equal(
+        readIndex(index).releases[0].entries[0].highlight,
+        'Audio choices'
+    );
+    const previous = readFileSync(index, 'utf8');
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+            '--date',
+            '2026-12-07',
+        ]).status,
+        0
+    );
+    assert.equal(readFileSync(index, 'utf8'), previous);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+    assert.ok(!existsSync(note));
+    assert.equal(readFileSync(index, 'utf8'), previous);
+});
+
+test('index-only preview preserves notes and changelog; changed notes stop the entire consume batch', () => {
+    const dir = fixture();
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--date',
+        '2026-12-07',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+        readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
+        changelog
+    );
+    writeFileSync(
+        path.join(dir, '.changes/another.md'),
+        '---\ntype: fix\narea: playback\n---\nAnother change.'
+    );
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 1);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    assert.ok(existsSync(path.join(dir, '.changes/another.md')));
+});
+
+test('backfill CLI is repeatable and check is read-only and detects stale history', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const original = readFileSync(filename, 'utf8');
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    writeFileSync(
+        path.join(dir, 'CHANGELOG.md'),
+        changelog.replace('Choose an audio track.', 'Select an audio track.')
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 1);
+    assert.equal(readFileSync(filename, 'utf8'), original);
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    assert.notEqual(readFileSync(filename, 'utf8'), original);
+    writeFileSync(filename, '{"schemaVersion":999}');
+    assert.equal(run(dir, 'build-release-index.mjs').status, 1);
+    assert.equal(readFileSync(filename, 'utf8'), '{"schemaVersion":999}');
+});
+
+test('committed historical index covers every source section and stays reproducible', () => {
+    const history = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+    const filename = path.join(root, 'tools/release/release-index.json');
+    const index = readIndex(filename);
+    assert.equal(
+        readFileSync(filename, 'utf8'),
+        serializeIndex(backfillIndex(history, index))
+    );
+    for (const release of releasesFromChangelog(history)) {
+        assert.ok(index.releases.some((r) => r.version === release.version));
+    }
+});

@@ -1,0 +1,155 @@
+import {
+    digest,
+    emptyIndex,
+    upsertRelease,
+    validateReleaseIdentity,
+} from './release-index.mjs';
+import { REPO_URL } from './release-notes.mjs';
+
+const RELEASE_HEADING =
+    /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
+const TYPES = new Map([
+    ['Features', 'feature'],
+    ['Fixes', 'fix'],
+    ['Bug Fixes', 'fix'],
+    ['Performance', 'perf'],
+    ['Performance Improvements', 'perf'],
+    ['Breaking changes', 'breaking'],
+    ['Important change', 'breaking'],
+    ['Internal', 'internal'],
+    ['Reverts', 'revert'],
+]);
+
+function references(body, kind) {
+    const expression = new RegExp(
+        `${REPO_URL.replaceAll('.', '\\.')}/${kind}/(?:\\*\\*)?(${kind === 'commit' ? '[a-f0-9]{7,40}' : '\\d+'})(?=[*)/#?\\s]|$)`,
+        'g'
+    );
+    return [
+        ...new Set(
+            [...body.matchAll(expression)].map((m) =>
+                kind === 'commit' ? m[1] : Number(m[1])
+            )
+        ),
+    ];
+}
+
+function parseEntries(lines, offset) {
+    const entries = [];
+    let type = null;
+    let include = !lines.some(
+        (line) =>
+            /^#{2,6}\s+/.test(line) ||
+            line.includes('<summary>Internal changes')
+    );
+    let pending = null;
+    const flush = () => {
+        if (!pending) return;
+        const raw = pending.lines.join(' ').trim();
+        const scoped =
+            raw.match(/^\*\*([^*]+)\*\*\s+—\s+([\s\S]*)$/) ||
+            raw.match(/^\*\*([^*]+):\*\*\s+([\s\S]*)$/);
+        const area = scoped?.[1] ?? null;
+        entries.push({
+            id: `changelog:${pending.line}:${digest(raw).slice(0, 16)}`,
+            type,
+            area,
+            body: scoped?.[2] ?? raw,
+            issues: references(raw, 'issues'),
+            pullRequests: references(raw, 'pull'),
+            commits: references(raw, 'commit'),
+            highlight: null,
+            screenshot: null,
+            sectionLine: pending.line,
+            unavailableFields: [
+                'highlight',
+                'screenshot',
+                'notePath',
+                ...(area ? [] : ['area']),
+                ...(type ? [] : ['type']),
+            ],
+        });
+        pending = null;
+    };
+    for (const [index, line] of lines.entries()) {
+        const heading = line.match(/^#{2,6}\s+(.+)$/);
+        const internal = /<summary>\s*Internal changes\s*<\/summary>/.test(
+            line
+        );
+        if (
+            heading ||
+            internal ||
+            /^\s*<\/?details>/.test(line) ||
+            !line.trim()
+        ) {
+            flush();
+            if (heading || internal) {
+                type = internal ? 'internal' : (TYPES.get(heading[1]) ?? null);
+                include = internal || TYPES.has(heading[1]);
+            }
+            if (/^\s*<\/details>/.test(line)) {
+                type = null;
+                include = false;
+            }
+            continue;
+        }
+        const bullet = line.match(/^[-*]\s+(.+)$/);
+        if (bullet && include) {
+            flush();
+            pending = { lines: [bullet[1]], line: offset + index + 1 };
+        } else if (pending && /^\s+\S/.test(line)) {
+            pending.lines.push(line.trim());
+        } else if (include && type === 'breaking' && !line.startsWith('<')) {
+            if (!pending) pending = { lines: [], line: offset + index + 1 };
+            pending.lines.push(line.trim());
+        }
+    }
+    flush();
+    return entries;
+}
+
+export function releasesFromChangelog(changelog) {
+    const lines = changelog.replace(/\r\n/g, '\n').split('\n');
+    const headings = lines.flatMap((line, index) => {
+        const match = line.match(RELEASE_HEADING);
+        return match
+            ? [{ index, version: match[1] ?? match[2], date: match[3] }]
+            : [];
+    });
+    const seen = new Set();
+    return headings.map((heading, index) => {
+        validateReleaseIdentity(heading.version, heading.date);
+        if (seen.has(heading.version))
+            throw new Error(`Duplicate changelog release: ${heading.version}`);
+        seen.add(heading.version);
+        const end = headings[index + 1]?.index ?? lines.length;
+        const section = lines.slice(heading.index, end);
+        return {
+            version: heading.version,
+            date: heading.date,
+            tag: `v${heading.version}`,
+            source: {
+                kind: 'changelog',
+                path: 'CHANGELOG.md',
+                digest: digest(section.join('\n').trim()),
+            },
+            entries: parseEntries(section.slice(1), 1),
+        };
+    });
+}
+
+export function backfillIndex(changelog, index = emptyIndex()) {
+    const releases = releasesFromChangelog(changelog);
+    if (releases.length === 0)
+        throw new Error('No release sections found in changelog');
+    for (const release of releases) {
+        // A lossy historical import must never replace original note metadata.
+        if (
+            index.releases.find((r) => r.version === release.version)?.source
+                .kind !== 'notes'
+        ) {
+            index = upsertRelease(index, release);
+        }
+    }
+    return index;
+}
