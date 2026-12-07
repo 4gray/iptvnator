@@ -272,7 +272,8 @@ button.explore__step {
     font-weight: 600;
 }
 
-.explore__row:not(.explore__row--on) .explore__thumb:not(.explore__thumb--person) {
+.explore__row:not(.explore__row--on)
+    .explore__thumb:not(.explore__thumb--person) {
     opacity: 0.6;
 }
 
@@ -340,6 +341,7 @@ button.explore__step {
 }
 
 .explore__seed {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -393,4 +395,21 @@ button.explore__step {
 .explore__seed-year {
     color: var(--app-muted-color);
     font-size: var(--app-text-xs);
+}
+
+// Seed on TV in the next 48 h: a chip over the poster.
+.explore__seed-air {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--app-selection-color);
+    color: var(--app-content-bg);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+}
+
+.explore__seed-air--live {
+    background: var(--app-status-live);
 }

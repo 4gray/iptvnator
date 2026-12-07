@@ -1,0 +1,96 @@
+:host {
+    display: block;
+}
+
+.on-air {
+    display: grid;
+    gap: 8px;
+    padding: 14px 0 6px;
+    border-top: 1px solid var(--app-separator);
+}
+
+.on-air__heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.on-air__list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.on-air__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--app-widget-bg);
+
+    // Text stacks in the first column whether or not Watch is offered.
+    .on-air__when,
+    .on-air__channel,
+    .on-air__title,
+    .on-air__meta {
+        grid-column: 1;
+    }
+
+    .on-air__watch,
+    .on-air__watch-icon {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+.on-air__when {
+    color: var(--app-selection-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+}
+
+.on-air__row--live .on-air__when {
+    color: var(--app-status-live);
+}
+
+.on-air__channel,
+.on-air__meta {
+    overflow: hidden;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.on-air__title {
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--app-body-color);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--app-selection-color);
+    }
+}

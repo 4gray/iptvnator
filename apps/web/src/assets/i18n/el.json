@@ -2978,6 +2978,18 @@
             "SIMILAR": "Παρόμοια",
             "ACTED_IN": "Γνωστό από",
             "DIRECTED": "Σκηνοθέτησε"
+        },
+        "ON_AIR": {
+            "TITLE": "Στον αέρα",
+            "RELATED": "Σύντομα στην TV από αυτόν τον χάρτη",
+            "NOW_UNTIL": "Τώρα · έως {{time}}",
+            "TODAY_AT": "Σήμερα {{time}}",
+            "TOMORROW_AT": "Αύριο {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Προβολή",
+            "WATCH_ON": "Προβολή {{title}} στο {{channel}}",
+            "BADGE_LIVE": "Τώρα στον αέρα",
+            "BADGE_SOON": "Σύντομα στην TV"
         }
     }
 }

@@ -2978,6 +2978,18 @@
             "SIMILAR": "Похожее",
             "ACTED_IN": "Известные роли",
             "DIRECTED": "Режиссура"
+        },
+        "ON_AIR": {
+            "TITLE": "В эфире",
+            "RELATED": "Скоро в эфире из этой карты",
+            "NOW_UNTIL": "Сейчас · до {{time}}",
+            "TODAY_AT": "Сегодня в {{time}}",
+            "TOMORROW_AT": "Завтра в {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Смотреть",
+            "WATCH_ON": "Смотреть «{{title}}» на {{channel}}",
+            "BADGE_LIVE": "Сейчас в эфире",
+            "BADGE_SOON": "Скоро в эфире"
         }
     }
 }

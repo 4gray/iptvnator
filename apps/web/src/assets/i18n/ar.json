@@ -2978,6 +2978,18 @@
             "SIMILAR": "مشابه",
             "ACTED_IN": "اشتهر بـ",
             "DIRECTED": "من إخراجه"
+        },
+        "ON_AIR": {
+            "TITLE": "على الهواء",
+            "RELATED": "قريبًا على التلفاز من هذه الخريطة",
+            "NOW_UNTIL": "الآن · حتى {{time}}",
+            "TODAY_AT": "اليوم {{time}}",
+            "TOMORROW_AT": "غدًا {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "مشاهدة",
+            "WATCH_ON": "مشاهدة {{title}} على {{channel}}",
+            "BADGE_LIVE": "على الهواء الآن",
+            "BADGE_SOON": "قريبًا على التلفاز"
         }
     }
 }

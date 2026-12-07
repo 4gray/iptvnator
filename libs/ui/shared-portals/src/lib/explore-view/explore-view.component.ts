@@ -10,24 +10,23 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
-import type {
-    ExploreAvailability,
-    ExploreGraph,
-    ExploreLink,
-    ExploreNode,
-    ExploreRelation,
+import {
+    isExploreAiringLive,
+    type ExploreAiring,
+    type ExploreAirings,
+    type ExploreAvailability,
+    type ExploreGraph,
+    type ExploreLink,
+    type ExploreNode,
+    type ExploreRelation,
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ExploreMapComponent } from './explore-map.component';
+import { ExploreOnAirComponent } from './explore-on-air.component';
 
 export type ExploreViewState =
-    | 'start'
-    | 'loading'
-    | 'ready'
-    | 'not-found'
-    | 'error'
-    | 'tmdb-off';
+    'start' | 'loading' | 'ready' | 'not-found' | 'error' | 'tmdb-off';
 
 export interface ExploreTrailStep {
     key: string;
@@ -58,6 +57,7 @@ const RELATION_ORDER: readonly ExploreRelation[] = [
     selector: 'app-explore-view',
     imports: [
         ExploreMapComponent,
+        ExploreOnAirComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -77,17 +77,23 @@ export class ExploreViewComponent {
     /** Availability can be shown (desktop catalog matcher present) */
     readonly canMatchLibrary = input(false);
     readonly isMatching = input(false);
+    /** "On air" airings by node key (desktop with an XMLTV schedule). */
+    readonly airings = input<ExploreAirings>(new Map());
+    readonly nowMs = input(0);
 
     readonly nodeSelected = output<ExploreNode>();
     readonly matchOpened = output<CatalogTitleMatch>();
     readonly trailSelected = output<string>();
     readonly settingsRequested = output<'tmdb' | 'explore'>();
     readonly retry = output<void>();
+    readonly watch = output<ExploreAiring>();
     readonly backClicked = output<void>();
 
     readonly centreMatch = computed(() => {
         const graph = this.graph();
-        return graph ? (this.availability().get(graph.centre.key) ?? null) : null;
+        return graph
+            ? (this.availability().get(graph.centre.key) ?? null)
+            : null;
     });
 
     /** For a person: how many of the titles on the map the user has. */
@@ -116,6 +122,15 @@ export class ExploreViewComponent {
 
     kindKey(node: ExploreNode): string {
         return `EXPLORE.KIND.${node.kind.toUpperCase()}`;
+    }
+
+    /** Seed card badge: on now, soon, or nothing. */
+    seedOnAir(node: ExploreNode): string | null {
+        const next = this.airings().get(node.key)?.[0];
+        if (!next) return null;
+        return isExploreAiringLive(next, this.nowMs())
+            ? 'EXPLORE.ON_AIR.BADGE_LIVE'
+            : 'EXPLORE.ON_AIR.BADGE_SOON';
     }
 
     matchFor(node: ExploreNode): CatalogTitleMatch | null {

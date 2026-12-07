@@ -69,6 +69,7 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronBridgeCurrentProgramsOptions,
+    ElectronBridgeEpgAiringsRequest,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgProgress,
@@ -814,6 +815,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('EPG_CHECK_FRESHNESS', { urls, maxAgeHours }),
     searchEpgPrograms: (searchTerm: string, limit?: number) =>
         ipcRenderer.invoke('EPG_DB_SEARCH_PROGRAMS', searchTerm, limit),
+    findEpgAirings: (request: ElectronBridgeEpgAiringsRequest) =>
+        ipcRenderer.invoke('EPG_DB_FIND_AIRINGS', request),
     getEpgMapping: (channelKey: string) =>
         ipcRenderer.invoke('EPG_MAPPING_GET', { channelKey }),
     getEpgMappingsBatch: (channelKeys: string[]) =>
@@ -982,7 +985,7 @@ const electronApi: ElectronBridgeApi = {
             type,
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
-            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
+            ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
         ),
     dbGetAllCategories: (playlistId: string, type: string) =>
         ipcRenderer.invoke('DB_GET_ALL_CATEGORIES', playlistId, type),

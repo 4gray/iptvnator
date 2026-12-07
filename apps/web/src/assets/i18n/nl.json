@@ -2978,6 +2978,18 @@
             "SIMILAR": "Vergelijkbaar",
             "ACTED_IN": "Bekend van",
             "DIRECTED": "Regisseerde"
+        },
+        "ON_AIR": {
+            "TITLE": "Op tv",
+            "RELATED": "Binnenkort op tv uit deze kaart",
+            "NOW_UNTIL": "Nu · tot {{time}}",
+            "TODAY_AT": "Vandaag {{time}}",
+            "TOMORROW_AT": "Morgen {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Kijken",
+            "WATCH_ON": "{{title}} kijken op {{channel}}",
+            "BADGE_LIVE": "Nu op tv",
+            "BADGE_SOON": "Binnenkort op tv"
         }
     }
 }

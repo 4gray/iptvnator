@@ -2978,6 +2978,18 @@
             "SIMILAR": "Similaires",
             "ACTED_IN": "Connu pour",
             "DIRECTED": "A réalisé"
+        },
+        "ON_AIR": {
+            "TITLE": "À l’antenne",
+            "RELATED": "Bientôt à la télé depuis cette carte",
+            "NOW_UNTIL": "En ce moment · jusqu’à {{time}}",
+            "TODAY_AT": "Aujourd’hui {{time}}",
+            "TOMORROW_AT": "Demain {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Regarder",
+            "WATCH_ON": "Regarder {{title}} sur {{channel}}",
+            "BADGE_LIVE": "En direct",
+            "BADGE_SOON": "Bientôt à la télé"
         }
     }
 }

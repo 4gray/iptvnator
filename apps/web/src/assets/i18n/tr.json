@@ -2978,6 +2978,18 @@
             "SIMILAR": "Benzer",
             "ACTED_IN": "Bilinen işleri",
             "DIRECTED": "Yönettikleri"
+        },
+        "ON_AIR": {
+            "TITLE": "Yayında",
+            "RELATED": "Bu haritadan yakında TV’de",
+            "NOW_UNTIL": "Şimdi · {{time}}’e kadar",
+            "TODAY_AT": "Bugün {{time}}",
+            "TOMORROW_AT": "Yarın {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "İzle",
+            "WATCH_ON": "{{title}} filmini {{channel}} kanalında izle",
+            "BADGE_LIVE": "Şu an yayında",
+            "BADGE_SOON": "Yakında TV’de"
         }
     }
 }

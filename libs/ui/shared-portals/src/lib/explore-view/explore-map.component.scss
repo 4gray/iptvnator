@@ -21,7 +21,9 @@
 .explore-map__edge {
     stroke: var(--app-line-strong);
     stroke-width: 1;
-    transition: stroke 120ms ease, stroke-width 120ms ease;
+    transition:
+        stroke 120ms ease,
+        stroke-width 120ms ease;
 }
 
 .explore-map__edge--person {
@@ -127,7 +129,50 @@
     pointer-events: none;
 }
 
+// Availability unknown (no catalog matcher): every title in full colour.
+.explore-map:not(.explore-map--dim) .explore-map__node {
+    .explore-map__image {
+        opacity: 1;
+    }
+
+    .explore-map__ring {
+        stroke-dasharray: none;
+    }
+}
+
+// On TV soon (accent) or right now (live colour, pulsing).
+.explore-map__air-ring {
+    fill: var(--app-content-bg);
+    stroke: var(--app-selection-color);
+    stroke-width: 2;
+}
+
+.explore-map__air-dot {
+    fill: var(--app-selection-color);
+}
+
+.explore-map__air--live {
+    .explore-map__air-ring {
+        stroke: var(--app-status-live);
+    }
+
+    .explore-map__air-dot {
+        fill: var(--app-status-live);
+        animation: explore-air-pulse 1.6s ease-in-out infinite;
+    }
+}
+
+@keyframes explore-air-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .explore-map__air--live .explore-map__air-dot {
+        animation: none;
+    }
+
     .explore-map__edge,
     .explore-map__node .explore-map__image {
         transition: none;

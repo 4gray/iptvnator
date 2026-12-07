@@ -2978,6 +2978,18 @@
             "SIMILAR": "Similares",
             "ACTED_IN": "Conocido por",
             "DIRECTED": "Dirigió"
+        },
+        "ON_AIR": {
+            "TITLE": "En emisión",
+            "RELATED": "Pronto en TV desde este mapa",
+            "NOW_UNTIL": "Ahora · hasta las {{time}}",
+            "TODAY_AT": "Hoy {{time}}",
+            "TOMORROW_AT": "Mañana {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Ver",
+            "WATCH_ON": "Ver {{title}} en {{channel}}",
+            "BADGE_LIVE": "En emisión ahora",
+            "BADGE_SOON": "Pronto en TV"
         }
     }
 }

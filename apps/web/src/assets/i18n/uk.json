@@ -2978,6 +2978,18 @@
             "SIMILAR": "Схоже",
             "ACTED_IN": "Відомі ролі",
             "DIRECTED": "Режисура"
+        },
+        "ON_AIR": {
+            "TITLE": "В ефірі",
+            "RELATED": "Незабаром в ефірі з цієї карти",
+            "NOW_UNTIL": "Зараз · до {{time}}",
+            "TODAY_AT": "Сьогодні о {{time}}",
+            "TOMORROW_AT": "Завтра о {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Дивитися",
+            "WATCH_ON": "Дивитися «{{title}}» на {{channel}}",
+            "BADGE_LIVE": "Зараз в ефірі",
+            "BADGE_SOON": "Незабаром в ефірі"
         }
     }
 }

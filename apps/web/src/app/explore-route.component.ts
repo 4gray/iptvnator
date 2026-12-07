@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     signal,
@@ -10,7 +11,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
 import {
+    ExploreAiring,
+    ExploreAirings,
+    ExploreAiringsService,
     ExploreAvailability,
     ExploreGraph,
     ExploreGraphService,
@@ -54,9 +59,12 @@ const SEED_COUNT = 18;
         [seeds]="seeds()"
         [canMatchLibrary]="explore.canMatchLibrary"
         [isMatching]="isMatching()"
+        [airings]="airings()"
+        [nowMs]="nowMs()"
         (nodeSelected)="select($event)"
         (trailSelected)="selectKey($event)"
         (matchOpened)="open($event)"
+        (watch)="watch($event)"
         (settingsRequested)="openSettings($event)"
         (retry)="reload()"
         (backClicked)="goBack()"
@@ -66,6 +74,7 @@ const SEED_COUNT = 18;
 })
 export class ExploreRouteComponent {
     readonly explore = inject(ExploreGraphService);
+    private readonly onAir = inject(ExploreAiringsService);
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly settings = inject(SettingsStore);
     private readonly route = inject(ActivatedRoute);
@@ -100,6 +109,9 @@ export class ExploreRouteComponent {
     readonly availability = signal<ExploreAvailability>(new Map());
     readonly isMatching = signal(false);
     readonly seeds = signal<ExploreNode[]>([]);
+    readonly airings = signal<ExploreAirings>(new Map());
+    /** Ticks each minute so "now" and "until" labels stay true. */
+    readonly nowMs = signal(Date.now());
 
     readonly trail = computed<ExploreTrailStep[]>(() =>
         this.trailKeys().map((key) => ({
@@ -109,6 +121,8 @@ export class ExploreRouteComponent {
     );
 
     constructor() {
+        const timer = setInterval(() => this.nowMs.set(Date.now()), 60_000);
+        inject(DestroyRef).onDestroy(() => clearInterval(timer));
         effect(() => {
             const centre = this.centreKey();
             const params = this.params();
@@ -141,6 +155,20 @@ export class ExploreRouteComponent {
             match.categoryId,
             match.xtreamId,
         ]);
+    }
+
+    /** Plays the airing's channel through the Xtream live handoff. */
+    watch(airing: ExploreAiring): void {
+        const stream = airing.stream;
+        if (!stream) return;
+        const target = buildXtreamNavigationTarget({
+            playlistId: stream.playlistId,
+            type: 'live',
+            itemId: stream.xtreamId,
+            title: stream.title,
+            imageUrl: stream.logo,
+        });
+        void this.router.navigate(target.link, { state: target.state });
     }
 
     openSettings(section: 'tmdb' | 'explore'): void {
@@ -210,6 +238,10 @@ export class ExploreRouteComponent {
         }
         this.remember([graph.centre, ...graph.links.map((link) => link.node)]);
         this.availability.set(new Map());
+        this.loadAirings(
+            [graph.centre, ...graph.links.map((l) => l.node)],
+            current
+        );
         this.graph.set(
             filter
                 ? { ...graph, links: graph.links.slice(0, options.maxLinks) }
@@ -250,8 +282,23 @@ export class ExploreRouteComponent {
         }));
         this.remember(seeds);
         this.seeds.set(seeds);
+        this.loadAirings(seeds, current);
         this.graph.set(null);
         this.state.set('start');
+    }
+
+    /** Best effort and never blocking: the map shows before the schedule. */
+    private loadAirings(
+        nodes: readonly ExploreNode[],
+        current: () => boolean
+    ): void {
+        this.airings.set(new Map());
+        if (!this.onAir.isAvailable) return;
+        this.nowMs.set(Date.now());
+        this.onAir
+            .find(nodes, this.nowMs())
+            .then((airings) => current() && this.airings.set(airings))
+            .catch(() => undefined);
     }
 
     private selectReplacing(key: string): void {
@@ -264,7 +311,8 @@ export class ExploreRouteComponent {
 
     private remember(nodes: readonly ExploreNode[]): void {
         const next = new Map(this.labels());
-        for (const node of nodes) if (node.title) next.set(node.key, node.title);
+        for (const node of nodes)
+            if (node.title) next.set(node.key, node.title);
         this.labels.set(next);
     }
 }

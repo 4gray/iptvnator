@@ -2978,6 +2978,18 @@
             "SIMILAR": "似た作品",
             "ACTED_IN": "代表作",
             "DIRECTED": "監督作品"
+        },
+        "ON_AIR": {
+            "TITLE": "放送中",
+            "RELATED": "このマップから近日放送",
+            "NOW_UNTIL": "放送中 · {{time}}まで",
+            "TODAY_AT": "今日 {{time}}",
+            "TOMORROW_AT": "明日 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "視聴",
+            "WATCH_ON": "{{channel}}で{{title}}を視聴",
+            "BADGE_LIVE": "放送中",
+            "BADGE_SOON": "近日放送"
         }
     }
 }

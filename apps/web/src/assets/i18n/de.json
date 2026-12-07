@@ -2978,6 +2978,18 @@
             "SIMILAR": "Ähnlich",
             "ACTED_IN": "Bekannt aus",
             "DIRECTED": "Regie geführt"
+        },
+        "ON_AIR": {
+            "TITLE": "Im TV",
+            "RELATED": "Bald im TV aus dieser Karte",
+            "NOW_UNTIL": "Jetzt · bis {{time}}",
+            "TODAY_AT": "Heute {{time}}",
+            "TOMORROW_AT": "Morgen {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Ansehen",
+            "WATCH_ON": "{{title}} auf {{channel}} ansehen",
+            "BADGE_LIVE": "Jetzt im TV",
+            "BADGE_SOON": "Bald im TV"
         }
     }
 }

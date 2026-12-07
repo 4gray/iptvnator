@@ -1,0 +1,96 @@
+@if (centreAirings().length || related().length) {
+    <section class="on-air" data-test-id="explore-on-air">
+        @if (centreAirings().length) {
+            <h3 class="on-air__heading">
+                <mat-icon aria-hidden="true">live_tv</mat-icon>
+                {{ 'EXPLORE.ON_AIR.TITLE' | translate }}
+            </h3>
+            <ul class="on-air__list">
+                @for (airing of centreAirings(); track $index) {
+                    @let when = label(airing);
+                    <li
+                        class="on-air__row"
+                        [class.on-air__row--live]="isLive(airing)"
+                    >
+                        <span class="on-air__when">{{
+                            when.key | translate: when.params
+                        }}</span>
+                        <span class="on-air__channel">{{
+                            airing.stream?.title || airing.channelName
+                        }}</span>
+                        @if (airing.stream) {
+                            <button
+                                mat-stroked-button
+                                type="button"
+                                class="on-air__watch"
+                                data-test-id="explore-on-air-watch"
+                                (click)="watch.emit(airing)"
+                            >
+                                <mat-icon>play_arrow</mat-icon>
+                                {{ 'EXPLORE.ON_AIR.WATCH' | translate }}
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (related().length) {
+            <h3 class="on-air__heading">
+                <mat-icon aria-hidden="true">schedule</mat-icon>
+                {{ 'EXPLORE.ON_AIR.RELATED' | translate }}
+            </h3>
+            <ul class="on-air__list">
+                @for (row of related(); track row.node.key) {
+                    @let when = label(row.airing);
+                    <li
+                        class="on-air__row"
+                        [class.on-air__row--live]="isLive(row.airing)"
+                    >
+                        <button
+                            type="button"
+                            class="on-air__title"
+                            [attr.data-test-id]="
+                                'explore-on-air-related-' + row.node.key
+                            "
+                            (click)="nodeSelected.emit(row.node)"
+                        >
+                            {{ row.node.title }}
+                        </button>
+                        <span class="on-air__meta">
+                            <span class="on-air__when">{{
+                                when.key | translate: when.params
+                            }}</span>
+                            ·
+                            {{
+                                row.airing.stream?.title ||
+                                    row.airing.channelName
+                            }}
+                        </span>
+                        @if (row.airing.stream) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="on-air__watch-icon"
+                                [attr.aria-label]="
+                                    'EXPLORE.ON_AIR.WATCH_ON'
+                                        | translate
+                                            : {
+                                                  title: row.node.title,
+                                                  channel:
+                                                      row.airing.stream
+                                                          ?.title ||
+                                                      row.airing.channelName,
+                                              }
+                                "
+                                (click)="watch.emit(row.airing)"
+                            >
+                                <mat-icon>play_circle</mat-icon>
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}

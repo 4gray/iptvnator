@@ -2978,6 +2978,18 @@
             "SIMILAR": "Podobne",
             "ACTED_IN": "Znany z",
             "DIRECTED": "Wyreżyserował"
+        },
+        "ON_AIR": {
+            "TITLE": "Na antenie",
+            "RELATED": "Wkrótce w TV z tej mapy",
+            "NOW_UNTIL": "Teraz · do {{time}}",
+            "TODAY_AT": "Dziś {{time}}",
+            "TOMORROW_AT": "Jutro {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Oglądaj",
+            "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
+            "BADGE_LIVE": "Teraz na antenie",
+            "BADGE_SOON": "Wkrótce w TV"
         }
     }
 }

@@ -1,17 +1,23 @@
 @let c = centre();
-<div class="explore-map" #box>
+<div class="explore-map" [class.explore-map--dim]="dimUnavailable()" #box>
     <svg
         class="explore-map__svg"
         [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
         [attr.width]="width()"
         [attr.height]="height()"
         role="group"
-        [attr.aria-label]="'EXPLORE.MAP_LABEL' | translate: { title: c.node.title }"
+        [attr.aria-label]="
+            'EXPLORE.MAP_LABEL' | translate: { title: c.node.title }
+        "
     >
         <defs>
             <clipPath [attr.id]="c.clipId">
                 @if (c.node.kind === 'person') {
-                    <circle [attr.cx]="c.x" [attr.cy]="c.y" [attr.r]="c.w / 2" />
+                    <circle
+                        [attr.cx]="c.x"
+                        [attr.cy]="c.y"
+                        [attr.r]="c.w / 2"
+                    />
                 } @else {
                     <rect
                         [attr.x]="c.x - c.w / 2"
@@ -25,7 +31,11 @@
             @for (n of nodes(); track n.link.node.key) {
                 <clipPath [attr.id]="n.clipId">
                     @if (n.link.node.kind === 'person') {
-                        <circle [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="n.w / 2" />
+                        <circle
+                            [attr.cx]="n.x"
+                            [attr.cy]="n.y"
+                            [attr.r]="n.w / 2"
+                        />
                     } @else {
                         <rect
                             [attr.x]="n.x - n.w / 2"
@@ -43,8 +53,12 @@
             @for (n of nodes(); track n.link.node.key) {
                 <line
                     class="explore-map__edge"
-                    [class.explore-map__edge--person]="n.link.node.kind === 'person'"
-                    [class.explore-map__edge--active]="hovered() === n.link.node.key"
+                    [class.explore-map__edge--person]="
+                        n.link.node.kind === 'person'
+                    "
+                    [class.explore-map__edge--active]="
+                        hovered() === n.link.node.key
+                    "
                     [attr.x1]="c.x"
                     [attr.y1]="c.y"
                     [attr.x2]="n.x"
@@ -57,16 +71,23 @@
             <g
                 class="explore-map__node"
                 [class.explore-map__node--available]="n.available"
-                [class.explore-map__node--person]="n.link.node.kind === 'person'"
+                [class.explore-map__node--person]="
+                    n.link.node.kind === 'person'
+                "
                 role="button"
                 tabindex="0"
                 [attr.aria-label]="
-                    n.link.node.title + ', ' + (relationKey(n.link) | translate)
+                    n.link.node.title +
+                    ', ' +
+                    (relationKey(n.link) | translate) +
+                    (n.onAir ? ', ' + (onAirKey(n.onAir) | translate) : '')
                 "
                 [attr.data-test-id]="'explore-node-' + n.link.node.key"
                 (click)="nodeSelected.emit(n.link.node)"
                 (keydown.enter)="nodeSelected.emit(n.link.node)"
-                (keydown.space)="$event.preventDefault(); nodeSelected.emit(n.link.node)"
+                (keydown.space)="
+                    $event.preventDefault(); nodeSelected.emit(n.link.node)
+                "
                 (mouseenter)="hovered.set(n.link.node.key)"
                 (mouseleave)="hovered.set(null)"
                 (focus)="hovered.set(n.link.node.key)"
@@ -127,6 +148,27 @@
                         rx="8"
                     />
                 }
+                @if (n.onAir; as onAir) {
+                    <g
+                        class="explore-map__air"
+                        [class.explore-map__air--live]="onAir === 'live'"
+                        [attr.data-test-id]="'explore-air-' + n.link.node.key"
+                        aria-hidden="true"
+                    >
+                        <circle
+                            class="explore-map__air-ring"
+                            [attr.cx]="n.x + n.w / 2 - 2"
+                            [attr.cy]="n.y - n.h / 2 + 2"
+                            r="9"
+                        />
+                        <circle
+                            class="explore-map__air-dot"
+                            [attr.cx]="n.x + n.w / 2 - 2"
+                            [attr.cy]="n.y - n.h / 2 + 2"
+                            r="5"
+                        />
+                    </g>
+                }
                 <text
                     class="explore-map__label"
                     [attr.x]="n.x"
@@ -149,7 +191,10 @@
             </g>
         }
 
-        <g class="explore-map__centre" [class.explore-map__node--available]="c.available">
+        <g
+            class="explore-map__centre"
+            [class.explore-map__node--available]="c.available"
+        >
             <circle
                 class="explore-map__halo"
                 [attr.cx]="c.x"
@@ -183,6 +228,27 @@
                     preserveAspectRatio="xMidYMid slice"
                     [attr.clip-path]="'url(#' + c.clipId + ')'"
                 />
+            }
+            @if (c.onAir; as onAir) {
+                <g
+                    class="explore-map__air"
+                    [class.explore-map__air--live]="onAir === 'live'"
+                    data-test-id="explore-air-centre"
+                    aria-hidden="true"
+                >
+                    <circle
+                        class="explore-map__air-ring"
+                        [attr.cx]="c.x + c.w / 2 - 4"
+                        [attr.cy]="c.y - c.h / 2 + 4"
+                        r="12"
+                    />
+                    <circle
+                        class="explore-map__air-dot"
+                        [attr.cx]="c.x + c.w / 2 - 4"
+                        [attr.cy]="c.y - c.h / 2 + 4"
+                        r="6"
+                    />
+                </g>
             }
         </g>
     </svg>

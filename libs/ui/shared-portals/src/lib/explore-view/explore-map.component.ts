@@ -12,11 +12,13 @@ import {
     viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import type {
-    ExploreAvailability,
-    ExploreGraph,
-    ExploreLink,
-    ExploreNode,
+import {
+    isExploreAiringLive,
+    type ExploreAirings,
+    type ExploreAvailability,
+    type ExploreGraph,
+    type ExploreLink,
+    type ExploreNode,
 } from '@iptvnator/services';
 import { layoutExploreMap, shortenExploreLabel } from './explore-map.layout';
 
@@ -28,8 +30,12 @@ interface MapNodeView {
     h: number;
     label: string;
     available: boolean;
+    onAir: ExploreOnAirState;
     clipId: string;
 }
+
+/** A node's next airing: on now, or later in the window. */
+export type ExploreOnAirState = 'live' | 'soon' | null;
 
 /** Node sizes at scale 1: titles are posters, people are portraits. */
 const TITLE_SIZE = { w: 46, h: 68 };
@@ -52,6 +58,10 @@ const CENTRE_SIZE = { w: 92, h: 136 };
 export class ExploreMapComponent {
     readonly graph = input.required<ExploreGraph>();
     readonly availability = input<ExploreAvailability>(new Map());
+    readonly airings = input<ExploreAirings>(new Map());
+    readonly nowMs = input(0);
+    /** Dim titles the sources lack; off where availability is unknown. */
+    readonly dimUnavailable = input(true);
     readonly nodeSelected = output<ExploreNode>();
 
     private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
@@ -71,8 +81,9 @@ export class ExploreMapComponent {
         const { centre, scale } = this.layout();
         const w = CENTRE_SIZE.w * scale;
         const h =
-            (this.graph().centre.kind === 'person' ? CENTRE_SIZE.w : CENTRE_SIZE.h) *
-            scale;
+            (this.graph().centre.kind === 'person'
+                ? CENTRE_SIZE.w
+                : CENTRE_SIZE.h) * scale;
         return {
             node: this.graph().centre,
             x: centre.x,
@@ -80,6 +91,7 @@ export class ExploreMapComponent {
             w,
             h,
             available: this.availability().has(this.graph().centre.key),
+            onAir: this.onAirOf(this.graph().centre),
             clipId: `${this.uid}-centre`,
         };
     });
@@ -100,6 +112,7 @@ export class ExploreMapComponent {
                     this.width() < 560 ? 12 : 18
                 ),
                 available: available.has(link.node.key),
+                onAir: this.onAirOf(link.node),
                 clipId: `${this.uid}-n${index}`,
             };
         });
@@ -121,6 +134,18 @@ export class ExploreMapComponent {
             observer.observe(element);
             destroyRef.onDestroy(() => observer.disconnect());
         });
+    }
+
+    private onAirOf(node: ExploreNode): ExploreOnAirState {
+        const next = this.airings().get(node.key)?.[0];
+        if (!next) return null;
+        return isExploreAiringLive(next, this.nowMs()) ? 'live' : 'soon';
+    }
+
+    onAirKey(state: ExploreOnAirState): string {
+        return state === 'live'
+            ? 'EXPLORE.ON_AIR.BADGE_LIVE'
+            : 'EXPLORE.ON_AIR.BADGE_SOON';
     }
 
     relationKey(link: ExploreLink): string {

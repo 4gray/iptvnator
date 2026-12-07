@@ -2978,6 +2978,18 @@
             "SIMILAR": "Hasonlók",
             "ACTED_IN": "Ismert munkái",
             "DIRECTED": "Rendezései"
+        },
+        "ON_AIR": {
+            "TITLE": "Adásban",
+            "RELATED": "Hamarosan a tévében erről a térképről",
+            "NOW_UNTIL": "Most · {{time}}-ig",
+            "TODAY_AT": "Ma {{time}}",
+            "TOMORROW_AT": "Holnap {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Megnézem",
+            "WATCH_ON": "{{title}} megnézése: {{channel}}",
+            "BADGE_LIVE": "Most adásban",
+            "BADGE_SOON": "Hamarosan a tévében"
         }
     }
 }

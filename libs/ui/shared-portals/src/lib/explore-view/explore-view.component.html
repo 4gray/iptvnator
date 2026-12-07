@@ -5,14 +5,19 @@
             <span class="explore__lab">{{ 'EXPLORE.LAB' | translate }}</span>
         </h1>
         @if (trail().length) {
-            <nav class="explore__trail" [attr.aria-label]="'EXPLORE.TRAIL' | translate">
+            <nav
+                class="explore__trail"
+                [attr.aria-label]="'EXPLORE.TRAIL' | translate"
+            >
                 <ol>
                     @for (step of trail(); track step.key; let last = $last) {
                         <li>
                             @if (last) {
-                                <span class="explore__step explore__step--current" aria-current="page">{{
-                                    step.title
-                                }}</span>
+                                <span
+                                    class="explore__step explore__step--current"
+                                    aria-current="page"
+                                    >{{ step.title }}</span
+                                >
                             } @else {
                                 <button
                                     type="button"
@@ -21,7 +26,11 @@
                                 >
                                     {{ step.title }}
                                 </button>
-                                <mat-icon class="explore__sep" aria-hidden="true">chevron_right</mat-icon>
+                                <mat-icon
+                                    class="explore__sep"
+                                    aria-hidden="true"
+                                    >chevron_right</mat-icon
+                                >
                             }
                         </li>
                     }
@@ -75,15 +84,35 @@
                                 (click)="nodeSelected.emit(seed)"
                             >
                                 @if (seed.imageUrl) {
-                                    <img [src]="seed.imageUrl" alt="" loading="lazy" />
+                                    <img
+                                        [src]="seed.imageUrl"
+                                        alt=""
+                                        loading="lazy"
+                                    />
                                 } @else {
-                                    <span class="explore__seed-fallback" aria-hidden="true">{{
-                                        seed.title.charAt(0)
-                                    }}</span>
+                                    <span
+                                        class="explore__seed-fallback"
+                                        aria-hidden="true"
+                                        >{{ seed.title.charAt(0) }}</span
+                                    >
                                 }
-                                <span class="explore__seed-title">{{ seed.title }}</span>
+                                @if (seedOnAir(seed); as badge) {
+                                    <span
+                                        class="explore__seed-air"
+                                        [class.explore__seed-air--live]="
+                                            badge ===
+                                            'EXPLORE.ON_AIR.BADGE_LIVE'
+                                        "
+                                        >{{ badge | translate }}</span
+                                    >
+                                }
+                                <span class="explore__seed-title">{{
+                                    seed.title
+                                }}</span>
                                 @if (seed.year) {
-                                    <span class="explore__seed-year">{{ seed.year }}</span>
+                                    <span class="explore__seed-year">{{
+                                        seed.year
+                                    }}</span>
                                 }
                             </button>
                         </li>
@@ -98,28 +127,59 @@
                         class="explore__map"
                         [graph]="g"
                         [availability]="availability()"
+                        [airings]="airings()"
+                        [nowMs]="nowMs()"
+                        [dimUnavailable]="canMatchLibrary()"
                         (nodeSelected)="nodeSelected.emit($event)"
                     />
 
                     <aside class="explore__panel" data-test-id="explore-panel">
                         <div class="explore__centre">
-                            <span class="explore__kind">{{ kindKey(g.centre) | translate }}</span>
+                            <span class="explore__kind">{{
+                                kindKey(g.centre) | translate
+                            }}</span>
                             <h2>
                                 {{ g.centre.title }}
                                 @if (g.centre.year) {
-                                    <span class="explore__year">{{ g.centre.year }}</span>
+                                    <span class="explore__year">{{
+                                        g.centre.year
+                                    }}</span>
                                 }
                             </h2>
                             @if (canMatchLibrary()) {
                                 @if (g.centre.kind === 'person') {
-                                    <p class="explore__have" data-test-id="explore-person-count">
-                                        <span class="explore__dot" [class.explore__dot--on]="availableCount() > 0"></span>
-                                        {{ 'EXPLORE.PERSON_AVAILABLE' | translate: { count: availableCount() } }}
+                                    <p
+                                        class="explore__have"
+                                        data-test-id="explore-person-count"
+                                    >
+                                        <span
+                                            class="explore__dot"
+                                            [class.explore__dot--on]="
+                                                availableCount() > 0
+                                            "
+                                        ></span>
+                                        {{
+                                            'EXPLORE.PERSON_AVAILABLE'
+                                                | translate
+                                                    : {
+                                                          count: availableCount(),
+                                                      }
+                                        }}
                                     </p>
                                 } @else if (centreMatch(); as match) {
-                                    <div class="explore__have explore__have--on">
-                                        <span class="explore__dot explore__dot--on"></span>
-                                        <span>{{ 'EXPLORE.IN_SOURCE' | translate: { source: match.playlistName } }}</span>
+                                    <div
+                                        class="explore__have explore__have--on"
+                                    >
+                                        <span
+                                            class="explore__dot explore__dot--on"
+                                        ></span>
+                                        <span>{{
+                                            'EXPLORE.IN_SOURCE'
+                                                | translate
+                                                    : {
+                                                          source: match.playlistName,
+                                                      }
+                                        }}</span>
                                         <button
                                             mat-flat-button
                                             type="button"
@@ -133,49 +193,97 @@
                                 } @else if (!isMatching()) {
                                     <p class="explore__have">
                                         <span class="explore__dot"></span>
-                                        {{ 'EXPLORE.NOT_IN_SOURCES' | translate }}
+                                        {{
+                                            'EXPLORE.NOT_IN_SOURCES' | translate
+                                        }}
                                     </p>
                                 }
                             }
                             @if (g.centre.overview) {
-                                <p class="explore__overview">{{ g.centre.overview }}</p>
+                                <p class="explore__overview">
+                                    {{ g.centre.overview }}
+                                </p>
                             }
                         </div>
 
+                        <app-explore-on-air
+                            [centre]="g.centre"
+                            [links]="g.links"
+                            [airings]="airings()"
+                            [nowMs]="nowMs()"
+                            (watch)="watch.emit($event)"
+                            (nodeSelected)="nodeSelected.emit($event)"
+                        />
+
                         @for (group of groups(); track group.relation) {
                             <section class="explore__group">
-                                <h3>{{ relationKey(group.relation) | translate }}</h3>
+                                <h3>
+                                    {{
+                                        relationKey(group.relation) | translate
+                                    }}
+                                </h3>
                                 <ul>
-                                    @for (link of group.links; track link.node.key) {
+                                    @for (
+                                        link of group.links;
+                                        track link.node.key
+                                    ) {
                                         @let match = matchFor(link.node);
-                                        <li class="explore__row" [class.explore__row--on]="match">
+                                        <li
+                                            class="explore__row"
+                                            [class.explore__row--on]="match"
+                                        >
                                             <button
                                                 type="button"
                                                 class="explore__row-main"
-                                                (click)="nodeSelected.emit(link.node)"
+                                                (click)="
+                                                    nodeSelected.emit(link.node)
+                                                "
                                             >
                                                 @if (link.node.imageUrl) {
                                                     <img
                                                         class="explore__thumb"
-                                                        [class.explore__thumb--person]="link.node.kind === 'person'"
-                                                        [src]="link.node.imageUrl"
+                                                        [class.explore__thumb--person]="
+                                                            link.node.kind ===
+                                                            'person'
+                                                        "
+                                                        [src]="
+                                                            link.node.imageUrl
+                                                        "
                                                         alt=""
                                                         loading="lazy"
                                                     />
                                                 } @else {
                                                     <span
                                                         class="explore__thumb explore__thumb--empty"
-                                                        [class.explore__thumb--person]="link.node.kind === 'person'"
+                                                        [class.explore__thumb--person]="
+                                                            link.node.kind ===
+                                                            'person'
+                                                        "
                                                         aria-hidden="true"
-                                                        >{{ link.node.title.charAt(0) }}</span
+                                                        >{{
+                                                            link.node.title.charAt(
+                                                                0
+                                                            )
+                                                        }}</span
                                                     >
                                                 }
                                                 <span class="explore__row-text">
-                                                    <span class="explore__row-title">{{ link.node.title }}</span>
-                                                    <span class="explore__row-meta">
+                                                    <span
+                                                        class="explore__row-title"
+                                                        >{{
+                                                            link.node.title
+                                                        }}</span
+                                                    >
+                                                    <span
+                                                        class="explore__row-meta"
+                                                    >
                                                         @if (link.node.detail) {
-                                                            {{ link.node.detail }}
-                                                        } @else if (link.node.year) {
+                                                            {{
+                                                                link.node.detail
+                                                            }}
+                                                        } @else if (
+                                                            link.node.year
+                                                        ) {
                                                             {{ link.node.year }}
                                                         }
                                                     </span>
@@ -187,11 +295,22 @@
                                                     type="button"
                                                     class="explore__row-open"
                                                     [attr.aria-label]="
-                                                        'EXPLORE.OPEN_IN' | translate: { title: link.node.title, source: match.playlistName }
+                                                        'EXPLORE.OPEN_IN'
+                                                            | translate
+                                                                : {
+                                                                      title: link
+                                                                          .node
+                                                                          .title,
+                                                                      source: match.playlistName,
+                                                                  }
                                                     "
-                                                    (click)="matchOpened.emit(match)"
+                                                    (click)="
+                                                        matchOpened.emit(match)
+                                                    "
                                                 >
-                                                    <mat-icon>play_circle</mat-icon>
+                                                    <mat-icon
+                                                        >play_circle</mat-icon
+                                                    >
                                                 </button>
                                             }
                                         </li>
@@ -200,7 +319,9 @@
                             </section>
                         }
 
-                        <p class="explore__credit">{{ 'EXPLORE.TMDB_CREDIT' | translate }}</p>
+                        <p class="explore__credit">
+                            {{ 'EXPLORE.TMDB_CREDIT' | translate }}
+                        </p>
                     </aside>
                 </div>
             }

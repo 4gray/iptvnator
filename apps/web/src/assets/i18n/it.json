@@ -2978,6 +2978,18 @@
             "SIMILAR": "Simili",
             "ACTED_IN": "Noto per",
             "DIRECTED": "Ha diretto"
+        },
+        "ON_AIR": {
+            "TITLE": "In onda",
+            "RELATED": "Presto in TV da questa mappa",
+            "NOW_UNTIL": "Ora · fino alle {{time}}",
+            "TODAY_AT": "Oggi {{time}}",
+            "TOMORROW_AT": "Domani {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Guarda",
+            "WATCH_ON": "Guarda {{title}} su {{channel}}",
+            "BADGE_LIVE": "In onda ora",
+            "BADGE_SOON": "Presto in TV"
         }
     }
 }

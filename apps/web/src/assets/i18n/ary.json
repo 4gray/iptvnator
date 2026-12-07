@@ -2978,6 +2978,18 @@
             "SIMILAR": "كيشبه ليه",
             "ACTED_IN": "معروف ب",
             "DIRECTED": "خرجهم"
+        },
+        "ON_AIR": {
+            "TITLE": "فالبث",
+            "RELATED": "قريب فالتلفزة من هاد الخريطة",
+            "NOW_UNTIL": "دابا · حتى {{time}}",
+            "TODAY_AT": "اليوم {{time}}",
+            "TOMORROW_AT": "غدا {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "تفرج",
+            "WATCH_ON": "تفرج ف {{title}} على {{channel}}",
+            "BADGE_LIVE": "دابا فالبث",
+            "BADGE_SOON": "قريب فالتلفزة"
         }
     }
 }

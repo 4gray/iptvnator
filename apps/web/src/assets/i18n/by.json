@@ -2978,6 +2978,18 @@
             "SIMILAR": "Падобнае",
             "ACTED_IN": "Вядомыя ролі",
             "DIRECTED": "Рэжысура"
+        },
+        "ON_AIR": {
+            "TITLE": "У эфіры",
+            "RELATED": "Хутка ў эфіры з гэтай карты",
+            "NOW_UNTIL": "Зараз · да {{time}}",
+            "TODAY_AT": "Сёння а {{time}}",
+            "TOMORROW_AT": "Заўтра а {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Глядзець",
+            "WATCH_ON": "Глядзець «{{title}}» на {{channel}}",
+            "BADGE_LIVE": "Зараз у эфіры",
+            "BADGE_SOON": "Хутка ў эфіры"
         }
     }
 }

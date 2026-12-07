@@ -2978,6 +2978,18 @@
             "SIMILAR": "비슷한 작품",
             "ACTED_IN": "대표작",
             "DIRECTED": "연출작"
+        },
+        "ON_AIR": {
+            "TITLE": "방송 중",
+            "RELATED": "이 지도에서 곧 방송",
+            "NOW_UNTIL": "지금 · {{time}}까지",
+            "TODAY_AT": "오늘 {{time}}",
+            "TOMORROW_AT": "내일 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "시청",
+            "WATCH_ON": "{{channel}}에서 {{title}} 시청",
+            "BADGE_LIVE": "지금 방송 중",
+            "BADGE_SOON": "곧 방송"
         }
     }
 }

@@ -2978,6 +2978,18 @@
             "SIMILAR": "相似作品",
             "ACTED_IN": "代表作品",
             "DIRECTED": "執導作品"
+        },
+        "ON_AIR": {
+            "TITLE": "播出中",
+            "RELATED": "此地圖中即將播出",
+            "NOW_UNTIL": "播出中 · 至 {{time}}",
+            "TODAY_AT": "今天 {{time}}",
+            "TOMORROW_AT": "明天 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "觀看",
+            "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
+            "BADGE_LIVE": "現正播出",
+            "BADGE_SOON": "即將播出"
         }
     }
 }
