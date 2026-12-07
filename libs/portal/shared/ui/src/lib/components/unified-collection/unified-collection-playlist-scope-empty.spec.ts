@@ -26,7 +26,10 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: '<ng-content select="[unifiedLiveHeader]" />',
+    template: `
+        <ng-content select="[unifiedLiveHeader]" />
+        <ng-content select="[unifiedLiveEmpty]" />
+    `,
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();
@@ -207,17 +210,19 @@ describe('collection playlist-scope empty state', () => {
         fixture.nativeElement.remove();
     });
 
-    it('shows it on folder-enabled Favorites instead of the live tab', async () => {
+    it('shows it inside the live tab on folder-enabled Favorites, keeping the folder rail', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
 
-        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).not.toBeNull();
-        expect(
-            fixture.debugElement.query(By.css('app-unified-live-tab'))
-        ).toBeNull();
+        const liveTab = fixture.nativeElement.querySelector(
+            'app-unified-live-tab'
+        );
+        expect(liveTab).not.toBeNull();
+        expect(liveTab.querySelector(EMPTY_STATE)).not.toBeNull();
+        expect(liveTab.querySelector('.scope-toggle')).not.toBeNull();
     });
 
-    it('keeps focus on the scope toggle when the header leaves the live rail', async () => {
+    it('hands focus to the rail toggle after the action on folder-enabled Favorites', async () => {
         favoritesData.getFavorites.mockImplementation(async (scope) =>
             scope === 'all'
                 ? [
@@ -232,22 +237,25 @@ describe('collection playlist-scope empty state', () => {
                   ]
                 : []
         );
-        fixture.componentRef.setInput('defaultScope', 'all');
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         document.body.appendChild(fixture.nativeElement);
         await render();
 
-        const inRail = fixture.nativeElement.querySelector(
-            'app-unified-live-tab .scope-toggle'
-        );
-        expect(inRail).not.toBeNull();
-        inRail.querySelector('button').focus();
-
-        fixture.componentInstance.onScopeChange('playlist');
+        const action = fixture.nativeElement.querySelector(
+            `${EMPTY_STATE} button`
+        ) as HTMLButtonElement;
+        action.focus();
+        action.click();
         await render();
 
-        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).not.toBeNull();
-        expect(document.activeElement?.closest('.scope-toggle')).not.toBeNull();
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        expect(
+            document.activeElement
+                ?.closest(
+                    'app-unified-live-tab .scope-toggle mat-button-toggle'
+                )
+                ?.getAttribute('value')
+        ).toBe('all');
         fixture.nativeElement.remove();
     });
 });
