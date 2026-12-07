@@ -269,7 +269,7 @@ describe('EpgQueryService', () => {
         expect(select).toHaveBeenCalledTimes(4);
     });
 
-    it('compares current-programme windows with timezone-aware datetime() rather than raw strings', async () => {
+    it('compares current-programme windows using normalized SQLite instants', async () => {
         const whereCalls: unknown[] = [];
         const select = jest.fn().mockReturnValueOnce(
             createLimitedSelectChain(
@@ -302,9 +302,9 @@ describe('EpgQueryService', () => {
         );
         // Stored timestamps carry an offset (+03:00) while `now` is UTC (…Z);
         // a raw string compare would be off by the offset, so both sides must be
-        // normalized with datetime().
+        // normalized before comparison.
         expect(
-            flattened.some((condition) => condition.includes('datetime'))
+            flattened.some((condition) => condition.includes('julianday'))
         ).toBe(true);
     });
 

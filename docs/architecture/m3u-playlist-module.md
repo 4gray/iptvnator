@@ -1225,11 +1225,10 @@ These URLs are playlist-scoped by default:
   per key. Every id list bound into SQL on this path (candidate keys,
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
   32,766-variable limit, so playlists with tens of thousands of channels still
-  resolve. The "airing now" window is compared with timezone-aware SQLite
-  `datetime()` on both sides (`EpgQueryService.isAiringAt`), not raw string
-  comparison: stored EPG timestamps often carry an offset (e.g. `+03:00`) while
-  `now` is built as UTC (`…Z`), so a lexical compare would be wrong by the offset
-  and surface a stale (or no) current programme. After the scoped + legacy
+  resolve. The "airing now" window compares normalized UTC instants in SQLite
+  (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
+  returned timestamps are UTC, including for previously stored zone-less rows.
+  After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),
   mirroring the timeline's own unscoped `getChannelPrograms` lookup. This keeps

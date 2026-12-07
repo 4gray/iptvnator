@@ -642,17 +642,23 @@ export class EpgQueryService {
                 CURRENT_PROGRAM_FIXED_PARAMETERS -
                 scopeParameters
         );
+        const startTime = epgSlotInstant(schema.epgPrograms.start);
+        const stopTime = epgSlotInstant(schema.epgPrograms.stop);
         const chunkRows: EpgProgramSelectRow[][] = [];
         for (const chunk of chunkValues(channelIds, chunkSize)) {
             chunkRows.push(
                 await db
-                    .select()
+                    .select({
+                        ...getTableColumns(schema.epgPrograms),
+                        start: epgSlotUtc(startTime),
+                        stop: epgSlotUtc(stopTime),
+                    })
                     .from(schema.epgPrograms)
                     .where(
                         this.withProgramSourceScope(
                             and(
                                 inArray(schema.epgPrograms.channelId, chunk),
-                                this.isAiringAt(now)
+                                this.isAiringAt(startTime, stopTime, now)
                             ) as SQL,
                             sourceUrls,
                             options
@@ -688,13 +694,15 @@ export class EpgQueryService {
      * Timezone-aware "currently airing at `now`" predicate. EPG start/stop are
      * stored as ISO strings that often carry a UTC offset (e.g. `+03:00`) while
      * `now` is built as UTC (`new Date().toISOString()`, `…Z`). A raw string
-     * comparison is lexical and therefore wrong by the offset, so we normalize
-     * both sides with SQLite `datetime()` (which converts every form to UTC).
+     * comparison is lexical and therefore wrong by the offset. Use the same
+     * normalized instants as the schedule and preserve inclusive endpoints.
      */
-    private isAiringAt(now: string): SQL {
+    private isAiringAt(start: SQL, stop: SQL, now: string): SQL {
+        const instant = sql`julianday(${now})`;
         return and(
-            sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
-            sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
+            sql`${start} <= ${instant}`,
+            sql`${stop} >= ${instant}`,
+            sql`${stop} > ${start}`
         ) as SQL;
     }
 
