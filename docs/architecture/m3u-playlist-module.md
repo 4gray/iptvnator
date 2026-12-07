@@ -2107,6 +2107,8 @@ can get the index when SQLite has space and the writer lock is available.
 Caches without the index use read-only pages. Search samples the raw start
 index to bound the first scan, includes legacy spellings and timezone offsets,
 and continues in timestamp order when more distinct results are needed.
+After filling the limit, search checks for timed copies only for the selected
+listings with missing ends at the final start instant.
 The guide coverage probe stops at the first qualifying programme per channel.
 Search results use the saved channel name
 from each programme's source, falling back to the global channel name when no

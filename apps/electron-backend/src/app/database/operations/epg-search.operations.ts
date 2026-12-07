@@ -25,8 +25,8 @@ const unindexedStart = epgSqlTimestamp(
 const stop = epgSqlTimestamp(
     String.raw,
     'p.stop',
-    (value) => `julianday(${value})`,
-    "julianday(xmltv_legacy_epoch(p.stop), 'unixepoch')"
+    (value) => `unixepoch(${value}, 'subsec')`,
+    'xmltv_legacy_epoch(p.stop)'
 );
 
 const indexedCandidates = `
@@ -47,7 +47,11 @@ const unindexedCandidates = `
     ORDER BY start_at NULLS LAST, id
 `;
 
-type SearchCandidate = { id: number; start_at: number | null };
+type SearchCandidate = {
+    id: number;
+    start_at: number | null;
+    lastAtStart?: boolean;
+};
 type SearchPattern = { pattern: string };
 type SearchPage = SearchPattern & {
     afterStart: number | null;
@@ -100,13 +104,16 @@ const allCandidatePages = candidatePages();
 function rawDateBounds(upper: number): RawDateBounds | undefined {
     // ISO and compact dates carry the wall date before the zone. Allow a full
     // day for offsets, and include all leading-whitespace legacy spellings.
-    const day = new Date((upper + MAX_OFFSET_SECONDS) * 1000)
+    const wallDayEnd = (upper + MAX_OFFSET_SECONDS) * 1000;
+    const day = new Date(wallDayEnd).toISOString().slice(0, 10);
+    const nextDay = new Date(wallDayEnd + 86_400_000)
         .toISOString()
         .slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+    if (!isoDate.test(day) || !isoDate.test(nextDay)) return undefined;
 
     return {
-        isoEnd: day + '~',
+        isoEnd: nextDay,
         compactYear: day.slice(0, 4) + '0',
         compactEnd: day.replace(/-/g, '') + '~',
     };
@@ -122,7 +129,12 @@ function* unindexedPages(
         )
         .all({ pattern, pageSize: SEARCH_PAGE_SIZE });
     if (sample.length < SEARCH_PAGE_SIZE) {
-        yield* sample;
+        for (const [index, candidate] of sample.entries()) {
+            yield {
+                ...candidate,
+                lastAtStart: sample[index + 1]?.start_at !== candidate.start_at,
+            };
+        }
         return;
     }
 
@@ -155,7 +167,7 @@ function* unindexedPages(
             });
 
             let passedBound = false;
-            for (const candidate of page) {
+            for (const [index, candidate] of page.entries()) {
                 if (candidate.start_at === null) break;
                 if (bound !== null && candidate.start_at > bound) {
                     passedBound = true;
@@ -163,7 +175,13 @@ function* unindexedPages(
                 }
                 afterStart = candidate.start_at;
                 afterId = candidate.id;
-                yield candidate;
+                const next = page[index + 1];
+                yield {
+                    ...candidate,
+                    lastAtStart: next
+                        ? next.start_at !== candidate.start_at
+                        : page.length < SEARCH_PAGE_SIZE,
+                };
             }
             if (
                 passedBound ||
@@ -175,12 +193,18 @@ function* unindexedPages(
     }
 }
 
-const programmeDetails = `
+type ProgrammeRow = Omit<ElectronBridgeEpgSearchProgram, 'stop'> & {
+    sourceUrl: string | null;
+    normalizedStop: string | null;
+};
+type SearchSlot = { index: number; sourceUrl: string | null };
+
+const programmeProjection = `
     SELECT
         p.source_url AS sourceUrl,
         p.channel_id AS channel,
         strftime('%Y-%m-%dT%H:%M:%fZ', @startAt, 'unixepoch') AS start,
-        strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}) AS normalizedStop,
+        strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}, 'unixepoch') AS normalizedStop,
         p.title, p.description AS "desc", p.category,
         p.icon_url AS iconUrl, p.rating, p.episode_num AS episodeNum,
         COALESCE(snapshot.display_name, c.display_name) AS channelName
@@ -188,8 +212,61 @@ const programmeDetails = `
     LEFT JOIN epg_channels c ON p.channel_id = c.id
     LEFT JOIN epg_channel_sources snapshot
         ON p.channel_id = snapshot.channel_id AND p.source_url = snapshot.source_url
-    WHERE p.id = @id
 `;
+
+const programmeDetails = `${programmeProjection} WHERE p.id = @id`;
+
+const timedCopy = `${programmeProjection}
+    WHERE p.channel_id = @channel AND p.source_url IS @sourceUrl AND p.title = @title
+      AND p.stop <> '' AND (${matches})
+      AND ${unindexedStart} = @startAt
+      AND ${stop} > @startAt
+    ORDER BY p.id
+    LIMIT 1
+`;
+
+function searchProgramme(row: ProgrammeRow): ElectronBridgeEpgSearchProgram {
+    const { sourceUrl, normalizedStop, ...programme } = row;
+    const stop =
+        normalizedStop &&
+        Date.parse(normalizedStop) > Date.parse(programme.start)
+            ? normalizedStop
+            : '';
+    return { ...programme, stop };
+}
+
+function recoverBoundaryEndTimes(
+    sqlite: Database,
+    pattern: string,
+    startAt: number,
+    slots: Iterable<SearchSlot>,
+    results: ElectronBridgeEpgSearchProgram[]
+): void {
+    // At the limit all earlier start times have been exhausted. Look up only
+    // the selected slots at this instant whose end still needs a timed copy.
+    const lookup = sqlite.prepare<
+        SearchPattern & {
+            sourceUrl: string | null;
+            channel: string;
+            title: string;
+            startAt: number;
+        },
+        ProgrammeRow
+    >(timedCopy);
+    for (const { index, sourceUrl } of slots) {
+        const { channel, title, stop } = results[index];
+        if (stop) continue;
+
+        const copy = lookup.get({
+            pattern,
+            sourceUrl,
+            channel,
+            title,
+            startAt,
+        });
+        if (copy) results[index] = searchProgramme(copy);
+    }
+}
 
 export function searchEpgPrograms(
     sqlite: Database,
@@ -213,71 +290,55 @@ export function searchEpgPrograms(
                       .iterate({ pattern });
         const details = sqlite.prepare<
             { id: number; startAt: number },
-            Omit<ElectronBridgeEpgSearchProgram, 'stop'> & {
-                sourceUrl: string | null;
-                normalizedStop: string | null;
-            }
+            ProgrammeRow
         >(programmeDetails);
         const results: ElectronBridgeEpgSearchProgram[] = [];
-        const slots = new Map<
-            string,
-            { index: number; hasValidEnd: boolean }
-        >();
-        let finalStart: number | undefined;
+        const slots = new Map<string, SearchSlot>();
         let currentStart: number | undefined;
-        let missingEnds = 0;
+        let lookupBoundaryEnds = false;
 
-        // Stream narrow candidates in time order. Invalid starts sort last,
-        // and equivalent spellings only take one slot within each source.
-        for (const { id, start_at: startAt } of candidates) {
-            if (
-                startAt === null ||
-                (finalStart !== undefined && startAt !== finalStart)
-            )
-                break;
+        // Invalid starts sort last. Equivalent spellings share one slot
+        // within each source and start instant.
+        for (const { id, start_at: startAt, lastAtStart } of candidates) {
+            if (startAt === null) break;
 
             if (startAt !== currentStart) {
                 currentStart = startAt;
-                missingEnds = 0;
+                slots.clear();
             }
 
             const row = details.get({ id, startAt });
             if (!row) continue;
-            const { sourceUrl, normalizedStop, ...fields } = row;
-            const stop =
-                normalizedStop &&
-                Date.parse(normalizedStop) > Date.parse(fields.start)
-                    ? normalizedStop
-                    : '';
-            const programme = { ...fields, stop };
-            const hasValidEnd = stop !== '';
+            const programme = searchProgramme(row);
             const key = JSON.stringify([
-                sourceUrl,
+                row.sourceUrl,
                 programme.channel,
-                programme.start,
                 programme.title,
             ]);
             const slot = slots.get(key);
             if (slot) {
-                if (hasValidEnd && !slot.hasValidEnd) {
+                if (programme.stop && !results[slot.index].stop) {
                     results[slot.index] = programme;
-                    slot.hasValidEnd = true;
-                    missingEnds--;
-                    if (finalStart !== undefined && missingEnds === 0) break;
                 }
                 continue;
             }
 
-            // Even after filling the limit, finish this instant so a later copy
-            // can supply a valid end for one of the selected slots.
-            if (finalStart !== undefined) continue;
-            slots.set(key, { index: results.length, hasValidEnd });
+            slots.set(key, { index: results.length, sourceUrl: row.sourceUrl });
             results.push(programme);
-            if (!hasValidEnd) missingEnds++;
             if (results.length === limit) {
-                if (missingEnds === 0) break;
-                finalStart = startAt;
+                lookupBoundaryEnds = !lastAtStart;
+                break;
             }
+        }
+
+        if (lookupBoundaryEnds && currentStart !== undefined) {
+            recoverBoundaryEndTimes(
+                sqlite,
+                pattern,
+                currentStart,
+                slots.values(),
+                results
+            );
         }
 
         return results;

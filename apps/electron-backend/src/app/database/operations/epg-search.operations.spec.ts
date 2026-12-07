@@ -10,9 +10,20 @@ const SOURCE = 'https://guide.example/epg.xml';
 
 describe('programme search on an unindexed SQLite cache', () => {
     let sqlite: Database.Database;
+    let candidatePages: number;
 
     beforeEach(() => {
-        sqlite = new Database(':memory:');
+        candidatePages = 0;
+        sqlite = new Database(':memory:', {
+            verbose: (statement) => {
+                if (
+                    typeof statement === 'string' &&
+                    statement.includes('OR (start_at, p.id) >')
+                ) {
+                    candidatePages++;
+                }
+            },
+        });
         registerEpgTimestampFunction(sqlite);
         __databaseConnectionTestHooks.createTables(sqlite);
         sqlite.exec(`
@@ -40,12 +51,17 @@ describe('programme search on an unindexed SQLite cache', () => {
         insert('Compact Bulletin', '20260622090000 +2359');
         insert('Padded Bulletin', '\uFEFF2026-06-22 07:00:00 GMT+2300');
         insert('Offset Bulletin', '2026-06-22T07:30:00+23:00');
+        insert('Spaced Bulletin', '2026-06-22\u00a006:30:00+23:00');
 
         expect(
-            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 3 }).map(
+            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 4 }).map(
                 ({ title, start }) => ({ title, start })
             )
         ).toEqual([
+            {
+                title: 'Spaced Bulletin',
+                start: '2026-06-21T07:30:00.000Z',
+            },
             {
                 title: 'Padded Bulletin',
                 start: '2026-06-21T08:00:00.000Z',
@@ -85,5 +101,26 @@ describe('programme search on an unindexed SQLite cache', () => {
                 ({ title }) => title
             )
         ).toEqual(['Synthetic Bulletin', 'Synthetic Follow-up']);
+    });
+    it('recovers a timed copy without scanning more pages after filling the limit', () => {
+        insert('Synthetic Bulletin', '2026-06-21T10:00:00Z');
+        for (let i = 0; i < 280; i++) {
+            insert(`Unrelated Bulletin ${i}`, '2026-06-21T10:00:00Z');
+        }
+        insert(
+            'Synthetic Bulletin',
+            '20260621110000 +0100',
+            '2026-06-21T10:25:00Z'
+        );
+
+        expect(
+            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 1 })
+        ).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic Bulletin',
+                stop: '2026-06-21T10:25:00.000Z',
+            }),
+        ]);
+        expect(candidatePages).toBe(1);
     });
 });
