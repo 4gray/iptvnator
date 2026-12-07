@@ -9,7 +9,10 @@ import {
 } from './release-index.mjs';
 import { REPO_URL } from './release-notes.mjs';
 import { renderChangelogSection } from './release-notes-render.mjs';
-import { extractSection } from './extract-changelog-section.mjs';
+import {
+    extractSection,
+    splitGithubSummary,
+} from './extract-changelog-section.mjs';
 
 const RELEASE_HEADING =
     /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
@@ -172,7 +175,7 @@ export function backfillIndex(changelog, index = emptyIndex()) {
 export function assertChangelogMatchesNotes(
     changelog,
     generatedSection,
-    { exact = false } = {}
+    { exact = false, checkDate = false } = {}
 ) {
     const expected = releasesFromChangelog(generatedSection)[0];
     const extracted = extractSection(changelog, expected.version);
@@ -181,7 +184,18 @@ export function assertChangelogMatchesNotes(
             `Changelog for ${expected.version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
         );
     }
-    const actual = parseEntries(extracted.split('\n'), 1);
+    if (
+        checkDate &&
+        releasesFromChangelog(changelog).find(
+            (release) => release.version === expected.version
+        )?.date !== expected.date
+    ) {
+        throw new Error(
+            `Changelog for ${expected.version} has a missing or stale release date; expected ${expected.date}. Regenerate the changelog and index together.`
+        );
+    }
+    const { detailed } = splitGithubSummary(extracted);
+    const actual = parseEntries(detailed.split('\n'), 1);
     if (exact && actual.length !== expected.entries.length) {
         throw new Error(
             `Changelog for ${expected.version} differs from the complete note batch; cannot recover its index.`
@@ -220,7 +234,8 @@ export function assertPreparedReleasesMatchChangelog(changelog, index) {
         assertNotesIndexed(index, archivedNotes(release), release.version);
         assertChangelogMatchesNotes(
             changelog,
-            indexedChangelogSection(release)
+            indexedChangelogSection(release),
+            { checkDate: true }
         );
     }
 }

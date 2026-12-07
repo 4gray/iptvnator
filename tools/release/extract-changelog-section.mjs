@@ -26,7 +26,6 @@ const workspaceRoot = path.resolve(
 
 const INTERNAL_DETAILS_BLOCK =
     /(?:^|\n\n)<details>\n<summary>Internal changes<\/summary>\n\n[\s\S]*?\n\n<\/details>(?=\n\n|$)/g;
-const GITHUB_SUMMARY_END = '\n\n<!-- end-github-summary -->\n\n';
 const CLI_USAGE =
     'Usage: extract-changelog-section.mjs [--public] <version>';
 
@@ -65,6 +64,17 @@ export function extractSection(changelog, version) {
     return lines.slice(start + 1, end).join('\n').trim();
 }
 
+/** Recognize a standalone summary boundary, including an empty detailed appendix. */
+export function splitGithubSummary(section) {
+    const marker =
+        /(?:^|\n)[ \t]*<!-- end-github-summary -->[ \t]*(?=\n|$)/.exec(section);
+    if (!marker) return { summary: null, detailed: section };
+    return {
+        summary: section.slice(0, marker.index).trim(),
+        detailed: section.slice(marker.index + marker[0].length).trim(),
+    };
+}
+
 /**
  * @param {string} changelog full CHANGELOG.md content
  * @param {string} version bare semver, e.g. `0.24.0`
@@ -73,11 +83,10 @@ export function extractSection(changelog, version) {
 export function extractPublicSection(changelog, version) {
     const section = extractSection(changelog, version);
 
-    return section === null
-        ? null
-        : section.split(GITHUB_SUMMARY_END, 1)[0]
-              .replace(INTERNAL_DETAILS_BLOCK, '')
-              .trim();
+    if (section === null) return null;
+    return (splitGithubSummary(section).summary ?? section)
+        .replace(INTERNAL_DETAILS_BLOCK, '')
+        .trim();
 }
 
 export function parseExtractArguments(args) {

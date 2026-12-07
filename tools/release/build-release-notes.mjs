@@ -526,7 +526,8 @@ function main() {
         if (notes.length) {
             assertChangelogMatchesNotes(
                 readFileSync(CHANGELOG_PATH, 'utf8'),
-                indexedChangelogSection(release)
+                indexedChangelogSection(release),
+                { checkDate: true }
             );
         }
         for (const note of notes) {

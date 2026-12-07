@@ -130,9 +130,13 @@ conflicting split records until recovery is complete.
 `pnpm run release:index:check` validates the structure, exact relative paths,
 file hashes, counts, unindexed files and historical reproducibility without
 writing. Prepared note-backed releases, including legacy records without the
-preparation flag, must still have every archived entry in the tag-build changelog
-section after source notes are consumed. Index-only previews are exempt from
-this changelog check. Release-tools tests also check these invariants and citation coverage.
+preparation flag, must still have every archived entry in the detailed changelog
+section after source notes are consumed, with a heading date matching the archive.
+When a GitHub summary marker is present, note-batch matching uses the detailed
+entries below it; categorized editorial summary bullets do not count as notes.
+Consumption also requires matching dates. While original notes remain, regenerate
+with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
+previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.
 Consumers and `--consume` use strict reads; modified or missing release files
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild

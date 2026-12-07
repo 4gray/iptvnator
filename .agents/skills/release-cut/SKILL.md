@@ -47,8 +47,8 @@ pnpm run i18n:check
 Steps 5 and 6 read note files: run before `--consume`. The index retains metadata;
 consumption requires matching notes. Publish announcements manually after release.
 
-The consume command is the destructive boundary: it deletes the direct note
-files. Stage only release-owned files: index, release JSONs, website post/assets and
+`--consume` deletes note files. Stage only release-owned files: `package.json`, `CHANGELOG.md`, the index,
+release JSONs and website post/assets. Stage consumed notes with
 `git add -A -- .changes`, then commit and create the exact tag.
 
 ```bash

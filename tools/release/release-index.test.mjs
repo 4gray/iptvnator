@@ -26,12 +26,9 @@ import {
     serializeIndex,
     upsertRelease,
 } from './release-index.mjs';
-import {
-    readIndex,
-    serializeManifest,
-    writeIndex,
-} from './release-index-store.mjs';
+import { readIndex, writeIndex } from './release-index-store.mjs';
 import { parseNote } from './release-notes.mjs';
+import { extractPublicSection } from './extract-changelog-section.mjs';
 
 const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -279,10 +276,8 @@ test('committed historical index covers every source section and stays reproduci
     const history = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
     const filename = path.join(root, 'tools/release/release-index.json');
     const index = readIndex(filename);
-    assert.equal(
-        readFileSync(filename, 'utf8'),
-        serializeManifest(backfillIndex(history, index))
-    );
+    const checked = run(root, 'build-release-index.mjs', ['--check']);
+    assert.equal(checked.status, 0, checked.stderr);
     for (const release of releasesFromChangelog(history)) {
         assert.ok(index.releases.some((r) => r.version === release.version));
     }
@@ -887,4 +882,122 @@ test('complete prepared notes can be edited and regenerated without weakening re
             .releases[0].entries[0].body,
         /different audio track/
     );
+});
+
+test('categorized GitHub summaries do not prevent complete note-batch regeneration', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace(
+            '### Features',
+            '## Features\n\n- **playback** — A compact public summary.\n\n<!-- end-github-summary -->\n\n### Features'
+        )
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    const note = path.join(dir, '.changes/audio.md');
+    writeFileSync(
+        note,
+        readFileSync(note, 'utf8').replace(
+            'Choose a track.',
+            'Choose a different audio track.'
+        )
+    );
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+});
+
+test('a summary copy cannot hide a missing entry in the complete detailed notes', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    const start = original.indexOf('### Features');
+    const bullet = original
+        .split('\n')
+        .find((line) => line.includes('Choose a track.'));
+    const historicalOnly = original.slice(original.indexOf('# [1.2.0]'));
+    for (const detailed of [
+        original.slice(start).replace(bullet, ''),
+        historicalOnly,
+    ]) {
+        writeFileSync(
+            filename,
+            original.slice(0, start) +
+                '## Features\n\n' +
+                bullet +
+                '\n\n<!-- end-github-summary -->\n\n' +
+                detailed
+        );
+        assert.equal(
+            extractPublicSection(readFileSync(filename, 'utf8'), '1.3.0'),
+            `## Features\n\n${bullet}`
+        );
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 1);
+            assert.match(result.stderr, /Changelog.*missing or stale/);
+        }
+        assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    }
+});
+
+test('date corrections require synchronizing the archived release before checking or consumption', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+            '--date',
+            '2026-12-01',
+        ]).status,
+        0
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace(
+            '# 1.3.0 (2026-12-01)',
+            '# 1.3.0 (2026-12-02)'
+        )
+    );
+    for (const [script, args] of [
+        ['build-release-index.mjs', ['--check']],
+        ['build-release-notes.mjs', ['--consume']],
+    ]) {
+        const result = run(dir, script, args);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /missing or stale release date/);
+    }
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+        '--date',
+        '2026-12-02',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+        readIndex(path.join(dir, 'tools/release/release-index.json'))
+            .releases[0].date,
+        '2026-12-02'
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
 });
