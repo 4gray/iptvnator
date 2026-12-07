@@ -13,6 +13,13 @@ export function markdownLines(source) {
     let comment = false;
     let offset = 0;
     return lines.map((line, index) => {
+        // A fenced block in a list ends with its container, even without a closer.
+        if (
+            fence?.indent &&
+            line.trim() &&
+            !line.startsWith(' '.repeat(fence.indent))
+        )
+            fence = null;
         const indented = /^(?: {4}| {0,3}\t)/.test(line);
         const startedInComment = comment;
         let content = line;
@@ -50,7 +57,9 @@ export function markdownLines(source) {
         }
         let fenced = fence !== null;
         if (fence) {
-            const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+            const close = line
+                .slice(fence.indent)
+                .match(/^ {0,3}(`+|~+)[ \t]*$/);
             if (
                 close &&
                 close[1][0] === fence.character &&
@@ -58,9 +67,15 @@ export function markdownLines(source) {
             )
                 fence = null;
         } else {
-            const open = content.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-            if (open && (open[1][0] !== '`' || !open[2].includes('`'))) {
-                fence = { character: open[1][0], length: open[1].length };
+            const open = content.match(
+                /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+)? {0,3}(`{3,}|~{3,})(.*)$/
+            );
+            if (open && (open[2][0] !== '`' || !open[3].includes('`'))) {
+                fence = {
+                    character: open[2][0],
+                    length: open[2].length,
+                    indent: open[1]?.replaceAll('\t', '    ').length ?? 0,
+                };
                 fenced = true;
             }
         }

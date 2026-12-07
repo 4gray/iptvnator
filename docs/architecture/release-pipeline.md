@@ -148,6 +148,9 @@ file hashes, counts, unindexed files and historical reproducibility without
 writing. Prepared note-backed releases, including legacy records without the
 preparation flag, must still have every archived entry in the detailed changelog
 section after source notes are consumed, with a heading date matching the archive.
+Verification derives expected entries directly from structured notes so Markdown
+cannot hide the same note from both sides of the comparison. The public tag-build
+extractor must also accept the section before checks or consumption can pass.
 When a GitHub summary marker is present, note-batch matching uses the detailed
 entries below it; categorized editorial summary bullets do not count as notes
 or historical backfill entries. Backfill retains their original section-relative
@@ -156,7 +159,8 @@ ordinary H2 subsections stay inside it. Extraction, replacement and backfill sha
 that boundary, including non-version H1 appendices. The insertion anchor must be
 one standalone root marker before the releases; inline mentions are preserved
 and never used as insertion points. Fenced and indented examples are ignored when scanning
-headings, insertion markers, summary boundaries and note fingerprints. Literal
+headings, insertion markers, summary boundaries and note fingerprints, including
+fences opened on list-item lines. Literal
 example text remains in public notes, while example bullets are not backfilled.
 Surrounding blank lines are removed without changing content indentation. HTML
 comments cannot supply visible notes or headings; standalone protocol comments

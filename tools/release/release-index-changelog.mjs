@@ -6,22 +6,19 @@ import {
     digest,
     emptyIndex,
     noteFingerprint,
+    releaseFromNotes,
     upsertRelease,
     validateReleaseIdentity,
 } from './release-index.mjs';
 import { REPO_URL } from './release-notes.mjs';
-import {
-    formatReferences,
-    oneLine,
-    renderChangelogSection,
-} from './release-notes-render.mjs';
+import { formatReferences, oneLine } from './release-notes-render.mjs';
 import {
     extractSection,
+    extractPublicSection,
     INTERNAL_SUMMARY,
     RELEASE_HEADING,
     releaseSectionEnd,
     readNoteFingerprint,
-    withNoteFingerprint,
     splitGithubSummary,
 } from './extract-changelog-section.mjs';
 
@@ -200,6 +197,8 @@ function preparedEntries(changelog, version) {
             `Changelog for ${version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
         );
     }
+    // Consumption must also leave a section the tag-build public extractor can read.
+    extractPublicSection(changelog, version);
     return {
         entries: parseEntries(
             splitGithubSummary(extracted).detailed.split('\n'),
@@ -212,15 +211,20 @@ function preparedEntries(changelog, version) {
 /** Editorial introductions may change, but every generated note must remain. */
 export function assertChangelogMatchesNotes(
     changelog,
-    generatedSection,
+    expected,
     { exact = false, checkDate = false } = {}
 ) {
-    const expected = releasesFromChangelog(generatedSection)[0];
+    // Compare against structured metadata, never another parse that could omit notes.
+    const links = archivedLinks(expected);
+    const expectedEntries = archivedNotes(expected).map((note) => ({
+        ...note,
+        body: oneLine(note.body) + formatReferences(note, links),
+    }));
     const { entries: actual, fingerprint } = preparedEntries(
         changelog,
         expected.version
     );
-    const expectedFingerprint = readNoteFingerprint(generatedSection);
+    const expectedFingerprint = expected.source.digest;
     if (
         fingerprint &&
         expectedFingerprint &&
@@ -240,7 +244,7 @@ export function assertChangelogMatchesNotes(
             `Changelog for ${expected.version} has a missing or stale release date; expected ${expected.date}. Regenerate the changelog and index together.`
         );
     }
-    if (exact && actual.length !== expected.entries.length) {
+    if (exact && actual.length !== expectedEntries.length) {
         throw new Error(
             `Changelog for ${expected.version} differs from the complete note batch; cannot recover its index.`
         );
@@ -249,7 +253,7 @@ export function assertChangelogMatchesNotes(
     const counts = new Map();
     for (const entry of actual)
         counts.set(key(entry), (counts.get(key(entry)) ?? 0) + 1);
-    for (const entry of expected.entries) {
+    for (const entry of expectedEntries) {
         const remaining = counts.get(key(entry)) ?? 0;
         if (remaining === 0)
             throw new Error(
@@ -273,7 +277,7 @@ export function assertChangelogRecoversNotes(
         ).date;
         assertChangelogMatchesNotes(
             changelog,
-            renderChangelogSection(notes, { version, date, links }),
+            releaseFromNotes(notes, { version, date, links }),
             { exact: true }
         );
         return;
@@ -328,17 +332,6 @@ export function assertChangelogRecoversNotes(
     }
 }
 
-export function indexedChangelogSection(release) {
-    return withNoteFingerprint(
-        renderChangelogSection(archivedNotes(release), {
-            version: release.version,
-            date: release.date,
-            links: archivedLinks(release),
-        }),
-        release.source.digest
-    );
-}
-
 /** A prepared archive is useful only while the tag build can still read its notes. */
 export function assertPreparedReleasesMatchChangelog(
     changelog,
@@ -374,10 +367,6 @@ export function assertPreparedReleasesMatchChangelog(
             continue;
         }
         assertNotesIndexed(index, archivedNotes(release), release.version);
-        assertChangelogMatchesNotes(
-            changelog,
-            indexedChangelogSection(release),
-            { checkDate: true }
-        );
+        assertChangelogMatchesNotes(changelog, release, { checkDate: true });
     }
 }

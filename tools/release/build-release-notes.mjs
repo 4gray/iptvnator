@@ -30,7 +30,6 @@ import {
     assertChangelogMatchesNotes,
     assertChangelogRecoversNotes,
     backfillIndex,
-    indexedChangelogSection,
     releasesFromChangelog,
 } from './release-index-changelog.mjs';
 import {
@@ -347,11 +346,9 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
         if (recordedChangelog) {
             try {
                 // A previously completed preparation may be regenerated after editing notes.
-                assertChangelogMatchesNotes(
-                    changelog,
-                    indexedChangelogSection(existing),
-                    { exact: true }
-                );
+                assertChangelogMatchesNotes(changelog, existing, {
+                    exact: true,
+                });
             } catch {
                 // Otherwise the section may be newer than the archive after an interrupted write.
                 assertChangelogRecoversNotes(changelog, notes, version, links);
@@ -517,7 +514,7 @@ function main() {
         if (notes.length) {
             assertChangelogMatchesNotes(
                 readFileSync(CHANGELOG_PATH, 'utf8'),
-                indexedChangelogSection(release),
+                release,
                 { checkDate: true }
             );
         }

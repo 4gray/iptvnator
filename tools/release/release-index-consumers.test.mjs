@@ -128,6 +128,105 @@ test('commented-out notes cannot authorize checks or source consumption', () => 
     }
 });
 
+test('a comment opener authored in a note cannot hide other archived notes from verification', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/audio.md'),
+        '---\ntype: feature\narea: playback\n---\nShow a literal <!-- token.'
+    );
+    writeFileSync(
+        path.join(dir, '.changes/second.md'),
+        '---\ntype: fix\narea: playback\n---\nKeep this second change visible.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    for (const [script, args] of [
+        ['build-release-index.mjs', ['--check']],
+        ['build-release-notes.mjs', ['--consume']],
+    ]) {
+        const result = run(dir, script, args);
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /missing|stale/);
+        for (const name of ['audio.md', 'second.md'])
+            assert.ok(existsSync(path.join(dir, '.changes', name)));
+    }
+});
+
+test('unreadable public internal blocks stop checks and consumption before notes are removed', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/internal.md'),
+        '---\ntype: internal\narea: build\n---\nMaintain synthetic build metadata.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace('</details>', '')
+    );
+    for (const [script, args] of [
+        ['build-release-index.mjs', ['--check']],
+        ['build-release-notes.mjs', ['--consume']],
+    ]) {
+        const result = run(dir, script, args);
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /Unclosed internal/);
+        for (const name of ['audio.md', 'internal.md'])
+            assert.ok(existsSync(path.join(dir, '.changes', name)));
+    }
+});
+
+test('list-item fences cannot turn literal protocol markers into active release boundaries', () => {
+    for (const prefix of ['- ', '1. ', '  - ', '- - ']) {
+        for (const fence of ['```', '~~~~']) {
+            const dir = fixture();
+            assert.equal(
+                run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                    .status,
+                0
+            );
+            const indentation = ' '.repeat(prefix.length);
+            const example = [
+                `${prefix}${fence}html`,
+                `${indentation}<!-- end-github-summary -->`,
+                `${indentation}<!-- release-notes-digest: invalid -->`,
+                `${indentation}# 9.9.9 (2026-12-07)`,
+                `${indentation}${fence}`,
+            ].join('\n');
+            const filename = path.join(dir, 'CHANGELOG.md');
+            const source = readFileSync(filename, 'utf8').replace(
+                '### Features',
+                example + '\n\n### Features'
+            );
+            writeFileSync(filename, source);
+            const publicBody = extractPublicSection(source, '1.3.0');
+            assert.ok(publicBody.includes(example), publicBody);
+            assert.match(publicBody, /Choose a track/);
+            assert.ok(!publicBody.includes(readNoteFingerprint(source)));
+            assert.deepEqual(
+                releasesFromChangelog(source).map((release) => release.version),
+                ['1.3.0', '1.2.0', '1.1.1', '1.1.0']
+            );
+            for (const [script, args] of [
+                ['build-release-index.mjs', ['--check']],
+                ['build-release-notes.mjs', ['--consume']],
+            ]) {
+                const result = run(dir, script, args);
+                assert.equal(
+                    result.status,
+                    0,
+                    `${prefix}${fence}: ${result.stderr}`
+                );
+            }
+        }
+    }
+});
+
 test('HTML comments hide structural examples while inline and indented code remain literal', () => {
     const source =
         '# 1.2.0 (2026-12-07)\n\n### Features\n- **playback** — Before the comment.\n<!--\n# 9.9.9 (2026-12-07)\n### Fixes\n- **playback** — Hidden change.\n<!-- release-notes-digest: invalid -->\n\n### Features\n- **playback** — A literal `<!--` token.\n- **playback** — After the token.\n    <!--\n- **playback** — After indented code.\n';

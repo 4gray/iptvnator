@@ -83,8 +83,8 @@ never use the development/nightly version for this pin.
 
 ## Failure Safety
 
-Missing CHANGELOG section: regenerate, commit, delete the bad tag locally and
-remotely only after resolving its exact target, then retag. Never publish a
+Missing CHANGELOG section: verify the exact failed tag and target, remove that
+unpublished tag locally and remotely, regenerate, commit, then retag. Never publish a
 draft until the source archive and Snap contract pass.
 
 Canonical source: `.agents/skills/`; Claude Code follows a symlink.

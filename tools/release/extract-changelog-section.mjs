@@ -202,7 +202,7 @@ export function runExtractorCli(changelog, args) {
             stdout: '',
             stderr: `${[
                 `CHANGELOG.md has no section for ${options.version}.`,
-                'The release flow writes it before tagging:',
+                'For an unpublished failed release, verify the exact tag and target, then remove that tag locally and remotely before regeneration.',
                 '  pnpm run release:notes:changelog',
                 '  node tools/release/build-release-notes.mjs --consume',
                 'Commit the changelog, then re-tag.',
