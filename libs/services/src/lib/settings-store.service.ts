@@ -29,6 +29,7 @@ import {
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
     normalizeParentalLockRelockMinutes,
+    normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
 import {
@@ -70,6 +71,8 @@ export const SettingsStore = signalStore(
         resolvedEpgOffsetMinutes: computed(() =>
             normalizeEpgOffsetMinutes(store.epgOffsetMinutes?.())
         ),
+        /** Settings → Labs with defaults applied; every lab off when unset. */
+        resolvedLabs: computed(() => normalizeLabsSettings(store.labs?.())),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);
@@ -112,6 +115,7 @@ export const SettingsStore = signalStore(
                             dashboardRails: normalizeDashboardRailsSettings(
                                 storedSettings.dashboardRails
                             ),
+                            labs: normalizeLabsSettings(storedSettings.labs),
                             parentalLockEnabled:
                                 storedSettings.parentalLockEnabled === true,
                             parentalLockRelockMinutes:

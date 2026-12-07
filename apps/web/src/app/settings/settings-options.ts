@@ -172,6 +172,8 @@ export interface SettingsSectionVisibility {
     supportsAndroidSettings?: boolean;
     /** The profiles UI is on and the connected server supports profiles. */
     supportsProfiles?: boolean;
+    /** Settings → Labs → Explore is on: its options page joins the nav. */
+    labExplore?: boolean;
 }
 
 export function buildSettingsSectionNavItems({
@@ -180,6 +182,7 @@ export function buildSettingsSectionNavItems({
     supportsServerStorage,
     supportsAndroidSettings = false,
     supportsProfiles = false,
+    labExplore = false,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
@@ -187,6 +190,7 @@ export function buildSettingsSectionNavItems({
         'server-storage': supportsServerStorage,
         'android-settings': supportsAndroidSettings,
         profiles: supportsProfiles,
+        'lab-explore': labExplore,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

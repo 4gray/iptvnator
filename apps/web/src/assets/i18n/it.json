@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Per modificare o rimuovere il PIN di {{name}} serve il PIN attuale.",
             "PARENTAL_TITLE": "PIN parentale richiesto",
             "PARENTAL_DESCRIPTION": "Questo profilo bambini è protetto dal controllo parentale."
+        },
+        "NAV_GROUP_LABS": "Laboratorio",
+        "NAV_LABS": "Esperimenti",
+        "NAV_EXPLORE": "Esplora",
+        "LABS": {
+            "TITLE": "Laboratorio",
+            "DESCRIPTION": "Funzioni che stiamo ancora provando. Restano spente finché non le attivi e possono cambiare o sparire.",
+            "EXPLORE": "Esplora",
+            "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
+            "EXPLORE_NEEDS": "Richiede i metadati TMDB. Il confronto con la tua libreria funziona nell’app desktop con fonti Xtream.",
+            "EXPERIMENTAL": "Sperimentale",
+            "OPEN_EXPLORE": "Apri Esplora",
+            "OPTIONS": "Opzioni",
+            "NOTE": "Le impostazioni del laboratorio si applicano subito e restano su questo dispositivo."
+        },
+        "EXPLORE": {
+            "TITLE": "Esplora",
+            "DESCRIPTION": "Opzioni della mappa Esplora. Si applicano subito.",
+            "NEEDS_TMDB": "I metadati TMDB sono disattivati",
+            "NEEDS_TMDB_DESCRIPTION": "Esplora prende i collegamenti da TMDB. Attiva i metadati TMDB per usarlo.",
+            "OPEN_TMDB": "Apri impostazioni TMDB",
+            "MAX_LINKS": "Collegamenti sulla mappa",
+            "MAX_LINKS_DESCRIPTION": "Quante persone e titoli circondano quello al centro.",
+            "LINKS_COUNT": "{{count}} collegamenti",
+            "AVAILABLE_ONLY": "Solo i titoli che ho",
+            "AVAILABLE_ONLY_DESCRIPTION": "Nascondi film e serie che nessuna delle tue fonti ha. Le persone restano sempre sulla mappa."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Preferiti, cronologia di visione, categorie nascoste e avanzamento di riproduzione vengono preparati per il ripristino dopo la sincronizzazione.",
             "XTREAM_REFRESH_PROGRESS": "Record locali elaborati: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio live",
-            "MORE_ACTIONS": "Altre azioni"
+            "MORE_ACTIONS": "Altre azioni",
+            "RAIL_EXPLORE": "Esplora"
         },
         "SOURCES": {
             "TITLE": "Sorgenti",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Puoi continuare con il profilo predefinito.",
             "LEAVE_KIDS_TITLE": "Esci dal profilo bambini",
             "LEAVE_KIDS_DESCRIPTION": "Inserisci il PIN parentale per passare a un altro profilo."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Esplora",
+        "LAB": "Laboratorio",
+        "TRAIL": "Il tuo percorso",
+        "MAP_LABEL": "Collegamenti di {{title}}",
+        "TMDB_OFF": "Attiva TMDB per esplorare",
+        "TMDB_OFF_DESCRIPTION": "Esplora prende attori, registi e titoli simili da TMDB.",
+        "OPEN_TMDB_SETTINGS": "Apri impostazioni TMDB",
+        "ERROR": "Impossibile caricare i collegamenti",
+        "ERROR_DESCRIPTION": "TMDB non ha risposto. Controlla la connessione e riprova.",
+        "NOT_FOUND": "Niente da esplorare qui",
+        "NOT_FOUND_DESCRIPTION": "TMDB non ha una scheda per questo titolo, quindi non ci sono collegamenti.",
+        "START_TITLE": "Da dove iniziare",
+        "START_DESCRIPTION": "Scegli un titolo di tendenza questa settimana o usa «Esplora collegamenti» nel menu di un film.",
+        "PERSON_AVAILABLE": "{{count}} di questi titoli sono nelle tue fonti",
+        "IN_SOURCE": "Presente in {{source}}",
+        "OPEN": "Apri",
+        "NOT_IN_SOURCES": "Non nelle tue fonti",
+        "OPEN_IN": "Apri {{title}} in {{source}}",
+        "TMDB_CREDIT": "Collegamenti da TMDB.",
+        "MENU_ACTION": "Esplora collegamenti",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persona"
+        },
+        "RELATION": {
+            "CAST": "Interpreti",
+            "DIRECTOR": "Regia",
+            "CREATOR": "Creata da",
+            "SIMILAR": "Simili",
+            "ACTED_IN": "Noto per",
+            "DIRECTED": "Ha diretto"
         }
     }
 }

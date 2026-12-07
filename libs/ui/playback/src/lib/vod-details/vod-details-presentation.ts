@@ -40,6 +40,7 @@ export const VOD_DETAILS_MENU_ACTION = {
     ExternalPlayer: 'external-player',
     StartOver: 'start-over',
     ResetProgress: 'reset-progress',
+    Explore: 'explore',
 } as const;
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -230,4 +231,49 @@ export function labelOf(
     translate: Translate
 ): string | null {
     return label ? translate(label.key, label.params) : null;
+}
+
+/**
+ * Settings → Labs → Explore adds "Explore connections" as the menu's last
+ * section while the lab is on.
+ */
+export function appendExploreMenuSection(
+    sections: VodMoreMenuSection[],
+    exploreEnabled: boolean
+): VodMoreMenuSection[] {
+    if (!exploreEnabled) return sections;
+    return [
+        ...sections,
+        {
+            items: [
+                {
+                    id: VOD_DETAILS_MENU_ACTION.Explore,
+                    labelKey: 'EXPLORE.MENU_ACTION',
+                    icon: 'hub',
+                    testId: 'vod-menu-explore',
+                },
+            ],
+        },
+    ];
+}
+
+/**
+ * Query of `/workspace/explore` for a details page: its TMDB id when known,
+ * otherwise its title and year for Explore to resolve.
+ */
+export function buildExploreQueryParams(input: {
+    tmdbId: number | null;
+    mediaType: 'movie' | 'tv';
+    title: string;
+    year?: string | null;
+}): Record<string, string> {
+    if (input.tmdbId && input.tmdbId > 0) {
+        const node = `${input.mediaType}:${input.tmdbId}`;
+        return { node, path: node };
+    }
+    return {
+        kind: input.mediaType,
+        title: input.title,
+        ...(input.year ? { year: input.year } : {}),
+    };
 }

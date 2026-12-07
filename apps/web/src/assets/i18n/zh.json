@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "更改或移除 {{name}} 的 PIN 码需要输入当前 PIN 码。",
             "PARENTAL_TITLE": "需要家长 PIN 码",
             "PARENTAL_DESCRIPTION": "此儿童个人资料受家长控制保护。"
+        },
+        "NAV_GROUP_LABS": "实验室",
+        "NAV_LABS": "实验功能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "实验室",
+            "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "EXPLORE_NEEDS": "需要 TMDB 元数据。与媒体库的匹配仅在使用 Xtream 来源的桌面应用中可用。",
+            "EXPERIMENTAL": "实验性",
+            "OPEN_EXPLORE": "打开探索",
+            "OPTIONS": "选项",
+            "NOTE": "实验室设置立即生效，并保存在此设备上。"
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索地图的选项，立即生效。",
+            "NEEDS_TMDB": "TMDB 元数据已关闭",
+            "NEEDS_TMDB_DESCRIPTION": "探索的关联来自 TMDB。请开启 TMDB 元数据后使用。",
+            "OPEN_TMDB": "打开 TMDB 设置",
+            "MAX_LINKS": "地图上的关联数",
+            "MAX_LINKS_DESCRIPTION": "围绕中心作品的人物和作品数量。",
+            "LINKS_COUNT": "{{count}} 个关联",
+            "AVAILABLE_ONLY": "只显示我有的作品",
+            "AVAILABLE_ONLY_DESCRIPTION": "隐藏所有来源中都没有的电影和剧集。人物始终保留在地图上。"
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "收藏、观看历史、隐藏分类和播放进度会保留，以便同步后恢复。",
             "XTREAM_REFRESH_PROGRESS": "已处理本地记录：{{current}} / {{total}}",
             "RAIL_RADIO": "电台",
-            "MORE_ACTIONS": "更多操作"
+            "MORE_ACTIONS": "更多操作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "源",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "你可以继续使用默认个人资料。",
             "LEAVE_KIDS_TITLE": "退出儿童个人资料",
             "LEAVE_KIDS_DESCRIPTION": "输入家长 PIN 码以切换到其他个人资料。"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "实验室",
+        "TRAIL": "你的路径",
+        "MAP_LABEL": "{{title}} 的关联",
+        "TMDB_OFF": "开启 TMDB 以开始探索",
+        "TMDB_OFF_DESCRIPTION": "探索从 TMDB 获取演员、导演和相似作品。",
+        "OPEN_TMDB_SETTINGS": "打开 TMDB 设置",
+        "ERROR": "无法加载关联",
+        "ERROR_DESCRIPTION": "TMDB 没有响应。请检查网络连接后重试。",
+        "NOT_FOUND": "这里没有可探索的内容",
+        "NOT_FOUND_DESCRIPTION": "TMDB 中没有该作品的条目，因此无法显示关联。",
+        "START_TITLE": "从哪里开始",
+        "START_DESCRIPTION": "从本周热门中选择一部作品，或在任意电影的菜单中选择“探索关联”。",
+        "PERSON_AVAILABLE": "其中 {{count}} 部在你的来源中",
+        "IN_SOURCE": "在 {{source}} 中",
+        "OPEN": "打开",
+        "NOT_IN_SOURCES": "不在你的来源中",
+        "OPEN_IN": "在 {{source}} 中打开 {{title}}",
+        "TMDB_CREDIT": "关联数据来自 TMDB。",
+        "MENU_ACTION": "探索关联",
+        "KIND": {
+            "MOVIE": "电影",
+            "TV": "剧集",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "演员",
+            "DIRECTOR": "导演",
+            "CREATOR": "主创",
+            "SIMILAR": "相似作品",
+            "ACTED_IN": "代表作品",
+            "DIRECTED": "执导作品"
         }
     }
 }

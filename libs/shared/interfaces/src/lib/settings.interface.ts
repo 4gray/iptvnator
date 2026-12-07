@@ -1,4 +1,5 @@
 import type { AppUpdateChannel } from './app-update-channel.util';
+import type { LabsSettings } from './labs-settings';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
 import { ThemeAccent } from './theme-accent';
@@ -340,6 +341,12 @@ export interface Settings {
      * counts as interaction. Default 15.
      */
     parentalLockRelockMinutes?: ParentalLockRelockMinutes;
+    /**
+     * Settings → Labs: experimental features, all off by default and
+     * switched immediately (not through the staged settings form). See
+     * `labs-settings.ts`.
+     */
+    labs?: LabsSettings;
 }
 
 export type ParentalLockRelockMinutes = 0 | 5 | 15 | 30 | 60;

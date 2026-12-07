@@ -21,6 +21,7 @@ import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     parseWorkspaceShellRoute,
@@ -43,6 +44,7 @@ export class WorkspaceShellRouteStateService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly favoriteFolders = inject(WorkspaceFavoriteFoldersPanel);
+    private readonly settingsStore = inject(SettingsStore);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -103,6 +105,15 @@ export class WorkspaceShellRouteStateService {
             path: ['/workspace/global-recent'],
             exact: true,
         });
+
+        // Settings → Labs → Explore; the link exists only while the lab is on.
+        if (this.settingsStore.labs?.()?.explore === true) {
+            links.push({
+                icon: 'hub',
+                tooltip: this.translateText('WORKSPACE.SHELL.RAIL_EXPLORE'),
+                path: ['/workspace/explore'],
+            });
+        }
 
         return links;
     });

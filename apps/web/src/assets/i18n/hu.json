@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "{{name}} PIN-kódjának módosításához vagy eltávolításához adja meg a jelenlegi kódot.",
             "PARENTAL_TITLE": "Szülői PIN-kód szükséges",
             "PARENTAL_DESCRIPTION": "Ezt a gyermekprofilt a szülői felügyelet védi."
+        },
+        "NAV_GROUP_LABS": "Labor",
+        "NAV_LABS": "Kísérletek",
+        "NAV_EXPLORE": "Felfedezés",
+        "LABS": {
+            "TITLE": "Labor",
+            "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
+            "EXPLORE": "Felfedezés",
+            "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
+            "EXPLORE_NEEDS": "TMDB-metaadatok szükségesek. A könyvtárral való egyeztetés az asztali alkalmazásban, Xtream-forrásokkal működik.",
+            "EXPERIMENTAL": "Kísérleti",
+            "OPEN_EXPLORE": "Felfedezés megnyitása",
+            "OPTIONS": "Beállítások",
+            "NOTE": "A labor beállításai azonnal érvényesek, és ezen az eszközön maradnak."
+        },
+        "EXPLORE": {
+            "TITLE": "Felfedezés",
+            "DESCRIPTION": "A felfedezőtérkép beállításai. Azonnal érvényesek.",
+            "NEEDS_TMDB": "A TMDB-metaadatok ki vannak kapcsolva",
+            "NEEDS_TMDB_DESCRIPTION": "A Felfedezés a TMDB-ből veszi a kapcsolatokat. Kapcsold be a TMDB-metaadatokat a használatához.",
+            "OPEN_TMDB": "TMDB-beállítások megnyitása",
+            "MAX_LINKS": "Kapcsolatok a térképen",
+            "MAX_LINKS_DESCRIPTION": "Hány ember és cím veszi körül a középen lévőt.",
+            "LINKS_COUNT": "{{count}} kapcsolat",
+            "AVAILABLE_ONLY": "Csak a meglévő címek",
+            "AVAILABLE_ONLY_DESCRIPTION": "Elrejti azokat a filmeket és sorozatokat, amelyek egyik forrásodban sincsenek meg. Az emberek mindig a térképen maradnak."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "A kedvencek, a megtekintési előzmények, a rejtett kategóriák és a lejátszási előrehaladás megőrzése, hogy a szinkronizálás után visszaállíthatók legyenek.",
             "XTREAM_REFRESH_PROGRESS": "Feldolgozott helyi bejegyzések: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádió",
-            "MORE_ACTIONS": "További műveletek"
+            "MORE_ACTIONS": "További műveletek",
+            "RAIL_EXPLORE": "Felfedezés"
         },
         "SOURCES": {
             "TITLE": "Források",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Folytathatja az alapértelmezett profillal.",
             "LEAVE_KIDS_TITLE": "Kilépés a gyermekprofilból",
             "LEAVE_KIDS_DESCRIPTION": "A profilváltáshoz adja meg a szülői PIN-kódot."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Felfedezés",
+        "LAB": "Labor",
+        "TRAIL": "Az utad",
+        "MAP_LABEL": "{{title}} kapcsolatai",
+        "TMDB_OFF": "Kapcsold be a TMDB-t a felfedezéshez",
+        "TMDB_OFF_DESCRIPTION": "A Felfedezés a színészeket, rendezőket és hasonló címeket a TMDB-ből veszi.",
+        "OPEN_TMDB_SETTINGS": "TMDB-beállítások megnyitása",
+        "ERROR": "Nem sikerült betölteni a kapcsolatokat",
+        "ERROR_DESCRIPTION": "A TMDB nem válaszolt. Ellenőrizd a kapcsolatot, és próbáld újra.",
+        "NOT_FOUND": "Itt nincs mit felfedezni",
+        "NOT_FOUND_DESCRIPTION": "A TMDB-ben nincs bejegyzés erről a címről, így nincs megjeleníthető kapcsolat.",
+        "START_TITLE": "Hol kezdjük",
+        "START_DESCRIPTION": "Válassz egy címet a heti népszerűek közül, vagy használd a „Kapcsolatok felfedezése” menüpontot bármelyik filmnél.",
+        "PERSON_AVAILABLE": "Ezek közül {{count}} cím megvan a forrásaidban",
+        "IN_SOURCE": "Itt: {{source}}",
+        "OPEN": "Megnyitás",
+        "NOT_IN_SOURCES": "Nincs meg a forrásaidban",
+        "OPEN_IN": "{{title}} megnyitása itt: {{source}}",
+        "TMDB_CREDIT": "Kapcsolatok a TMDB-ből.",
+        "MENU_ACTION": "Kapcsolatok felfedezése",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Sorozat",
+            "PERSON": "Személy"
+        },
+        "RELATION": {
+            "CAST": "Szereplők",
+            "DIRECTOR": "Rendező",
+            "CREATOR": "Alkotók",
+            "SIMILAR": "Hasonlók",
+            "ACTED_IN": "Ismert munkái",
+            "DIRECTED": "Rendezései"
         }
     }
 }

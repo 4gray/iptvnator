@@ -1,0 +1,270 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    ExploreAvailability,
+    ExploreGraph,
+    ExploreGraphService,
+    ExploreNode,
+    exploreNodeKey,
+    nextExploreTrail,
+    parseExploreNodeKey,
+    parseExploreTrail,
+    SettingsStore,
+    TmdbEnrichmentService,
+} from '@iptvnator/services';
+import {
+    CatalogTitleMatch,
+    ExploreLabOptions,
+    extractYear,
+} from '@iptvnator/shared/interfaces';
+import {
+    ExploreTrailStep,
+    ExploreViewComponent,
+    ExploreViewState,
+} from '@iptvnator/ui/shared-portals';
+
+/** Titles fetched per ring when only available ones are kept. */
+const AVAILABLE_ONLY_POOL = 40;
+const SEED_COUNT = 18;
+
+/**
+ * `/workspace/explore` (Settings → Labs → Explore). Query parameters carry
+ * the state so Back, reload and links work: `node` is the centre
+ * (`movie:603`), `path` the trail, and `kind`/`title`/`year` hand over a
+ * details page's title when it has no TMDB id yet.
+ */
+@Component({
+    selector: 'app-explore-route',
+    imports: [ExploreViewComponent],
+    template: `<app-explore-view
+        [state]="state()"
+        [graph]="graph()"
+        [availability]="availability()"
+        [trail]="trail()"
+        [seeds]="seeds()"
+        [canMatchLibrary]="explore.canMatchLibrary"
+        [isMatching]="isMatching()"
+        (nodeSelected)="select($event)"
+        (trailSelected)="selectKey($event)"
+        (matchOpened)="open($event)"
+        (settingsRequested)="openSettings($event)"
+        (retry)="reload()"
+        (backClicked)="goBack()"
+    />`,
+    styles: [':host { display: block; height: 100%; min-height: 0; }'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ExploreRouteComponent {
+    readonly explore = inject(ExploreGraphService);
+    private readonly tmdb = inject(TmdbEnrichmentService);
+    private readonly settings = inject(SettingsStore);
+    private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly backNavigation = inject(WorkspaceBackNavigationService);
+
+    private readonly params = toSignal(this.route.queryParamMap, {
+        initialValue: this.route.snapshot.queryParamMap,
+    });
+    private readonly centreKey = computed(() =>
+        parseExploreNodeKey(this.params().get('node'))
+    );
+    private readonly trailKeys = computed(() => {
+        const keys = parseExploreTrail(this.params().get('path'));
+        const centre = this.centreKey();
+        if (!centre) return keys;
+        const key = exploreNodeKey(centre.kind, centre.tmdbId);
+        return keys[keys.length - 1] === key
+            ? keys
+            : nextExploreTrail(keys, key);
+    });
+    private readonly options = computed(
+        () => this.settings.resolvedLabs().exploreOptions
+    );
+    /** Titles of nodes seen this session, for the trail labels. */
+    private readonly labels = signal(new Map<string, string>());
+    private readonly reloads = signal(0);
+    private request = 0;
+
+    readonly state = signal<ExploreViewState>('loading');
+    readonly graph = signal<ExploreGraph | null>(null);
+    readonly availability = signal<ExploreAvailability>(new Map());
+    readonly isMatching = signal(false);
+    readonly seeds = signal<ExploreNode[]>([]);
+
+    readonly trail = computed<ExploreTrailStep[]>(() =>
+        this.trailKeys().map((key) => ({
+            key,
+            title: this.labels().get(key) ?? '…',
+        }))
+    );
+
+    constructor() {
+        effect(() => {
+            const centre = this.centreKey();
+            const params = this.params();
+            const options = this.options();
+            this.reloads();
+            untracked(() => void this.run(centre, params, options));
+        });
+    }
+
+    select(node: ExploreNode): void {
+        this.remember([node]);
+        this.selectKey(node.key);
+    }
+
+    selectKey(key: string): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {
+                node: key,
+                path: nextExploreTrail(this.trailKeys(), key).join(','),
+            },
+        });
+    }
+
+    open(match: CatalogTitleMatch): void {
+        void this.router.navigate([
+            '/workspace/xtreams',
+            match.playlistId,
+            match.type === 'movie' ? 'vod' : 'series',
+            match.categoryId,
+            match.xtreamId,
+        ]);
+    }
+
+    openSettings(section: 'tmdb' | 'explore'): void {
+        void this.router.navigate(['/workspace/settings', section]);
+    }
+
+    reload(): void {
+        this.reloads.update((count) => count + 1);
+    }
+
+    goBack(): void {
+        this.backNavigation.back(() => '/workspace/sources');
+    }
+
+    private async run(
+        centre: ReturnType<typeof parseExploreNodeKey>,
+        params: ParamMap,
+        options: ExploreLabOptions
+    ): Promise<void> {
+        const request = ++this.request;
+        const current = () => request === this.request;
+        if (!this.explore.tmdbEnabled) {
+            this.state.set('tmdb-off');
+            return;
+        }
+        this.state.set('loading');
+        try {
+            if (!centre) {
+                const kind = params.get('kind');
+                const title = params.get('title')?.trim();
+                if ((kind === 'movie' || kind === 'tv') && title) {
+                    const year = extractYear(params.get('year') ?? '');
+                    const id = await this.explore.resolve(kind, title, year);
+                    if (!current()) return;
+                    if (id) {
+                        this.selectReplacing(exploreNodeKey(kind, id));
+                    } else {
+                        this.state.set('not-found');
+                    }
+                    return;
+                }
+                await this.loadSeeds(current);
+                return;
+            }
+            await this.loadGraph(centre.kind, centre.tmdbId, options, current);
+        } catch {
+            if (current()) this.state.set('error');
+        }
+    }
+
+    private async loadGraph(
+        kind: ExploreNode['kind'],
+        tmdbId: number,
+        options: ExploreLabOptions,
+        current: () => boolean
+    ): Promise<void> {
+        const filter = options.availableOnly && this.explore.canMatchLibrary;
+        const graph = await this.explore.load(
+            kind,
+            tmdbId,
+            filter ? AVAILABLE_ONLY_POOL : options.maxLinks
+        );
+        if (!current()) return;
+        if (!graph) {
+            this.state.set('not-found');
+            return;
+        }
+        this.remember([graph.centre, ...graph.links.map((link) => link.node)]);
+        this.availability.set(new Map());
+        this.graph.set(
+            filter
+                ? { ...graph, links: graph.links.slice(0, options.maxLinks) }
+                : graph
+        );
+        this.state.set('ready');
+        if (!this.explore.canMatchLibrary) return;
+        this.isMatching.set(true);
+        const availability = await this.explore
+            .availability([graph.centre, ...graph.links.map((l) => l.node)])
+            .finally(() => current() && this.isMatching.set(false));
+        if (!current()) return;
+        this.availability.set(availability);
+        if (filter) {
+            this.graph.set({
+                ...graph,
+                links: graph.links
+                    .filter(
+                        (link) =>
+                            link.node.kind === 'person' ||
+                            availability.has(link.node.key)
+                    )
+                    .slice(0, options.maxLinks),
+            });
+        }
+    }
+
+    private async loadSeeds(current: () => boolean): Promise<void> {
+        const trending = await this.tmdb.getTrendingWeek(SEED_COUNT);
+        if (!current()) return;
+        const seeds = trending.map<ExploreNode>((entry) => ({
+            key: exploreNodeKey(entry.mediaType, entry.tmdbId),
+            kind: entry.mediaType,
+            tmdbId: entry.tmdbId,
+            title: entry.title,
+            year: entry.year,
+            imageUrl: entry.posterUrl,
+        }));
+        this.remember(seeds);
+        this.seeds.set(seeds);
+        this.graph.set(null);
+        this.state.set('start');
+    }
+
+    private selectReplacing(key: string): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            replaceUrl: true,
+            queryParams: { node: key, path: key },
+        });
+    }
+
+    private remember(nodes: readonly ExploreNode[]): void {
+        const next = new Map(this.labels());
+        for (const node of nodes) if (node.title) next.set(node.key, node.title);
+        this.labels.set(next);
+    }
+}

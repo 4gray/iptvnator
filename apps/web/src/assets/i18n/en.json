@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Changing or removing the PIN of {{name}} needs its current PIN.",
             "PARENTAL_TITLE": "Parental PIN needed",
             "PARENTAL_DESCRIPTION": "This kids profile is protected by the parental lock."
+        },
+        "NAV_GROUP_LABS": "Labs",
+        "NAV_LABS": "Experiments",
+        "NAV_EXPLORE": "Explore",
+        "LABS": {
+            "TITLE": "Labs",
+            "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
+            "EXPLORE": "Explore",
+            "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
+            "EXPLORE_NEEDS": "Needs TMDB metadata. Matching against your library works in the desktop app with Xtream sources.",
+            "EXPERIMENTAL": "Experimental",
+            "OPEN_EXPLORE": "Open Explore",
+            "OPTIONS": "Options",
+            "NOTE": "Labs settings apply at once and stay on this device."
+        },
+        "EXPLORE": {
+            "TITLE": "Explore",
+            "DESCRIPTION": "Options for the Explore map. They apply at once.",
+            "NEEDS_TMDB": "TMDB metadata is off",
+            "NEEDS_TMDB_DESCRIPTION": "Explore gets its connections from TMDB. Turn on TMDB metadata to use it.",
+            "OPEN_TMDB": "Open TMDB settings",
+            "MAX_LINKS": "Links on the map",
+            "MAX_LINKS_DESCRIPTION": "How many people and titles surround the one in the middle.",
+            "LINKS_COUNT": "{{count}} links",
+            "AVAILABLE_ONLY": "Only titles I have",
+            "AVAILABLE_ONLY_DESCRIPTION": "Hide movies and series none of your sources has. People always stay on the map."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Keeping favorites, watch history, hidden categories, and playback progress ready for restore after sync.",
             "XTREAM_REFRESH_PROGRESS": "Local records processed: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio",
-            "MORE_ACTIONS": "More actions"
+            "MORE_ACTIONS": "More actions",
+            "RAIL_EXPLORE": "Explore"
         },
         "SOURCES": {
             "TITLE": "Sources",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "You can continue with the Default profile.",
             "LEAVE_KIDS_TITLE": "Leave the kids profile",
             "LEAVE_KIDS_DESCRIPTION": "Enter the parental PIN to switch to another profile."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Explore",
+        "LAB": "Labs",
+        "TRAIL": "Your path",
+        "MAP_LABEL": "Connections of {{title}}",
+        "TMDB_OFF": "Turn on TMDB to explore",
+        "TMDB_OFF_DESCRIPTION": "Explore gets actors, directors and similar titles from TMDB.",
+        "OPEN_TMDB_SETTINGS": "Open TMDB settings",
+        "ERROR": "Connections could not be loaded",
+        "ERROR_DESCRIPTION": "TMDB did not answer. Check the connection and try again.",
+        "NOT_FOUND": "Nothing to explore here",
+        "NOT_FOUND_DESCRIPTION": "TMDB has no entry for this title, so there are no connections to show.",
+        "START_TITLE": "Where to start",
+        "START_DESCRIPTION": "Pick a title from this week's trending, or choose Explore connections in the menu of any movie.",
+        "PERSON_AVAILABLE": "{{count}} of these titles are in your sources",
+        "IN_SOURCE": "In {{source}}",
+        "OPEN": "Open",
+        "NOT_IN_SOURCES": "Not in your sources",
+        "OPEN_IN": "Open {{title}} in {{source}}",
+        "TMDB_CREDIT": "Connections from TMDB.",
+        "MENU_ACTION": "Explore connections",
+        "KIND": {
+            "MOVIE": "Movie",
+            "TV": "Series",
+            "PERSON": "Person"
+        },
+        "RELATION": {
+            "CAST": "Cast",
+            "DIRECTOR": "Director",
+            "CREATOR": "Created by",
+            "SIMILAR": "Similar",
+            "ACTED_IN": "Known for",
+            "DIRECTED": "Directed"
         }
     }
 }

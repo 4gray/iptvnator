@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Voor het wijzigen of verwijderen van de pincode van {{name}} is de huidige pincode nodig.",
             "PARENTAL_TITLE": "Ouderpincode nodig",
             "PARENTAL_DESCRIPTION": "Dit kinderprofiel wordt beschermd door het ouderlijk toezicht."
+        },
+        "NAV_GROUP_LABS": "Lab",
+        "NAV_LABS": "Experimenten",
+        "NAV_EXPLORE": "Verkennen",
+        "LABS": {
+            "TITLE": "Lab",
+            "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
+            "EXPLORE": "Verkennen",
+            "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
+            "EXPLORE_NEEDS": "Vereist TMDB-metadata. Vergelijken met je bibliotheek werkt in de desktopapp met Xtream-bronnen.",
+            "EXPERIMENTAL": "Experimenteel",
+            "OPEN_EXPLORE": "Verkennen openen",
+            "OPTIONS": "Opties",
+            "NOTE": "Lab-instellingen gelden meteen en blijven op dit apparaat."
+        },
+        "EXPLORE": {
+            "TITLE": "Verkennen",
+            "DESCRIPTION": "Opties voor de verkenkaart. Ze gelden meteen.",
+            "NEEDS_TMDB": "TMDB-metadata staat uit",
+            "NEEDS_TMDB_DESCRIPTION": "Verkennen haalt zijn verbanden uit TMDB. Zet TMDB-metadata aan om het te gebruiken.",
+            "OPEN_TMDB": "TMDB-instellingen openen",
+            "MAX_LINKS": "Verbanden op de kaart",
+            "MAX_LINKS_DESCRIPTION": "Hoeveel mensen en titels de titel in het midden omringen.",
+            "LINKS_COUNT": "{{count}} verbanden",
+            "AVAILABLE_ONLY": "Alleen titels die ik heb",
+            "AVAILABLE_ONLY_DESCRIPTION": "Verberg films en series die geen van je bronnen heeft. Mensen blijven altijd op de kaart."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favorieten, kijkgeschiedenis, verborgen categorieën en afspeelvoortgang worden klaargezet voor herstel na de synchronisatie.",
             "XTREAM_REFRESH_PROGRESS": "Lokale records verwerkt: {{current}} / {{total}}",
             "RAIL_RADIO": "Radiozenders",
-            "MORE_ACTIONS": "Meer acties"
+            "MORE_ACTIONS": "Meer acties",
+            "RAIL_EXPLORE": "Verkennen"
         },
         "SOURCES": {
             "TITLE": "Bronnen",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Je kunt doorgaan met het standaardprofiel.",
             "LEAVE_KIDS_TITLE": "Kinderprofiel verlaten",
             "LEAVE_KIDS_DESCRIPTION": "Voer de ouderpincode in om naar een ander profiel te wisselen."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Verkennen",
+        "LAB": "Lab",
+        "TRAIL": "Jouw route",
+        "MAP_LABEL": "Verbanden van {{title}}",
+        "TMDB_OFF": "Zet TMDB aan om te verkennen",
+        "TMDB_OFF_DESCRIPTION": "Verkennen haalt acteurs, regisseurs en vergelijkbare titels uit TMDB.",
+        "OPEN_TMDB_SETTINGS": "TMDB-instellingen openen",
+        "ERROR": "Verbanden konden niet worden geladen",
+        "ERROR_DESCRIPTION": "TMDB antwoordde niet. Controleer de verbinding en probeer het opnieuw.",
+        "NOT_FOUND": "Hier valt niets te verkennen",
+        "NOT_FOUND_DESCRIPTION": "TMDB heeft geen vermelding voor deze titel, dus er zijn geen verbanden.",
+        "START_TITLE": "Waar te beginnen",
+        "START_DESCRIPTION": "Kies een titel uit de trends van deze week of kies ‘Verbanden verkennen’ in het menu van een film.",
+        "PERSON_AVAILABLE": "{{count}} van deze titels staan in je bronnen",
+        "IN_SOURCE": "Aanwezig in {{source}}",
+        "OPEN": "Openen",
+        "NOT_IN_SOURCES": "Niet in je bronnen",
+        "OPEN_IN": "{{title}} openen in {{source}}",
+        "TMDB_CREDIT": "Verbanden van TMDB.",
+        "MENU_ACTION": "Verbanden verkennen",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persoon"
+        },
+        "RELATION": {
+            "CAST": "Rolverdeling",
+            "DIRECTOR": "Regie",
+            "CREATOR": "Gemaakt door",
+            "SIMILAR": "Vergelijkbaar",
+            "ACTED_IN": "Bekend van",
+            "DIRECTED": "Regisseerde"
         }
     }
 }

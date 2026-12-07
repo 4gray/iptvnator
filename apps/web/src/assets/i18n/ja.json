@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "{{name}} の PIN を変更または削除するには、現在の PIN が必要です。",
             "PARENTAL_TITLE": "ペアレンタル PIN が必要です",
             "PARENTAL_DESCRIPTION": "このキッズプロフィールはペアレンタルロックで保護されています。"
+        },
+        "NAV_GROUP_LABS": "ラボ",
+        "NAV_LABS": "実験的機能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "ラボ",
+            "DESCRIPTION": "試験中の機能です。オンにするまでオフのままで、変更や廃止の可能性があります。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "映画・シリーズ・人物のつながりを、あなたのソースにあるものと合わせて示すマップです。好きな作品から始めて、出演者・監督・似た作品をたどれます。",
+            "EXPLORE_NEEDS": "TMDB メタデータが必要です。ライブラリとの照合は Xtream ソースを使うデスクトップアプリで動作します。",
+            "EXPERIMENTAL": "試験運用",
+            "OPEN_EXPLORE": "探索を開く",
+            "OPTIONS": "オプション",
+            "NOTE": "ラボの設定はすぐに反映され、このデバイスに保存されます。"
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索マップのオプションです。すぐに反映されます。",
+            "NEEDS_TMDB": "TMDB メタデータがオフです",
+            "NEEDS_TMDB_DESCRIPTION": "探索はつながりを TMDB から取得します。使うには TMDB メタデータをオンにしてください。",
+            "OPEN_TMDB": "TMDB 設定を開く",
+            "MAX_LINKS": "マップ上のつながり",
+            "MAX_LINKS_DESCRIPTION": "中央の作品を囲む人物と作品の数です。",
+            "LINKS_COUNT": "{{count}} 件",
+            "AVAILABLE_ONLY": "持っている作品のみ",
+            "AVAILABLE_ONLY_DESCRIPTION": "どのソースにもない映画とシリーズを隠します。人物は常にマップに残ります。"
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "お気に入り、視聴履歴、非表示カテゴリ、再生進捗を同期後に復元できるよう準備しています。",
             "XTREAM_REFRESH_PROGRESS": "処理済みローカルレコード: {{current}} / {{total}}",
             "RAIL_RADIO": "ラジオ",
-            "MORE_ACTIONS": "その他の操作"
+            "MORE_ACTIONS": "その他の操作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "ソース",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "デフォルトのプロフィールで続行できます。",
             "LEAVE_KIDS_TITLE": "キッズプロフィールを終了",
             "LEAVE_KIDS_DESCRIPTION": "別のプロフィールに切り替えるには、ペアレンタル PIN を入力してください。"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "ラボ",
+        "TRAIL": "たどった道",
+        "MAP_LABEL": "{{title}} のつながり",
+        "TMDB_OFF": "探索するには TMDB をオンに",
+        "TMDB_OFF_DESCRIPTION": "探索は出演者・監督・似た作品を TMDB から取得します。",
+        "OPEN_TMDB_SETTINGS": "TMDB 設定を開く",
+        "ERROR": "つながりを読み込めませんでした",
+        "ERROR_DESCRIPTION": "TMDB から応答がありません。接続を確認して、もう一度お試しください。",
+        "NOT_FOUND": "ここには探索するものがありません",
+        "NOT_FOUND_DESCRIPTION": "TMDB にこの作品の情報がないため、つながりを表示できません。",
+        "START_TITLE": "どこから始める？",
+        "START_DESCRIPTION": "今週のトレンドから作品を選ぶか、映画のメニューで「つながりを探索」を選んでください。",
+        "PERSON_AVAILABLE": "このうち {{count}} 作品があなたのソースにあります",
+        "IN_SOURCE": "{{source}} にあり",
+        "OPEN": "開く",
+        "NOT_IN_SOURCES": "ソースにありません",
+        "OPEN_IN": "{{title}} を {{source}} で開く",
+        "TMDB_CREDIT": "つながりは TMDB より。",
+        "MENU_ACTION": "つながりを探索",
+        "KIND": {
+            "MOVIE": "映画",
+            "TV": "シリーズ",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "出演",
+            "DIRECTOR": "監督",
+            "CREATOR": "制作",
+            "SIMILAR": "似た作品",
+            "ACTED_IN": "代表作",
+            "DIRECTED": "監督作品"
         }
     }
 }

@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "變更或移除 {{name}} 的 PIN 碼需要輸入目前的 PIN 碼。",
             "PARENTAL_TITLE": "需要家長 PIN 碼",
             "PARENTAL_DESCRIPTION": "此兒童個人檔案受家長控制保護。"
+        },
+        "NAV_GROUP_LABS": "實驗室",
+        "NAV_LABS": "實驗功能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "實驗室",
+            "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "EXPLORE_NEEDS": "需要 TMDB 中繼資料。與媒體庫的比對僅在使用 Xtream 來源的桌面應用程式中可用。",
+            "EXPERIMENTAL": "實驗性",
+            "OPEN_EXPLORE": "開啟探索",
+            "OPTIONS": "選項",
+            "NOTE": "實驗室設定立即生效，並儲存在此裝置上。"
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索地圖的選項，立即生效。",
+            "NEEDS_TMDB": "TMDB 中繼資料已關閉",
+            "NEEDS_TMDB_DESCRIPTION": "探索的關聯來自 TMDB。請開啟 TMDB 中繼資料後使用。",
+            "OPEN_TMDB": "開啟 TMDB 設定",
+            "MAX_LINKS": "地圖上的關聯數",
+            "MAX_LINKS_DESCRIPTION": "圍繞中心作品的人物和作品數量。",
+            "LINKS_COUNT": "{{count}} 個關聯",
+            "AVAILABLE_ONLY": "只顯示我有的作品",
+            "AVAILABLE_ONLY_DESCRIPTION": "隱藏所有來源中都沒有的電影和影集。人物始終保留在地圖上。"
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "我的最愛、觀看記錄、隱藏分類和播放進度會保留，以便同步後還原。",
             "XTREAM_REFRESH_PROGRESS": "已處理本機記錄：{{current}} / {{total}}",
             "RAIL_RADIO": "廣播",
-            "MORE_ACTIONS": "更多動作"
+            "MORE_ACTIONS": "更多動作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "來源",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "你可以繼續使用預設個人檔案。",
             "LEAVE_KIDS_TITLE": "退出兒童個人檔案",
             "LEAVE_KIDS_DESCRIPTION": "輸入家長 PIN 碼以切換至其他個人檔案。"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "實驗室",
+        "TRAIL": "你的路徑",
+        "MAP_LABEL": "{{title}} 的關聯",
+        "TMDB_OFF": "開啟 TMDB 以開始探索",
+        "TMDB_OFF_DESCRIPTION": "探索從 TMDB 取得演員、導演和相似作品。",
+        "OPEN_TMDB_SETTINGS": "開啟 TMDB 設定",
+        "ERROR": "無法載入關聯",
+        "ERROR_DESCRIPTION": "TMDB 沒有回應。請檢查網路連線後重試。",
+        "NOT_FOUND": "這裡沒有可探索的內容",
+        "NOT_FOUND_DESCRIPTION": "TMDB 中沒有這部作品的條目，因此無法顯示關聯。",
+        "START_TITLE": "從哪裡開始",
+        "START_DESCRIPTION": "從本週熱門中選擇一部作品，或在任一電影的選單中選擇「探索關聯」。",
+        "PERSON_AVAILABLE": "其中 {{count}} 部在你的來源中",
+        "IN_SOURCE": "在 {{source}} 中",
+        "OPEN": "開啟",
+        "NOT_IN_SOURCES": "不在你的來源中",
+        "OPEN_IN": "在 {{source}} 中開啟 {{title}}",
+        "TMDB_CREDIT": "關聯資料來自 TMDB。",
+        "MENU_ACTION": "探索關聯",
+        "KIND": {
+            "MOVIE": "電影",
+            "TV": "影集",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "演員",
+            "DIRECTOR": "導演",
+            "CREATOR": "主創",
+            "SIMILAR": "相似作品",
+            "ACTED_IN": "代表作品",
+            "DIRECTED": "執導作品"
         }
     }
 }

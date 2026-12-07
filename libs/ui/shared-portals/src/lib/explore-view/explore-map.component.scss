@@ -1,0 +1,135 @@
+:host {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+}
+
+.explore-map {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 360px;
+}
+
+.explore-map__svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+}
+
+.explore-map__edge {
+    stroke: var(--app-line-strong);
+    stroke-width: 1;
+    transition: stroke 120ms ease, stroke-width 120ms ease;
+}
+
+.explore-map__edge--person {
+    stroke: color-mix(in srgb, var(--app-selection-color) 40%, transparent);
+}
+
+.explore-map__edge--active {
+    stroke: var(--app-selection-color);
+    stroke-width: 2;
+}
+
+.explore-map__halo {
+    fill: color-mix(in srgb, var(--app-selection-color) 10%, transparent);
+    stroke: color-mix(in srgb, var(--app-selection-color) 24%, transparent);
+    stroke-width: 1;
+}
+
+.explore-map__plate {
+    fill: var(--app-widget-bg);
+    stroke: var(--app-line-strong);
+    stroke-width: 1;
+}
+
+.explore-map__initial {
+    fill: var(--app-muted-color);
+    font-size: 20px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.explore-map__node {
+    cursor: pointer;
+    outline: none;
+
+    .explore-map__image {
+        opacity: 0.55;
+        transition: opacity 120ms ease;
+    }
+
+    .explore-map__ring {
+        fill: none;
+        stroke: var(--app-line-strong);
+        stroke-dasharray: 3 3;
+        stroke-width: 1;
+    }
+
+    &:hover .explore-map__image,
+    &:focus-visible .explore-map__image {
+        opacity: 1;
+    }
+
+    &:focus-visible .explore-map__ring {
+        stroke: var(--app-focus-ring, var(--app-selection-color));
+        stroke-dasharray: none;
+        stroke-width: 2;
+    }
+}
+
+// People are always worth following: full colour, plain outline.
+.explore-map__node--person {
+    .explore-map__image {
+        opacity: 1;
+    }
+
+    .explore-map__ring {
+        stroke-dasharray: none;
+        stroke: color-mix(in srgb, var(--app-selection-color) 35%, transparent);
+    }
+}
+
+// In the user's own sources: full colour and the accent outline.
+.explore-map__node--available {
+    .explore-map__image {
+        opacity: 1;
+    }
+
+    .explore-map__ring {
+        stroke: var(--app-selection-color);
+        stroke-dasharray: none;
+        stroke-width: 2;
+    }
+}
+
+.explore-map__label {
+    fill: var(--app-body-color);
+    font-size: 12px;
+    font-weight: 500;
+    paint-order: stroke;
+    stroke: var(--app-content-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.explore-map__relation {
+    fill: var(--app-selection-color);
+    font-size: 12px;
+    font-weight: 600;
+    paint-order: stroke;
+    stroke: var(--app-content-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .explore-map__edge,
+    .explore-map__node .explore-map__image {
+        transition: none;
+    }
+}

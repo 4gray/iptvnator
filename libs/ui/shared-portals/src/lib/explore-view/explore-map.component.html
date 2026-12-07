@@ -1,0 +1,189 @@
+@let c = centre();
+<div class="explore-map" #box>
+    <svg
+        class="explore-map__svg"
+        [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+        [attr.width]="width()"
+        [attr.height]="height()"
+        role="group"
+        [attr.aria-label]="'EXPLORE.MAP_LABEL' | translate: { title: c.node.title }"
+    >
+        <defs>
+            <clipPath [attr.id]="c.clipId">
+                @if (c.node.kind === 'person') {
+                    <circle [attr.cx]="c.x" [attr.cy]="c.y" [attr.r]="c.w / 2" />
+                } @else {
+                    <rect
+                        [attr.x]="c.x - c.w / 2"
+                        [attr.y]="c.y - c.h / 2"
+                        [attr.width]="c.w"
+                        [attr.height]="c.h"
+                        rx="10"
+                    />
+                }
+            </clipPath>
+            @for (n of nodes(); track n.link.node.key) {
+                <clipPath [attr.id]="n.clipId">
+                    @if (n.link.node.kind === 'person') {
+                        <circle [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="n.w / 2" />
+                    } @else {
+                        <rect
+                            [attr.x]="n.x - n.w / 2"
+                            [attr.y]="n.y - n.h / 2"
+                            [attr.width]="n.w"
+                            [attr.height]="n.h"
+                            rx="6"
+                        />
+                    }
+                </clipPath>
+            }
+        </defs>
+
+        <g class="explore-map__edges" aria-hidden="true">
+            @for (n of nodes(); track n.link.node.key) {
+                <line
+                    class="explore-map__edge"
+                    [class.explore-map__edge--person]="n.link.node.kind === 'person'"
+                    [class.explore-map__edge--active]="hovered() === n.link.node.key"
+                    [attr.x1]="c.x"
+                    [attr.y1]="c.y"
+                    [attr.x2]="n.x"
+                    [attr.y2]="n.y"
+                />
+            }
+        </g>
+
+        @for (n of nodes(); track n.link.node.key) {
+            <g
+                class="explore-map__node"
+                [class.explore-map__node--available]="n.available"
+                [class.explore-map__node--person]="n.link.node.kind === 'person'"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="
+                    n.link.node.title + ', ' + (relationKey(n.link) | translate)
+                "
+                [attr.data-test-id]="'explore-node-' + n.link.node.key"
+                (click)="nodeSelected.emit(n.link.node)"
+                (keydown.enter)="nodeSelected.emit(n.link.node)"
+                (keydown.space)="$event.preventDefault(); nodeSelected.emit(n.link.node)"
+                (mouseenter)="hovered.set(n.link.node.key)"
+                (mouseleave)="hovered.set(null)"
+                (focus)="hovered.set(n.link.node.key)"
+                (blur)="hovered.set(null)"
+            >
+                @if (n.link.node.kind === 'person') {
+                    <circle
+                        class="explore-map__plate"
+                        [attr.cx]="n.x"
+                        [attr.cy]="n.y"
+                        [attr.r]="n.w / 2"
+                    />
+                } @else {
+                    <rect
+                        class="explore-map__plate"
+                        [attr.x]="n.x - n.w / 2"
+                        [attr.y]="n.y - n.h / 2"
+                        [attr.width]="n.w"
+                        [attr.height]="n.h"
+                        rx="6"
+                    />
+                }
+                @if (n.link.node.imageUrl; as image) {
+                    <image
+                        class="explore-map__image"
+                        [attr.href]="image"
+                        [attr.x]="n.x - n.w / 2"
+                        [attr.y]="n.y - n.h / 2"
+                        [attr.width]="n.w"
+                        [attr.height]="n.h"
+                        preserveAspectRatio="xMidYMid slice"
+                        [attr.clip-path]="'url(#' + n.clipId + ')'"
+                    />
+                } @else {
+                    <text
+                        class="explore-map__initial"
+                        [attr.x]="n.x"
+                        [attr.y]="n.y + 6"
+                        text-anchor="middle"
+                    >
+                        {{ n.link.node.title.charAt(0) }}
+                    </text>
+                }
+                @if (n.link.node.kind === 'person') {
+                    <circle
+                        class="explore-map__ring"
+                        [attr.cx]="n.x"
+                        [attr.cy]="n.y"
+                        [attr.r]="n.w / 2 + 3"
+                    />
+                } @else {
+                    <rect
+                        class="explore-map__ring"
+                        [attr.x]="n.x - n.w / 2 - 3"
+                        [attr.y]="n.y - n.h / 2 - 3"
+                        [attr.width]="n.w + 6"
+                        [attr.height]="n.h + 6"
+                        rx="8"
+                    />
+                }
+                <text
+                    class="explore-map__label"
+                    [attr.x]="n.x"
+                    [attr.y]="n.y + n.h / 2 + 18"
+                    text-anchor="middle"
+                >
+                    {{ n.label }}
+                </text>
+                @if (hovered() === n.link.node.key) {
+                    @let at = edgeLabel(n);
+                    <text
+                        class="explore-map__relation"
+                        [attr.x]="at.x"
+                        [attr.y]="at.y"
+                        text-anchor="middle"
+                    >
+                        {{ relationKey(n.link) | translate }}
+                    </text>
+                }
+            </g>
+        }
+
+        <g class="explore-map__centre" [class.explore-map__node--available]="c.available">
+            <circle
+                class="explore-map__halo"
+                [attr.cx]="c.x"
+                [attr.cy]="c.y"
+                [attr.r]="c.h / 2 + 22"
+            />
+            @if (c.node.kind === 'person') {
+                <circle
+                    class="explore-map__plate"
+                    [attr.cx]="c.x"
+                    [attr.cy]="c.y"
+                    [attr.r]="c.w / 2"
+                />
+            } @else {
+                <rect
+                    class="explore-map__plate"
+                    [attr.x]="c.x - c.w / 2"
+                    [attr.y]="c.y - c.h / 2"
+                    [attr.width]="c.w"
+                    [attr.height]="c.h"
+                    rx="10"
+                />
+            }
+            @if (c.node.imageUrl; as image) {
+                <image
+                    [attr.href]="image"
+                    [attr.x]="c.x - c.w / 2"
+                    [attr.y]="c.y - c.h / 2"
+                    [attr.width]="c.w"
+                    [attr.height]="c.h"
+                    preserveAspectRatio="xMidYMid slice"
+                    [attr.clip-path]="'url(#' + c.clipId + ')'"
+                />
+            }
+        </g>
+    </svg>
+</div>

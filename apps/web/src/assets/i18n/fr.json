@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Modifier ou supprimer le code PIN de {{name}} nécessite son code PIN actuel.",
             "PARENTAL_TITLE": "Code PIN parental requis",
             "PARENTAL_DESCRIPTION": "Ce profil enfant est protégé par le contrôle parental."
+        },
+        "NAV_GROUP_LABS": "Labo",
+        "NAV_LABS": "Expériences",
+        "NAV_EXPLORE": "Explorer",
+        "LABS": {
+            "TITLE": "Labo",
+            "DESCRIPTION": "Des fonctions que nous testons encore. Elles restent désactivées jusqu’à ce que vous les activiez et peuvent changer ou disparaître.",
+            "EXPLORE": "Explorer",
+            "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
+            "EXPLORE_NEEDS": "Nécessite les métadonnées TMDB. La correspondance avec votre bibliothèque fonctionne dans l’application de bureau avec des sources Xtream.",
+            "EXPERIMENTAL": "Expérimental",
+            "OPEN_EXPLORE": "Ouvrir Explorer",
+            "OPTIONS": "Réglages",
+            "NOTE": "Les réglages du labo s’appliquent immédiatement et restent sur cet appareil."
+        },
+        "EXPLORE": {
+            "TITLE": "Explorer",
+            "DESCRIPTION": "Réglages de la carte Explorer. Ils s’appliquent immédiatement.",
+            "NEEDS_TMDB": "Les métadonnées TMDB sont désactivées",
+            "NEEDS_TMDB_DESCRIPTION": "Explorer tire ses liens de TMDB. Activez les métadonnées TMDB pour l’utiliser.",
+            "OPEN_TMDB": "Ouvrir les réglages TMDB",
+            "MAX_LINKS": "Liens sur la carte",
+            "MAX_LINKS_DESCRIPTION": "Combien de personnes et de titres entourent celui du centre.",
+            "LINKS_COUNT": "{{count}} liens",
+            "AVAILABLE_ONLY": "Seulement mes titres",
+            "AVAILABLE_ONLY_DESCRIPTION": "Masquer les films et séries qu’aucune de vos sources ne propose. Les personnes restent toujours sur la carte."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Les favoris, l’historique de lecture, les catégories masquées et la progression sont préparés pour être restaurés après la synchronisation.",
             "XTREAM_REFRESH_PROGRESS": "Enregistrements locaux traités : {{current}} / {{total}}",
             "RAIL_RADIO": "Radios en direct",
-            "MORE_ACTIONS": "Plus d’actions"
+            "MORE_ACTIONS": "Plus d’actions",
+            "RAIL_EXPLORE": "Explorer"
         },
         "SOURCES": {
             "TITLE": "Sources",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Vous pouvez continuer avec le profil par défaut.",
             "LEAVE_KIDS_TITLE": "Quitter le profil enfant",
             "LEAVE_KIDS_DESCRIPTION": "Saisissez le code PIN parental pour passer à un autre profil."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Explorer",
+        "LAB": "Labo",
+        "TRAIL": "Votre parcours",
+        "MAP_LABEL": "Liens de {{title}}",
+        "TMDB_OFF": "Activez TMDB pour explorer",
+        "TMDB_OFF_DESCRIPTION": "Explorer récupère acteurs, réalisateurs et titres similaires depuis TMDB.",
+        "OPEN_TMDB_SETTINGS": "Ouvrir les réglages TMDB",
+        "ERROR": "Impossible de charger les liens",
+        "ERROR_DESCRIPTION": "TMDB n’a pas répondu. Vérifiez la connexion et réessayez.",
+        "NOT_FOUND": "Rien à explorer ici",
+        "NOT_FOUND_DESCRIPTION": "TMDB n’a pas de fiche pour ce titre, il n’y a donc aucun lien à afficher.",
+        "START_TITLE": "Par où commencer",
+        "START_DESCRIPTION": "Choisissez un titre parmi les tendances de la semaine ou « Explorer les liens » dans le menu d’un film.",
+        "PERSON_AVAILABLE": "{{count}} de ces titres sont dans vos sources",
+        "IN_SOURCE": "Dans {{source}}",
+        "OPEN": "Ouvrir",
+        "NOT_IN_SOURCES": "Absent de vos sources",
+        "OPEN_IN": "Ouvrir {{title}} dans {{source}}",
+        "TMDB_CREDIT": "Liens fournis par TMDB.",
+        "MENU_ACTION": "Explorer les liens",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Série",
+            "PERSON": "Personne"
+        },
+        "RELATION": {
+            "CAST": "Distribution",
+            "DIRECTOR": "Réalisation",
+            "CREATOR": "Créée par",
+            "SIMILAR": "Similaires",
+            "ACTED_IN": "Connu pour",
+            "DIRECTED": "A réalisé"
         }
     }
 }

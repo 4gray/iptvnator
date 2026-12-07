@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "{{name}} profilinin PIN'ini değiştirmek veya kaldırmak için mevcut PIN gerekir.",
             "PARENTAL_TITLE": "Ebeveyn PIN'i gerekli",
             "PARENTAL_DESCRIPTION": "Bu çocuk profili ebeveyn kilidiyle korunuyor."
+        },
+        "NAV_GROUP_LABS": "Laboratuvar",
+        "NAV_LABS": "Deneyler",
+        "NAV_EXPLORE": "Keşfet",
+        "LABS": {
+            "TITLE": "Laboratuvar",
+            "DESCRIPTION": "Hâlâ denediğimiz özellikler. Siz açana kadar kapalı kalırlar ve değişebilir ya da kaldırılabilirler.",
+            "EXPLORE": "Keşfet",
+            "EXPLORE_DESCRIPTION": "Filmlerin, dizilerin ve kişilerin nasıl bağlandığını, kaynaklarınızda neler olduğunu işaretleyerek gösteren bir harita. Herhangi bir yapımdan başlayıp oyuncuları, yönetmenleri ve benzer yapımları takip edin.",
+            "EXPLORE_NEEDS": "TMDB meta verileri gerekir. Kitaplığınızla eşleştirme, Xtream kaynaklarıyla masaüstü uygulamasında çalışır.",
+            "EXPERIMENTAL": "Deneysel",
+            "OPEN_EXPLORE": "Keşfet’i aç",
+            "OPTIONS": "Seçenekler",
+            "NOTE": "Laboratuvar ayarları hemen uygulanır ve bu cihazda kalır."
+        },
+        "EXPLORE": {
+            "TITLE": "Keşfet",
+            "DESCRIPTION": "Keşfet haritasının seçenekleri. Hemen uygulanır.",
+            "NEEDS_TMDB": "TMDB meta verileri kapalı",
+            "NEEDS_TMDB_DESCRIPTION": "Keşfet bağlantılarını TMDB’den alır. Kullanmak için TMDB meta verilerini açın.",
+            "OPEN_TMDB": "TMDB ayarlarını aç",
+            "MAX_LINKS": "Haritadaki bağlantılar",
+            "MAX_LINKS_DESCRIPTION": "Ortadakinin çevresinde kaç kişi ve yapım olacağı.",
+            "LINKS_COUNT": "{{count}} bağlantı",
+            "AVAILABLE_ONLY": "Yalnızca bende olanlar",
+            "AVAILABLE_ONLY_DESCRIPTION": "Hiçbir kaynağınızda olmayan film ve dizileri gizler. Kişiler her zaman haritada kalır."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favoriler, izleme geçmişi, gizli kategoriler ve oynatma ilerlemesi eşitlemeden sonra geri yüklenmek üzere hazırlanıyor.",
             "XTREAM_REFRESH_PROGRESS": "İşlenen yerel kayıtlar: {{current}} / {{total}}",
             "RAIL_RADIO": "Canlı radyo",
-            "MORE_ACTIONS": "Diğer işlemler"
+            "MORE_ACTIONS": "Diğer işlemler",
+            "RAIL_EXPLORE": "Keşfet"
         },
         "SOURCES": {
             "TITLE": "Kaynaklar",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Varsayılan profille devam edebilirsiniz.",
             "LEAVE_KIDS_TITLE": "Çocuk profilinden çık",
             "LEAVE_KIDS_DESCRIPTION": "Başka bir profile geçmek için ebeveyn PIN'ini girin."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Keşfet",
+        "LAB": "Laboratuvar",
+        "TRAIL": "Rotanız",
+        "MAP_LABEL": "{{title}} bağlantıları",
+        "TMDB_OFF": "Keşfetmek için TMDB’yi açın",
+        "TMDB_OFF_DESCRIPTION": "Keşfet oyuncuları, yönetmenleri ve benzer yapımları TMDB’den alır.",
+        "OPEN_TMDB_SETTINGS": "TMDB ayarlarını aç",
+        "ERROR": "Bağlantılar yüklenemedi",
+        "ERROR_DESCRIPTION": "TMDB yanıt vermedi. Bağlantıyı kontrol edip yeniden deneyin.",
+        "NOT_FOUND": "Burada keşfedilecek bir şey yok",
+        "NOT_FOUND_DESCRIPTION": "TMDB’de bu yapım için bir kayıt yok, bu yüzden gösterilecek bağlantı yok.",
+        "START_TITLE": "Nereden başlamalı",
+        "START_DESCRIPTION": "Bu haftanın popülerlerinden bir yapım seçin ya da herhangi bir filmin menüsünde “Bağlantıları keşfet”i kullanın.",
+        "PERSON_AVAILABLE": "Bu yapımlardan {{count}} tanesi kaynaklarınızda",
+        "IN_SOURCE": "{{source}} içinde",
+        "OPEN": "Aç",
+        "NOT_IN_SOURCES": "Kaynaklarınızda yok",
+        "OPEN_IN": "{{title}} yapımını {{source}} içinde aç",
+        "TMDB_CREDIT": "Bağlantılar TMDB’den.",
+        "MENU_ACTION": "Bağlantıları keşfet",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Dizi",
+            "PERSON": "Kişi"
+        },
+        "RELATION": {
+            "CAST": "Oyuncular",
+            "DIRECTOR": "Yönetmen",
+            "CREATOR": "Yaratıcılar",
+            "SIMILAR": "Benzer",
+            "ACTED_IN": "Bilinen işleri",
+            "DIRECTED": "Yönettikleri"
         }
     }
 }

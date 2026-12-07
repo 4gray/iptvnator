@@ -7,6 +7,7 @@ import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
     SETTINGS_PROFILES_AVAILABLE,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     EmbeddedMpvSupport,
@@ -38,6 +39,7 @@ export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly serverStorageStatus = inject(ServerStorageStatusService);
     private readonly profilesAvailable = inject(SETTINGS_PROFILES_AVAILABLE);
+    private readonly settingsStore = inject(SettingsStore);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
@@ -79,6 +81,7 @@ export class SettingsSearchService {
                 !!this.embeddedMpvSupport()?.frameCopyAvailable,
             'server-storage': this.serverStorageStatus.isActive(),
             profiles: this.profilesAvailable(),
+            'lab-explore': this.settingsStore.labs?.()?.explore === true,
         };
     }
 

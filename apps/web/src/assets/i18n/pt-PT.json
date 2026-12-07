@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Alterar ou remover o PIN de {{name}} requer o PIN atual.",
             "PARENTAL_TITLE": "PIN parental necessário",
             "PARENTAL_DESCRIPTION": "Este perfil infantil está protegido pelo bloqueio parental."
+        },
+        "NAV_GROUP_LABS": "Laboratório",
+        "NAV_LABS": "Experiências",
+        "NAV_EXPLORE": "Explorar",
+        "LABS": {
+            "TITLE": "Laboratório",
+            "DESCRIPTION": "Funcionalidades que ainda estamos a testar. Ficam desligadas até as ligar e podem mudar ou desaparecer.",
+            "EXPLORE": "Explorar",
+            "EXPLORE_DESCRIPTION": "Um mapa de como filmes, séries e pessoas se ligam, assinalando o que as suas fontes têm. Comece por qualquer título e siga atores, realizadores e títulos semelhantes.",
+            "EXPLORE_NEEDS": "Requer metadados do TMDB. A correspondência com a sua biblioteca funciona na aplicação para computador com fontes Xtream.",
+            "EXPERIMENTAL": "Em teste",
+            "OPEN_EXPLORE": "Abrir Explorar",
+            "OPTIONS": "Opções",
+            "NOTE": "As definições do laboratório aplicam-se de imediato e ficam neste dispositivo."
+        },
+        "EXPLORE": {
+            "TITLE": "Explorar",
+            "DESCRIPTION": "Opções do mapa Explorar. Aplicam-se de imediato.",
+            "NEEDS_TMDB": "Os metadados do TMDB estão desligados",
+            "NEEDS_TMDB_DESCRIPTION": "O Explorar obtém as ligações do TMDB. Ligue os metadados do TMDB para o usar.",
+            "OPEN_TMDB": "Abrir definições do TMDB",
+            "MAX_LINKS": "Ligações no mapa",
+            "MAX_LINKS_DESCRIPTION": "Quantas pessoas e títulos rodeiam o do centro.",
+            "LINKS_COUNT": "{{count}} ligações",
+            "AVAILABLE_ONLY": "Só títulos que tenho",
+            "AVAILABLE_ONLY_DESCRIPTION": "Oculta filmes e séries que nenhuma das suas fontes tem. As pessoas ficam sempre no mapa."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Os favoritos, o histórico de visualização, as categorias ocultas e o progresso de reprodução ficam preservados para restauro após a sincronização.",
             "XTREAM_REFRESH_PROGRESS": "Registos locais processados: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádio",
-            "MORE_ACTIONS": "Mais ações"
+            "MORE_ACTIONS": "Mais ações",
+            "RAIL_EXPLORE": "Explorar"
         },
         "SOURCES": {
             "TITLE": "Fontes",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Podes continuar com o perfil Predefinido.",
             "LEAVE_KIDS_TITLE": "Sair do perfil infantil",
             "LEAVE_KIDS_DESCRIPTION": "Introduz o PIN parental para mudar para outro perfil."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Explorar",
+        "LAB": "Laboratório",
+        "TRAIL": "O seu percurso",
+        "MAP_LABEL": "Ligações de {{title}}",
+        "TMDB_OFF": "Ligue o TMDB para explorar",
+        "TMDB_OFF_DESCRIPTION": "O Explorar obtém atores, realizadores e títulos semelhantes do TMDB.",
+        "OPEN_TMDB_SETTINGS": "Abrir definições do TMDB",
+        "ERROR": "Não foi possível carregar as ligações",
+        "ERROR_DESCRIPTION": "O TMDB não respondeu. Verifique a ligação e tente novamente.",
+        "NOT_FOUND": "Nada para explorar aqui",
+        "NOT_FOUND_DESCRIPTION": "O TMDB não tem uma entrada para este título, por isso não há ligações a mostrar.",
+        "START_TITLE": "Por onde começar",
+        "START_DESCRIPTION": "Escolha um título das tendências desta semana ou use «Explorar ligações» no menu de qualquer filme.",
+        "PERSON_AVAILABLE": "{{count}} destes títulos estão nas suas fontes",
+        "IN_SOURCE": "Em {{source}}",
+        "OPEN": "Abrir",
+        "NOT_IN_SOURCES": "Não está nas suas fontes",
+        "OPEN_IN": "Abrir {{title}} em {{source}}",
+        "TMDB_CREDIT": "Ligações do TMDB.",
+        "MENU_ACTION": "Explorar ligações",
+        "KIND": {
+            "MOVIE": "Filme",
+            "TV": "Série",
+            "PERSON": "Pessoa"
+        },
+        "RELATION": {
+            "CAST": "Elenco",
+            "DIRECTOR": "Realização",
+            "CREATOR": "Criada por",
+            "SIMILAR": "Semelhantes",
+            "ACTED_IN": "Conhecido por",
+            "DIRECTED": "Realizou"
         }
     }
 }

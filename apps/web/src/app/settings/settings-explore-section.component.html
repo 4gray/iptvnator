@@ -1,0 +1,82 @@
+@let options = facade.labs().exploreOptions;
+<section class="settings-group" id="explore">
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.EXPLORE.TITLE' | translate }}</h2>
+        <p>{{ 'SETTINGS.EXPLORE.DESCRIPTION' | translate }}</p>
+    </header>
+
+    @if (!facade.tmdbEnabled()) {
+        <div
+            class="settings-callout settings-callout--warn"
+            role="status"
+            data-test-id="explore-needs-tmdb"
+        >
+            <mat-icon>info</mat-icon>
+            <div>
+                <b>{{ 'SETTINGS.EXPLORE.NEEDS_TMDB' | translate }}</b>
+                {{ 'SETTINGS.EXPLORE.NEEDS_TMDB_DESCRIPTION' | translate }}
+                <div class="settings-callout__actions">
+                    <a mat-button routerLink="/workspace/settings/tmdb">
+                        {{ 'SETTINGS.EXPLORE.OPEN_TMDB' | translate }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="explore-max-links">
+                <div class="setting-item__meta">
+                    <h4 id="explore-max-links-label">
+                        {{ 'SETTINGS.EXPLORE.MAX_LINKS' | translate }}
+                    </h4>
+                    <p>
+                        {{ 'SETTINGS.EXPLORE.MAX_LINKS_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field class="settings-select">
+                        <mat-select
+                            data-test-id="explore-max-links"
+                            aria-labelledby="explore-max-links-label"
+                            [value]="options.maxLinks"
+                            [disabled]="facade.busy()"
+                            (valueChange)="setMaxLinks($event)"
+                        >
+                            @for (count of maxLinksOptions; track count) {
+                                <mat-option [value]="count">{{
+                                    'SETTINGS.EXPLORE.LINKS_COUNT'
+                                        | translate: { count: count }
+                                }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="explore-available-only">
+                <div class="setting-item__meta">
+                    <h4>{{ 'SETTINGS.EXPLORE.AVAILABLE_ONLY' | translate }}</h4>
+                    <p>
+                        {{
+                            'SETTINGS.EXPLORE.AVAILABLE_ONLY_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="explore-available-only"
+                        [checked]="options.availableOnly"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleAvailableOnly($event)"
+                        [aria-label]="
+                            'SETTINGS.EXPLORE.AVAILABLE_ONLY' | translate
+                        "
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

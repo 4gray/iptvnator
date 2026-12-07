@@ -57,6 +57,7 @@ import {
     type TmdbMatchContext,
 } from '@iptvnator/services';
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
+import { injectVodExplore } from './vod-details-explore';
 import { createVodDetailsHeroState } from './vod-details-hero.state';
 import {
     buildVodActorRoute,
@@ -347,8 +348,13 @@ export class VodDetailsComponent {
         language: this.languageTick,
     });
 
+    /** Settings → Labs → Explore: menu entry and jump to the map. */
+    readonly explore = injectVodExplore(this);
+
     runMenuAction(actionId: string): void {
         switch (actionId) {
+            case VOD_DETAILS_MENU_ACTION.Explore:
+                return this.explore.open();
             case VOD_DETAILS_MENU_ACTION.ExternalPlayer:
                 this.externalPlayRequested.emit({
                     item: this.item(),

@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "Zum Ändern oder Entfernen der PIN von {{name}} wird die aktuelle PIN benötigt.",
             "PARENTAL_TITLE": "Kindersicherungs-PIN erforderlich",
             "PARENTAL_DESCRIPTION": "Dieses Kinderprofil ist durch die Kindersicherung geschützt."
+        },
+        "NAV_GROUP_LABS": "Labor",
+        "NAV_LABS": "Experimente",
+        "NAV_EXPLORE": "Erkunden",
+        "LABS": {
+            "TITLE": "Labor",
+            "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
+            "EXPLORE": "Erkunden",
+            "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
+            "EXPLORE_NEEDS": "Benötigt TMDB-Metadaten. Der Abgleich mit deiner Bibliothek funktioniert in der Desktop-App mit Xtream-Quellen.",
+            "EXPERIMENTAL": "Experimentell",
+            "OPEN_EXPLORE": "Erkunden öffnen",
+            "OPTIONS": "Optionen",
+            "NOTE": "Labor-Einstellungen gelten sofort und bleiben auf diesem Gerät."
+        },
+        "EXPLORE": {
+            "TITLE": "Erkunden",
+            "DESCRIPTION": "Optionen für die Erkunden-Karte. Sie gelten sofort.",
+            "NEEDS_TMDB": "TMDB-Metadaten sind aus",
+            "NEEDS_TMDB_DESCRIPTION": "Erkunden bezieht seine Verbindungen von TMDB. Schalte TMDB-Metadaten ein, um es zu nutzen.",
+            "OPEN_TMDB": "TMDB-Einstellungen öffnen",
+            "MAX_LINKS": "Verbindungen auf der Karte",
+            "MAX_LINKS_DESCRIPTION": "Wie viele Personen und Titel den Titel in der Mitte umgeben.",
+            "LINKS_COUNT": "{{count}} Verbindungen",
+            "AVAILABLE_ONLY": "Nur Titel, die ich habe",
+            "AVAILABLE_ONLY_DESCRIPTION": "Filme und Serien ausblenden, die keine deiner Quellen hat. Personen bleiben immer auf der Karte."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favoriten, Wiedergabeverlauf, ausgeblendete Kategorien und Wiedergabefortschritt werden für die Wiederherstellung nach der Synchronisierung vorbereitet.",
             "XTREAM_REFRESH_PROGRESS": "Lokale Einträge verarbeitet: {{current}} / {{total}}",
             "RAIL_RADIO": "Live-Radio",
-            "MORE_ACTIONS": "Weitere Aktionen"
+            "MORE_ACTIONS": "Weitere Aktionen",
+            "RAIL_EXPLORE": "Erkunden"
         },
         "SOURCES": {
             "TITLE": "Quellen",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "Du kannst mit dem Standardprofil fortfahren.",
             "LEAVE_KIDS_TITLE": "Kinderprofil verlassen",
             "LEAVE_KIDS_DESCRIPTION": "Gib die Kindersicherungs-PIN ein, um zu einem anderen Profil zu wechseln."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Erkunden",
+        "LAB": "Labor",
+        "TRAIL": "Dein Weg",
+        "MAP_LABEL": "Verbindungen von {{title}}",
+        "TMDB_OFF": "TMDB einschalten, um zu erkunden",
+        "TMDB_OFF_DESCRIPTION": "Erkunden holt Darsteller, Regie und ähnliche Titel von TMDB.",
+        "OPEN_TMDB_SETTINGS": "TMDB-Einstellungen öffnen",
+        "ERROR": "Verbindungen konnten nicht geladen werden",
+        "ERROR_DESCRIPTION": "TMDB hat nicht geantwortet. Prüfe die Verbindung und versuche es erneut.",
+        "NOT_FOUND": "Hier gibt es nichts zu erkunden",
+        "NOT_FOUND_DESCRIPTION": "TMDB hat keinen Eintrag für diesen Titel, daher gibt es keine Verbindungen.",
+        "START_TITLE": "Wo anfangen",
+        "START_DESCRIPTION": "Wähle einen Titel aus den Trends dieser Woche oder wähle „Verbindungen erkunden“ im Menü eines Films.",
+        "PERSON_AVAILABLE": "{{count}} dieser Titel sind in deinen Quellen",
+        "IN_SOURCE": "Vorhanden in {{source}}",
+        "OPEN": "Öffnen",
+        "NOT_IN_SOURCES": "Nicht in deinen Quellen",
+        "OPEN_IN": "{{title}} in {{source}} öffnen",
+        "TMDB_CREDIT": "Verbindungen von TMDB.",
+        "MENU_ACTION": "Verbindungen erkunden",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persönlichkeit"
+        },
+        "RELATION": {
+            "CAST": "Besetzung",
+            "DIRECTOR": "Regie",
+            "CREATOR": "Erschaffen von",
+            "SIMILAR": "Ähnlich",
+            "ACTED_IN": "Bekannt aus",
+            "DIRECTED": "Regie geführt"
         }
     }
 }

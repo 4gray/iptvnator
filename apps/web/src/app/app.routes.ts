@@ -56,6 +56,25 @@ const electronOnlyGlobalSearchGuard = () => {
 };
 
 /**
+ * Explore is a Settings → Labs experiment: with the lab off its URL leads
+ * to Settings → Labs, where it can be switched on.
+ */
+export function resolveExploreLabRoute(
+    labs: () => { explore: boolean },
+    router: Pick<Router, 'parseUrl'>
+) {
+    return labs().explore
+        ? true
+        : router.parseUrl('/workspace/settings/labs');
+}
+
+const exploreLabGuard = () =>
+    resolveExploreLabRoute(
+        inject(SettingsStore).resolvedLabs,
+        inject(Router)
+    );
+
+/**
  * The focused recording detail depends on `RecordingsService`, whose list
  * never becomes authoritative without the recordings capability — the PWA
  * would render a permanently blank workspace instead of the not-found
@@ -152,6 +171,14 @@ export const routes: Routes = [
                 loadComponent: () =>
                     import('./global-search-route.component').then(
                         (c) => c.GlobalSearchRouteComponent
+                    ),
+            },
+            {
+                path: 'explore',
+                canActivate: [exploreLabGuard],
+                loadComponent: () =>
+                    import('./explore-route.component').then(
+                        (c) => c.ExploreRouteComponent
                     ),
             },
             {

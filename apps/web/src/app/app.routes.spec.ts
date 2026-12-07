@@ -15,6 +15,7 @@ describe('app routes', () => {
     }> = [];
     let resolveElectronOnlyGlobalSearchRoute: AppRoutesModule['resolveElectronOnlyGlobalSearchRoute'];
     let resolveRecordingsCapabilityRoute: AppRoutesModule['resolveRecordingsCapabilityRoute'];
+    let resolveExploreLabRoute: AppRoutesModule['resolveExploreLabRoute'];
 
     beforeAll(async () => {
         jest.unstable_mockModule(
@@ -57,6 +58,21 @@ describe('app routes', () => {
             appRoutes.resolveElectronOnlyGlobalSearchRoute;
         resolveRecordingsCapabilityRoute =
             appRoutes.resolveRecordingsCapabilityRoute;
+        resolveExploreLabRoute = appRoutes.resolveExploreLabRoute;
+    });
+
+    it('opens Explore only while its lab is on', () => {
+        const router = { parseUrl: jest.fn((url: string) => url) };
+        expect(resolveExploreLabRoute(() => ({ explore: true }), router)).toBe(
+            true
+        );
+        expect(
+            resolveExploreLabRoute(() => ({ explore: false }), router)
+        ).toBe('/workspace/settings/labs');
+        expect(
+            workspaceChildren.find((child) => child.path === 'explore')
+                ?.canActivate
+        ).toHaveLength(1);
     });
 
     afterEach(() => {

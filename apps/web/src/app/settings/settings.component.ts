@@ -30,7 +30,6 @@ import {
     getAndroidSettingsControls,
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
-    SETTINGS_PROFILES_AVAILABLE,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
@@ -64,7 +63,6 @@ import { SettingsGeneralSectionComponent } from './settings-general-section.comp
 import { SETTINGS_DEFAULT_SECTION, SettingsSection } from './settings.models';
 import {
     buildSettingsPlayerOptions,
-    buildSettingsSectionNavItems,
     SETTINGS_COVER_SIZE_OPTIONS,
     SETTINGS_EPG_VIEW_MODE_OPTIONS,
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
@@ -74,6 +72,9 @@ import {
 } from './settings-options';
 import { SettingsParentalLockFacade } from './settings-parental-lock.facade';
 import { SettingsProfilesSectionComponent } from './settings-profiles-section.component';
+import { injectSettingsSectionNav } from './settings-section-nav';
+import { SettingsLabsSectionComponent } from './settings-labs-section.component';
+import { SettingsExploreSectionComponent } from './settings-explore-section.component';
 import { SettingsParentalLockSectionComponent } from './settings-parental-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
@@ -128,6 +129,8 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
+        SettingsLabsSectionComponent,
+        SettingsExploreSectionComponent,
         SettingsServerSectionComponent,
         SettingsTmdbSectionComponent,
     ],
@@ -261,16 +264,12 @@ export class SettingsComponent
     readonly updateChannelOptions = SETTINGS_UPDATE_CHANNEL_OPTIONS;
     readonly epgViewModeOptions = SETTINGS_EPG_VIEW_MODE_OPTIONS;
 
-    private readonly supportsProfiles = inject(SETTINGS_PROFILES_AVAILABLE);
-    readonly sectionNavItems = computed<SettingsSection[]>(() =>
-        buildSettingsSectionNavItems({
-            supportsEpg: this.form.supportsEpgDisplay,
-            supportsRemoteControl: this.supportsRemoteControl,
-            supportsServerStorage: this.supportsServerStorage,
-            supportsAndroidSettings: !!this.androidSettingsControls,
-            supportsProfiles: this.supportsProfiles(),
-        })
-    );
+    readonly sectionNavItems = injectSettingsSectionNav(() => ({
+        supportsEpg: this.form.supportsEpgDisplay,
+        supportsRemoteControl: this.supportsRemoteControl,
+        supportsServerStorage: this.supportsServerStorage,
+        supportsAndroidSettings: !!this.androidSettingsControls,
+    }));
     get sectionNav(): SettingsSection[] {
         return this.sectionNavItems().filter((section) => section.visible);
     }
@@ -307,7 +306,6 @@ export class SettingsComponent
                 );
             }
         });
-
 
         // Section pages share one scroll container (`main.workspace-content`);
         // without this, opening a long section, scrolling, and switching to a

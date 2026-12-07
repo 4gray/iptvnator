@@ -1,0 +1,396 @@
+// Explore uses the app's own tokens (both themes), not the hard-coded
+// detail-view palette of the actor and Discover pages.
+:host {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+.explore {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    background: var(--app-content-bg);
+    color: var(--app-body-color);
+}
+
+.explore__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.explore__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-xl);
+    font-weight: 600;
+}
+
+.explore__lab {
+    padding: 1px 8px;
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.explore__trail ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.explore__trail li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.explore__step {
+    max-width: 22ch;
+    overflow: hidden;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--app-radius-full, 999px);
+    background: transparent;
+    color: var(--app-muted-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+button.explore__step {
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+        color: var(--app-body-color);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: 1px;
+    }
+}
+
+.explore__step--current {
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+    font-weight: 500;
+}
+
+.explore__sep {
+    width: 16px;
+    height: 16px;
+    color: var(--app-muted-color);
+    font-size: 16px;
+}
+
+.explore__loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+// ─── Map + panel ───────────────────────────────────────────────────────────
+.explore__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    min-height: 0;
+}
+
+.explore__map {
+    min-height: 0;
+    padding: 8px;
+}
+
+.explore__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 20px 32px;
+    border-left: 1px solid var(--app-separator);
+}
+
+@media (max-width: 900px) {
+    .explore__body {
+        display: block;
+        overflow-y: auto;
+    }
+
+    .explore__map {
+        height: min(70vh, 520px);
+    }
+
+    .explore__panel {
+        overflow: visible;
+        border-top: 1px solid var(--app-separator);
+        border-left: 0;
+    }
+}
+
+.explore__centre h2 {
+    margin: 4px 0 10px;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-2xl);
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.explore__kind {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+.explore__year {
+    color: var(--app-muted-color);
+    font-weight: 400;
+}
+
+.explore__have {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 0 0 12px;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+.explore__have--on {
+    color: var(--app-body-color);
+}
+
+.explore__dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border: 1px dashed var(--app-muted-color);
+    border-radius: 50%;
+}
+
+.explore__dot--on {
+    border: 0;
+    background: var(--app-selection-color);
+}
+
+.explore__overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+}
+
+.explore__group h3 {
+    margin: 0 0 6px;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.explore__group ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.explore__row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.explore__row-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--app-radius-md, 8px);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: -2px;
+    }
+}
+
+.explore__thumb {
+    flex-shrink: 0;
+    width: 28px;
+    height: 42px;
+    border-radius: 4px;
+    background: var(--app-widget-bg);
+    object-fit: cover;
+}
+
+.explore__thumb--person {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.explore__thumb--empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-muted-color);
+    font-weight: 600;
+}
+
+.explore__row:not(.explore__row--on) .explore__thumb:not(.explore__thumb--person) {
+    opacity: 0.6;
+}
+
+.explore__row-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.explore__row-title,
+.explore__row-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.explore__row-title {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.explore__row-meta {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+.explore__row-open {
+    flex-shrink: 0;
+    color: var(--app-selection-color);
+}
+
+.explore__credit {
+    margin: auto 0 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+// ─── Start ─────────────────────────────────────────────────────────────────
+.explore__start {
+    overflow-y: auto;
+    padding: 28px 24px 40px;
+
+    h2 {
+        margin: 0 0 6px;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-xl);
+        font-weight: 600;
+    }
+
+    > p {
+        max-width: 60ch;
+        margin: 0 0 20px;
+        color: var(--app-muted-color);
+    }
+}
+
+.explore__seeds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.explore__seed {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+
+    img,
+    .explore__seed-fallback {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        border-radius: var(--app-radius-md, 8px);
+        background: var(--app-widget-bg);
+        object-fit: cover;
+    }
+
+    .explore__seed-fallback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--app-muted-color);
+        font-size: var(--app-text-2xl);
+        font-weight: 600;
+    }
+
+    &:hover img {
+        outline: 2px solid var(--app-selection-color);
+        outline-offset: 2px;
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: 2px;
+    }
+}
+
+.explore__seed-title {
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.explore__seed-year {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}

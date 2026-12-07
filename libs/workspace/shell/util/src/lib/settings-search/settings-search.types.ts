@@ -22,14 +22,16 @@ export type SettingsSearchRequirement =
     /** The PWA runs against self-hosted server storage. */
     | 'server-storage'
     /** Household profiles: the UI switch is on, a server is connected and it supports them. */
-    | 'profiles';
+    | 'profiles'
+    /** Settings → Labs → Explore is on: its options page exists. */
+    | 'lab-explore';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
 >;
 
 /** Settings navigation groups; About has none and sits in the footer. */
-export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'data';
+export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'labs' | 'data';
 
 /** One routed settings section page (`/workspace/settings/:id`). */
 export interface SettingsSectionDefinition {

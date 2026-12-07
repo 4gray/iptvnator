@@ -21,6 +21,7 @@ import {
     normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeStartupWindowMode,
     normalizeSystemTheme,
@@ -317,6 +318,8 @@ export function createSettingsFromFormValue(
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
             currentSettings.parentalLockRelockMinutes
         ),
+        // Not on the form either: Settings → Labs switches apply at once.
+        labs: normalizeLabsSettings(currentSettings.labs),
     };
 }
 

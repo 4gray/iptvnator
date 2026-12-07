@@ -1,0 +1,62 @@
+<section class="settings-group" id="labs">
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.LABS.TITLE' | translate }}</h2>
+        <p>{{ 'SETTINGS.LABS.DESCRIPTION' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div
+                class="setting-item lab-item"
+                data-setting-id="labs-explore"
+                data-test-id="labs-explore"
+            >
+                <span class="lab-item__glyph" aria-hidden="true">
+                    <mat-icon>hub</mat-icon>
+                </span>
+                <div class="setting-item__meta">
+                    <h4>
+                        {{ 'SETTINGS.LABS.EXPLORE' | translate }}
+                        <span class="settings-chip settings-chip--accent">{{
+                            'SETTINGS.LABS.EXPERIMENTAL' | translate
+                        }}</span>
+                    </h4>
+                    <p>{{ 'SETTINGS.LABS.EXPLORE_DESCRIPTION' | translate }}</p>
+                    <p class="lab-item__needs">
+                        {{ 'SETTINGS.LABS.EXPLORE_NEEDS' | translate }}
+                    </p>
+                    @if (facade.labs().explore) {
+                        <div class="lab-item__actions">
+                            <a
+                                mat-flat-button
+                                routerLink="/workspace/explore"
+                                data-test-id="labs-explore-open"
+                            >
+                                {{ 'SETTINGS.LABS.OPEN_EXPLORE' | translate }}
+                            </a>
+                            <a
+                                mat-button
+                                routerLink="/workspace/settings/explore"
+                                data-test-id="labs-explore-options"
+                            >
+                                {{ 'SETTINGS.LABS.OPTIONS' | translate }}
+                            </a>
+                        </div>
+                    }
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="labs-explore-toggle"
+                        [checked]="facade.labs().explore"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleExplore($event)"
+                        [aria-label]="'SETTINGS.LABS.EXPLORE' | translate"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+        <p class="settings-section__desc lab-note">
+            {{ 'SETTINGS.LABS.NOTE' | translate }}
+        </p>
+    </section>
+</section>

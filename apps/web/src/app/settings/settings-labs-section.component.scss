@@ -1,0 +1,44 @@
+// The settings page styles (.settings-card, .setting-item, chips) are
+// global to the page; only the lab row's own parts live here.
+:host {
+    display: contents;
+}
+
+.lab-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 14px;
+}
+
+.lab-item__glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--app-radius-lg, 10px);
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+
+    mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+    }
+}
+
+.lab-item__needs {
+    color: var(--app-muted-color);
+}
+
+.lab-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.lab-note {
+    margin-top: 10px;
+}

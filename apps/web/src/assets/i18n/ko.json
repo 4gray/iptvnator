@@ -901,6 +901,32 @@
             "PIN_CHANGE_DESCRIPTION": "{{name}}의 PIN을 변경하거나 삭제하려면 현재 PIN이 필요합니다.",
             "PARENTAL_TITLE": "보호자 PIN 필요",
             "PARENTAL_DESCRIPTION": "이 어린이 프로필은 보호자 잠금으로 보호되어 있습니다."
+        },
+        "NAV_GROUP_LABS": "실험실",
+        "NAV_LABS": "실험 기능",
+        "NAV_EXPLORE": "탐색",
+        "LABS": {
+            "TITLE": "실험실",
+            "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
+            "EXPLORE": "탐색",
+            "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
+            "EXPLORE_NEEDS": "TMDB 메타데이터가 필요합니다. 라이브러리 대조는 Xtream 소스가 있는 데스크톱 앱에서 동작합니다.",
+            "EXPERIMENTAL": "실험적",
+            "OPEN_EXPLORE": "탐색 열기",
+            "OPTIONS": "옵션",
+            "NOTE": "실험실 설정은 바로 적용되며 이 기기에 저장됩니다."
+        },
+        "EXPLORE": {
+            "TITLE": "탐색",
+            "DESCRIPTION": "탐색 지도 옵션입니다. 바로 적용됩니다.",
+            "NEEDS_TMDB": "TMDB 메타데이터가 꺼져 있습니다",
+            "NEEDS_TMDB_DESCRIPTION": "탐색은 TMDB에서 연결 정보를 가져옵니다. 사용하려면 TMDB 메타데이터를 켜세요.",
+            "OPEN_TMDB": "TMDB 설정 열기",
+            "MAX_LINKS": "지도에 표시할 연결",
+            "MAX_LINKS_DESCRIPTION": "가운데 작품을 둘러싼 인물과 작품의 수입니다.",
+            "LINKS_COUNT": "연결 {{count}}개",
+            "AVAILABLE_ONLY": "내가 가진 작품만",
+            "AVAILABLE_ONLY_DESCRIPTION": "어느 소스에도 없는 영화와 시리즈를 숨깁니다. 인물은 항상 지도에 남습니다."
         }
     },
     "SERVER_STORAGE": {
@@ -2296,7 +2322,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "즐겨찾기, 시청 기록, 숨긴 카테고리, 재생 진행률을 동기화 후 복원할 수 있도록 준비합니다.",
             "XTREAM_REFRESH_PROGRESS": "처리된 로컬 레코드: {{current}} / {{total}}",
             "RAIL_RADIO": "라디오",
-            "MORE_ACTIONS": "추가 작업"
+            "MORE_ACTIONS": "추가 작업",
+            "RAIL_EXPLORE": "탐색"
         },
         "SOURCES": {
             "TITLE": "소스",
@@ -2916,6 +2943,41 @@
             "OFFLINE_DESCRIPTION": "기본 프로필로 계속할 수 있습니다.",
             "LEAVE_KIDS_TITLE": "어린이 프로필 나가기",
             "LEAVE_KIDS_DESCRIPTION": "다른 프로필로 전환하려면 보호자 PIN을 입력하세요."
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "탐색",
+        "LAB": "실험실",
+        "TRAIL": "지나온 길",
+        "MAP_LABEL": "{{title}}의 연결",
+        "TMDB_OFF": "탐색하려면 TMDB를 켜세요",
+        "TMDB_OFF_DESCRIPTION": "탐색은 배우, 감독, 비슷한 작품을 TMDB에서 가져옵니다.",
+        "OPEN_TMDB_SETTINGS": "TMDB 설정 열기",
+        "ERROR": "연결을 불러오지 못했습니다",
+        "ERROR_DESCRIPTION": "TMDB가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+        "NOT_FOUND": "탐색할 것이 없습니다",
+        "NOT_FOUND_DESCRIPTION": "TMDB에 이 작품 정보가 없어 연결을 표시할 수 없습니다.",
+        "START_TITLE": "어디서 시작할까요",
+        "START_DESCRIPTION": "이번 주 인기작에서 작품을 고르거나 영화 메뉴에서 '연결 탐색'을 선택하세요.",
+        "PERSON_AVAILABLE": "이 중 {{count}}편이 내 소스에 있습니다",
+        "IN_SOURCE": "{{source}}에 있음",
+        "OPEN": "열기",
+        "NOT_IN_SOURCES": "내 소스에 없음",
+        "OPEN_IN": "{{source}}에서 {{title}} 열기",
+        "TMDB_CREDIT": "연결 정보 제공: TMDB.",
+        "MENU_ACTION": "연결 탐색",
+        "KIND": {
+            "MOVIE": "영화",
+            "TV": "시리즈",
+            "PERSON": "인물"
+        },
+        "RELATION": {
+            "CAST": "출연",
+            "DIRECTOR": "감독",
+            "CREATOR": "제작",
+            "SIMILAR": "비슷한 작품",
+            "ACTED_IN": "대표작",
+            "DIRECTED": "연출작"
         }
     }
 }

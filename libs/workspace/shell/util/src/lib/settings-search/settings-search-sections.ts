@@ -11,6 +11,7 @@ export const SETTINGS_NAV_GROUPS: readonly {
     { id: 'app', labelKey: 'SETTINGS.NAV_GROUP_APP' },
     { id: 'library', labelKey: 'SETTINGS.NAV_GROUP_LIBRARY' },
     { id: 'devices', labelKey: 'SETTINGS.NAV_GROUP_DEVICES' },
+    { id: 'labs', labelKey: 'SETTINGS.NAV_GROUP_LABS' },
     { id: 'data', labelKey: 'SETTINGS.NAV_DATA' },
 ];
 
@@ -85,7 +86,26 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             requires: ['profiles'],
             group: 'devices',
         },
-        { id: 'server', navLabelKey: 'SOURCE_SYNC.TITLE', icon: 'dns', group: 'data' },
+        {
+            id: 'labs',
+            navLabelKey: 'SETTINGS.NAV_LABS',
+            icon: 'science',
+            group: 'labs',
+        },
+        {
+            // A lab's own options page joins the navigation while it is on.
+            id: 'explore',
+            navLabelKey: 'SETTINGS.NAV_EXPLORE',
+            icon: 'hub',
+            requires: ['lab-explore'],
+            group: 'labs',
+        },
+        {
+            id: 'server',
+            navLabelKey: 'SOURCE_SYNC.TITLE',
+            icon: 'dns',
+            group: 'data',
+        },
         {
             id: 'backup',
             navLabelKey: 'SETTINGS.NAV_BACKUP',
