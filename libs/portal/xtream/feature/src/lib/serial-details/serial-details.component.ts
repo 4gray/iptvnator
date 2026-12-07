@@ -13,6 +13,8 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
     AgeRatingChipComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -144,6 +146,10 @@ export class SerialDetailsComponent implements OnDestroy {
             tmdbId: item.info.tmdb_id,
         };
     });
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     readonly selectedContentType = this.xtreamStore.selectedContentType;
     readonly scrollToCast = scrollToCastCrewRow;
     readonly isFavorite = this.xtreamStore.isFavorite;

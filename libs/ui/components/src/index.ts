@@ -47,6 +47,7 @@ export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/detail-ui/cast-crew.util';
 export * from './lib/detail-ui/cast-crew-row.component';
 export * from './lib/detail-ui/detail-credits.component';
+export * from './lib/detail-ui/explore-menu-entry';
 export * from './lib/detail-ui/detail-icon-button.component';
 export * from './lib/detail-ui/detail-action-button.component';
 export * from './lib/detail-ui/detail-rail.component';

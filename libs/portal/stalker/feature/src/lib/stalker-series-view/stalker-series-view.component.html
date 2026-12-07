@@ -133,10 +133,10 @@
             />
             <app-vod-more-menu
                 [tmdbMatch]="tmdbMatch()"
-                [sections]="menu.sections()"
+                [sections]="explore.withMenu(menu.sections())"
                 [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
                 testId="series-more-menu"
-                (selected)="menu.run($event)"
+                (selected)="explore.handle($event) || menu.run($event)"
             />
         </ng-template>
 
