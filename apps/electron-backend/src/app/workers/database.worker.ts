@@ -4,7 +4,14 @@ import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorite
 import { favoriteLocalOperation } from '../database/operations/favorites-local.operations';
 import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 import { activityLocalOperation } from '../database/operations/activity-local.operations';
-import { getWorkerSqlite } from './database.worker-connection';
+import {
+    Database,
+    closeWorkerDatabase,
+    flushWorkerSqlStatementCount,
+    getWorkerDatabase,
+    getWorkerSqlite,
+    isEpgSearchWorker,
+} from './database.worker-connection';
 import { startContentTitleFtsBuild } from './content-title-fts-build';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
@@ -14,12 +21,6 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
-import {
-    Database,
-    closeWorkerDatabase,
-    flushWorkerSqlStatementCount,
-    getWorkerDatabase,
-} from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
 import type {
     ContentMetadataPatch,
@@ -445,6 +446,11 @@ async function executeRequest(
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
+    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
+    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+        throw new Error('Operation sent to the wrong SQLite worker');
+    }
+
     const db = await getWorkerDatabase();
 
     switch (message.operation) {

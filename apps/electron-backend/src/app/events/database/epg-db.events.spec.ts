@@ -1,5 +1,6 @@
 const getDatabase = jest.fn();
 const request = jest.fn();
+const writeWorkerRequest = jest.fn();
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -12,7 +13,8 @@ jest.mock('../../database/connection', () => ({
 }));
 
 jest.mock('../../services/database-worker-client', () => ({
-    databaseWorkerClient: {
+    databaseWorkerClient: { request: writeWorkerRequest },
+    epgSearchWorkerClient: {
         request: (...args: unknown[]) => request(...args),
     },
 }));
@@ -51,6 +53,7 @@ describe('epg-db.events', () => {
         jest.resetModules();
         getDatabase.mockReset();
         request.mockReset();
+        writeWorkerRequest.mockReset();
         const { ipcMain } = jest.requireMock('electron') as {
             ipcMain: { handle: jest.Mock };
         };
@@ -74,7 +77,7 @@ describe('epg-db.events', () => {
         expect(request).not.toHaveBeenCalled();
     });
 
-    it('forwards a trimmed search and limit after the schema is ready', async () => {
+    it('uses the dedicated read-only worker after the schema is ready', async () => {
         let openSchema!: () => void;
         getDatabase.mockReturnValue(
             new Promise<void>((resolve) => {
@@ -97,6 +100,7 @@ describe('epg-db.events', () => {
             term: 'news',
             limit: 25,
         });
+        expect(writeWorkerRequest).not.toHaveBeenCalled();
     });
 
     it('preserves the default search limit', async () => {

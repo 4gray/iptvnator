@@ -76,7 +76,8 @@ export class DatabaseWorkerClient {
         private readonly closeTimeouts: CloseTimeouts = {
             drainMs: DB_WORKER_DRAIN_TIMEOUT_MS,
             closeMs: DB_WORKER_CLOSE_TIMEOUT_MS,
-        }
+        },
+        private readonly mode: 'default' | 'epg-search' = 'default'
     ) {}
 
     request<TResult>(
@@ -182,9 +183,10 @@ export class DatabaseWorkerClient {
 
     /**
      * Stops the worker at once, rejecting whatever it has not answered yet.
-     * A later request starts a new worker.
+     * A later request starts a new worker unless this client is closed for exit.
      */
-    async shutdown(): Promise<void> {
+    async shutdown(permanent = false): Promise<void> {
+        this.closed ||= permanent;
         const currentWorker = this.worker;
         this.detachWorker(new Error('Database worker shut down'));
 
@@ -263,6 +265,7 @@ export class DatabaseWorkerClient {
                     // restarted worker never answers a read unfiltered while
                     // the lock state is still in flight.
                     parentalLockActive: getParentalLockActive(),
+                    epgSearchOnly: this.mode === 'epg-search',
                 },
             });
         } catch (error) {
@@ -424,3 +427,8 @@ export class DatabaseWorkerClient {
 }
 
 export const databaseWorkerClient = new DatabaseWorkerClient();
+
+export const epgSearchWorkerClient = new DatabaseWorkerClient(
+    undefined,
+    'epg-search'
+);

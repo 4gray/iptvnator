@@ -87,6 +87,7 @@ describe('DatabaseWorkerClient', () => {
                     '/mock/resources/app.asar.unpacked/node_modules',
                 ],
                 parentalLockActive: false,
+                epgSearchOnly: false,
             },
         });
 
@@ -444,6 +445,25 @@ describe('DatabaseWorkerClient', () => {
 
         await client.shutdown();
         await result;
+    });
+
+    it('discards search requests on exit and never restarts that worker', async () => {
+        const client = new DatabaseWorkerClient(undefined, 'epg-search');
+        const request = client.request('DB_SEARCH_EPG_PROGRAMS', {});
+        const rejected = expect(request).rejects.toThrow(
+            'Database worker shut down'
+        );
+
+        expect(jest.requireMock('worker_threads').Worker).toHaveBeenLastCalledWith(
+            expect.any(URL),
+            { workerData: expect.objectContaining({ epgSearchOnly: true }) }
+        );
+        await client.shutdown(true);
+        await rejected;
+        await expect(client.request('DB_SEARCH_EPG_PROGRAMS', {})).rejects.toThrow(
+            'Database worker shut down'
+        );
+        expect(mockWorkerInstances).toHaveLength(1);
     });
 
     it('posts the deferred title index build once the worker is ready', async () => {

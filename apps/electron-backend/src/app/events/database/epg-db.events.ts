@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
-import { databaseWorkerClient } from '../../services/database-worker-client';
+import { epgSearchWorkerClient } from '../../services/database-worker-client';
 
 ipcMain.handle(
     'DB_SEARCH_EPG_PROGRAMS',
@@ -11,7 +11,7 @@ ipcMain.handle(
 
         // The worker opens SQLite directly and needs the migrated schema.
         await getDatabase();
-        return databaseWorkerClient.request<ElectronBridgeEpgSearchProgram[]>(
+        return epgSearchWorkerClient.request<ElectronBridgeEpgSearchProgram[]>(
             'DB_SEARCH_EPG_PROGRAMS',
             { term, limit }
         );

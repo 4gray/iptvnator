@@ -24,6 +24,8 @@ describe('database worker in a packaged resource layout', () => {
                 join(tmpdir(), 'iptvnator-packaged-db-')
             );
             let worker: Worker | undefined;
+            let searchWorker: Worker | undefined;
+            const searchResume = new Int32Array(new SharedArrayBuffer(4));
             try {
                 const nativeModules = join(
                     directory,
@@ -71,7 +73,7 @@ describe('database worker in a packaged resource layout', () => {
                 );
                 seedEpgArchive(serverProfile);
                 const originalBytes = readFileSync(original);
-                worker = new Worker(bundle, {
+                const workerOptions = {
                     execArgv: [],
                     env: {
                         ...process.env,
@@ -81,7 +83,8 @@ describe('database worker in a packaged resource layout', () => {
                         IPTVNATOR_PERF_CAPTURE: '0',
                     },
                     workerData: { nativeModuleSearchPaths: [nativeModules] },
-                });
+                };
+                worker = new Worker(bundle, workerOptions);
                 expect(await nextMessage(worker)).toEqual({ type: 'ready' });
                 const metas = await request(
                     worker,
@@ -101,12 +104,39 @@ describe('database worker in a packaged resource layout', () => {
                         { _id: 'original', favorites: ['saved-favorite'] },
                     ],
                 });
+                searchWorker = new Worker(pausedSearchEntry(bundle), {
+                    ...workerOptions,
+                    eval: true,
+                    workerData: {
+                        ...workerOptions.workerData,
+                        epgSearchOnly: true,
+                        searchResume,
+                    },
+                });
+                expect(await nextMessage(searchWorker)).toEqual({
+                    type: 'ready',
+                });
                 const searchPayload = { term: 'bulletin', limit: 1 };
-                const fallback = await request(
-                    worker,
-                    'DB_SEARCH_EPG_PROGRAMS',
-                    searchPayload
-                );
+                const paused = nextMessage(searchWorker);
+                searchWorker.postMessage({
+                    type: 'request',
+                    requestId: 'paused-search',
+                    operation: 'DB_SEARCH_EPG_PROGRAMS',
+                    payload: searchPayload,
+                });
+                await expect(paused).resolves.toEqual({ sqliteReadonly: true });
+
+                // A write must finish while the search worker is still paused.
+                const resumed = nextMessage(searchWorker);
+                expect(
+                    await request(worker, 'DB_UPDATE_PLAYLIST', {
+                        playlistId: 'server',
+                        updates: { name: 'Updated while searching' },
+                    })
+                ).toMatchObject({ success: true, result: { success: true } });
+                Atomics.store(searchResume, 0, 1);
+                Atomics.notify(searchResume, 0);
+                const fallback = await resumed;
                 expect(fallback).toMatchObject({
                     success: true,
                     result: [
@@ -122,7 +152,7 @@ describe('database worker in a packaged resource layout', () => {
                 });
 
                 expect(
-                    await request(worker, 'DB_SEARCH_EPG_PROGRAMS', {
+                    await request(searchWorker, 'DB_SEARCH_EPG_PROGRAMS', {
                         term: 'Invalid Bulletin',
                         limit: 1,
                     })
@@ -144,20 +174,45 @@ describe('database worker in a packaged resource layout', () => {
                 }
                 expect(
                     await request(
-                        worker,
+                        searchWorker,
                         'DB_SEARCH_EPG_PROGRAMS',
                         searchPayload
                     )
-                ).toEqual(fallback);
+                ).toMatchObject({
+                    success: true,
+                    result: (fallback as DbWorkerResponseMessage).result,
+                });
                 expect(readFileSync(original)).toEqual(originalBytes);
             } finally {
-                await worker?.terminate();
+                Atomics.store(searchResume, 0, 1);
+                Atomics.notify(searchResume, 0);
+                await Promise.all([
+                    worker?.terminate(),
+                    searchWorker?.terminate(),
+                ]);
                 rmSync(directory, { recursive: true, force: true });
             }
         },
         30_000
     );
 });
+
+function pausedSearchEntry(bundle: string): string {
+    return `
+        const { parentPort, workerData } = require('node:worker_threads');
+        const Database = require(workerData.nativeModuleSearchPaths[0] + '/better-sqlite3');
+        const prepare = Database.prototype.prepare;
+        Database.prototype.prepare = function (sql) {
+            if (sql.trimStart().startsWith('WITH ') && Atomics.load(workerData.searchResume, 0) === 0) {
+                parentPort.postMessage({ sqliteReadonly: this.readonly });
+                if (Atomics.wait(workerData.searchResume, 0, 0, 15000) === 'timed-out')
+                    throw new Error('Writer did not finish during the search');
+            }
+            return prepare.call(this, sql);
+        };
+        require(${JSON.stringify(bundle)});
+    `;
+}
 
 function seedPlaylist(directory: string, id: string): string {
     mkdirSync(directory, { recursive: true });

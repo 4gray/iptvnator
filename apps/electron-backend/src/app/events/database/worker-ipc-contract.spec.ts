@@ -33,6 +33,9 @@ jest.mock('electron', () => ({
 }));
 
 jest.mock('../../services/database-worker-client', () => ({
+    epgSearchWorkerClient: {
+        request: (...args: unknown[]) => mockWorkerRequest(...args),
+    },
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
         cancel: (...args: unknown[]) => mockWorkerCancel(...args),

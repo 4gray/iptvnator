@@ -2099,7 +2099,7 @@ remains searchable by its start and supplies no replacement coverage. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
 the guide before limiting results. The SQLite expression index on normalized
 starts lets search stop at the result limit for indexed timestamp formats.
-The database worker runs search and also checks the index's null entries for
+A dedicated read-only worker runs search and checks the index's null entries for
 formats that need the legacy parser. Database initialization creates the index
 for caches with up to 10,000 rows. Larger existing caches without the index
 use a read-only scan in the worker, so search never takes SQLite's writer lock.

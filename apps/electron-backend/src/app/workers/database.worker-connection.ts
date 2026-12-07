@@ -58,6 +58,8 @@ function getDrizzleFactory(): (typeof import('drizzle-orm/better-sqlite3'))['dri
 }
 
 export const Database = loadBetterSqlite3();
+export const isEpgSearchWorker =
+    (workerData as { epgSearchOnly?: boolean } | undefined)?.epgSearchOnly === true;
 
 let db: AppDatabase | null = null;
 let sqlite: BetterSqlite3.Database | null = null;
@@ -90,6 +92,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
 
     const filePath = getIptvnatorDatabasePath();
     sqlite = new Database(filePath, {
+        readonly: isEpgSearchWorker,
         verbose: isSqlTraceEnabled()
             ? (sql: string) => traceSqlStatement('sql-worker', sql)
             : undefined,
@@ -99,9 +102,11 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     }
     registerEpgTimestampFunction(sqlite);
     sqlite.pragma('foreign_keys = ON');
-    sqlite.pragma('journal_mode = WAL');
+    if (!isEpgSearchWorker) {
+        sqlite.pragma('journal_mode = WAL');
+        sqlite.pragma('synchronous = NORMAL');
+    }
     sqlite.pragma('busy_timeout = 5000');
-    sqlite.pragma('synchronous = NORMAL');
     sqlite.pragma('cache_size = -64000');
     sqlite.pragma('temp_store = MEMORY');
     sqlite.pragma('mmap_size = 268435456');
@@ -122,7 +127,7 @@ export function closeWorkerDatabase(): void {
     }
 
     try {
-        sqlite.pragma('optimize');
+        if (!isEpgSearchWorker) sqlite.pragma('optimize');
     } catch {
         // Optimize is advisory; never block close on it.
     }
