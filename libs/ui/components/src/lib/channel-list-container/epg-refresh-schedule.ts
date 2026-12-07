@@ -83,11 +83,28 @@ export const EPG_UNKNOWN_COVERAGE_MS = 10 * 60_000;
  * first such answer, then as not covered by the guide.
  */
 export class EpgGapTracker {
-    // Kept across refreshes and list changes: a channel id stands for the
-    // same guide channel, and a reset would hide a gap until it shows a
-    // programme again.
+    // Kept across refreshes within one source scope: there a channel id
+    // stands for the same guide channel, and a reset would hide a gap until
+    // it shows a programme again.
     private readonly guided = new Set<string>();
     private readonly firstEmptyAt = new Map<string, number>();
+    private scopeKey: string | undefined;
+
+    /** Another set of EPG sources: ids may name other guide channels. */
+    scopeTo(scopeKey: string): void {
+        if (scopeKey === this.scopeKey) return;
+        this.scopeKey = scopeKey;
+        this.guided.clear();
+        this.firstEmptyAt.clear();
+    }
+
+    /**
+     * New guide data or another list: channels with no programme yet get a
+     * fresh discovery window. What is known to be guided stays.
+     */
+    restartDiscovery(): void {
+        this.firstEmptyAt.clear();
+    }
 
     /** Records `epgMap` and reports whether any channel may be in a gap. */
     hasGaps(

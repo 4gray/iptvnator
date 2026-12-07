@@ -578,6 +578,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgProgramFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.epgRefreshTimer.cancel();
+        this.epgGaps.restartDiscovery();
 
         const epgEnabled = this.epgPreferences.enabled();
         if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {
@@ -638,6 +639,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         epgLookupOptions: { sourceUrls: string[] } | undefined
     ): void {
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgGaps.scopeTo(
+            JSON.stringify(epgLookupOptions?.sourceUrls ?? [])
+        );
         const programChannelIds = Array.from(
             new Set(
                 channels

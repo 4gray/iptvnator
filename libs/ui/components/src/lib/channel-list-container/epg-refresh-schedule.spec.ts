@@ -116,6 +116,40 @@ describe('gaps in a guide', () => {
             false
         );
     });
+
+    it('starts over for another source scope, not for a refresh in the same one', () => {
+        const tracker = new EpgGapTracker();
+        const empty = new Map<string, EpgProgram | null>([['b', null]]);
+        tracker.scopeTo('["https://guide.invalid/a.xml"]');
+        tracker.hasGaps(empty, NOW);
+        expect(tracker.hasGaps(empty, NOW + EPG_UNKNOWN_COVERAGE_MS)).toBe(
+            false
+        );
+
+        tracker.scopeTo('["https://guide.invalid/a.xml"]');
+        expect(tracker.hasGaps(empty, NOW + EPG_UNKNOWN_COVERAGE_MS + 1)).toBe(
+            false
+        );
+
+        // Another guide may be between programmes for the same id.
+        tracker.scopeTo('["https://guide.invalid/b.xml"]');
+        expect(tracker.hasGaps(empty, NOW + EPG_UNKNOWN_COVERAGE_MS + 2)).toBe(
+            true
+        );
+    });
+
+    it('gives unguided channels a new window after new guide data', () => {
+        const tracker = new EpgGapTracker();
+        const empty = new Map<string, EpgProgram | null>([['b', null]]);
+        tracker.hasGaps(empty, NOW);
+        expect(tracker.hasGaps(empty, NOW + EPG_UNKNOWN_COVERAGE_MS)).toBe(
+            false
+        );
+        tracker.restartDiscovery();
+        expect(tracker.hasGaps(empty, NOW + EPG_UNKNOWN_COVERAGE_MS + 1)).toBe(
+            true
+        );
+    });
 });
 
 describe('EpgRefreshTimer', () => {
