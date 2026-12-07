@@ -42,6 +42,16 @@ try {
         } else throw new Error(`Unknown argument: ${args[i]}`);
     }
     assertSeparateIndexPath(output, path.join(root, INDEX_PATH));
+    if (
+        !check &&
+        !exportAll &&
+        changelog !== path.join(root, 'CHANGELOG.md') &&
+        output === path.join(root, INDEX_PATH)
+    ) {
+        throw new Error(
+            'Custom changelog previews require --output in a separate directory; the tracked archive only imports CHANGELOG.md.'
+        );
+    }
     if (exportAll) {
         if (check) throw new Error('--export and --check cannot be combined');
         process.stdout.write(serializeIndex(readIndex(output)));

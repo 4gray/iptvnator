@@ -83,6 +83,10 @@ exist. Missing note metadata remains null/unavailable; it is not guessed.
   commit and optional PR resolution as the changelog generator. That commit is
   not necessarily the feature's first implementation. Uncommitted notes can
   have no Git links. The source digest fingerprints normalized note metadata.
+  New records also store `source.changelogPrepared`: false for index-only
+  previews, true after changelog generation. Previews can change their pending
+  batch before the first changelog write; prepared batches require all archived
+  files for regeneration. Legacy records without this field are treated as prepared.
 - `source.kind: changelog` retains the source path and `sectionLine` relative
   to the version heading (line 1); the digest fingerprints that section.
   Legacy patch headings, internal details, reverts and the storage migration
@@ -132,7 +136,9 @@ This is not a multi-file filesystem transaction.
 `--index <path>` on the note generator and `--changelog <path> --output <path>`
 on the backfill CLI allow isolated previews; the `releases` directory is a sibling
 of the chosen manifest. Custom `--index` paths require `--format index` and cannot
-rewrite the tracked changelog or authorize consumption. Custom previews must use a separate directory, including
+rewrite the tracked changelog or authorize consumption. A custom backfill
+changelog also requires a separate `--output` archive for writes. Custom previews
+must use a separate directory, including
 when the parent is reached through a symlink. Tests use synthetic data in temporary directories.
 
 Space or a future Site can consume this data to present history. A generated

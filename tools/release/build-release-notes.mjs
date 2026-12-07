@@ -29,6 +29,7 @@ import { loadNotes } from './release-notes.mjs';
 import {
     assertChangelogMatchesNotes,
     backfillIndex,
+    releasesFromChangelog,
 } from './release-index-changelog.mjs';
 import {
     assertSeparateIndexPath,
@@ -299,6 +300,11 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
     const existing = readIndex(trackedPath).releases.find(
         (release) => release.version === version
     );
+    const recordedChangelog =
+        options.format === 'index' &&
+        releasesFromChangelog(readFileSync(CHANGELOG_PATH, 'utf8')).some(
+            (release) => release.version === version
+        );
     let tagged = false;
     try {
         tagged = Boolean(
@@ -326,6 +332,7 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
     if (
         !tagged &&
         existing?.source.kind === 'notes' &&
+        existing.source.changelogPrepared !== false &&
         options.format === 'changelog'
     ) {
         const paths = new Set(
@@ -339,6 +346,7 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
     }
     if (
         tagged ||
+        recordedChangelog ||
         (existing &&
             (existing.source.kind !== 'notes' || options.format === 'index'))
     ) {
@@ -451,7 +459,12 @@ function main() {
                     readFileSync(CHANGELOG_PATH, 'utf8'),
                     readIndex(indexPath)
                 ),
-                releaseFromNotes(notes, { version, date: options.date, links })
+                releaseFromNotes(notes, {
+                    version,
+                    date: options.date,
+                    links,
+                    changelogPrepared: options.format === 'changelog',
+                })
             );
             if (options.format === 'changelog') {
                 const section = renderChangelogSection(notes, {

@@ -9,6 +9,7 @@ import { extractSection } from './extract-changelog-section.mjs';
 
 const RELEASE_HEADING =
     /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
+const INTERNAL_SUMMARY = /^\s*<summary>\s*Internal changes\s*<\/summary>\s*$/;
 const TYPES = new Map([
     ['Features', 'feature'],
     ['Fixes', 'fix'],
@@ -39,9 +40,7 @@ function parseEntries(lines, offset) {
     const entries = [];
     let type = null;
     let include = !lines.some(
-        (line) =>
-            /^#{2,6}\s+/.test(line) ||
-            line.includes('<summary>Internal changes')
+        (line) => /^#{2,6}\s+/.test(line) || INTERNAL_SUMMARY.test(line)
     );
     let pending = null;
     const flush = () => {
@@ -74,9 +73,7 @@ function parseEntries(lines, offset) {
     };
     for (const [index, line] of lines.entries()) {
         const heading = line.match(/^#{2,6}\s+(.+)$/);
-        const internal = /<summary>\s*Internal changes\s*<\/summary>/.test(
-            line
-        );
+        const internal = INTERNAL_SUMMARY.test(line);
         if (
             heading ||
             internal ||

@@ -613,3 +613,128 @@ test('custom index previews cannot rewrite the tracked changelog', () => {
         changelog
     );
 });
+
+test('inline internal-summary text stays a verified note rather than a section marker', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/summary.md'),
+        '---\ntype: feature\narea: playback\n---\nRender <summary>Internal changes</summary> literally.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    writeFileSync(
+        filename,
+        original
+            .split('\n')
+            .filter((line) => !line.includes('Render <summary>'))
+            .join('\n')
+    );
+    const result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Changelog.*missing or stale/);
+    assert.ok(existsSync(path.join(dir, '.changes/summary.md')));
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    writeFileSync(filename, original);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+});
+
+test('custom changelog writes require an isolated output archive', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const saved = readFileSync(filename, 'utf8');
+    const custom = path.join(dir, 'custom.md');
+    writeFileSync(
+        custom,
+        '# 9.0.0 (2026-12-07)\n### Features\n- **release** — A preview only.\n'
+    );
+    for (const extra of [[], ['--output', filename]]) {
+        const result = run(dir, 'build-release-index.mjs', [
+            '--changelog',
+            custom,
+            ...extra,
+        ]);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /separate directory/);
+    }
+    assert.equal(readFileSync(filename, 'utf8'), saved);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    const preview = path.join(dir, 'preview/index.json');
+    const result = run(dir, 'build-release-index.mjs', [
+        '--changelog',
+        custom,
+        '--output',
+        preview,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readIndex(preview).releases[0].version, '9.0.0');
+    assert.equal(readFileSync(filename, 'utf8'), saved);
+});
+
+test('an index-only preview can defer notes before first changelog preparation', () => {
+    const dir = fixture();
+    const second = path.join(dir, '.changes/second.md');
+    writeFileSync(
+        second,
+        '---\ntype: fix\narea: playback\n---\nKeep the second change.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'index']).status,
+        0
+    );
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    assert.equal(
+        readIndex(filename).releases[0].source.changelogPrepared,
+        false
+    );
+    rmSync(path.join(dir, '.changes/audio.md'));
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+        readIndex(filename).releases[0].source.changelogPrepared,
+        true
+    );
+    assert.equal(readIndex(filename).releases[0].entries.length, 1);
+    // Losing the changelog after preparation must not turn it back into a preview.
+    writeFileSync(path.join(dir, 'CHANGELOG.md'), changelog);
+    rmSync(second);
+    writeFileSync(
+        path.join(dir, '.changes/third.md'),
+        '---\ntype: fix\narea: playback\n---\nA later change.'
+    );
+    const retry = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(retry.status, 1);
+    assert.match(retry.stderr, /batch is incomplete/);
+    assert.equal(
+        readIndex(filename).releases[0].entries[0].notePath,
+        '.changes/second.md'
+    );
+});
+
+test('index previews cannot downgrade a changelog section that has not been indexed yet', () => {
+    const dir = fixture();
+    const original = readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--version',
+        '1.2.0',
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /already exists in release history/);
+    assert.ok(!existsSync(path.join(dir, 'tools/release/release-index.json')));
+    assert.equal(
+        readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'),
+        original
+    );
+});

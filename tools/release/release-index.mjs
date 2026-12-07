@@ -60,6 +60,15 @@ export function validateIndex(index) {
         versions.add(release.version);
         if (release.source.kind === 'external')
             validateExternalEvidence(release);
+        if (
+            release.source.kind === 'notes' &&
+            release.source.changelogPrepared !== undefined &&
+            typeof release.source.changelogPrepared !== 'boolean'
+        ) {
+            throw new Error(
+                `Invalid note preparation state: ${release.version}`
+            );
+        }
         const ids = new Set();
         for (const entry of release.entries) {
             if (
@@ -131,13 +140,20 @@ export function noteFingerprint(notes) {
     return digest(JSON.stringify(records));
 }
 
-export function releaseFromNotes(notes, { version, date, links = new Map() }) {
+export function releaseFromNotes(
+    notes,
+    { version, date, links = new Map(), changelogPrepared = true }
+) {
     validateReleaseIdentity(version, date);
     return {
         version,
         date,
         tag: `v${version}`,
-        source: { kind: 'notes', digest: noteFingerprint(notes) },
+        source: {
+            kind: 'notes',
+            digest: noteFingerprint(notes),
+            changelogPrepared,
+        },
         entries: [...notes]
             .sort((a, b) => a.sourcePath.localeCompare(b.sourcePath, 'en'))
             .map((note) => {
@@ -185,6 +201,11 @@ export function archivedLinks(release) {
 export function assertNotesIndexed(index, notes, version) {
     if (notes.length === 0) return;
     const release = index.releases.find((r) => r.version === version);
+    if (release?.source.changelogPrepared === false) {
+        throw new Error(
+            `Changelog for ${version} is missing or stale: index-only previews cannot authorize --consume. Run release:notes:changelog first.`
+        );
+    }
     const archived =
         release?.source.kind === 'notes' ? archivedNotes(release) : [];
     if (
