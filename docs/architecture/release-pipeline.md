@@ -79,7 +79,12 @@ history limitations. Paths must be exactly `releases/<version>.json` and
 versions must be unique. Git attributes pin the manifest and release documents
 to LF, preserving byte hashes on Windows autocrlf checkouts. Consumers can fetch only the version they need.
 `pnpm --silent run release:index:export` produces aggregate schema-version-1 JSON
-on stdout when a search or external consumer needs the complete history.
+on stdout when a search or external consumer needs the complete history. Canonical
+exports validate against the current changelog before writing stdout, including
+interrupted preparation and previews that now overlap a changelog section.
+A missing manifest is an error for consumers; only creation explicitly allows an
+empty starting index. Isolated previews export their own validated archive, and
+valid legacy aggregates can export without a forced migration.
 
 Each release document has `schemaVersion`, `repository`, `version`, `date`,
 `tag`, `source` and `entries`. Records from announcements also have
@@ -148,7 +153,9 @@ line numbers. A following H1 or legacy H2 version heading ends the current relea
 ordinary H2 subsections stay inside it. Extraction, replacement and backfill share
 that boundary, including non-version H1 appendices. The insertion anchor must be
 one standalone root marker before the releases; inline mentions are preserved
-and never used as insertion points.
+and never used as insertion points. Fenced examples are ignored when scanning
+headings, insertion markers, summary boundaries and note fingerprints. Literal
+example text remains in public notes, while example bullets are not backfilled.
 Consumption also requires matching dates. While original notes remain, regenerate
 with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
 previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.

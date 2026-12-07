@@ -301,7 +301,7 @@ function writeAnnouncement(post, label) {
 function assertWritableRelease(options, version, indexPath, notes, links) {
     const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
     if (options.format === 'index' && indexPath !== trackedPath) return;
-    const trackedIndex = readIndex(trackedPath);
+    const trackedIndex = readIndex(trackedPath, { allowMissing: true });
     const existing = trackedIndex.releases.find(
         (release) => release.version === version
     );
@@ -471,7 +471,7 @@ function main() {
             const index = upsertRelease(
                 backfillIndex(
                     readFileSync(CHANGELOG_PATH, 'utf8'),
-                    readIndex(indexPath)
+                    readIndex(indexPath, { allowMissing: true })
                 ),
                 releaseFromNotes(notes, {
                     version,

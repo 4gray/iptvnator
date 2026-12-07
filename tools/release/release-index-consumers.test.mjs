@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import {
+    extractPublicSection,
+    readNoteFingerprint,
+} from './extract-changelog-section.mjs';
+import { releasesFromChangelog } from './release-index-changelog.mjs';
+import { emptyIndex, serializeIndex } from './release-index.mjs';
+import { readIndex, writeIndex } from './release-index-store.mjs';
+import { fixture, run } from './release-index-test-fixtures.mjs';
+
+function fencedHistory(open, close) {
+    const example = [
+        open,
+        '# 9.9.9 (2026-12-07)',
+        '## 9.9.8 (2026-12-07)',
+        '### Fixes',
+        '- **playback** — A literal code example.',
+        '<!-- next-release -->',
+        '<!-- end-github-summary -->',
+        '<!-- release-notes-digest: invalid -->',
+        '<details>',
+        '<summary>Internal changes</summary>',
+        '- **build** — A literal internal example.',
+        '</details>',
+        '```',
+        '# 8.8.8 (2026-12-07)',
+        close,
+    ].join('\n');
+    const source =
+        '# 1.2.0 (2026-12-07)\n\n### Features\n\n- **playback** — Before the example.\n\n' +
+        example +
+        '\n\n- **playback** — After the example.\n\n<details open>\n<!-- editorial annotation -->\n<summary>Internal changes</summary>\n\n- **build** — Real internal maintenance.\n\n</details>\n\n<!-- release-notes-digest: ' +
+        'c'.repeat(64) +
+        ' -->\n';
+    return { source, example };
+}
+
+test('fenced examples remain public text without becoming release boundaries, notes or control markers', () => {
+    for (const [open, close] of [
+        ['````markdown', '`````'],
+        ['~~~~markdown', '~~~~'],
+        ['  ````text', '  ````'],
+    ]) {
+        const { source, example } = fencedHistory(open, close);
+        const records = releasesFromChangelog(source.replaceAll('\n', '\r\n'));
+        assert.deepEqual(
+            records.map((record) => record.version),
+            ['1.2.0']
+        );
+        assert.deepEqual(
+            records[0].entries.map((entry) => entry.body),
+            [
+                'Before the example.',
+                'After the example.',
+                'Real internal maintenance.',
+            ]
+        );
+        assert.equal(readNoteFingerprint(source), 'c'.repeat(64));
+        const publicBody = extractPublicSection(source, '1.2.0');
+        assert.ok(publicBody.includes(example));
+        assert.match(publicBody, /After the example/);
+        assert.ok(!publicBody.includes('Real internal maintenance'));
+        assert.ok(!publicBody.includes('c'.repeat(64)));
+    }
+});
+
+test('generation ignores fenced root-marker examples and preserves their source through regeneration', () => {
+    const dir = fixture();
+    const { source, example } = fencedHistory('````markdown', '````');
+    const preface =
+        '# Changelog\n\n```markdown\n## 7.7.7 (2026-12-07)\n<!-- next-release -->\n```\n\n<!-- next-release -->\n\n';
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(filename, preface + source);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 0, result.stderr);
+        const updated = readFileSync(filename, 'utf8');
+        assert.ok(updated.startsWith(preface));
+        assert.ok(updated.endsWith(source));
+        assert.ok(updated.includes(example));
+        assert.deepEqual(
+            releasesFromChangelog(updated).map((record) => record.version),
+            ['1.3.0', '1.2.0']
+        );
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+    }
+});
+
+test('canonical exports reject missing release writes and stale overlapping previews without emitting JSON', () => {
+    for (const state of ['missing-release', 'old-preview']) {
+        const dir = fixture();
+        assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+        if (state === 'old-preview')
+            assert.equal(
+                run(dir, 'build-release-notes.mjs', ['--format', 'index'])
+                    .status,
+                0
+            );
+        const filename = path.join(dir, 'tools/release/release-index.json');
+        const previous = readIndex(filename);
+        if (state === 'old-preview')
+            writeFileSync(
+                path.join(dir, '.changes/second.md'),
+                '---\ntype: fix\narea: playback\n---\nA second authored change.'
+            );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        writeIndex(filename, previous);
+        if (state === 'missing-release')
+            rmSync(path.join(dir, 'tools/release/releases/1.3.0.json'));
+        const saved = readFileSync(filename, 'utf8');
+        const result = run(dir, 'build-release-index.mjs', ['--export']);
+        assert.equal(result.status, 1, state);
+        assert.equal(result.stdout, '');
+        assert.match(result.stderr, /stale|incomplete/);
+        assert.equal(readFileSync(filename, 'utf8'), saved);
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            1
+        );
+        assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+        const recovered = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(recovered.status, 0, recovered.stderr);
+        const exported = run(dir, 'build-release-index.mjs', ['--export']);
+        assert.equal(exported.status, 0, exported.stderr);
+        assert.equal(
+            JSON.parse(exported.stdout).releases[0].entries.length,
+            state === 'old-preview' ? 2 : 1
+        );
+    }
+});
+
+test('strict consumers reject nonexistent manifests while generation can explicitly start an empty archive', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'preview/typo.json');
+    const result = run(dir, 'build-release-index.mjs', [
+        '--export',
+        '--output',
+        filename,
+    ]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /manifest is missing/);
+    assert.ok(!existsSync(filename));
+    assert.throws(() => readIndex(filename), /manifest is missing/);
+    assert.deepEqual(readIndex(filename, { allowMissing: true }), emptyIndex());
+    writeIndex(filename, emptyIndex());
+    const exported = run(dir, 'build-release-index.mjs', [
+        '--export',
+        '--output',
+        filename,
+    ]);
+    assert.equal(exported.status, 0, exported.stderr);
+    assert.deepEqual(JSON.parse(exported.stdout).releases, []);
+});
+
+test('a valid canonical legacy aggregate can export without a forced migration or filesystem writes', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const index = readIndex(filename);
+    const aggregate = serializeIndex(index);
+    writeFileSync(filename, aggregate);
+    const result = run(dir, 'build-release-index.mjs', ['--export']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), index);
+    assert.equal(readFileSync(filename, 'utf8'), aggregate);
+});
+
+test('isolated existing-version previews retain independent export and check support', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'preview/release-index.json');
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--version',
+        '1.2.0',
+        '--index',
+        filename,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const exported = run(dir, 'build-release-index.mjs', [
+        '--export',
+        '--output',
+        filename,
+    ]);
+    assert.equal(exported.status, 0, exported.stderr);
+    assert.equal(
+        JSON.parse(exported.stdout).releases[0].source.changelogPrepared,
+        false
+    );
+    assert.equal(
+        run(dir, 'build-release-index.mjs', ['--check', '--output', filename])
+            .status,
+        0
+    );
+});

@@ -1,3 +1,4 @@
+import { markdownLines } from './changelog-markdown.mjs';
 /**
  * Renderers turning grouped `.changes/*.md` notes into the GitHub release
  * body and the CHANGELOG.md section, plus the text helpers shared with the
@@ -180,12 +181,12 @@ export function renderChangelogSection(
  */
 export function upsertChangelogSection(changelog, section, version, marker) {
     let current = changelog.replace(/\r\n/g, '\n');
-    const sourceLines = current.split('\n');
-    const anchors = sourceLines.flatMap((line, index) =>
-        line.trim() === marker ? [index] : []
+    const sourceRows = markdownLines(current);
+    const anchors = sourceRows.flatMap((row) =>
+        row.root?.trim() === marker ? [row.index] : []
     );
-    const firstRelease = sourceLines.findIndex((line) =>
-        RELEASE_HEADING.test(line)
+    const firstRelease = sourceRows.findIndex(
+        (row) => row.root !== null && RELEASE_HEADING.test(row.root)
     );
     if (
         anchors.length !== 1 ||
@@ -206,7 +207,9 @@ export function upsertChangelogSection(changelog, section, version, marker) {
     }
 
     const lines = current.split('\n');
-    const markerIndex = lines.findIndex((line) => line.trim() === marker);
+    const markerIndex = markdownLines(lines).findIndex(
+        (row) => row.root?.trim() === marker
+    );
     if (markerIndex === -1)
         throw new Error(
             'The changelog insertion marker cannot be inside the replaced release.'

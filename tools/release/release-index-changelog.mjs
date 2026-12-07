@@ -1,3 +1,4 @@
+import { markdownLines } from './changelog-markdown.mjs';
 import {
     archivedLinks,
     archivedNotes,
@@ -16,6 +17,7 @@ import {
 } from './release-notes-render.mjs';
 import {
     extractSection,
+    INTERNAL_SUMMARY,
     RELEASE_HEADING,
     releaseSectionEnd,
     readNoteFingerprint,
@@ -23,7 +25,6 @@ import {
     splitGithubSummary,
 } from './extract-changelog-section.mjs';
 
-const INTERNAL_SUMMARY = /^\s*<summary>\s*Internal changes\s*<\/summary>\s*$/;
 const TYPES = new Map([
     ['Features', 'feature'],
     ['Fixes', 'fix'],
@@ -53,8 +54,11 @@ function references(body, kind) {
 function parseEntries(lines, offset) {
     const entries = [];
     let type = null;
-    let include = !lines.some(
-        (line) => /^#{2,6}\s+/.test(line) || INTERNAL_SUMMARY.test(line)
+    const rows = markdownLines(lines);
+    let include = !rows.some(
+        ({ root }) =>
+            root !== null &&
+            (/^#{2,6}\s+/.test(root) || root.trim() === INTERNAL_SUMMARY)
     );
     let pending = null;
     const flush = () => {
@@ -85,13 +89,17 @@ function parseEntries(lines, offset) {
         });
         pending = null;
     };
-    for (const [index, line] of lines.entries()) {
-        const heading = line.match(/^#{2,6}\s+(.+)$/);
-        const internal = INTERNAL_SUMMARY.test(line);
+    for (const { index, line, root, fenced } of rows) {
+        if (fenced) {
+            flush();
+            continue;
+        }
+        const heading = root !== null ? line.match(/^#{2,6}\s+(.+)$/) : null;
+        const internal = root !== null && root.trim() === INTERNAL_SUMMARY;
         if (
             heading ||
             internal ||
-            /^\s*<\/?details>/.test(line) ||
+            (root !== null && /^\s*<\/?details>/.test(line)) ||
             !line.trim()
         ) {
             flush();
@@ -121,9 +129,10 @@ function parseEntries(lines, offset) {
 }
 
 export function releasesFromChangelog(changelog) {
-    const lines = changelog.replace(/\r\n/g, '\n').split('\n');
-    const headings = lines.flatMap((line, index) => {
-        const match = line.match(RELEASE_HEADING);
+    const rows = markdownLines(changelog);
+    const lines = rows.map((row) => row.line);
+    const headings = rows.flatMap(({ root, index }) => {
+        const match = root?.match(RELEASE_HEADING);
         return match
             ? [{ index, version: match[1] ?? match[2], date: match[3] }]
             : [];
@@ -134,7 +143,7 @@ export function releasesFromChangelog(changelog) {
         if (seen.has(heading.version))
             throw new Error(`Duplicate changelog release: ${heading.version}`);
         seen.add(heading.version);
-        const end = releaseSectionEnd(lines, heading.index);
+        const end = releaseSectionEnd(rows, heading.index);
         const section = lines.slice(heading.index, end);
         const { detailed, detailedOffset } = splitGithubSummary(
             section.slice(1).join('\n')
@@ -328,13 +337,25 @@ export function indexedChangelogSection(release) {
 }
 
 /** A prepared archive is useful only while the tag build can still read its notes. */
-export function assertPreparedReleasesMatchChangelog(changelog, index) {
+export function assertPreparedReleasesMatchChangelog(
+    changelog,
+    index,
+    { rejectOverlappingPreviews = false } = {}
+) {
+    const versions = rejectOverlappingPreviews
+        ? new Set(
+              releasesFromChangelog(changelog).map((release) => release.version)
+          )
+        : new Set();
     for (const release of index.releases) {
-        if (
-            release.source.kind !== 'notes' ||
-            release.source.changelogPrepared === false
-        )
+        if (release.source.kind !== 'notes') continue;
+        if (release.source.changelogPrepared === false) {
+            if (versions.has(release.version))
+                throw new Error(
+                    `Release preparation for ${release.version} is incomplete: its archive is still an index-only preview. Regenerate the changelog and index together.`
+                );
             continue;
+        }
         assertNotesIndexed(index, archivedNotes(release), release.version);
         assertChangelogMatchesNotes(
             changelog,

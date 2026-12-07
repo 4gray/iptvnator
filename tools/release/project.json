@@ -16,6 +16,7 @@
                 "{workspaceRoot}/tools/release/highlight-cards.mjs",
                 "{workspaceRoot}/tools/release/generate-highlight-cards.mjs",
                 "{workspaceRoot}/tools/release/extract-changelog-section.mjs",
+                "{workspaceRoot}/tools/release/changelog-markdown.mjs",
                 "{workspaceRoot}/tools/release/check-release-note-gate.mjs",
                 "{workspaceRoot}/tools/release/build-release-notes.mjs",
                 "{workspaceRoot}/tools/release/build-release-index.mjs",
@@ -25,6 +26,8 @@
                 "{workspaceRoot}/tools/release/release-index-store.test.mjs",
                 "{workspaceRoot}/tools/release/release-index-changelog.mjs",
                 "{workspaceRoot}/tools/release/release-index.test.mjs",
+                "{workspaceRoot}/tools/release/release-index-test-fixtures.mjs",
+                "{workspaceRoot}/tools/release/release-index-consumers.test.mjs",
                 "{workspaceRoot}/tools/release/release-index.json",
                 "{workspaceRoot}/.gitattributes",
                 "{workspaceRoot}/tools/release/releases/*.json",
@@ -48,7 +51,7 @@
                 "{workspaceRoot}/tools/release/theme-preview.test.mjs"
             ],
             "options": {
-                "command": "node --test tools/release/release-notes.test.mjs tools/release/release-note-gate.test.mjs tools/release/build-release-notes.test.mjs tools/release/release-index.test.mjs tools/release/release-index-store.test.mjs tools/release/release-announcements.test.mjs tools/release/verify-draft-release.test.mjs tools/release/highlight-cards.test.mjs tools/release/screenshot-guards.test.mjs tools/release/nightly-version.test.mjs tools/release/theme-preview.test.mjs",
+                "command": "node --test tools/release/release-notes.test.mjs tools/release/release-note-gate.test.mjs tools/release/build-release-notes.test.mjs tools/release/release-index.test.mjs tools/release/release-index-consumers.test.mjs tools/release/release-index-store.test.mjs tools/release/release-announcements.test.mjs tools/release/verify-draft-release.test.mjs tools/release/highlight-cards.test.mjs tools/release/screenshot-guards.test.mjs tools/release/nightly-version.test.mjs tools/release/theme-preview.test.mjs",
                 "cwd": "{workspaceRoot}"
             },
             "dependsOn": ["test-cinematic"]

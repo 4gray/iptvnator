@@ -118,7 +118,7 @@ function releaseAt(filename, version) {
 }
 
 /** Strict read for consumers and destructive operations. */
-export function readIndex(filename) {
+export function readIndex(filename, { allowMissing = false } = {}) {
     const manifest = manifestAt(filename);
     if (!manifest) {
         const directory = path.join(path.dirname(filename), 'releases');
@@ -130,7 +130,8 @@ export function readIndex(filename) {
                 'Release manifest is missing but release documents remain. Run release:index:backfill to rebuild it.'
             );
         }
-        return emptyIndex();
+        if (allowMissing) return emptyIndex();
+        throw new Error(`Release manifest is missing: ${filename}`);
     }
     if (manifest.schemaVersion === 1) {
         if (

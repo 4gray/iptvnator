@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { markdownLines } from './changelog-markdown.mjs';
 
 const workspaceRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -27,39 +28,42 @@ const workspaceRoot = path.resolve(
 export const RELEASE_HEADING =
     /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
 
-const NOTE_FINGERPRINT = /^<!-- release-notes-digest: (.*?) -->$/gm;
+export const INTERNAL_SUMMARY = '<summary>Internal changes</summary>';
 
-const INTERNAL_DETAILS_BLOCK =
-    /(?:^|\n\n)<details>\n<summary>Internal changes<\/summary>\n\n[\s\S]*?\n\n<\/details>(?=\n\n|$)/g;
+const NOTE_FINGERPRINT = /^<!-- release-notes-digest: (.*?) -->$/;
+
 const CLI_USAGE = 'Usage: extract-changelog-section.mjs [--public] <version>';
 
 /** Exclusive boundary shared by extraction, replacement and historical imports. */
-export function releaseSectionEnd(lines, start) {
-    for (let index = start + 1; index < lines.length; index += 1) {
-        if (/^#\s/.test(lines[index]) || RELEASE_HEADING.test(lines[index]))
+export function releaseSectionEnd(rows, start) {
+    for (let index = start + 1; index < rows.length; index += 1) {
+        const root = rows[index].root;
+        if (root !== null && (/^#\s/.test(root) || RELEASE_HEADING.test(root)))
             return index;
     }
-    return lines.length;
+    return rows.length;
 }
 
 /** A current release starts at H1; legacy H2 releases still end its section. */
 export function findReleaseSection(changelog, version) {
-    const lines = changelog.replace(/\r\n/g, '\n').split('\n');
+    const rows = markdownLines(changelog);
     const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const headingPattern = new RegExp(
         `^#\\s+\\[?${escapedVersion}\\]?\\s*[( ]`
     );
-    const start = lines.findIndex((line) => headingPattern.test(line));
+    const start = rows.findIndex(
+        ({ root }) => root !== null && headingPattern.test(root)
+    );
     return start === -1
         ? null
-        : { lines, start, end: releaseSectionEnd(lines, start) };
+        : {
+              lines: rows.map((row) => row.line),
+              start,
+              end: releaseSectionEnd(rows, start),
+          };
 }
 
-/**
- * @param {string} changelog full CHANGELOG.md content
- * @param {string} version bare semver, e.g. `0.24.0`
- * @returns {string | null} section body without its own H1 heading
- */
+/** Section body without its own H1 heading. */
 export function extractSection(changelog, version) {
     const range = findReleaseSection(changelog, version);
     return range === null
@@ -72,36 +76,79 @@ export function extractSection(changelog, version) {
 
 /** Recognize a standalone summary boundary, including an empty detailed appendix. */
 export function splitGithubSummary(section) {
-    const marker =
-        /(?:^|\n)[ \t]*<!-- end-github-summary -->[ \t]*(?=\n|$)/.exec(section);
-    if (!marker) return { summary: null, detailed: section, detailedOffset: 0 };
+    const normalized = section.replace(/\r\n/g, '\n');
+    const marker = markdownLines(normalized).find(
+        (row) => row.root?.trim() === '<!-- end-github-summary -->'
+    );
+    if (!marker)
+        return { summary: null, detailed: normalized, detailedOffset: 0 };
     return {
-        summary: section.slice(0, marker.index).trim(),
-        detailed: section.slice(marker.index + marker[0].length),
-        detailedOffset:
-            section.slice(0, marker.index + marker[0].length).split('\n')
-                .length - 1,
+        summary: normalized.slice(0, marker.offset).trim(),
+        detailed: normalized.slice(marker.offset + marker.line.length),
+        detailedOffset: marker.index,
     };
+}
+
+function withoutNoteFingerprint(section) {
+    return markdownLines(section)
+        .filter((row) => row.root === null || !NOTE_FINGERPRINT.test(row.root))
+        .map((row) => row.line)
+        .join('\n');
 }
 
 /** Proof of authored note metadata, independent of later Git reference resolution. */
 export function readNoteFingerprint(section) {
-    const proofs = [...section.matchAll(NOTE_FINGERPRINT)];
+    const proofs = markdownLines(section).flatMap((row) => {
+        const match = row.root?.match(NOTE_FINGERPRINT);
+        return match ? [match[1]] : [];
+    });
     if (
         proofs.length > 1 ||
-        (proofs.length === 1 && !/^[a-f0-9]{64}$/.test(proofs[0][1]))
+        (proofs.length === 1 && !/^[a-f0-9]{64}$/.test(proofs[0]))
     ) {
         throw new Error(
             'Invalid or duplicate changelog note-batch fingerprint.'
         );
     }
-    return proofs[0]?.[1] ?? null;
+    return proofs[0] ?? null;
 }
 
 export function withNoteFingerprint(section, fingerprint) {
     if (!/^[a-f0-9]{64}$/.test(fingerprint))
         throw new Error('Invalid note-batch fingerprint.');
-    return `${section.replace(NOTE_FINGERPRINT, '').trim()}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
+    return `${withoutNoteFingerprint(section).trim()}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
+}
+
+function withoutInternalDetails(section) {
+    const rows = markdownLines(section);
+    const opens = (root) => /^<details(?:\s|>|$)/i.test(root ?? '');
+    const closes = (root) => /^<\/details\s*>$/i.test(root ?? '');
+    const kept = [];
+    for (let index = 0; index < rows.length; index += 1) {
+        if (opens(rows[index].root?.trim())) {
+            let depth = 1;
+            let internal = false;
+            let end = index + 1;
+            for (; end < rows.length; end += 1) {
+                const root = rows[end].root?.trim();
+                if (opens(root)) depth += 1;
+                else if (closes(root)) depth -= 1;
+                else if (depth === 1 && root === INTERNAL_SUMMARY)
+                    internal = true;
+                if (!depth) break;
+            }
+            if (internal) {
+                if (depth)
+                    throw new Error(
+                        'Unclosed internal changelog details block.'
+                    );
+                index = end;
+                continue;
+            }
+        }
+        kept.push(rows[index].line);
+    }
+    return kept.join('\n');
 }
 
 /**
@@ -115,11 +162,7 @@ export function extractPublicSection(changelog, version) {
     if (section === null) return null;
     const { summary, detailed } = splitGithubSummary(section);
     const publicText = (body) =>
-        body
-            .replace(NOTE_FINGERPRINT, '')
-            .trim()
-            .replace(INTERNAL_DETAILS_BLOCK, '')
-            .trim();
+        withoutInternalDetails(withoutNoteFingerprint(body)).trim();
     return publicText(summary ?? '') || publicText(detailed);
 }
 

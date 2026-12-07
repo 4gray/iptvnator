@@ -57,7 +57,22 @@ try {
     }
     if (exportAll) {
         if (check) throw new Error('--export and --check cannot be combined');
-        process.stdout.write(serializeIndex(readIndex(output)));
+        const index = readIndex(output);
+        if (output === path.join(root, INDEX_PATH)) {
+            const content = readFileSync(
+                path.join(root, 'CHANGELOG.md'),
+                'utf8'
+            );
+            const expected = backfillIndex(content, index);
+            assertPreparedReleasesMatchChangelog(content, expected, {
+                rejectOverlappingPreviews: true,
+            });
+            if (serializeIndex(index) !== serializeIndex(expected))
+                throw new Error(
+                    'Release index is stale; run release:index:backfill before exporting.'
+                );
+        }
+        process.stdout.write(serializeIndex(index));
     } else {
         const content = readFileSync(changelog, 'utf8');
         const index = backfillIndex(
@@ -65,7 +80,10 @@ try {
             check ? readIndex(output) : readReleaseFiles(output)
         );
         if (check) {
-            assertPreparedReleasesMatchChangelog(content, index);
+            assertPreparedReleasesMatchChangelog(content, index, {
+                rejectOverlappingPreviews:
+                    output === path.join(root, INDEX_PATH),
+            });
             checkIndexFiles(output, index);
             console.log(
                 `Release index valid: ${index.releases.length} release sections.`
