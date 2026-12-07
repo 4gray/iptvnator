@@ -43,6 +43,7 @@ test('fenced examples remain public text without becoming release boundaries, no
         ['````markdown', '`````'],
         ['~~~~markdown', '~~~~'],
         ['  ````text', '  ````'],
+        ['````html <!--', '````'],
     ]) {
         const { source, example } = fencedHistory(open, close);
         const records = releasesFromChangelog(source.replaceAll('\n', '\r\n'));
@@ -182,7 +183,7 @@ test('unreadable public internal blocks stop checks and consumption before notes
 });
 
 test('list-item fences cannot turn literal protocol markers into active release boundaries', () => {
-    for (const prefix of ['- ', '1. ', '  - ', '- - ']) {
+    for (const prefix of ['- ', '1. ', '  - ', '- - ', '-\t']) {
         for (const fence of ['```', '~~~~']) {
             const dir = fixture();
             assert.equal(
@@ -190,7 +191,8 @@ test('list-item fences cannot turn literal protocol markers into active release 
                     .status,
                 0
             );
-            const indentation = ' '.repeat(prefix.length);
+            const indentation =
+                prefix === '-\t' ? '\t' : ' '.repeat(prefix.length);
             const example = [
                 `${prefix}${fence}html`,
                 `${indentation}<!-- end-github-summary -->`,

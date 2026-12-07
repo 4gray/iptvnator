@@ -4,6 +4,29 @@ export function trimBlankLines(source) {
     return source.replace(/^(?:[ \t]*\n)+|\n[ \t]*(?:\n[ \t]*)*$/g, '');
 }
 
+function expandedTabs(line) {
+    let result = '';
+    for (const character of line)
+        result +=
+            character === '\t'
+                ? ' '.repeat(4 - (result.length % 4))
+                : character;
+    return result;
+}
+
+function openingFence(line) {
+    const match = expandedTabs(line).match(
+        /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)+)? {0,3}(`{3,}|~{3,})(.*)$/
+    );
+    return match && (match[2][0] !== '`' || !match[3].includes('`'))
+        ? {
+              character: match[2][0],
+              length: match[2].length,
+              indent: match[1]?.length ?? 0,
+          }
+        : null;
+}
+
 /** Structural lines exclude code and HTML comments, retaining original offsets. */
 export function markdownLines(source) {
     const lines = Array.isArray(source)
@@ -17,13 +40,14 @@ export function markdownLines(source) {
         if (
             fence?.indent &&
             line.trim() &&
-            !line.startsWith(' '.repeat(fence.indent))
+            !expandedTabs(line).startsWith(' '.repeat(fence.indent))
         )
             fence = null;
         const indented = /^(?: {4}| {0,3}\t)/.test(line);
         const startedInComment = comment;
+        const open = !fence && !comment ? openingFence(line) : null;
         let content = line;
-        if (!fence && (!indented || comment)) {
+        if (!fence && !open && (!indented || comment)) {
             let visible = '';
             for (let cursor = 0; cursor < line.length;) {
                 if (comment) {
@@ -57,7 +81,7 @@ export function markdownLines(source) {
         }
         let fenced = fence !== null;
         if (fence) {
-            const close = line
+            const close = expandedTabs(line)
                 .slice(fence.indent)
                 .match(/^ {0,3}(`+|~+)[ \t]*$/);
             if (
@@ -66,18 +90,9 @@ export function markdownLines(source) {
                 close[1].length >= fence.length
             )
                 fence = null;
-        } else {
-            const open = content.match(
-                /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+)? {0,3}(`{3,}|~{3,})(.*)$/
-            );
-            if (open && (open[2][0] !== '`' || !open[3].includes('`'))) {
-                fence = {
-                    character: open[2][0],
-                    length: open[2].length,
-                    indent: open[1]?.replaceAll('\t', '    ').length ?? 0,
-                };
-                fenced = true;
-            }
+        } else if (open) {
+            fence = open;
+            fenced = true;
         }
         const row = {
             line,
