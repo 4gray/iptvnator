@@ -1,4 +1,5 @@
 import {
+    afterRenderEffect,
     Component,
     EventEmitter,
     Output,
@@ -116,11 +117,26 @@ export class XtreamCodeImportComponent {
     });
     readonly runtime = inject(RuntimeCapabilitiesService);
     readonly connectionTest = createXtreamConnectionTestState(this.form);
+    private readonly testStatus =
+        viewChild<ElementRef<HTMLElement>>('testStatus');
     private readonly passwordToggle = viewChild(
         PasswordVisibilityToggleDirective
     );
     private readonly titleInput =
         viewChild<ElementRef<HTMLInputElement>>('titleInput');
+
+    constructor() {
+        // The result renders under the server URL while Test sits in the
+        // dialog footer, so on a short window (a TV, or with the on-screen
+        // keyboard up) it lands out of view. Same as the Stalker feedback.
+        afterRenderEffect(() => {
+            if (this.connectionTest.result()) {
+                this.testStatus()?.nativeElement.scrollIntoView?.({
+                    block: 'nearest',
+                });
+            }
+        });
+    }
 
     focusTitle(): void {
         this.titleInput()?.nativeElement.focus();
