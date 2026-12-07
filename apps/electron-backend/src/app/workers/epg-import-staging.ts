@@ -135,7 +135,7 @@ export class EpgImportStaging {
         this.assertNotCancelled(cancelHooks);
         this.db.exec(PREPARE_EPG_COVERAGE);
         this.assertNotCancelled(cancelHooks);
-        this.db.transaction(() => {
+        const publish = this.db.transaction(() => {
             let clear = true;
             this.readBatches<ParsedChannel>(
                 'epg_import_channels',
@@ -166,7 +166,10 @@ export class EpgImportStaging {
             if (cancelHooks?.onBeforeCommit && !cancelHooks.onBeforeCommit()) {
                 throw new EpgImportCancelledError();
             }
-        })();
+        });
+        // Wait for the writer lock before touching the main schema. A
+        // deferred WAL snapshot can become stale before the first write.
+        publish.immediate();
         this.committed = true;
         // Closing the owning connection discards all temporary rows, including
         // after a parse error, failed commit or worker termination.

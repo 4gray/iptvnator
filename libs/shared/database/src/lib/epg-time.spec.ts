@@ -37,7 +37,19 @@ describe('EPG SQLite timestamps', () => {
             '20261130133000 GMT+1 (Central European Time)',
             '2026-11-30T12:30:00.000Z',
         ],
+        [
+            '2026-11-30 13:30:00 GMT+0100 (CET) (Winter Schedule)',
+            '2026-11-30T12:30:00.000Z',
+        ],
+        [
+            '20261130133000 GMT+1 (CET (Winter Schedule)) ()',
+            '2026-11-30T12:30:00.000Z',
+        ],
         ['2026-02-29 13:30:00 GMT+0100 (CET)', null],
+        ['2026-02-29 13:30:00 GMT+0100 (CET) (Winter Schedule)', null],
+        ['2026-11-30 13:30:00 GMT+0100 (CET) text (Winter Schedule)', null],
+        ['2026-11-30 13:30:00 GMT+0100 (CET))', null],
+        ['2026-11-30 13:30:00 (CET) (Winter Schedule)', null],
         ['2026-11-30 13:30:00 GMT+24', null],
     ])('validates and normalizes %s consistently', (value, expected) => {
         const writer = epgSqlTimestamp(

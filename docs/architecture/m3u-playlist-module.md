@@ -2073,9 +2073,12 @@ The parser worker stages incoming channel and programme batches in
 connection-private, file-backed SQLite temporary tables. It publishes the new
 guide only after the stream and XML parser finish successfully with at least one
 channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one transaction; an insert failure rolls back the entire
-replacement. A truncated stream, invalid XML, empty feed or worker terminated
-before publication leaves the previous guide available. Temporary rows disappear
+updates commit in one immediate SQLite transaction. It acquires the writer
+lock after staging and before reading the live cache, so it can wait for
+another writer without using a stale WAL snapshot. An insert failure rolls
+back the entire replacement. A truncated stream, invalid XML, empty feed or
+worker terminated before publication leaves the previous guide available.
+Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
 final commit reads bounded batches instead of loading the whole feed into JS
 memory. Before publication the worker builds per-channel coverage in file-backed
@@ -2092,8 +2095,9 @@ deduplication key use the existing metadata upsert, which skips unchanged rows.
 Import, archive expiry and guide queries share timestamp normalization for
 legacy values. It supports minute-precision compact XMLTV, numeric offsets and
 the fixed abbreviations recognized by the renderer, including EST and EDT.
-Legacy unpadded numeric offsets such as `GMT+1` are normalized to UTC. A
-parenthesized label after an explicit zone leaves that offset intact.
+Legacy unpadded numeric offsets such as `GMT+1` are normalized to UTC.
+Balanced parentheses after an explicit zone leave the offset intact,
+including multiple or nested labels.
 Missing offsets mean UTC. Validated ISO times with UTC and numeric offsets use
 SQLite's native conversion. Invalid calendar dates cannot extend cached coverage.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop

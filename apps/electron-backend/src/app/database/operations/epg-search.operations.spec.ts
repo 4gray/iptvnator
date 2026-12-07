@@ -95,22 +95,25 @@ describe('programme search on an unindexed SQLite cache', () => {
         ]);
     });
 
-    it('returns a cached listing with an annotated GMT offset', () => {
-        insert(
-            'Synthetic Bulletin',
-            '2026-06-21 10:00:00 GMT+0100 (CET)',
-            '2026-06-21 11:00:00 GMT+0100 (CET)'
-        );
+    it.each(['(CET)', '(CET) (Winter Schedule)', '(CET (Winter Schedule))'])(
+        'returns a cached listing with GMT offset annotations %s',
+        (annotations) => {
+            insert(
+                'Synthetic Bulletin',
+                `2026-06-21 10:00:00 GMT+0100 ${annotations}`,
+                `2026-06-21 11:00:00 GMT+0100 ${annotations}`
+            );
 
-        expect(
-            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 1 })
-        ).toEqual([
-            expect.objectContaining({
-                start: '2026-06-21T09:00:00.000Z',
-                stop: '2026-06-21T10:00:00.000Z',
-            }),
-        ]);
-    });
+            expect(
+                searchEpgPrograms(sqlite, { term: 'bulletin', limit: 1 })
+            ).toEqual([
+                expect.objectContaining({
+                    start: '2026-06-21T09:00:00.000Z',
+                    stop: '2026-06-21T10:00:00.000Z',
+                }),
+            ]);
+        }
+    );
 
     it('continues past duplicate pages and keeps a later valid end at the limit', () => {
         for (let i = 0; i < 280; i++) {

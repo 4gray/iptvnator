@@ -21,17 +21,18 @@ export async function runScenarioWorker(
         Database.prototype.transaction = function(fn) {
             const db = this;
             const run = transaction.call(db, fn);
-            return (...args) => {
-                if (args.length || db.inTransaction) return run(...args);
-                const started = performance.now();
-                const stagedBytes = db.pragma('temp.page_count', { simple: true }) *
-                    db.pragma('temp.page_size', { simple: true });
-                const result = run(...args);
-                metrics = { publicationMs: performance.now() - started, stagedBytes,
-                    tempStore: db.pragma('temp_store', { simple: true }),
-                    heapUsed: process.memoryUsage().heapUsed, rss: process.memoryUsage().rss };
-                return result;
-            };
+            return Object.assign(run.bind(null), {
+                immediate() {
+                    const started = performance.now();
+                    const stagedBytes = db.pragma('temp.page_count', { simple: true }) *
+                        db.pragma('temp.page_size', { simple: true });
+                    const result = run.immediate();
+                    metrics = { publicationMs: performance.now() - started, stagedBytes,
+                        tempStore: db.pragma('temp_store', { simple: true }),
+                        heapUsed: process.memoryUsage().heapUsed, rss: process.memoryUsage().rss };
+                    return result;
+                },
+            });
         };
         const post = parentPort.postMessage.bind(parentPort);
         parentPort.postMessage = (message) => post(

@@ -24,9 +24,8 @@ const NUMERIC_OFFSET = new RegExp(
     String.raw`^([+-])(${OFFSET_HOURS})(?::([0-5]?\d)|([0-5]\d))?$`
 );
 const TIMESTAMP_ZONE = String.raw`(?:(?:GMT|UTC)\s*)?[+-](?:${OFFSET_HOURS})(?::[0-5]?\d|[0-5]\d)?|${Object.keys(EPG_NAMED_OFFSETS).join('|')}`;
-// Some cached dates say e.g. GMT+0100 (CET). The explicit zone carries
-// the offset; the display label does not participate in normalization.
-const ZONE_SUFFIX = String.raw`(?:\s*(${TIMESTAMP_ZONE})(?:[ \t]*\([^()\r\n]+\))?)?`;
+// Legacy timestamps can carry balanced display annotations after the zone.
+const ZONE_SUFFIX = String.raw`(?:\s*(${TIMESTAMP_ZONE})(?:\s*(\([\s\S]*\)))?)?`;
 const COMPACT_DATE_TIME = new RegExp(
     String.raw`^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?${ZONE_SUFFIX}$`,
     'i'
@@ -37,7 +36,22 @@ const ISO_DATE_TIME = new RegExp(
     'i'
 );
 
-function parseWallTime(dateTime: string, zone = 'Z'): number {
+function validZoneAnnotations(annotations: string): boolean {
+    let depth = 0;
+    for (const char of annotations) {
+        if (char === '(') depth++;
+        else if (char === ')' && depth > 0) depth--;
+        else if (depth === 0 && char.trim() !== '') return false;
+    }
+    return depth === 0;
+}
+
+function parseWallTime(
+    dateTime: string,
+    zone = 'Z',
+    annotations?: string
+): number {
+    if (annotations && !validZoneAnnotations(annotations)) return NaN;
     const upperZone = zone.toUpperCase();
     const offset =
         EPG_NAMED_OFFSETS[upperZone as keyof typeof EPG_NAMED_OFFSETS] ??
@@ -64,16 +78,18 @@ function parseEpgTimestamp(input: string): number {
     const value = input.trim();
     const compact = COMPACT_DATE_TIME.exec(value);
     if (compact) {
-        const [, year, month, day, hour, minute, second = '00', zone] = compact;
+        const [, year, month, day, hour, minute, second = '00', zone, annotations] =
+            compact;
         return parseWallTime(
             `${year}-${month}-${day}T${hour}:${minute}:${second}`,
-            zone
+            zone,
+            annotations
         );
     }
     if (ISO_DATE.test(value)) return parseWallTime(`${value}T00:00:00`);
 
     const iso = ISO_DATE_TIME.exec(value);
-    return iso ? parseWallTime(`${iso[1]}T${iso[2]}`, iso[3]) : NaN;
+    return iso ? parseWallTime(`${iso[1]}T${iso[2]}`, iso[3], iso[4]) : NaN;
 }
 
 /** Normalize feed timestamps to UTC before SQLite staging. */

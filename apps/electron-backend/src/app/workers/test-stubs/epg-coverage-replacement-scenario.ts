@@ -233,10 +233,11 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
         for (const [title, start, zone] of [
             ['Named Zone Archive', 17, 'EST'],
             ['Short GMT Offset Archive', 19, 'GMT+1'],
-            ['Annotated Zone Archive', 21, 'GMT+0100 (CET)'],
+            ['Annotated Zone Archive', 21, 'GMT+0100 (CET) (Winter Schedule)'],
         ] as const) {
             const cachedTime = (hour: number) =>
-                daysAgoIso(1, hour, 0, false).replace('T', ' ').replace('Z', ` ${zone}`);
+                daysAgoIso(1, hour, 0, false).replace('T', ' ')
+                    .replace('Z', ` ${zone}`);
             seedCachedProgramme(cachedTime(start), cachedTime(start + 1), title);
         }
         seedCachedProgramme(
