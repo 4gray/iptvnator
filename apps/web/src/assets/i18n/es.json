@@ -2421,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "No hay favoritos para mostrar",
             "NO_PLAYLISTS_BODY": "Añade una lista de reproducción para empezar a reunir favoritos de canales en directo, películas y series.",
             "NO_ITEMS_TITLE": "Aún no hay favoritos",
-            "NO_ITEMS_BODY": "Toca el icono de estrella en cualquier canal, película o serie para guardarlo aquí.",
+            "NO_ITEMS_BODY": "Toca el icono de corazón en cualquier canal, película o serie para guardarlo aquí.",
+            "PLAYLIST_EMPTY_TITLE": "No hay favoritos en esta lista",
+            "PLAYLIST_EMPTY_BODY": "Puede que tus otras listas tengan alguno. Cambia a «Todas las listas» para verlos.",
             "UNKNOWN_CHANNEL": "Desconocido"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Aún no has visto nada",
             "NO_PLAYLISTS_BODY": "Añade una lista de reproducción y tu historial de visualización aparecerá aquí.",
             "NO_ITEMS_TITLE": "Aún no has visto nada",
-            "NO_ITEMS_BODY": "Empieza a ver cualquier contenido de tu biblioteca y aparecerá aquí."
+            "NO_ITEMS_BODY": "Empieza a ver cualquier contenido de tu biblioteca y aparecerá aquí.",
+            "PLAYLIST_EMPTY_TITLE": "No has visto nada en esta lista",
+            "PLAYLIST_EMPTY_BODY": "Puede que tus otras listas tengan historial. Cambia a «Todas las listas» para verlo."
         },
         "SWITCHER": {
             "SEARCH": "Buscar una lista…",

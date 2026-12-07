@@ -1,6 +1,9 @@
 import {
+    afterEveryRender,
     computed,
+    ElementRef,
     inject,
+    Injector,
     linkedSignal,
     Signal,
     WritableSignal,
@@ -8,6 +11,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import {
     CollectionScope,
+    focusIfFocusLost,
     queryParamSignal,
     ScopeToggleService,
 } from '@iptvnator/portal/shared/util';
@@ -39,6 +43,10 @@ export function createCollectionScopeState(options: {
 }): CollectionScopeState {
     const route = inject(ActivatedRoute);
     const scopeService = inject(ScopeToggleService);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef, {
+        optional: true,
+    })?.nativeElement;
+    const injector = inject(Injector);
     const queryScope = queryParamSignal<CollectionScope | null>(
         route,
         'scope',
@@ -48,6 +56,35 @@ export function createCollectionScopeState(options: {
         scopeService.getScope(options.scopeKey())()
     );
     const showToggle = computed(() => Boolean(options.playlistId()));
+
+    // The scope's items load after the click; an empty "This playlist" then
+    // moves the header out of the live rail and drops the focused toggle.
+    // Until focus moves on, follow the toggle to its new place.
+    let focusedGroup: Element | null = null;
+    let watching = false;
+    const keepScopeFocus = (group: Element): void => {
+        focusedGroup = group;
+        if (watching) return;
+        watching = true;
+        afterEveryRender(
+            () => {
+                if (!focusedGroup || !host) return;
+                if (focusedGroup.isConnected) {
+                    if (!focusedGroup.contains(document.activeElement)) {
+                        focusedGroup = null;
+                    }
+                    return;
+                }
+                focusedGroup = null;
+                focusIfFocusLost(
+                    host.querySelector<HTMLElement>(
+                        '.scope-toggle [aria-checked="true"]'
+                    )
+                );
+            },
+            { injector }
+        );
+    };
 
     const scope = linkedSignal<CollectionScope>(() => {
         if (!showToggle()) {
@@ -71,8 +108,13 @@ export function createCollectionScopeState(options: {
                 return;
             }
 
+            const group =
+                host?.ownerDocument.activeElement?.closest('.scope-toggle');
             scope.set(value);
             scopeService.setScope(options.scopeKey(), value);
+            if (host && group && host.contains(group)) {
+                keepScopeFocus(group);
+            }
         },
     };
 }

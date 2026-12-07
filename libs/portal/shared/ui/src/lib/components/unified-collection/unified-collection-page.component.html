@@ -75,11 +75,21 @@
         </div>
     }
 } @else {
+    <!-- "This playlist" holds nothing while other sources may: the scoped
+         empty state replaces the tabs, with or without folders. -->
+    @let playlistScopeEmpty =
+        showScopeToggle() &&
+        scope() === 'playlist' &&
+        !workspaceSearchTerm() &&
+        !hasLive() &&
+        !hasMovies() &&
+        !hasSeries();
     @let headerInRail =
         enableFavoriteFolders() &&
         selectedContentType() === 'live' &&
         !folderView.phoneLayout() &&
-        !isSidebarCollapsed();
+        !isSidebarCollapsed() &&
+        !playlistScopeEmpty;
     <ng-template #collectionHeader>
         <div
             class="collection-header"
@@ -273,7 +283,10 @@
     >
         @switch (selectedContentType()) {
             @case ('live') {
-                @if (hasLive() || enableFavoriteFolders()) {
+                @if (
+                    (hasLive() || enableFavoriteFolders()) &&
+                    !playlistScopeEmpty
+                ) {
                     <app-unified-live-tab
                         [items]="liveItems()"
                         [folderView]="
@@ -332,7 +345,7 @@
             !hasLive() &&
             !hasMovies() &&
             !hasSeries() &&
-            !enableFavoriteFolders()
+            (!enableFavoriteFolders() || playlistScopeEmpty)
         ) {
             @if (workspaceSearchTerm()) {
                 <app-state-view
@@ -343,6 +356,24 @@
                     [description]="
                         'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
                     "
+                />
+            } @else if (playlistScopeEmpty) {
+                <!-- "This playlist" can be empty while other sources hold
+                     items: say so and offer the wider scope, instead of
+                     the "nothing saved yet" copy. -->
+                <app-state-view
+                    data-test-id="collection-playlist-scope-empty"
+                    [icon]="emptyStateIcon()"
+                    [heading]="labels.playlistEmptyTitleKey() | translate"
+                    [description]="labels.playlistEmptyBodyKey() | translate"
+                    [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
+                    actionIcon="public"
+                    (action)="onScopeChange('all')"
+                    [secondaryLabel]="
+                        'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
+                    "
+                    secondaryIcon="space_dashboard"
+                    (secondaryAction)="goToDashboard()"
                 />
             } @else {
                 <app-state-view
