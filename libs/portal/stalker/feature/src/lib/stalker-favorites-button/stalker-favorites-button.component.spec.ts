@@ -4,16 +4,20 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { PlaylistsService } from '@iptvnator/services';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { FavoritesButtonComponent } from './stalker-favorites-button.component';
 
 describe('FavoritesButtonComponent', () => {
     let fixture: ComponentFixture<FavoritesButtonComponent>;
     let selectedContentType: ReturnType<typeof signal<'vod' | 'series'>>;
     let addToFavorites: jest.Mock;
+    let removeFromFavorites: jest.Mock;
+    let getPortalFavorites: jest.Mock;
 
     beforeEach(async () => {
         selectedContentType = signal<'vod' | 'series'>('series');
+        removeFromFavorites = jest.fn();
+        getPortalFavorites = jest.fn(() => of([]));
         addToFavorites = jest.fn((_item: unknown, onDone?: () => void) => {
             onDone?.();
         });
@@ -31,13 +35,13 @@ describe('FavoritesButtonComponent', () => {
                         currentPlaylist: signal({ _id: 'stalker-1' }),
                         selectedContentType,
                         addToFavorites,
-                        removeFromFavorites: jest.fn(),
+                        removeFromFavorites,
                     },
                 },
                 {
                     provide: PlaylistsService,
                     useValue: {
-                        getPortalFavorites: jest.fn(() => of([])),
+                        getPortalFavorites,
                     },
                 },
             ],
@@ -134,5 +138,80 @@ describe('FavoritesButtonComponent', () => {
             }),
             expect.any(Function)
         );
+    });
+    it.each([false, true])(
+        'retires old membership and refuses clicks while the incoming profile loads (old=%s)',
+        (oldMember) => {
+            const row = {
+                id: '30001',
+                favoriteContentType: 'series',
+                category_id: 'series',
+            };
+            const outgoing = new Subject<unknown[]>();
+            const incoming = new Subject<unknown[]>();
+            getPortalFavorites
+                .mockReturnValueOnce(outgoing)
+                .mockReturnValueOnce(incoming);
+            fixture.componentRef.setInput('itemId', '30001');
+            fixture.componentRef.setInput('item', {
+                id: '30001',
+                name: 'Synthetic series',
+            });
+            fixture.componentRef.setInput('appearance', 'icon');
+            fixture.detectChanges();
+            outgoing.next(oldMember ? [row] : []);
+            fixture.detectChanges();
+            const button = () =>
+                fixture.nativeElement.querySelector(
+                    '[data-testid="series-favorite-toggle"]'
+                ) as HTMLButtonElement;
+            expect(button().disabled).toBe(false);
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            fixture.detectChanges();
+            expect(button().disabled).toBe(true);
+            fixture.componentInstance.addToFavorites();
+            fixture.componentInstance.removeFromFavorites();
+            expect(addToFavorites).not.toHaveBeenCalled();
+            expect(removeFromFavorites).not.toHaveBeenCalled();
+            // A late outgoing read cannot re-enable the heart.
+            outgoing.next(oldMember ? [row] : []);
+            fixture.detectChanges();
+            expect(button().disabled).toBe(true);
+            incoming.next(oldMember ? [] : [row]);
+            fixture.detectChanges();
+            expect(button().disabled).toBe(false);
+            button().click();
+            expect(
+                oldMember ? addToFavorites : removeFromFavorites
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                oldMember ? removeFromFavorites : addToFavorites
+            ).not.toHaveBeenCalled();
+        }
+    );
+
+    it('keeps refused incoming membership unavailable until a successful refresh', () => {
+        const incoming = new Subject<unknown[]>();
+        getPortalFavorites
+            .mockReturnValueOnce(of([]))
+            .mockReturnValueOnce(incoming);
+        fixture.componentRef.setInput('itemId', '30001');
+        fixture.componentRef.setInput('item', {
+            id: '30001',
+            name: 'Synthetic series',
+        });
+        fixture.componentRef.setInput('appearance', 'icon');
+        fixture.detectChanges();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        incoming.error(new Error('Synthetic refused projection'));
+        fixture.detectChanges();
+        const button = () =>
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-favorite-toggle"]'
+            ) as HTMLButtonElement;
+        expect(button().disabled).toBe(true);
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        fixture.detectChanges();
+        expect(button().disabled).toBe(false);
     });
 });

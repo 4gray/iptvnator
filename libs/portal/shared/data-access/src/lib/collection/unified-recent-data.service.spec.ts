@@ -1,3 +1,5 @@
+import { channels, playlistMeta } from './test-stubs/unified-recent-playlist';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
@@ -13,7 +15,6 @@ import {
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import {
-    Channel,
     M3uRecentlyViewedItem,
     Playlist,
     PlaylistMeta,
@@ -52,61 +53,6 @@ describe('UnifiedRecentDataService', () => {
         removeRecentItem: jest.Mock;
         supportsPortableHistory: jest.Mock;
     };
-
-    const playlistMeta = {
-        _id: 'm3u-1',
-        title: 'M3U List',
-        count: 0,
-        importDate: '2026-01-01T00:00:00.000Z',
-        autoRefresh: false,
-        recentlyViewed: [
-            {
-                source: 'm3u',
-                id: 'https://example.com/2.m3u8',
-                url: 'https://example.com/2.m3u8',
-                title: 'Recent Channel',
-                channel_id: 'channel-2',
-                tvg_id: 'recent-two',
-                category_id: 'live',
-                added_at: '2026-03-26T11:00:00.000Z',
-            },
-        ],
-    } satisfies PlaylistMeta;
-
-    const channels: Channel[] = [
-        {
-            id: 'channel-1',
-            name: 'Channel One',
-            url: 'https://example.com/1.m3u8',
-            group: { title: 'News' },
-            tvg: {
-                id: 'one',
-                name: 'Channel One',
-                url: '',
-                logo: 'one.png',
-                rec: '',
-            },
-            http: { referrer: '', 'user-agent': '', origin: '' },
-            radio: 'false',
-            epgParams: '',
-        },
-        {
-            id: 'channel-2',
-            name: 'Channel Two',
-            url: 'https://example.com/2.m3u8',
-            group: { title: 'Sports' },
-            tvg: {
-                id: '',
-                name: 'Channel Two',
-                url: '',
-                logo: 'two.png',
-                rec: '',
-            },
-            http: { referrer: '', 'user-agent': '', origin: '' },
-            radio: 'true',
-            epgParams: '',
-        },
-    ];
 
     const createPortalActivityElectronApi = (): Window['electron'] =>
         ({
@@ -815,6 +761,27 @@ describe('UnifiedRecentDataService', () => {
             if (previousEpoch == null) localStorage.removeItem(epochKey);
             else localStorage.setItem(epochKey, previousEpoch);
             await prepareSourceConnection();
+        }
+    });
+
+    it('stops a PWA history clear when the profile changes during the first write', async () => {
+        Object.defineProperty(window, 'electron', {
+            value: undefined,
+            configurable: true,
+        });
+        xtreamDataSource.clearRecentItems.mockImplementation(async () => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+        });
+        try {
+            await service.clearRecentItems('playlist', 'synthetic-source');
+            expect(xtreamDataSource.clearRecentItems).toHaveBeenCalled();
+            expect(
+                playlistsService.clearPlaylistRecentlyViewed
+            ).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
         }
     });
 

@@ -1,3 +1,4 @@
+import { currentPersonalNavigationState } from '@iptvnator/services/profiles';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     computed,
@@ -67,7 +68,9 @@ export function createCollectionDetailState(options: {
     const item = signal<UnifiedCollectionItem | null>(null);
     const seriesResume = signal<SeriesResumeTarget | null>(null);
     const pendingItem = signal(
-        getOpenCollectionDetailItemState(window.history.state)?.item ?? null
+        getOpenCollectionDetailItemState(
+            currentPersonalNavigationState(window.history.state)
+        )?.item ?? null
     );
 
     const canRenderOnCurrentRoute = (
@@ -106,7 +109,11 @@ export function createCollectionDetailState(options: {
     };
 
     const requestClose = (): void => {
-        if (getOpenCollectionDetailItemState(window.history.state)) {
+        if (
+            getOpenCollectionDetailItemState(
+                currentPersonalNavigationState(window.history.state)
+            )
+        ) {
             window.history.back();
             return;
         }
@@ -141,7 +148,7 @@ export function createCollectionDetailState(options: {
 
     const syncFromHistory = (): void => {
         const detailState = getOpenCollectionDetailItemState(
-            window.history.state
+            currentPersonalNavigationState(window.history.state)
         );
         const savedItem = detailState?.item;
         pendingItem.set(savedItem ?? null);

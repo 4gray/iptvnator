@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from './profiles/active-scope';
 import {
     HISTORY_PLAYLIST_BRIDGE,
     type HistoryPlaylistAction,
@@ -513,12 +514,17 @@ export class PlaylistsService {
         });
     }
 
-    private projectFavoriteMetas(rows: Playlist[]) {
+    private async projectPlaylist(row: Playlist, requireScope: () => void) {
+        requireScope();
+        const favorites = await this.favoriteSync.project(row);
+        requireScope();
+        return this.historySync.project(favorites);
+    }
+
+    private projectFavoriteMetas(rows: Playlist[], requireScope: () => void) {
         return Promise.all(
             rows.map(async (row) => {
-                const projected = await this.historySync.project(
-                    await this.favoriteSync.project(row)
-                );
+                const projected = await this.projectPlaylist(row, requireScope);
                 return projected.recentlyViewed?.length
                     ? this.prepareHistory(projected)
                     : projected;
@@ -533,15 +539,19 @@ export class PlaylistsService {
     }
 
     getAllPlaylists() {
+        const requireScope = capturePersonalScopeGuard();
+        return this.getPlaylistMetas().pipe(
+            switchMap((rows) => this.projectFavoriteMetas(rows, requireScope)),
+            tap(requireScope)
+        );
+    }
+
+    private getPlaylistMetas() {
         if (this.usesDocumentStore) {
             const shared = this.startupMetas;
             // A joining caller gets its own copy of the shared result.
             if (shared)
-                return from(
-                    shared.then((p) =>
-                        this.projectFavoriteMetas(structuredClone(p))
-                    )
-                );
+                return from(shared.then((rows) => structuredClone(rows)));
             const read = firstValueFrom(
                 this.runOnSqlite(async () => {
                     const store = this.documentStore;
@@ -559,17 +569,13 @@ export class PlaylistsService {
                 const end = () => (this.startupMetas = null);
                 read.then(end, end);
             }
-            return from(read.then((rows) => this.projectFavoriteMetas(rows)));
+            return from(read);
         }
 
         return this.runOnIndexedDb(() =>
             firstValueFrom(this.dbService.getAll<Playlist>(DbStores.Playlists))
         ).pipe(
-            switchMap((data) =>
-                this.projectFavoriteMetas(
-                    data.map((playlist) => this.toPlaylistMeta(playlist))
-                )
-            )
+            map((data) => data.map((playlist) => this.toPlaylistMeta(playlist)))
         );
     }
 
@@ -603,17 +609,19 @@ export class PlaylistsService {
         if (id === 'global-favorites') {
             return this.getPlaylistWithGlobalFavorites();
         }
+        return this.getProjectedPlaylist(id);
+    }
+
+    getProjectedPlaylist(id: string): Observable<Playlist> {
         // Refresh publishes its store action before its asynchronous write
         // finishes. A route opened in that interval must not replace the new
         // channels with the previous persisted snapshot. Join the same queue;
         // mutation-internal reads keep using getPlaylistById to avoid re-entry.
-        return this.serializePlaylistWrite(id, () =>
-            firstValueFrom(this.getPlaylistById(id)).then((playlist) =>
-                this.favoriteSync
-                    .project(playlist)
-                    .then((row) => this.historySync.project(row))
-            )
-        );
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            return this.projectPlaylist(playlist, requireScope);
+        }).pipe(tap(requireScope));
     }
 
     deletePlaylist(
@@ -1026,15 +1034,23 @@ export class PlaylistsService {
         id: string,
         transform: (
             current: NonNullable<Playlist['favorites']>
-        ) => NonNullable<Playlist['favorites']>
+        ) => NonNullable<Playlist['favorites']>,
+        requireScope = capturePersonalScopeGuard()
     ): Observable<Playlist> {
         return this.serializePlaylistWrite(id, async () => {
-            return mutateFavoritePlaylist(
-                await firstValueFrom(this.getPlaylistById(id)),
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            requireScope();
+            const result = await mutateFavoritePlaylist(
+                playlist,
                 transform,
                 this.favoriteSync,
-                (row) => this.persistPlaylistMutation(row)
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
             );
+            requireScope();
+            return result;
         });
     }
 
@@ -1225,10 +1241,15 @@ export class PlaylistsService {
         favoriteId: number | string,
         context?: StalkerPortalItem
     ) {
+        // Read before the import: a switch while it loads must not move the removal.
+        const requireScope = capturePersonalScopeGuard();
         return from(this.preparePortalFavoriteActions()).pipe(
             switchMap(({ removePortalFavorite }) =>
-                this.favoriteMutation(portalId, (current) =>
-                    removePortalFavorite(current, favoriteId, context)
+                this.favoriteMutation(
+                    portalId,
+                    (current) =>
+                        removePortalFavorite(current, favoriteId, context),
+                    requireScope
                 )
             )
         );
@@ -1294,14 +1315,16 @@ export class PlaylistsService {
     }
 
     getPlaylistWithGlobalFavorites() {
+        const requireScope = capturePersonalScopeGuard();
         return this.getAllData().pipe(
             switchMap(async (rows) => {
                 const { globalFavoritePlaylist } =
                     await import('./playlist-favorites');
                 return globalFavoritePlaylist(
-                    await this.projectFavoriteMetas(rows)
+                    await this.projectFavoriteMetas(rows, requireScope)
                 );
-            })
+            }),
+            tap(requireScope)
         );
     }
 
@@ -1408,15 +1431,25 @@ export class PlaylistsService {
     }
 
     private historyMutation(playlistId: string, action: HistoryPlaylistAction) {
+        const requireScope = capturePersonalScopeGuard();
         return this.serializePlaylistWrite(playlistId, async () => {
             const { mutatePlaylistHistory } =
                 await import('./playlist-history');
-            return mutatePlaylistHistory(
-                await firstValueFrom(this.getPlaylistById(playlistId)),
+            const playlist = await firstValueFrom(
+                this.getPlaylistById(playlistId)
+            );
+            requireScope();
+            const result = await mutatePlaylistHistory(
+                playlist,
                 action,
                 this.historySync,
-                (row) => this.persistPlaylistMutation(row)
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
             );
+            requireScope();
+            return result;
         });
     }
 

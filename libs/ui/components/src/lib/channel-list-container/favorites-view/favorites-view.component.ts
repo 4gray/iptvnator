@@ -52,6 +52,7 @@ import { APP_ICONS } from '../../app-icons/app-icons';
     ],
 })
 export class FavoritesViewComponent {
+    readonly canFavorite = input(true);
     readonly appIcons = APP_ICONS;
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);

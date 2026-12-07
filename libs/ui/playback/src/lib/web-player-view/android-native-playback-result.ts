@@ -1,8 +1,10 @@
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 export interface AndroidPlaybackOwner {
     readonly owner: string;
     readonly profile: string;
+    readonly personalScope?: PersonalScope;
     readonly token: symbol;
 }
 
@@ -13,7 +15,9 @@ export function ownsAndroidPlayback(
     return (
         attempt.token === current.token &&
         attempt.owner === current.owner &&
-        attempt.profile === current.profile
+        attempt.profile === current.profile &&
+        (attempt.personalScope ?? 'shared') ===
+            (current.personalScope ?? 'shared')
     );
 }
 
@@ -115,4 +119,28 @@ export function emitAndroidPlaybackUpdates(
     if ((session.live || data.ended === true) && events.isCurrent()) {
         events.onEnded();
     }
+}
+
+/** Parse, settle and emit one native result while retaining its current launch owner. */
+export function createAndroidPlaybackResultListener(
+    current: () => AndroidPlaybackSession | null,
+    update: (session: AndroidPlaybackSession) => void,
+    unavailable: () => void,
+    events: Omit<Parameters<typeof emitAndroidPlaybackUpdates>[2], 'isCurrent'>
+): (event: Event) => void {
+    return (event) => {
+        const session = current();
+        if (!session) return;
+        const data = readAndroidPlaybackResult(event, session);
+        if (data === undefined) return;
+        if (!data) {
+            unavailable();
+            return;
+        }
+        update({ ...session, pending: false, failed: data.failed });
+        emitAndroidPlaybackUpdates(data, session, {
+            ...events,
+            isCurrent: () => current()?.id === session.id,
+        });
+    };
 }

@@ -128,6 +128,35 @@ describe('createVodWatchedToggle', () => {
         };
     }
 
+    it.each(['mark', 'unmark', 'failure'])(
+        'ignores a late movie %s result after a profile switch',
+        async (mode) => {
+            const t = setup(mode === 'unmark' ? row(5400) : null);
+            let finish!: () => void;
+            let fail!: (reason: Error) => void;
+            const pending = new Promise<void>((resolve, reject) => {
+                finish = resolve;
+                fail = reject;
+            });
+            (mode === 'unmark'
+                ? t.playbackPositions.clearPlaybackPositionOrThrow
+                : t.playbackPositions.savePlaybackPositionOrThrow
+            ).mockReturnValueOnce(pending);
+            const write = t.toggle.toggle(t.target());
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            t.position.set(row(60));
+            if (mode === 'failure')
+                fail(new Error('old-profile write refused'));
+            else finish();
+            await expect(write).resolves.toBe(mode !== 'failure');
+            await Promise.resolve();
+            expect(t.position()?.positionSeconds).toBe(60);
+            expect(t.feedback).toEqual([]);
+            expect(t.persisted).toEqual([]);
+        }
+    );
+
     it('marks an unwatched movie by writing a full-progress row', async () => {
         const t = setup(null);
         expect(t.toggle.isWatched()).toBe(false);

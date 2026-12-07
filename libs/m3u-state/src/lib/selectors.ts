@@ -108,3 +108,10 @@ export const selectFavorites = createSelector(
             (favorite): favorite is string => typeof favorite === 'string'
         )
 );
+
+/** Membership is unknown after a profile reset until this source's projection arrives. */
+export const selectFavoritesReady = createSelector(
+    selectPlaylistState,
+    (state) =>
+        state.favoritesReady?.includes(state.playlists.selectedId) ?? true
+);

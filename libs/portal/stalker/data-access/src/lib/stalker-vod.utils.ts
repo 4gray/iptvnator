@@ -393,9 +393,11 @@ export function createPortalFavoritesResource(
     const changed = signal(0);
     const refresh = () => changed.update((value) => value + 1);
     window.addEventListener('iptvnator-favorites-changed', refresh);
-    inject(DestroyRef).onDestroy(() =>
-        window.removeEventListener('iptvnator-favorites-changed', refresh)
-    );
+    window.addEventListener('iptvnator-profile-switched', refresh);
+    inject(DestroyRef).onDestroy(() => {
+        window.removeEventListener('iptvnator-favorites-changed', refresh);
+        window.removeEventListener('iptvnator-profile-switched', refresh);
+    });
     return createPortalCollectionResource(
         playlistService,
         getPortalId,
