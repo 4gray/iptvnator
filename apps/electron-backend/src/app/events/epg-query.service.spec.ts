@@ -119,48 +119,88 @@ describe('EpgQueryService', () => {
         service = new EpgQueryService('[Test EPG]');
     });
 
-    it('uses the channel-name index for an exact active Unicode schedule match', async () => {
-        const statements: string[] = [];
-        const sqlite = new Database(':memory:', {
-            verbose: (statement) => statements.push(String(statement)),
-        });
-        try {
-            __databaseConnectionTestHooks.createTables(sqlite);
-            registerEpgTimestampFunction(sqlite);
-            sqlite.exec(`
-                INSERT INTO epg_channels (id, display_name, source_url)
-                VALUES ('synthetic', 'Chaîne de test', 'https://guide.example');
-                INSERT INTO epg_programs (channel_id, title, start, stop)
-                VALUES (
-                    'synthetic', 'Synthetic Bulletin',
-                    '2026-06-21T11:00:00Z', '2026-06-21T13:00:00Z'
-                );
-            `);
-            getDatabase.mockResolvedValue(drizzle(sqlite));
-
-            const schedule = await service.getChannelPrograms('Chaîne de test', {
-                nowMs: Date.parse('2026-06-21T12:00:00Z'),
+    it.each(['unscoped', 'snapshot', 'legacy owner'])(
+        'uses the channel-name indexes for an exact active %s schedule match',
+        async (scope) => {
+            const source = 'https://guide.example/north.xml';
+            const name = 'Chaîne de test';
+            const statements: string[] = [];
+            const sqlite = new Database(':memory:', {
+                verbose: (statement) => statements.push(String(statement)),
             });
-            expect(schedule.map(({ title }) => title)).toEqual([
-                'Synthetic Bulletin',
-            ]);
+            try {
+                __databaseConnectionTestHooks.createTables(sqlite);
+                registerEpgTimestampFunction(sqlite);
+                sqlite
+                    .prepare(
+                        'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+                    )
+                    .run(
+                        'synthetic',
+                        scope === 'snapshot' ? 'Other Source Name' : name,
+                        source
+                    );
+                if (scope === 'snapshot') {
+                    sqlite
+                        .prepare(
+                            'INSERT INTO epg_channel_sources (channel_id, source_url, display_name) VALUES (?, ?, ?)'
+                        )
+                        .run('synthetic', source, name);
+                }
+                sqlite
+                    .prepare(
+                        `INSERT INTO epg_programs (channel_id, title, start, stop, source_url)
+                    VALUES ('synthetic', 'Synthetic Bulletin', '2026-06-21T11:00:00Z', '2026-06-21T13:00:00Z', ?)`
+                    )
+                    .run(source);
+                getDatabase.mockResolvedValue(drizzle(sqlite));
 
-            const nameQueries = statements.filter(
-                (statement) =>
-                    /^select [\s\S]*from "epg_channels"/i.test(statement) &&
-                    /"updated_at" IS NOT NULL/i.test(statement)
-            );
-            expect(nameQueries).toHaveLength(1);
-            const plan = sqlite
-                .prepare(`EXPLAIN QUERY PLAN ${nameQueries[0]}`)
-                .all() as { detail: string }[];
-            expect(plan.map(({ detail }) => detail)).toEqual([
-                expect.stringContaining('idx_epg_channels_name (display_name=?)'),
-            ]);
-        } finally {
-            sqlite.close();
+                const schedule = await service.getChannelPrograms(name, {
+                    sourceUrls: scope === 'unscoped' ? [] : [source],
+                    nowMs: Date.parse('2026-06-21T12:00:00Z'),
+                });
+                expect(schedule.map(({ title }) => title)).toEqual([
+                    'Synthetic Bulletin',
+                ]);
+
+                const nameQueries = statements.filter(
+                    (statement) =>
+                        /^select [\s\S]*from "epg_channels"/i.test(statement) &&
+                        /"updated_at" IS NOT NULL/i.test(statement)
+                );
+                expect(nameQueries).toHaveLength(1);
+                const plan = sqlite
+                    .prepare(`EXPLAIN QUERY PLAN ${nameQueries[0]}`)
+                    .all() as { detail: string }[];
+                const steps = plan.map(({ detail }) => detail);
+                expect(steps).toContainEqual(
+                    expect.stringContaining(
+                        'idx_epg_channels_name (display_name=?)'
+                    )
+                );
+                expect(steps).not.toContainEqual(
+                    expect.stringMatching(/^SCAN epg_channel(?:s|_sources)\b/)
+                );
+                if (scope !== 'unscoped') {
+                    expect(steps).toContainEqual(
+                        expect.stringContaining(
+                            'idx_epg_channel_sources_name (display_name=? AND source_url=?)'
+                        )
+                    );
+                }
+                if (scope === 'snapshot') {
+                    await expect(
+                        service.getChannelPrograms('Other Source Name', {
+                            sourceUrls: [source],
+                            nowMs: Date.parse('2026-06-21T12:00:00Z'),
+                        })
+                    ).resolves.toEqual([]);
+                }
+            } finally {
+                sqlite.close();
+            }
         }
-    });
+    );
 
     it('distinguishes a failed schedule lookup when requested by the guide', async () => {
         getDatabase.mockRejectedValue(new Error('synthetic database failure'));

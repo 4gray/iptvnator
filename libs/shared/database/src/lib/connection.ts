@@ -244,6 +244,7 @@ const CREATE_TABLE_STATEMENTS = [
       FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
   )`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_name ON epg_channel_sources(display_name, source_url)`,
     `CREATE TABLE IF NOT EXISTS epg_programs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       channel_id TEXT NOT NULL,

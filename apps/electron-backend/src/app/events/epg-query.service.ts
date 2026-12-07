@@ -764,7 +764,7 @@ export class EpgQueryService {
             db,
             sourceUrls,
             options,
-            (name) => eq(name, displayName)
+            displayName
         );
         const exactMatch = resolveEpgChannelName(
             indexEpgChannelCandidates(exactCandidates),
@@ -913,7 +913,7 @@ export class EpgQueryService {
         db: EpgDatabase,
         sourceUrls: string[],
         options: { legacyOnly?: boolean },
-        match: (displayName: SQL<string>) => SQL
+        match: string | ((displayName: SQL<string>) => SQL)
     ): Promise<EpgChannelCandidate[]> {
         const channel = schema.epgChannels;
         const snapshot = schema.epgChannelSources;
@@ -960,7 +960,31 @@ export class EpgQueryService {
             sourceUrls,
             options
         );
-        const condition = match(displayName);
+        let condition =
+            typeof match === 'string'
+                ? eq(displayName, match)
+                : match(displayName);
+        if (scoped && typeof match === 'string') {
+            // Narrow the join by indexed names before resolving the effective
+            // name. The effective-name predicate still excludes a global name
+            // when the requested source supplied a different one.
+            const namedIds = db
+                .select({ id: snapshot.channelId })
+                .from(snapshot)
+                .where(
+                    and(
+                        eq(snapshot.displayName, match),
+                        inArray(snapshot.sourceUrl, sourceUrls)
+                    )
+                )
+                .unionAll(
+                    db
+                        .select({ id: channel.id })
+                        .from(channel)
+                        .where(eq(channel.displayName, match))
+                );
+            condition = and(condition, inArray(channel.id, namedIds)) as SQL;
+        }
         return scoped
             ? query
                   .leftJoin(
@@ -970,7 +994,9 @@ export class EpgQueryService {
                           inArray(snapshot.sourceUrl, sourceUrls)
                       )
                   )
-                  .where(and(condition, or(isNotNull(snapshot.channelId), scope)))
+                  .where(
+                      and(condition, or(isNotNull(snapshot.channelId), scope))
+                  )
             : query.where(and(condition, scope));
     }
 

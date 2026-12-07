@@ -255,6 +255,10 @@ export const epgChannelSources = sqliteTable(
     (table) => [
         primaryKey({ columns: [table.channelId, table.sourceUrl] }),
         index('idx_epg_channel_sources_source').on(table.sourceUrl),
+        index('idx_epg_channel_sources_name').on(
+            table.displayName,
+            table.sourceUrl
+        ),
     ]
 );
 

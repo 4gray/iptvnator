@@ -2260,6 +2260,8 @@ current channel metadata. It uses cached programme provenance before expiry
 to locate legacy channels that need metadata restored. Active snapshots take
 precedence over archived names during restoration and when channel names match
 within the requested sources, including names that differ only by case.
+Exact schedule name lookups use indexed snapshot and global names to narrow the
+candidate list before resolving the name effective in each source.
 When requested sources share an XMLTV ID, lookups of that ID also prefer
 active metadata. An archived snapshot remains available in its own scope.
 If the last active source is removed, an archived source can restore its name.
