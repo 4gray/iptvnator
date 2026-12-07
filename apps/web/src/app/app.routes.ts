@@ -63,16 +63,17 @@ export function resolveExploreLabRoute(
     labs: () => { explore: boolean },
     router: Pick<Router, 'parseUrl'>
 ) {
-    return labs().explore
-        ? true
-        : router.parseUrl('/workspace/settings/labs');
+    return labs().explore ? true : router.parseUrl('/workspace/settings/labs');
 }
 
-const exploreLabGuard = () =>
-    resolveExploreLabRoute(
-        inject(SettingsStore).resolvedLabs,
-        inject(Router)
-    );
+// Guards run before the workspace's settings resolver: on a cold start the
+// lab would still read as off, so wait for the stored settings first.
+const exploreLabGuard = async () => {
+    const settingsStore = inject(SettingsStore);
+    const router = inject(Router);
+    await settingsStore.loadSettings();
+    return resolveExploreLabRoute(settingsStore.resolvedLabs, router);
+};
 
 /**
  * The focused recording detail depends on `RecordingsService`, whose list
