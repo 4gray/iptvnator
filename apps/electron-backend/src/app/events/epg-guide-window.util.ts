@@ -77,6 +77,13 @@ function slackIso(ms: number): string {
     return new Date(clamped).toISOString();
 }
 
+export function epgTimePrefilterBounds(fromMs: number, toMs: number) {
+    return {
+        fromSlackIso: slackIso(fromMs - GUIDE_WINDOW_SLACK_MS),
+        toSlackIso: slackIso(toMs + GUIDE_WINDOW_SLACK_MS),
+    };
+}
+
 /** Trims, drops blanks, de-duplicates (first-occurrence order) and caps. */
 export function uniqueTrimmedStrings(values: unknown, max: number): string[] {
     if (!Array.isArray(values)) {
@@ -117,8 +124,7 @@ export function normalizeGuideWindow(
         channelIds,
         fromIso: new Date(request.fromMs).toISOString(),
         toIso: new Date(request.toMs).toISOString(),
-        fromSlackIso: slackIso(request.fromMs - GUIDE_WINDOW_SLACK_MS),
-        toSlackIso: slackIso(request.toMs + GUIDE_WINDOW_SLACK_MS),
+        ...epgTimePrefilterBounds(request.fromMs, request.toMs),
         sourceUrls,
     };
 }

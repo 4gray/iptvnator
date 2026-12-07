@@ -36,8 +36,12 @@ export class EpgImportStaging {
         db.pragma('temp.cache_size = -2048');
         db.exec(`
             CREATE TEMP TABLE epg_import_channels (
-                sequence INTEGER PRIMARY KEY, payload TEXT NOT NULL
+                sequence INTEGER PRIMARY KEY,
+                channel_id TEXT NOT NULL,
+                payload TEXT NOT NULL
             );
+            CREATE INDEX temp.epg_import_channels_by_id
+                ON epg_import_channels(channel_id);
             CREATE TEMP TABLE epg_import_programmes (
                 sequence INTEGER PRIMARY KEY,
                 payload TEXT NOT NULL,
@@ -64,10 +68,14 @@ export class EpgImportStaging {
             ) WITHOUT ROWID;
         `);
         const stageChannel = db.prepare(
-            'INSERT INTO epg_import_channels (payload) VALUES (?)'
+            'INSERT INTO epg_import_channels (channel_id, payload) VALUES (@channelId, @payload)'
         );
         this.stageChannels = db.transaction((rows: ParsedChannel[]) => {
-            for (const row of rows) stageChannel.run(JSON.stringify(row));
+            for (const row of rows)
+                stageChannel.run({
+                    channelId: row.id,
+                    payload: JSON.stringify(row),
+                });
         });
 
         const stageProgramme = db.prepare(`

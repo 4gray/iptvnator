@@ -9,10 +9,11 @@ import {
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import {
     DELETE_DUPLICATE_EPG_PROGRAMMES,
+    DELETE_EXPIRED_EPG_PROGRAMMES,
+    DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT,
     DELETE_OVERLAPPED_EPG_PROGRAMMES,
     MATCH_CACHED_EPG_PROGRAMME_KEYS,
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
-    retainedProgrammeStart,
 } from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
 
@@ -28,7 +29,6 @@ export class EpgDatabase {
     private readonly archiveChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
-    private readonly deleteExpiredProgrammesStmt: BetterSqlite3.Statement;
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
@@ -105,12 +105,6 @@ export class EpgDatabase {
                   WHERE epg_channel_sources.channel_id = epg_channels.id
               )
         `);
-
-        this.deleteExpiredProgrammesStmt = this.db.prepare(`
-            DELETE FROM epg_programs
-            WHERE source_url = @sourceUrl
-              AND NOT ${retainedProgrammeStart('start')}
-        `);
     }
 
     /**
@@ -121,6 +115,20 @@ export class EpgDatabase {
         channels: ParsedChannel[],
         sourceUrl: string,
         refreshSource = false
+    ): void {
+        this.writeChannelBatch(
+            channels,
+            sourceUrl,
+            refreshSource,
+            DELETE_EXPIRED_EPG_PROGRAMMES
+        );
+    }
+
+    private writeChannelBatch(
+        channels: ParsedChannel[],
+        sourceUrl: string,
+        refreshSource: boolean,
+        expireProgrammesSql: string
     ): void {
         const applyBatch = (batch: ParsedChannel[]) => {
             if (refreshSource) {
@@ -137,7 +145,7 @@ export class EpgDatabase {
                     sourceUrl,
                     archiveCutoff
                 );
-                this.deleteExpiredProgrammesStmt.run({
+                this.db.prepare(expireProgrammesSql).run({
                     sourceUrl,
                     archiveCutoff,
                 });
@@ -251,7 +259,12 @@ export class EpgDatabase {
         return new EpgImportStaging(
             this.db,
             (channels, clear) =>
-                this.insertChannels(channels, sourceUrl, clear),
+                this.writeChannelBatch(
+                    channels,
+                    sourceUrl,
+                    clear,
+                    DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT
+                ),
             (programmes) => {
                 this.writeProgrammeBatch(
                     programmes,

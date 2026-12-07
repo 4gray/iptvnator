@@ -84,8 +84,7 @@ describe('EpgDatabase', () => {
         );
         const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = @sourceUrl
-              AND NOT ${retainedProgrammeStart('start')}
+            WHERE source_url = @sourceUrl AND NOT ${retainedProgrammeStart('start')}
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels

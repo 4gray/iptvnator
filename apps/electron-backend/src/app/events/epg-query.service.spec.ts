@@ -329,6 +329,8 @@ describe('EpgQueryService', () => {
                 condition.includes('2026-06-29T20:30:00.000Z')
             )
         ).toBe(true);
+        expect(flattened.join(' ')).toContain('2026-06-27T20:30:00.000Z');
+        expect(flattened.join(' ')).toContain('2026-07-01T20:30:00.000Z');
     });
 
     it('falls back to the main-process clock for a missing or corrupt instant', async () => {
@@ -590,23 +592,23 @@ describe('EpgQueryService', () => {
 
     // GROUP BY picks a channel's row by query plan when sources overlap, so a
     // request that fits one statement must not be split. Each query binds the
-    // ids, two airing timestamps and the LIMIT, plus the source URLs (scoped)
+    // ids, four time bounds and the LIMIT, plus the source URLs (scoped)
     // or one '' (legacy).
     it.each([
         {
             name: 'unscoped ids at the limit',
-            idCount: 32_763,
+            idCount: 32_761,
             sourceUrls: [] as string[],
-            expected: [32_763],
+            expected: [32_761],
         },
         {
             name: 'scoped and legacy queries with two source URLs',
-            idCount: 32_761,
+            idCount: 32_759,
             sourceUrls: [
                 'https://a.example.com/epg.xml',
                 'https://b.example.com/epg.xml',
             ],
-            expected: [32_761, 32_761],
+            expected: [32_759, 32_759],
         },
     ])(
         'keeps one current-programme statement for $name',
@@ -628,7 +630,7 @@ describe('EpgQueryService', () => {
 
         const result = await service.getCurrentProgramsBatch(ids);
 
-        expect(programLimits).toEqual([32_763, 7_237]);
+        expect(programLimits).toEqual([32_761, 7_239]);
         expect(Object.keys(result)).toHaveLength(40_000);
     });
 

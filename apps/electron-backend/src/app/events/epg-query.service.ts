@@ -5,8 +5,10 @@ import {
     desc,
     eq,
     getTableColumns,
+    gt,
     inArray,
     isNull,
+    lt,
     or,
     sql,
     type SQL,
@@ -24,6 +26,7 @@ import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
 } from './epg-channel-candidate-index.util';
+import { epgTimePrefilterBounds } from './epg-guide-window.util';
 import {
     epgProgrammeSlotKey,
     epgSlotInstant,
@@ -61,10 +64,10 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
 
 /**
  * Bound parameters every current-programme query adds besides the channel ids:
- * the two airing timestamps and the LIMIT. The source scope adds one per
+ * the exact and widened airing bounds plus the LIMIT. The source scope adds one per
  * source URL, or the single `''` of the legacy-source condition.
  */
-const CURRENT_PROGRAM_FIXED_PARAMETERS = 3;
+const CURRENT_PROGRAM_FIXED_PARAMETERS = 5;
 
 /** Maximum distinct programmes in the ordinary single-channel window. */
 export const CHANNEL_SCHEDULE_LIMIT = 500;
@@ -644,6 +647,11 @@ export class EpgQueryService {
         );
         const startTime = epgSlotInstant(schema.epgPrograms.start);
         const stopTime = epgSlotInstant(schema.epgPrograms.stop);
+        const nowMs = Date.parse(now);
+        const { fromSlackIso, toSlackIso } = epgTimePrefilterBounds(
+            nowMs,
+            nowMs
+        );
         const chunkRows: EpgProgramSelectRow[][] = [];
         for (const chunk of chunkValues(channelIds, chunkSize)) {
             chunkRows.push(
@@ -658,6 +666,8 @@ export class EpgQueryService {
                         this.withProgramSourceScope(
                             and(
                                 inArray(schema.epgPrograms.channelId, chunk),
+                                lt(schema.epgPrograms.start, toSlackIso),
+                                gt(schema.epgPrograms.stop, fromSlackIso),
                                 this.isAiringAt(startTime, stopTime, now)
                             ) as SQL,
                             sourceUrls,

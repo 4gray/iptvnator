@@ -47,7 +47,8 @@ export function epgSlotInstant(timestamp: SQLWrapper) {
         ELSE ${timestamp} END, 't', 'T')`;
     const compactOffset = sql`substr(${timestamp}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
     return sql`CASE
-        WHEN ${timestamp} GLOB '????-??-??T??:??:??.???Z' THEN julianday(${timestamp})
+        WHEN ${timestamp} GLOB '????-??-??T??:??:??.???Z'
+          OR ${timestamp} GLOB '????-??-??T??:??:??Z' THEN julianday(${timestamp})
         WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
             julianday(CASE WHEN ${compactOffset}
                 THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${timestamp}, -2)

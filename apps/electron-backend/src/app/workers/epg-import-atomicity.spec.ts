@@ -109,6 +109,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             'Compact Offset Archive',
             'Conflicting Span',
             'Corrected Point',
+            'Listed Archive',
             'New Searchable',
             'Offsetless Archive',
             'Other programme',
@@ -165,12 +166,17 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                 }),
             ])
         );
+        expect(result.after.programmes).toContainEqual(
+            (result.before.programmes as Array<{ title: string }>).find(
+                ({ title }) => title === 'Listed Archive'
+            )
+        );
         expect(result.retryResult?.outcome).toBe('EPG_COMPLETE');
         expect(result.after.programmes).toEqual(
             result.failedSnapshot.programmes
         );
-        expect(result.parsedProgrammes).toBe(13);
-        expect(result.stagedProgrammes).toBe(11);
+        expect(result.parsedProgrammes).toBe(14);
+        expect(result.stagedProgrammes).toBe(12);
         expect(result.completedProgrammes).toBe(result.stagedProgrammes);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {

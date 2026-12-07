@@ -42,6 +42,24 @@ export function retainedProgrammeStart(value: string): string {
     return `COALESCE(${programmeEpoch(value)} >= @archiveCutoff, 0)`;
 }
 
+export const DELETE_EXPIRED_EPG_PROGRAMMES = `
+    DELETE FROM epg_programs
+    WHERE source_url = @sourceUrl AND NOT ${retainedProgrammeStart('start')}
+`;
+
+/** Leave repeated start-only entries available for end recovery. */
+export const DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT = `
+    ${DELETE_EXPIRED_EPG_PROGRAMMES}
+    AND NOT EXISTS (
+        SELECT 1 FROM temp.epg_import_programmes AS incoming
+        JOIN temp.epg_import_channels AS channel ON channel.channel_id = incoming.channel_id
+        WHERE incoming.channel_id = epg_programs.channel_id
+          AND incoming.title = epg_programs.title
+          AND incoming.start_at = ${programmeEpoch('epg_programs.start')}
+          AND incoming.stop_at IS NULL
+    )
+`;
+
 /** Before adding the unique index, preserve usable ends in legacy exact-key duplicates. */
 export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
     DELETE FROM epg_programs WHERE id IN (

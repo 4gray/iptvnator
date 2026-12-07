@@ -1228,6 +1228,7 @@ These URLs are playlist-scoped by default:
   resolve. The "airing now" window compares normalized UTC instants in SQLite
   (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
   returned timestamps are UTC, including for previously stored zone-less rows.
+  The query filters on widened raw bounds before normalizing cached timestamps.
   After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),
@@ -2089,7 +2090,8 @@ deduplication key use the existing metadata upsert, which skips unchanged rows.
 The parser normalizes XMLTV timestamps before staging. Missing offsets mean UTC.
 Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Its cached
-end remains available unless a timed replacement overlaps it. Refresh resolves
+end remains available unless a timed replacement overlaps it, including when
+the feed still lists a programme beyond the normal archive expiry. Refresh resolves
 equivalent cached starts on the same listing, including old ISO values without
 a zone or with a compact offset, and updates those rows with canonical UTC times.
 Duplicate cached keys for the same instant are consolidated. When the feed
