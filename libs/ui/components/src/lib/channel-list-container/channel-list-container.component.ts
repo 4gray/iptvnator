@@ -63,6 +63,7 @@ import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { isM3uChannelListFastPathEnabled } from './epg-enrichment.util';
 import {
+    EpgGapTracker,
     EpgRefreshTimer,
     nextEpgRefreshDelayMs,
 } from './epg-refresh-schedule';
@@ -144,6 +145,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     private epgRefreshInterval?: number;
     /** Refetches the current programmes when the earliest one ends. */
     private readonly epgRefreshTimer = new EpgRefreshTimer();
+    private readonly epgGaps = new EpgGapTracker();
     /** In-flight EPG fetches; cancelled on supersede so stale maps never land. */
     private epgProgramFetchSubscription?: Subscription;
     private epgMetadataFetchSubscription?: Subscription;
@@ -576,6 +578,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgProgramFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.epgRefreshTimer.cancel();
+        this.epgGaps.reset();
 
         const epgEnabled = this.epgPreferences.enabled();
         if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {
@@ -662,7 +665,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.settingsStore.resolvedEpgOffsetMinutes()
         );
         this.epgRefreshTimer.schedule(
-            nextEpgRefreshDelayMs(epgMap, providerNowMs),
+            nextEpgRefreshDelayMs(
+                epgMap,
+                providerNowMs,
+                this.epgGaps.hasGaps(epgMap)
+            ),
             () =>
                 this.fetchCurrentPrograms(
                     this._channelList,

@@ -1,4 +1,5 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import {
     ChangeDetectionStrategy,
@@ -29,6 +30,7 @@ import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import {
     calculateEpgProgress,
+    isM3uChannelListFastPathEnabled,
     resolveChannelEpgProgram,
 } from '../epg-enrichment.util';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -50,6 +52,7 @@ export interface RecentViewItem {
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatIconModule,
+        NgTemplateOutlet,
         ScrollingModule,
         TranslatePipe,
     ],
@@ -78,6 +81,8 @@ export class RecentViewComponent {
     readonly shouldShowEpg = input.required<boolean>();
     /** Row height for the virtual viewport; rows are uniform per list. */
     readonly itemSize = input(68);
+    /** The fast-path kill switch also restores the non-virtual list. */
+    readonly virtualScroll = isM3uChannelListFastPathEnabled();
     readonly openOnDoubleClick = input(false);
     readonly activeChannelUrl = input<string | undefined>();
 

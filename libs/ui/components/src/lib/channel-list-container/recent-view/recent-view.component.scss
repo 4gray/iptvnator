@@ -11,6 +11,11 @@
     overflow: hidden;
 }
 
+.recent-list__rows {
+    height: 100%;
+    overflow-x: hidden;
+}
+
 .scroll-viewport {
     height: 100%;
     overflow-x: hidden;

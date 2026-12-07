@@ -1,7 +1,9 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     EPG_REFRESH_BOUNDARY_GRACE_MS,
+    EPG_REFRESH_GAP_DELAY_MS,
     EPG_REFRESH_MAX_DELAY_MS,
+    EpgGapTracker,
     EPG_REFRESH_MIN_DELAY_MS,
     EpgRefreshTimer,
     nextEpgRefreshDelayMs,
@@ -24,12 +26,12 @@ describe('nextEpgRefreshDelayMs', () => {
     it('waits until the earliest programme ends, plus a grace period', () => {
         const map = new Map<string, EpgProgram | null>([
             ['a', program('2026-04-11T11:00:00.000Z')],
-            ['b', program('2026-04-11T10:35:00.000Z')],
+            ['b', program('2026-04-11T10:34:00.000Z')],
             ['c', null],
         ]);
 
         expect(nextEpgRefreshDelayMs(map, NOW)).toBe(
-            5 * 60_000 + EPG_REFRESH_BOUNDARY_GRACE_MS
+            4 * 60_000 + EPG_REFRESH_BOUNDARY_GRACE_MS
         );
     });
 
@@ -61,6 +63,46 @@ describe('nextEpgRefreshDelayMs', () => {
                 NOW
             )
         ).toBe(EPG_REFRESH_MAX_DELAY_MS);
+    });
+});
+
+describe('gaps in a guide', () => {
+    it('caps the wait at the gap delay while a guided channel shows nothing', () => {
+        const longShow = new Map([['a', program('2026-04-11T14:00:00.000Z')]]);
+        expect(nextEpgRefreshDelayMs(longShow, NOW, true)).toBe(
+            EPG_REFRESH_GAP_DELAY_MS
+        );
+        expect(nextEpgRefreshDelayMs(new Map(), NOW, true)).toBe(
+            EPG_REFRESH_GAP_DELAY_MS
+        );
+    });
+
+    it('treats only channels that showed a programme as gaps', () => {
+        const tracker = new EpgGapTracker();
+        const aired = program('2026-04-11T11:00:00.000Z');
+
+        // `b` is not in this guide at all: never a gap.
+        expect(
+            tracker.hasGaps(
+                new Map<string, EpgProgram | null>([
+                    ['a', aired],
+                    ['b', null],
+                ])
+            )
+        ).toBe(false);
+        expect(
+            tracker.hasGaps(
+                new Map<string, EpgProgram | null>([
+                    ['a', null],
+                    ['b', null],
+                ])
+            )
+        ).toBe(true);
+
+        tracker.reset();
+        expect(
+            tracker.hasGaps(new Map<string, EpgProgram | null>([['a', null]]))
+        ).toBe(false);
     });
 });
 
