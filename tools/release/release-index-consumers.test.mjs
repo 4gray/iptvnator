@@ -283,6 +283,76 @@ test('quoted code comments cannot hide internal blocks or later release headings
     assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
 });
 
+test('comment-only GitHub summaries fall back to detailed public notes', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/internal.md'),
+        '---\ntype: internal\narea: build\n---\nPrivate synthetic maintenance.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    for (const summary of [
+        '<!-- pending summary -->',
+        '<!--\npending summary\n-->',
+    ]) {
+        const source = readFileSync(filename, 'utf8').replace(
+            '### Features',
+            `${summary}\n\n<!-- end-github-summary -->\n\n### Features`
+        );
+        const body = extractPublicSection(source, '1.3.0');
+        assert.match(body, /Choose a track/);
+        assert.ok(!body.includes('Private synthetic maintenance'));
+        assert.ok(!body.includes('pending summary'));
+    }
+});
+
+test('marker-only list items contain continuation fences that end at dedent', () => {
+    for (const marker of ['-', '-  ', '1.']) {
+        const dir = fixture();
+        const filename = path.join(dir, 'CHANGELOG.md');
+        const indentation = ' '.repeat(marker.trimEnd().length + 1);
+        const source = readFileSync(filename, 'utf8').replace(
+            '<!-- next-release -->',
+            `<!-- next-release -->\n\n${marker}\n${indentation}\x60\x60\x60html\n${indentation}literal code\n`
+        );
+        writeFileSync(filename, source);
+        assert.deepEqual(
+            releasesFromChangelog(source).map((release) => release.version),
+            ['1.2.0', '1.1.1', '1.1.0']
+        );
+        assert.match(
+            extractPublicSection(source, '1.2.0'),
+            /Choose an audio track/
+        );
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+    }
+});
+
+test('breaking-change imports exclude blank-separated indented code and retain migration prose', () => {
+    const source =
+        '# 1.2.0 (2026-12-07)\n### Breaking changes\nStorage moves to a new location.\nExisting data remains available.\n\n    Synthetic example command.\n    Another example line.\n\nThe migration is automatic.\n';
+    const entries = releasesFromChangelog(source)[0].entries;
+    assert.deepEqual(
+        entries.map((entry) => entry.body),
+        [
+            'Storage moves to a new location. Existing data remains available.',
+            'The migration is automatic.',
+        ]
+    );
+    assert.ok(entries.every((entry) => entry.type === 'breaking'));
+});
+
 test('strict reads hash original bytes and writes repair invalid UTF-8 rather than skipping it', () => {
     const dir = fixture();
     const filename = path.join(dir, 'tools/release/release-index.json');

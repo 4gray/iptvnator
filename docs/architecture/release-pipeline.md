@@ -169,8 +169,9 @@ one standalone root marker before the releases; inline mentions are preserved
 and never used as insertion points. Fenced and indented examples are ignored when scanning
 headings, insertion markers, summary boundaries and note fingerprints, including
 fences opened on list-item lines. List continuation fences use their container
-indentation, and nested protocol comments cannot become root markers. Literal
-example text remains in public notes, while example bullets are not backfilled.
+indentation, and nested protocol comments cannot become root markers. Empty list
+items also establish a container for following fences. Literal example text
+remains in public notes, while example bullets are not backfilled.
 Quoted examples also stay outside structural scanning. Top-level bullets may
 have up to three spaces of indentation; nested lists do not add release entries.
 Surrounding blank lines are removed without changing content indentation. HTML
@@ -383,7 +384,7 @@ For a large release, add a compact GitHub summary with a link to the full
 changelog at the top of the generated version section, followed by a blank
 line, `<!-- end-github-summary -->`, and another blank line. Public extraction
 uses that summary, leaving room for GitHub's generated PR and contributor
-list. If the summary is empty, public extraction falls back to the detailed public
+list. If the summary is empty or contains only comments, public extraction falls back to the detailed public
 notes and still excludes internal changes. The complete authored notes stay in the committed changelog. Without
 the marker, the tag build uses the full public section as usual.
 

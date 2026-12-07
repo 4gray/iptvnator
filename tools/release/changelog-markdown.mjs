@@ -54,11 +54,15 @@ export function markdownLines(source) {
             while (listIndents.length && indentation < listIndents.at(-1))
                 listIndents.pop();
             const item = expanded.match(
-                /^( *)(?:[-+*]|\d{1,9}[.)]) {1,4}(?=\S)/
+                /^( *)(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?=\S)| *$)/
             );
             if (item && indentation - (listIndents.at(-1) ?? 0) <= 3) {
                 topLevelBullet = listIndents.length === 0;
-                listIndents.push(item[0].length);
+                listIndents.push(
+                    item[0].trimEnd() === expanded.trimEnd()
+                        ? item[0].trimEnd().length + 1
+                        : item[0].length
+                );
             }
         }
         const containerIndent = listIndents.at(-1) ?? 0;
@@ -123,6 +127,7 @@ export function markdownLines(source) {
             offset,
             fenced,
             quoted,
+            indented,
             topLevelBullet,
             root:
                 fenced || quoted || indented || containerIndent > 0

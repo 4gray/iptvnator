@@ -95,9 +95,10 @@ function parseEntries(lines, offset) {
         root,
         fenced,
         quoted,
+        indented,
         topLevelBullet,
     } of rows) {
-        if (fenced || quoted) {
+        if (fenced || quoted || (indented && !pending)) {
             flush();
             continue;
         }
@@ -126,6 +127,10 @@ function parseEntries(lines, offset) {
                 type = null;
                 include = false;
             }
+            continue;
+        }
+        if (topLevelBullet && /^ {0,3}(?:[-*+]|\d{1,9}[.)])\s*$/.test(line)) {
+            flush();
             continue;
         }
         const bullet = topLevelBullet

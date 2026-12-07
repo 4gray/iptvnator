@@ -174,7 +174,10 @@ export function extractPublicSection(changelog, version) {
     const { summary, detailed } = splitGithubSummary(section);
     const publicText = (body) =>
         trimBlankLines(withoutInternalDetails(withoutNoteFingerprint(body)));
-    return publicText(summary ?? '') || publicText(detailed);
+    const publicSummary = publicText(summary ?? '');
+    return markdownLines(publicSummary).some(({ content }) => content.trim())
+        ? publicSummary
+        : publicText(detailed);
 }
 
 export function parseExtractArguments(args) {
