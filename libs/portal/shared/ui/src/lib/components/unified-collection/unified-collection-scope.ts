@@ -57,9 +57,23 @@ export function createCollectionScopeState(options: {
     );
     const showToggle = computed(() => Boolean(options.playlistId()));
 
+    const scope = linkedSignal<CollectionScope>(() => {
+        if (!showToggle()) {
+            return 'all';
+        }
+
+        return (
+            queryScope() ??
+            options.historyScope() ??
+            options.defaultScope() ??
+            persistedScope()
+        );
+    });
+
     // The scope's items load after the click; an empty "This playlist" then
-    // moves the header out of the live rail and drops the focused toggle.
-    // Until focus moves on, follow the toggle to its new place.
+    // moves the header out of the live rail and drops the focused toggle, and
+    // leaving it removes the empty state whose action was focused. Until focus
+    // moves on, hand it to the selected toggle.
     let focusedGroup: Element | null = null;
     let watching = false;
     const keepScopeFocus = (group: Element): void => {
@@ -75,29 +89,25 @@ export function createCollectionScopeState(options: {
                     }
                     return;
                 }
-                focusedGroup = null;
-                focusIfFocusLost(
-                    host.querySelector<HTMLElement>(
-                        '.scope-toggle [aria-checked="true"]'
-                    )
+                const active = document.activeElement;
+                if (active && active !== document.body) {
+                    // Focus already went somewhere on purpose.
+                    focusedGroup = null;
+                    return;
+                }
+                // By value: the toggle may not have marked itself checked
+                // yet. A reload can show the loading header first; wait for
+                // the real toggle.
+                const target = host.querySelector<HTMLElement>(
+                    `.scope-toggle [value="${scope()}"] button`
                 );
+                if (!target) return;
+                focusedGroup = null;
+                focusIfFocusLost(target);
             },
             { injector }
         );
     };
-
-    const scope = linkedSignal<CollectionScope>(() => {
-        if (!showToggle()) {
-            return 'all';
-        }
-
-        return (
-            queryScope() ??
-            options.historyScope() ??
-            options.defaultScope() ??
-            persistedScope()
-        );
-    });
 
     return {
         scope,
@@ -108,8 +118,10 @@ export function createCollectionScopeState(options: {
                 return;
             }
 
-            const group =
-                host?.ownerDocument.activeElement?.closest('.scope-toggle');
+            // The toggle itself, or the empty state's "All playlists" action.
+            const group = host?.ownerDocument.activeElement?.closest(
+                '.scope-toggle, [data-scope-focus-origin]'
+            );
             scope.set(value);
             scopeService.setScope(options.scopeKey(), value);
             if (host && group && host.contains(group)) {

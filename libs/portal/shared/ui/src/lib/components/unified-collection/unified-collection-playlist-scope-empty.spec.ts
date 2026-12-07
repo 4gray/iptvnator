@@ -171,6 +171,40 @@ describe('collection playlist-scope empty state', () => {
         expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
     });
 
+    it('hands focus to the scope toggle after the empty-state action', async () => {
+        favoritesData.getFavorites.mockImplementation(async (scope) =>
+            scope === 'all'
+                ? [
+                      {
+                          uid: 'm3u::other::live:1',
+                          name: 'Synthetic channel',
+                          contentType: 'live',
+                          sourceType: 'm3u',
+                          playlistId: 'other',
+                          playlistName: 'Other playlist',
+                      },
+                  ]
+                : []
+        );
+        document.body.appendChild(fixture.nativeElement);
+        await render();
+
+        const action = fixture.nativeElement.querySelector(
+            `${EMPTY_STATE} button`
+        ) as HTMLButtonElement;
+        action.focus();
+        action.click();
+        await render();
+
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        expect(
+            document.activeElement
+                ?.closest('.scope-toggle mat-button-toggle')
+                ?.getAttribute('value')
+        ).toBe('all');
+        fixture.nativeElement.remove();
+    });
+
     it('shows it on folder-enabled Favorites instead of the live tab', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
