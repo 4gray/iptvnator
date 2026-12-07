@@ -1,9 +1,8 @@
 import {
-    afterEveryRender,
     computed,
+    DestroyRef,
     ElementRef,
     inject,
-    Injector,
     linkedSignal,
     Signal,
     WritableSignal,
@@ -46,7 +45,6 @@ export function createCollectionScopeState(options: {
     const host = inject<ElementRef<HTMLElement>>(ElementRef, {
         optional: true,
     })?.nativeElement;
-    const injector = inject(Injector);
     const queryScope = queryParamSignal<CollectionScope | null>(
         route,
         'scope',
@@ -74,39 +72,40 @@ export function createCollectionScopeState(options: {
     // moves the header out of the live rail and drops the focused toggle, and
     // leaving it removes the empty state whose action was focused. Until focus
     // moves on, hand it to the selected toggle.
+    // Watched through the DOM, not a render hook: a hook here would pull more
+    // of the framework into the startup bundle.
     let focusedGroup: Element | null = null;
-    let watching = false;
+    let observer: MutationObserver | undefined;
+    const stop = (): void => {
+        focusedGroup = null;
+        observer?.disconnect();
+        observer = undefined;
+    };
+    inject(DestroyRef).onDestroy(stop);
+    const settleScopeFocus = (): void => {
+        if (!focusedGroup || !host) return stop();
+        if (focusedGroup.isConnected) {
+            if (!focusedGroup.contains(document.activeElement)) stop();
+            return;
+        }
+        const active = document.activeElement;
+        // Focus already went somewhere on purpose.
+        if (active && active !== document.body) return stop();
+        // By value: the toggle may not have marked itself checked yet. A
+        // reload can show the loading header first; wait for the real toggle.
+        const target = host.querySelector<HTMLElement>(
+            `.scope-toggle [value="${scope()}"] button`
+        );
+        if (!target) return;
+        stop();
+        focusIfFocusLost(target);
+    };
     const keepScopeFocus = (group: Element): void => {
         focusedGroup = group;
-        if (watching) return;
-        watching = true;
-        afterEveryRender(
-            () => {
-                if (!focusedGroup || !host) return;
-                if (focusedGroup.isConnected) {
-                    if (!focusedGroup.contains(document.activeElement)) {
-                        focusedGroup = null;
-                    }
-                    return;
-                }
-                const active = document.activeElement;
-                if (active && active !== document.body) {
-                    // Focus already went somewhere on purpose.
-                    focusedGroup = null;
-                    return;
-                }
-                // By value: the toggle may not have marked itself checked
-                // yet. A reload can show the loading header first; wait for
-                // the real toggle.
-                const target = host.querySelector<HTMLElement>(
-                    `.scope-toggle [value="${scope()}"] button`
-                );
-                if (!target) return;
-                focusedGroup = null;
-                focusIfFocusLost(target);
-            },
-            { injector }
-        );
+        if (!host || observer || typeof MutationObserver === 'undefined')
+            return;
+        observer = new MutationObserver(settleScopeFocus);
+        observer.observe(host, { childList: true, subtree: true });
     };
 
     return {
