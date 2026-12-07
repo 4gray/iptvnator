@@ -253,7 +253,7 @@ describe('ProfilesRuntime', () => {
         async (removed) => {
             writeActiveProfileId(NAS, ADULT);
             fake.server.enabled = false;
-            const runtime = await start(true);
+            const runtime = await start();
             let commit!: () => boolean | void;
             let finish!: () => void;
             const mover = jest.fn(
@@ -394,7 +394,7 @@ describe('ProfilesRuntime', () => {
         });
 
         it('tells the move when it refuses the destination, so the scope goes back', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();

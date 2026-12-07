@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    EnvironmentInjector,
     computed,
     effect,
     inject,
@@ -17,6 +18,7 @@ import {
 } from '@iptvnator/shared/interfaces/profiles';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ProfilesRuntime } from '../services/profiles-runtime';
+import { loadProfileSwitch } from '../services/profiles-runtime.providers';
 import { ProfileChoiceService } from './profile-choice.service';
 import { ProfileAvatarComponent } from './profile-avatar.component';
 import { markProfilePicked, sanitizeReturnUrl } from './profile-picker-route';
@@ -55,6 +57,7 @@ const KEY_DIRECTION: Readonly<Record<string, Direction>> = {
 export class ProfilePickerComponent {
     private readonly runtime = inject(ProfilesRuntime);
     private readonly router = inject(Router);
+    private readonly injector = inject(EnvironmentInjector);
     private readonly choice = inject(ProfileChoiceService);
     private readonly returnUrl = sanitizeReturnUrl(
         inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl')

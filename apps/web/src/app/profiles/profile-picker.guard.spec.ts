@@ -121,7 +121,7 @@ describe('profilePickerGuard', () => {
                 },
             ],
         });
-        const { run, target } = setup(true);
+        const { run, target } = setup();
         expect(target(await run('/workspace/dashboard'))).toBe(
             '/profile-picker?returnUrl=%2Fworkspace%2Fdashboard'
         );
