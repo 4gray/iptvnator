@@ -288,6 +288,35 @@ Run `pnpm run skills:validate` after changing a committed skill or a literal
 path it documents. New guidance tooling belongs to the existing
 `repository-skills` Nx project; no new project is needed for another validator.
 
+## Issue triage
+
+Use the [issue-triage skill](../../.agents/skills/issue-triage/SKILL.md) for a
+manual backlog review or a recurring check. A short invocation is
+`Use $issue-triage to review the open issues and show changed recommendations`.
+Scheduled checks use the same procedure and report in their configured chat.
+Issue closures, labels and public replies require authorization for that batch;
+a weekly review does not inherit approval from an earlier cleanup.
+
+Store local review history beneath the Codex home directory in
+`issue-triage/<owner>-<repository>/`, outside the tracked checkout. Resolve Codex
+home from CODEX_HOME, falling back to the user's home plus `.codex`. Keep dated
+JSON snapshots and reports, and replace `latest.json` only after a complete run.
+If access or pagination fails, retain the previous complete snapshot and mark
+the new report incomplete. A first run establishes the baseline.
+
+Snapshots contain a schema version, repository, review timestamp, stable tag,
+fetched default-branch SHA and an issue array. Each issue records its number,
+GitHub state, update time, classification, next action, sanitized rationale,
+evidence URLs and uncertainty. Record authorized mutations with their verified
+state and comment URLs. Keep only summary facts: do not copy source names,
+provider endpoints, account identifiers, credentials, payloads or screenshots.
+
+Compare decisions and supporting evidence between runs. Release publication or
+a merged PR can change an issue's status without changing its GitHub timestamp.
+Routine output should emphasize meaningful changes and required decisions;
+retain the full inventory in the report. If dependencies or tools are unavailable,
+describe the missing coverage instead of presenting a partial scan as complete.
+
 ## Angular conventions
 
 Use signal-based queries (`viewChild`, `viewChildren`, `contentChild`,
