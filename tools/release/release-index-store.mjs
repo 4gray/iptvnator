@@ -101,8 +101,12 @@ function manifestAt(filename) {
     return manifest;
 }
 
-function releaseAt(filename, version) {
-    const document = JSON.parse(readFileSync(filename, 'utf8'));
+function releaseAt(
+    filename,
+    version,
+    content = readFileSync(filename, 'utf8')
+) {
+    const document = JSON.parse(content);
     if (
         document.schemaVersion !== 1 ||
         document.repository !== emptyIndex().repository ||
@@ -161,7 +165,7 @@ export function readIndex(filename, { allowMissing = false } = {}) {
     const releases = manifest.releases.map((descriptor) => {
         const target = path.join(path.dirname(filename), descriptor.file);
         const content = readFileSync(target, 'utf8');
-        const release = releaseAt(target, descriptor.version);
+        const release = releaseAt(target, descriptor.version, content);
         if (
             descriptor.sha256 !== digest(content) ||
             descriptor.date !== release.date ||

@@ -111,6 +111,7 @@ function parseEntries(lines, offset) {
             if (heading || summary) {
                 type = internal ? 'internal' : (TYPES.get(title) ?? null);
                 if (type === 'internal' && !privateBlock) type = null;
+                if (privateBlock && type !== 'internal') type = 'internal';
                 include = summary || TYPES.has(title);
             }
             if (/^\s*<\/details>/.test(line)) {

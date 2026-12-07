@@ -14,15 +14,17 @@ function expandedTabs(line) {
     return result;
 }
 
-function openingFence(line) {
-    const match = expandedTabs(line).match(
-        /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)+)? {0,3}(`{3,}|~{3,})(.*)$/
-    );
+function openingFence(line, containerIndent = 0) {
+    const match = expandedTabs(line)
+        .slice(containerIndent)
+        .match(
+            /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)+)? {0,3}(`{3,}|~{3,})(.*)$/
+        );
     return match && (match[2][0] !== '`' || !match[3].includes('`'))
         ? {
               character: match[2][0],
               length: match[2].length,
-              indent: match[1]?.length ?? 0,
+              indent: containerIndent + (match[1]?.length ?? 0),
           }
         : null;
 }
@@ -34,18 +36,32 @@ export function markdownLines(source) {
         : source.replace(/\r\n/g, '\n').split('\n');
     let fence = null;
     let comment = false;
+    const listIndents = [];
     let offset = 0;
     return lines.map((line, index) => {
+        const expanded = expandedTabs(line);
         // A fenced block in a list ends with its container, even without a closer.
         if (
             fence?.indent &&
             line.trim() &&
-            !expandedTabs(line).startsWith(' '.repeat(fence.indent))
+            !expanded.startsWith(' '.repeat(fence.indent))
         )
             fence = null;
+        if (!fence && !comment && line.trim()) {
+            const indentation = expanded.match(/^ */)[0].length;
+            while (listIndents.length && indentation < listIndents.at(-1))
+                listIndents.pop();
+            const item = expanded.match(
+                /^( *)(?:[-+*]|\d{1,9}[.)]) {1,4}(?=\S)/
+            );
+            if (item && indentation - (listIndents.at(-1) ?? 0) <= 3)
+                listIndents.push(item[0].length);
+        }
+        const containerIndent = listIndents.at(-1) ?? 0;
         const indented = /^(?: {4}| {0,3}\t)/.test(line);
         const startedInComment = comment;
-        const open = !fence && !comment ? openingFence(line) : null;
+        const open =
+            !fence && !comment ? openingFence(line, containerIndent) : null;
         let content = line;
         if (!fence && !open && (!indented || comment)) {
             let visible = '';
@@ -101,7 +117,7 @@ export function markdownLines(source) {
             offset,
             fenced,
             root:
-                fenced || indented
+                fenced || indented || containerIndent > 0
                     ? null
                     : !startedInComment && /^ {0,3}<!--.*-->[ \t]*$/.test(line)
                       ? line.replace(/^ {1,3}(?=\S)/, '')

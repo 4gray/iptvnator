@@ -154,6 +154,7 @@ extractor must also accept the section before checks or consumption can pass.
 Internal classification requires the same private details block that public
 extraction removes; an orphaned summary cannot prove privacy. Changelog generation
 checks the proposed text against its proposed note archive before writing either.
+Public notes inside a private block fail verification as well.
 When a GitHub summary marker is present, note-batch matching uses the detailed
 entries below it; categorized editorial summary bullets do not count as notes
 or historical backfill entries. Backfill retains their original section-relative
@@ -165,7 +166,8 @@ The insertion anchor must be
 one standalone root marker before the releases; inline mentions are preserved
 and never used as insertion points. Fenced and indented examples are ignored when scanning
 headings, insertion markers, summary boundaries and note fingerprints, including
-fences opened on list-item lines. Literal
+fences opened on list-item lines. List continuation fences use their container
+indentation, and nested protocol comments cannot become root markers. Literal
 example text remains in public notes, while example bullets are not backfilled.
 Surrounding blank lines are removed without changing content indentation. HTML
 comments cannot supply visible notes or headings; standalone protocol comments
@@ -173,7 +175,7 @@ are recognized only outside code and other comments.
 Consumption also requires matching dates. While original notes remain, regenerate
 with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
 previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.
-Consumers and `--consume` use strict reads; modified or missing release files
+Consumers and `--consume` hash and parse the same bytes on strict reads; modified or missing release files
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild
 the manifest while retaining those documents. Writes validate the whole batch.

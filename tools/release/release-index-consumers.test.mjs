@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {
+import fs, {
     existsSync,
     readFileSync,
     readdirSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -36,7 +37,7 @@ function fencedHistory(open, close) {
         close,
     ].join('\n');
     const source =
-        '# 1.2.0 (2026-12-07)\n\n### Features\n\n- **playback** — Before the example.\n\n' +
+        '# 1.2.0 (2026-12-07)\n\n### Features\n\n- **playback** — Before the example.\n\nA fenced example:\n\n' +
         example +
         '\n\n- **playback** — After the example.\n\n<details open>\n<!-- editorial annotation -->\n<summary>Internal changes</summary>\n\n- **build** — Real internal maintenance.\n\n</details>\n\n<!-- release-notes-digest: ' +
         'c'.repeat(64) +
@@ -198,6 +199,117 @@ test('orphaned internal summaries and public internal headings cannot authorize 
     }
 });
 
+test('public notes moved inside a private details block cannot authorize consumption', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8')
+            .replace(
+                '### Features',
+                '<details>\n<summary>Internal changes</summary>\n\n### Features'
+            )
+            .replace(
+                '<!-- release-notes-digest:',
+                '</details>\n\n<!-- release-notes-digest:'
+            )
+    );
+    for (const [script, args] of [
+        ['build-release-index.mjs', ['--check']],
+        ['build-release-notes.mjs', ['--consume']],
+    ]) {
+        const result = run(dir, script, args);
+        assert.equal(result.status, 1, result.stderr);
+        assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    }
+});
+
+test('continuation-line fences close relative to their list container', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const example =
+        '- Example:\n\n  ```html\n  <!-- end-github-summary -->\n  <!-- release-notes-digest: literal-example -->\n    ```';
+    const source = readFileSync(filename, 'utf8').replace(
+        '### Features',
+        `${example}\n\n### Features`
+    );
+    writeFileSync(filename, source);
+    const body = extractPublicSection(source, '1.3.0');
+    assert.ok(body.includes(example));
+    assert.match(body, /Choose a track/);
+    assert.ok(!body.includes('Choose an audio track'));
+    assert.ok(!body.includes(readNoteFingerprint(source)));
+    assert.deepEqual(
+        releasesFromChangelog(source).map((release) => release.version),
+        ['1.3.0', '1.2.0', '1.1.1', '1.1.0']
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});
+
+test('list-nested protocol examples do not become root insertion or summary markers', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace(
+            '<!-- next-release -->',
+            '- Example:\n  <!-- next-release -->\n\n<!-- next-release -->'
+        )
+    );
+    const generated = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(generated.status, 0, generated.stderr);
+    const example =
+        '- Summary marker example:\n  <!-- end-github-summary -->\n  <!-- release-notes-digest: literal-example -->';
+    const source = readFileSync(filename, 'utf8').replace(
+        '### Features',
+        `${example}\n\n### Features`
+    );
+    writeFileSync(filename, source);
+    const body = extractPublicSection(source, '1.3.0');
+    assert.ok(body.includes(example));
+    assert.match(body, /Choose a track/);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});
+
+test('strict reads return the release bytes actually verified by the manifest during replacement', (t) => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const before = readIndex(filename);
+    const target = path.join(dir, 'tools/release/releases/1.2.0.json');
+    const replacement = JSON.parse(readFileSync(target, 'utf8'));
+    replacement.entries[0].body = 'Synthetic concurrent replacement.';
+    const nativeRead = fs.readFileSync;
+    let replaced = false;
+    t.mock.method(fs, 'readFileSync', (file, ...args) => {
+        const bytes = nativeRead(file, ...args);
+        if (file === target && !replaced) {
+            replaced = true;
+            writeFileSync(target, JSON.stringify(replacement));
+        }
+        return bytes;
+    });
+    syncBuiltinESMExports();
+    try {
+        assert.deepEqual(readIndex(filename), before);
+    } finally {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    }
+    assert.ok(replaced);
+});
+
 test('invalid proposed changelogs leave the archive untouched and allow corrected notes to regenerate', () => {
     for (const prepared of [false, true]) {
         const dir = fixture();
@@ -263,7 +375,7 @@ test('indented legacy headings remain distinct releases during extraction, repla
     const filename = path.join(dir, 'CHANGELOG.md');
     const source = readFileSync(filename, 'utf8').replace(
         /^(#{1,2}) (?=\[?\d)/gm,
-        '  $1 '
+        '<!-- release boundary -->\n  $1 '
     );
     writeFileSync(filename, source);
     const records = releasesFromChangelog(source);
