@@ -40,18 +40,26 @@ export function isValidEpgProgram(program: EpgProgram): boolean {
 
 /** Read persisted ISO dates as UTC instants at the renderer's precision. */
 export function epgSlotInstant(timestamp: SQLWrapper) {
-    const decimal = sql`instr(${timestamp}, '.')`;
-    const fraction = sql`substr(${timestamp}, ${decimal} + 1)`;
+    const whitespace = sql`char(9, 10, 13, 32)`;
+    const trimmed = sql`rtrim(${timestamp}, ${whitespace})`;
+    const decimal = sql`instr(${trimmed}, '.')`;
+    const fraction = sql`substr(${trimmed}, ${decimal} + 1)`;
     const time = sql`replace(CASE WHEN ${decimal} > 0 AND substr(${fraction}, 4, 1) GLOB '[0-9]'
-        THEN substr(${timestamp}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
-        ELSE ${timestamp} END, 't', 'T')`;
-    const compactOffset = sql`substr(${timestamp}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
+        THEN substr(${trimmed}, 1, ${decimal} + 3) || ltrim(${fraction}, '0123456789')
+        ELSE ${trimmed} END, 't', 'T')`;
+    const compactOffset = sql`substr(${trimmed}, -5) GLOB '[+-][0-9][0-9][0-9][0-9]'`;
+    const namedZone = sql`upper(substr(${trimmed}, -3))`;
+    const removeSuffix = (length: number) =>
+        sql`rtrim(substr(${time}, 1, length(${time}) - ${sql.raw(String(length))}), ${whitespace})`;
     return sql`CASE
         WHEN ${epgHasCanonicalTimestampShape(timestamp)}
           OR ${timestamp} GLOB '????-??-??T??:??:??Z' THEN julianday(${timestamp})
         WHEN ${timestamp} GLOB '[0-9][0-9][0-9][0-9]-*' THEN
-            julianday(CASE WHEN ${compactOffset}
-                THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${timestamp}, -2)
+            julianday(CASE
+                WHEN ${namedZone} IN ('UTC', 'GMT', 'BST') THEN
+                    ${removeSuffix(3)} || CASE WHEN ${namedZone} = 'BST' THEN '+01:00' ELSE 'Z' END
+                WHEN upper(substr(${trimmed}, -2)) = 'UT' THEN ${removeSuffix(2)} || 'Z'
+                WHEN ${compactOffset} THEN substr(${time}, 1, length(${time}) - 2) || ':' || substr(${trimmed}, -2)
                 ELSE ${time} END)
     END`;
 }

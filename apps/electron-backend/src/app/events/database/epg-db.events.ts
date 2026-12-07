@@ -78,21 +78,19 @@ ipcMain.handle(
                 OR p.description LIKE ${likePattern}
                 OR p.category LIKE ${likePattern}`;
             const startTime = epgSlotInstant(sql`p.start`);
-            // The first hits bound the start of the final hit. Widen that bound
-            // to account for offsets and reuse the start index. For a sparse
-            // search the first scan already collected every match.
+            // The first valid hits bound the start of the final hit. Widen
+            // that bound to account for offsets and reuse the start index.
+            // Evaluate timestamps only after matching text so sparse searches
+            // can reuse the first scan without parsing the whole guide.
             const results = (await db.all(sql`
                 WITH first_hits AS MATERIALIZED (
                     SELECT p.*, ${startTime} AS start_at
                     FROM epg_programs p
-                    WHERE ${matches}
+                    WHERE (CASE WHEN ${matches} THEN ${startTime} END) IS NOT NULL
                     ORDER BY p.start
                     LIMIT ${limit}
                 ), bounds AS MATERIALIZED (
-                    SELECT COUNT(*) AS hit_count,
-                        CASE WHEN COUNT(start_at) = COUNT(*) THEN
-                            MAX(start_at)
-                        END AS latest_start
+                    SELECT COUNT(*) AS hit_count, MAX(start_at) AS latest_start
                     FROM first_hits
                 ), hits AS (
                     SELECT * FROM first_hits
@@ -114,7 +112,7 @@ ipcMain.handle(
                 )
                 SELECT
                     hits.channel_id,
-                    COALESCE(${epgSlotUtc(sql`hits.start_at`)}, hits.start) AS start,
+                    ${epgSlotUtc(sql`hits.start_at`)} AS start,
                     COALESCE(${epgSlotUtc(epgSlotInstant(sql`hits.stop`))}, hits.stop) AS stop,
                     hits.title, hits.description, hits.category, hits.icon_url,
                     hits.rating, hits.episode_num, c.display_name AS channel_name
