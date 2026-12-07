@@ -1,4 +1,11 @@
-import { Signal, computed, effect, signal } from '@angular/core';
+import {
+    DestroyRef,
+    inject,
+    Signal,
+    computed,
+    effect,
+    signal,
+} from '@angular/core';
 import {
     getPortalPlaybackProgressPercent,
     PORTAL_WATCHED_PROGRESS_PERCENT,
@@ -95,8 +102,20 @@ export function createPrimaryActionPosition(
     const pinnedLoadedFor = signal<string | null>(null);
     /** Bumped by a reset so a lookup that started before it lands as stale. */
     let loadGeneration = 0;
+    const profileRevision = signal(0);
+    const switched = () => {
+        loadGeneration++;
+        pinnedPosition.set(null);
+        pinnedLoadedFor.set(null);
+        profileRevision.update((value) => value + 1);
+    };
+    window.addEventListener('iptvnator-profile-switched', switched);
+    inject(DestroyRef).onDestroy(() =>
+        window.removeEventListener('iptvnator-profile-switched', switched)
+    );
 
     effect(() => {
+        profileRevision();
         const pinned = foreignPin();
         if (!pinned) {
             pinnedPosition.set(null);

@@ -142,12 +142,22 @@ export class VodDetailsPlaybackService {
     readonly hasPlaybackPosition = this.positions.hasResumable;
 
     constructor() {
-        const stopActivityUpdates = observeActivityChanges(() => {
+        const refreshPosition = () => {
             const id = this.xtreamStore.currentPlaylist()?.id;
             const contentId = this.bindings()?.vodId();
             if (id && contentId && !this.inlinePlayback())
                 void this.loadPosition(id, contentId).catch(() => undefined);
-        });
+        };
+        const switched = () => {
+            this.pendingResets.set([]);
+            this.startGeneration++;
+            this.pendingStart.retire(this.bindings()?.vodId());
+            this.closeInlinePlayer();
+            this.positions.reset();
+            refreshPosition();
+        };
+        const stopActivityUpdates = observeActivityChanges(refreshPosition);
+        window.addEventListener('iptvnator-profile-switched', switched);
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate(
                 (data: PlaybackPositionData) => this.positions.trackOwned(data)
@@ -155,6 +165,7 @@ export class VodDetailsPlaybackService {
 
         inject(DestroyRef).onDestroy(() => {
             stopActivityUpdates();
+            window.removeEventListener('iptvnator-profile-switched', switched);
             this.positions.destroy();
             unsubscribePositionUpdates?.();
         });
@@ -262,10 +273,7 @@ export class VodDetailsPlaybackService {
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
         save: (playlistId, position) =>
-            void this.playbackPositions.savePlaybackPosition(
-                playlistId,
-                position
-            ),
+            this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => this.positions.track(position),
         // The route effect closes the player after the route has moved on.
         ownerKey: () =>

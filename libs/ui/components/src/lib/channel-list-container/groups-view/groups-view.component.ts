@@ -114,6 +114,7 @@ export class GroupsViewComponent {
     }
     private readonly hostEl = inject(ElementRef<HTMLElement>);
 
+    readonly canFavorite = input(true);
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );

@@ -11,11 +11,14 @@ export const PlaylistActions = createActionGroup({
     source: 'Playlists',
     events: {
         'Load Playlists': emptyProps(),
+        'Personal Scope Changed': emptyProps(),
         'Load Shared Playlists': emptyProps(),
         /** A local projection is already persisted; this only rehydrates the open view. */
         'Hydrate Shared Playlist': props<{
             playlist: Playlist;
             playlistId: string;
+            /** A catalog refresh carries raw household activity, not a projection. */
+            catalogOnly?: boolean;
         }>(),
         'Load Playlists Success': props<{
             playlists: PlaylistMeta[];
@@ -112,6 +115,9 @@ export const FavoritesActions = createActionGroup({
     events: {
         'Update Favorites': props<{ channel: Channel }>(),
         'Set Favorites': props<{ channelIds: string[] }>(),
-        'Hydrate Favorites': props<{ channelIds: string[] }>(),
+        'Hydrate Favorites': props<{
+            channelIds: string[];
+            playlistId?: string;
+        }>(),
     },
 });

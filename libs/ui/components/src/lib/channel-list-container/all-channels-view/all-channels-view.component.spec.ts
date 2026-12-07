@@ -91,6 +91,27 @@ describe('AllChannelsViewComponent', () => {
         localStorage.removeItem(ALL_CHANNELS_SORT_STORAGE_KEY);
     });
 
+    it('keeps channels playable while incoming favorite membership is unknown', () => {
+        fixture.componentRef.setInput('canFavorite', false);
+        fixture.detectChanges();
+        const favorite = fixture.nativeElement.querySelector(
+            'button.favorite-button'
+        ) as HTMLButtonElement;
+        expect(favorite.disabled).toBe(true);
+        expect(
+            fixture.nativeElement.querySelector('button.channel-content')
+                .disabled
+        ).toBe(false);
+        const toggled = jest.fn();
+        component.favoriteToggled.subscribe(toggled);
+        favorite.click();
+        expect(toggled).not.toHaveBeenCalled();
+        fixture.componentRef.setInput('canFavorite', true);
+        fixture.detectChanges();
+        favorite.click();
+        expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
     it('filters the Turkish dotted capital İ case-insensitively (issue #609)', () => {
         const turkishChannel = createChannel(
             'channel-2',
