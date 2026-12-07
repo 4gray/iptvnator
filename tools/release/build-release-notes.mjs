@@ -16,7 +16,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -287,8 +293,54 @@ function writeAnnouncement(post, label) {
     process.stdout.write(post.endsWith('\n') ? post : `${post}\n`);
 }
 
+function assertWritableRelease(options, version, indexPath) {
+    const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
+    if (options.format === 'index' && indexPath !== trackedPath) return;
+    const existing = readIndex(trackedPath).releases.find(
+        (release) => release.version === version
+    );
+    let tagged = false;
+    try {
+        tagged = Boolean(
+            git(['rev-parse', '--verify', `refs/tags/v${version}`])
+        );
+    } catch {
+        /* Untagged release or isolated preview fixture. */
+    }
+    if (
+        tagged ||
+        (existing &&
+            (existing.source.kind !== 'notes' || options.format === 'index'))
+    ) {
+        throw new Error(
+            `Release ${version} already exists in release history or Git tags. Bump the version before release preparation; use --format index --index <temporary-path> for a separate preview.`
+        );
+    }
+}
+
 function main() {
     const options = parseArgs(process.argv.slice(2));
+    const indexPath = path.resolve(workspaceRoot, options.index);
+    const trackedPath = path.resolve(workspaceRoot, INDEX_PATH);
+    if (
+        indexPath !== trackedPath &&
+        existsSync(path.dirname(indexPath)) &&
+        realpathSync(path.dirname(indexPath)) ===
+            realpathSync(path.dirname(trackedPath))
+    ) {
+        throw new Error(
+            'Custom preview indexes must use a separate directory so their release documents cannot overwrite the tracked archive.'
+        );
+    }
+    if (
+        options.consume &&
+        path.resolve(workspaceRoot, options.index) !==
+            path.resolve(workspaceRoot, INDEX_PATH)
+    ) {
+        throw new Error(
+            'Custom indexes are previews and cannot authorize --consume. Generate the tracked release index first.'
+        );
+    }
     const notesDir = path.resolve(workspaceRoot, options.dir);
     const { notes, errors } = loadNotes(notesDir);
 
@@ -363,6 +415,7 @@ function main() {
 
         if (['changelog', 'index'].includes(options.format)) {
             const indexPath = path.resolve(workspaceRoot, options.index);
+            assertWritableRelease(options, version, indexPath);
             const index = upsertRelease(
                 backfillIndex(
                     readFileSync(CHANGELOG_PATH, 'utf8'),

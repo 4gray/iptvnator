@@ -26,6 +26,7 @@
                 "{workspaceRoot}/tools/release/release-index-changelog.mjs",
                 "{workspaceRoot}/tools/release/release-index.test.mjs",
                 "{workspaceRoot}/tools/release/release-index.json",
+                "{workspaceRoot}/.gitattributes",
                 "{workspaceRoot}/tools/release/releases/*.json",
                 "{workspaceRoot}/apps/website/src/content/blog/v0-{18,19,20,21,22}-release-notes.mdx",
                 "{workspaceRoot}/CHANGELOG.md",

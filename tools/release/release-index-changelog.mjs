@@ -5,6 +5,7 @@ import {
     validateReleaseIdentity,
 } from './release-index.mjs';
 import { REPO_URL } from './release-notes.mjs';
+import { extractSection } from './extract-changelog-section.mjs';
 
 const RELEASE_HEADING =
     /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
@@ -169,6 +170,11 @@ export function backfillIndex(changelog, index = emptyIndex()) {
 /** Editorial introductions may change, but every generated note must remain. */
 export function assertChangelogMatchesNotes(changelog, generatedSection) {
     const expected = releasesFromChangelog(generatedSection)[0];
+    if (extractSection(changelog, expected.version) === null) {
+        throw new Error(
+            `Changelog for ${expected.version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
+        );
+    }
     const actual = releasesFromChangelog(changelog).find(
         (release) => release.version === expected.version
     );

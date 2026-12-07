@@ -356,3 +356,124 @@ test('history checks and backfill reject deleted changelog source sections', () 
     }
     assert.equal(readFileSync(filename, 'utf8'), saved);
 });
+
+test('index previews cannot replace archived versions, but explicit temporary previews are allowed', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const saved = readFileSync(filename, 'utf8');
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--version',
+        '1.2.0',
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /already exists in release history/);
+    assert.equal(readFileSync(filename, 'utf8'), saved);
+    const preview = path.join(dir, 'preview/release-index.json');
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'index',
+            '--version',
+            '1.2.0',
+            '--index',
+            preview,
+        ]).status,
+        0
+    );
+    assert.equal(
+        readIndex(preview).releases[0].entries[0].highlight,
+        'Audio choices'
+    );
+    assert.equal(readFileSync(filename, 'utf8'), saved);
+});
+
+test('Git tags protect note-backed releases from canonical generation', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    assert.equal(spawnSync('git', ['init', '-q', dir]).status, 0);
+    const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], {
+        cwd: dir,
+        input: 'Synthetic release fixture',
+        encoding: 'utf8',
+    });
+    assert.equal(blob.status, 0);
+    assert.equal(
+        spawnSync(
+            'git',
+            ['update-ref', 'refs/tags/v1.3.0', blob.stdout.trim()],
+            { cwd: dir }
+        ).status,
+        0
+    );
+    for (const format of ['index', 'changelog']) {
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            format,
+        ]);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /already exists in release history/);
+    }
+});
+
+test('temporary index output cannot authorize destructive consumption', () => {
+    const dir = fixture();
+    const preview = path.join(dir, 'preview/release-index.json');
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+            '--index',
+            preview,
+        ]).status,
+        0
+    );
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--consume',
+        '--index',
+        preview,
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Custom indexes are previews/);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+});
+
+test('consumption requires a heading accepted by the tag build extractor', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        readFileSync(filename, 'utf8').replace('# 1.3.0 (', '## 1.3.0 (')
+    );
+    const result = run(dir, 'build-release-notes.mjs', ['--consume']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /tag build extractor/);
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+});
+
+test('temporary manifests cannot share the tracked release-document directory', () => {
+    const dir = fixture();
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const document = path.join(dir, 'tools/release/releases/1.2.0.json');
+    const saved = readFileSync(document, 'utf8');
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--version',
+        '1.2.0',
+        '--index',
+        path.join(dir, 'tools/release/preview.json'),
+    ]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /separate directory/);
+    assert.equal(readFileSync(document, 'utf8'), saved);
+});

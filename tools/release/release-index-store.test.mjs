@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
     existsSync,
     mkdtempSync,
+    mkdirSync,
     readFileSync,
     rmSync,
     statSync,
@@ -143,6 +144,7 @@ test('check detects unlisted documents and schema mismatches without rewriting t
     record.version = '1.1.0';
     record.tag = 'v1.1.0';
     writeFileSync(extra, JSON.stringify(record));
+    assert.throws(() => readIndex(filename), /differ from the manifest/);
     assert.throws(
         () => checkIndexFiles(filename, index),
         /differ from the manifest/
@@ -332,4 +334,30 @@ test('corrected historical claims retain tagged evidence and platform or package
         assert.ok(source);
         assert.ok(entry.evidence.some((ref) => ref.source === source.id));
     }
+});
+
+test('Git attributes preserve manifest hashes under an autocrlf checkout', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'release-crlf-'));
+    temporary.push(directory);
+    mkdirSync(path.join(directory, 'tools/release'), { recursive: true });
+    const filename = path.join(directory, 'tools/release/release-index.json');
+    const index = upsertRelease(emptyIndex(), release());
+    writeIndex(filename, index);
+    writeFileSync(
+        path.join(directory, '.gitattributes'),
+        readFileSync(path.join(root, '.gitattributes'))
+    );
+    assert.equal(spawnSync('git', ['init', '-q', directory]).status, 0);
+    for (const args of [
+        ['-c', 'core.autocrlf=true', 'add', '.gitattributes', 'tools/release'],
+        ['-c', 'core.autocrlf=true', 'checkout-index', '--force', '--all'],
+    ]) {
+        const result = spawnSync('git', args, {
+            cwd: directory,
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, 0, result.stderr);
+    }
+    assert.ok(!readFileSync(filename, 'utf8').includes('\r\n'));
+    assert.deepEqual(readIndex(filename), index);
 });

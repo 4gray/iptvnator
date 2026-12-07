@@ -111,7 +111,8 @@ only read and print. `--format changelog` writes the changelog and release index
 file. Rerunning `changelog` for the same version replaces that section rather
 than duplicating it. Only `--consume` deletes anything, and it refuses deletion
 until the current notes match both the indexed version and its changelog section. Regenerate the changelog
-after editing notes. Commit the manifest and changed per-version files with the
+after editing notes. Existing-version index previews require a separate temporary
+output directory; temporary indexes cannot authorize consumption. Commit the manifest and changed per-version files with the
 other release files.
 
 `release:index:backfill` imports available changelog sections without replacing

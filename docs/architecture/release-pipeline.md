@@ -54,12 +54,15 @@ the note files, so they must run before `--consume`. The cards additionally need
 Full records live in `tools/release/releases/<version>.json`, one per release,
 with document schema version 1. Both belong to `release-tools`. Changelog
 preparation updates the release file and manifest; stage both before tagging.
-Unchanged release files are not rewritten. Generation and checks stay offline.
+Canonical generation refuses tagged versions and historical records; index-only
+previews of existing versions require a separate output directory. Unchanged
+release files are not rewritten. Generation and checks stay offline.
 
 The manifest lists `version`, `date`, `tag`, `file` (relative to the manifest),
 `entryCount`, `sourceKind` and the file's `sha256`, plus the repository and
 history limitations. Paths must be exactly `releases/<version>.json` and
-versions must be unique. Consumers can fetch only the version they need.
+versions must be unique. Git attributes pin the manifest and release documents
+to LF, preserving byte hashes on Windows autocrlf checkouts. Consumers can fetch only the version they need.
 `pnpm --silent run release:index:export` produces aggregate schema-version-1 JSON
 on stdout when a search or external consumer needs the complete history.
 
@@ -114,13 +117,14 @@ Consumers and `--consume` use strict reads; modified or missing release files
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild
 the manifest while retaining those documents. Writes validate the whole batch
-and replace each file atomically, publishing the manifest last. An interrupted
+and replace each file atomically, publishing the manifest last. Unlisted JSON files also fail strict reads. An interrupted
 multi-file write is detected by the next strict read; rerun backfill to reconcile
 valid documents before continuing. This is not a multi-file filesystem transaction.
 
 `--index <path>` on the note generator and `--changelog <path> --output <path>`
 on the backfill CLI allow isolated previews; the `releases` directory is a sibling
-of the chosen manifest. Tests use synthetic data in temporary directories.
+of the chosen manifest. Custom previews must use a separate directory, including
+when the parent is reached through a symlink. Tests use synthetic data in temporary directories.
 
 Space or a future Site can consume this data to present history. A generated
 note-backed record can name an intended release before publication; verify the

@@ -105,6 +105,20 @@ export function readIndex(filename) {
         return emptyIndex();
     }
     if (manifest.schemaVersion === 1) return manifest;
+    const listed = new Set(
+        manifest.releases.map((descriptor) => path.basename(descriptor.file))
+    );
+    const directory = path.join(path.dirname(filename), 'releases');
+    if (
+        existsSync(directory) &&
+        readdirSync(directory).some(
+            (name) => name.endsWith('.json') && !listed.has(name)
+        )
+    ) {
+        throw new Error(
+            'Release files differ from the manifest; run release:index:backfill.'
+        );
+    }
     const releases = manifest.releases.map((descriptor) => {
         const target = path.join(path.dirname(filename), descriptor.file);
         const content = readFileSync(target, 'utf8');
