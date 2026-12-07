@@ -62,7 +62,12 @@ export class ProfileChoiceService {
             // one's. The shown profile changes only once the device has moved
             // to the new scope; until then, or if the move fails, the old
             // profile stays shown and keeps receiving writes.
-            const profileSwitch = await loadProfileSwitch(this.injector);
+            const profileSwitch = await loadProfileSwitch(this.injector).catch(
+                () => null
+            );
+            // The switch failed to load: nothing moved, and the choice can be
+            // tried again.
+            if (!profileSwitch) return 'unavailable';
             const switched = await this.runtime.switchTo(
                 profile.id,
                 (scope, moved) => profileSwitch.apply(scope, moved)
