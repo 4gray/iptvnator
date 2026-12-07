@@ -82,7 +82,7 @@
 }
 
 // Comments do not count for :empty, so an unused slot stays out of layout.
-.live-tab-scope-empty {
+.live-tab-projected-slot {
     display: contents;
 
     &:empty {
