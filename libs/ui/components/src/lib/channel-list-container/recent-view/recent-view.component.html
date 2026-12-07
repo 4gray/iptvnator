@@ -9,11 +9,14 @@
                 [itemSize]="itemSize()"
                 class="scroll-viewport app-scrollbar"
             >
+                <!-- No view cache: a recycled row would keep the focus of a
+                     deleted one connected, and focus recovery would skip it. -->
                 <ng-container
                     *cdkVirtualFor="
                         let item of enrichedRecentItems();
                         index as i;
-                        trackBy: trackByFn
+                        trackBy: trackByFn;
+                        templateCacheSize: 0
                     "
                     [ngTemplateOutlet]="row"
                     [ngTemplateOutletContext]="{ $implicit: item, index: i }"

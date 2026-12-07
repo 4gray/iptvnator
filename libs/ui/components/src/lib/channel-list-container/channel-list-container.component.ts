@@ -103,6 +103,9 @@ function mapChannelsByFirstUrl(channels: Channel[]): Map<string, Channel> {
 
 const EPG_AVAILABILITY_REFRESH_DEBOUNCE_MS = 2000;
 
+/** Full refreshes that retry a metadata read which found nothing. */
+const EPG_METADATA_RETRIES = 3;
+
 @Component({
     selector: 'app-channel-list-container',
     templateUrl: './channel-list-container.component.html',
@@ -146,7 +149,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /** Refetches the current programmes when the earliest one ends. */
     private readonly epgRefreshTimer = new EpgRefreshTimer();
     private readonly epgGaps = new EpgGapTracker();
-    private epgMetadataFailed = false;
+    private epgMetadataEmptyReads = 0;
     /** In-flight EPG fetches; cancelled on supersede so stale maps never land. */
     private epgProgramFetchSubscription?: Subscription;
     private epgMetadataFetchSubscription?: Subscription;
@@ -327,6 +330,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this._channelList = safeValue;
         this.channelListSignal.set(safeValue);
         this.channelList$.next(safeValue);
+        this.epgMetadataEmptyReads = 0;
         this.fetchEpgForChannels(safeValue);
     }
 
@@ -620,10 +624,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgMetadataFetchSubscription = this.epgService
             .getChannelMetadataForChannels(metadataChannelIds, epgLookupOptions)
             .subscribe((metadataMap) => {
-                // A failed read answers with an empty map; a successful one
-                // lists every id. Retry a failure at the next refresh.
-                this.epgMetadataFailed =
-                    metadataChannelIds.length > 0 && metadataMap.size === 0;
+                // A failed read looks like a guide with no metadata at all
+                // (an empty map, or null for every id): retry it at the next
+                // few refreshes, a bounded cost for a list the guide lacks.
+                const empty = ![...metadataMap.values()].some(Boolean);
+                this.epgMetadataEmptyReads =
+                    metadataChannelIds.length > 0 && empty
+                        ? this.epgMetadataEmptyReads + 1
+                        : 0;
                 const iconMap = new Map<string, string>();
                 metadataMap.forEach((metadata, channelId) => {
                     const iconUrl = metadata?.iconUrl?.trim() || '';
@@ -677,7 +685,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 this.epgGaps.hasGaps(epgMap)
             ),
             () =>
-                this.epgMetadataFailed
+                this.epgMetadataEmptyReads > 0 &&
+                this.epgMetadataEmptyReads <= EPG_METADATA_RETRIES
                     ? this.fetchEpgForChannels(this._channelList)
                     : this.fetchCurrentPrograms(
                           this._channelList,

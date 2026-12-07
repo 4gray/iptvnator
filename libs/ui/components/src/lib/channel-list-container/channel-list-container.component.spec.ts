@@ -702,9 +702,20 @@ describe('ChannelListContainerComponent', () => {
                 )
             );
 
-            // A successful metadata read lists every id, even without data.
+            // The guide knows this channel: nothing to retry.
             epgService.getChannelMetadataForChannels.mockReturnValue(
-                of(new Map([['guide-news', null]]))
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                id: 'guide-news',
+                                displayName: 'News',
+                                iconUrl: null,
+                            },
+                        ],
+                    ])
+                )
             );
 
             fixture.detectChanges();
@@ -770,6 +781,12 @@ describe('ChannelListContainerComponent', () => {
             expect(
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(1);
+
+            // A guide that never knows these channels: retried a few times.
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(3);
         } finally {
             fixture.destroy();
             jest.useRealTimers();
