@@ -2104,8 +2104,9 @@ starts lets search stop at the result limit for indexed timestamp formats.
 A dedicated read-only worker runs search and checks the index's null entries for
 formats that need the legacy parser. At startup, caches with up to 10,000 rows
 can get the index when SQLite has space and the writer lock is available.
-Caches without the index use a read-only scan, so search never takes SQLite's
-writer lock.
+Caches without the index use read-only pages. Search samples the raw start
+index to bound the first scan, includes legacy spellings and timezone offsets,
+and continues in timestamp order when more distinct results are needed.
 The guide coverage probe stops at the first qualifying programme per channel.
 Search results use the saved channel name
 from each programme's source, falling back to the global channel name when no

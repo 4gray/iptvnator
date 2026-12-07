@@ -1,0 +1,89 @@
+import Database from 'better-sqlite3';
+import {
+    __databaseConnectionTestHooks,
+    hasEpgStartSearchIndex,
+} from '@iptvnator/shared/database';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
+import { searchEpgPrograms } from './epg-search.operations';
+
+const SOURCE = 'https://guide.example/epg.xml';
+
+describe('programme search on an unindexed SQLite cache', () => {
+    let sqlite: Database.Database;
+
+    beforeEach(() => {
+        sqlite = new Database(':memory:');
+        registerEpgTimestampFunction(sqlite);
+        __databaseConnectionTestHooks.createTables(sqlite);
+        sqlite.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url)
+            VALUES ('synthetic', 'Synthetic Channel', 'https://guide.example/epg.xml')
+        `);
+        expect(hasEpgStartSearchIndex(sqlite)).toBe(false);
+    });
+
+    afterEach(() => sqlite.close());
+
+    function insert(title: string, start: string, stop = '') {
+        sqlite
+            .prepare(
+                `INSERT INTO epg_programs (channel_id, title, start, stop, source_url)
+                 VALUES ('synthetic', ?, ?, ?, ?)`
+            )
+            .run(title, start, stop, SOURCE);
+    }
+
+    it('includes earlier normalized starts outside the sampled raw ISO range', () => {
+        for (let i = 0; i < 140; i++) {
+            insert(`Sample Bulletin ${i}`, '2026-06-21T10:00:00Z');
+        }
+        insert('Compact Bulletin', '20260622090000 +2359');
+        insert('Padded Bulletin', '\uFEFF2026-06-22 07:00:00 GMT+2300');
+        insert('Offset Bulletin', '2026-06-22T07:30:00+23:00');
+
+        expect(
+            searchEpgPrograms(sqlite, { term: 'bulletin', limit: 3 }).map(
+                ({ title, start }) => ({ title, start })
+            )
+        ).toEqual([
+            {
+                title: 'Padded Bulletin',
+                start: '2026-06-21T08:00:00.000Z',
+            },
+            {
+                title: 'Offset Bulletin',
+                start: '2026-06-21T08:30:00.000Z',
+            },
+            {
+                title: 'Compact Bulletin',
+                start: '2026-06-21T09:01:00.000Z',
+            },
+        ]);
+    });
+
+    it('continues past duplicate pages and keeps a later valid end at the limit', () => {
+        for (let i = 0; i < 280; i++) {
+            insert('Synthetic Bulletin', '2026-06-21T10:00:00Z');
+        }
+        insert(
+            'Synthetic Bulletin',
+            '20260621110000 +0100',
+            '2026-06-21T10:25:00Z'
+        );
+        insert('Synthetic Follow-up', '2026-06-23T12:00:00Z');
+
+        expect(
+            searchEpgPrograms(sqlite, { term: 'synthetic', limit: 1 })
+        ).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic Bulletin',
+                stop: '2026-06-21T10:25:00.000Z',
+            }),
+        ]);
+        expect(
+            searchEpgPrograms(sqlite, { term: 'synthetic', limit: 2 }).map(
+                ({ title }) => title
+            )
+        ).toEqual(['Synthetic Bulletin', 'Synthetic Follow-up']);
+    });
+});
