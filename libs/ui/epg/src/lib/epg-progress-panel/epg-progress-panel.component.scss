@@ -11,7 +11,9 @@
     z-index: var(--app-z-floating);
     width: 300px;
     max-width: calc(100vw - 96px);
-    padding: var(--app-space-2-5) var(--app-space-3);
+    // Literal on purpose: this panel ships in the startup bundle, where
+    // the token names cost bytes (same as --app-space-2-5 / -3).
+    padding: 10px 12px;
     font-size: var(--app-text-sm);
     line-height: 1.4;
 }
