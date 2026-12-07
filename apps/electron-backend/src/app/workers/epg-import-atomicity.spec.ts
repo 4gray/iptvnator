@@ -28,6 +28,7 @@ function runScenario(
             env: {
                 ...process.env,
                 ELECTRON_RUN_AS_NODE: '1',
+                ...(scenario === 'start-only' && { TZ: 'America/New_York' }),
                 TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
             },
         }
@@ -88,12 +89,95 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         );
         expect(result.fts).toEqual({ count: 1001 });
     }, 30000);
-    it('keeps the existing channel-only feed semantics', () => {
+    it('prunes expired listings while keeping uncovered programmes on a channel-only refresh', () => {
         const result = runScenario('valid', 0);
         expect(result.outcome).toBe('EPG_COMPLETE');
-        expect(result.programmeCount).toEqual({ count: 2 });
-        expect(result.titles).toEqual(['Other programme', 'Previous archive']);
+        expect(result.programmeCount).toEqual({ count: 3 });
+        expect(result.titles).toEqual([
+            'Other programme',
+            'Previous archive',
+            'Previous programme',
+        ]);
         expect(result.fts).toEqual({ count: 0 });
+    }, 30000);
+    it('indexes listings without a stop without overwriting a cached end', () => {
+        const result = runScenario('start-only');
+        expect(result.outcome).toBe('EPG_COMPLETE');
+        expect(result.fts).toEqual({ count: 1 });
+        expect(result.titles).toEqual([
+            'After Fractional Point',
+            'Compact Offset Archive',
+            'Conflicting Span',
+            'Corrected Point',
+            'Listed Archive',
+            'New Searchable',
+            'Offsetless Archive',
+            'Other programme',
+            'Point Just Before Window',
+            'Point at Window End',
+            'Point in a Gap',
+            'Previous archive',
+            'Previous programme',
+            'Replacement of Malformed End',
+            'Reversed End in a Gap',
+            'Search Marker During Broadcast',
+            'Timed Replacement',
+            'Uncovered Alternate',
+        ]);
+        const priorProgrammeId = (title: string) =>
+            (
+                result.before.programmes as Array<{ id: number; title: string }>
+            ).find((programme) => programme.title === title)?.id;
+        expect(result.after.programmes).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    title: 'Previous programme',
+                    start: '2099-01-01T00:00:00.000Z',
+                    stop: '2099-01-01T01:00:00.000Z',
+                    description: 'Updated Description',
+                }),
+                expect.objectContaining({
+                    title: 'New Searchable',
+                    stop: '',
+                }),
+                expect.objectContaining({
+                    title: 'Conflicting Span',
+                    stop: '',
+                }),
+                expect.objectContaining({
+                    title: 'Offsetless Archive',
+                    id: priorProgrammeId('Offsetless Archive'),
+                    start: '2099-01-04T10:00:00.000Z',
+                    stop: '2099-01-04T11:00:00.000Z',
+                    description: 'Latest Description',
+                }),
+                expect.objectContaining({
+                    title: 'Compact Offset Archive',
+                    id: priorProgrammeId('Compact Offset Archive'),
+                    start: '2099-01-04T12:00:00.000Z',
+                    stop: '2099-01-04T13:00:00.000Z',
+                    description: 'Updated Legacy Description',
+                }),
+                expect.objectContaining({
+                    title: 'Uncovered Alternate',
+                    id: priorProgrammeId('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00.000Z',
+                    stop: '2099-01-05T11:30:00.000Z',
+                }),
+            ])
+        );
+        expect(result.after.programmes).toContainEqual(
+            (result.before.programmes as Array<{ title: string }>).find(
+                ({ title }) => title === 'Listed Archive'
+            )
+        );
+        expect(result.retryResult?.outcome).toBe('EPG_COMPLETE');
+        expect(result.after.programmes).toEqual(
+            result.failedSnapshot.programmes
+        );
+        expect(result.parsedProgrammes).toBe(14);
+        expect(result.stagedProgrammes).toBe(12);
+        expect(result.completedProgrammes).toBe(result.stagedProgrammes);
     }, 30000);
     it('preserves the live guide when a worker is terminated during a download', () => {
         const result = runScenario('cancelled');
@@ -123,7 +207,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.fts).toEqual({ count: 1001 });
         expect(result.programmeCount).toEqual({ count: 1003 });
     }, 30000);
-    it('imports 137,000 programmes with a 64 MiB V8 old-generation limit', () => {
+    it('imports 137,000 sparse programmes with a 64 MiB V8 old-generation limit', () => {
         const result = runScenario('valid', 137000);
         expect(result.outcome).toBe('EPG_COMPLETE');
         expect(result.programmeCount).toEqual({ count: 137002 });

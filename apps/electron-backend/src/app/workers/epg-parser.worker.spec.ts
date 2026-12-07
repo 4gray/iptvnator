@@ -29,6 +29,7 @@ jest.mock('./epg-database', () => ({
         createImport: () => ({
             insertChannels,
             insertPrograms,
+            countProgrammes: () => storedPrograms().length,
             commit: commitImport,
         }),
         close: closeDatabase,

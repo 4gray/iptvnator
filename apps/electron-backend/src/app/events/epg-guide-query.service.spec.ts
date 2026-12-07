@@ -1,5 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import Database from 'better-sqlite3';
+import { inArray } from 'drizzle-orm';
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
+import { epgPrograms } from '../database/schema';
 import {
     EPG_GUIDE_MAX_CHANNELS_PER_REQUEST,
     EPG_GUIDE_MAX_COVERAGE_KEYS_PER_REQUEST,
@@ -77,25 +80,19 @@ function programRow(
     };
 }
 
-/** `db.select(cols).from().where().orderBy()` resolving to `rows`. */
+/** `db.select(cols).from().where().groupBy().having().orderBy()` resolving to `rows`. */
 function programSelect(rows: unknown[], whereCalls: unknown[]) {
     return jest.fn(() => ({
         from: jest.fn(() => ({
             where: jest.fn((condition: unknown) => {
                 whereCalls.push(condition);
-                return { orderBy: jest.fn().mockResolvedValue(rows) };
-            }),
-        })),
-    }));
-}
-
-/** `db.selectDistinct(cols).from().where()` resolving to `rows`. */
-function coverageSelect(rows: unknown[], whereCalls: unknown[]) {
-    return jest.fn(() => ({
-        from: jest.fn(() => ({
-            where: jest.fn((condition: unknown) => {
-                whereCalls.push(condition);
-                return Promise.resolve(rows);
+                return {
+                    groupBy: () => ({
+                        having: () => ({
+                            orderBy: jest.fn().mockResolvedValue(rows),
+                        }),
+                    }),
+                };
             }),
         })),
     }));
@@ -127,9 +124,11 @@ function renderQuery(
     if (!window) {
         throw new Error('expected a valid window');
     }
-    return new SQLiteSyncDialect().sqlToQuery(
-        guideWindowCondition(epgIds, window)
+    const predicate = guideWindowCondition(
+        inArray(epgPrograms.channelId, epgIds),
+        window
     );
+    return new SQLiteSyncDialect().sqlToQuery(predicate);
 }
 
 describe('normalizeGuideWindow', () => {
@@ -218,19 +217,25 @@ describe('normalizeGuideWindow', () => {
 });
 
 describe('guideWindowCondition rendered SQL', () => {
-    it('pairs index-usable plain comparisons with the exact datetime test', () => {
+    it('pairs index-usable plain comparisons with exact instant bounds', () => {
         const { sql, params } = renderQuery(['a', 'b']);
         // Plain comparisons on the bare indexed columns: what lets the planner
         // bound its `(channel_id, start, stop)` range scan.
         expect(sql).toContain('"epg_programs"."start" < ?');
         expect(sql).toContain('"epg_programs"."stop" > ?');
         // The exact overlap test stays — the prefilter only narrows the scan.
-        expect(sql).toContain('datetime("epg_programs"."start") < datetime(?)');
-        expect(sql).toContain('datetime("epg_programs"."stop") > datetime(?)');
+        expect(sql).toContain('< julianday(?)');
+        expect(sql).toContain('> julianday(?)');
         expect(params).toEqual([
             'a',
             'b',
             TO_SLACK_ISO,
+            'a',
+            'b',
+            '20260',
+            '20260909~',
+            'a',
+            'b',
             FROM_SLACK_ISO,
             TO_ISO,
             FROM_ISO,
@@ -238,47 +243,24 @@ describe('guideWindowCondition rendered SQL', () => {
     });
 });
 
-/** `true` when the CLI answers `sqlite3 -version`. Present on macOS and CI. */
-function hasSqlite(): boolean {
-    try {
-        execFileSync('sqlite3', ['-version'], { stdio: 'ignore' });
-        return true;
-    } catch {
-        return false;
-    }
-}
+describe('guideWindowCondition rendered against SQLite', () => {
+    let db: Database.Database;
 
-function quote(literal: string): string {
-    return `'${literal.replace(/'/g, "''")}'`;
-}
-
-/** Substitutes a Drizzle-rendered query's `?` placeholders with literal SQL values. */
-function inlineParams(sqlText: string, params: unknown[]): string {
-    let index = 0;
-    return sqlText.replace(/\?/g, () => {
-        const value = params[index];
-        index += 1;
-        return typeof value === 'string' ? quote(value) : String(value);
+    beforeEach(() => {
+        db = new Database(':memory:');
+        registerEpgTimestampFunction(db);
+        db.exec(`
+            CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT, source_url TEXT);
+            CREATE INDEX idx_epg_programs_time_range ON epg_programs(channel_id, start, stop);
+        `);
     });
-}
 
-const describeWithSqlite = hasSqlite() ? describe : describe.skip;
-
-describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
-    /** The real predicate as literal SQL, ready to prove against the engine. */
-    function renderPredicate(
-        epgIds: string[],
-        sourceUrls: string[] = []
-    ): string {
-        const { sql, params } = renderQuery(epgIds, sourceUrls);
-        return inlineParams(sql, params);
-    }
-
-    const CREATE_TABLE =
-        'CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT, source_url TEXT);';
+    afterEach(() => {
+        db.close();
+    });
 
     function matchingChannelIds(
-        predicate: string,
+        predicate: ReturnType<typeof renderQuery>,
         rows: Array<
             [
                 channelId: string,
@@ -288,30 +270,20 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
             ]
         >
     ): string[] {
-        const values = rows
-            .map(
-                ([channelId, start, stop, sourceUrl]) =>
-                    `(${quote(channelId)}, ${quote(start)}, ${quote(stop)}, ${
-                        sourceUrl === null ? 'NULL' : quote(sourceUrl)
-                    })`
+        const insert = db.prepare(
+            'INSERT INTO epg_programs VALUES (?, ?, ?, ?)'
+        );
+        for (const row of rows) insert.run(...row);
+        return db
+            .prepare(
+                `SELECT channel_id FROM epg_programs WHERE ${predicate.sql} ORDER BY channel_id`
             )
-            .join(', ');
-        const script = [
-            CREATE_TABLE,
-            `INSERT INTO epg_programs (channel_id, start, stop, source_url) VALUES ${values};`,
-            `SELECT channel_id FROM epg_programs WHERE ${predicate} ORDER BY channel_id;`,
-        ].join('\n');
-        const out = execFileSync('sqlite3', [':memory:', script], {
-            encoding: 'utf8',
-        });
-        return out
-            .trim()
-            .split('\n')
-            .filter((line) => line.length > 0);
+            .pluck()
+            .all(...predicate.params) as string[];
     }
 
     it('keeps rows overlapping the window and drops boundary-touching or non-overlapping rows', () => {
-        const predicate = renderPredicate(['a', 'b', 'c', 'd', 'e']);
+        const predicate = renderQuery(['a', 'b', 'c', 'd', 'e']);
         const result = matchingChannelIds(predicate, [
             // Crosses the window start: overlaps.
             ['a', '2026-09-05T23:30:00.000Z', '2026-09-06T00:30:00.000Z', null],
@@ -338,11 +310,11 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
     });
 
     it('scopes to the requested source URLs plus unsourced legacy rows', () => {
-        const predicate = renderPredicate(
+        const predicate = renderQuery(
             ['u1-row', 'other-row', 'null-row', 'empty-row'],
             ['u1']
         );
-        expect(predicate).toContain('"source_url" is null');
+        expect(predicate.sql).toContain('"source_url" is null');
         const result = matchingChannelIds(predicate, [
             [
                 'u1-row',
@@ -373,7 +345,12 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
     });
 
     it('keeps and drops the right rows around the 48 h prefilter slack', () => {
-        const predicate = renderPredicate(['far-east', 'far-future', 'junk']);
+        const predicate = renderQuery([
+            'far-east',
+            'far-future',
+            'compact',
+            'junk',
+        ]);
         const result = matchingChannelIds(predicate, [
             // Stored with the largest real offset (+14:00). In UTC this is
             // [2026-09-06T23:00:00Z, 2026-09-07T00:30:00Z), which overlaps —
@@ -394,30 +371,33 @@ describeWithSqlite('guideWindowCondition rendered against SQLite', () => {
                 '2026-09-10T01:00:00.000Z',
                 null,
             ],
-            // XMLTV wire format, never normalized on import: `datetime()`
-            // yields NULL, so the exact predicate excludes it regardless of
-            // what the prefilter's string compare says.
-            ['junk', '20260906180000 +0300', '20260906190000 +0300', null],
+            ['compact', '20260906180000 +0300', '20260906190000 +0300', null],
+            ['junk', '20260906180000 BAD', '20260906190000 +0300', null],
         ]);
-        expect(result).toEqual(['far-east']);
+        expect(result).toEqual(['compact', 'far-east']);
     });
 
     it('lets the planner use the programme time-range index', () => {
-        const script = [
-            CREATE_TABLE,
-            'CREATE INDEX idx_epg_programs_time_range ON epg_programs(channel_id, start, stop);',
-            `EXPLAIN QUERY PLAN SELECT channel_id FROM epg_programs WHERE ${renderPredicate(
-                ['a', 'b']
-            )};`,
-        ].join('\n');
-        const plan = execFileSync('sqlite3', [':memory:', script], {
-            encoding: 'utf8',
-        });
+        const { sql, params } = renderQuery(['a', 'b']);
+        const plan = db
+            .prepare(
+                `EXPLAIN QUERY PLAN SELECT channel_id FROM epg_programs WHERE ${sql}`
+            )
+            .all(...params) as { detail: string }[];
         // Without the plain-string prefilter the planner can only constrain
         // `channel_id=?` and then runs `datetime()` over the channel's whole
         // retained history; `start<?` is the part that bounds that scan.
-        expect(plan).toContain('idx_epg_programs_time_range');
-        expect(plan).toContain('channel_id=? AND start<?');
+        const paths = plan.map(({ detail }) => detail);
+        expect(paths).toEqual(
+            expect.arrayContaining([
+                expect.stringContaining(
+                    'idx_epg_programs_time_range (channel_id=? AND start<?)'
+                ),
+                expect.stringContaining(
+                    'idx_epg_programs_time_range (channel_id=? AND start>? AND start<?)'
+                ),
+            ])
+        );
     });
 });
 
@@ -629,13 +609,8 @@ describe('EpgGuideQueryService', () => {
             ARTE: { id: 'arte.de', displayName: 'ARTE', iconUrl: null },
             none: null,
         });
-        const whereCalls: unknown[] = [];
-        getDatabase.mockResolvedValue({
-            selectDistinct: coverageSelect(
-                [{ channelId: 'zdf.de' }],
-                whereCalls
-            ),
-        });
+        const all = jest.fn().mockResolvedValue([{ channelId: 'zdf.de' }]);
+        getDatabase.mockResolvedValue({ all });
 
         const covered = await service.getProgramCoverage({
             channelIds: ['ZDF HD', 'ARTE', 'none'],
@@ -644,7 +619,7 @@ describe('EpgGuideQueryService', () => {
         });
 
         expect(covered).toEqual(['ZDF HD']);
-        expect(flattenSql(whereCalls[0])).toContain('channel_id');
+        expect(flattenSql(all.mock.calls[0][0])).toContain('DESC LIMIT 1');
     });
 
     it('does not drop any of 150 requested keys under the larger coverage cap', async () => {

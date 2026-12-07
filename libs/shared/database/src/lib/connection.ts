@@ -37,11 +37,15 @@ import {
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
+import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import { registerEpgTimestampFunction } from './epg-time';
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
+    $client: Database.Database;
+};
 
 const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -240,6 +244,7 @@ const CREATE_TABLE_STATEMENTS = [
       FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
   )`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_name ON epg_channel_sources(display_name, source_url)`,
     `CREATE TABLE IF NOT EXISTS epg_programs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       channel_id TEXT NOT NULL,
@@ -1050,6 +1055,10 @@ export async function initDatabase(
                 : undefined,
         });
         notifyDatabaseConnectionOpened(sqlite);
+        registerEpgTimestampFunction(sqlite);
+        sqlite.function('epg_fold_channel_key', { deterministic: true }, (value) =>
+            typeof value === 'string' ? value.toLowerCase() : null
+        );
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {
@@ -1075,6 +1084,7 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
+            prepareSmallEpgStartSearchIndex(sqlite);
         }
 
         const database = drizzle(sqlite, { schema });

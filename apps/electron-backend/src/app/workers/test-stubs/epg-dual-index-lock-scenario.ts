@@ -3,22 +3,29 @@ import os from 'node:os';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
+import { EpgImportCancelledError } from '../epg-cancel-signal';
 import { EpgDatabase } from '../epg-database';
 
 export interface EpgDualIndexLockResult {
     openMs: number;
+    rowsAfterOpen: number;
+    rollbackPreservedLegacy?: boolean;
+    sourceIndexPresentAfterCommit: boolean;
     legacyIndexPresentAfterCommit: boolean;
+    retainedStop: boolean;
     rows: Array<{ source_url: string; description: string }>;
 }
 
 /**
  * Verifies against a real SQLite database (running inside Electron's ABI via
- * `ELECTRON_RUN_AS_NODE=1`) that `EpgDatabase` keeps `_v2` upsert readiness
- * when legacy dedup index cleanup hits a SQLite writer lock during
- * construction, drops the legacy index once the lock clears on commit, and
- * allows subsequent multi-source inserts without `SQLITE_CONSTRAINT_UNIQUE`.
+ * `ELECTRON_RUN_AS_NODE=1`) that opening a legacy cache leaves duplicates
+ * untouched even under a writer lock. Publication resolves uncovered ends
+ * before migrating the index and permits later multi-source imports.
  */
-export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
+export function runEpgDualIndexLockScenario(
+    withV2 = true,
+    holdWriterLock = true
+): EpgDualIndexLockResult {
     const tempDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'iptvnator-epg-dual-index-')
     );
@@ -77,6 +84,12 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
         const twoDaysAgoStop = new Date(
             Date.now() - 2 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000
         ).toISOString();
+        const replacementStart = new Date(
+            Date.parse(twoDaysAgoStop) + 60_000
+        ).toISOString();
+        const replacementStop = new Date(
+            Date.parse(twoDaysAgoStop) + 3_600_000
+        ).toISOString();
         const sourceA = 'https://source-a.example/epg.xml';
         const sourceB = 'https://source-b.example/epg.xml';
 
@@ -93,30 +106,55 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
                  VALUES (?, ?, ?, 1)`
             )
             .run('ch-1', 'Channel 1', sourceA);
-        seedDb
-            .prepare(
-                `INSERT INTO epg_programs
+        const insertProgramme = seedDb.prepare(
+            `INSERT INTO epg_programs
                     (channel_id, start, stop, title, description, source_url)
                  VALUES (?, ?, ?, ?, ?, ?)`
-            )
-            .run(
+        );
+        if (!withV2) {
+            seedDb.exec(`
+                DROP INDEX idx_epg_programs_dedup_v2;
+                DROP INDEX idx_epg_programs_dedup;
+            `);
+            insertProgramme.run(
                 'ch-1',
                 twoDaysAgo,
-                twoDaysAgoStop,
+                replacementStop,
                 'Archive Show',
                 'Old desc',
                 sourceA
             );
+            insertProgramme.run(
+                'ch-1',
+                twoDaysAgo,
+                '',
+                'Archive Show',
+                'Old desc',
+                sourceA
+            );
+        }
+        insertProgramme.run(
+            'ch-1',
+            twoDaysAgo,
+            twoDaysAgoStop,
+            'Archive Show',
+            'Old desc',
+            sourceA
+        );
 
         // Hold the single SQLite writer lock during EpgDatabase construction:
         // open must not block on busy_timeout waiting to drop the legacy index.
-        lockDb.exec('BEGIN IMMEDIATE');
+        if (holdWriterLock) lockDb.exec('BEGIN IMMEDIATE');
         const openStarted = performance.now();
         epgDb = new EpgDatabase(BetterSqlite3);
         const openMs = performance.now() - openStarted;
+        const rowsAfterOpen = seedDb
+            .prepare('SELECT COUNT(*) FROM epg_programs')
+            .pluck()
+            .get() as number;
 
         // Release the writer lock before commit.
-        lockDb.exec('COMMIT');
+        if (holdWriterLock) lockDb.exec('COMMIT');
 
         const stagedA = epgDb.createImport(sourceA);
         stagedA.insertChannels([
@@ -127,20 +165,49 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
                 url: [],
             },
         ]);
+        const archive = {
+            channel: 'ch-1',
+            start: twoDaysAgo,
+            stop: withV2 ? twoDaysAgoStop : '',
+            title: [{ lang: '', value: 'Archive Show' }],
+            desc: [{ lang: '', value: 'Updated desc' }],
+            category: [],
+            date: '',
+            icon: [],
+            rating: [],
+            episodeNum: [],
+        };
         stagedA.insertPrograms([
-            {
-                channel: 'ch-1',
-                start: twoDaysAgo,
-                stop: twoDaysAgoStop,
-                title: [{ lang: '', value: 'Archive Show' }],
-                desc: [{ lang: '', value: 'Updated desc' }],
-                category: [],
-                date: '',
-                icon: [],
-                rating: [],
-                episodeNum: [],
-            },
+            archive,
+            ...(!withV2
+                ? [
+                      {
+                          ...archive,
+                          start: replacementStart,
+                          stop: replacementStop,
+                          title: [{ lang: '', value: 'New Programme' }],
+                      },
+                  ]
+                : []),
         ]);
+        const sourceIndex = seedDb.prepare(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_epg_programs_dedup_v2'"
+        );
+        let rollbackPreservedLegacy: boolean | undefined;
+        if (!withV2 && !holdWriterLock) {
+            const programmes = seedDb.prepare(
+                'SELECT * FROM epg_programs ORDER BY id'
+            );
+            const before = JSON.stringify(programmes.all());
+            try {
+                stagedA.commit(undefined, { onBeforeCommit: () => false });
+            } catch (error) {
+                if (!(error instanceof EpgImportCancelledError)) throw error;
+            }
+            rollbackPreservedLegacy =
+                !sourceIndex.get() &&
+                JSON.stringify(programmes.all()) === before;
+        }
         stagedA.commit();
 
         const legacyAfterCommit = seedDb
@@ -181,13 +248,23 @@ export function runEpgDualIndexLockScenario(): EpgDualIndexLockResult {
         const rows = seedDb
             .prepare(
                 `SELECT source_url, description FROM epg_programs
-                 WHERE channel_id = 'ch-1' ORDER BY source_url`
+                 WHERE channel_id = 'ch-1' AND title = 'Archive Show' ORDER BY source_url`
             )
             .all() as Array<{ source_url: string; description: string }>;
 
         return {
             openMs,
+            rowsAfterOpen,
+            rollbackPreservedLegacy,
+            sourceIndexPresentAfterCommit: Boolean(sourceIndex.get()),
             legacyIndexPresentAfterCommit: Boolean(legacyAfterCommit),
+            retainedStop: Boolean(
+                seedDb
+                    .prepare(
+                        'SELECT 1 FROM epg_programs WHERE source_url = ? AND stop = ?'
+                    )
+                    .get(sourceA, twoDaysAgoStop)
+            ),
             rows,
         };
     } finally {

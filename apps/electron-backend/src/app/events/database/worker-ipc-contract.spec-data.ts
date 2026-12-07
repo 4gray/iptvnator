@@ -357,6 +357,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { contentId: 12, patch: contentMetadataPatch },
     },
     {
+        operation: 'DB_SEARCH_EPG_PROGRAMS',
+        args: ['  news  ', 25],
+        payload: { term: 'news', limit: 25 },
+    },
+    {
         operation: 'DB_SEARCH_CONTENT',
         args: [playlistId, 'matrix', ['movie'], true],
         payload: {

@@ -1,3 +1,9 @@
+import Database from 'better-sqlite3';
+import type { SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
+import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
 import { EpgQueryService } from './epg-query.service';
 
 const getDatabase = jest.fn();
@@ -63,7 +69,10 @@ function createSelectChain(
         return whereResult;
     });
     return {
-        from: jest.fn(() => ({ where })),
+        from: jest.fn(() => ({
+            leftJoin: jest.fn().mockReturnThis(),
+            where,
+        })),
     };
 }
 
@@ -109,6 +118,89 @@ describe('EpgQueryService', () => {
         getDatabase.mockReset();
         service = new EpgQueryService('[Test EPG]');
     });
+
+    it.each(['unscoped', 'snapshot', 'legacy owner'])(
+        'uses the channel-name indexes for an exact active %s schedule match',
+        async (scope) => {
+            const source = 'https://guide.example/north.xml';
+            const name = 'Chaîne de test';
+            const statements: string[] = [];
+            const sqlite = new Database(':memory:', {
+                verbose: (statement) => statements.push(String(statement)),
+            });
+            try {
+                __databaseConnectionTestHooks.createTables(sqlite);
+                registerEpgTimestampFunction(sqlite);
+                sqlite
+                    .prepare(
+                        'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+                    )
+                    .run(
+                        'synthetic',
+                        scope === 'snapshot' ? 'Other Source Name' : name,
+                        source
+                    );
+                if (scope === 'snapshot') {
+                    sqlite
+                        .prepare(
+                            'INSERT INTO epg_channel_sources (channel_id, source_url, display_name) VALUES (?, ?, ?)'
+                        )
+                        .run('synthetic', source, name);
+                }
+                sqlite
+                    .prepare(
+                        `INSERT INTO epg_programs (channel_id, title, start, stop, source_url)
+                    VALUES ('synthetic', 'Synthetic Bulletin', '2026-06-21T11:00:00Z', '2026-06-21T13:00:00Z', ?)`
+                    )
+                    .run(source);
+                getDatabase.mockResolvedValue(drizzle(sqlite));
+
+                const schedule = await service.getChannelPrograms(name, {
+                    sourceUrls: scope === 'unscoped' ? [] : [source],
+                    nowMs: Date.parse('2026-06-21T12:00:00Z'),
+                });
+                expect(schedule.map(({ title }) => title)).toEqual([
+                    'Synthetic Bulletin',
+                ]);
+
+                const nameQueries = statements.filter(
+                    (statement) =>
+                        /^select [\s\S]*from "epg_channels"/i.test(statement) &&
+                        /"updated_at" IS NOT NULL/i.test(statement)
+                );
+                expect(nameQueries).toHaveLength(1);
+                const plan = sqlite
+                    .prepare(`EXPLAIN QUERY PLAN ${nameQueries[0]}`)
+                    .all() as { detail: string }[];
+                const steps = plan.map(({ detail }) => detail);
+                expect(steps).toContainEqual(
+                    expect.stringContaining(
+                        'idx_epg_channels_name (display_name=?)'
+                    )
+                );
+                expect(steps).not.toContainEqual(
+                    expect.stringMatching(/^SCAN epg_channel(?:s|_sources)\b/)
+                );
+                if (scope !== 'unscoped') {
+                    expect(steps).toContainEqual(
+                        expect.stringContaining(
+                            'idx_epg_channel_sources_name (display_name=? AND source_url=?)'
+                        )
+                    );
+                }
+                if (scope === 'snapshot') {
+                    await expect(
+                        service.getChannelPrograms('Other Source Name', {
+                            sourceUrls: [source],
+                            nowMs: Date.parse('2026-06-21T12:00:00Z'),
+                        })
+                    ).resolves.toEqual([]);
+                }
+            } finally {
+                sqlite.close();
+            }
+        }
+    );
 
     it('distinguishes a failed schedule lookup when requested by the guide', async () => {
         getDatabase.mockRejectedValue(new Error('synthetic database failure'));
@@ -269,7 +361,7 @@ describe('EpgQueryService', () => {
         expect(select).toHaveBeenCalledTimes(4);
     });
 
-    it('compares current-programme windows with timezone-aware datetime() rather than raw strings', async () => {
+    it('compares current-programme windows using normalized SQLite instants', async () => {
         const whereCalls: unknown[] = [];
         const select = jest.fn().mockReturnValueOnce(
             createLimitedSelectChain(
@@ -302,9 +394,9 @@ describe('EpgQueryService', () => {
         );
         // Stored timestamps carry an offset (+03:00) while `now` is UTC (…Z);
         // a raw string compare would be off by the offset, so both sides must be
-        // normalized with datetime().
+        // normalized before comparison.
         expect(
-            flattened.some((condition) => condition.includes('datetime'))
+            flattened.some((condition) => condition.includes('julianday'))
         ).toBe(true);
     });
 
@@ -329,6 +421,8 @@ describe('EpgQueryService', () => {
                 condition.includes('2026-06-29T20:30:00.000Z')
             )
         ).toBe(true);
+        expect(flattened.join(' ')).toContain('2026-06-27T20:30:00.000Z');
+        expect(flattened.join(' ')).toContain('2026-07-01T20:30:00.000Z');
     });
 
     it('falls back to the main-process clock for a missing or corrupt instant', async () => {
@@ -430,7 +524,9 @@ describe('EpgQueryService', () => {
         expect(select).toHaveBeenCalledTimes(6);
     });
 
-    it('resolves a Cyrillic channel by exact display-name (ASCII-only SQL LOWER would miss it)', async () => {
+    it('filters a Cyrillic channel by its folded name in SQLite', async () => {
+        const sourceUrl = 'https://guide.example/cyrillic.xml';
+        const name = 'Учебный канал';
         const whereCalls: unknown[] = [];
         const select = jest
             .fn()
@@ -438,7 +534,7 @@ describe('EpgQueryService', () => {
             .mockReturnValueOnce(createLimitedSelectChain([], whereCalls)) // 2 legacy current
             .mockReturnValueOnce(
                 createSelectChain(
-                    [{ id: '2407', displayName: 'Киноман', iconUrl: null }],
+                    [{ id: 'synthetic', displayName: name.toUpperCase(), iconUrl: null }],
                     whereCalls
                 )
             ) // 3 candidate lookup
@@ -447,16 +543,16 @@ describe('EpgQueryService', () => {
                     [
                         {
                             id: 1,
-                            channelId: '2407',
+                            channelId: 'synthetic',
                             start: '2026-06-29T23:10:00+03:00',
                             stop: '2026-06-30T00:50:00+03:00',
-                            title: 'Зной',
+                            title: 'Синтетический выпуск',
                             description: null,
                             category: null,
                             iconUrl: null,
                             rating: null,
                             episodeNum: null,
-                            sourceUrl: 'http://epg.it999.ru/epg2.xml',
+                            sourceUrl,
                         },
                     ],
                     whereCalls
@@ -465,17 +561,14 @@ describe('EpgQueryService', () => {
 
         getDatabase.mockResolvedValue({ select });
 
-        const result = await service.getCurrentProgramsBatch(['Киноман'], {
-            sourceUrls: ['http://epg.it999.ru/epg2.xml'],
+        const result = await service.getCurrentProgramsBatch([name], {
+            sourceUrls: [sourceUrl],
         });
 
-        expect(result['Киноман']?.title).toBe('Зной');
-        // The candidate lookup must include the RAW (non-lowercased) key so the
-        // exact match works — a LOWER()-only query would never match 'Киноман'.
-        const flattened = whereCalls.map((condition) => flattenSql(condition));
-        expect(
-            flattened.some((condition) => condition.includes('Киноман'))
-        ).toBe(true);
+        expect(result[name]?.title).toBe('Синтетический выпуск');
+        expect(flattenSql(whereCalls[2])).toContain('epg_fold_channel_key');
+        expect(flattenSql(whereCalls[2])).toContain(name.toLowerCase());
+        expect(select).toHaveBeenCalledTimes(4);
     });
 
     it('returns empty metadata in one query when epg_channels is empty', async () => {
@@ -579,6 +672,7 @@ describe('EpgQueryService', () => {
             );
             return {
                 from: jest.fn(() => ({
+                    leftJoin: jest.fn().mockReturnThis(),
                     where,
                     limit: jest.fn().mockResolvedValue([{ id: 1 }]),
                 })),
@@ -590,23 +684,23 @@ describe('EpgQueryService', () => {
 
     // GROUP BY picks a channel's row by query plan when sources overlap, so a
     // request that fits one statement must not be split. Each query binds the
-    // ids, two airing timestamps and the LIMIT, plus the source URLs (scoped)
-    // or one '' (legacy).
+    // ids, six time bounds and the LIMIT, plus source scope where used. An
+    // unscoped query binds the ids separately for each timestamp range.
     it.each([
         {
             name: 'unscoped ids at the limit',
-            idCount: 32_763,
+            idCount: 10_919,
             sourceUrls: [] as string[],
-            expected: [32_763],
+            expected: [10_919],
         },
         {
             name: 'scoped and legacy queries with two source URLs',
-            idCount: 32_761,
+            idCount: 32_757,
             sourceUrls: [
                 'https://a.example.com/epg.xml',
                 'https://b.example.com/epg.xml',
             ],
-            expected: [32_761, 32_761],
+            expected: [32_757, 32_757],
         },
     ])(
         'keeps one current-programme statement for $name',
@@ -628,8 +722,50 @@ describe('EpgQueryService', () => {
 
         const result = await service.getCurrentProgramsBatch(ids);
 
-        expect(programLimits).toEqual([32_763, 7_237]);
+        expect(programLimits).toEqual([10_919, 10_919, 10_919, 7_243]);
         expect(Object.keys(result)).toHaveLength(40_000);
+    });
+
+    it('seeks scoped current programmes by both source and channel', async () => {
+        const conditions: unknown[] = [];
+        const channelIds = ['guide-a', 'guide-b'];
+        const programmes = channelIds.map((channelId) => ({
+            channelId,
+            start: '2026-06-21T11:30:00.000Z',
+            stop: '2026-06-21T12:30:00.000Z',
+            title: 'Synthetic programme',
+        }));
+        const select = jest
+            .fn()
+            .mockReturnValue(createLimitedSelectChain(programmes, conditions));
+        getDatabase.mockResolvedValue({ select });
+        await service.getCurrentProgramsBatch(channelIds, {
+            sourceUrls: ['https://guide.example.com/guide.xml'],
+            nowMs: Date.parse('2026-06-21T12:00:00Z'),
+        });
+        const where = new SQLiteSyncDialect().sqlToQuery(conditions[0] as SQL);
+        const sqlite = new Database(':memory:');
+        try {
+            registerEpgTimestampFunction(sqlite);
+            sqlite.exec(`
+                CREATE TABLE epg_programs (source_url TEXT, channel_id TEXT, start TEXT, stop TEXT, title TEXT);
+                CREATE INDEX idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop);
+            `);
+            const plan = sqlite
+                .prepare(
+                    `EXPLAIN QUERY PLAN SELECT * FROM epg_programs WHERE ${where.sql} GROUP BY channel_id LIMIT 2`
+                )
+                .all(...where.params) as { detail: string }[];
+            expect(plan.map(({ detail }) => detail)).toEqual(
+                expect.arrayContaining([
+                    expect.stringContaining(
+                        'idx_epg_programs_source_time_range (source_url=? AND channel_id=?)'
+                    ),
+                ])
+            );
+        } finally {
+            sqlite.close();
+        }
     });
 
     it('scopes channel metadata by program source ownership for shared channels', async () => {
