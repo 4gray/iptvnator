@@ -1301,3 +1301,103 @@ test('invalid or duplicate batch fingerprints stop checking and consumption befo
     writeFileSync(filename, original);
     assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
 });
+
+test('regeneration preserves adjacent H2 releases and appendices with canonical or spaced H1 headings', () => {
+    for (const headingPrefix of ['# 1.3.0 ', '#   1.3.0 ']) {
+        const dir = fixture();
+        const filename = path.join(dir, 'CHANGELOG.md');
+        writeFileSync(
+            filename,
+            '# Changelog\n<!-- next-release -->\n## 1.2.0 (2026-12-01)\n### Features\n- **playback** — An older feature.\n\n# Appendix\n### Fixes\n- **docs** — Appendix only.\n'
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const original = readFileSync(filename, 'utf8').replace(
+            '# 1.3.0 ',
+            headingPrefix
+        );
+        writeFileSync(filename, original);
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+        const tail = original.slice(original.indexOf('## 1.2.0'));
+        const note = path.join(dir, '.changes/audio.md');
+        writeFileSync(
+            note,
+            readFileSync(note, 'utf8').replace(
+                'Choose a track.',
+                'Choose an updated audio track.'
+            )
+        );
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 0, result.stderr);
+        const updated = readFileSync(filename, 'utf8');
+        assert.ok(updated.endsWith(tail));
+        assert.equal(
+            releasesFromChangelog(updated).filter(
+                (release) => release.version === '1.3.0'
+            ).length,
+            1
+        );
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+        const older = readIndex(
+            path.join(dir, 'tools/release/release-index.json')
+        ).releases.find((release) => release.version === '1.2.0');
+        assert.deepEqual(
+            older.entries.map((entry) => entry.body),
+            ['An older feature.']
+        );
+    }
+});
+
+test('changelog generation uses one root marker and preserves earlier inline marker mentions', () => {
+    const older =
+        '# 1.2.0 (2026-12-01)\n### Features\n- **playback** — An older feature.\n';
+    for (const source of [
+        '# Changelog\n' + older + 'A literal <!-- next-release --> mention.\n',
+        '# Changelog\n' + older + '<!-- next-release -->\n',
+        '# Changelog\n<!-- next-release -->\n<!-- next-release -->\n' + older,
+    ]) {
+        const dir = fixture();
+        const filename = path.join(dir, 'CHANGELOG.md');
+        writeFileSync(filename, source);
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /unique root/);
+        assert.equal(readFileSync(filename, 'utf8'), source);
+        assert.ok(
+            !existsSync(path.join(dir, 'tools/release/release-index.json'))
+        );
+        assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+    }
+    const dir = fixture();
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const preface =
+        '# Changelog\nA literal <!-- next-release --> mention.\n<!-- next-release -->\n';
+    writeFileSync(filename, preface + older);
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'changelog',
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const updated = readFileSync(filename, 'utf8');
+    assert.ok(updated.startsWith(preface));
+    assert.ok(
+        updated.indexOf('# 1.3.0 ') >
+            updated.indexOf('\n<!-- next-release -->\n')
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});

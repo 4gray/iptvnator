@@ -14,7 +14,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
-import { backfillIndex } from './release-index-changelog.mjs';
+import {
+    backfillIndex,
+    releasesFromChangelog,
+} from './release-index-changelog.mjs';
+import { extractPublicSection } from './extract-changelog-section.mjs';
 import {
     checkIndexFiles,
     readIndex,
@@ -48,11 +52,11 @@ function manifestPath() {
     return path.join(directory, 'release-index.json');
 }
 
-function release(version = '1.2.0') {
+function release(version = '1.2.0', body = 'Choose a track.') {
     return releaseFromNotes(
         [
             parseNote(
-                '---\ntype: feature\narea: playback\nhighlight: Audio choices\n---\nChoose a track.',
+                `---\ntype: feature\narea: playback\nhighlight: Audio choices\n---\n${body}`,
                 '.changes/audio.md'
             ),
         ],
@@ -80,12 +84,7 @@ test('split storage is a compact manifest and round-trips complete release docum
     const mtime = statSync(unchanged).mtimeMs;
     writeIndex(
         filename,
-        upsertRelease(index, {
-            ...release(),
-            entries: [
-                { ...release().entries[0], body: 'Choose a different track.' },
-            ],
-        })
+        upsertRelease(index, release('1.2.0', 'Choose a different track.'))
     );
     assert.equal(statSync(unchanged).mtimeMs, mtime);
     assert.equal(
@@ -121,6 +120,10 @@ test('strict reads reject edits, missing files and path traversal; rebuild accep
         saved.replace('Choose a track.', 'Select a track.')
     );
     assert.throws(() => readIndex(filename), /stale|changed/);
+    assert.throws(() => readReleaseFiles(filename), /stale/);
+    const edited = JSON.parse(readFileSync(document, 'utf8'));
+    edited.source.digest = noteFingerprint(archivedNotes(edited));
+    writeFileSync(document, `${JSON.stringify(edited, null, 2)}\n`);
     writeIndex(filename, readReleaseFiles(filename));
     assert.equal(
         readIndex(filename).releases[0].entries[0].body,
@@ -440,4 +443,84 @@ test('legacy migration conflicts stop strict reads and recovery before either re
     assert.match(result.stderr, /Conflicting legacy and split release/);
     assert.equal(readFileSync(document, 'utf8'), savedDocument);
     assert.equal(readFileSync(filename, 'utf8'), savedLegacy);
+});
+
+test('backfill stops historical entries at a top-level appendix', () => {
+    const source =
+        '# 1.2.0 (2026-12-07)\n### Fixes\n- **playback** — A real fix.\n\n# Appendix\n### Fixes\n- **docs** — A separate appendix bullet.\n';
+    const record = releasesFromChangelog(source)[0];
+    assert.equal(record.entries.length, 1);
+    assert.equal(record.entries[0].body, 'A real fix.');
+    assert.equal(
+        record.source.digest,
+        digest(source.slice(0, source.indexOf('# Appendix')).trim())
+    );
+    assert.equal(
+        extractPublicSection(source, '1.2.0'),
+        '### Fixes\n- **playback** — A real fix.'
+    );
+    const filename = manifestPath();
+    const changelogPath = path.join(path.dirname(filename), 'CHANGELOG.md');
+    writeFileSync(changelogPath, source);
+    const result = spawnSync(
+        process.execPath,
+        [
+            path.join(root, 'tools/release/build-release-index.mjs'),
+            '--changelog',
+            changelogPath,
+            '--output',
+            filename,
+        ],
+        { encoding: 'utf8' }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readIndex(filename).releases[0].entries.length, 1);
+});
+
+test('rebuild rejects missing or altered authored metadata before publishing a new manifest', () => {
+    const filename = manifestPath();
+    const index = upsertRelease(emptyIndex(), release());
+    writeIndex(filename, index);
+    const document = path.join(path.dirname(filename), 'releases/1.2.0.json');
+    const savedDocument = readFileSync(document, 'utf8');
+    const savedManifest = readFileSync(filename, 'utf8');
+    const changelogPath = path.join(path.dirname(filename), 'CHANGELOG.md');
+    writeFileSync(
+        changelogPath,
+        '# 1.2.0 (2026-12-07)\n### Features\n- **playback** — Choose a track.\n'
+    );
+    for (const change of [
+        (record) => {
+            record.entries = [];
+        },
+        (record) => {
+            record.entries[0].body = 'Accidentally changed.';
+        },
+        (record) => {
+            record.entries[0].highlight = null;
+        },
+    ]) {
+        const record = JSON.parse(savedDocument);
+        change(record);
+        const corrupted = JSON.stringify(record, null, 2) + '\n';
+        writeFileSync(document, corrupted);
+        const result = spawnSync(
+            process.execPath,
+            [
+                path.join(root, 'tools/release/build-release-index.mjs'),
+                '--changelog',
+                changelogPath,
+                '--output',
+                filename,
+            ],
+            { encoding: 'utf8' }
+        );
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /metadata is stale or empty/);
+        assert.equal(readFileSync(filename, 'utf8'), savedManifest);
+        assert.equal(readFileSync(document, 'utf8'), corrupted);
+        assert.throws(() => readIndex(filename), /metadata is stale or empty/);
+    }
+    writeFileSync(document, savedDocument);
+    assert.deepEqual(readIndex(filename), index);
 });

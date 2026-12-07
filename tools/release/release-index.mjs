@@ -104,6 +104,16 @@ export function validateIndex(index) {
             }
             ids.add(entry.id);
         }
+        if (
+            release.source.kind === 'notes' &&
+            (!release.entries.length ||
+                release.source.digest !==
+                    noteFingerprint(archivedNotes(release)))
+        ) {
+            throw new Error(
+                `Release note metadata is stale or empty: ${release.version}`
+            );
+        }
     }
     return index;
 }

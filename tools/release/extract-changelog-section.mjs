@@ -33,42 +33,41 @@ const INTERNAL_DETAILS_BLOCK =
     /(?:^|\n\n)<details>\n<summary>Internal changes<\/summary>\n\n[\s\S]*?\n\n<\/details>(?=\n\n|$)/g;
 const CLI_USAGE = 'Usage: extract-changelog-section.mjs [--public] <version>';
 
+/** Exclusive boundary shared by extraction, replacement and historical imports. */
+export function releaseSectionEnd(lines, start) {
+    for (let index = start + 1; index < lines.length; index += 1) {
+        if (/^#\s/.test(lines[index]) || RELEASE_HEADING.test(lines[index]))
+            return index;
+    }
+    return lines.length;
+}
+
+/** A current release starts at H1; legacy H2 releases still end its section. */
+export function findReleaseSection(changelog, version) {
+    const lines = changelog.replace(/\r\n/g, '\n').split('\n');
+    const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const headingPattern = new RegExp(
+        `^#\\s+\\[?${escapedVersion}\\]?\\s*[( ]`
+    );
+    const start = lines.findIndex((line) => headingPattern.test(line));
+    return start === -1
+        ? null
+        : { lines, start, end: releaseSectionEnd(lines, start) };
+}
+
 /**
  * @param {string} changelog full CHANGELOG.md content
  * @param {string} version bare semver, e.g. `0.24.0`
  * @returns {string | null} section body without its own H1 heading
  */
 export function extractSection(changelog, version) {
-    const lines = changelog.replace(/\r\n/g, '\n').split('\n');
-    // The CLI validates its argument, but this function is exported on its
-    // own — escape every regex metacharacter rather than only dots so no
-    // caller can inject pattern syntax.
-    const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // Matches both heading shapes used in this file:
-    //   # [0.24.0](compare-url) (2026-08-01)
-    //   # 0.24.0 (2026-08-01)
-    const headingPattern = new RegExp(
-        `^#\\s+\\[?${escapedVersion}\\]?\\s*[( ]`
-    );
-    const start = lines.findIndex((line) => headingPattern.test(line));
-
-    if (start === -1) {
-        return null;
-    }
-
-    let end = lines.length;
-
-    for (let index = start + 1; index < lines.length; index += 1) {
-        if (/^#\s/.test(lines[index]) || RELEASE_HEADING.test(lines[index])) {
-            end = index;
-            break;
-        }
-    }
-
-    return lines
-        .slice(start + 1, end)
-        .join('\n')
-        .trim();
+    const range = findReleaseSection(changelog, version);
+    return range === null
+        ? null
+        : range.lines
+              .slice(range.start + 1, range.end)
+              .join('\n')
+              .trim();
 }
 
 /** Recognize a standalone summary boundary, including an empty detailed appendix. */

@@ -17,6 +17,7 @@ import {
 import {
     extractSection,
     RELEASE_HEADING,
+    releaseSectionEnd,
     readNoteFingerprint,
     withNoteFingerprint,
     splitGithubSummary,
@@ -128,12 +129,12 @@ export function releasesFromChangelog(changelog) {
             : [];
     });
     const seen = new Set();
-    return headings.map((heading, index) => {
+    return headings.map((heading) => {
         validateReleaseIdentity(heading.version, heading.date);
         if (seen.has(heading.version))
             throw new Error(`Duplicate changelog release: ${heading.version}`);
         seen.add(heading.version);
-        const end = headings[index + 1]?.index ?? lines.length;
+        const end = releaseSectionEnd(lines, heading.index);
         const section = lines.slice(heading.index, end);
         const { detailed, detailedOffset } = splitGithubSummary(
             section.slice(1).join('\n')

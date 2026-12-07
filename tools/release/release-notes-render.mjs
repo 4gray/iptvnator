@@ -4,7 +4,10 @@
  * website blog scaffold in `release-notes-blog.mjs`.
  */
 
-import { extractSection } from './extract-changelog-section.mjs';
+import {
+    findReleaseSection,
+    RELEASE_HEADING,
+} from './extract-changelog-section.mjs';
 import { groupNotes, REPO_URL } from './release-notes.mjs';
 
 const MONTHS = [
@@ -176,48 +179,46 @@ export function renderChangelogSection(
  * @returns {{ content: string, replaced: boolean }}
  */
 export function upsertChangelogSection(changelog, section, version, marker) {
-    if (!changelog.includes(marker)) {
+    let current = changelog.replace(/\r\n/g, '\n');
+    const sourceLines = current.split('\n');
+    const anchors = sourceLines.flatMap((line, index) =>
+        line.trim() === marker ? [index] : []
+    );
+    const firstRelease = sourceLines.findIndex((line) =>
+        RELEASE_HEADING.test(line)
+    );
+    if (
+        anchors.length !== 1 ||
+        (firstRelease !== -1 && anchors[0] >= firstRelease)
+    ) {
         throw new Error(
-            `changelog is missing the \`${marker}\` marker that new sections are inserted below`
+            `changelog is missing the unique root \`${marker}\` marker before release sections`
         );
     }
 
-    let current = changelog;
-    const replaced = extractSection(current, version) !== null;
-
-    if (replaced) {
-        const lines = current.split('\n');
-        const headingIndex = lines.findIndex(
-            (line) =>
-                line.startsWith(`# [${version}]`) ||
-                line.startsWith(`# ${version} `)
-        );
-        let end = lines.length;
-
-        for (let index = headingIndex + 1; index < lines.length; index += 1) {
-            if (/^#\s/.test(lines[index])) {
-                end = index;
-                break;
-            }
-        }
-
-        current = [...lines.slice(0, headingIndex), ...lines.slice(end)].join(
-            '\n'
-        );
+    const range = findReleaseSection(current, version);
+    const replaced = range !== null;
+    if (range) {
+        current = [
+            ...range.lines.slice(0, range.start),
+            ...range.lines.slice(range.end),
+        ].join('\n');
     }
 
-    // Rebuild around the marker instead of string-replacing into it, so the
-    // blank-line count on both sides of the section stays exact regardless of
-    // whether a removal just happened.
-    const markerIndex = current.indexOf(marker);
-    const before = current.slice(0, markerIndex);
-    const after = current
-        .slice(markerIndex + marker.length)
+    const lines = current.split('\n');
+    const markerIndex = lines.findIndex((line) => line.trim() === marker);
+    if (markerIndex === -1)
+        throw new Error(
+            'The changelog insertion marker cannot be inside the replaced release.'
+        );
+    const before =
+        markerIndex === 0 ? '' : lines.slice(0, markerIndex).join('\n') + '\n';
+    const after = lines
+        .slice(markerIndex + 1)
+        .join('\n')
         .replace(/^\n+/, '');
-
     return {
-        content: `${before}${marker}\n\n${section.trim()}\n\n${after}`,
+        content: `${before}${lines[markerIndex]}\n\n${section.trim()}\n\n${after}`,
         replaced,
     };
 }
-

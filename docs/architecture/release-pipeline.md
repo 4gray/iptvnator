@@ -124,7 +124,10 @@ The unrelated missing 0.3.0 changelog section remains outside this recovery.
 rebuilds the manifest from valid per-version files, preserving note-backed and
 externally curated versions. Edit a curated release file, then run backfill to
 refresh its manifest hash. Invalid records and missing previously indexed files
-fail instead of silently removing history. Changelog-backed records whose
+fail instead of silently removing history. Note-backed records must be nonempty
+and their authored-metadata digest must match their entries before any strict
+read, rebuild or write; rebuilding a manifest cannot bless deleted metadata.
+Changelog-backed records whose
 source section disappeared also fail; neither check nor backfill retains them
 as falsely verified history. The old monolithic schema-version-1
 index is accepted and migrated to per-version files on the next write. During
@@ -142,7 +145,10 @@ When a GitHub summary marker is present, note-batch matching uses the detailed
 entries below it; categorized editorial summary bullets do not count as notes
 or historical backfill entries. Backfill retains their original section-relative
 line numbers. A following H1 or legacy H2 version heading ends the current release;
-ordinary H2 subsections stay inside it.
+ordinary H2 subsections stay inside it. Extraction, replacement and backfill share
+that boundary, including non-version H1 appendices. The insertion anchor must be
+one standalone root marker before the releases; inline mentions are preserved
+and never used as insertion points.
 Consumption also requires matching dates. While original notes remain, regenerate
 with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
 previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.
