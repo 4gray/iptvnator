@@ -63,6 +63,7 @@ import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { isM3uChannelListFastPathEnabled } from './epg-enrichment.util';
 import {
+    EPG_REFRESH_GAP_DELAY_MS,
     EpgGapTracker,
     EpgRefreshTimer,
     nextEpgRefreshDelayMs,
@@ -632,6 +633,19 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                     metadataChannelIds.length > 0 && empty
                         ? this.epgMetadataEmptyReads + 1
                         : 0;
+                // Without programme lookups no boundary timer runs; retry
+                // on the gap pace instead.
+                if (
+                    fastPath &&
+                    !fetchPrograms &&
+                    this.epgMetadataEmptyReads > 0 &&
+                    this.epgMetadataEmptyReads <= EPG_METADATA_RETRIES
+                ) {
+                    this.epgRefreshTimer.schedule(
+                        EPG_REFRESH_GAP_DELAY_MS,
+                        () => this.fetchEpgForChannels(this._channelList)
+                    );
+                }
                 const iconMap = new Map<string, string>();
                 metadataMap.forEach((metadata, channelId) => {
                     const iconUrl = metadata?.iconUrl?.trim() || '';

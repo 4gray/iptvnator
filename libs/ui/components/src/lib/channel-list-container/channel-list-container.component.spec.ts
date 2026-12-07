@@ -745,6 +745,33 @@ describe('ChannelListContainerComponent', () => {
         }
     });
 
+    it('retries a failed metadata read without programme lookups', () => {
+        jest.useFakeTimers();
+        try {
+            // EPG on, but no guide URL: logos only, no boundary timer.
+            runtimeCapabilities.supportsEpg = true;
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            expect(fixture.componentInstance.shouldShowEpg()).toBe(false);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(4);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
     it('retries a failed metadata read at the next boundary', () => {
         jest.useFakeTimers();
         jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
