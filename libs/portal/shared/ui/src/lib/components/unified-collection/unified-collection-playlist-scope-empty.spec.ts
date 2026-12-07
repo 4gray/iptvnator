@@ -147,6 +147,8 @@ describe('collection playlist-scope empty state', () => {
     async function render(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
+        // The folder load settles a few promise turns after the data load.
+        await new Promise((resolve) => setTimeout(resolve));
         fixture.detectChanges();
     }
 
