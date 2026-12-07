@@ -24,69 +24,90 @@ const unindexedStart = epgSqlTimestamp(
 );
 const stop = epgSqlTimestamp(
     String.raw,
-    'hits.stop',
+    'p.stop',
     (value) => `julianday(${value})`,
-    "julianday(xmltv_legacy_epoch(hits.stop), 'unixepoch')"
+    "julianday(xmltv_legacy_epoch(p.stop), 'unixepoch')"
 );
 
-// Sort invalid starts last and filter them from the bounded hits. This lets
-// SQLite normalize each legacy match once, including on unindexed caches.
-const indexedHits = `
-    indexed_hits AS MATERIALIZED (
-        SELECT p.*, ${start} AS start_at
-        FROM epg_programs p INDEXED BY ${EPG_START_INSTANT_INDEX}
-        WHERE ${start} IS NOT NULL AND (${matches})
-        ORDER BY ${start}, p.id
-        LIMIT @limit
-    ), legacy_hits AS MATERIALIZED (
-        SELECT p.*, ${legacyStart} AS start_at
-        FROM epg_programs p INDEXED BY ${EPG_START_INSTANT_INDEX}
-        WHERE ${start} IS NULL AND (${matches})
-        ORDER BY start_at NULLS LAST, p.id
-        LIMIT @limit
-    ), hits AS MATERIALIZED (
-        SELECT * FROM indexed_hits UNION ALL SELECT * FROM legacy_hits
-        ORDER BY start_at NULLS LAST, id
-        LIMIT @limit
-    )`;
+const indexedCandidates = `
+    SELECT p.id, ${start} AS start_at
+    FROM epg_programs p INDEXED BY ${EPG_START_INSTANT_INDEX}
+    WHERE ${start} IS NOT NULL AND (${matches})
+    UNION ALL
+    SELECT p.id, ${legacyStart} AS start_at
+    FROM epg_programs p INDEXED BY ${EPG_START_INSTANT_INDEX}
+    WHERE ${start} IS NULL AND (${matches})
+    ORDER BY start_at NULLS LAST, id
+`;
 
-const unindexedHits = `
-    hits AS MATERIALIZED (
-        SELECT p.*, ${unindexedStart} AS start_at
-        FROM epg_programs p
-        WHERE ${matches}
-        ORDER BY start_at NULLS LAST, p.id
-        LIMIT @limit
-    )`;
+const unindexedCandidates = `
+    SELECT p.id, ${unindexedStart} AS start_at
+    FROM epg_programs p
+    WHERE ${matches}
+    ORDER BY start_at NULLS LAST, id
+`;
+
+const programmeDetails = `
+    SELECT
+        p.source_url AS sourceUrl,
+        p.channel_id AS channel,
+        strftime('%Y-%m-%dT%H:%M:%fZ', @startAt, 'unixepoch') AS start,
+        COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}), p.stop) AS stop,
+        p.title, p.description AS "desc", p.category,
+        p.icon_url AS iconUrl, p.rating, p.episode_num AS episodeNum,
+        COALESCE(snapshot.display_name, c.display_name) AS channelName
+    FROM epg_programs p
+    LEFT JOIN epg_channels c ON p.channel_id = c.id
+    LEFT JOIN epg_channel_sources snapshot
+        ON p.channel_id = snapshot.channel_id AND p.source_url = snapshot.source_url
+    WHERE p.id = @id
+`;
 
 export function searchEpgPrograms(
     sqlite: Database,
     { term, limit }: EpgSearchRequest
 ): ElectronBridgeEpgSearchProgram[] {
-    const indexed = hasEpgStartSearchIndex(sqlite);
-    // LIKE preserves substring matching for titles, descriptions and categories.
-    return sqlite
-        .prepare<
-            { pattern: string; limit: number },
-            ElectronBridgeEpgSearchProgram
-        >(
-            `
-        WITH ${indexed ? indexedHits : unindexedHits}
-        SELECT
-            hits.channel_id AS channel,
-            strftime('%Y-%m-%dT%H:%M:%fZ', hits.start_at, 'unixepoch') AS start,
-            COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}), hits.stop) AS stop,
-            hits.title, hits.description AS "desc", hits.category,
-            hits.icon_url AS iconUrl, hits.rating, hits.episode_num AS episodeNum,
-            COALESCE(snapshot.display_name, c.display_name) AS channelName
-        FROM hits
-        LEFT JOIN epg_channels c ON hits.channel_id = c.id
-        LEFT JOIN epg_channel_sources snapshot
-            ON hits.channel_id = snapshot.channel_id
-            AND hits.source_url = snapshot.source_url
-        WHERE hits.start_at IS NOT NULL
-        ORDER BY hits.start_at, hits.id
-    `
-        )
-        .all({ pattern: `%${term}%`, limit });
+    if (!Number.isSafeInteger(limit))
+        throw new Error('Invalid EPG search limit');
+    if (limit === 0) return [];
+
+    // Keep the candidate scan and detail lookups on one read snapshot.
+    return sqlite.transaction(() => {
+        const indexed = hasEpgStartSearchIndex(sqlite);
+        const candidates = sqlite.prepare<
+            { pattern: string },
+            { id: number; start_at: number | null }
+        >(indexed ? indexedCandidates : unindexedCandidates);
+        const details = sqlite.prepare<
+            { id: number; startAt: number },
+            ElectronBridgeEpgSearchProgram & { sourceUrl: string | null }
+        >(programmeDetails);
+        const results: ElectronBridgeEpgSearchProgram[] = [];
+        const seen = new Set<string>();
+
+        // Stream narrow candidates in time order. Invalid starts sort last,
+        // and equivalent spellings only take one slot within each source.
+        for (const { id, start_at: startAt } of candidates.iterate({
+            pattern: `%${term}%`,
+        })) {
+            if (startAt === null) break;
+
+            const row = details.get({ id, startAt });
+            if (!row) continue;
+            const { sourceUrl, ...programme } = row;
+            const key = JSON.stringify([
+                sourceUrl,
+                programme.channel,
+                programme.start,
+                programme.title,
+            ]);
+            if (seen.has(key)) continue;
+
+            seen.add(key);
+            results.push(programme);
+            if (results.length === limit) break;
+        }
+
+        return results;
+    })();
 }

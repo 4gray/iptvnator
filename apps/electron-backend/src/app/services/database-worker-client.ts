@@ -112,7 +112,8 @@ export class DatabaseWorkerClient {
         if (isDbTraceEnabled()) {
             trace('db-request', 'dispatch', {
                 operation,
-                payload: summarizeForTrace(payload),
+                payload:
+                    this.mode === 'epg-search' ? undefined : summarizeForTrace(payload),
                 requestId,
             });
         }
@@ -347,7 +348,10 @@ export class DatabaseWorkerClient {
                     ),
                     operation: pendingRequest.operation,
                     requestId: message.requestId,
-                    result: summarizeForTrace(message.result),
+                    result:
+                        this.mode === 'epg-search'
+                            ? undefined
+                            : summarizeForTrace(message.result),
                 });
             }
             pendingRequest.resolve(message.result);

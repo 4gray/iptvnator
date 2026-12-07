@@ -466,6 +466,42 @@ describe('DatabaseWorkerClient', () => {
         expect(mockWorkerInstances).toHaveLength(1);
     });
 
+    it('omits EPG search terms and results from database tracing', async () => {
+        const originalFlag = process.env['IPTVNATOR_TRACE_DB'];
+        const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        process.env['IPTVNATOR_TRACE_DB'] = '1';
+        const client = new DatabaseWorkerClient(undefined, 'epg-search');
+        clients.push(client);
+
+        try {
+            const request = client.request('DB_SEARCH_EPG_PROGRAMS', {
+                term: 'synthetic private search term',
+                limit: 50,
+            });
+            const worker = mockWorkerInstances[0];
+            worker.emit('message', { type: 'ready' });
+            await flushPromises();
+
+            const message = worker.postMessage.mock.calls[0][0];
+            worker.emit('message', {
+                type: 'response',
+                requestId: message.requestId,
+                success: true,
+                result: [{ title: 'synthetic private programme title' }],
+            });
+            await request;
+
+            const logs = log.mock.calls.flat().join(' ');
+            expect(logs).toContain('DB_SEARCH_EPG_PROGRAMS');
+            expect(logs).not.toContain('synthetic private search term');
+            expect(logs).not.toContain('synthetic private programme title');
+        } finally {
+            if (originalFlag === undefined) delete process.env['IPTVNATOR_TRACE_DB'];
+            else process.env['IPTVNATOR_TRACE_DB'] = originalFlag;
+            log.mockRestore();
+        }
+    });
+
     it('posts the deferred title index build once the worker is ready', async () => {
         const client = createClient();
         const started = client.startContentTitleFtsBuild();

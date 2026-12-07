@@ -116,7 +116,7 @@ describe('database worker in a packaged resource layout', () => {
                 expect(await nextMessage(searchWorker)).toEqual({
                     type: 'ready',
                 });
-                const searchPayload = { term: 'bulletin', limit: 1 };
+                const searchPayload = { term: 'bulletin', limit: 2 };
                 const paused = nextMessage(searchWorker);
                 searchWorker.postMessage({
                     type: 'request',
@@ -147,6 +147,10 @@ describe('database worker in a packaged resource layout', () => {
                             stop: '',
                             channelName: 'First Guide News',
                             desc: 'Legacy listing',
+                        },
+                        {
+                            title: 'Live Bulletin',
+                            channelName: 'Second Guide News',
                         },
                     ],
                 });
@@ -203,7 +207,7 @@ function pausedSearchEntry(bundle: string): string {
         const Database = require(workerData.nativeModuleSearchPaths[0] + '/better-sqlite3');
         const prepare = Database.prototype.prepare;
         Database.prototype.prepare = function (sql) {
-            if (sql.trimStart().startsWith('WITH ') && Atomics.load(workerData.searchResume, 0) === 0) {
+            if (sql.includes('ORDER BY start_at NULLS LAST') && Atomics.load(workerData.searchResume, 0) === 0) {
                 parentPort.postMessage({ sqliteReadonly: this.readonly });
                 if (Atomics.wait(workerData.searchResume, 0, 0, 15000) === 'timed-out')
                     throw new Error('Writer did not finish during the search');
@@ -251,6 +255,8 @@ function seedEpgArchive(filename: string): void {
                  'Live Bulletin', 'Timed listing', 'https://second.example/guide.xml'),
                 ('synthetic.news', '2026-06-21 11:45:00 GMT+0200', '',
                  'Archived Bulletin', 'Legacy listing', 'https://first.example/guide.xml'),
+                ('synthetic.news', '2026-06-21T09:45:00Z', '',
+                 'Archived Bulletin', 'Legacy duplicate', 'https://first.example/guide.xml'),
                 ('synthetic.news', '20260619240100 +0000', '',
                  'Invalid Bulletin', 'Invalid listing', 'https://first.example/guide.xml');
             WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM n WHERE i < 10_001)

@@ -227,6 +227,22 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Synthetic Search Marker',
             'https://guide.example.com/other.xml'
         );
+        for (const [start, title, source] of [
+            [
+                '2026-06-21 12:00:00 GMT+0200',
+                'Synthetic Dedup Bulletin',
+                SOURCE_URL,
+            ],
+            ['2026-06-21T10:00:00Z', 'Synthetic Dedup Bulletin', SOURCE_URL],
+            [
+                '2026-06-21T10:00:00Z',
+                'Synthetic Dedup Bulletin',
+                'https://guide.example.com/other.xml',
+            ],
+            ['2026-06-21T11:00:00Z', 'Synthetic Dedup Follow-up', SOURCE_URL],
+        ]) {
+            insert.run('search-times', start, '', title, source);
+        }
         const searchChannelSnapshot = split.prepare(`
             INSERT INTO epg_channel_sources
                 (channel_id, source_url, display_name, updated_at)
@@ -464,6 +480,20 @@ describe('EpgQueryService single-channel schedule window', () => {
         ]);
         expect(search('Synthetic Legacy Fallback', 1)).toEqual([
             expect.objectContaining({ start: '2026-06-21T09:45:00.000Z' }),
+        ]);
+    });
+
+    it('deduplicates equivalent search hits before the limit without combining sources', () => {
+        expect(search('Synthetic Dedup', 3)).toEqual([
+            expect.objectContaining({
+                title: 'Synthetic Dedup Bulletin',
+                channelName: 'Synthetic Archived Channel',
+            }),
+            expect.objectContaining({
+                title: 'Synthetic Dedup Bulletin',
+                channelName: 'Channel search-times',
+            }),
+            expect.objectContaining({ title: 'Synthetic Dedup Follow-up' }),
         ]);
     });
 
