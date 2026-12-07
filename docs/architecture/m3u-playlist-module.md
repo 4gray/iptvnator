@@ -2098,7 +2098,7 @@ Programmes with invalid timestamps are skipped. A programme with an omitted stop
 remains searchable by its start and supplies no replacement coverage. Search
 orders programmes with valid starts by the same normalized UTC timestamps as
 the guide. Before applying the result limit, search collapses equivalent
-starts for the same title, channel and source. The SQLite expression index on normalized
+starts for the same title, channel and source, preferring a valid end. The SQLite expression index on normalized
 starts lets search stop at the result limit for indexed timestamp formats.
 A dedicated read-only worker runs search and checks the index's null entries for
 formats that need the legacy parser. Database initialization creates the index

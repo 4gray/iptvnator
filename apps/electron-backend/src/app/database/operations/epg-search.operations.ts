@@ -52,7 +52,8 @@ const programmeDetails = `
         p.source_url AS sourceUrl,
         p.channel_id AS channel,
         strftime('%Y-%m-%dT%H:%M:%fZ', @startAt, 'unixepoch') AS start,
-        COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}), p.stop) AS stop,
+        strftime('%Y-%m-%dT%H:%M:%fZ', ${stop}) AS normalizedStop,
+        p.stop AS rawStop,
         p.title, p.description AS "desc", p.category,
         p.icon_url AS iconUrl, p.rating, p.episode_num AS episodeNum,
         COALESCE(snapshot.display_name, c.display_name) AS channelName
@@ -80,32 +81,58 @@ export function searchEpgPrograms(
         >(indexed ? indexedCandidates : unindexedCandidates);
         const details = sqlite.prepare<
             { id: number; startAt: number },
-            ElectronBridgeEpgSearchProgram & { sourceUrl: string | null }
+            Omit<ElectronBridgeEpgSearchProgram, 'stop'> & {
+                sourceUrl: string | null;
+                normalizedStop: string | null;
+                rawStop: string;
+            }
         >(programmeDetails);
         const results: ElectronBridgeEpgSearchProgram[] = [];
-        const seen = new Set<string>();
+        const slots = new Map<
+            string,
+            { index: number; hasValidEnd: boolean }
+        >();
+        let finalStart: number | undefined;
 
         // Stream narrow candidates in time order. Invalid starts sort last,
         // and equivalent spellings only take one slot within each source.
         for (const { id, start_at: startAt } of candidates.iterate({
             pattern: `%${term}%`,
         })) {
-            if (startAt === null) break;
+            if (
+                startAt === null ||
+                (finalStart !== undefined && startAt !== finalStart)
+            )
+                break;
 
             const row = details.get({ id, startAt });
             if (!row) continue;
-            const { sourceUrl, ...programme } = row;
+            const { sourceUrl, normalizedStop, rawStop, ...fields } = row;
+            const programme = { ...fields, stop: normalizedStop ?? rawStop };
+            const hasValidEnd =
+                normalizedStop !== null &&
+                Date.parse(normalizedStop) > startAt * 1000;
             const key = JSON.stringify([
                 sourceUrl,
                 programme.channel,
                 programme.start,
                 programme.title,
             ]);
-            if (seen.has(key)) continue;
+            const slot = slots.get(key);
+            if (slot) {
+                if (hasValidEnd && !slot.hasValidEnd) {
+                    results[slot.index] = programme;
+                    slot.hasValidEnd = true;
+                }
+                continue;
+            }
 
-            seen.add(key);
+            // Even after filling the limit, finish this instant so a later copy
+            // can supply a valid end for one of the selected slots.
+            if (finalStart !== undefined) continue;
+            slots.set(key, { index: results.length, hasValidEnd });
             results.push(programme);
-            if (results.length === limit) break;
+            if (results.length === limit) finalStart = startAt;
         }
 
         return results;

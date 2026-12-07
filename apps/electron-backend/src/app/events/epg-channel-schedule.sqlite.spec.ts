@@ -227,21 +227,33 @@ describe('EpgQueryService single-channel schedule window', () => {
             'Synthetic Search Marker',
             'https://guide.example.com/other.xml'
         );
-        for (const [start, title, source] of [
+        for (const [start, stop, title, source] of [
             [
                 '2026-06-21 12:00:00 GMT+0200',
+                '',
                 'Synthetic Dedup Bulletin',
                 SOURCE_URL,
             ],
-            ['2026-06-21T10:00:00Z', 'Synthetic Dedup Bulletin', SOURCE_URL],
             [
                 '2026-06-21T10:00:00Z',
+                '2026-06-21T10:30:00Z',
+                'Synthetic Dedup Bulletin',
+                SOURCE_URL,
+            ],
+            [
+                '2026-06-21T10:00:00Z',
+                '',
                 'Synthetic Dedup Bulletin',
                 'https://guide.example.com/other.xml',
             ],
-            ['2026-06-21T11:00:00Z', 'Synthetic Dedup Follow-up', SOURCE_URL],
+            [
+                '2026-06-21T11:00:00Z',
+                '',
+                'Synthetic Dedup Follow-up',
+                SOURCE_URL,
+            ],
         ]) {
-            insert.run('search-times', start, '', title, source);
+            insert.run('search-times', start, stop, title, source);
         }
         const searchChannelSnapshot = split.prepare(`
             INSERT INTO epg_channel_sources
@@ -484,11 +496,14 @@ describe('EpgQueryService single-channel schedule window', () => {
     });
 
     it('deduplicates equivalent search hits before the limit without combining sources', () => {
+        const archivedBulletin = expect.objectContaining({
+            title: 'Synthetic Dedup Bulletin',
+            stop: '2026-06-21T10:30:00.000Z',
+            channelName: 'Synthetic Archived Channel',
+        });
+        expect(search('Synthetic Dedup', 1)).toEqual([archivedBulletin]);
         expect(search('Synthetic Dedup', 3)).toEqual([
-            expect.objectContaining({
-                title: 'Synthetic Dedup Bulletin',
-                channelName: 'Synthetic Archived Channel',
-            }),
+            archivedBulletin,
             expect.objectContaining({
                 title: 'Synthetic Dedup Bulletin',
                 channelName: 'Channel search-times',
