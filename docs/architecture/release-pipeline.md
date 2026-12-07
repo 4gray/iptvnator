@@ -174,6 +174,7 @@ items also establish a container for following fences. Literal example text
 remains in public notes, while example bullets are not backfilled.
 Quoted examples also stay outside structural scanning. Top-level bullets may
 have up to three spaces of indentation; nested lists do not add release entries.
+Code spans may wrap within a paragraph, and thematic breaks do not open lists.
 Surrounding blank lines are removed without changing content indentation. HTML
 comments cannot supply visible notes or headings; standalone protocol comments
 are recognized only outside code and other comments.
@@ -199,7 +200,7 @@ of the chosen manifest. Custom `--index` paths require `--format index` and cann
 rewrite the tracked changelog or authorize consumption. A custom backfill
 changelog also requires a separate `--output` archive for writes. Custom previews
 must use a separate directory, including
-when the parent is reached through a symlink. Tests use synthetic data in temporary directories.
+when the parent is reached through a symlink or a case alias on macOS. Tests use synthetic data in temporary directories.
 
 Space or a future Site can consume this data to present history. A generated
 note-backed record can name an intended release before publication; verify the

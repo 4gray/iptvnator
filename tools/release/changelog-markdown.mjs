@@ -29,6 +29,27 @@ function openingFence(line, containerIndent = 0) {
         : null;
 }
 
+function inlineClosingOffset(lines, index, cursor, ticks) {
+    let distance = 0;
+    for (let row = index; row < lines.length; row++) {
+        if (
+            row > index &&
+            (!lines[row].trim() ||
+                /^ {0,3}(?:#{1,6}\s|>|<|[-+*]\s|\d+[.)]\s|`{3,}|~{3,})/.test(
+                    lines[row]
+                ))
+        )
+            break;
+        const text = lines[row].slice(row === index ? cursor : 0);
+        const close = [...text.matchAll(/`+/g)].find(
+            (match) => match[0].length === ticks.length
+        );
+        if (close) return distance + close.index + ticks.length;
+        distance += text.length + 1;
+    }
+    return null;
+}
+
 /** Structural lines exclude code and HTML comments, retaining original offsets. */
 export function markdownLines(source) {
     const lines = Array.isArray(source)
@@ -38,9 +59,11 @@ export function markdownLines(source) {
     let comment = false;
     const listIndents = [];
     let offset = 0;
+    let inlineEnd = -1;
     return lines.map((line, index) => {
         const expanded = expandedTabs(line);
         const quoted = /^ {0,3}>/.test(line);
+        const continuedInline = inlineEnd > offset;
         let topLevelBullet = false;
         // A fenced block in a list ends with its container, even without a closer.
         if (
@@ -53,9 +76,15 @@ export function markdownLines(source) {
             const indentation = expanded.match(/^ */)[0].length;
             while (listIndents.length && indentation < listIndents.at(-1))
                 listIndents.pop();
-            const item = expanded.match(
-                /^( *)(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?=\S)| *$)/
-            );
+            const thematic =
+                /^ {0,3}(?:(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,})$/.test(
+                    expanded
+                );
+            const item =
+                !thematic &&
+                expanded.match(
+                    /^( *)(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?=\S)| *$)/
+                );
             if (item && indentation - (listIndents.at(-1) ?? 0) <= 3) {
                 topLevelBullet = listIndents.length === 0;
                 listIndents.push(
@@ -82,19 +111,29 @@ export function markdownLines(source) {
                     visible += ' '.repeat(next - cursor);
                     cursor = next;
                     comment = end === -1;
+                } else if (offset + cursor < inlineEnd) {
+                    const next = Math.min(line.length, inlineEnd - offset);
+                    visible += line.slice(cursor, next);
+                    cursor = next;
                 } else if (line[cursor] === '\\') {
                     visible += line.slice(cursor, cursor + 2);
                     cursor += 2;
                 } else if (line[cursor] === '`') {
                     const ticks = line.slice(cursor).match(/^`+/)[0];
-                    const rest = line.slice(cursor + ticks.length);
-                    const close = [...rest.matchAll(/`+/g)].find(
-                        (match) => match[0].length === ticks.length
+                    const close = inlineClosingOffset(
+                        lines,
+                        index,
+                        cursor + ticks.length,
+                        ticks
                     );
+                    inlineEnd =
+                        close === null
+                            ? -1
+                            : offset + cursor + ticks.length + close;
                     const next =
-                        cursor +
-                        ticks.length +
-                        (close ? close.index + ticks.length : 0);
+                        close === null
+                            ? cursor + ticks.length
+                            : Math.min(line.length, inlineEnd - offset);
                     visible += line.slice(cursor, next);
                     cursor = next;
                 } else if (line.startsWith('<!--', cursor)) {
@@ -130,7 +169,11 @@ export function markdownLines(source) {
             indented,
             topLevelBullet,
             root:
-                fenced || quoted || indented || containerIndent > 0
+                fenced ||
+                quoted ||
+                indented ||
+                continuedInline ||
+                containerIndent > 0
                     ? null
                     : !startedInComment && /^ {0,3}<!--.*-->[ \t]*$/.test(line)
                       ? line.replace(/^ {1,3}(?=\S)/, '')

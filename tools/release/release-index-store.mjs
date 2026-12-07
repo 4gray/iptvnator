@@ -24,7 +24,7 @@ const releasePath = (version) => `releases/${version}.json`;
 export function assertSeparateIndexPath(filename, canonical) {
     if (filename === canonical) return;
     const physical = (directory) => {
-        if (existsSync(directory)) return realpathSync(directory);
+        if (existsSync(directory)) return realpathSync.native(directory);
         return path.join(
             physical(path.dirname(directory)),
             path.basename(directory)

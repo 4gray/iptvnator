@@ -283,6 +283,73 @@ test('quoted code comments cannot hide internal blocks or later release headings
     assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
 });
 
+test('case aliases cannot overwrite the canonical archive through a preview', (t) => {
+    const dir = fixture();
+    if (!existsSync(path.join(dir, 'Tools/Release')))
+        return t.skip('Requires a case-insensitive filesystem.');
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const before = readIndex(filename);
+    const result = run(dir, 'build-release-notes.mjs', [
+        '--format',
+        'index',
+        '--version',
+        '1.2.0',
+        '--index',
+        path.join(dir, 'Tools/Release/release-index.json'),
+    ]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /separate directory/);
+    assert.deepEqual(readIndex(filename), before);
+});
+
+test('multiline inline code comments cannot hide private blocks or following releases', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/internal.md'),
+        '---\ntype: internal\narea: build\n---\nPrivate synthetic maintenance.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    for (const ticks of ['`', '``']) {
+        const example = `An example ${ticks}<!-- wrapped\ncomment opener${ticks} stays literal.`;
+        const source = readFileSync(filename, 'utf8').replace(
+            '### Features',
+            example + '\n\n### Features'
+        );
+        const body = extractPublicSection(source, '1.3.0');
+        assert.ok(body.includes(example));
+        assert.match(body, /Choose a track/);
+        assert.ok(!body.includes('Private synthetic maintenance'));
+        assert.ok(!body.includes('Choose an audio track'));
+        assert.deepEqual(
+            releasesFromChangelog(source).map((release) => release.version),
+            ['1.3.0', '1.2.0', '1.1.1', '1.1.0']
+        );
+    }
+});
+
+test('thematic breaks do not turn root fenced examples into list continuations', () => {
+    for (const rule of ['* * *', '- - -', '_ _ _']) {
+        const source = `# 1.2.0 (2026-12-07)\n\n### Features\n- **playback** — Before the example.\n\n${rule}\n\n  \x60\x60\x60markdown\n# 9.9.9 (2026-12-07)\n- **playback** — A literal example.\n  \x60\x60\x60\n\n### Fixes\n- **playback** — After the example.\n\n# 1.1.0 (2026-12-01)\n- A previous fix.\n`;
+        const releases = releasesFromChangelog(source);
+        assert.deepEqual(
+            releases.map((release) => release.version),
+            ['1.2.0', '1.1.0']
+        );
+        assert.deepEqual(
+            releases[0].entries.map((entry) => entry.body),
+            ['Before the example.', 'After the example.']
+        );
+        const body = extractPublicSection(source, '1.2.0');
+        assert.match(body, /After the example/);
+        assert.ok(!body.includes('A previous fix'));
+    }
+});
+
 test('comment-only GitHub summaries fall back to detailed public notes', () => {
     const dir = fixture();
     writeFileSync(
