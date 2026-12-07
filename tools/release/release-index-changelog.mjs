@@ -88,8 +88,16 @@ function parseEntries(lines, offset) {
         });
         pending = null;
     };
-    for (const { index, content: line, line: original, root, fenced } of rows) {
-        if (fenced) {
+    for (const {
+        index,
+        content: line,
+        line: original,
+        root,
+        fenced,
+        quoted,
+        topLevelBullet,
+    } of rows) {
+        if (fenced || quoted) {
             flush();
             continue;
         }
@@ -120,7 +128,9 @@ function parseEntries(lines, offset) {
             }
             continue;
         }
-        const bullet = line.match(/^[-*]\s+(.+)$/);
+        const bullet = topLevelBullet
+            ? line.match(/^ {0,3}[-*+]\s+(.+)$/)
+            : null;
         if (bullet && include) {
             flush();
             pending = { lines: [bullet[1]], line: offset + index + 1 };
@@ -166,7 +176,15 @@ export function releasesFromChangelog(changelog) {
                 digest: digest(section.join('\n').trim()),
                 ...(noteDigest ? { noteDigest } : {}),
             },
-            entries: parseEntries(detailed.split('\n'), 1 + detailedOffset),
+            entries: parseEntries(detailed.split('\n'), 1 + detailedOffset).map(
+                (entry) => ({
+                    ...entry,
+                    body: entry.body.replace(
+                        /\s+— contributed by @[A-Za-z0-9][A-Za-z0-9-]*\.?/g,
+                        '.'
+                    ),
+                })
+            ),
         };
     });
 }

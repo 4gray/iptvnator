@@ -40,6 +40,8 @@ export function markdownLines(source) {
     let offset = 0;
     return lines.map((line, index) => {
         const expanded = expandedTabs(line);
+        const quoted = /^ {0,3}>/.test(line);
+        let topLevelBullet = false;
         // A fenced block in a list ends with its container, even without a closer.
         if (
             fence?.indent &&
@@ -54,16 +56,20 @@ export function markdownLines(source) {
             const item = expanded.match(
                 /^( *)(?:[-+*]|\d{1,9}[.)]) {1,4}(?=\S)/
             );
-            if (item && indentation - (listIndents.at(-1) ?? 0) <= 3)
+            if (item && indentation - (listIndents.at(-1) ?? 0) <= 3) {
+                topLevelBullet = listIndents.length === 0;
                 listIndents.push(item[0].length);
+            }
         }
         const containerIndent = listIndents.at(-1) ?? 0;
         const indented = /^(?: {4}| {0,3}\t)/.test(line);
         const startedInComment = comment;
         const open =
-            !fence && !comment ? openingFence(line, containerIndent) : null;
+            !fence && !comment && !quoted
+                ? openingFence(line, containerIndent)
+                : null;
         let content = line;
-        if (!fence && !open && (!indented || comment)) {
+        if (!fence && !open && (!quoted || comment) && (!indented || comment)) {
             let visible = '';
             for (let cursor = 0; cursor < line.length;) {
                 if (comment) {
@@ -116,8 +122,10 @@ export function markdownLines(source) {
             index,
             offset,
             fenced,
+            quoted,
+            topLevelBullet,
             root:
-                fenced || indented || containerIndent > 0
+                fenced || quoted || indented || containerIndent > 0
                     ? null
                     : !startedInComment && /^ {0,3}<!--.*-->[ \t]*$/.test(line)
                       ? line.replace(/^ {1,3}(?=\S)/, '')

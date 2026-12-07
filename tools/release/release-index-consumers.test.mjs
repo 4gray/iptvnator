@@ -14,7 +14,7 @@ import {
     readNoteFingerprint,
 } from './extract-changelog-section.mjs';
 import { releasesFromChangelog } from './release-index-changelog.mjs';
-import { emptyIndex, serializeIndex } from './release-index.mjs';
+import { digest, emptyIndex, serializeIndex } from './release-index.mjs';
 import { readIndex, writeIndex } from './release-index-store.mjs';
 import { fixture, run } from './release-index-test-fixtures.mjs';
 
@@ -252,6 +252,107 @@ test('continuation-line fences close relative to their list container', () => {
         ['1.3.0', '1.2.0', '1.1.1', '1.1.0']
     );
     assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});
+
+test('quoted code comments cannot hide internal blocks or later release headings', () => {
+    const dir = fixture();
+    writeFileSync(
+        path.join(dir, '.changes/internal.md'),
+        '---\ntype: internal\narea: build\n---\nPrivate synthetic maintenance.'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const example = '> ```html\n> <!--\n> ```';
+    const source = readFileSync(filename, 'utf8').replace(
+        '### Features',
+        example + '\n\n### Features'
+    );
+    writeFileSync(filename, source);
+    const body = extractPublicSection(source, '1.3.0');
+    assert.ok(body.includes(example));
+    assert.match(body, /Choose a track/);
+    assert.ok(!body.includes('Private synthetic maintenance'));
+    assert.ok(!body.includes('Choose an audio track'));
+    assert.deepEqual(
+        releasesFromChangelog(source).map((release) => release.version),
+        ['1.3.0', '1.2.0', '1.1.1', '1.1.0']
+    );
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+});
+
+test('strict reads hash original bytes and writes repair invalid UTF-8 rather than skipping it', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'tools/release/release-index.json');
+    const index = {
+        ...emptyIndex(),
+        releases: releasesFromChangelog(
+            '# 1.2.0 (2026-12-07)\n### Fixes\n- **playback** — Handle � in text.\n'
+        ),
+    };
+    writeIndex(filename, index);
+    const target = path.join(dir, 'tools/release/releases/1.2.0.json');
+    const original = readFileSync(target);
+    const position = original.indexOf(Buffer.from('�'));
+    assert.ok(position > 0);
+    const corrupt = Buffer.concat([
+        original.subarray(0, position),
+        Buffer.from([255]),
+        original.subarray(position + 3),
+    ]);
+    assert.equal(corrupt.toString('utf8'), original.toString('utf8'));
+    writeFileSync(target, corrupt);
+    assert.throws(() => readIndex(filename), /encoded data|stale|changed/);
+    const manifest = JSON.parse(readFileSync(filename, 'utf8'));
+    manifest.releases[0].sha256 = digest(corrupt);
+    writeFileSync(filename, JSON.stringify(manifest));
+    assert.throws(() => readIndex(filename), /encoded data/);
+    writeIndex(filename, index);
+    assert.deepEqual(readFileSync(target), original);
+    assert.deepEqual(readIndex(filename), index);
+});
+
+test('indented top-level note bullets survive verification without becoming nested note entries', () => {
+    for (const indentation of [' ', '  ', '   ']) {
+        const dir = fixture();
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const filename = path.join(dir, 'CHANGELOG.md');
+        const source = readFileSync(filename, 'utf8').replace(
+            '- **playback** — Choose a track.',
+            `${indentation}- **playback** — Choose a track.`
+        );
+        writeFileSync(filename, source);
+        const entries = releasesFromChangelog(source)[0].entries;
+        assert.equal(entries.length, 1);
+        assert.equal(entries[0].body, 'Choose a track.');
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 0, result.stderr);
+        }
+    }
+    const entries = releasesFromChangelog(
+        '# 1.2.0 (2026-12-07)\n### Fixes\n- **playback** — Parent.\n  - Nested explanation.\n'
+    )[0].entries;
+    assert.equal(entries.length, 1);
+});
+
+test('historical attribution omits contributor handles while preserving source and PR evidence', () => {
+    const source =
+        '# 1.2.0 (2026-12-07)\n### Features\n- **i18n** — A synthetic language — contributed by @sample-contributor. ([#12](https://github.com/4gray/iptvnator/pull/12))\n';
+    const entry = releasesFromChangelog(source)[0].entries[0];
+    assert.ok(!entry.body.includes('@sample-contributor'));
+    assert.match(entry.body, /A synthetic language\./);
+    assert.deepEqual(entry.pullRequests, [12]);
+    assert.equal(entry.sectionLine, 3);
 });
 
 test('list-nested protocol examples do not become root insertion or summary markers', () => {

@@ -107,6 +107,8 @@ exist. Missing note metadata remains null/unavailable; it is not guessed.
   to the version heading (line 1); the digest fingerprints that section.
   Legacy patch headings, internal details, reverts and the storage migration
   paragraph are retained. Historical `type` can be `revert` or null.
+  Contributor handles are omitted from copied attribution text; original
+  credits remain in the changelog and linked PRs.
 - `source.kind: external` holds curated summaries from published GitHub
   Releases and website posts. `source.sources` records source IDs, kinds, URLs
   and retrieval dates; website sources additionally record a repository path,
@@ -169,6 +171,8 @@ headings, insertion markers, summary boundaries and note fingerprints, including
 fences opened on list-item lines. List continuation fences use their container
 indentation, and nested protocol comments cannot become root markers. Literal
 example text remains in public notes, while example bullets are not backfilled.
+Quoted examples also stay outside structural scanning. Top-level bullets may
+have up to three spaces of indentation; nested lists do not add release entries.
 Surrounding blank lines are removed without changing content indentation. HTML
 comments cannot supply visible notes or headings; standalone protocol comments
 are recognized only outside code and other comments.
@@ -179,6 +183,8 @@ Consumers and `--consume` hash and parse the same bytes on strict reads; modifie
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild
 the manifest while retaining those documents. Writes validate the whole batch.
+Raw bytes are hashed before decoding, invalid UTF-8 is rejected, and unchanged
+file detection compares bytes rather than decoded text.
 The changelog and JSON files are each replaced atomically; the manifest is
 published last. Unlisted JSON files also fail strict reads. An interrupted
 multi-file write is detected by the next strict read; rerun backfill to reconcile

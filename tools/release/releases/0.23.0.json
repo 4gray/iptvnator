@@ -225,7 +225,7 @@
       "id": "changelog:16:a82150e2f04176e9",
       "type": "feature",
       "area": "i18n",
-      "body": "IPTVnator speaks Hungarian, its 19th language — contributed by @htibcsike. ([#1263](https://github.com/4gray/iptvnator/pull/1263), closes [#1192](https://github.com/4gray/iptvnator/issues/1192))",
+      "body": "IPTVnator speaks Hungarian, its 19th language. ([#1263](https://github.com/4gray/iptvnator/pull/1263), closes [#1192](https://github.com/4gray/iptvnator/issues/1192))",
       "issues": [
         1192
       ],

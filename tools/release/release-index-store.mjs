@@ -101,12 +101,10 @@ function manifestAt(filename) {
     return manifest;
 }
 
-function releaseAt(
-    filename,
-    version,
-    content = readFileSync(filename, 'utf8')
-) {
-    const document = JSON.parse(content);
+function releaseAt(filename, version, content = readFileSync(filename)) {
+    const document = JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(content)
+    );
     if (
         document.schemaVersion !== 1 ||
         document.repository !== emptyIndex().repository ||
@@ -164,7 +162,7 @@ export function readIndex(filename, { allowMissing = false } = {}) {
     }
     const releases = manifest.releases.map((descriptor) => {
         const target = path.join(path.dirname(filename), descriptor.file);
-        const content = readFileSync(target, 'utf8');
+        const content = readFileSync(target);
         const release = releaseAt(target, descriptor.version, content);
         if (
             descriptor.sha256 !== digest(content) ||
@@ -227,7 +225,10 @@ export function readReleaseFiles(filename) {
 }
 
 export function writeAtomic(filename, content) {
-    if (existsSync(filename) && readFileSync(filename, 'utf8') === content)
+    if (
+        existsSync(filename) &&
+        readFileSync(filename).equals(Buffer.from(content, 'utf8'))
+    )
         return;
     const temporary = `${filename}.${process.pid}.tmp`;
     writeFileSync(temporary, content, 'utf8');
