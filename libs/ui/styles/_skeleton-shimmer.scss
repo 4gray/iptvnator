@@ -15,6 +15,11 @@
 // block on every frame. Under `prefers-reduced-motion` only the flat base
 // shows.
 //
+// Kill switch, to be removed within two releases: with
+// `localStorage['ui:skeleton-shimmer'] = 'legacy'` the workspace shell marks
+// <html data-legacy-shimmer> and blocks go back to the previous
+// `background-position` sweep.
+//
 // Include `keyframes` once in a component stylesheet that uses `block`:
 // Angular scopes keyframes to the component that declares them. A block
 // owns its `::after` and must not have content of its own.
@@ -32,6 +37,16 @@ $highlight-ink: 9%;
 
         to {
             transform: translateX(100%);
+        }
+    }
+
+    @keyframes skeleton-shimmer-legacy {
+        from {
+            background-position: 200% 0;
+        }
+
+        to {
+            background-position: -200% 0;
         }
     }
 }
@@ -71,9 +86,33 @@ $highlight-ink: 9%;
         pointer-events: none;
     }
 
+    :host-context(html[data-legacy-shimmer]) & {
+        background: linear-gradient(
+            90deg,
+            var(--skeleton-base) 0%,
+            color-mix(
+                    in srgb,
+                    var(--app-on-surface) #{$highlight-ink},
+                    var(--skeleton-base)
+                )
+                50%,
+            var(--skeleton-base) 100%
+        );
+        background-size: 200% 100%;
+        animation: skeleton-shimmer-legacy $duration linear infinite;
+
+        &::after {
+            display: none;
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         &::after {
             display: none;
+        }
+
+        :host-context(html[data-legacy-shimmer]) & {
+            animation: none;
         }
     }
 }
