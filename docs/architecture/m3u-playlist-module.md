@@ -1246,7 +1246,8 @@ These URLs are playlist-scoped by default:
   fallback lookups take the requested source's snapshot when it exists,
   including the name of an archived channel. For caches without a snapshot
   in that scope, the channel row or matching programmes can still establish
-  source ownership.
+  source ownership. The global row's freshness counts only if it belongs to
+  the requested source scope.
 - The playlist details dialog shows enabled EPG URLs with explicit actions to
   refresh, remove, or add a source to global Settings. It also allows adding one
   or more manual playlist-local sources and indicates when additional detected
@@ -2255,8 +2256,9 @@ Refresh marks existing snapshots for that source as archived before writing the
 current channel metadata. It uses cached programme provenance before expiry
 to locate legacy channels that need metadata restored. Active snapshots take
 precedence over archived names during restoration and when channel names match
-within the requested sources, including names that differ only by case. An
-exact XMLTV ID can still select an archived channel.
+within the requested sources, including names that differ only by case.
+When requested sources share an XMLTV ID, lookups of that ID also prefer
+active metadata. An archived snapshot remains available in its own scope.
 If the last active source is removed, an archived source can restore its name.
 Snapshots with no remaining programmes are pruned on refresh. Clear-all removes
 the snapshots too. Freshness only reads timestamps from active snapshots, so an

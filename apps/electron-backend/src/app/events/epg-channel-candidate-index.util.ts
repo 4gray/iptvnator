@@ -8,8 +8,8 @@ export type EpgChannelCandidate = EpgChannelMetadata & { active?: number };
  * O(N + candidates) instead of scanning every candidate for every key — the
  * scan made a 90k-channel playlist block the main process for minutes.
  *
- * ID keys keep the first candidate. Name keys prefer active channels and
- * keep the first candidate when their activity matches.
+ * Candidates for the same ID or name prefer active channels and keep the
+ * first candidate when their activity matches.
  */
 export interface EpgChannelCandidateIndex {
     readonly byId: ReadonlyMap<string, EpgChannelCandidate>;
@@ -28,9 +28,12 @@ export function indexEpgChannelCandidates(
 
     for (const candidate of candidates) {
         const { id, displayName } = candidate;
+        const lowerId = id.toLowerCase();
         const lowerDisplayName = displayName.toLowerCase();
-        keepFirst(byId, id, candidate);
-        keepFirst(byLowerId, id.toLowerCase(), candidate);
+        const foldedIdMatch = byLowerId.get(lowerId);
+        byId.set(id, preferActive(byId.get(id), candidate));
+        if (!foldedIdMatch || foldedIdMatch.id === id)
+            byLowerId.set(lowerId, preferActive(foldedIdMatch, candidate));
         byDisplayName.set(
             displayName,
             preferActive(byDisplayName.get(displayName), candidate)
@@ -76,14 +79,4 @@ function preferActive(
     if (!preferred || (preferred.active === 0 && fallback.active !== 0))
         return fallback;
     return preferred;
-}
-
-function keepFirst(
-    map: Map<string, EpgChannelCandidate>,
-    key: string,
-    candidate: EpgChannelCandidate
-): void {
-    if (!map.has(key)) {
-        map.set(key, candidate);
-    }
 }

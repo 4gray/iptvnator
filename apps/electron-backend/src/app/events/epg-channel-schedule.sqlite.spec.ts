@@ -128,11 +128,59 @@ describe('EpgQueryService single-channel schedule window', () => {
         expect(await service.resolveChannelMetadata([archiveName], north)).toEqual({
             [archiveName]: { id: sharedId, displayName: archiveName, iconUrl: null },
         });
+        const sharedIdAlias = sharedId.toUpperCase();
+        const sharedMetadata = await service.resolveChannelMetadata(
+            [sharedId, sharedIdAlias],
+            { sourceUrls: [first, second] }
+        );
+        const activeMetadata = {
+            id: sharedId,
+            displayName: activeName,
+            iconUrl: null,
+        };
+        expect(sharedMetadata).toEqual({
+            [sharedId]: activeMetadata,
+            [sharedIdAlias]: activeMetadata,
+        });
         const archive = await service.getChannelPrograms(archiveName, north);
         expect(archive.map(({ title }) => title)).toEqual(['North Archive']);
         const live = await service.getCurrentProgramsBatch([activeName, archiveName], south);
         expect(live[activeName]?.title).toBe('South Live');
         expect(live[archiveName]).toBeNull();
+    });
+
+    it('does not use another source’s freshness to rank pre-snapshot archive names', async () => {
+        const first = 'https://guide.example/legacy-north.xml';
+        const second = 'https://guide.example/legacy-south.xml';
+        const archiveId = 'legacy-lineup-a';
+        const liveId = 'legacy-lineup-z';
+        const name = 'Synthetic Nightline';
+        const nowMs = Date.now();
+        const north = { sourceUrls: [first], nowMs };
+        refreshChannel(first, archiveId, name, 'North Archive', nowMs, -48);
+        refreshChannel(second, archiveId, name, 'South Live', nowMs, -1);
+        const sqlite = new Database(shared.getDatabasePath());
+        try {
+            // Model a retained programme from before per-source snapshots
+            // existed, with the global channel still owned by another feed.
+            sqlite
+                .prepare(
+                    'DELETE FROM epg_channel_sources WHERE source_url = ? AND channel_id = ?'
+                )
+                .run(first, archiveId);
+        } finally {
+            sqlite.close();
+        }
+        refreshChannel(first, liveId, name, 'North Live', nowMs, -1);
+
+        const metadata = await service.resolveChannelMetadata([name], north);
+        expect(metadata[name]?.id).toBe(liveId);
+        const current = await service.getCurrentProgramsBatch([name], north);
+        expect(current[name]?.title).toBe('North Live');
+        const schedule = await service.getChannelPrograms(name, north);
+        expect(schedule.map(({ title }) => title)).toEqual(['North Live']);
+        const archive = await service.getChannelPrograms(archiveId, north);
+        expect(archive.map(({ title }) => title)).toEqual(['North Archive']);
     });
 
     function search(term: string, limit = 50) {

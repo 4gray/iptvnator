@@ -914,18 +914,22 @@ export class EpgQueryService {
             sql`${snapshot.iconUrl}`,
             sql`${channel.iconUrl}`
         );
-        const updatedAt = sourceValue<string | null>(
-            sql`${snapshot.updatedAt}`,
-            sql`${channel.updatedAt}`
+        // A legacy programme may prove ownership without proving that this
+        // source supplied the global row's metadata or its freshness.
+        const fallbackActive = scoped
+            ? sql`CASE WHEN ${inArray(channel.sourceUrl, sourceUrls)}
+                  AND ${channel.updatedAt} IS NOT NULL THEN 1 ELSE 0 END`
+            : sql`${channel.updatedAt} IS NOT NULL`;
+        const active = sourceValue<number>(
+            sql`${snapshot.updatedAt} IS NOT NULL`,
+            fallbackActive
         );
         const query = db
             .select({
                 id: channel.id,
                 displayName,
                 iconUrl,
-                active: options.legacyOnly
-                    ? sql<number>`0`
-                    : sql<number>`(${updatedAt}) IS NOT NULL`,
+                active: options.legacyOnly ? sql<number>`0` : active,
             })
             .from(channel);
         const scope = this.withChannelSourceScope(
