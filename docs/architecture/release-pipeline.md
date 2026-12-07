@@ -63,7 +63,13 @@ untagged changelog import created during interrupted preparation can be promoted
 back to original notes only when its complete entries match the current notes.
 The same full-batch check protects a surviving section when its archive write
 was interrupted, including when the old record is absent or only a preview.
-A section newer than a prepared archive also requires the complete current batch. Index-only
+A section newer than a prepared archive also requires the complete current batch.
+Generation saves a hidden `release-notes-digest` fingerprint of the original note
+batch in the changelog. Recovery requires that proof before allowing automatically
+resolved commit/PR links to change after committing or rebasing the notes. Authored
+type, area, prose, issues, filenames, highlights and screenshots must still match.
+Legacy sections without that proof retain strict reference comparison. Public
+extraction omits the fingerprint. Index-only
 previews of existing versions require a separate output directory. Unchanged
 release files are not rewritten. Generation and checks stay offline.
 
@@ -133,15 +139,19 @@ writing. Prepared note-backed releases, including legacy records without the
 preparation flag, must still have every archived entry in the detailed changelog
 section after source notes are consumed, with a heading date matching the archive.
 When a GitHub summary marker is present, note-batch matching uses the detailed
-entries below it; categorized editorial summary bullets do not count as notes.
+entries below it; categorized editorial summary bullets do not count as notes
+or historical backfill entries. Backfill retains their original section-relative
+line numbers. A following H1 or legacy H2 version heading ends the current release;
+ordinary H2 subsections stay inside it.
 Consumption also requires matching dates. While original notes remain, regenerate
 with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
 previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.
 Consumers and `--consume` use strict reads; modified or missing release files
 stop consumption before any note is deleted. A missing manifest alongside
 surviving release documents refuses normal generation; use backfill to rebuild
-the manifest while retaining those documents. Writes validate the whole batch
-and replace each file atomically, publishing the manifest last. Unlisted JSON files also fail strict reads. An interrupted
+the manifest while retaining those documents. Writes validate the whole batch.
+The changelog and JSON files are each replaced atomically; the manifest is
+published last. Unlisted JSON files also fail strict reads. An interrupted
 multi-file write is detected by the next strict read; rerun backfill to reconcile
 valid documents before continuing. If only the changelog was written, regenerate
 it from the complete original notes after backfill to restore note metadata.
@@ -338,7 +348,8 @@ For a large release, add a compact GitHub summary with a link to the full
 changelog at the top of the generated version section, followed by a blank
 line, `<!-- end-github-summary -->`, and another blank line. Public extraction
 uses that summary, leaving room for GitHub's generated PR and contributor
-list. The complete authored notes stay in the committed changelog. Without
+list. If the summary is empty, public extraction falls back to the detailed public
+notes and still excludes internal changes. The complete authored notes stay in the committed changelog. Without
 the marker, the tag build uses the full public section as usual.
 
 The `v*` tag build creates a **draft** GitHub release.

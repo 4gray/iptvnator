@@ -4,18 +4,24 @@ import {
     assertNotesIndexed,
     digest,
     emptyIndex,
+    noteFingerprint,
     upsertRelease,
     validateReleaseIdentity,
 } from './release-index.mjs';
 import { REPO_URL } from './release-notes.mjs';
-import { renderChangelogSection } from './release-notes-render.mjs';
+import {
+    formatReferences,
+    oneLine,
+    renderChangelogSection,
+} from './release-notes-render.mjs';
 import {
     extractSection,
+    RELEASE_HEADING,
+    readNoteFingerprint,
+    withNoteFingerprint,
     splitGithubSummary,
 } from './extract-changelog-section.mjs';
 
-const RELEASE_HEADING =
-    /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
 const INTERNAL_SUMMARY = /^\s*<summary>\s*Internal changes\s*<\/summary>\s*$/;
 const TYPES = new Map([
     ['Features', 'feature'],
@@ -129,6 +135,9 @@ export function releasesFromChangelog(changelog) {
         seen.add(heading.version);
         const end = headings[index + 1]?.index ?? lines.length;
         const section = lines.slice(heading.index, end);
+        const { detailed, detailedOffset } = splitGithubSummary(
+            section.slice(1).join('\n')
+        );
         return {
             version: heading.version,
             date: heading.date,
@@ -138,7 +147,7 @@ export function releasesFromChangelog(changelog) {
                 path: 'CHANGELOG.md',
                 digest: digest(section.join('\n').trim()),
             },
-            entries: parseEntries(section.slice(1), 1),
+            entries: parseEntries(detailed.split('\n'), 1 + detailedOffset),
         };
     });
 }
@@ -171,6 +180,22 @@ export function backfillIndex(changelog, index = emptyIndex()) {
     return index;
 }
 
+function preparedEntries(changelog, version) {
+    const extracted = extractSection(changelog, version);
+    if (extracted === null) {
+        throw new Error(
+            `Changelog for ${version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
+        );
+    }
+    return {
+        entries: parseEntries(
+            splitGithubSummary(extracted).detailed.split('\n'),
+            1
+        ),
+        fingerprint: readNoteFingerprint(extracted),
+    };
+}
+
 /** Editorial introductions may change, but every generated note must remain. */
 export function assertChangelogMatchesNotes(
     changelog,
@@ -178,10 +203,18 @@ export function assertChangelogMatchesNotes(
     { exact = false, checkDate = false } = {}
 ) {
     const expected = releasesFromChangelog(generatedSection)[0];
-    const extracted = extractSection(changelog, expected.version);
-    if (extracted === null) {
+    const { entries: actual, fingerprint } = preparedEntries(
+        changelog,
+        expected.version
+    );
+    const expectedFingerprint = readNoteFingerprint(generatedSection);
+    if (
+        fingerprint &&
+        expectedFingerprint &&
+        fingerprint !== expectedFingerprint
+    ) {
         throw new Error(
-            `Changelog for ${expected.version} is missing or stale for the tag build extractor. Regenerate its level-one release heading before --consume.`
+            `Changelog for ${expected.version} is missing or stale for its archived note metadata. Regenerate the changelog and index together.`
         );
     }
     if (
@@ -194,8 +227,6 @@ export function assertChangelogMatchesNotes(
             `Changelog for ${expected.version} has a missing or stale release date; expected ${expected.date}. Regenerate the changelog and index together.`
         );
     }
-    const { detailed } = splitGithubSummary(extracted);
-    const actual = parseEntries(detailed.split('\n'), 1);
     if (exact && actual.length !== expected.entries.length) {
         throw new Error(
             `Changelog for ${expected.version} differs from the complete note batch; cannot recover its index.`
@@ -215,12 +246,84 @@ export function assertChangelogMatchesNotes(
     }
 }
 
+/** Recovery keeps authored prose/issues exact while Git-derived links may change. */
+export function assertChangelogRecoversNotes(
+    changelog,
+    notes,
+    version,
+    links = new Map()
+) {
+    const { entries, fingerprint } = preparedEntries(changelog, version);
+    if (!fingerprint) {
+        const date = releasesFromChangelog(changelog).find(
+            (release) => release.version === version
+        ).date;
+        assertChangelogMatchesNotes(
+            changelog,
+            renderChangelogSection(notes, { version, date, links }),
+            { exact: true }
+        );
+        return;
+    }
+    if (fingerprint !== noteFingerprint(notes)) {
+        throw new Error(
+            `Changelog for ${version} differs from the complete note batch; cannot recover its index.`
+        );
+    }
+    const choices = notes.map((note) =>
+        entries.flatMap((entry, index) => {
+            if (entry.type !== note.type || entry.area !== note.area) return [];
+            const references = [
+                null,
+                ...entry.pullRequests.map((pr) => ({ pr })),
+                ...entry.commits.map((commit) => ({ commit })),
+            ];
+            return references.some(
+                (reference) =>
+                    entry.body ===
+                    oneLine(note.body) +
+                        formatReferences(
+                            note,
+                            reference
+                                ? new Map([[note.sourcePath, reference]])
+                                : new Map()
+                        )
+            )
+                ? [index]
+                : [];
+        })
+    );
+    const assigned = new Map();
+    const assign = (note, seen) => {
+        for (const entry of choices[note]) {
+            if (seen.has(entry)) continue;
+            seen.add(entry);
+            if (!assigned.has(entry) || assign(assigned.get(entry), seen)) {
+                assigned.set(entry, note);
+                return true;
+            }
+        }
+        return false;
+    };
+    if (
+        entries.length !== notes.length ||
+        notes.some((_, index) => !assign(index, new Set()))
+    ) {
+        throw new Error(
+            `Changelog for ${version} differs from the complete note batch; cannot recover its index.`
+        );
+    }
+}
+
 export function indexedChangelogSection(release) {
-    return renderChangelogSection(archivedNotes(release), {
-        version: release.version,
-        date: release.date,
-        links: archivedLinks(release),
-    });
+    return withNoteFingerprint(
+        renderChangelogSection(archivedNotes(release), {
+            version: release.version,
+            date: release.date,
+            links: archivedLinks(release),
+        }),
+        release.source.digest
+    );
 }
 
 /** A prepared archive is useful only while the tag build can still read its notes. */

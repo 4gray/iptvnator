@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
 import {
     backfillIndex,
+    assertChangelogRecoversNotes,
     releasesFromChangelog,
 } from './release-index-changelog.mjs';
 import {
@@ -999,5 +1000,304 @@ test('date corrections require synchronizing the archived release before checkin
         '2026-12-02'
     );
     assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
+});
+
+test('prepared note checks stop at legacy H2 releases without treating H2 feature sections as releases', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'CHANGELOG.md');
+    writeFileSync(
+        filename,
+        '# Changelog\n<!-- next-release -->\n## 1.2.0 (2026-12-01)\n### Features\n- **playback** — Choose a track.\n'
+    );
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const original = readFileSync(filename, 'utf8').replace(
+        '### Features',
+        '## Features'
+    );
+    writeFileSync(filename, original);
+    assert.equal(run(dir, 'build-release-index.mjs', ['--check']).status, 0);
+    writeFileSync(
+        filename,
+        original.replace('- **playback** — Choose a track.', '')
+    );
+    assert.equal(
+        extractPublicSection(readFileSync(filename, 'utf8'), '1.3.0'),
+        '## Features'
+    );
+    for (const [script, args] of [
+        ['build-release-index.mjs', ['--check']],
+        ['build-release-notes.mjs', ['--consume']],
+    ]) {
+        const result = run(dir, script, args);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Changelog.*missing or stale/);
+    }
+    assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+});
+
+test('historical backfill excludes categorized summary bullets while retaining detailed source lines', () => {
+    const body =
+        '# 1.3.0 (2026-12-07)\n\n## Features\n\n- **playback** — Choose a track.\n- **playback** — An editorial summary only.\n\n<!-- end-github-summary -->\n\n### Features\n\n- **playback** — Choose a track.\n';
+    const line =
+        body.split('\n').lastIndexOf('- **playback** — Choose a track.') + 1;
+    for (const source of [body, body.replaceAll('\n', '\r\n')]) {
+        const record = releasesFromChangelog(source)[0];
+        assert.equal(record.entries.length, 1);
+        assert.equal(record.entries[0].sectionLine, line);
+        assert.equal(
+            body.split('\n')[record.entries[0].sectionLine - 1],
+            '- **playback** — Choose a track.'
+        );
+    }
+    const dir = fixture();
+    writeFileSync(path.join(dir, 'CHANGELOG.md'), body);
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    const manifest = JSON.parse(
+        readFileSync(path.join(dir, 'tools/release/release-index.json'), 'utf8')
+    );
+    assert.equal(manifest.releases[0].entryCount, 1);
+    const exported = run(dir, 'build-release-index.mjs', ['--export']);
+    assert.equal(exported.status, 0, exported.stderr);
+    assert.equal(
+        JSON.parse(exported.stdout).releases[0].entries[0].sectionLine,
+        line
+    );
+});
+
+test('interrupted preparation recovers an unchanged batch after Git commit or PR references change', () => {
+    for (const mode of ['new-commit', 'amended-commit', 'changed-pr']) {
+        const dir = fixture();
+        const git = (args) => {
+            const result = spawnSync(
+                'git',
+                [
+                    '-c',
+                    'user.name=Example Maintainer',
+                    '-c',
+                    'user.email=maintainer@example.test',
+                    '-c',
+                    'commit.gpgsign=false',
+                    ...args,
+                ],
+                { cwd: dir, encoding: 'utf8' }
+            );
+            assert.equal(result.status, 0, result.stderr);
+            return result.stdout.trim();
+        };
+        git(['init', '--quiet']);
+        const note = path.join(dir, '.changes/audio.md');
+        const text =
+            '---\ntype: feature\narea: playback\nhighlight: Audio choices\nissues: [9]\n---\nChoose a track. See [#99](https://github.com/4gray/iptvnator/pull/99).';
+        writeFileSync(note, text);
+        if (mode !== 'new-commit') {
+            git(['add', '.changes/audio.md']);
+            git([
+                'commit',
+                '--quiet',
+                '-m',
+                mode === 'changed-pr'
+                    ? 'test: add synthetic note (#12)'
+                    : 'test: add synthetic note',
+            ]);
+        }
+        assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+        const filename = path.join(dir, 'tools/release/release-index.json');
+        const previous = readIndex(filename);
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        writeIndex(filename, previous);
+        rmSync(path.join(dir, 'tools/release/releases/1.3.0.json'));
+        if (mode === 'new-commit') {
+            git(['add', '.changes/audio.md']);
+            git([
+                'commit',
+                '--quiet',
+                '-m',
+                'test: commit synthetic note after preparation',
+            ]);
+        } else {
+            git([
+                'commit',
+                '--quiet',
+                '--amend',
+                '-m',
+                mode === 'changed-pr'
+                    ? 'test: add synthetic note (#13)'
+                    : 'test: amend synthetic note without changing its content',
+            ]);
+        }
+        const currentCommit = git(['rev-parse', 'HEAD']);
+        assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+        const saved = readFileSync(filename, 'utf8');
+        writeFileSync(note, text.replace('issues: [9]', 'issues: [10]'));
+        const changedIssue = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(changedIssue.status, 1);
+        assert.match(changedIssue.stderr, /complete note batch/);
+        assert.equal(readFileSync(filename, 'utf8'), saved);
+        writeFileSync(note, text);
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 0, `${mode}: ${result.stderr}`);
+        const entry = readIndex(filename).releases[0].entries[0];
+        assert.equal(entry.highlight, 'Audio choices');
+        assert.deepEqual(entry.issues, [9]);
+        assert.deepEqual(entry.commits, [currentCommit]);
+        assert.deepEqual(entry.pullRequests, mode === 'changed-pr' ? [13] : []);
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--consume']).status,
+            0
+        );
+    }
+});
+
+test('recovery matches duplicate prose to authored and generated Git references without depending on order', () => {
+    const commit = 'a'.repeat(40);
+    const link = `([aaaaaaa](${repo}/commit/${commit}))`;
+    const plain = parseNote(
+        '---\ntype: feature\narea: playback\n---\nChoose a track.',
+        '.changes/plain.md'
+    );
+    const authored = parseNote(
+        `---\ntype: feature\narea: playback\n---\nChoose a track. ${link}`,
+        '.changes/authored.md'
+    );
+    const fingerprint = releaseFromNotes([plain, authored], {
+        version: '1.3.0',
+        date: '2026-12-07',
+    }).source.digest;
+    const source = `# 1.3.0 (2026-12-07)\n### Features\n- **playback** — Choose a track. ${link}\n- **playback** — Choose a track.\n\n<!-- release-notes-digest: ${fingerprint} -->`;
+    assert.doesNotThrow(() =>
+        assertChangelogRecoversNotes(source, [plain, authored], '1.3.0')
+    );
+    assert.throws(
+        () =>
+            assertChangelogRecoversNotes(
+                source,
+                [
+                    plain,
+                    {
+                        ...authored,
+                        body: authored.body.replaceAll(
+                            'a'.repeat(40),
+                            'b'.repeat(40)
+                        ),
+                    },
+                ],
+                '1.3.0'
+            ),
+        /complete note batch/
+    );
+});
+
+test('empty GitHub summaries fall back to detailed public notes while keeping internal notes private', () => {
+    for (const hasPublic of [true, false]) {
+        const dir = fixture();
+        if (!hasPublic) rmSync(path.join(dir, '.changes/audio.md'));
+        writeFileSync(
+            path.join(dir, '.changes/internal.md'),
+            '---\ntype: internal\narea: build\n---\nPreserve synthetic build details.'
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const filename = path.join(dir, 'CHANGELOG.md');
+        const original = readFileSync(filename, 'utf8');
+        const heading = original
+            .split('\n')
+            .find((line) => line.startsWith('# 1.3.0 '));
+        const changed = original.replace(
+            heading,
+            heading + '\n\n<!-- end-github-summary -->'
+        );
+        writeFileSync(filename, changed);
+        const publicBody = extractPublicSection(changed, '1.3.0');
+        if (hasPublic) assert.match(publicBody, /Choose a track/);
+        else assert.equal(publicBody, '');
+        assert.ok(!publicBody.includes('Preserve synthetic build details'));
+        assert.ok(!publicBody.includes('release-notes-digest'));
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--consume']).status,
+            0
+        );
+    }
+});
+
+test('recovery cannot treat a removed authored trailing Git link as a generated reference', () => {
+    const body = `Choose a track. ([#99](${repo}/pull/99))`;
+    const note = parseNote(
+        `---\ntype: feature\narea: playback\n---\n${body}`,
+        '.changes/authored.md'
+    );
+    const fingerprint = releaseFromNotes([note], {
+        version: '1.3.0',
+        date: '2026-12-07',
+    }).source.digest;
+    const source = `# 1.3.0 (2026-12-07)\n### Features\n- **playback** — ${body}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
+    assert.throws(
+        () =>
+            assertChangelogRecoversNotes(
+                source,
+                [{ ...note, body: 'Choose a track.' }],
+                '1.3.0'
+            ),
+        /complete note batch/
+    );
+});
+
+test('invalid or duplicate batch fingerprints stop checking and consumption before deletion', () => {
+    const dir = fixture();
+    assert.equal(
+        run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
+        0
+    );
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const original = readFileSync(filename, 'utf8');
+    const marker = original.match(
+        /^<!-- release-notes-digest: [a-f0-9]{64} -->$/m
+    )[0];
+    const manifestPath = path.join(dir, 'tools/release/release-index.json');
+    const savedManifest = readFileSync(manifestPath, 'utf8');
+    for (const changed of [
+        original.replace(marker, '<!-- release-notes-digest: invalid -->'),
+        original.replace(marker, marker + '\n' + marker),
+    ]) {
+        writeFileSync(filename, changed);
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 1);
+            assert.match(
+                result.stderr,
+                /Invalid or duplicate changelog note-batch fingerprint/
+            );
+        }
+        assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+        assert.equal(readFileSync(manifestPath, 'utf8'), savedManifest);
+    }
+    writeFileSync(filename, original);
     assert.equal(run(dir, 'build-release-notes.mjs', ['--consume']).status, 0);
 });

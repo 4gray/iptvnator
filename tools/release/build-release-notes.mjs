@@ -28,6 +28,7 @@ import {
 import { loadNotes } from './release-notes.mjs';
 import {
     assertChangelogMatchesNotes,
+    assertChangelogRecoversNotes,
     backfillIndex,
     indexedChangelogSection,
     releasesFromChangelog,
@@ -35,16 +36,19 @@ import {
 import {
     assertSeparateIndexPath,
     readIndex,
+    writeAtomic,
     writeIndex,
 } from './release-index-store.mjs';
 import {
     archivedNotes,
     assertNotesIndexed,
     INDEX_PATH,
+    noteFingerprint,
     releaseFromNotes,
     upsertRelease,
 } from './release-index.mjs';
 import { manifestSlugs } from './screenshot-guards.mjs';
+import { withNoteFingerprint } from './extract-changelog-section.mjs';
 import { renderBlogScaffold } from './release-notes-blog.mjs';
 import {
     releaseSlug,
@@ -246,7 +250,7 @@ function writeChangelog(section, version) {
         );
     }
 
-    writeFileSync(CHANGELOG_PATH, content, 'utf8');
+    writeAtomic(CHANGELOG_PATH, content);
 
     return CHANGELOG_PATH;
 }
@@ -322,15 +326,7 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
                     (existing.source.kind === 'notes' &&
                         existing.source.changelogPrepared === false))))
     ) {
-        assertChangelogMatchesNotes(
-            changelog,
-            renderChangelogSection(notes, {
-                version,
-                date: options.date,
-                links,
-            }),
-            { exact: true }
-        );
+        assertChangelogRecoversNotes(changelog, notes, version, links);
         return;
     }
     if (
@@ -358,15 +354,7 @@ function assertWritableRelease(options, version, indexPath, notes, links) {
                 );
             } catch {
                 // Otherwise the section may be newer than the archive after an interrupted write.
-                assertChangelogMatchesNotes(
-                    changelog,
-                    renderChangelogSection(notes, {
-                        version,
-                        date: options.date,
-                        links,
-                    }),
-                    { exact: true }
-                );
+                assertChangelogRecoversNotes(changelog, notes, version, links);
             }
         }
     }
@@ -500,7 +488,10 @@ function main() {
                         options.previous ?? detectPreviousVersion(),
                     links,
                 });
-                const target = writeChangelog(section, version);
+                const target = writeChangelog(
+                    withNoteFingerprint(section, noteFingerprint(notes)),
+                    version
+                );
                 console.log(`Updated ${path.relative(workspaceRoot, target)}`);
             }
             writeIndex(indexPath, index);

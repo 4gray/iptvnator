@@ -24,10 +24,14 @@ const workspaceRoot = path.resolve(
     '../..'
 );
 
+export const RELEASE_HEADING =
+    /^#{1,2}\s+(?:\[(\d+\.\d+\.\d+)\]\([^\n]*\)|(\d+\.\d+\.\d+))\s+\((\d{4}-\d{2}-\d{2})\)\s*$/;
+
+const NOTE_FINGERPRINT = /^<!-- release-notes-digest: (.*?) -->$/gm;
+
 const INTERNAL_DETAILS_BLOCK =
     /(?:^|\n\n)<details>\n<summary>Internal changes<\/summary>\n\n[\s\S]*?\n\n<\/details>(?=\n\n|$)/g;
-const CLI_USAGE =
-    'Usage: extract-changelog-section.mjs [--public] <version>';
+const CLI_USAGE = 'Usage: extract-changelog-section.mjs [--public] <version>';
 
 /**
  * @param {string} changelog full CHANGELOG.md content
@@ -55,24 +59,50 @@ export function extractSection(changelog, version) {
     let end = lines.length;
 
     for (let index = start + 1; index < lines.length; index += 1) {
-        if (/^#\s/.test(lines[index])) {
+        if (/^#\s/.test(lines[index]) || RELEASE_HEADING.test(lines[index])) {
             end = index;
             break;
         }
     }
 
-    return lines.slice(start + 1, end).join('\n').trim();
+    return lines
+        .slice(start + 1, end)
+        .join('\n')
+        .trim();
 }
 
 /** Recognize a standalone summary boundary, including an empty detailed appendix. */
 export function splitGithubSummary(section) {
     const marker =
         /(?:^|\n)[ \t]*<!-- end-github-summary -->[ \t]*(?=\n|$)/.exec(section);
-    if (!marker) return { summary: null, detailed: section };
+    if (!marker) return { summary: null, detailed: section, detailedOffset: 0 };
     return {
         summary: section.slice(0, marker.index).trim(),
-        detailed: section.slice(marker.index + marker[0].length).trim(),
+        detailed: section.slice(marker.index + marker[0].length),
+        detailedOffset:
+            section.slice(0, marker.index + marker[0].length).split('\n')
+                .length - 1,
     };
+}
+
+/** Proof of authored note metadata, independent of later Git reference resolution. */
+export function readNoteFingerprint(section) {
+    const proofs = [...section.matchAll(NOTE_FINGERPRINT)];
+    if (
+        proofs.length > 1 ||
+        (proofs.length === 1 && !/^[a-f0-9]{64}$/.test(proofs[0][1]))
+    ) {
+        throw new Error(
+            'Invalid or duplicate changelog note-batch fingerprint.'
+        );
+    }
+    return proofs[0]?.[1] ?? null;
+}
+
+export function withNoteFingerprint(section, fingerprint) {
+    if (!/^[a-f0-9]{64}$/.test(fingerprint))
+        throw new Error('Invalid note-batch fingerprint.');
+    return `${section.replace(NOTE_FINGERPRINT, '').trim()}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
 }
 
 /**
@@ -84,18 +114,21 @@ export function extractPublicSection(changelog, version) {
     const section = extractSection(changelog, version);
 
     if (section === null) return null;
-    return (splitGithubSummary(section).summary ?? section)
-        .replace(INTERNAL_DETAILS_BLOCK, '')
-        .trim();
+    const { summary, detailed } = splitGithubSummary(section);
+    const publicText = (body) =>
+        body
+            .replace(NOTE_FINGERPRINT, '')
+            .trim()
+            .replace(INTERNAL_DETAILS_BLOCK, '')
+            .trim();
+    return publicText(summary ?? '') || publicText(detailed);
 }
 
 export function parseExtractArguments(args) {
     const publicFlagCount = args.filter(
         (argument) => argument === '--public'
     ).length;
-    const positional = args.filter(
-        (argument) => argument !== '--public'
-    );
+    const positional = args.filter((argument) => argument !== '--public');
 
     if (
         publicFlagCount > 1 ||
@@ -161,9 +194,8 @@ export function runExtractorProcess(args, readChangelog) {
 
 function main() {
     const changelogPath = path.join(workspaceRoot, 'CHANGELOG.md');
-    const result = runExtractorProcess(
-        process.argv.slice(2),
-        () => readFileSync(changelogPath, 'utf8')
+    const result = runExtractorProcess(process.argv.slice(2), () =>
+        readFileSync(changelogPath, 'utf8')
     );
 
     process.stdout.write(result.stdout);

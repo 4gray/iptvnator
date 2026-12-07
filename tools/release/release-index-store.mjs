@@ -221,7 +221,7 @@ export function readReleaseFiles(filename) {
     return index;
 }
 
-function writeAtomic(filename, content) {
+export function writeAtomic(filename, content) {
     if (existsSync(filename) && readFileSync(filename, 'utf8') === content)
         return;
     const temporary = `${filename}.${process.pid}.tmp`;
