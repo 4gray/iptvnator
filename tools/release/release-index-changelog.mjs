@@ -16,6 +16,7 @@ import {
     extractSection,
     extractPublicSection,
     INTERNAL_SUMMARY,
+    internalDetailsRanges,
     RELEASE_HEADING,
     releaseSectionEnd,
     readNoteFingerprint,
@@ -52,6 +53,7 @@ function parseEntries(lines, offset) {
     const entries = [];
     let type = null;
     const rows = markdownLines(lines);
+    const privateRanges = internalDetailsRanges(rows);
     let include = !rows.some(
         ({ root }) =>
             root !== null &&
@@ -92,18 +94,24 @@ function parseEntries(lines, offset) {
             continue;
         }
         if (!line.trim() && original.trim()) continue;
-        const heading = root !== null ? line.match(/^#{2,6}\s+(.+)$/) : null;
-        const internal = root !== null && root.trim() === INTERNAL_SUMMARY;
+        const heading = root?.match(/^#{2,6}\s+(.+)$/);
+        const title = heading?.[1].replace(/[ \t]+#+[ \t]*$/, '').trim();
+        const summary = root?.trim() === INTERNAL_SUMMARY;
+        const privateBlock = privateRanges.some(
+            ({ start, end }) => index > start && index < end
+        );
+        const internal = summary && privateBlock;
         if (
             heading ||
-            internal ||
+            summary ||
             (root !== null && /^\s*<\/?details>/.test(line)) ||
             !line.trim()
         ) {
             flush();
-            if (heading || internal) {
-                type = internal ? 'internal' : (TYPES.get(heading[1]) ?? null);
-                include = internal || TYPES.has(heading[1]);
+            if (heading || summary) {
+                type = internal ? 'internal' : (TYPES.get(title) ?? null);
+                if (type === 'internal' && !privateBlock) type = null;
+                include = summary || TYPES.has(title);
             }
             if (/^\s*<\/details>/.test(line)) {
                 type = null;

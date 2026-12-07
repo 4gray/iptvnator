@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    readFileSync,
+    readdirSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -141,7 +147,7 @@ test('a comment opener authored in a note cannot hide other archived notes from 
     );
     assert.equal(
         run(dir, 'build-release-notes.mjs', ['--format', 'changelog']).status,
-        0
+        1
     );
     for (const [script, args] of [
         ['build-release-index.mjs', ['--check']],
@@ -152,6 +158,155 @@ test('a comment opener authored in a note cannot hide other archived notes from 
         assert.match(result.stderr, /missing|stale/);
         for (const name of ['audio.md', 'second.md'])
             assert.ok(existsSync(path.join(dir, '.changes', name)));
+    }
+});
+
+test('orphaned internal summaries and public internal headings cannot authorize consumption', () => {
+    for (const summary of [
+        '<summary>Internal changes</summary>',
+        '### Internal',
+    ]) {
+        const dir = fixture();
+        writeFileSync(
+            path.join(dir, '.changes/audio.md'),
+            '---\ntype: internal\narea: build\n---\nSynthetic private maintenance.'
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--format', 'changelog'])
+                .status,
+            0
+        );
+        const filename = path.join(dir, 'CHANGELOG.md');
+        writeFileSync(
+            filename,
+            readFileSync(filename, 'utf8')
+                .replace(
+                    '<details>\n<summary>Internal changes</summary>',
+                    summary
+                )
+                .replace('</details>', '')
+        );
+        for (const [script, args] of [
+            ['build-release-index.mjs', ['--check']],
+            ['build-release-notes.mjs', ['--consume']],
+        ]) {
+            const result = run(dir, script, args);
+            assert.equal(result.status, 1, result.stderr);
+            assert.match(result.stderr, /missing|stale/);
+            assert.ok(existsSync(path.join(dir, '.changes/audio.md')));
+        }
+    }
+});
+
+test('invalid proposed changelogs leave the archive untouched and allow corrected notes to regenerate', () => {
+    for (const prepared of [false, true]) {
+        const dir = fixture();
+        assert.equal(
+            run(
+                dir,
+                prepared
+                    ? 'build-release-notes.mjs'
+                    : 'build-release-index.mjs',
+                prepared ? ['--format', 'changelog'] : []
+            ).status,
+            0
+        );
+        const paths = [
+            'CHANGELOG.md',
+            'tools/release/release-index.json',
+            ...readdirSync(path.join(dir, 'tools/release/releases')).map(
+                (name) => `tools/release/releases/${name}`
+            ),
+        ];
+        const before = paths.map((name) =>
+            readFileSync(path.join(dir, name), 'utf8')
+        );
+        writeFileSync(
+            path.join(dir, '.changes/audio.md'),
+            '---\ntype: feature\narea: playback\n---\nChoose another track. <!-- editorial comment -->'
+        );
+        assert.equal(
+            run(dir, 'build-release-notes.mjs', ['--validate']).status,
+            0
+        );
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 1, result.stderr);
+        assert.deepEqual(
+            paths.map((name) => readFileSync(path.join(dir, name), 'utf8')),
+            before
+        );
+        assert.equal(
+            existsSync(path.join(dir, 'tools/release/releases/1.3.0.json')),
+            prepared
+        );
+        writeFileSync(
+            path.join(dir, '.changes/audio.md'),
+            '---\ntype: feature\narea: playback\n---\nChoose another track.'
+        );
+        const corrected = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(corrected.status, 0, corrected.stderr);
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+    }
+});
+
+test('indented legacy headings remain distinct releases during extraction, replacement and backfill', () => {
+    const dir = fixture();
+    const filename = path.join(dir, 'CHANGELOG.md');
+    const source = readFileSync(filename, 'utf8').replace(
+        /^(#{1,2}) (?=\[?\d)/gm,
+        '  $1 '
+    );
+    writeFileSync(filename, source);
+    const records = releasesFromChangelog(source);
+    assert.deepEqual(
+        records.map((record) => record.version),
+        ['1.2.0', '1.1.1', '1.1.0']
+    );
+    assert.equal(records[0].entries.length, 2);
+    assert.equal(records[1].entries.length, 3);
+    assert.ok(
+        !extractPublicSection(source, '1.2.0').includes('Keep the guide')
+    );
+    assert.equal(run(dir, 'build-release-index.mjs').status, 0);
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const result = run(dir, 'build-release-notes.mjs', [
+            '--format',
+            'changelog',
+        ]);
+        assert.equal(result.status, 0, result.stderr);
+        assert.ok(
+            readFileSync(filename, 'utf8').endsWith(
+                source.slice(source.indexOf('  # [1.2.0]'))
+            )
+        );
+        assert.equal(
+            run(dir, 'build-release-index.mjs', ['--check']).status,
+            0
+        );
+    }
+});
+
+test('visible category titles tolerate trailing whitespace, comments and closing hashes', () => {
+    for (const heading of [
+        '### Fixes   ',
+        '  ### Fixes <!-- annotation -->',
+        '### Fixes ###',
+    ]) {
+        const records = releasesFromChangelog(
+            `# 1.2.0 (2026-12-07)\n${heading}\n- **playback** — A visible fix.\n`
+        );
+        assert.equal(records[0].entries.length, 1, heading);
+        assert.equal(records[0].entries[0].type, 'fix');
+        assert.equal(records[0].entries[0].body, 'A visible fix.');
     }
 });
 

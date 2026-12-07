@@ -235,13 +235,17 @@ function resolveVersion(options) {
     return version;
 }
 
-function writeChangelog(section, version) {
+function writeChangelog(section, version, release) {
     const { content, replaced } = upsertChangelogSection(
         readFileSync(CHANGELOG_PATH, 'utf8'),
         section,
         version,
         CHANGELOG_MARKER
     );
+    assertChangelogMatchesNotes(content, release, {
+        exact: true,
+        checkDate: true,
+    });
 
     if (replaced) {
         console.error(
@@ -487,7 +491,10 @@ function main() {
                 });
                 const target = writeChangelog(
                     withNoteFingerprint(section, noteFingerprint(notes)),
-                    version
+                    version,
+                    index.releases.find(
+                        (release) => release.version === version
+                    )
                 );
                 console.log(`Updated ${path.relative(workspaceRoot, target)}`);
             }

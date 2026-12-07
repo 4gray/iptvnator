@@ -151,12 +151,17 @@ section after source notes are consumed, with a heading date matching the archiv
 Verification derives expected entries directly from structured notes so Markdown
 cannot hide the same note from both sides of the comparison. The public tag-build
 extractor must also accept the section before checks or consumption can pass.
+Internal classification requires the same private details block that public
+extraction removes; an orphaned summary cannot prove privacy. Changelog generation
+checks the proposed text against its proposed note archive before writing either.
 When a GitHub summary marker is present, note-batch matching uses the detailed
 entries below it; categorized editorial summary bullets do not count as notes
 or historical backfill entries. Backfill retains their original section-relative
 line numbers. A following H1 or legacy H2 version heading ends the current release;
 ordinary H2 subsections stay inside it. Extraction, replacement and backfill share
-that boundary, including non-version H1 appendices. The insertion anchor must be
+that boundary, including non-version H1 appendices and headings indented up to
+three spaces. Category lookup trims visible titles and optional closing hashes.
+The insertion anchor must be
 one standalone root marker before the releases; inline mentions are preserved
 and never used as insertion points. Fenced and indented examples are ignored when scanning
 headings, insertion markers, summary boundaries and note fingerprints, including

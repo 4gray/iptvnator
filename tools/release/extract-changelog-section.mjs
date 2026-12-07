@@ -118,11 +118,11 @@ export function withNoteFingerprint(section, fingerprint) {
     return `${trimBlankLines(withoutNoteFingerprint(section))}\n\n<!-- release-notes-digest: ${fingerprint} -->`;
 }
 
-function withoutInternalDetails(section) {
-    const rows = markdownLines(section);
+/** Private details ranges shared by archive verification and public extraction. */
+export function internalDetailsRanges(rows) {
     const opens = (root) => /^<details(?:\s|>|$)/i.test(root ?? '');
     const closes = (root) => /^<\/details\s*>$/i.test(root ?? '');
-    const kept = [];
+    const ranges = [];
     for (let index = 0; index < rows.length; index += 1) {
         if (opens(rows[index].root?.trim())) {
             let depth = 1;
@@ -141,13 +141,25 @@ function withoutInternalDetails(section) {
                     throw new Error(
                         'Unclosed internal changelog details block.'
                     );
+                ranges.push({ start: index, end: end + 1 });
                 index = end;
                 continue;
             }
         }
-        kept.push(rows[index].line);
     }
-    return kept.join('\n');
+    return ranges;
+}
+
+function withoutInternalDetails(section) {
+    const rows = markdownLines(section);
+    const ranges = internalDetailsRanges(rows);
+    return rows
+        .filter(
+            ({ index }) =>
+                !ranges.some(({ start, end }) => index >= start && index < end)
+        )
+        .map(({ line }) => line)
+        .join('\n');
 }
 
 /**

@@ -104,9 +104,9 @@ export function markdownLines(source) {
                 fenced || indented
                     ? null
                     : !startedInComment && /^ {0,3}<!--.*-->[ \t]*$/.test(line)
-                      ? line
+                      ? line.replace(/^ {1,3}(?=\S)/, '')
                       : content.trim()
-                        ? content
+                        ? content.replace(/^ {1,3}(?=\S)/, '')
                         : null,
         };
         offset += line.length + 1;
