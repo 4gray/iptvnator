@@ -55,7 +55,7 @@ import {
     activityDataSourceFactory,
     activityEventsFactory,
 } from './services/activity-sync.providers';
-import { profileSwitcherFactory } from './services/profile-switcher';
+import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
@@ -185,7 +185,7 @@ export const appConfig: ApplicationConfig = {
         },
         {
             provide: PROFILE_SWITCHER,
-            useFactory: profileSwitcherFactory,
+            useFactory: lazyProfileSwitcherFactory,
         },
     ],
 };
