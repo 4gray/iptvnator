@@ -216,6 +216,9 @@ When a follow-up fix creates another class of failures, first consider simplifyi
 or reverting that agent-added expansion rather than layering more mechanisms.
 Preserve unrelated work and keep discarded experiments recoverable.
 
+After the second repair round with new confirmed defects, reassess the solution
+before patching again: simplify or revert agent-added machinery when feasible.
+Record why any retained expansion is necessary for the acceptance checks.
 After each repair round, compare the cumulative diff with the original scope.
 Report production, tests and docs separately; many test lines do not justify
 unrelated production changes. Treat a new subsystem or more than doubling the
@@ -231,10 +234,17 @@ of. It does not mean repairing every problem discovered nearby. Keep required CI
 and repository checks intact; an unrelated failing gate still needs resolution
 through the repository's normal process, not a bypass.
 
-### Checks before local review
+### Checks during repairs and before publication
 
-Run the pre-review checks from a clean worktree on the candidate commit using
-the fetched destination SHA from above.
+During implementation and review repairs, run the smallest relevant unit,
+regression, lint/type and E2E checks from the validation map. Record the tested
+commit (or dirty diff), command, result and elapsed time. Do not repeat an
+unchanged check without a new failure, changed input or unresolved concern.
+
+Run the full gate once the scoped review findings are resolved, from a clean
+worktree on the final candidate using the fetched destination SHA from above.
+A full gate is also appropriate earlier when needed to investigate a specific
+build, coverage or bundle failure; it is not mandatory before every review.
 
 ```sh
 pnpm run pr:check "$review_base"
@@ -257,7 +267,7 @@ overlap the PR.
 It applies the CI Tier A scope filter to the PR diff from the merge base. When
 coverage is in scope, it generates the same report as `coverage:ci` and shows
 changed lines with missing line or branch coverage before enforcing the coverage
-ratchets. Use those findings to cover changed behavior before review; coverage
+ratchets. Use those findings to cover changed behavior before publication; coverage
 gaps in unchanged behavior do not expand the task into a subsystem test campaign.
 The
 [coverage contract](../architecture/validation-map.md#coverage-tiers) describes
@@ -278,28 +288,47 @@ and rerun the command.
   rules above to every finding; do not chase a score by adding unrelated changes.
   A non-zero exit means the review did not run, not that it found problems.
 
-1. Finish the change and its targeted checks, then commit.
-2. Run `pnpm run pr:check "$review_base"` and wait for it to pass, then run both
-   reviewers on that commit. The reviewers can run in parallel.
+For the first review use the fetched destination SHA above. For repair-only
+rounds, record the last reviewed head as `repair_base` and pass that SHA to
+`codex review --base "$repair_base"` and `greptile review -b "$repair_base"`.
+Keep the original scope, outstanding findings and acceptance checks available;
+a clean repair diff alone does not close an outstanding original finding.
+Inspect the cumulative PR diff against the original base after every round.
+If the base was integrated or the scope intentionally changed, identify the
+additional affected behavior explicitly rather than treating all upstream
+commits as author changes. The final full gate still uses the fetched PR
+destination SHA, never the repair-only comparison base.
+
+1. Finish the change and its targeted checks, then commit. Record the comparison
+   base, original scope and acceptance checks before the first full diff review.
+2. Run both reviewers. Pass the scope and previous finding dispositions where
+   supported. Follow-up review checks the repair diff, its callers and affected
+   acceptance checks; it does not restart a general subsystem audit. If a CLI
+   can only review the entire PR, apply the same scope filter to its findings.
 3. Classify every finding using [review scope](#review-scope). Fix confirmed
-   in-scope defects and record evidence for declined or separate follow-up items.
-   Never clear a finding by suppressing a rule or weakening a test.
-4. Commit the fixes and repeat the local checks and reviews. Stop when both
-   reviews on the same commit have no unresolved in-scope findings. Also stop
+   in-scope defects, run their targeted checks and record evidence for declined
+   or separate follow-up items. Never weaken a test to clear a finding.
+4. Commit fixes and repeat scoped verification. Stop when both reviews on the
+   same commit have no unresolved in-scope findings. Also stop
    after five cumulative rounds for the same task, or when a round repeats the
    previous findings, and report what remains instead of pushing. A new turn,
    compaction, automatic continuation, base update or generic "continue" does
    not reset the count or expand scope. Beyond the limit, present the remaining
    defects, diff growth and a bounded next step; resume further repair rounds
    only when the user explicitly authorizes that proposal.
-5. Push, open the pull request, and name the reviewed commit and any declined
-   findings in the completion report.
+5. Run `pnpm run pr:check "$review_base"` on that clean candidate before pushing.
+   If it fails, classify the failure and repair it with targeted checks and
+   review of the changed code, then repeat the full gate on the new candidate.
+   A passing gate without code changes does not require another broad review.
+6. Push, open the pull request, and name the reviewed commit, full-gate base/head
+   and any declined findings in the completion report. Required CI stays intact.
 
 Check which commit each GitHub bot reviewed. After a push, request a fresh
 review if a bot still reports an older head. Comment `@codex review` for Codex
 or `@greptileai` for Greptile. Collect the whole round of bot findings and CI
 failures, apply the same scope classification, fix attributable defects locally,
-pass the local checks and resolve both reviews again, then push once. Do not
+run targeted checks and resolve both reviews, then pass the final full gate
+and push once. Do not
 restart a broad audit merely because the reviewer ran on GitHub.
 
 When reporting whether a PR is ready, distinguish the reviewed head from the
@@ -317,6 +346,74 @@ A reviewer whose CLI is missing, signed out, outside a Greptile organization or
 left without reviewable files (Greptile ignores Markdown-only changes) does not
 block the other one. Say which reviewer did not run; do not install a CLI, sign
 in or onboard an account on the maintainer's behalf.
+
+## Local resource budget
+
+Use one heavy local job per OS user across IPTVnator worktrees and clones.
+`pnpm run pr:check "$review_base"` acquires the slot automatically. For other
+builds, coverage, broad unit/lint runs, Playwright/Electron E2E, APK/emulator
+checks and local reviewers that may launch tests, use:
+
+```sh
+pnpm run check:local -- pnpm nx run electron-backend-e2e:e2e -- --grep 'example scenario'
+pnpm run check:local -- codex review --base "$review_base" -c model_reasoning_effort=high
+```
+
+Choose real target/filter names from discovery; the example filter is synthetic.
+Do not wrap `pr:check` in `check:local` again: nested acquisition is refused.
+On Windows invoke package-manager shims through `cmd.exe /c pnpm ...` inside
+`check:local`. Plain executables, including Node, are passed without a shell.
+The wrapper defaults local coverage to one project and two Jest workers and
+turns off the Nx daemon. Explicit pool overrides are preserved; raising them
+is a deliberate throughput/noise choice, not a way to run competing jobs.
+GitHub Actions bypasses the host slot and preserves its existing worker budget.
+
+The atomic lock lives under the OS user's `.cache/iptvnator` directory, outside
+Git. A busy invocation exits 75 without starting the command and identifies the
+owner PID, worktree and start time. Continue read-only work or wait for that
+owner, then retry; do not spin, bypass the wrapper or terminate another chat.
+Commands already running outside the wrapper are not captured: before the first
+heavy run in a session, inspect existing build/test processes and wait if needed.
+Keep local servers scoped to the check and clean them up when it finishes.
+The wrapper forwards interruption and stops its own Unix process group; never
+use it for a server intended to survive the command. A forced wrapper kill can
+leave a lock: inspect the recorded owner and descendants before removing it
+manually. Never infer staleness only from age or steal an unreadable lock.
+`IPTVNATOR_LOCAL_CHECK_STATE_DIR` is for isolated wrapper tests; do not override
+it in normal work, since different directories would split the shared budget.
+
+This is cooperative admission control, not an OS CPU limit: direct commands,
+older worktrees without this script and unrelated applications remain outside
+it. Read-only inspection and remote CI polling can continue concurrently.
+Log check duration separately from review, repair, CI queue and CI execution
+time; a chat's elapsed time is not its CPU time.
+
+## Integration checkpoints
+
+Check dependencies at task start, before the final full gate/push, and before
+merge or when new evidence shows an overlap. First inspect worktree/branch
+summaries and changed paths against the destination; use available chat titles
+and short status summaries only to identify relevant work. Read another chat's
+recent messages only when a shared file, contract, migration, dependency or
+reported failure is relevant. Do not continually reread all chat histories.
+If chat tools are unavailable, Git worktrees, PR diffs and CI provide the fallback.
+
+Record only: dependency PR/branch and head, overlapping behavior, owner, required
+order (if any), and the base/head actually tested. A neighboring chat's report
+is a lead, not proof: confirm the SHA and failure against code or CI. Existing
+failures on the base belong to the normal follow-up process; do not silently
+fold their repair into the current PR. A red unrelated CI job does not justify
+rebasing or blocking this task. File overlap is a signal to inspect, not proof
+of conflict; shared contracts can also create dependencies without file overlap.
+
+When a prerequisite must land first, prepare independent work while waiting;
+do not start a full gate on a knowingly obsolete combined tree. After it lands,
+fetch and integrate the intended base, reinstall per the bootstrap contract,
+and validate the affected combined behavior. Follow the merge-tree check above
+before merge. Non-overlapping base advances do not automatically invalidate all
+checks or authorize new review rounds. Do not edit, rebase or stop a neighboring
+worktree without authorization. Summarize a dependency only when it changes the
+next action; avoid routine cross-chat polling and duplicated status reports.
 
 ## Repository skills
 

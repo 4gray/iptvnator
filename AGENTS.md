@@ -64,12 +64,14 @@ contracts below before changing a subsystem; do not load every document.
   an introduced regression or unmet acceptance check; unrelated existing bugs are
   follow-ups. Read [review scope](docs/development/agent-workflow.md#review-scope)
   before reviewing or fixing findings, and track cumulative diff growth and rounds.
-- Before creating a pull request or pushing its branch, run
-  `pnpm run pr:check "$review_base"` yourself on the candidate commit, using the
-  fetched destination SHA from the
+- Use targeted checks during repair rounds and the full `pr:check` on the final
+  candidate before pushing or opening a PR; follow the
   [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request).
-  Wait for the checks to pass before starting Codex and Greptile. Repeat the
-  checks and reviews after fixes. Push and open the PR only after the gate passes.
+  Re-review fixes within scope; a green unchanged candidate needs no fresh audit.
+- Serialize heavy local commands across chats with `pnpm run check:local --`;
+  `pr:check` already acquires that slot. Follow the
+  [local resource budget](docs/development/agent-workflow.md#local-resource-budget)
+  and [integration checkpoints](docs/development/agent-workflow.md#integration-checkpoints).
 
 ## Performance threads
 
