@@ -236,7 +236,7 @@ export class PlaylistEffects {
                 const { channel } = action;
                 const parentalLaunch = action.skipExternalPlayback
                     ? undefined
-                    : this.captureExternalLaunch();
+                    : this.#captureExternalLaunch();
 
                 // Use modern EPG service to get channel programs
                 const channelId = resolveChannelEpgLookupKey(channel);
@@ -282,10 +282,13 @@ export class PlaylistEffects {
                                     VideoPlayer.MPV
                                 )
                             ) {
-                                this.#dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
-                                    ...payload,
-                                    parentalLaunch,
-                                });
+                                this.#dataService.sendIpcEvent(
+                                    OPEN_MPV_PLAYER,
+                                    {
+                                        ...payload,
+                                        parentalLaunch,
+                                    }
+                                );
                             } else if (
                                 shouldAutoLaunchExternalPlayer(
                                     settings,
@@ -294,10 +297,13 @@ export class PlaylistEffects {
                                     VideoPlayer.VLC
                                 )
                             ) {
-                                this.#dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
-                                    ...payload,
-                                    parentalLaunch,
-                                });
+                                this.#dataService.sendIpcEvent(
+                                    OPEN_VLC_PLAYER,
+                                    {
+                                        ...payload,
+                                        parentalLaunch,
+                                    }
+                                );
                             }
                         }
                     );
@@ -373,7 +379,7 @@ export class PlaylistEffects {
             return;
         }
 
-        const parentalLaunch = this.captureExternalLaunch();
+        const parentalLaunch = this.#captureExternalLaunch();
         const settings: any = await firstValueFrom(
             this.#storage.get(STORE_KEY.Settings)
         );
@@ -397,7 +403,7 @@ export class PlaylistEffects {
         }
     }
 
-    private captureExternalLaunch() {
+    #captureExternalLaunch() {
         return this.#runtime.supportsManagedExternalPlayers
             ? this.#injector.get(ParentalLockExternalLaunches).capture()
             : undefined;
