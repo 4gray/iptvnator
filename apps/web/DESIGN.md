@@ -262,8 +262,8 @@ strictly semantic status set.
 
 - **Selection Blue** (dark `#78adff`, light `#2f7bff`; `--app-selection-color`):
   the only accent. Selection fills and borders (always via the derived
-  `--app-selection-surface` 14%, `-surface-strong` 22%, `-border` 52%, `-glow`
-  34% mixes), watch progress in app chrome, caret and focused-field outline,
+  `--app-selection-surface`, `-surface-strong`, `-border` and `-glow` mixes:
+  14/22/52/34% in Light, 18/28/62/44% in Dark), watch progress in app chrome, caret and focused-field outline,
   and the fill of the single accent button. Cream, Mocha, Night Owl and High
   Contrast replace it with their own accent; a user accent replaces it at
   runtime with contrast-checked derived roles.
