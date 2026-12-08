@@ -5,6 +5,7 @@ import {
     Component,
     ElementRef,
     OutputEmitterRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -13,7 +14,10 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -43,6 +47,7 @@ import {
     restorePlaylistChannelSortMode,
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
+import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
@@ -226,6 +231,24 @@ export class GroupsViewComponent {
 
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
+    /** Emits when revealing the playing channel requires clearing an active search filter */
+    readonly clearSearchRequested = output<void>();
+
+    private readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly revealRequest = signal<{
+        url: string;
+        groupKey: string;
+        sequence: number;
+    } | null>(null);
+    private revealSequence = 0;
+
+    readonly canRevealPlayingChannel = computed(() => {
+        const groupKey = this.activeChannelGroupKey();
+        return (
+            groupKey !== null &&
+            this.visibleGroups().some((group) => group.key === groupKey)
+        );
+    });
 
     /**
      * The group currently shown in the channel pane, by title. Emitted for
@@ -276,6 +299,7 @@ export class GroupsViewComponent {
             const currentSelection = this.selectedGroupKey();
             const activeGroupKey = this.activeChannelGroupKey();
             const activeChannelUrl = this.activeChannelUrl();
+            const pendingReveal = this.revealRequest();
             const activeChannelChanged =
                 activeChannelUrl !== this.previousActiveChannelUrl;
 
@@ -284,6 +308,12 @@ export class GroupsViewComponent {
             let nextSelection: string | null = null;
 
             if (
+                pendingReveal &&
+                pendingReveal.url === activeChannelUrl &&
+                visibleGroupKeys.has(pendingReveal.groupKey)
+            ) {
+                nextSelection = pendingReveal.groupKey;
+            } else if (
                 activeChannelChanged &&
                 activeGroupKey &&
                 visibleGroupKeys.has(activeGroupKey)
@@ -328,6 +358,48 @@ export class GroupsViewComponent {
             queueMicrotask(() => {
                 this.groupSearchInput()?.nativeElement.focus();
             });
+        });
+
+        let appliedReveal = -1;
+        afterRenderEffect((onCleanup) => {
+            const request = this.revealRequest();
+            const viewport = this.viewport();
+            const channels = this.selectedGroupChannels();
+            const selectedKey = this.selectedGroupKey();
+            const activeUrl = this.activeChannelUrl();
+            if (
+                !request ||
+                !viewport ||
+                appliedReveal === request.sequence ||
+                request.url !== activeUrl ||
+                selectedKey !== request.groupKey
+            ) {
+                return;
+            }
+            const index = channels.findIndex(
+                (channel) => channel.url === request.url
+            );
+            if (index < 0) {
+                return;
+            }
+            const frame = requestAnimationFrame(() => {
+                if (
+                    this.revealRequest()?.sequence !== request.sequence ||
+                    this.viewport() !== viewport ||
+                    this.activeChannelUrl() !== request.url ||
+                    this.selectedGroupKey() !== request.groupKey
+                ) {
+                    return;
+                }
+                appliedReveal = request.sequence;
+                scrollChannelViewportToIndex(
+                    viewport,
+                    index,
+                    this.itemSize()
+                );
+                this.revealRequest.set(null);
+            });
+            onCleanup(() => cancelAnimationFrame(frame));
         });
     }
 
@@ -496,6 +568,30 @@ export class GroupsViewComponent {
 
     selectGroup(groupKey: string): void {
         this.selectedGroupKey.set(groupKey);
+    }
+
+    revealPlayingChannel(): void {
+        const url = this.activeChannelUrl();
+        const groupKey = this.activeChannelGroupKey();
+        if (!url || groupKey === null || !this.canRevealPlayingChannel()) {
+            return;
+        }
+        this.closeGroupSearch();
+        const targetGroup = this.workspaceFilteredGroups().find(
+            (group) => group.key === groupKey
+        );
+        if (
+            this.searchTerm().trim() &&
+            !targetGroup?.channels.some((channel) => channel.url === url)
+        ) {
+            this.clearSearchRequested.emit();
+        }
+        this.selectGroup(groupKey);
+        this.revealRequest.set({
+            url,
+            groupKey,
+            sequence: ++this.revealSequence,
+        });
     }
 
     closeGroupSearch(): void {
