@@ -33,8 +33,9 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
             return;
         }
         const upstream = request(
-            new URL(incoming.url!, backend.apiUrl),
+            new URL(backend.apiUrl),
             {
+                path: incoming.url,
                 method: incoming.method,
                 headers: incoming.headers,
             },
