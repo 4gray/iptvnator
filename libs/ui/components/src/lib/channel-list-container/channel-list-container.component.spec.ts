@@ -909,4 +909,54 @@ describe('ChannelListContainerComponent', () => {
         expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
         expect(fixture.componentInstance.channelIconMap().size).toBe(0);
     });
+
+    it('excludes hiddenGroupTitles from allViewChannels without dropping them from groups, favorites, or recent', async () => {
+        const newsChannel: Channel = {
+            ...createChannel('news-1', 'https://example.com/news.m3u8'),
+            group: { title: 'News' },
+        };
+        const sportsChannel: Channel = {
+            ...createChannel('sports-1', 'https://example.com/sports.m3u8'),
+            group: { title: 'Sports' },
+        };
+
+        fixture.componentInstance.channelList = [newsChannel, sportsChannel];
+        favoriteChannelIds$.next([newsChannel.url, sportsChannel.url]);
+        fixture.componentRef.setInput('recentItems', [
+            {
+                id: newsChannel.id,
+                url: newsChannel.url,
+                title: newsChannel.name,
+                source: 'm3u',
+                added_at: '2026-04-11T10:00:00.000Z',
+            },
+        ]);
+
+        // beforeEach sets hiddenGroupTitles: ['News']
+        expect(fixture.componentInstance.allViewChannels()).toEqual([
+            sportsChannel,
+        ]);
+        expect(Object.keys(fixture.componentInstance.groupedChannels())).toEqual([
+            'News',
+            'Sports',
+        ]);
+        expect(
+            await firstValueFrom(fixture.componentInstance.favorites$)
+        ).toEqual([newsChannel, sportsChannel]);
+        expect(
+            fixture.componentInstance
+                .recentChannelItems()
+                .map((item) => item.channel)
+        ).toEqual([newsChannel]);
+
+        // Even when all groups are hidden, Groups view stays mountable so
+        // Manage groups remains reachable.
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            hiddenGroupTitles: ['News', 'Sports'],
+        });
+        fixture.componentRef.setInput('activeView', 'groups');
+        expect(fixture.componentInstance.allViewChannels()).toEqual([]);
+        expect(fixture.componentInstance.showChannelViews()).toBe(true);
+    });
 });

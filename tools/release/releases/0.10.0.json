@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.10.0",
+  "date": "2022-04-24",
+  "tag": "v0.10.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "9cdb9b819aebe24cb35de3c0a1e7ecbe6e6ee5633be4445dbdaf3b045f553910"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:18698351c3d26b5b",
+      "type": "fix",
+      "area": null,
+      "body": "capitalize app name [#117](https://github.com/4gray/iptvnator/issues/117) ([36d3eaa](https://github.com/4gray/iptvnator/commit/36d3eaa54d546de64a9522583772cf411a2866c4))",
+      "issues": [
+        117
+      ],
+      "pullRequests": [],
+      "commits": [
+        "36d3eaa54d546de64a9522583772cf411a2866c4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:e46def12c6cc1735",
+      "type": "fix",
+      "area": null,
+      "body": "epg function to compare channel ids ([c7de39e](https://github.com/4gray/iptvnator/commit/c7de39e7c4fa46d9d09adb34a88a060fa9570ea6))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c7de39e7c4fa46d9d09adb34a88a060fa9570ea6"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:84453cd0e392629b",
+      "type": "feature",
+      "area": null,
+      "body": "add context menu with default actions ([44e76e0](https://github.com/4gray/iptvnator/commit/44e76e0e35eccc085c9b35ddd3a112b6c1aa8e09)), closes [#96](https://github.com/4gray/iptvnator/issues/96)",
+      "issues": [
+        96
+      ],
+      "pullRequests": [],
+      "commits": [
+        "44e76e0e35eccc085c9b35ddd3a112b6c1aa8e09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:fb7243520f1f9d6b",
+      "type": "feature",
+      "area": null,
+      "body": "add option to change aspect ratio ([b8a3f76](https://github.com/4gray/iptvnator/commit/b8a3f76c40f44416eb69b7ab0d99bf6ad3b5307b)), closes [#80](https://github.com/4gray/iptvnator/issues/80)",
+      "issues": [
+        80
+      ],
+      "pullRequests": [],
+      "commits": [
+        "b8a3f76c40f44416eb69b7ab0d99bf6ad3b5307b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:14:2ca5a8422c62ef33",
+      "type": "feature",
+      "area": null,
+      "body": "add option to select stream resolution ([c23fe3a](https://github.com/4gray/iptvnator/commit/c23fe3a923ff5b60930f9968ec9cfb611b552858)), closes [#93](https://github.com/4gray/iptvnator/issues/93)",
+      "issues": [
+        93
+      ],
+      "pullRequests": [],
+      "commits": [
+        "c23fe3a923ff5b60930f9968ec9cfb611b552858"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 14,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:15:f0160f9f393183de",
+      "type": "feature",
+      "area": null,
+      "body": "add pwa support ([5a5085d](https://github.com/4gray/iptvnator/commit/5a5085dcf7e7ba956c02db539160bb06ebce5e80))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "5a5085dcf7e7ba956c02db539160bb06ebce5e80"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 15,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:16:adde22d91085ca93",
+      "type": "feature",
+      "area": null,
+      "body": "auto-detect if OS is in dark mode ([ad26588](https://github.com/4gray/iptvnator/commit/ad265884e6976ad4ddc636434bf97bc3e02c7613))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ad265884e6976ad4ddc636434bf97bc3e02c7613"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 16,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:17:9c7cb9fa64ce8063",
+      "type": "feature",
+      "area": null,
+      "body": "generate global playlist with all favorites ([764201a](https://github.com/4gray/iptvnator/commit/764201a0afa03b0ed3c075e3c3cfcf6fba5c105a)), closes [#97](https://github.com/4gray/iptvnator/issues/97)",
+      "issues": [
+        97
+      ],
+      "pullRequests": [],
+      "commits": [
+        "764201a0afa03b0ed3c075e3c3cfcf6fba5c105a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 17,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:18:a5147bcf3687a0cc",
+      "type": "feature",
+      "area": null,
+      "body": "integrate french localization ([ab75a2f](https://github.com/4gray/iptvnator/commit/ab75a2f83752ccebd07ca0dd13e9ded1e58e0efc))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ab75a2f83752ccebd07ca0dd13e9ded1e58e0efc"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 18,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:19:7e75eaaa43714401",
+      "type": "feature",
+      "area": "pwa",
+      "body": "auto-generate playlist with global favorites ([98ff7f4](https://github.com/4gray/iptvnator/commit/98ff7f4fa4576e00d3de0afd05395f673622ddd8))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "98ff7f4fa4576e00d3de0afd05395f673622ddd8"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 19,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath"
+      ]
+    },
+    {
+      "id": "changelog:20:eabd2f9b4e37463b",
+      "type": "feature",
+      "area": null,
+      "body": "switch playlists from the sidebar ([0bc71d4](https://github.com/4gray/iptvnator/commit/0bc71d47911c9b87cbe92f20f7d024c0027349e1))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0bc71d47911c9b87cbe92f20f7d024c0027349e1"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 20,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

@@ -56,7 +56,7 @@ import {
     createClearCollectionAction,
     setupClearCollectionViewCommand,
 } from './unified-collection-clear-action';
-import { injectCollectionContentTypeState } from './unified-collection-content-type';
+import { createCollectionContentTypeState } from './unified-collection-content-type';
 import {
     buildCollectionDetailNavigation,
     buildCollectionPortalNavigation,
@@ -146,7 +146,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(currentLiveCollectionItemState());
 
-    private readonly contentType = injectCollectionContentTypeState(
+    private readonly contentType = createCollectionContentTypeState(
         this.allItems,
         this.viewStateHistory.current()?.selectedContentType ?? 'live',
         {

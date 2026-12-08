@@ -473,14 +473,16 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
     await expect(channel(page, 'Synthetic alpha')).toHaveClass(/active/);
     const player = page.locator('app-unified-live-tab app-web-player-view');
     const video = player.locator('video');
-    const railHeader = page.locator('app-unified-live-tab .collection-header');
+    const collectionHeader = page.locator(
+        'app-unified-collection-page > .collection-header'
+    );
     const foldersHeader = panel(page).locator('.folder-header');
     const activeRow = channel(page, 'Synthetic alpha');
     await expect(player).toBeVisible();
-    const [railBox, railTitle, foldersTitle, playerBox, heartBox, menuBox] =
+    const [headerBox, headerTitle, foldersTitle, playerBox, heartBox, menuBox] =
         await Promise.all([
-            railHeader.boundingBox(),
-            railHeader.getByRole('heading').boundingBox(),
+            collectionHeader.boundingBox(),
+            collectionHeader.getByRole('heading').boundingBox(),
             foldersHeader.getByRole('heading').boundingBox(),
             player.boundingBox(),
             activeRow.getByRole('button', { name: 'Favorite' }).boundingBox(),
@@ -489,8 +491,8 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
                 .boundingBox(),
         ]);
     if (
-        !railBox ||
-        !railTitle ||
+        !headerBox ||
+        !headerTitle ||
         !foldersTitle ||
         !playerBox ||
         !heartBox ||
@@ -500,11 +502,11 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
             'Favorites layout is missing a header, player or action'
         );
     }
-    expect(railTitle.y + railTitle.height / 2).toBeCloseTo(
+    expect(headerTitle.y + headerTitle.height / 2).toBeCloseTo(
         foldersTitle.y + foldersTitle.height / 2,
         0
     );
-    expect(playerBox.y).toBeCloseTo(railBox.y, 0);
+    expect(playerBox.y).toBeCloseTo(headerBox.y + headerBox.height, 0);
     expect(heartBox.x).toBeCloseTo(menuBox.x, 0);
     expect(heartBox.y + heartBox.height).toBeLessThanOrEqual(menuBox.y);
     const sidebarToggle = page.locator('.collection-sidebar-toggle');
@@ -524,9 +526,7 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
     await expect(hideFolders).toBeFocused();
     await expect(sidebarToggle).toHaveAccessibleName('Show channels list');
     await sidebarToggle.press('Enter');
-    await expect(
-        railHeader.locator('.collection-sidebar-toggle')
-    ).toBeFocused();
+    await expect(sidebarToggle).toBeFocused();
     await expect
         .poll(() =>
             video.evaluate((media: HTMLVideoElement) => media.currentTime)
@@ -917,4 +917,41 @@ test('@stalker @collections keeps typed historical live and radio favorites with
     await expect(station).toHaveClass(/active/);
     await expect(video).toHaveAttribute('data-before-sibling-removal', 'true');
     await expect.poll(playbackTime).toBeGreaterThan(beforeRemoval);
+});
+
+test('@m3u @collections keeps the favorite content selector in place when the folder rail closes', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedLegacyProfile(page);
+    await submitNewFolder(
+        page,
+        'Synthetic folder',
+        page.locator('[data-test-id="favorite-first-folder"]')
+    );
+    await page.goto(`/workspace/playlists/${firstId}/all`);
+    await globalFavorites(page).click();
+    const allPlaylists = page.getByRole('radio', { name: 'All playlists' });
+    await allPlaylists.click();
+    await expect(allPlaylists).toHaveAttribute('aria-checked', 'true');
+
+    const selector = page.locator('.collection-header .content-toggle');
+    const movies = selector.getByRole('radio', { name: 'Movies', exact: true });
+    const live = selector.getByRole('radio', { name: 'Live TV', exact: true });
+    for (const width of [1440, 1000, 820, 720]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(panel(page)).toBeVisible();
+        const from = await selector.boundingBox();
+        await movies.press('Space');
+        await expect(panel(page)).toHaveCount(0);
+        const to = await selector.boundingBox();
+        if (!from || !to)
+            throw new Error('Favorite content selector is missing');
+        expect(to.x).toBeCloseTo(from.x, 0);
+        expect(to.y).toBeCloseTo(from.y, 0);
+        await expect(movies).toBeFocused();
+        await live.press('Space');
+        await expect(panel(page)).toBeVisible();
+    }
 });

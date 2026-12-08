@@ -521,12 +521,18 @@ menu targets that folder without selecting it. If a deleted folder was active,
 the list switches to Without folder, or returns to the flat list if it was the
 last folder. The deleted folder's channels stay in Favorites.
 
-On global Favorites Live TV, the expanded channel list owns the collection
-title, actions, and content tabs, so playback starts at the top of its own
-pane. The folder panel and channel toolbar align their title rows. Channel
-rows stack the favorite and overflow actions. The list's overflow menu
-enters bulk selection, and finishing selection restores focus to that menu.
-When the list is collapsed, the collection header carries the restore button.
+The global Favorites header sits above the content and keeps its title,
+actions, and content tabs in place when switching tabs or folding the
+channel list. The desktop filters align to the right and use the viewport
+width for their row layout, irrespective of the folders panel's width.
+The header carries the list's restore button. Channel rows
+stack the favorite and overflow actions. The list's overflow menu enters
+bulk selection, and finishing selection restores focus to that menu.
+An empty This playlist scope offers All playlists in Favorites and Recently
+viewed. This also applies after removing the last saved movie or series while
+favorite folders are enabled. The actions remain available with the channel
+rail collapsed; the header keeps its restore button. On short screens the
+empty pane scrolls so both actions stay reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

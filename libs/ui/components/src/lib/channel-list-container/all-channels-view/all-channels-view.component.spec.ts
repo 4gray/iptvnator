@@ -361,4 +361,17 @@ describe('AllChannelsViewComponent', () => {
             component.getLogoForChannel(component.filteredChannels()[0])
         ).toBe('https://example.com/guide-news.png');
     });
+
+    it('renders the no-visible-groups state when channels are empty without a search term', () => {
+        fixture.componentRef.setInput('channels', []);
+        fixture.componentRef.setInput('searchTerm', '');
+        fixture.detectChanges();
+
+        const stateView = fixture.nativeElement.querySelector(
+            '#all-channels app-state-view'
+        ) as HTMLElement | null;
+
+        expect(stateView).not.toBeNull();
+        expect(stateView?.textContent).toContain('CHANNELS.NO_VISIBLE_GROUPS');
+    });
 });

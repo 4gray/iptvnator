@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.4.0",
+  "date": "2021-02-11",
+  "tag": "v0.4.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "2e02d4115146a3d0ce55f247ba31aa3380713cc73da7af936153c107edcff4c5"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:b658716ea260155c",
+      "type": "fix",
+      "area": null,
+      "body": "default html5 player initialization fix ([4a6b976](https://github.com/4gray/iptvnator/commit/4a6b9761902fb694677980874ad3dc4a985e4c90))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4a6b9761902fb694677980874ad3dc4a985e4c90"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:41925ad9cfc659f3",
+      "type": "feature",
+      "area": null,
+      "body": "add `ctrl+f` as hotkey to focus search field ([cad162d](https://github.com/4gray/iptvnator/commit/cad162dc6700a9543571ef051b24d123d41fe9f9))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "cad162dc6700a9543571ef051b24d123d41fe9f9"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:087a7e21e880b22f",
+      "type": "feature",
+      "area": null,
+      "body": "add epg worker with new ipc commands ([418566f](https://github.com/4gray/iptvnator/commit/418566f6317960e83edff117a036b54df2eac07b))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "418566f6317960e83edff117a036b54df2eac07b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:d33744863f1235dd",
+      "type": "feature",
+      "area": null,
+      "body": "add moment.js based date pipe ([4881ba8](https://github.com/4gray/iptvnator/commit/4881ba8fe073fd425942773e04bbc98bb7d02aaa))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4881ba8fe073fd425942773e04bbc98bb7d02aaa"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:14:f6ce33568ed2e7af",
+      "type": "feature",
+      "area": null,
+      "body": "check for available update ([68ccabb](https://github.com/4gray/iptvnator/commit/68ccabbcb110295aa46a88b1c6c70d057ffaef66))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "68ccabbcb110295aa46a88b1c6c70d057ffaef66"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 14,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:15:3e47d8ecf9d883e6",
+      "type": "feature",
+      "area": null,
+      "body": "epg integration ([2e861b6](https://github.com/4gray/iptvnator/commit/2e861b6a1f2c0744bc1eaae632a79087d1721f41))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2e861b6a1f2c0744bc1eaae632a79087d1721f41"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 15,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:16:c1be5c4c26518ade",
+      "type": "feature",
+      "area": "epg",
+      "body": "epg program list with date navigation ([fdbe02b](https://github.com/4gray/iptvnator/commit/fdbe02b47e400cdad0c6e0294579150590ac5c14))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "fdbe02b47e400cdad0c6e0294579150590ac5c14"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 16,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath"
+      ]
+    },
+    {
+      "id": "changelog:17:693251fda02d4e28",
+      "type": "feature",
+      "area": null,
+      "body": "favorite channels list ([f02bbe3](https://github.com/4gray/iptvnator/commit/f02bbe39a66a12fd1d3b12863aa2b32048b7691f))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "f02bbe39a66a12fd1d3b12863aa2b32048b7691f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 17,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:18:71fe908e7617ab40",
+      "type": "feature",
+      "area": null,
+      "body": "integrate epg feature ([e896af0](https://github.com/4gray/iptvnator/commit/e896af037303990c95d95efac7296365e8c714ee))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e896af037303990c95d95efac7296365e8c714ee"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 18,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:19:ea085986f4825119",
+      "type": "feature",
+      "area": null,
+      "body": "integrate epg worker & refactor app menu ([3b97d74](https://github.com/4gray/iptvnator/commit/3b97d74e0b39b20d62f4b2911fe0af1a7c70891b))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "3b97d74e0b39b20d62f4b2911fe0af1a7c70891b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 19,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:20:e8324418f1cf2607",
+      "type": "feature",
+      "area": null,
+      "body": "sort playlists by import date ([d967b12](https://github.com/4gray/iptvnator/commit/d967b121008075751f47bbd4898894571ef38152))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d967b121008075751f47bbd4898894571ef38152"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 20,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:21:f774795d2bf3d3b9",
+      "type": "feature",
+      "area": null,
+      "body": "validation of playlist url ([da2fe5e](https://github.com/4gray/iptvnator/commit/da2fe5e6bfdf09b1feaf7aa4db6240f962555870))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "da2fe5e6bfdf09b1feaf7aa4db6240f962555870"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 21,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:26:cdfb13b3e03a60ba",
+      "type": "perf",
+      "area": null,
+      "body": "destroy hls instance after view change ([2e3681c](https://github.com/4gray/iptvnator/commit/2e3681c36edb9e95509d510ab445ab3d95bb4328))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2e3681c36edb9e95509d510ab445ab3d95bb4328"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 26,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

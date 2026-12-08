@@ -144,6 +144,52 @@ test('@ui @a11y @m3u group keyboard focus shares the selected edge in both theme
     }
 });
 
+test('@ui @collections favorite content selector keeps its position and focus', async ({
+    page,
+    request,
+}) => {
+    const categories = await interceptCollidingXtreamItems(
+        page,
+        request,
+        MOCK_SERVER
+    );
+    await addXtreamPortal(page, { username: 'minimal', password: 'minimal' });
+    for (const item of collisionItems)
+        await addCollisionFavorite(page, item, categories[item.type]);
+    await page.goto('/workspace/global-favorites');
+
+    const selector = page.locator('.collection-header .content-toggle');
+    const position = () =>
+        selector.evaluate((element) => {
+            const { x, y } = element.getBoundingClientRect();
+            return { x, y };
+        });
+    await expect(page.locator('app-unified-live-tab')).toBeVisible();
+
+    for (const [width, dark] of [
+        [1440, false],
+        [900, true],
+        [390, false],
+    ] as const) {
+        await page.setViewportSize({ width, height: 1000 });
+        await applyUiTheme(page, dark);
+        const initial = await position();
+        for (const label of ['Movies', 'Series', 'Live TV']) {
+            const option = selector.getByRole('radio', {
+                name: label,
+                exact: true,
+            });
+            await option.press('Space');
+            await expect(option).toHaveAttribute('aria-checked', 'true');
+            const current = await position();
+            expect(current.x).toBeCloseTo(initial.x, 0);
+            expect(current.y).toBeCloseTo(initial.y, 0);
+            await expect(option).toBeFocused();
+            await expectCollectionFits(page);
+        }
+    }
+});
+
 test('@ui @collections all content filters and actions fit localized narrow panes', async ({
     page,
     request,
