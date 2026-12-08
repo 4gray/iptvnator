@@ -80,13 +80,11 @@ describe('favorites through the real browser source transport', () => {
                 .mockRejectedValue(new TypeError('Synthetic outage'));
             await f.client.set('source', ref, true);
             verifySourceInstance(instance);
-            globalThis.fetch = jest
-                .fn()
-                .mockResolvedValue({
-                    status,
-                    headers: new Headers(),
-                    json: async () => ({ code: 'instance_changed' }),
-                });
+            globalThis.fetch = jest.fn().mockResolvedValue({
+                status,
+                headers: new Headers(),
+                json: async () => ({ code: 'instance_changed' }),
+            });
             await expect(f.client.context('source')).rejects.toThrow();
             await expect(f.client.set('source', ref, false)).rejects.toThrow();
             expect(await f.store.pending()).toHaveLength(1);
@@ -109,6 +107,37 @@ describe('favorites through the real browser source transport', () => {
             expect(f.client.contexts.size).toBe(0);
         }
     );
+    it.each([
+        new TypeError('Synthetic interrupted body'),
+        new DOMException('Synthetic body timeout', 'AbortError'),
+    ])(
+        'queues an uncached edit when reading an HTTP 200 body loses transport (%s)',
+        async (error) => {
+            const f = fixture([]);
+            globalThis.fetch = jest.fn().mockResolvedValue({
+                status: 200,
+                headers: new Headers(),
+                json: async () => {
+                    throw error;
+                },
+            });
+            await f.client.set('source', ref, true);
+            expect(await f.store.pending()).toHaveLength(1);
+            expect(f.client.contexts.get('source')?.unverified).toBe(true);
+        }
+    );
+    it('retains a known context 404 even when its body transport fails', async () => {
+        const f = fixture([]);
+        globalThis.fetch = jest.fn().mockResolvedValue({
+            status: 404,
+            headers: new Headers(),
+            json: async () => {
+                throw new TypeError('Synthetic interrupted body');
+            },
+        });
+        await expect(f.client.set('source', ref, true)).rejects.toThrow();
+        expect(await f.store.pending()).toHaveLength(0);
+    });
     it('saves an uncached favorite after an outage invalidates server verification without making another request', async () => {
         const f = fixture([]);
         globalThis.fetch = jest

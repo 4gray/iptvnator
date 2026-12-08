@@ -160,7 +160,10 @@ export async function requestSourceServer(
                 : await response.json().catch((error) => {
                       // Preserve status and let context validation reject malformed bodies.
                       // A parsing failure is not permission to create an offline namespace.
-                      if (request.operation === 'favorites-context') return undefined;
+                      if (
+                          request.operation === 'favorites-context' &&
+                          (response.status !== 200 || error instanceof SyntaxError)
+                      ) return undefined;
                       // A proxy's HTML or empty 403 is a refusal, not downtime.
                       if (
                           response.status === 403 &&
