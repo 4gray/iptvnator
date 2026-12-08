@@ -185,21 +185,24 @@
                 </div>
             </div>
         }
-    } @else if (isSidebarCollapsed()) {
-        <app-channel-list-hidden-state
-            (restore)="restoreSidebarRequested.emit()"
-        />
     } @else {
         <!-- The page projects its scoped empty state here when "This
              playlist" holds nothing; it then replaces the prompt below. -->
         <div class="live-tab-projected-slot">
             <ng-content select="[unifiedLiveEmpty]" />
         </div>
-        <app-portal-empty-state
-            class="live-tab-select-prompt"
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
-        />
+        @if (isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                class="live-tab-select-prompt"
+                (restore)="restoreSidebarRequested.emit()"
+            />
+        } @else {
+            <app-portal-empty-state
+                class="live-tab-select-prompt"
+                icon="live_tv"
+                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+            />
+        }
     }
 </div>
 

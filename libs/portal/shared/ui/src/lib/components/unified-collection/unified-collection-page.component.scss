@@ -67,6 +67,18 @@
     flex-direction: column;
 }
 
+.collection-scope-empty {
+    overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
+    justify-content: safe center;
+
+    @include bp.height-below(short) {
+        --app-state-view-icon-display: none;
+        --app-state-view-padding: var(--app-space-3);
+        --app-state-view-gap: var(--app-space-2);
+    }
+}
+
 // The grid dims as a whole; the live tab dims only its channel rail
 // (see unified-live-tab.component.scss), so a playing channel stays bright.
 .collection-content--reloading app-unified-grid-tab {
