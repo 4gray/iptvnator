@@ -911,7 +911,10 @@ describe('ChannelListContainerComponent', () => {
     });
 
     it('preserves insertion order for integer-only group names in groupedChannels and managementGroups', () => {
-        const makeChannelInGroup = (id: string, groupTitle: string): Channel => ({
+        const makeChannelInGroup = (
+            id: string,
+            groupTitle: string
+        ): Channel => ({
             ...createChannel(id, `https://example.com/${id}.m3u8`),
             group: { title: groupTitle },
         });
@@ -930,6 +933,55 @@ describe('ChannelListContainerComponent', () => {
                 .managementGroups()
                 .map((group) => group.key)
         ).toEqual(['Sports', '10', '2']);
+    });
+
+    it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {
+        const parentalLock = TestBed.inject(ParentalLockService);
+        const lockActive = signal(true);
+        jest.spyOn(parentalLock, 'active').mockImplementation(() =>
+            lockActive()
+        );
+        jest.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
+        jest.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
+            'Sports',
+        ]);
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            hiddenGroupTitles: ['10'],
+        });
+        const channels = ['Sports', '10', '2'].map((title, index) => ({
+            ...createChannel(
+                `channel-${index}`,
+                `https://example.test/${index}.m3u8`
+            ),
+            group: { title },
+        }));
+        const component = fixture.componentInstance;
+        component.channelList = channels;
+        favoriteChannelIds$.next(channels.map((channel) => channel.url));
+
+        expect(Array.from(component.groupedChannels().keys())).toEqual([
+            '10',
+            '2',
+        ]);
+        expect(component.managementGroups().map((group) => group.key)).toEqual([
+            'Sports',
+            '10',
+            '2',
+        ]);
+        expect(component.withheldGroupCount()).toBe(1);
+        expect(component.allViewChannels()).toEqual([channels[2]]);
+        expect(await firstValueFrom(component.favorites$)).toEqual(
+            channels.slice(1)
+        );
+
+        lockActive.set(false);
+        expect(Array.from(component.groupedChannels().keys())).toEqual([
+            'Sports',
+            '10',
+            '2',
+        ]);
+        expect(component.allViewChannels()).toEqual([channels[0], channels[2]]);
     });
 
     it('excludes hiddenGroupTitles from allViewChannels without dropping them from groups, favorites, or recent', async () => {
@@ -958,10 +1010,9 @@ describe('ChannelListContainerComponent', () => {
         expect(fixture.componentInstance.allViewChannels()).toEqual([
             sportsChannel,
         ]);
-        expect(Array.from(fixture.componentInstance.groupedChannels().keys())).toEqual([
-            'News',
-            'Sports',
-        ]);
+        expect(
+            Array.from(fixture.componentInstance.groupedChannels().keys())
+        ).toEqual(['News', 'Sports']);
         expect(
             await firstValueFrom(fixture.componentInstance.favorites$)
         ).toEqual([newsChannel, sportsChannel]);
