@@ -2,6 +2,20 @@
     <header class="all-channels-header">
         <div class="all-channels-header__top">
             <h2>{{ 'CHANNELS.ALL_CHANNELS' | translate }}</h2>
+            @if (canRevealPlayingChannel()) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    class="all-channels-reveal-button"
+                    [attr.aria-label]="
+                        'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                    "
+                    [matTooltip]="'CHANNELS.SHOW_PLAYING_CHANNEL' | translate"
+                    (click)="revealPlayingChannel()"
+                >
+                    <mat-icon>list_alt</mat-icon>
+                </button>
+            }
             <button
                 type="button"
                 mat-icon-button

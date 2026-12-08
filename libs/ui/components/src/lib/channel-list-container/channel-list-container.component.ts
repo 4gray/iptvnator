@@ -722,6 +722,17 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.store.dispatch(ChannelActions.setActiveChannel({ channel }));
     }
 
+    onClearSearchRequested(): void {
+        if (this.searchTerm() !== null) {
+            return;
+        }
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
+
     onChannelPlaybackRequested(channel: Channel): void {
         this.store.dispatch(
             ChannelActions.setActiveChannel({

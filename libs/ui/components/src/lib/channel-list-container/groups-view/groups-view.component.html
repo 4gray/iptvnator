@@ -211,6 +211,22 @@
                                 }}
                             </span>
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                         <button
                             mat-icon-button
                             class="groups-content-header__action"
@@ -345,6 +361,22 @@
                                 {{ 'CHANNELS.GROUPS' | translate }}
                             </h2>
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                     </header>
                 }
 
