@@ -3,7 +3,6 @@
 :host {
     display: flex;
     justify-content: flex-end;
-    container-type: inline-size;
     width: min(100%, 360px);
 }
 
@@ -20,7 +19,7 @@ button[mat-flat-button] {
     white-space: normal;
 }
 
-@container (max-width: 240px) {
+@container (max-width: 719px) {
     .android-player-menu__label {
         display: none;
     }

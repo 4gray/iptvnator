@@ -730,6 +730,10 @@
 // on purpose: a small inline player inside a wide desktop window needs the
 // same treatment as a phone viewport.
 @container player-controls (max-width: 719px) {
+    :host(.player-controls-host--android) .player-controls__title {
+        padding-right: 128px;
+    }
+
     .player-controls__top-scrim {
         height: max(28%, 88px);
     }

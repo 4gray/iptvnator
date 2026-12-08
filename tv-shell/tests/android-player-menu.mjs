@@ -79,6 +79,14 @@ try {
             await page.keyboard.press('Escape');
             await expect(trigger).toBeFocused();
             assert.equal(await page.evaluate(() => !!document.fullscreenElement), true);
+        } else {
+            await stage.getByRole('button', { name: 'Enter fullscreen', exact: true }).click();
+            await expect.poll(() => stage.evaluate(element => document.fullscreenElement === element)).toBe(true);
+            await expect(trigger.locator('.android-player-menu__label')).toBeHidden();
+            const title = await stage.locator('.player-controls__title-primary').boundingBox();
+            const button = await trigger.boundingBox();
+            assert.ok(title && button && title.x + title.width <= button.x,
+                'The fullscreen title must leave space for the compact player menu.');
         }
         await trigger.click();
         await page.locator('[data-tv-native-playback]').click();
