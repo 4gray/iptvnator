@@ -362,12 +362,19 @@ describe('M3uEpgGuideSourceService', () => {
             'Channel a',
         ]);
 
+        const originalChannels = channels();
         // Hidden/locked News group removed from host channels
         channels.set([makeChannel('b', { name: 'Beta', group: 'Sports' })]);
 
         expect(service.scopeId()).toBe('all');
         expect(service.channels().map((channel) => channel.name)).toEqual([
             'Beta',
+        ]);
+
+        channels.set(originalChannels);
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
         ]);
     });
 });

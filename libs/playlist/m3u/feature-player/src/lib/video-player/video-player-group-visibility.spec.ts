@@ -74,6 +74,7 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
     const activePlaylistMeta = signal<PlaylistMeta | null>({
         _id: 'playlist-1',
         title: 'Test M3U',
+        autoRefresh: false,
         count: 0,
         importDate: '2026-04-11T00:00:00.000Z',
         hiddenGroupTitles: [],
@@ -102,6 +103,7 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
         activePlaylistMeta.set({
             _id: 'playlist-1',
             title: 'Test M3U',
+            autoRefresh: false,
             count: 0,
             importDate: '2026-04-11T00:00:00.000Z',
             hiddenGroupTitles: ['Trash'],
@@ -236,6 +238,18 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
         withholdsEverything.set(true);
         lockVersion.update((v) => v + 1);
         expect(component.guideChannels()).toEqual([]);
+
+        withholdsEverything.set(false);
+        activePlaylistMeta.update((meta) => ({
+            ...meta!,
+            hiddenGroupTitles: [],
+        }));
+        expect(component.guideChannels()).toEqual([
+            newsChannel,
+            hiddenChannel,
+            lockedChannel,
+            sportsChannel,
+        ]);
     });
 
     it('skips hidden and locked groups when zapping via PageUp/PageDown or remote', () => {

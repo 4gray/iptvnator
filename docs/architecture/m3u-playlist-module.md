@@ -797,6 +797,13 @@ channel-list-container/
   hidden by separating "playlist has no groups" from "no visible/search-matching
   groups" empty states.
 
+Hidden M3U groups are also excluded from All Channels, the multi-channel EPG
+and remote/keyboard/numeric channel switching. Parental locks apply to those
+surfaces and to Favorites/Recent; hiding alone leaves Favorites/Recent intact.
+The guide falls back to All while its selected group is unavailable and restores
+that scope if the group returns before another scope is selected. Removing a
+restriction restores eligible channels without reopening the playlist.
+
 ### Channel Sorting
 
 - `AllChannelsViewComponent` owns sorting for the all-channels list and
