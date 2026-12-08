@@ -576,3 +576,20 @@ keeps its keyboard focus. On phones the channel list is capped to leave room
 for the player.
 Desktop drops highlight the destination and confirm the move with a brief CSS
 effect that becomes a static highlight with reduced motion.
+
+## Global favorite movie and series lists
+
+`FavoriteVodListsService` keeps lists of favorite movies and series in its own
+versioned document (`global-favorite-vod-lists-v1`, suffixed per household
+profile), stored and locked like the folder document. Memberships map a title
+key to list ids, because a title can be in several lists. The key is the source
+kind, playlist ID, movie or series kind and the provider's own id (Stalker uses
+`stalkerFavoriteReference` and adds the series mode when it is embedded or
+lazy, since one id can serve several modes), with no credentials; M3U favorites are channels
+and have no list key. Lists are a label over favorites: removing or clearing
+favorites on the collection page forgets the removed titles' memberships, and
+the Xtream and Stalker favorite stores report detail-page adds and removals
+through `FavoriteChannelMembershipEvents` (title changes carry `contentType`;
+the folder service ignores them), which forget them too. Deleting a list
+clears it from every
+membership in the same write. Empty memberships are not stored.

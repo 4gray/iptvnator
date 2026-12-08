@@ -1,16 +1,15 @@
 import { computed, DestroyRef, inject, Signal, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
-import type { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 
-/** Folder reads can outlive the profile that started them. */
+/** Folder and list reads can outlive the profile that started them. */
 export function createFavoriteFoldersLoad(
     enabled: Signal<boolean>,
-    store: () => FavoriteChannelFoldersService
+    store: () => { load(): Promise<void> },
+    failureKey = 'WORKSPACE.FAVORITE_FOLDERS.SAVE_FAILED'
 ) {
     const destroyRef = inject(DestroyRef);
     const notifications = inject(NotificationService);
-    const reportFailure = () =>
-        notifications.error('WORKSPACE.FAVORITE_FOLDERS.SAVE_FAILED');
+    const reportFailure = () => notifications.error(failureKey);
     const pending = signal(true);
     let generation = 0;
     const captureProfile = () => {
