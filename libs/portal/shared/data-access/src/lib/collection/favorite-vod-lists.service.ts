@@ -11,7 +11,7 @@ import {
     withIndexedDbExclusiveAccess,
 } from '@iptvnator/services';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FavoriteTitleMembershipEvents } from '@iptvnator/services/favorites-events';
+import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { activePersonalScope } from '@iptvnator/services/profiles';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
@@ -68,9 +68,10 @@ export class FavoriteVodListsService {
         window.addEventListener('iptvnator-profile-switched', onSwitched);
         const destroyRef = inject(DestroyRef);
         // A title added or removed outside the Favorites page leaves its lists.
-        inject(FavoriteTitleMembershipEvents)
+        inject(FavoriteChannelMembershipEvents)
             .changed$.pipe(takeUntilDestroyed(destroyRef))
             .subscribe((change) => {
+                if (!('contentType' in change)) return;
                 void this.forgetKeys([changedTitleKey(change)]).catch(
                     () => undefined
                 );

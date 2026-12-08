@@ -10,7 +10,6 @@ import {
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
     FavoriteChannelMembershipEvents,
-    FavoriteTitleMembershipEvents,
 } from '@iptvnator/services/favorites-events';
 import { DestroyRef, inject } from '@angular/core';
 import {
@@ -53,7 +52,6 @@ export const withFavorites = function () {
                 notifications = inject(NotificationService),
                 favoriteMembership = inject(FavoriteChannelMembershipEvents)
             ) => {
-                const titleMembership = inject(FavoriteTitleMembershipEvents);
                 const activity = inject(SourceActivityService);
                 const db = inject(DatabaseService);
                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
@@ -247,7 +245,7 @@ export const withFavorites = function () {
                                         xtreamId: normalizedXtreamId,
                                     });
                                 else if (contentType !== 'live' && current())
-                                    titleMembership.notify({
+                                    favoriteMembership.notify({
                                         sourceType: 'xtream',
                                         playlistId,
                                         contentType,

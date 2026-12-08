@@ -6,7 +6,7 @@ import {
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { FavoriteTitleMembershipEvents } from '@iptvnator/services/favorites-events';
+import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { FavoriteFolderNameError } from './favorite-channel-folders.document';
 import {
     changedTitleKey,
@@ -250,7 +250,16 @@ describe.each(['browser', 'electron'])(
             const service = open();
             await service.load();
             const id = await service.create('Weekend', [movie, series]);
-            const events = TestBed.inject(FavoriteTitleMembershipEvents);
+            const events = TestBed.inject(FavoriteChannelMembershipEvents);
+
+            // A channel with the same provider id is not a title.
+            events.notify({
+                sourceType: 'xtream',
+                playlistId: 'source-one',
+                xtreamId: 21,
+            });
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(service.listsOf(movie)).toEqual([id]);
 
             events.notify({
                 sourceType: 'xtream',

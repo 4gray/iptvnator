@@ -74,7 +74,9 @@ export class FavoriteChannelFoldersService {
         const destroyRef = inject(DestroyRef);
         inject(FavoriteChannelMembershipEvents)
             .changed$.pipe(takeUntilDestroyed(destroyRef))
-            .subscribe((item) => this.forgetAssignment(item));
+            .subscribe((item) => {
+                if (!('contentType' in item)) this.forgetAssignment(item);
+            });
 
         const onStorage = (event: StorageEvent) => {
             if (

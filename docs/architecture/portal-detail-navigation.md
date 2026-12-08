@@ -588,6 +588,7 @@ lazy, since one id can serve several modes), with no credentials; M3U favorites 
 and have no list key. Lists are a label over favorites: removing or clearing
 favorites on the collection page forgets the removed titles' memberships, and
 the Xtream and Stalker favorite stores report detail-page adds and removals
-through `FavoriteTitleMembershipEvents`, which forget them too. Deleting a list
+through `FavoriteChannelMembershipEvents` (title changes carry `contentType`;
+the folder service ignores them), which forget them too. Deleting a list
 clears it from every
 membership in the same write. Empty memberships are not stored.

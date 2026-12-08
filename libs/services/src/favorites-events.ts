@@ -19,16 +19,6 @@ export type ChangedFavoriteChannel = {
       }
 );
 
-@Injectable({ providedIn: 'root' })
-export class FavoriteChannelMembershipEvents {
-    private readonly changes = new Subject<ChangedFavoriteChannel>();
-    readonly changed$ = this.changes.asObservable();
-
-    notify(channel: ChangedFavoriteChannel): void {
-        this.changes.next(channel);
-    }
-}
-
 /**
  * A favorite movie or series was added or removed through a provider store
  * (for example from its detail page). The Stalker id and kind follow
@@ -47,13 +37,19 @@ export type ChangedFavoriteTitle = {
       }
 );
 
+/**
+ * One bus for favorite channels and titles, so provider stores that already
+ * report channels need no second service. Titles carry `contentType`.
+ */
 @Injectable({ providedIn: 'root' })
-export class FavoriteTitleMembershipEvents {
-    private readonly changes = new Subject<ChangedFavoriteTitle>();
+export class FavoriteChannelMembershipEvents {
+    private readonly changes = new Subject<
+        ChangedFavoriteChannel | ChangedFavoriteTitle
+    >();
     readonly changed$ = this.changes.asObservable();
 
-    notify(title: ChangedFavoriteTitle): void {
-        this.changes.next(title);
+    notify(change: ChangedFavoriteChannel | ChangedFavoriteTitle): void {
+        this.changes.next(change);
     }
 }
 
