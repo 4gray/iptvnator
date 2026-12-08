@@ -351,7 +351,6 @@ export class DashboardSeriesEpisodesService {
                 .get(StalkerSecondStreamService)
                 .episodes(playlist, request.item, signal, {
                     refreshEmbedded: true,
-                    requireComplete: true,
                 });
         }
         const details = await this.api.getSeriesInfo(
@@ -359,7 +358,27 @@ export class DashboardSeriesEpisodesService {
             request.seriesId,
             { suppressErrorLog: true }
         );
-        const episodes = details?.episodes ?? {};
+        const episodes = { ...details?.episodes };
+        // Keep advertised empty main seasons visible to the completion check.
+        for (const season of Array.isArray(details?.seasons)
+            ? details.seasons
+            : []) {
+            const number = Number(season?.season_number);
+            if (
+                Number.isSafeInteger(number) &&
+                number > 0 &&
+                !episodes[number] &&
+                !Object.values(episodes).some(
+                    (rows) =>
+                        Array.isArray(rows) &&
+                        rows.some(
+                            (episode) => Number(episode?.season) === number
+                        )
+                )
+            ) {
+                episodes[number] = [];
+            }
+        }
         if (hasIncompleteXtreamSeasons(details?.seasons, episodes)) {
             throw new DashboardIncompleteCatalogError(
                 'Incomplete Xtream series list'

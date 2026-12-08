@@ -315,35 +315,50 @@ describe('watched history', () => {
         }
     );
 
-    it('does not reinterpret a typed Xtream series ID as another series episode', async () => {
-        rows.set([item(42, 'series')]);
-        read.mockResolvedValue([
-            position(42, 100, {
+    it.each([false, true])(
+        'resolves episode-keyed Xtream history while preferring its own parent (%s)',
+        async (hasOwnParent) => {
+            rows.set([item(42, 'series')]);
+            const foreign = position(42, 100, {
                 contentType: 'episode',
                 seriesXtreamId: 99,
                 seasonNumber: 1,
                 episodeNumber: 1,
-            }),
-        ]);
-        catalog.set(
-            new Map([
-                [
-                    99,
-                    {
-                        status: 'loaded',
-                        seasons: {
-                            '1': [
-                                { id: '42', season: 1, episode_num: 1 },
-                            ] as XtreamSerieEpisode[],
+            });
+            read.mockResolvedValue([
+                foreign,
+                ...(hasOwnParent ? [episodePosition(42, 1)] : []),
+            ]);
+            catalog.set(
+                new Map([
+                    [
+                        99,
+                        {
+                            status: 'loaded',
+                            seasons: {
+                                '1': [
+                                    { id: '42', season: 1, episode_num: 1 },
+                                ] as XtreamSerieEpisode[],
+                            },
                         },
-                    },
-                ],
-            ])
-        );
-        const history = create();
-        await settle();
-        expect(history.items()).toEqual([]);
-    });
+                    ],
+                    [42, episodes(42, 1)],
+                ])
+            );
+            const history = create();
+            await settle();
+            expect(history.items()).toEqual([
+                expect.objectContaining({ xtreamId: hasOwnParent ? 42 : 99 }),
+            ]);
+            if (!hasOwnParent)
+                expect(history.items()[0].uid).toBe(
+                    'xtream::demo-a::series:99'
+                );
+            expect(request.mock.lastCall?.[0][0].seriesId).toBe(
+                hasOwnParent ? 42 : 99
+            );
+        }
+    );
 
     it('clears watched results when the active profile changes on the same playlist', async () => {
         rows.set([item(1)]);

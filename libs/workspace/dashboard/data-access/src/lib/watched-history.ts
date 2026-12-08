@@ -10,6 +10,7 @@ import {
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
+    buildXtreamCollectionUid,
     isPortalPlaybackWatched,
     PORTAL_PLAYBACK_POSITIONS,
     type UnifiedCollectionItem,
@@ -103,11 +104,9 @@ function watchedCandidates(
         const parentKey = seriesPlaybackPositionMapKey(item.playlistId, id);
         const indexedNewest =
             playback.newestBySeries.get(parentKey) ??
-            (item.sourceType === 'stalker'
-                ? playback.byContent.get(
-                      playbackPositionMapKey(item.playlistId, id, 'episode')
-                  )
-                : undefined);
+            playback.byContent.get(
+                playbackPositionMapKey(item.playlistId, id, 'episode')
+            );
         const parentId = indexedNewest?.seriesXtreamId;
         if (!indexedNewest || parentId == null) continue;
         const request = createDashboardSeriesEpisodesRequest(
@@ -151,7 +150,18 @@ function watchedCandidates(
         }
         seen.add(key);
         candidates.push({
-            item,
+            item:
+                item.sourceType === 'xtream' && parentId !== id
+                    ? {
+                          ...item,
+                          xtreamId: parentId,
+                          uid: buildXtreamCollectionUid(
+                              item.playlistId,
+                              'series',
+                              parentId
+                          ),
+                      }
+                    : item,
             series: { request, newest, positions, checkOtherCatalogs },
         });
     }

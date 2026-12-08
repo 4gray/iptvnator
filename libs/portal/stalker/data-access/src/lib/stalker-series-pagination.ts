@@ -12,20 +12,6 @@ export interface StalkerSeriesPage<T> {
 /** The portal answered, but its response cannot establish a complete list. */
 export class IncompleteStalkerSeriesCatalogError extends Error {}
 
-export function assertCompleteStalkerSeasons(
-    episodeCounts: readonly number[],
-    isMainSeason: (index: number) => boolean = () => true
-): void {
-    if (
-        episodeCounts.some((count) => count > 0) &&
-        episodeCounts.some((count, index) => count === 0 && isMainSeason(index))
-    ) {
-        throw new IncompleteStalkerSeriesCatalogError(
-            'Stalker main season has no listed episodes'
-        );
-    }
-}
-
 function count(value: unknown): number | undefined {
     if (value === null || value === undefined || value === '') return undefined;
     const parsed = Number(value);

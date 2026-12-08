@@ -132,7 +132,10 @@ complete provider episode list confirms that all episodes in its run are
 watched. For a series that reached the finale with skipped episodes, history
 retains the entry and the Watched projection omits it. An explicitly empty
 main season leaves completion unknown without hiding a known next episode;
-empty extras do not block completion.
+empty extras do not block completion. Advertised empty seasons are retained for
+this check even when a provider omits their episode-map key. Legacy Xtream
+history keyed by an episode resolves to its parent series; matching parent
+progress takes precedence when series and episode IDs overlap.
 
 The history reads positions in bulk for the relevant playlists and shares the
 dashboard's [series list cache](workspace-dashboard.md#data-flow). Lazy Stalker

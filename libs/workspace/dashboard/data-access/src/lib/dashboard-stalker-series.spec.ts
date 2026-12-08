@@ -518,7 +518,42 @@ describe('Shared dashboard Stalker episode lookup', () => {
         expect(makeAuthenticatedRequest).not.toHaveBeenCalled();
     });
 
-    it('leaves a lazy Stalker series unknown when an advertised main season is empty', async () => {
+    it('keeps known regular episodes for next-up while a future season is empty', async () => {
+        sendIpcEvent.mockResolvedValue({
+            js: [
+                regularSeason,
+                {
+                    id: 'regular-season-2',
+                    name: 'Season 2',
+                    cmd: '/media/fixture-second',
+                    series: [],
+                },
+            ],
+        });
+        const started = request(recent());
+        catalogs.request([started]);
+        await flush();
+        expect(catalogs.get(started)).toMatchObject({
+            status: 'loaded',
+            seasons: { '2': [] },
+        });
+        const [first, last] = entries(started);
+        expect(resolve(started, position(first))).toMatchObject({
+            continuation: {
+                kind: 'continue',
+                position: { contentXtreamId: Number(last.id) },
+            },
+            fullyWatched: false,
+        });
+        expect(
+            resolve(started, position(last), [position(first), position(last)])
+        ).toEqual({
+            continuation: { kind: 'unknown' },
+            fullyWatched: false,
+        });
+    });
+
+    it('keeps known lazy episodes for next-up while an advertised main season is empty', async () => {
         sendIpcEvent.mockImplementation((_event, { params }) =>
             Promise.resolve({
                 js: params.season_id
@@ -527,6 +562,11 @@ describe('Shared dashboard Stalker episode lookup', () => {
                               {
                                   id: 'fixture-episode-1',
                                   series_number: 1,
+                                  is_episode: true,
+                              },
+                              {
+                                  id: 'fixture-episode-2',
+                                  series_number: 2,
                                   is_episode: true,
                               },
                           ]
@@ -551,7 +591,24 @@ describe('Shared dashboard Stalker episode lookup', () => {
         catalogs.request([started]);
         await flush();
 
-        expect(catalogs.get(started)).toEqual({ status: 'failed' });
+        expect(catalogs.get(started)).toMatchObject({
+            status: 'loaded',
+            seasons: { '2': [] },
+        });
+        const [first, last] = entries(started);
+        expect(resolve(started, position(first))).toMatchObject({
+            continuation: {
+                kind: 'continue',
+                position: { contentXtreamId: Number(last.id) },
+            },
+            fullyWatched: false,
+        });
+        expect(
+            resolve(started, position(last), [position(first), position(last)])
+        ).toEqual({
+            continuation: { kind: 'unknown' },
+            fullyWatched: false,
+        });
     });
 
     it('discards an old catalog response even if the source settings change back while it is in flight', async () => {

@@ -209,7 +209,7 @@ describe('Stalker second stream', () => {
         expect(stalkerSecondStreamType(seriesItem({ ...raw }))).toBe(expected);
     });
 
-    it('rejects an advertised regular season without episodes for watch-state lookups', async () => {
+    it('preserves an advertised empty regular season alongside known episodes', async () => {
         sendIpcEvent.mockResolvedValue({
             js: [
                 {
@@ -231,13 +231,9 @@ describe('Stalker second stream', () => {
                 playlist,
                 seriesItem(),
                 new AbortController().signal,
-                {
-                    requireComplete: true,
-                }
+                { refreshEmbedded: true }
             )
-        ).rejects.toMatchObject({
-            message: 'Stalker main season has no listed episodes',
-        });
+        ).resolves.toMatchObject({ '1': [expect.anything()], '2': [] });
     });
 
     it('collects and orders regular seasons without hydrating the VOD catalog', async () => {

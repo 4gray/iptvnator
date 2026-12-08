@@ -30,17 +30,13 @@ import {
     type StalkerSearchContentType,
 } from './stalker-search-page';
 import {
-    getVodSeriesSeasonNumber,
     mapRegularSeriesEpisodes,
     mapRegularSeriesSeasons,
     mapVodSeriesEpisodes,
     mapVodSeriesSeasonsToVm,
     type StalkerMappedEpisode,
 } from './stalker-series.adapters';
-import {
-    assertCompleteStalkerSeasons,
-    fetchStalkerSeriesPages,
-} from './stalker-series-pagination';
+import { fetchStalkerSeriesPages } from './stalker-series-pagination';
 import { StalkerSessionService } from './stalker-session.service';
 import {
     createStalkerInfo,
@@ -210,7 +206,7 @@ export class StalkerSecondStreamService {
         playlist: PlaylistMeta,
         item: UnifiedCollectionItem,
         signal: AbortSignal,
-        options?: { refreshEmbedded?: boolean; requireComplete?: boolean }
+        options?: { refreshEmbedded?: boolean }
     ) {
         const type = stalkerSecondStreamType(item);
         const original = item.stalkerItem as StalkerVodSource;
@@ -256,13 +252,6 @@ export class StalkerSecondStreamService {
                     )
                 ).filter((episode) => episode.is_episode === true);
             }
-            if (options?.requireComplete) {
-                assertCompleteStalkerSeasons(
-                    mapped.map((season) => season.episodes.length),
-                    (index) =>
-                        getVodSeriesSeasonNumber(mapped[index], mapped) > 0
-                );
-            }
             return mapVodSeriesEpisodes(mapped, {
                 parentSeriesId: parentId ?? id,
                 activityParentSeriesId: id,
@@ -304,10 +293,6 @@ export class StalkerSecondStreamService {
             embedded ? series : null,
             sortByNumericValue(rows)
         );
-        if (options?.requireComplete)
-            assertCompleteStalkerSeasons(
-                seasons.map((season) => season.series?.length ?? 0)
-            );
         return mapRegularSeriesEpisodes(
             seasons,
             item.posterUrl ?? undefined,

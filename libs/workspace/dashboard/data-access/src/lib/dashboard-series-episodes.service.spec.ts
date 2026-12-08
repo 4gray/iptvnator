@@ -1,3 +1,4 @@
+import { classifyDashboardSeries } from './dashboard-series-continuation.util';
 import { TestBed } from '@angular/core/testing';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import type { XtreamSerieDetails } from '@iptvnator/shared/interfaces';
@@ -147,6 +148,69 @@ describe('DashboardSeriesEpisodesService', () => {
 
         expect(service.get(request(900))).toEqual({ status: 'failed' });
     });
+
+    it.each([0, '0', undefined])(
+        'retains an advertised empty main season (%s) without losing known next-up',
+        async (episode_count) => {
+            const episodes = {
+                '1': [
+                    { id: '901', season: 1, episode_num: 1 },
+                    { id: '902', season: 1, episode_num: 2 },
+                ],
+            };
+            getSeriesInfo.mockResolvedValue({
+                episodes,
+                seasons: [
+                    { season_number: 1, episode_count: 2 },
+                    { season_number: 2, episode_count },
+                ],
+            });
+            const lookup = request(900);
+            service.request([lookup]);
+            await new Promise((resolve) => setTimeout(resolve));
+            const loaded = service.get(lookup);
+            expect(loaded).toMatchObject({
+                status: 'loaded',
+                seasons: { '2': [] },
+            });
+            const first = {
+                contentXtreamId: 901,
+                contentType: 'episode' as const,
+                seriesXtreamId: 900,
+                positionSeconds: 100,
+                durationSeconds: 100,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            };
+            expect(
+                classifyDashboardSeries({
+                    request: lookup,
+                    newest: first,
+                    positions: [first],
+                    episodes: loaded,
+                })
+            ).toMatchObject({
+                continuation: {
+                    kind: 'continue',
+                    position: { contentXtreamId: 902 },
+                },
+                fullyWatched: false,
+            });
+            const last = { ...first, contentXtreamId: 902, episodeNumber: 2 };
+            expect(
+                classifyDashboardSeries({
+                    request: lookup,
+                    newest: last,
+                    positions: [first, last],
+                    episodes: loaded,
+                })
+            ).toEqual({
+                continuation: { kind: 'unknown' },
+                fullyWatched: false,
+            });
+            expect(episodes).not.toHaveProperty('2');
+        }
+    );
 
     describe('in lookup rounds', () => {
         const flush = () => new Promise((resolve) => setTimeout(resolve));
