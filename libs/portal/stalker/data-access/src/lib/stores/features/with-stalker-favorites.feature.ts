@@ -71,6 +71,7 @@ export function withStalkerFavorites() {
                             playlistId,
                             contentType: reference.kind,
                             stalkerId: reference.id,
+                            stalkerMode: reference.mode,
                         });
                     }
                 };

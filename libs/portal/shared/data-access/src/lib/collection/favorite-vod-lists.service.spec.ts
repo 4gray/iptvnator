@@ -9,6 +9,7 @@ import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { FavoriteTitleMembershipEvents } from '@iptvnator/services/favorites-events';
 import { FavoriteFolderNameError } from './favorite-channel-folders.document';
 import {
+    changedTitleKey,
     parseVodListDocument,
     vodListKey,
 } from './favorite-vod-lists.document';
@@ -57,6 +58,38 @@ describe('favorite movie and series list keys', () => {
                 stalkerItem: { id: '7', category_id: 'vod' },
             })
         ).toBe(JSON.stringify(['stalker', 'source-two', 'movie', '7']));
+        // Regular, embedded and lazy series with one id stay distinct.
+        const regular = vodListKey({
+            ...series,
+            stalkerItem: { id: '9', category_id: 'series' },
+        });
+        const embedded = vodListKey({
+            ...series,
+            stalkerItem: { id: '9', category_id: 'series', series: [1] },
+        });
+        const lazy = vodListKey({
+            ...series,
+            stalkerItem: { id: '9', category_id: 'series', is_series: 1 },
+        });
+        expect(new Set([regular, embedded, lazy]).size).toBe(3);
+        expect(embedded).toBe(
+            changedTitleKey({
+                sourceType: 'stalker',
+                playlistId: 'source-two',
+                contentType: 'series',
+                stalkerId: '9',
+                stalkerMode: 'embedded',
+            })
+        );
+        expect(regular).toBe(
+            changedTitleKey({
+                sourceType: 'stalker',
+                playlistId: 'source-two',
+                contentType: 'series',
+                stalkerId: '9',
+                stalkerMode: 'regular',
+            })
+        );
         expect(vodListKey(channel)).toBeNull();
         expect(vodListKey({ ...movie, sourceType: 'm3u' })).toBeNull();
         expect(vodListKey({ ...movie, xtreamId: undefined })).toBeNull();

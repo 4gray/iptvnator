@@ -36,8 +36,8 @@ export type VodListItem = Pick<
 
 /**
  * Source, playlist, kind and the provider's own id: the same identity a
- * provider store reports when a title leaves favorites from its detail page.
- * It holds no credentials. M3U favorites are channels only, so they have none.
+ * provider store reports when a title leaves favorites from its detail page,
+ * plus the Stalker series mode when it is not regular. It holds no credentials. M3U favorites are channels only, so they have none.
  */
 export function vodListKey(item: VodListItem): string | null {
     if (item.contentType !== 'movie' && item.contentType !== 'series')
@@ -62,7 +62,8 @@ export function vodListKey(item: VodListItem): string | null {
             'stalker',
             item.playlistId,
             reference.kind,
-            reference.id
+            reference.id,
+            reference.mode
         );
     const id = String(item.stalkerId ?? '').trim();
     return id
@@ -75,7 +76,8 @@ export function changedTitleKey(change: ChangedFavoriteTitle): string {
         change.sourceType,
         change.playlistId,
         change.contentType,
-        change.sourceType === 'xtream' ? change.xtreamId : change.stalkerId
+        change.sourceType === 'xtream' ? change.xtreamId : change.stalkerId,
+        change.sourceType === 'stalker' ? change.stalkerMode : undefined
     );
 }
 
@@ -83,9 +85,13 @@ function titleKey(
     sourceType: 'xtream' | 'stalker',
     playlistId: string,
     contentType: 'movie' | 'series',
-    id: string | number
+    id: string | number,
+    stalkerMode?: string
 ): string {
-    return JSON.stringify([sourceType, playlistId, contentType, String(id)]);
+    // Regular, embedded and lazy Stalker series can share one provider id.
+    const key = [sourceType, playlistId, contentType, String(id)];
+    if (stalkerMode && stalkerMode !== 'regular') key.push(stalkerMode);
+    return JSON.stringify(key);
 }
 
 export function parseVodListDocument(raw: string | null): VodListDocument {

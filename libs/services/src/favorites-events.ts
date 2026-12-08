@@ -39,7 +39,12 @@ export type ChangedFavoriteTitle = {
     readonly contentType: 'movie' | 'series';
 } & (
     | { readonly sourceType: 'xtream'; readonly xtreamId: number }
-    | { readonly sourceType: 'stalker'; readonly stalkerId: string }
+    | {
+          readonly sourceType: 'stalker';
+          readonly stalkerId: string;
+          /** How the portal serves a series; one id can hold several modes. */
+          readonly stalkerMode?: 'regular' | 'embedded' | 'lazy';
+      }
 );
 
 @Injectable({ providedIn: 'root' })
