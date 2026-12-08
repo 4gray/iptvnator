@@ -16,6 +16,7 @@ import {
 import {
     type Channel,
     OPEN_MPV_PLAYER,
+    OPEN_VLC_PLAYER,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { of, Subject } from 'rxjs';
@@ -136,6 +137,23 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
         expect(sendIpcEvent).toHaveBeenCalledWith(
             OPEN_MPV_PLAYER,
             expect.objectContaining({ parentalLaunch })
+        );
+    });
+
+    it('preserves the live URL and launch context for ordinary VLC selection', async () => {
+        const channel = {
+            url: 'https://streams.example.test/live.m3u8',
+            name: 'Synthetic Live',
+        } as Channel;
+        const parentalLaunch = { sourceId: 'synthetic-playlist' };
+        capture.mockReturnValueOnce(parentalLaunch);
+        actions$.next(ChannelActions.setActiveChannel({ channel }));
+        settings$.next({ player: VideoPlayer.VLC });
+        await Promise.resolve();
+        expect(sendIpcEvent).toHaveBeenCalledTimes(1);
+        expect(sendIpcEvent).toHaveBeenCalledWith(
+            OPEN_VLC_PLAYER,
+            expect.objectContaining({ url: channel.url, parentalLaunch })
         );
     });
 
