@@ -2095,6 +2095,70 @@ opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
 
+## M3U favorite mutation baseline (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites`
+runs `m3u-favorite-mutation-<size>-<add|remove>` for 1k, 10k, 50k and
+100k channels. It uses the existing synthetic M3U generator (1k is the
+first 1,000 entries of its 10k fixture), native import, an isolated profile,
+and the performance build. One neighboring favorite is seeded through the
+UI. Each iteration starts a fresh process and profile copy, opens the source,
+adds the first channel, removes it, checks SQLite through a separate
+connection, then restarts to verify durability. Default: one warm-up and
+five measured iterations per size. `IPTVNATOR_M3U_FAVORITES_SIZE=1000` and
+`IPTVNATOR_JOURNEY_MEASURED_ITERATIONS=1` select a smoke run; its results are
+not the full baseline.
+
+The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
+complete playlist envelopes crossing the renderer/main boundary in either
+direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+The test-only preload observes public `ipcMain.handle` registrations; it
+never serializes catalogs to measure size. It also observes the existing
+redacted renderer API success trace. No application handlers are replaced
+with synthetic results. There is no production instrumentation change.
+
+The observation starts before the click after 500 ms without database
+activity and no database request in flight. Calls before the renderer click
+invalidate the record. It ends after write acknowledgement and another
+500 ms database quiet period, so follow-up reads are included. These
+synthetic channels have no artwork or EPG. The test records the actual DOM
+click timestamp, icon DOM update, successful write-handler return (commit
+acknowledgement), and receipt of the renderer's successful write trace in
+main. The latter is an upper bound on renderer acknowledgement, not its
+exact timestamp. `clickToDatabaseWorkEndMs` uses the last observed DB-handler
+return, excluding the trailing quiet wait. Icon DOM update does not establish that a frame was painted.
+Missing, rejected, unfinished or ambiguous writes fail the run; an optimistic
+icon alone is insufficient. Payload item hashes, favorite membership/order
+and history are checked outside timing in a disposable diagnostic worker;
+its exit is awaited so parsing does not pollute the measured main V8 heap. The summary retains raw iterations;
+use median and range, not a five-sample percentile as tail-latency evidence.
+
+CPU is the Electron main **process** CPU delta from arming to write return
+(including worker threads). Main RSS is sampled every 10 ms until the success
+trace arrives; it is not an exact peak. Main/renderer timer delays are
+responsiveness proxies, not frame times. Renderer delay sampling ends when
+the test observes the acknowledgement. Worker queue time and renderer peak
+RSS are explicitly unavailable. Trace, timers and test-driver overhead are
+present in every run; comparisons must use the identical harness/settings.
+
+Normal-app WAL file allocation is retained as diagnostic evidence, not disk
+bytes written. Separately, after timing, an online backup is opened with
+`journal_mode=WAL`, `wal_autocheckpoint=0`, and `wal_checkpoint(TRUNCATE)`
+before each operation. That probe updates only the existing `favorites`
+column: add, equal-length replacement, then remove. It tests SQLite record
+rewrite cost under a potential narrow update; it does **not** represent the
+application's current full upsert or predict its latency. Neither diagnostic
+alters the measured application's PRAGMAs.
+
+This journey is skipped by the default `journeys` target unless
+`IPTVNATOR_JOURNEY_M3U_FAVORITES=1`. The dedicated target sets the flag;
+no full benchmark is added to PR CI or the ratchet. The extraction and
+failure-mode specs run in `electron-backend-e2e:test-performance-harness`;
+run that target and `typecheck:spec electron-backend-e2e` when changing the
+probe. A local macOS baseline is evidence only; it cannot change the Linux
+ratchet thresholds. Baseline instrumentation and the first optimization can
+share a PR with separate commits and a before/after table.
+
 ## Adding a counter
 
 1. Produce the value from the built output or from a deterministic probe, not
