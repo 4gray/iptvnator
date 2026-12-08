@@ -153,7 +153,9 @@ describe('GroupsViewComponent', () => {
         overrides: Partial<{
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
-            groupedChannels: Record<string, Channel[]>;
+            groupedChannels:
+                | ReadonlyMap<string, Channel[]>
+                | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;
@@ -170,7 +172,9 @@ describe('GroupsViewComponent', () => {
         overrides: Partial<{
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
-            groupedChannels: Record<string, Channel[]>;
+            groupedChannels:
+                | ReadonlyMap<string, Channel[]>
+                | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;
@@ -258,6 +262,36 @@ describe('GroupsViewComponent', () => {
             'Group 2',
             '  Beta',
             'Alpha',
+        ]);
+    });
+
+    it('preserves playlist order for integer-only group names when grouped in a Map', () => {
+        setInputs({
+            groupedChannels: new Map<string, Channel[]>([
+                ['Sports', [sportsCenter]],
+                ['10', [worldUpdate]],
+                ['2', [movieClassic]],
+            ]),
+        });
+
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Sports',
+            '10',
+            '2',
+        ]);
+
+        component.setGroupSortMode('name-asc');
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            '2',
+            '10',
+            'Sports',
+        ]);
+
+        component.setGroupSortMode('name-desc');
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Sports',
+            '10',
+            '2',
         ]);
     });
 

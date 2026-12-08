@@ -66,6 +66,13 @@ const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
 
+/** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
+function groupedChannelEntries(
+    grouped: ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+): Iterable<[string, Channel[]]> {
+    return grouped instanceof Map ? grouped.entries() : Object.entries(grouped);
+}
+
 interface GroupView {
     readonly channels: Channel[];
     readonly count: number;
@@ -123,8 +130,10 @@ export class GroupsViewComponent {
     readonly groupSearchInput =
         viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
 
-    /** Grouped channels object */
-    readonly groupedChannels = input.required<{ [key: string]: Channel[] }>();
+    /** Grouped channels map or object */
+    readonly groupedChannels = input.required<
+        ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+    >();
     readonly searchTerm = input('');
     /**
      * The selected group's title / sort / collapse header over the channel
@@ -323,12 +332,14 @@ export class GroupsViewComponent {
     }
 
     readonly allGroups = computed<GroupView[]>(() => {
-        const grouped = this.groupedChannels();
-        const groups = Object.entries(grouped).map(([key, channels]) => ({
-            channels,
-            count: channels.length,
-            key,
-        }));
+        const groups = Array.from(
+            groupedChannelEntries(this.groupedChannels()),
+            ([key, channels]) => ({
+                channels,
+                count: channels.length,
+                key,
+            })
+        );
 
         return [
             ...sortPlaylistChannelItems(
@@ -460,7 +471,7 @@ export class GroupsViewComponent {
     private readonly groupKeyByChannelUrl = computed(() => {
         const groupKeys = new Map<string, string>();
 
-        for (const [groupKey, channels] of Object.entries(
+        for (const [groupKey, channels] of groupedChannelEntries(
             this.groupedChannels()
         )) {
             for (const channel of channels) {

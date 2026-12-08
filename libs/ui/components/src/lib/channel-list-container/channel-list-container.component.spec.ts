@@ -760,4 +760,26 @@ describe('ChannelListContainerComponent', () => {
         expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
         expect(fixture.componentInstance.channelIconMap().size).toBe(0);
     });
+
+    it('preserves insertion order for integer-only group names in groupedChannels and managementGroups', () => {
+        const makeChannelInGroup = (id: string, groupTitle: string): Channel => ({
+            ...createChannel(id, `https://example.com/${id}.m3u8`),
+            group: { title: groupTitle },
+        });
+
+        fixture.componentInstance.channelList = [
+            makeChannelInGroup('ch-sports', 'Sports'),
+            makeChannelInGroup('ch-10', '10'),
+            makeChannelInGroup('ch-2', '2'),
+        ];
+
+        expect(
+            Array.from(fixture.componentInstance.groupedChannels().keys())
+        ).toEqual(['Sports', '10', '2']);
+        expect(
+            fixture.componentInstance
+                .managementGroups()
+                .map((group) => group.key)
+        ).toEqual(['Sports', '10', '2']);
+    });
 });
