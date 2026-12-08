@@ -2421,7 +2421,9 @@
             "NO_PLAYLISTS_TITLE": "Nenhum favorito para mostrar",
             "NO_PLAYLISTS_BODY": "Adicione uma lista de reprodução para começar a reunir favoritos de canais ao vivo, filmes e séries.",
             "NO_ITEMS_TITLE": "Nenhum favorito ainda",
-            "NO_ITEMS_BODY": "Toque no ícone de estrela em qualquer canal, filme ou série para salvá-lo aqui.",
+            "NO_ITEMS_BODY": "Toque no ícone de coração em qualquer canal, filme ou série para salvá-lo aqui.",
+            "PLAYLIST_EMPTY_TITLE": "Nenhum favorito nesta lista de reprodução",
+            "PLAYLIST_EMPTY_BODY": "Suas outras listas de reprodução podem ter algum. Mude para Todas as listas de reprodução para vê-los.",
             "UNKNOWN_CHANNEL": "Canal desconhecido"
         },
         "GLOBAL_RECENT": {
@@ -2432,7 +2434,9 @@
             "NO_PLAYLISTS_TITLE": "Nada assistido ainda",
             "NO_PLAYLISTS_BODY": "Adicione uma lista de reprodução e seu histórico de visualização aparecerá aqui.",
             "NO_ITEMS_TITLE": "Nada assistido ainda",
-            "NO_ITEMS_BODY": "Comece a assistir qualquer item da sua biblioteca e ele aparecerá aqui."
+            "NO_ITEMS_BODY": "Comece a assistir qualquer item da sua biblioteca e ele aparecerá aqui.",
+            "PLAYLIST_EMPTY_TITLE": "Nada assistido nesta lista de reprodução",
+            "PLAYLIST_EMPTY_BODY": "Suas outras listas de reprodução podem ter histórico. Mude para Todas as listas de reprodução para vê-lo."
         },
         "SWITCHER": {
             "SEARCH": "Pesquisar uma lista de reprodução…",

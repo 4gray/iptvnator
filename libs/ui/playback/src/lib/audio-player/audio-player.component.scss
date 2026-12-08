@@ -87,8 +87,13 @@
     transition: box-shadow 0.4s ease, transform 0.4s ease;
     flex-shrink: 0;
 
+    // A steady accent glow while playing: an animated box-shadow repainted
+    // the whole card on every frame for as long as the station played.
     &.is-playing {
-        animation: artwork-pulse 3s ease-in-out infinite;
+        box-shadow:
+            0 10px 48px rgba(0, 0, 0, 0.26),
+            0 0 0 1px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 36%, transparent),
+            0 0 48px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 34%, transparent);
         transform: translateY(-2px);
     }
 
@@ -172,12 +177,6 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: pulse-ring 1.8s ease-in-out infinite;
-}
-
-@keyframes pulse-ring {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50%      { opacity: 0.5; transform: scale(1.6); }
 }
 
 // ─── Transport controls ──────────────────────────────────────────────────────
@@ -270,21 +269,6 @@
 @keyframes fadeUp {
     from { opacity: 0; transform: translateY(16px); }
     to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes artwork-pulse {
-    0%, 100% {
-        box-shadow:
-            0 8px 40px rgba(0, 0, 0, 0.22),
-            0 0 0 1px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 22%, transparent),
-            0 0 32px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 34%, transparent);
-    }
-    50% {
-        box-shadow:
-            0 12px 56px rgba(0, 0, 0, 0.3),
-            0 0 0 1px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 52%, transparent),
-            0 0 64px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 34%, transparent);
-    }
 }
 
 // ─── Responsive ──────────────────────────────────────────────────────────────

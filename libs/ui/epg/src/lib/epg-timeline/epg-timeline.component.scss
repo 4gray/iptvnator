@@ -2,6 +2,7 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/skeleton-shimmer' as shimmer;
 
 /* This app has no global border-box reset; the timeline relies on it. */
 .epg-timeline,
@@ -388,32 +389,15 @@
 .epg-timeline__sk {
     align-self: stretch;
     max-height: 128px;
-    border-radius: 11px;
+    @include shimmer.block(11px);
+
     border: 1px solid $line;
-    background: linear-gradient(
-        100deg,
-        $surface-1 30%,
-        $surface-2 50%,
-        $surface-1 70%
-    );
-    background-size: 220% 100%;
-    animation: epg-timeline-shimmer 1.4s linear infinite;
     flex: 0 0 auto;
 }
 
-@keyframes epg-timeline-shimmer {
-    from {
-        background-position: 200% 0;
-    }
-    to {
-        background-position: -20% 0;
-    }
-}
+@include shimmer.keyframes;
 
 @media (prefers-reduced-motion: reduce) {
-    .epg-timeline__sk {
-        animation: none;
-    }
     .epg-timeline__block {
         transition: none;
     }

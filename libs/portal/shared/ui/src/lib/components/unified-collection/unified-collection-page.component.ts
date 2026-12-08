@@ -203,7 +203,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     );
     private readonly mutationRequest = this.requests.mutation;
 
-    private readonly labels = createCollectionModeLabels(this.mode);
+    protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
     readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
     readonly emptyStateIcon = this.labels.emptyStateIcon;

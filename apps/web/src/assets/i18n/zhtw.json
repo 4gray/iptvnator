@@ -2421,7 +2421,9 @@
             "NO_PLAYLISTS_TITLE": "沒有可顯示的收藏",
             "NO_PLAYLISTS_BODY": "新增播放清單後，即可開始收集直播頻道、電影和影集中的收藏。",
             "NO_ITEMS_TITLE": "還沒有收藏",
-            "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的星號圖示，即可儲存到這裡。",
+            "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的愛心圖示，即可儲存到這裡。",
+            "PLAYLIST_EMPTY_TITLE": "此播放清單中沒有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有。切換到「所有播放清單」即可查看。",
             "UNKNOWN_CHANNEL": "未知"
         },
         "GLOBAL_RECENT": {
@@ -2432,7 +2434,9 @@
             "NO_PLAYLISTS_TITLE": "還沒有觀看記錄",
             "NO_PLAYLISTS_BODY": "新增播放清單後，您的觀看歷史會顯示在這裡。",
             "NO_ITEMS_TITLE": "還沒有觀看記錄",
-            "NO_ITEMS_BODY": "開始觀看媒體庫中的任意內容後，它會顯示在這裡。"
+            "NO_ITEMS_BODY": "開始觀看媒體庫中的任意內容後，它會顯示在這裡。",
+            "PLAYLIST_EMPTY_TITLE": "此播放清單中還沒有觀看紀錄",
+            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有紀錄。切換到「所有播放清單」即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "尋找播放清單…",
