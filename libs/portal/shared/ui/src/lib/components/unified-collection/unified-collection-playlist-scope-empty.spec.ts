@@ -258,4 +258,67 @@ describe('collection playlist-scope empty state', () => {
         ).toBe('all');
         fixture.nativeElement.remove();
     });
+
+    it('leaves focus where the user moved it after the empty-state action', async () => {
+        favoritesData.getFavorites.mockImplementation(async (scope) =>
+            scope === 'all'
+                ? [
+                      {
+                          uid: 'm3u::other::live:1',
+                          name: 'Synthetic channel',
+                          contentType: 'live',
+                          sourceType: 'm3u',
+                          playlistId: 'other',
+                          playlistName: 'Other playlist',
+                      },
+                  ]
+                : []
+        );
+        const outside = document.createElement('button');
+        document.body.append(fixture.nativeElement, outside);
+        await render();
+
+        const action = fixture.nativeElement.querySelector(
+            `${EMPTY_STATE} button`
+        ) as HTMLButtonElement;
+        action.focus();
+        action.click();
+        outside.focus();
+        await render();
+
+        expect(document.activeElement).toBe(outside);
+        fixture.nativeElement.remove();
+        outside.remove();
+    });
+
+    it('stops following a toggle that stays once focus leaves it', async () => {
+        favoritesData.getFavorites.mockResolvedValue([
+            {
+                uid: 'm3u::other::live:1',
+                name: 'Synthetic channel',
+                contentType: 'live',
+                sourceType: 'm3u',
+                playlistId: 'other',
+                playlistName: 'Other playlist',
+            },
+        ]);
+        fixture.componentRef.setInput('enableFavoriteFolders', true);
+        const outside = document.createElement('button');
+        document.body.append(fixture.nativeElement, outside);
+        await render();
+
+        const toggle = fixture.nativeElement.querySelector(
+            '.scope-toggle [value="playlist"] button'
+        ) as HTMLButtonElement;
+        toggle.focus();
+        fixture.componentInstance.onScopeChange('all');
+        outside.focus();
+        // Any later render of the page reads the move and stops following.
+        fixture.nativeElement.append(document.createElement('span'));
+        await render();
+
+        expect(document.activeElement).toBe(outside);
+        fixture.nativeElement.remove();
+        outside.remove();
+    });
 });

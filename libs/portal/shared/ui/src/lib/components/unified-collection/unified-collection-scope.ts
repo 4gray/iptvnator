@@ -74,38 +74,35 @@ export function createCollectionScopeState(options: {
     // moves on, hand it to the selected toggle.
     // Watched through the DOM, not a render hook: a hook here would pull more
     // of the framework into the startup bundle.
-    let focusedGroup: Element | null = null;
+    let origin: Element | null = null;
     let observer: MutationObserver | undefined;
     const stop = (): void => {
-        focusedGroup = null;
+        origin = null;
         observer?.disconnect();
         observer = undefined;
     };
     inject(DestroyRef).onDestroy(stop);
-    const settleScopeFocus = (): void => {
-        if (!focusedGroup || !host) return stop();
-        if (focusedGroup.isConnected) {
-            if (!focusedGroup.contains(document.activeElement)) stop();
+    const settleScopeFocus = (root: HTMLElement): void => {
+        const active = document.activeElement;
+        if (origin?.isConnected) {
+            if (!origin.contains(active)) stop();
             return;
         }
-        const active = document.activeElement;
         // Focus already went somewhere on purpose.
         if (active && active !== document.body) return stop();
         // By value: the toggle may not have marked itself checked yet. A
         // reload can show the loading header first; wait for the real toggle.
-        const target = host.querySelector<HTMLElement>(
+        const target = root.querySelector<HTMLElement>(
             `.scope-toggle [value="${scope()}"] button`
         );
         if (!target) return;
         stop();
         focusIfFocusLost(target);
     };
-    const keepScopeFocus = (group: Element): void => {
-        focusedGroup = group;
-        if (!host || observer || typeof MutationObserver === 'undefined')
-            return;
-        observer = new MutationObserver(settleScopeFocus);
-        observer.observe(host, { childList: true, subtree: true });
+    const keepScopeFocus = (group: Element, root: HTMLElement): void => {
+        origin = group;
+        observer ??= new MutationObserver(() => settleScopeFocus(root));
+        observer.observe(root, { childList: true, subtree: true });
     };
 
     return {
@@ -124,7 +121,7 @@ export function createCollectionScopeState(options: {
             scope.set(value);
             scopeService.setScope(options.scopeKey(), value);
             if (host && group && host.contains(group)) {
-                keepScopeFocus(group);
+                keepScopeFocus(group, host);
             }
         },
     };
