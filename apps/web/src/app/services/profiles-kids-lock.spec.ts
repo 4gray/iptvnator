@@ -141,6 +141,18 @@ describe('ProfilesKidsLock', () => {
         expect(setForced).toHaveBeenLastCalledWith(true);
     });
 
+    it('keeps the remembered lock when Default follows an unreadable PIN', async () => {
+        const { fake, setForced, settle } = await setup();
+        writeKidsLast(NAS, true);
+        // The runtime refused the kids profile because the PIN could not be
+        // read, and answered with Default: that is not a choice to leave.
+        fake.runtime.localPin.set('unreadable');
+        fake.state.set('ready');
+        settle();
+        expect(setForced).toHaveBeenLastCalledWith(true);
+        expect(readKidsLast(NAS)).toBe(true);
+    });
+
     it('lets a server without profiles forget the flag', async () => {
         const { fake, setForced, settle } = await setup();
         writeKidsLast(NAS, true);

@@ -7,6 +7,7 @@ import { ParentalLockService } from '@iptvnator/services';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
 import { ProfileSwitchService } from '../services/profile-switch.service';
 import { ProfilesRuntime } from '../services/profiles-runtime';
+import { ProfilesKidsLock } from '../services/profiles-kids-lock';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
     profilePickedThisSession,
@@ -20,6 +21,8 @@ import {
     ok,
     PIN_ID,
 } from './profiles.stub';
+
+const kidsLockBuilt = jest.fn(() => ({}));
 
 async function setup(
     options: {
@@ -70,6 +73,7 @@ async function setup(
                     forced: () => false,
                 },
             },
+            { provide: ProfilesKidsLock, useFactory: kidsLockBuilt },
             options.switchFails
                 ? {
                       provide: ProfileSwitchService,
@@ -138,6 +142,12 @@ describe('ProfilePickerComponent', () => {
         resetProfilePickedForTests();
     });
 
+    it('builds the kids lock itself, for a direct load that skipped the runtime loader', async () => {
+        kidsLockBuilt.mockClear();
+        await setup();
+        expect(kidsLockBuilt).toHaveBeenCalledTimes(1);
+    });
+
     it('renders one button per profile in order, with kids and PIN marks', async () => {
         const { tiles, el } = await setup();
         expect(
@@ -184,7 +194,11 @@ describe('ProfilePickerComponent', () => {
                 { provide: MatDialog, useValue: { open: jest.fn() } },
                 {
                     provide: ParentalLockService,
-                    useValue: { confirmPin: jest.fn() },
+                    useValue: {
+                        confirmPin: jest.fn(),
+                        setForced: jest.fn(),
+                        lock: jest.fn(),
+                    },
                 },
             ],
         });

@@ -17,6 +17,7 @@ import {
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { ProfilesKidsLock } from '../services/profiles-kids-lock';
 import { ProfilesRuntime } from '../services/profiles-runtime';
 import { loadProfileSwitch } from '../services/profiles-runtime.providers';
 import { ProfileChoiceService } from './profile-choice.service';
@@ -88,6 +89,9 @@ export class ProfilePickerComponent {
     );
 
     constructor() {
+        // A direct load skips the runtime loader: the kids lock must still
+        // decide before any tile is chosen.
+        inject(ProfilesKidsLock);
         void this.refresh();
         // Built before any choice: the switch's first run must not land in
         // the middle of the chosen one and take its place.

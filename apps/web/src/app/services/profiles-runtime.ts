@@ -52,7 +52,11 @@ export class ProfilesRuntime {
     private readonly destroyRef = inject(DestroyRef);
     private readonly request = inject(PROFILES_REQUEST);
     private readonly parentalLock = inject(ParentalLockService);
-    private readonly localPinState = signal<LocalPin>('unknown');
+    private readonly pinReadState = signal<LocalPin>('unknown');
+    /** A PIN set up since the read (Settings, the picker's kids tile) counts at once. */
+    private readonly localPinState = computed<LocalPin>(() =>
+        this.parentalLock.hasPin() ? 'set' : this.pinReadState()
+    );
     private localPinRead?: Promise<void>;
     private readonly capableState = signal(false);
     private readonly listState = signal<ServerProfileList | null>(null);
@@ -91,7 +95,7 @@ export class ProfilesRuntime {
      * could unlock, switch or leave. `'unknown'` until read; `'unreadable'`
      * counts as no PIN, like the picker's blocked kids tile.
      */
-    readonly localPin: Signal<LocalPin> = this.localPinState.asReadonly();
+    readonly localPin: Signal<LocalPin> = this.localPinState;
     readonly capable: Signal<boolean> = this.capableState.asReadonly();
     /** Start-up gave up waiting and stays on Default for this session. */
     readonly held: Signal<boolean> = this.heldState.asReadonly();
@@ -154,7 +158,7 @@ export class ProfilesRuntime {
         return (this.localPinRead ??= this.parentalLock
             .pinState()
             .catch((): LocalPin => 'unreadable')
-            .then((state) => this.localPinState.set(state)));
+            .then((state) => this.pinReadState.set(state)));
     }
 
     client(): ProfilesClient {

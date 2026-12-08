@@ -44,15 +44,18 @@ export class ProfilesKidsLock {
             this.lock.setForced(false);
             return;
         }
-        // Only a verified answer from this server is final; offline, a slow
-        // check and a start-up held on Default are not.
-        const answered =
-            (state === 'ready' || state === 'unsupported') && !held;
-        if (answered) writeKidsLast(instanceId, kids);
         // Not knowing whether a PIN exists (still reading, or the read failed)
         // keeps the lock forced; only a read that found no PIN releases it,
         // because nobody could unlock.
         const pin = this.runtime.localPin();
+        // Only a verified answer from this server is final; offline, a slow
+        // check and a start-up held on Default are not. Nor is Default when
+        // the PIN could not be read: the kids profile was refused, not left.
+        const answered =
+            (state === 'ready' || state === 'unsupported') &&
+            !held &&
+            (kids || pin === 'set' || pin === 'none');
+        if (answered) writeKidsLast(instanceId, kids);
         const remembered =
             !answered &&
             readKidsLast(instanceId) &&

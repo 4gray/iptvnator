@@ -1,4 +1,4 @@
-import { EnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, WritableSignal, signal } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
 import { TestBed } from '@angular/core/testing';
 import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
@@ -100,6 +100,7 @@ describe('ProfilesRuntime', () => {
     const originalElectron = window.electron;
     let fake: ReturnType<typeof fakeServer>;
     let pinState: jest.Mock;
+    let hasPin: WritableSignal<boolean>;
 
     async function start(): Promise<ProfilesRuntime> {
         TestBed.configureTestingModule({
@@ -107,7 +108,7 @@ describe('ProfilesRuntime', () => {
                 { provide: PROFILES_REQUEST, useValue: fake.request },
                 {
                     provide: ParentalLockService,
-                    useValue: { setForced: jest.fn(), pinState },
+                    useValue: { setForced: jest.fn(), pinState, hasPin },
                 },
             ],
         });
@@ -124,6 +125,7 @@ describe('ProfilesRuntime', () => {
         localStorage.clear();
         fake = fakeServer();
         pinState = jest.fn(async () => 'set');
+        hasPin = signal(false);
         await connect();
     });
 
@@ -650,6 +652,24 @@ describe('ProfilesRuntime', () => {
             await runtime.refresh();
             expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
         });
+    });
+
+    it('keeps a profile made kids once a PIN is set up on this device', async () => {
+        pinState.mockResolvedValue('none');
+        writeActiveProfileId(NAS, ADULT);
+        const runtime = await start();
+        expect(runtime.localPin()).toBe('none');
+        // Settings sets up the PIN for the profile it is turning into kids.
+        hasPin.set(true);
+        TestBed.tick();
+        expect(runtime.localPin()).toBe('set');
+        fake.server.profiles = [
+            profile(DEFAULT_PROFILE_ID, 0),
+            { ...profile(ADULT, 1), kids: true },
+        ];
+        fake.server.revision = 2;
+        await runtime.refresh();
+        expect(runtime.activeId()).toBe(ADULT);
     });
 
     it('asks the PIN of a restored profile that gained one after launch', async () => {

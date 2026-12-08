@@ -248,6 +248,30 @@ describe('profilePickerRouteGuard', () => {
         );
     });
 
+    it('holds the lock on a direct load when the last profile was kids', async () => {
+        await connect(NAS);
+        writeKidsLast(NAS, true);
+        const forced = jest.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                {
+                    provide: ParentalLockService,
+                    useValue: { setForced: forced },
+                },
+            ],
+        });
+        expect(
+            TestBed.runInInjectionContext(() =>
+                profilePickerRouteGuard(
+                    {} as ActivatedRouteSnapshot,
+                    {} as RouterStateSnapshot
+                )
+            )
+        ).toBe(true);
+        expect(forced).toHaveBeenCalledWith(true);
+    });
+
     it('opens it while a server is connected', async () => {
         await connect(NAS);
         TestBed.configureTestingModule({

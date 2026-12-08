@@ -53,9 +53,18 @@ export const profilePickerGuard: CanActivateFn = async (_route, state) => {
         : true;
 };
 
-/** `/profile-picker` exists only while a server is connected. */
-export const profilePickerRouteGuard: CanActivateFn = () =>
-    sourceConnection() ? true : inject(Router).parseUrl('/workspace');
+/**
+ * `/profile-picker` exists only while a server is connected. Opened
+ * directly, it holds the lock for a device whose last profile was kids, as
+ * the workspace guard does: the picker must not let an adult tile through
+ * without the PIN.
+ */
+export const profilePickerRouteGuard: CanActivateFn = () => {
+    const instanceId = sourceConnection()?.instanceId;
+    if (!instanceId) return inject(Router).parseUrl('/workspace');
+    if (readKidsLast(instanceId)) inject(ParentalLockService).setForced(true);
+    return true;
+};
 
 async function shouldAsk(
     injector: EnvironmentInjector,
