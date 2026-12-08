@@ -168,3 +168,95 @@ test('@electron @xtream couch mode selects Play when a film page opens', async (
         await closeElectronApp(app);
     }
 });
+
+/** The area holding the focus, and whether it is fully inside the window. */
+const focusedArea = (page: Page) =>
+    page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return 'none';
+        const area = el.hasAttribute('data-couch-picture')
+            ? 'picture'
+            : el.closest('.app-rail')
+              ? 'menu'
+              : el.closest('button.category-item')
+                ? 'categories'
+                : el.closest('#live-channels')
+                  ? 'channels'
+                  : el.closest('app-epg-list-view-row, .epg-timeline__block')
+                    ? 'past'
+                    : 'other';
+        const box = el.getBoundingClientRect();
+        const inside =
+            box.width > 0 &&
+            box.top >= -1 &&
+            box.left >= -1 &&
+            box.bottom <= window.innerHeight + 1 &&
+            box.right <= window.innerWidth + 1;
+        return inside ? area : `${area} (off screen)`;
+    });
+
+// Couch mode moves the focus between elements, not the pointer to positions,
+// so a small window and a large scaled screen walk through the same areas.
+for (const screen of [
+    { width: 1280, height: 720, scale: 1 },
+    { width: 2560, height: 1440, scale: 1.5 },
+]) {
+    test(`@electron @xtream couch mode Home loop at ${screen.width}x${screen.height}, scale ${screen.scale}`, async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir, {
+            args: [
+                ...launchOptions.args,
+                `--force-device-scale-factor=${screen.scale}`,
+            ],
+        });
+
+        try {
+            const page = app.mainWindow;
+            await app.electronApp.evaluate(
+                ({ BrowserWindow }, [width, height]) => {
+                    const window = BrowserWindow.getAllWindows()[0];
+                    window.unmaximize();
+                    window.setContentSize(width, height);
+                },
+                [screen.width, screen.height]
+            );
+            await expect
+                .poll(() => page.evaluate(() => window.innerWidth))
+                .toBe(screen.width);
+            await configureLiveFormat(page, 'videojs', 'ts');
+            await enableCouchMode(page);
+            await expect.poll(() => couchModeActive(page)).toBe(true);
+            await addLiveFormatPortal(page);
+            const first = liveChannels(page).first();
+            await first.locator('button.channel-content').focus();
+            await page.keyboard.press('Enter');
+            await expectLiveFormatPlaying(page, 'videojs');
+
+            await first.locator('button.channel-content').focus();
+            await page.keyboard.press('ArrowDown');
+            await expect.poll(() => focusedArea(page)).toBe('channels');
+
+            const areas: string[] = [];
+            for (let press = 0; press < 5; press++) {
+                await page.keyboard.press('Control+Home');
+                await expect
+                    .poll(() => focusedArea(page))
+                    .not.toBe(areas.at(-1) ?? 'channels');
+                areas.push(await focusedArea(page));
+            }
+            expect(areas).toEqual([
+                'picture',
+                'past',
+                'menu',
+                'categories',
+                'channels',
+            ]);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+}
