@@ -25,8 +25,8 @@
 .g-head {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 11px 16px;
+    gap: var(--app-space-3);
+    padding: 11px var(--app-space-4);
     border-bottom: 1px solid $line;
     background: $surface-1;
     flex: 0 0 auto;
@@ -39,7 +39,7 @@
     border: none;
     color: $text-primary;
     cursor: pointer;
-    padding: 4px 6px;
+    padding: var(--app-space-1) var(--app-space-1-5);
     border-radius: 7px;
     min-width: 0;
 }
@@ -93,8 +93,8 @@
     height: 34px;
     padding: 0 15px;
     border-radius: 999px;
-    background: rgba(255, 91, 110, 0.14);
-    border: 1px solid rgba(255, 91, 110, 0.32);
+    background: color-mix(in srgb, $accent-live 14%, transparent);
+    border: 1px solid color-mix(in srgb, $accent-live 32%, transparent);
     color: $live-text;
     font-size: var(--app-text-sm);
     font-weight: 600;
@@ -113,7 +113,7 @@
 .g-jump {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     height: 34px;
     padding: 0 13px;
     border-radius: 999px;
@@ -162,12 +162,12 @@
 .g-date {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     height: 34px;
     background: $surface-2;
     border: 1px solid $line;
     border-radius: 999px;
-    padding: 2px;
+    padding: var(--app-space-0-5);
     flex: 0 0 auto;
 }
 .g-date .nav {
@@ -194,7 +194,7 @@
     font-size: var(--app-text-sm);
     font-weight: 500;
     color: $text-primary;
-    padding: 0 8px;
+    padding: 0 var(--app-space-2);
     min-width: 116px;
     text-align: center;
 }
@@ -216,7 +216,7 @@
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 10px 18px;
+    padding: var(--app-space-2-5) 18px;
     background: var(--app-selection-surface);
     border-bottom: 1px solid $line;
     color: $text-secondary;
@@ -237,7 +237,7 @@
 .cn-tag {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     font-family: $font-mono;
     font-size: var(--app-text-2xs);
     font-weight: 700;
@@ -309,7 +309,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 6px 0;
+    padding: var(--app-space-1-5) 0;
 }
 
 /* ── condensed now-strip: in normal flow above the list, so appearing pushes
@@ -392,7 +392,7 @@
 .ns-jump {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     font-size: var(--app-text-xs);
     font-weight: 600;
     color: $accent-text;
@@ -408,12 +408,12 @@
 .g-list--skeleton {
     flex: 1;
     min-height: 0;
-    padding: 12px 22px;
+    padding: var(--app-space-3) 22px;
 }
 .sk-row {
     display: grid;
     grid-template-columns: 92px 1fr;
-    gap: 16px;
+    gap: var(--app-space-4);
     align-items: center;
     padding: 11px 0;
 }

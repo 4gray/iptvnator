@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { type WritableSignal, computed, signal } from '@angular/core';
 import type { NotificationService } from '@iptvnator/services/notifications';
 import type { TranslateService } from '@ngx-translate/core';
@@ -59,7 +60,7 @@ export class StalkerVodPlaybackController {
         this.positionWriter = createInlinePlaybackPositionWriter({
             playback: config.inlinePlayback,
             save: (playlistId, position) =>
-                void config.playbackPositions.savePlaybackPosition(
+                config.playbackPositions.savePlaybackPosition(
                     playlistId,
                     position
                 ),
@@ -75,12 +76,14 @@ export class StalkerVodPlaybackController {
      * an earlier start and is dropped once a later one begins.
      */
     beginPendingStart(): PendingExternalLaunch {
+        const currentProfile = this.captureProfileOwner();
         let requestId = ++this.playbackRequestId;
         const playbackOwnerKey = this.config.playbackOwnerKey?.();
         const startId = this.pendingStart.begin(playbackOwnerKey);
         return {
             settle: () => this.pendingStart.settle(startId),
             isCurrent: () =>
+                currentProfile() &&
                 this.isPlaybackRequestCurrent(requestId, playbackOwnerKey),
             rebase: () => {
                 requestId = this.playbackRequestId;
@@ -91,13 +94,17 @@ export class StalkerVodPlaybackController {
     async startVodPlayback(
         resolvePlayback: () => Promise<ResolvedPortalPlayback>
     ): Promise<void> {
+        const currentProfile = this.captureProfileOwner();
         const requestId = ++this.playbackRequestId;
         const usesEmbeddedPlayer = this.config.portalPlayer.isEmbeddedPlayer();
         const playbackOwnerKey = this.config.playbackOwnerKey?.();
         const startId = this.pendingStart.begin(playbackOwnerKey);
         try {
             const playback = await resolvePlayback();
-            if (!this.isPlaybackRequestCurrent(requestId, playbackOwnerKey)) {
+            if (
+                !currentProfile() ||
+                !this.isPlaybackRequestCurrent(requestId, playbackOwnerKey)
+            ) {
                 return;
             }
 
@@ -110,7 +117,10 @@ export class StalkerVodPlaybackController {
             this.closeInlinePlayer();
             void this.config.portalPlayer.openResolvedPlayback(playback, true);
         } catch (error) {
-            if (!this.isPlaybackRequestCurrent(requestId, playbackOwnerKey)) {
+            if (
+                !currentProfile() ||
+                !this.isPlaybackRequestCurrent(requestId, playbackOwnerKey)
+            ) {
                 return;
             }
             this.config.logger.error(
@@ -143,6 +153,7 @@ export class StalkerVodPlaybackController {
         playlistId: string,
         vodId: number
     ): Promise<void> {
+        const currentProfile = this.captureProfileOwner();
         const requestId = ++this.loadSelectedVodPositionRequestId;
         this.positionLoaded.set(false);
 
@@ -157,7 +168,10 @@ export class StalkerVodPlaybackController {
                 vodId,
                 'vod'
             );
-        if (requestId !== this.loadSelectedVodPositionRequestId) {
+        if (
+            !currentProfile() ||
+            requestId !== this.loadSelectedVodPositionRequestId
+        ) {
             return;
         }
 
@@ -173,6 +187,18 @@ export class StalkerVodPlaybackController {
         this.playbackRequestId += 1;
         this.config.inlinePlayback.set(null);
         this.positionWriter.reset();
+    }
+
+    private captureProfileOwner(): () => boolean {
+        const requireProfile = capturePersonalScopeGuard();
+        return () => {
+            try {
+                requireProfile();
+                return true;
+            } catch {
+                return false;
+            }
+        };
     }
 
     private isPlaybackRequestCurrent(

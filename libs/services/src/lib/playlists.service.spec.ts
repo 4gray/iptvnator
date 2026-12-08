@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from './profiles/active-scope';
 import { EMPTY, firstValueFrom, of } from 'rxjs';
 import { DbStores, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { reservePlaylistAuthority } from './playlist-cross-context-lock';
@@ -1007,6 +1008,7 @@ describe('PlaylistsService', () => {
     });
 
     it('aborts a guarded metadata update in one readwrite transaction when the row no longer matches', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const replacementPlaylist = {
             _id: 'stalker-replaced',
             title: 'Restored Portal',
@@ -1052,6 +1054,7 @@ describe('PlaylistsService', () => {
     });
 
     it('merges and commits a matching guarded browser update through its cursor', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const currentPlaylist = {
             _id: 'stalker-guarded-write',
             title: 'Original Portal',
@@ -1094,6 +1097,7 @@ describe('PlaylistsService', () => {
     });
 
     it('commits a browser conditional transform through the same readwrite cursor', async () => {
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const currentPlaylist = {
             _id: 'stalker-cursor-write',
             title: 'Original Portal',
@@ -1420,6 +1424,88 @@ describe('PlaylistsService', () => {
                 ],
             })
         );
+    });
+
+    it.each([false, true])(
+        'retires a portal favorite removal during its import (return=%s)',
+        async (returnToProfile) => {
+            const playlist = {
+                _id: 'portal-remove-favorite',
+                title: 'Portal',
+                count: 0,
+                importDate: '2026-07-01T00:00:00.000Z',
+                lastUsage: '2026-07-01T00:00:00.000Z',
+                autoRefresh: false,
+                favorites: [{ series_id: 20, title: 'Series' }],
+            } as Playlist;
+            const dbService = {
+                getAll: jest.fn(() => of([])),
+                getByID: jest.fn(() => of(playlist)),
+                update: jest.fn((_storeName: string, updated: Playlist) =>
+                    of(updated)
+                ),
+            };
+            testWindow.electron = undefined;
+            const service = createService(dbService);
+            Object.assign(service, {
+                favoriteSync: {
+                    active: () => true,
+                    project: async (p: Playlist) => p,
+                    mutate: jest.fn(async () => playlist),
+                },
+            });
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                const removal = firstValueFrom(
+                    service.removeFromPortalFavorites(
+                        'portal-remove-favorite',
+                        20
+                    )
+                );
+                // The Default becomes active while the favorite actions load.
+                setActivePersonalScope('shared');
+                if (returnToProfile)
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                await expect(removal).rejects.toThrow();
+                expect(dbService.update).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope('shared');
+            }
+        }
+    );
+
+    it('retires a queued favorite add after switching away and back to Default', async () => {
+        const playlist = {
+            _id: 'queued-source',
+            favorites: [],
+        } as unknown as Playlist;
+        const update = jest.fn((_store: string, row: Playlist) => of(row));
+        const service = createService({
+            getAll: () => of([]),
+            getByID: () => of(playlist),
+            update,
+        });
+        let release!: () => void;
+        Object.assign(service, {
+            playlistWriteQueues: new Map([
+                [
+                    playlist._id,
+                    new Promise<void>((resolve) => (release = resolve)),
+                ],
+            ]),
+        });
+        const pending = firstValueFrom(
+            service.addPortalFavorite(playlist._id, { id: 7 })
+        );
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        release();
+        await expect(pending).rejects.toThrow();
+        expect(update).not.toHaveBeenCalled();
     });
 
     it('updates browser playlist positions through individual reads and writes', async () => {
@@ -2297,6 +2383,135 @@ describe('PlaylistsService', () => {
     });
 
     describe('per-playlist write serialization', () => {
+        it.each([
+            ['source', 'favorites'],
+            ['source', 'history'],
+            ['global-favorites', 'favorites'],
+            ['inventory', 'history'],
+        ])(
+            'discards the %s read if the profile switches during %s projection',
+            async (view, stage) => {
+                const row = createBasePlaylist('source');
+                const service = createService({ getAll: () => of([row]) });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(of(row));
+                let entered!: () => void;
+                let release!: () => void;
+                const started = new Promise<void>((done) => (entered = done));
+                const pending = new Promise<void>((done) => (release = done));
+                const delayed = async (playlist: Playlist) => {
+                    entered();
+                    await pending;
+                    return playlist;
+                };
+                const pass = async (playlist: Playlist) => playlist;
+                const history = jest.fn(stage === 'history' ? delayed : pass);
+                Object.assign(service, {
+                    favoriteSync: {
+                        project: stage === 'favorites' ? delayed : pass,
+                    },
+                    historySync: { project: history },
+                });
+                const result =
+                    view === 'inventory'
+                        ? firstValueFrom(service.getAllPlaylists())
+                        : firstValueFrom(service.getPlaylist(view));
+                try {
+                    await started;
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    // A round trip while history is pending also invalidates the read.
+                    if (stage === 'history') setActivePersonalScope('shared');
+                    release();
+                    await expect(result).rejects.toThrow(/profile.*changed/i);
+                    if (stage === 'favorites')
+                        expect(history).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+
+        it.each(['favorites', 'history'])(
+            'discards a queued %s mutation when the profile changes',
+            async (collection) => {
+                let release!: () => void;
+                const pending = new Promise<void>((done) => (release = done));
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                const bridge = { active: () => true, mutate };
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    favoriteSync: bridge,
+                    historySync: bridge,
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    collection === 'favorites'
+                        ? service.transformPlaylistFavorites('source', () => [])
+                        : service.clearPlaylistRecentlyViewed('source')
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                }
+            }
+        );
+        it.each(['m3u', 'stalker'] as const)(
+            'retires queued %s history after a profile round trip',
+            async (provider) => {
+                let release!: () => void;
+                const pending = new Promise<void>(
+                    (resolve) => (release = resolve)
+                );
+                const service = createService();
+                const mutate = jest.fn(async (playlist: Playlist) => playlist);
+                Object.assign(service, {
+                    playlistWriteQueues: new Map([['source', pending]]),
+                    historySync: { active: () => true, mutate },
+                });
+                jest.spyOn(service, 'getPlaylistById').mockReturnValue(
+                    of(createBasePlaylist('source'))
+                );
+                const write = firstValueFrom(
+                    provider === 'm3u'
+                        ? service.addM3uRecentlyViewed('source', {
+                              source: 'm3u',
+                              id: 'https://streams.example.test/live',
+                              url: 'https://streams.example.test/live',
+                              title: 'Synthetic live',
+                              category_id: 'live',
+                              added_at: 1,
+                          })
+                        : service.addPortalRecentlyViewed('source', {
+                              id: '42',
+                              title: 'Synthetic live',
+                              category_id: 'itv',
+                          })
+                );
+                try {
+                    setActivePersonalScope(
+                        'profile:11111111-1111-4111-8111-111111111111'
+                    );
+                    setActivePersonalScope('shared');
+                    release();
+                    await expect(write).rejects.toThrow();
+                    expect(mutate).not.toHaveBeenCalled();
+                } finally {
+                    setActivePersonalScope('shared');
+                    release();
+                }
+            }
+        );
+
         function createBasePlaylist(id: string): Playlist {
             return {
                 _id: id,
@@ -2929,6 +3144,58 @@ describe('PlaylistsService', () => {
 
             expect(store.current.title).toBe('Edited Title');
             expect(store.current.portalUrl).toBe('http://x/portal.php');
+        });
+
+        it('keeps the Xtream refresh date when an overlapping document edit saves its snapshot', async () => {
+            const original = {
+                ...createBasePlaylist('synthetic-source'),
+                updateDate: 42,
+            };
+            const { store, electron } = createStatefulElectronStore(original);
+            const partialUpdate = jest.fn(
+                async (_id: string, { updateDate }: { updateDate: number }) => {
+                    store.current = { ...store.current, updateDate };
+                    return { success: true };
+                }
+            );
+            testWindow.electron = {
+                ...electron,
+                dbUpdatePlaylist: partialUpdate,
+            };
+            const service = createService();
+            let started!: () => void;
+            let finish!: () => void;
+            const writing = new Promise<void>((resolve) => {
+                started = resolve;
+            });
+            electron.dbUpsertAppPlaylist.mockImplementationOnce(
+                async (snapshot) => {
+                    started();
+                    await new Promise<void>((resolve) => {
+                        finish = resolve;
+                    });
+                    store.current = snapshot;
+                    return { success: true };
+                }
+            );
+            const edit = firstValueFrom(
+                service.updatePlaylistMeta({
+                    ...original,
+                    title: 'Synthetic edited title',
+                })
+            );
+            await writing;
+            const persistentDate = firstValueFrom(
+                service.completeXtreamStartupRefresh(original, 73)
+            );
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const writesBeforeEditFinished = partialUpdate.mock.calls.length;
+            finish();
+            await Promise.all([edit, persistentDate]);
+
+            expect(writesBeforeEditFinished).toBe(0);
+            expect(store.current.title).toBe('Synthetic edited title');
+            expect(store.current.updateDate).toBe(73);
         });
 
         it('applies overlapping favorites transforms atomically', async () => {

@@ -102,10 +102,8 @@
         (document.head || document.documentElement).appendChild(style);
     }
 
-    /** A television has no pointer to show and no scrollbar to drag. */
-    var TV_ONLY_CSS =
-        'body.tv-shell *{cursor:none!important}' +
-        'body.tv-shell ::-webkit-scrollbar{width:0;height:0}';
+    /** A television has no scrollbar to drag. */
+    var TV_ONLY_CSS = 'body.tv-shell ::-webkit-scrollbar{width:0;height:0}';
 
     /** Motion a Stick pays for on every frame and a remote never needs (see the performance audit). */
     var LITE_MOTION_CSS =

@@ -1,7 +1,9 @@
 import { BackendConnection } from './backend-connection';
 import { PhoneSetup } from './phone-setup';
 import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
-import { useState } from 'preact/hooks';
+import { restoreFocus } from '@iptvnator/tv/ui';
+import type { JSX } from 'preact';
+import { useRef, useState } from 'preact/hooks';
 import {
     httpUrl,
     removeSourceData,
@@ -9,12 +11,67 @@ import {
     Provider,
 } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
+const STALKER_SERVER_NOTE =
+    'Stalker portals need IPTVnator’s home server on this TV. Enter its address under Home server below, or use Find backend.';
+const STALKER_SERVER_REQUIRED =
+    'Add your home server address under Home server to save a Stalker portal on this TV.';
 export function Sources({ tv }: { tv: TvModel }) {
     const [type, setType] = useState<Provider>('xtream');
     const [editing, setEditing] = useState<Source>();
     const [failure, setFailure] = useState('');
     const [saving, setSaving] = useState(false);
+    const phoneSetupButton = useRef<HTMLButtonElement>(null);
+    const firstSourceButton = useRef<HTMLButtonElement>(null);
+    // Without a home server this TV requests providers itself, which Stalker cannot use.
+    const stalkerNeedsServer =
+        type === 'stalker' && tv.backend.withoutServer === 'direct';
+
+    function moveFocus(
+        event: KeyboardEvent,
+        button: HTMLButtonElement | null | undefined
+    ) {
+        if (!button || button.disabled) return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.focus();
+    }
+
+    function handleSourceRowKeyDown(
+        event: JSX.TargetedKeyboardEvent<HTMLDivElement>
+    ) {
+        const up = event.key === 'ArrowUp' || event.keyCode === 38;
+        const down = event.key === 'ArrowDown' || event.keyCode === 40;
+        if (!up && !down) return;
+
+        const row = event.currentTarget;
+        const adjacentRow = up
+            ? row.previousElementSibling
+            : row.nextElementSibling;
+        if (!adjacentRow) {
+            if (up) moveFocus(event, phoneSetupButton.current);
+            return;
+        }
+
+        const column = Array.from(row.querySelectorAll('button')).findIndex(
+            (button) => button === event.target
+        );
+        const buttons = adjacentRow.querySelectorAll('button');
+        const matchingButton = buttons[column];
+        moveFocus(
+            event,
+            matchingButton && !matchingButton.disabled
+                ? matchingButton
+                : buttons[0]
+        );
+    }
+
+    function handlePhoneSetupKeyDown(event: KeyboardEvent) {
+        if (event.key === 'ArrowDown' || event.keyCode === 40)
+            moveFocus(event, firstSourceButton.current);
+    }
+
     function edit(source: Source) {
+        setFailure('');
         setEditing(source);
         setType(source.provider);
     }
@@ -25,6 +82,11 @@ export function Sources({ tv }: { tv: TvModel }) {
         const rawField = (key: string) => String(values.get(key) ?? '');
         const field = (key: string) => rawField(key).trim();
         const enteredMac = String(values.get('macAddress') ?? '');
+        if (stalkerNeedsServer && !field('backend')) {
+            setFailure(STALKER_SERVER_REQUIRED);
+            restoreFocus('backend:url');
+            return;
+        }
         try {
             const source: Source = {
                 id:
@@ -58,7 +120,8 @@ export function Sources({ tv }: { tv: TvModel }) {
                     : {}),
             };
             setSaving(true);
-            await tv.saveSource(source, httpUrl(field('backend')));
+            const server = field('backend');
+            await tv.saveSource(source, server ? httpUrl(server) : '');
         } catch {
             setFailure(
                 'Check the URL fields. Use HTTP or HTTPS addresses without embedded login credentials.'
@@ -72,10 +135,20 @@ export function Sources({ tv }: { tv: TvModel }) {
             <p class="muted">
                 Your subscriptions. Server sources are managed in the PWA.
             </p>
+            <PhoneSetup
+                tv={tv}
+                startButtonRef={phoneSetupButton}
+                onStartKeyDown={handlePhoneSetupKeyDown}
+            />
             <div class="source-list">
-                {tv.data.sources.map((source) => (
-                    <div class="source-row" key={source.id}>
+                {tv.data.sources.map((source, index) => (
+                    <div
+                        class="source-row"
+                        key={source.id}
+                        onKeyDown={handleSourceRowKeyDown}
+                    >
                         <button
+                            ref={index === 0 ? firstSourceButton : undefined}
                             onClick={() => {
                                 void tv.switchSource(source.id);
                             }}
@@ -113,12 +186,12 @@ export function Sources({ tv }: { tv: TvModel }) {
                     </div>
                 ))}
             </div>
-            <PhoneSetup tv={tv} />
             <div class="filters">
                 {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
                     <button
                         aria-pressed={type === p}
                         onClick={() => {
+                            setFailure('');
                             setType(p);
                             setEditing(undefined);
                         }}
@@ -133,6 +206,9 @@ export function Sources({ tv }: { tv: TvModel }) {
                 key={`${type}:${editing?.id ?? 'new'}`}
             >
                 <h2>{editing ? 'Edit source' : 'Add a source'}</h2>
+                {stalkerNeedsServer && !tv.backend.url.trim() ? (
+                    <p role="note">{STALKER_SERVER_NOTE}</p>
+                ) : null}
                 <BackendConnection tv={tv} />
                 <label>
                     Name

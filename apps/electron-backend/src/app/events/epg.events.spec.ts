@@ -195,6 +195,39 @@ describe('EpgEvents', () => {
         }
     );
 
+    it('delegates EPG_CANCEL_FETCH to epgWorkerService.cancelFetch', async () => {
+        const { ipcMain } = await import('electron');
+        const { epgWorkerService } = await import('./epg-worker.service');
+        const cancelSpy = jest
+            .spyOn(epgWorkerService, 'cancelFetch')
+            .mockResolvedValue(undefined);
+        try {
+            EpgEvents.bootstrapEpgEvents();
+            const handler = (ipcMain.handle as jest.Mock).mock.calls.find(
+                ([channel]) => channel === 'EPG_CANCEL_FETCH'
+            )?.[1];
+            expect(handler).toBeDefined();
+
+            await expect(
+                handler({}, { url: 'https://example.com/guide.xml' })
+            ).resolves.toEqual({ success: true });
+            await expect(
+                handler({}, 'https://example.com/other.xml')
+            ).resolves.toEqual({ success: true });
+
+            expect(cancelSpy).toHaveBeenNthCalledWith(
+                1,
+                'https://example.com/guide.xml'
+            );
+            expect(cancelSpy).toHaveBeenNthCalledWith(
+                2,
+                'https://example.com/other.xml'
+            );
+        } finally {
+            cancelSpy.mockRestore();
+        }
+    });
+
     it('uses the shared worker bootstrap and passes native module search paths to the EPG worker', async () => {
         const fetchPromise = (EpgEvents as unknown as Record<string, any>)[
             'fetchEpgFromUrl'
@@ -217,6 +250,7 @@ describe('EpgEvents', () => {
                 nativeModuleSearchPaths: [
                     '/mock/resources/app.asar.unpacked/node_modules',
                 ],
+                cancelSignal: expect.any(SharedArrayBuffer),
             },
         });
 
@@ -655,7 +689,8 @@ describe('EpgEvents', () => {
             undefined,
             undefined,
             undefined,
-            expect.any(Number)
+            expect.any(Number),
+            { importId: expect.any(Number) }
         );
         progress.mockRestore();
         fetch.mockRestore();

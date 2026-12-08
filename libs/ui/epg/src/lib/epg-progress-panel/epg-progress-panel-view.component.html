@@ -94,22 +94,113 @@
                                     <mat-icon>refresh</mat-icon>
                                 </button>
                             }
-                            <button
-                                mat-icon-button
-                                class="dismiss-btn"
-                                (click)="dismiss(item.url)"
-                                [attr.aria-label]="'CLOSE' | translate"
-                            >
-                                <mat-icon>close</mat-icon>
-                            </button>
+                            @if (item.status === 'loading' && canCancel) {
+                                <button
+                                    mat-icon-button
+                                    class="cancel-btn"
+                                    type="button"
+                                    [disabled]="isCancelling(item.url)"
+                                    (click)="cancel(item)"
+                                    [attr.aria-label]="
+                                        'EPG.CANCEL_IMPORT' | translate
+                                    "
+                                    [matTooltip]="
+                                        'EPG.CANCEL_IMPORT' | translate
+                                    "
+                                >
+                                    <mat-icon>cancel</mat-icon>
+                                </button>
+                            } @else {
+                                <button
+                                    mat-icon-button
+                                    class="dismiss-btn"
+                                    type="button"
+                                    (click)="dismiss(item.url)"
+                                    [attr.aria-label]="'CLOSE' | translate"
+                                >
+                                    <mat-icon>close</mat-icon>
+                                </button>
+                            }
                         </div>
 
                         @if (item.status === 'loading') {
-                            <mat-progress-bar mode="indeterminate" />
+                            @let savingPercent = getSavingPercent(item);
+                            @if (savingPercent !== null) {
+                                <mat-progress-bar
+                                    mode="determinate"
+                                    [value]="savingPercent"
+                                    [attr.aria-label]="
+                                        'EPG.PHASE_SAVING' | translate
+                                    "
+                                />
+                            } @else {
+                                <mat-progress-bar
+                                    mode="indeterminate"
+                                    [attr.aria-label]="
+                                        getPhaseLabelKey(item) | translate
+                                    "
+                                />
+                            }
                         }
 
                         <div class="item-stats">
-                            @if (item.stats) {
+                            @if (item.status === 'loading') {
+                                @let savingPercent = getSavingPercent(item);
+                                <span class="phase-label">
+                                    {{ getPhaseLabelKey(item) | translate }}
+                                </span>
+                                @if (
+                                    isSavingPhase(item) &&
+                                    savingPercent !== null &&
+                                    item.stats
+                                ) {
+                                    <span class="stat-badge saving-count">
+                                        {{
+                                            formatCount(
+                                                item.committedPrograms ?? 0
+                                            )
+                                        }}
+                                        /
+                                        {{
+                                            formatCount(
+                                                item.stats.totalPrograms
+                                            )
+                                        }}
+                                        ({{ savingPercent }}%)
+                                    </span>
+                                } @else if (
+                                    item.stats &&
+                                    (item.stats.totalChannels > 0 ||
+                                        item.stats.totalPrograms > 0)
+                                ) {
+                                    <span
+                                        class="stat-badge"
+                                        matTooltip="{{
+                                            'EPG.TOTAL_CHANNELS' | translate
+                                        }}"
+                                    >
+                                        <mat-icon>tv</mat-icon>
+                                        {{
+                                            formatCount(
+                                                item.stats.totalChannels
+                                            )
+                                        }}
+                                    </span>
+                                    <span
+                                        class="stat-badge"
+                                        matTooltip="{{
+                                            'EPG.TOTAL_PROGRAMS' | translate
+                                        }}"
+                                    >
+                                        <mat-icon>event</mat-icon>
+                                        {{
+                                            formatCount(
+                                                item.stats.totalPrograms
+                                            )
+                                        }}
+                                    </span>
+                                }
+                            } @else if (item.stats) {
                                 <span
                                     class="stat-badge"
                                     matTooltip="{{
@@ -130,8 +221,6 @@
                                 </span>
                             } @else if (item.error) {
                                 <span class="error-text">{{ item.error }}</span>
-                            } @else if (item.status === 'loading') {
-                                <span>{{ 'EPG.LOADING' | translate }}...</span>
                             }
                         </div>
                     </div>
@@ -160,14 +249,35 @@
                                     <span class="queue-url" [title]="item.url">
                                         {{ getDisplayUrl(item.url) }}
                                     </span>
-                                    <button
-                                        mat-icon-button
-                                        class="dismiss-btn"
-                                        (click)="dismiss(item.url)"
-                                        [attr.aria-label]="'CLOSE' | translate"
-                                    >
-                                        <mat-icon>close</mat-icon>
-                                    </button>
+                                    @if (canCancel) {
+                                        <button
+                                            mat-icon-button
+                                            class="cancel-btn"
+                                            type="button"
+                                            [disabled]="isCancelling(item.url)"
+                                            (click)="cancel(item)"
+                                            [attr.aria-label]="
+                                                'EPG.CANCEL_IMPORT' | translate
+                                            "
+                                            [matTooltip]="
+                                                'EPG.CANCEL_IMPORT' | translate
+                                            "
+                                        >
+                                            <mat-icon>close</mat-icon>
+                                        </button>
+                                    } @else {
+                                        <button
+                                            mat-icon-button
+                                            class="dismiss-btn"
+                                            type="button"
+                                            (click)="dismiss(item.url)"
+                                            [attr.aria-label]="
+                                                'CLOSE' | translate
+                                            "
+                                        >
+                                            <mat-icon>close</mat-icon>
+                                        </button>
+                                    }
                                 </div>
                             }
                         </div>

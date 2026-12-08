@@ -107,7 +107,14 @@ export function createStalkerCatalogPositions(
             .savePlaybackPosition(data.playlistId, data)
             .catch(() => undefined);
     });
+    const switched = () => {
+        activate(null);
+        const id = current();
+        if (id) void refresh(id).catch(() => undefined);
+    };
+    window.addEventListener('iptvnator-profile-switched', switched);
     destroyRef.onDestroy(() => {
+        window.removeEventListener('iptvnator-profile-switched', switched);
         disposed = true;
         generation++;
         unsubscribe?.();

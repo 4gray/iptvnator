@@ -9,7 +9,10 @@ import {
 } from './dashboard-rail.component';
 
 describe('DashboardRailComponent', () => {
-    const createComponent = async (stripCountryPrefix: boolean) => {
+    const createComponent = async (
+        stripCountryPrefix: boolean,
+        manageImageFailures = true
+    ) => {
         await TestBed.configureTestingModule({
             imports: [DashboardRailComponent, TranslateModule.forRoot()],
             providers: [
@@ -25,9 +28,14 @@ describe('DashboardRailComponent', () => {
         const fixture = TestBed.createComponent(DashboardRailComponent);
         fixture.componentRef.setInput('label', 'Rail');
         fixture.componentRef.setInput('items', []);
-        return fixture.componentInstance as unknown as {
-            cardTitle(card: DashboardRailCard): string;
-        };
+        fixture.componentRef.setInput(
+            'manageImageFailures',
+            manageImageFailures
+        );
+        return fixture.componentInstance as unknown as Pick<
+            DashboardRailComponent,
+            'failedImages' | 'imageFailed' | 'markFailed'
+        > & { cardTitle(card: DashboardRailCard): string };
     };
 
     const card = (overrides: Partial<DashboardRailCard>): DashboardRailCard =>
@@ -71,6 +79,33 @@ describe('DashboardRailComponent', () => {
             'US | CNN'
         );
     });
+
+    it.each([true, false])(
+        'reports the failed URL with local error handling set to %s',
+        async (manageImageFailures) => {
+            const component = await createComponent(false, manageImageFailures);
+            const onError = jest.fn();
+            component.imageFailed.subscribe(onError);
+            const broken = card({
+                title: 'Synthetic Film',
+                imageUrl: 'https://artwork.example.test/broken.jpg',
+            });
+
+            component.markFailed(card({ title: 'Synthetic Film' }));
+            expect(onError).not.toHaveBeenCalled();
+            component.markFailed(broken);
+            expect(onError).toHaveBeenCalledWith({
+                id: broken.id,
+                imageUrl: broken.imageUrl,
+            });
+            const localFailure = manageImageFailures
+                ? broken.imageUrl
+                : undefined;
+            expect(component.failedImages()[broken.id]).toBe(localFailure);
+            component.markFailed(broken);
+            expect(component.failedImages()[broken.id]).toBe(localFailure);
+        }
+    );
 
     describe('expiry badge rendering', () => {
         beforeEach(() => {
@@ -230,7 +265,8 @@ describe('DashboardRailComponent', () => {
 
         const render = async (
             items: DashboardRailCard[],
-            layout: 'channel' | 'cover' = 'channel'
+            layout: 'channel' | 'cover' = 'channel',
+            observeCardsInViewport = false
         ) => {
             await TestBed.configureTestingModule({
                 imports: [DashboardRailComponent, TranslateModule.forRoot()],
@@ -250,6 +286,10 @@ describe('DashboardRailComponent', () => {
             fixture.componentRef.setInput('label', 'Live');
             fixture.componentRef.setInput('layout', layout);
             fixture.componentRef.setInput('items', items);
+            fixture.componentRef.setInput(
+                'observeCardsInViewport',
+                observeCardsInViewport
+            );
             fixture.detectChanges();
             await fixture.whenStable();
             return { fixture, visible };
@@ -340,6 +380,24 @@ describe('DashboardRailComponent', () => {
             ).toEqual(['b', 'c']);
             // `a` is gone from the visible set even before c is notified.
             expect(visible.at(-1)).toEqual(['b']);
+        });
+
+        it('observes cover cards against the viewport and keeps horizontal prefetch', async () => {
+            installObservers(true);
+            const { fixture, visible } = await render(
+                [card({ id: 'a', contentType: 'movie' })],
+                'cover',
+                true
+            );
+            const [observer] = observers;
+            expect(observer.options.root).toBeUndefined();
+            expect(observer.options.scrollMargin).toBe('0px 160px 0px 160px');
+            intersect(observer, { a: false });
+            expect(visible.at(-1)).toEqual([]);
+            intersect(observer, { a: true });
+            expect(visible.at(-1)).toEqual(['a']);
+            fixture.destroy();
+            expect(visible.at(-1)).toEqual([]);
         });
 
         it('reports every card when IntersectionObserver is unavailable', async () => {

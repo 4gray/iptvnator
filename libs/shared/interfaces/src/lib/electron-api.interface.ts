@@ -14,6 +14,7 @@ import type { XtreamConnectionFailure } from './xtream-connection-test';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
+    XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type { CouchChannelRequest } from './couch-channel';
@@ -121,6 +122,14 @@ export const ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES = {
 
 export type ElectronBridgeEpgProgressStatus =
     (typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES];
+
+export const ELECTRON_BRIDGE_EPG_PROGRESS_PHASES = {
+    Parsing: 'parsing',
+    Saving: 'saving',
+} as const;
+
+export type ElectronBridgeEpgProgressPhase =
+    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES];
 
 export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
     EpgPrivateNetworkBlocked: 'epg-private-network-blocked',
@@ -397,6 +406,7 @@ export interface ElectronBridgeXtreamProbeResult {
 export interface ElectronBridgeEpgFetchResult extends ElectronBridgeResult {
     message?: string;
     skipped?: string[];
+    cancelled?: boolean;
 }
 
 export interface ElectronBridgeTrustOptions {
@@ -468,7 +478,10 @@ export interface ElectronBridgeEpgProgressStats {
 export interface ElectronBridgeEpgProgress {
     url: string;
     generation?: number;
+    importId?: number;
     status: ElectronBridgeEpgProgressStatus;
+    phase?: ElectronBridgeEpgProgressPhase;
+    committedPrograms?: number;
     stats?: ElectronBridgeEpgProgressStats;
     error?: string;
     errorCode?: ElectronBridgeSecurityErrorCode;
@@ -623,10 +636,16 @@ export interface ElectronBridgeFavoriteReorderUpdate {
     position: number;
 }
 
-export interface ElectronBridgeRecentItemsBatchItem {
-    contentId: number;
-    playlistId: string;
+export interface ElectronBridgeXtreamDeferredLiveHistory {
+    readonly xtreamId: number;
+    readonly viewedAt: string;
+    readonly liveCategoryXtreamId?: number;
+    readonly categoryRowId?: number;
 }
+
+export type ElectronBridgeRecentItemsBatchItem = {
+    playlistId: string;
+} & ({ contentId: number } | { liveXtreamId: number });
 
 export interface ElectronBridgeRemoteControlCommand {
     type: ElectronBridgeRemoteControlCommandType;
@@ -811,6 +830,8 @@ export interface ElectronBridgeApi {
     ) => () => void;
     getAppVersion: () => Promise<string>;
     platform: string;
+    /** Version of the guarded Xtream Live TV startup replacement protocol. */
+    xtreamStartupRefreshVersion?: number;
     getAppUpdateStatus: () => Promise<ElectronBridgeAppUpdateStatus>;
     checkForAppUpdate: () => Promise<ElectronBridgeAppUpdateStatus>;
     downloadAppUpdate: () => Promise<ElectronBridgeAppUpdateStatus>;
@@ -1007,6 +1028,10 @@ export interface ElectronBridgeApi {
         url: string,
         options?: ElectronBridgeTrustOptions
     ) => Promise<ElectronBridgeEpgFetchResult>;
+    cancelEpgFetch: (
+        url: string,
+        importId?: number
+    ) => Promise<ElectronBridgeResult>;
     /** Native picker for a local XMLTV file; resolves null when cancelled. */
     openEpgFileDialog: () => Promise<string | null>;
     clearEpgData: () => Promise<ElectronBridgeResult>;
@@ -1138,7 +1163,8 @@ export interface ElectronBridgeApi {
     ) => Promise<M3uFavoriteChannel[]>;
     dbUpdatePlaylist: (
         playlistId: string,
-        updates: Partial<Playlist> | ElectronBridgePlaylistInput
+        updates: Partial<Playlist> | ElectronBridgePlaylistInput,
+        condition?: XtreamStartupRefreshCondition
     ) => Promise<ElectronBridgeResult>;
     dbDeletePlaylist: (
         playlistId: string,
@@ -1147,9 +1173,11 @@ export interface ElectronBridgeApi {
     dbDeleteXtreamContent: (
         playlistId: string,
         operationId?: string,
-        contentTypes?: import('./xtream-content-selection').XtreamContentType[]
+        contentTypes?: import('./xtream-content-selection').XtreamContentType[],
+        startupCondition?: XtreamStartupRefreshCondition
     ) => Promise<{
         success: boolean;
+        skipped?: true;
         favorites: XtreamBackupFavoriteItem[];
         recentlyViewed: XtreamBackupRecentlyViewedItem[];
         hiddenCategories: XtreamBackupHiddenCategory[];
@@ -1182,7 +1210,8 @@ export interface ElectronBridgeApi {
         categories: XtreamCategory[],
         type: string,
         hiddenCategoryXtreamIds?: number[],
-        lockedCategoryXtreamIds?: number[]
+        lockedCategoryXtreamIds?: number[],
+        retainedCategoryIds?: [number, number][]
     ) => Promise<ElectronBridgeResult>;
     dbGetAllCategories: (
         playlistId: string,
@@ -1268,7 +1297,12 @@ export interface ElectronBridgeApi {
     dbAddRecentItem: (
         contentId: number,
         playlistId: string,
-        backdropUrl?: string
+        backdropUrl?: string,
+        viewedAt?: string
+    ) => Promise<ElectronBridgeResult>;
+    dbDeferXtreamLiveHistory?: (
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
     ) => Promise<ElectronBridgeResult>;
     dbClearPlaylistRecentItems: (
         playlistId: string
@@ -1286,7 +1320,8 @@ export interface ElectronBridgeApi {
         contentType?: ElectronBridgePortalContentType,
         identity?: ContentMetadataPatch,
         categoryId?: number,
-        excludeLocked?: boolean
+        excludeLocked?: boolean,
+        fallbackToUniqueCategory?: boolean
     ) => Promise<ElectronBridgeXtreamContent | null>;
     dbSetContentMetadataIfMissing: (
         contentId: number,

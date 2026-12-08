@@ -38,6 +38,10 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - `closeDatabase()` - Close connection
 - `getDatabasePath()` - Get database file path
 
+The EPG search index stores start instants that SQLite can normalize with its
+built-in functions. Changes to the index expression must rebuild the versioned
+index so previously indexed rows use the new rules.
+
 ### Connection observer (`connection-observer.ts`)
 - `setDatabaseConnectionObserver(observer | null)` - Called by `initDatabase` with each connection it opens, before any statement runs on it. The Electron main process registers one only with `IPTVNATOR_PERF_CAPTURE=1`, to count main-thread SQL statements. The module has no runtime dependencies and is also importable as `@iptvnator/shared/database/connection-observer`.
 
@@ -97,6 +101,11 @@ The main process chooses this profile before opening a database or starting
 its worker. Disconnecting returns to the retained standalone database.
 
 ## Upgrade Compatibility And Migrations
+
+Xtream startup refresh records the latest server order in nullable
+`categories.provider_order` so retained categories can keep their SQLite IDs.
+The additive migration leaves existing rows with NULL and reads them in
+insertion order.
 
 M3U automatic EPG import uses nullable `playlists.auto_import_epg`: NULL keeps
 the historical default-on behavior, and 0 records an import opt-out. It is

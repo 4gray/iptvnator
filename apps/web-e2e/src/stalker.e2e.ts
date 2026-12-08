@@ -234,6 +234,58 @@ test('@stalker VOD — content list loads after selecting a category', async ({
     await expect(contentItems.first()).toBeVisible({ timeout: 10_000 });
 });
 
+test('@stalker VOD — missing provider artwork keeps the grid and rail tooltip working', async ({
+    page,
+}) => {
+    const artworkErrors: string[] = [];
+    page.on('console', (message) => {
+        if (
+            message.type() === 'error' &&
+            message.text().includes('trim is not a function')
+        ) {
+            artworkErrors.push(message.text());
+        }
+    });
+    await page.route('**/localhost:3000/stalker**', async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (
+            params.get('action') !== 'get_ordered_list' ||
+            params.get('type') !== 'vod'
+        ) {
+            return route.fallback();
+        }
+        return route.fulfill({
+            json: {
+                payload: {
+                    js: {
+                        data: [
+                            {
+                                id: '99001',
+                                name: 'Synthetic Movie',
+                                category_id: '2001',
+                                screenshot_uri: false,
+                            },
+                        ],
+                        total_items: 1,
+                        max_page_items: 14,
+                    },
+                },
+            },
+        });
+    });
+    await addStalkerPortal(page);
+
+    const card = page.getByRole('button', { name: 'Synthetic Movie' });
+    await expect(card.getByRole('img')).toHaveAttribute(
+        'src',
+        /default-poster\.png$/
+    );
+    await card.hover();
+    await page.getByRole('link', { name: 'Dashboard' }).hover();
+    await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText('Dashboard');
+    expect(artworkErrors).toEqual([]);
+});
+
 test('@stalker minimal scenario — correct item counts', async ({ page }) => {
     await addStalkerPortal(page, {
         name: 'Minimal Portal',

@@ -15,6 +15,7 @@ import {
 } from '@iptvnator/services';
 import {
     getStalkerLiveRowGenre,
+    isStalkerAuthFailureResponse,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -123,7 +124,10 @@ interface StalkerCategoryResponseItem {
 }
 
 interface StalkerCategoryResponse {
-    js?: StalkerCategoryResponseItem[];
+    error?: unknown;
+    js?:
+        | StalkerCategoryResponseItem[]
+        | { data?: StalkerCategoryResponseItem[]; error?: unknown };
 }
 
 interface StalkerOrderedListResponse {
@@ -453,7 +457,19 @@ export function withStalkerContent() {
                                     );
 
                                 if (!isCurrent()) return [];
-                                if (!Array.isArray(response?.js)) {
+                                const { js, error: responseError } =
+                                    response ?? {};
+                                let categoryItems = js;
+                                if (
+                                    js &&
+                                    !Array.isArray(js) &&
+                                    !responseError &&
+                                    !js.error &&
+                                    !isStalkerAuthFailureResponse(response)
+                                ) {
+                                    categoryItems = js.data;
+                                }
+                                if (!Array.isArray(categoryItems)) {
                                     const invalidResponseError = new Error(
                                         'Invalid categories response'
                                     );
@@ -480,7 +496,7 @@ export function withStalkerContent() {
                                     return [];
                                 }
 
-                                const normalizedCategories = response.js.map(
+                                const normalizedCategories = categoryItems.map(
                                     (item): StalkerCategoryItem => ({
                                         category_name: item.title ?? '',
                                         category_id: String(item.id),

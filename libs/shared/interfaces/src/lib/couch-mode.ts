@@ -16,6 +16,13 @@ export const DEFAULT_COUCH_CHANNEL_OFFSET = -1;
  */
 export const BACK_REQUEST_EVENT = 'iptvnator:back-request';
 
-export function isCouchModeActive(doc: Document = document): boolean {
-    return doc.documentElement.classList.contains(COUCH_MODE_CLASS);
+/** The part of a `Document` read here: server builds have no DOM types. */
+interface PageRoot {
+    documentElement: { classList: { contains(token: string): boolean } };
+}
+
+export function isCouchModeActive(
+    doc: PageRoot | undefined = (globalThis as { document?: PageRoot }).document
+): boolean {
+    return !!doc?.documentElement.classList.contains(COUCH_MODE_CLASS);
 }

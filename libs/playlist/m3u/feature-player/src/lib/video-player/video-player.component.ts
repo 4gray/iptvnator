@@ -1286,7 +1286,9 @@ export class VideoPlayerComponent
                 playlistId,
                 recentlyViewedItem
             )
-        );
+        ).catch(() => undefined);
+        // A refused/offline confirmation must not escape this fire-and-forget callback.
+        if (!updatedPlaylist) return;
 
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({

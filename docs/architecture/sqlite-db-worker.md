@@ -134,16 +134,22 @@ Worker operations use the shared table contract in
    events and cooperative cancellation use that stable identity across the
    renderer, preload, main process, and worker.
 
-### Why one long-lived worker
+### Why one long-lived writer
 
 - It avoids worker startup cost on every search/delete/import.
 - It centralizes failure handling and restart behavior.
 - It mirrors the existing EPG worker approach without multiplying writable
   SQLite owners.
 
+EPG programme search reuses the worker bundle with a separate read-only
+connection. Long scans leave the writable worker available for its own requests.
+The search worker opens the file from the initialized main SQLite connection.
+It keeps that profile during disconnect, even after the profile selector is
+cleared for relaunch.
+
 ### Shutdown on quit
 
-Quit and the source-server relaunch close the worker with
+Quit and the source-server relaunch close the writable worker with
 `DatabaseWorkerClient.drainAndShutdown()`, never with a bare terminate.
 It waits up to `DB_WORKER_DRAIN_TIMEOUT_MS` (2 s) for every request the client
 already accepted, including one still waiting for worker readiness and a write
@@ -151,7 +157,9 @@ sent while the drain runs (the renderer's `pagehide` flush of a held resume
 position). Then it posts `close`, so the worker closes SQLite and checkpoints
 the WAL, and terminates it after `DB_WORKER_CLOSE_TIMEOUT_MS` (1 s) at the
 latest. Requests after that are rejected instead of starting a new worker.
-`shutdown()` still stops the worker at once.
+`shutdown()` still stops the worker at once. Quit discards pending read-only EPG
+searches without waiting for the search worker, so those reads cannot delay
+the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
 `shutdownDeferredServices()` drains, then resumes the quit; the windows are
@@ -315,11 +323,18 @@ The internal `xtream-history-recovery:` keys in `app_state` register Xtream cach
 recovery through `DB_SET_APP_STATE`. Registration atomically captures live history
 and newly available archived entries. Native history mutations update that journal
 in their own transactions, including removal tombstones and explicit clears.
+`DB_ADD_RECENT_ITEM` accepts an optional confirmation timestamp so a delayed
+write preserves playback order. An older confirmation cannot replace a newer
+timestamp for the same row. Global and per-playlist indexes order ISO and
+legacy SQLite timestamps chronologically without rewriting existing rows.
 `DB_RESTORE_XTREAM_USER_DATA` replays the current journal in one transaction so a
 watch or removal cannot be overwritten between replay chunks. This transaction
-contains saved history only; catalog writes keep the row budgets below. The
-renderer acknowledges the journal after deferred state completes, and source
-deletion removes its journal. Explicit backup import resets it before replay.
+contains saved history only; catalog writes keep the row budgets below. For live
+entries the journal remembers the provider category so replay can prefer the
+original copy of a channel listed in multiple categories. If that copy is gone,
+a single match can take its place. The renderer acknowledges the journal after
+deferred state completes, and source deletion removes its journal. Explicit
+backup import resets it before replay.
 
 ### Catalog write batching
 
@@ -358,6 +373,13 @@ the main-process and EPG-worker connections give up after their 5 s
 - Category imports use at most 1,000 rows per `INSERT` to stay below SQLite's
   bound-parameter limit. All statements remain in one transaction, preserving
   provider order and rolling back earlier batches if a later batch fails.
+  Startup live refresh checks the source connection, opt-in, catalog selection
+  and previous refresh date in the transaction that resets its import marker.
+  If any condition changed, invalidation returns before collecting or deleting
+  rows. Startup refresh reuses the prior row ID of each retained provider
+  category from that source. New categories use the SQLite sequence. Startup
+  refresh persists the current provider position so sorting by server order
+  continues to match the response. Older rows use the insertion order.
 - A cold content save persists its type's `importing` marker before committing
   any content rows. Failure to persist the marker prevents all content writes;
   only the import owner records completion after the save succeeds.

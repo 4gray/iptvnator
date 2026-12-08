@@ -69,6 +69,12 @@
                         [streamUrl]="currentStreamUrl()"
                         [title]="activeDetail()?.playback?.title ?? ''"
                         [playback]="inlinePlayback()"
+                        [resolveFreshLivePlayback]="
+                            activeItem()?.sourceType === 'stalker' &&
+                            inlinePlayback()?.isLive === true
+                                ? selection.freshPlayback
+                                : null
+                        "
                         [playerOverride]="inlinePlayer()"
                         [timelineSegments]="catchupTimelineSegments()"
                         [recordingMetadata]="recordingMetadata()"

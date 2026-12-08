@@ -38,9 +38,16 @@ final class TvShellBridge {
                     if (id != null && id.matches("[a-f0-9-]{36}")) activity.playNative(id, args.get(2));
                 }
                 break;
+            case "requestNativePlaybackCheckpoints":
+                activity.deliverNativePlaybackCheckpoint();
+                break;
             case "acknowledgeNativePlaybackCheckpoint":
                 String checkpointId = stringAt(args, 1);
                 if (checkpointId != null) activity.acknowledgeNativePlaybackCheckpoint(checkpointId);
+                break;
+            case "finishNative":
+                String finishingId = stringAt(args, 1);
+                if (finishingId != null) activity.finishNative(finishingId);
                 break;
             case "stopNative":
                 String playbackId = stringAt(args, 1);

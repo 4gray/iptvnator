@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { setSwitch } from './e2e-helpers';
 
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -142,6 +143,239 @@ const nextControlKey = (browserName: string) =>
 test.beforeEach(async ({ page }) => {
     await page.goto('/workspace/settings/backup');
     await expect(page.locator('#backup')).toBeVisible({ timeout: 15_000 });
+});
+
+test.describe('Continue Watching artwork', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    test('@dashboard @pwa shows TMDB posters for history without usable Stalker artwork', async ({
+        page,
+    }) => {
+        await page
+            .context()
+            .route('**/provider-targets', (route) => route.abort());
+        const poster =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
+        const workingCover = 'https://example.test/synthetic-working.svg';
+        const savedCover =
+            'https://image.tmdb.org/t/p/w500/synthetic-saved.svg';
+        const originalCover = 'https://example.test/synthetic-original.svg';
+        await page
+            .context()
+            .route('https://artwork.example.test/**', (route) => route.abort());
+        await page
+            .context()
+            .route(workingCover, (route) =>
+                route.fulfill({ contentType: 'image/svg+xml', body: poster })
+            );
+        await page
+            .context()
+            .route('https://image.tmdb.org/**', (route) =>
+                route.fulfill({ contentType: 'image/svg+xml', body: poster })
+            );
+        await page
+            .context()
+            .route(originalCover, (route) =>
+                route.fulfill({ contentType: 'image/svg+xml', body: poster })
+            );
+        const film = {
+            id: 910001,
+            title: 'Synthetic Film Alpha',
+            original_title: 'Synthetic Film Alpha',
+            release_date: '2026-01-01',
+            poster_path: '/synthetic-alpha.svg',
+            backdrop_path: '/synthetic-backdrop.svg',
+        };
+        const validKey = 'synthetic-valid-key';
+        await page.context().route('https://api.themoviedb.org/**', (route) => {
+            const url = new URL(route.request().url());
+            if (url.searchParams.get('api_key') !== validKey)
+                return route.fulfill({ status: 401, json: {} });
+            return route.fulfill({
+                json: url.pathname.includes('/search/')
+                    ? { results: [film] }
+                    : film,
+            });
+        });
+        const [stalker] = archive.playlists.filter(
+            (entry) => entry.portalType === 'stalker'
+        );
+        await importJson(page, {
+            ...archive,
+            settings: { epgUrls: [] },
+            playlists: [
+                {
+                    ...stalker,
+                    userState: {
+                        favorites: [
+                            {
+                                id: '94',
+                                name: film.title,
+                                cover: savedCover,
+                                category_id: 'series',
+                                favoriteContentType: 'series',
+                                is_series: '1',
+                                info: {
+                                    name: film.title,
+                                    tmdb_id: film.id,
+                                    tmdb_match_mode: 'automatic',
+                                    movie_image: savedCover,
+                                    tmdb_provider_info: {
+                                        name: film.title,
+                                        movie_image: '/synthetic-original.svg',
+                                    },
+                                },
+                            },
+                        ],
+                        recentlyViewed: [
+                            { id: '91', name: film.title },
+                            {
+                                id: '92',
+                                name: film.title,
+                                cover: 'https://artwork.example.test/broken.svg',
+                            },
+                            {
+                                id: '93',
+                                name: film.title,
+                                info: {
+                                    movie_image: '/synthetic-working.svg',
+                                    description: 'Synthetic provider synopsis',
+                                },
+                            },
+                            {
+                                id: '94',
+                                name: film.title,
+                                category_id: 'series',
+                                favoriteContentType: 'series',
+                                is_series: '1',
+                            },
+                        ].map((item) => ({
+                            category_id: 'vod',
+                            ...item,
+                            added_at: '2026-01-01T12:00:00Z',
+                        })),
+                    },
+                },
+            ],
+        });
+        await expect(result(page)).toContainText('1 imported');
+        const restoredSourceId: string = (await exportJson(page)).playlists[0]
+            .exportedId;
+        await page.goto('/workspace/settings/tmdb');
+        await setSwitch(
+            page.locator('[data-test-id="tmdb-enabled"] [role="switch"]'),
+            true
+        );
+        await page
+            .locator('[data-test-id="tmdb-api-key"]')
+            .fill('synthetic-invalid-key');
+        const save = page.getByRole('button', { name: 'Save changes' });
+        await save.click();
+        await expect(save).toBeHidden();
+
+        // The portal can reuse a Series ID for an unrelated VOD series.
+        await page.evaluate((sourceId) => {
+            const identity = JSON.stringify(['stalker', sourceId, 'tv', '94']);
+            localStorage.setItem(
+                `iptvnator:tmdb-match:v1:${identity}`,
+                JSON.stringify({ mode: 'provider' })
+            );
+        }, restoredSourceId);
+
+        const rejectedLookup = page.waitForResponse(
+            (response) =>
+                response.url().startsWith('https://api.themoviedb.org/') &&
+                response.status() === 401
+        );
+        await page.goto('/workspace/dashboard');
+        await rejectedLookup;
+        const rail = page.locator(
+            '[data-test-id="dashboard-continue-watching-rail"]'
+        );
+        const images = rail.getByRole('img', { name: film.title });
+        await expect(images).toHaveCount(2);
+        await expect(rail.locator(`img[src="${savedCover}"]`)).toHaveJSProperty(
+            'naturalWidth',
+            2
+        );
+
+        const settingsPage = await page.context().newPage();
+        await settingsPage.goto('/workspace/settings/tmdb');
+        await settingsPage
+            .locator('[data-test-id="tmdb-api-key"]')
+            .fill(validKey);
+        const saveKey = settingsPage.getByRole('button', {
+            name: 'Save changes',
+        });
+        await saveKey.click();
+        await expect(saveKey).toBeHidden();
+        await expect(images).toHaveCount(4);
+        await expect
+            .poll(() =>
+                images.evaluateAll((elements) =>
+                    elements
+                        .filter(
+                            (element) =>
+                                (element as HTMLImageElement).naturalWidth
+                        )
+                        .map((element) => (element as HTMLImageElement).src)
+                        .sort()
+                )
+            )
+            .toEqual([
+                workingCover,
+                'https://image.tmdb.org/t/p/w500/synthetic-alpha.svg',
+                'https://image.tmdb.org/t/p/w500/synthetic-alpha.svg',
+                savedCover,
+            ]);
+
+        await settingsPage.goto('/workspace/dashboard');
+        await settingsPage
+            .locator('[data-test-id="dashboard-continue-watching-rail"]')
+            .locator(`img[src="${savedCover}"]`)
+            .click();
+        await settingsPage.getByTestId('series-more-menu').click();
+        await settingsPage.locator('[data-test-id="tmdb-match-menu"]').click();
+        const dialog = settingsPage.getByRole('dialog');
+        await dialog
+            .getByRole('button', { name: 'Provider data', exact: true })
+            .click();
+        await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(dialog).toBeHidden();
+        await expect(
+            rail.locator(`img[src="${originalCover}"]`)
+        ).toHaveJSProperty('naturalWidth', 2);
+
+        const savedChoice = await settingsPage.evaluate((sourceId) => {
+            const identity = JSON.stringify([
+                'stalker',
+                sourceId,
+                'tv',
+                '94',
+                'series',
+            ]);
+            return localStorage.getItem(`iptvnator:tmdb-match:v1:${identity}`);
+        }, restoredSourceId);
+        expect(savedChoice).toBe(JSON.stringify({ mode: 'provider' }));
+
+        await settingsPage.evaluate((sourceId) => {
+            const identity = JSON.stringify([
+                'stalker',
+                sourceId,
+                'movie',
+                '91',
+            ]);
+            localStorage.setItem(
+                `iptvnator:tmdb-match:v1:${identity}`,
+                JSON.stringify({ mode: 'provider' })
+            );
+        }, restoredSourceId);
+        await expect(images).toHaveCount(3);
+        await expect(
+            rail.locator(`img[src="${originalCover}"]`)
+        ).toHaveJSProperty('naturalWidth', 2);
+        await settingsPage.close();
+    });
 });
 
 test('@critical @persistence @settings @pwa backup round-trip preserves supported data through repeat import and reload', async ({

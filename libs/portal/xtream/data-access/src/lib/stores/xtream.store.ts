@@ -368,13 +368,25 @@ export const XtreamStore = signalStore(
     }),
     withHooks((store) => ({
         onInit() {
-            inject(DestroyRef).onDestroy(
-                observeActivityChanges(() => {
-                    const id = store.currentPlaylist()?.id;
-                    if (id)
-                        void store.loadAllPositions(id).catch(() => undefined);
-                })
-            );
+            const refreshPositions = () => {
+                const id = store.currentPlaylist()?.id;
+                if (id) void store.loadAllPositions(id).catch(() => undefined);
+            };
+            const switched = () => {
+                // Clear the outgoing profile synchronously, before any network refresh.
+                store.resetPlaybackPositions();
+                refreshPositions();
+            };
+            const stopActivityUpdates =
+                observeActivityChanges(refreshPositions);
+            window.addEventListener('iptvnator-profile-switched', switched);
+            inject(DestroyRef).onDestroy(() => {
+                stopActivityUpdates();
+                window.removeEventListener(
+                    'iptvnator-profile-switched',
+                    switched
+                );
+            });
         },
     }))
 );

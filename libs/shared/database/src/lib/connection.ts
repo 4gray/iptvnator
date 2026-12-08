@@ -37,10 +37,15 @@ import {
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
+import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
+import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import { registerEpgTimestampFunction } from './epg-time';
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
+    $client: Database.Database;
+};
 
 const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -158,6 +163,7 @@ const CREATE_TABLE_STATEMENTS = [
       xtream_id INTEGER NOT NULL,
       hidden INTEGER DEFAULT 0,
       locked INTEGER DEFAULT 0,
+      provider_order INTEGER,
       UNIQUE(playlist_id, type, xtream_id),
       FOREIGN KEY (playlist_id) REFERENCES playlists (id) ON DELETE CASCADE
   )`,
@@ -215,6 +221,8 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_idx ON recently_viewed(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_viewed_at_idx ON recently_viewed(viewed_at)`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_viewed_idx ON recently_viewed(playlist_id, viewed_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS recently_viewed_chronology_idx ON recently_viewed(${RECENTLY_VIEWED_CHRONOLOGY})`,
+    `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_chronology_idx ON recently_viewed(playlist_id, ${RECENTLY_VIEWED_CHRONOLOGY})`,
     // EPG tables
     `CREATE TABLE IF NOT EXISTS epg_channels (
       id TEXT PRIMARY KEY,
@@ -236,6 +244,7 @@ const CREATE_TABLE_STATEMENTS = [
       FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
   )`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_name ON epg_channel_sources(display_name, source_url)`,
     `CREATE TABLE IF NOT EXISTS epg_programs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       channel_id TEXT NOT NULL,
@@ -340,6 +349,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0`,
     // Parental lock: per-category lock index (issue #285)
     `ALTER TABLE categories ADD COLUMN locked INTEGER DEFAULT 0`,
+    `ALTER TABLE categories ADD COLUMN provider_order INTEGER`,
     // v1.1.0 -> v1.2.0: Add playlist metadata/payload columns for M3U + unified playlist persistence
     `ALTER TABLE playlists ADD COLUMN portal_url TEXT`,
     `ALTER TABLE playlists ADD COLUMN count INTEGER`,
@@ -1045,6 +1055,10 @@ export async function initDatabase(
                 : undefined,
         });
         notifyDatabaseConnectionOpened(sqlite);
+        registerEpgTimestampFunction(sqlite);
+        sqlite.function('epg_fold_channel_key', { deterministic: true }, (value) =>
+            typeof value === 'string' ? value.toLowerCase() : null
+        );
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {
@@ -1070,6 +1084,7 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
+            prepareSmallEpgStartSearchIndex(sqlite);
         }
 
         const database = drizzle(sqlite, { schema });

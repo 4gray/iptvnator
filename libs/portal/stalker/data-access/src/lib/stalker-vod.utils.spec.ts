@@ -210,6 +210,13 @@ describe('stalker-vod.utils regressions', () => {
         );
     });
 
+    it.each([{ series_id: ' 42 ' }, { movie_id: 42 }])(
+        'retains the provider ID of an alternate-ID detail row %o',
+        (item) => {
+            expect(buildStalkerSelectedVodItem(item).id).toBe('42');
+        }
+    );
+
     it('normalizes nested favorite details for the shared inline detail shell', () => {
         const detailState = createStalkerInlineDetailState(
             normalizeStalkerFavoriteItem({

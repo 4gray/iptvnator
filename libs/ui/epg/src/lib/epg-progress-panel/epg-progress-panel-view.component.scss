@@ -74,18 +74,18 @@
     // Never scroll sideways: every row truncates or wraps instead.
     overflow: hidden auto;
     overscroll-behavior: contain;
-    padding: 4px 0;
+    padding: var(--app-space-1) 0;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
 }
 
 .import-item {
-    padding: 6px 10px;
+    padding: var(--app-space-1-5) var(--app-space-2-5);
     transition: background 0.15s ease;
     position: relative;
 
-    &:not(:last-child) {
+    &:has(+ .import-item) {
         border-bottom: 1px solid var(--app-separator);
     }
 
@@ -96,8 +96,8 @@
     .item-header {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 4px;
+        gap: var(--app-space-2);
+        margin-bottom: var(--app-space-1);
 
         mat-icon {
             font-size: 16px;
@@ -120,6 +120,7 @@
         // Kit ghost icon buttons: the row stays as tall as its text, and the
         // list never grows a horizontal scrollbar from a 48px touch target.
         .dismiss-btn,
+        .cancel-btn,
         .retry-btn {
             @include controls.ghost-icon-button(24px, 16px);
         }
@@ -127,6 +128,14 @@
         .dismiss-btn {
             opacity: 0;
             transition: opacity 0.15s ease;
+        }
+
+        .cancel-btn:not([disabled]):hover {
+            @include mat.icon-button-overrides(
+                (
+                    icon-color: var(--epg-error),
+                )
+            );
         }
 
         // Retry is a deliberate action: always visible, in the accent colour,
@@ -181,10 +190,17 @@
 
 .item-stats {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding-left: 24px;
+    gap: var(--app-space-1) var(--app-space-1-5);
+    padding-left: var(--app-space-6);
     min-height: 20px;
+
+    .phase-label {
+        font-size: var(--app-text-2xs);
+        font-weight: 500;
+        color: var(--app-muted-color);
+    }
 
     .stat-badge {
         display: inline-flex;
@@ -193,6 +209,7 @@
         font-size: var(--app-text-2xs);
         font-weight: 500;
         color: var(--app-muted-color);
+        font-variant-numeric: tabular-nums;
 
         mat-icon {
             font-size: 12px;
@@ -211,8 +228,8 @@
 }
 
 .queue-section {
-    margin: 2px 0 0;
-    padding: 6px 10px 8px;
+    margin: var(--app-space-0-5) 0 0;
+    padding: var(--app-space-1-5) var(--app-space-2-5) var(--app-space-2);
     border-top: 1px solid var(--app-separator);
 
     // When queue is the only content (no active imports above),
@@ -227,8 +244,8 @@
 .queue-header {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
+    gap: var(--app-space-1-5);
+    margin-bottom: var(--app-space-1);
     font-size: var(--app-text-xs);
     font-weight: 600;
     color: var(--app-muted-color);
@@ -246,14 +263,14 @@
 .queue-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .queue-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 3px 6px;
+    gap: var(--app-space-2);
+    padding: 3px var(--app-space-1-5);
     border-radius: 6px;
     color: var(--app-muted-color);
 
@@ -274,8 +291,17 @@
         text-overflow: ellipsis;
     }
 
-    .dismiss-btn {
+    .dismiss-btn,
+    .cancel-btn {
         @include controls.ghost-icon-button(22px, 14px);
+    }
+
+    .cancel-btn:not([disabled]):hover {
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--epg-error),
+            )
+        );
     }
 }
 

@@ -5,19 +5,47 @@ import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
 import {
-    extractStalkerItemPoster,
+    extractStalkerItemTmdbHints,
+    firstProviderText,
+    stalkerVodCatalog,
     type PlaylistMeta,
     type StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
-import {
-    favoriteReferenceKey,
-    stalkerFavoriteReference,
-} from '@iptvnator/shared/interfaces/favorites-sync';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import { mergeStalkerDisplayInfo } from './stalker-display-info';
 import { createStalkerInfo } from './stalker-vod.utils';
 import type { StalkerVodSource } from './models';
-import { resolveStalkerArtwork } from './stalker-artwork.utils';
+import {
+    resolveStalkerArtwork,
+    stalkerArtworkCandidates,
+    stalkerCoverMatch,
+} from './stalker-artwork.utils';
+
+type StalkerReference = NonNullable<
+    ReturnType<typeof stalkerFavoriteReference>
+>;
+
+function localCatalog(item: StalkerPortalItem, reference: StalkerReference) {
+    return stalkerVodCatalog(
+        item,
+        reference.mode === 'regular' ? 'series' : 'vod'
+    );
+}
+
+function localReferenceKey(
+    item: StalkerPortalItem,
+    reference: StalkerReference
+): string {
+    const { kind, id, mode } = reference;
+    const catalog = localCatalog(item, reference);
+    return JSON.stringify([
+        kind,
+        id,
+        catalog,
+        catalog === 'series' ? 'regular' : mode,
+    ]);
+}
 
 @Injectable({ providedIn: 'root' })
 export class StalkerCollectionMetadataService {
@@ -33,6 +61,14 @@ export class StalkerCollectionMetadataService {
     project<T extends PlaylistMeta>(playlist: T): T {
         this.revision();
         if (!playlist.macAddress) return playlist;
+        const favorites = new Map<string, StalkerPortalItem>();
+        for (const favorite of playlist.favorites ?? []) {
+            if (!favorite || typeof favorite !== 'object') continue;
+            const reference = stalkerFavoriteReference(favorite);
+            if (!reference) continue;
+            const key = localReferenceKey(favorite, reference);
+            if (!favorites.has(key)) favorites.set(key, favorite);
+        }
         return {
             ...playlist,
             favorites: playlist.favorites?.map((item) =>
@@ -45,58 +81,78 @@ export class StalkerCollectionMetadataService {
                 typeof item !== 'object' ||
                 ('source' in item && item.source === 'm3u')
                     ? item
-                    : this.item(
-                          playlist,
-                          this.withSavedFavoriteArtwork(playlist, item)
-                      )
+                    : this.historyItem(playlist, item, favorites)
             ),
         };
     }
 
-    private withSavedFavoriteArtwork(
+    private historyItem(
         playlist: PlaylistMeta,
-        item: StalkerPortalItem
+        item: StalkerPortalItem,
+        favorites: ReadonlyMap<string, StalkerPortalItem>
     ): StalkerPortalItem {
+        const hydrated = this.item(playlist, item);
         const reference = stalkerFavoriteReference(item);
         if (
             !reference ||
             (reference.kind !== 'movie' && reference.kind !== 'series')
         )
-            return item;
+            return hydrated;
 
-        const base = playlist.portalUrl ?? playlist.url ?? '';
-        if (resolveStalkerArtwork(base, extractStalkerItemPoster(item)))
-            return item;
-
-        const favorite = playlist.favorites?.find(
-            (entry): entry is StalkerPortalItem => {
-                if (!entry || typeof entry !== 'object') return false;
-                const candidate = stalkerFavoriteReference(entry);
-                return (
-                    candidate?.id === reference.id &&
-                    candidate.kind === reference.kind &&
-                    candidate.mode === reference.mode
-                );
-            }
-        );
+        const favorite = favorites.get(localReferenceKey(item, reference));
         if (
             !favorite ||
             this.injector
                 .get(ParentalLockService)
                 .isStalkerCategoryLocked(
                     playlist._id,
-                    reference.mode === 'regular' ? 'series' : 'vod',
+                    localCatalog(favorite, stalkerFavoriteReference(favorite)!),
                     favorite.category_id
                 )
         )
-            return item;
+            return hydrated;
 
+        const base = playlist.portalUrl ?? playlist.url ?? '';
         const cover = resolveStalkerArtwork(
             base,
             createStalkerInfo(favorite).movie_image,
-            extractStalkerItemPoster(favorite)
+            ...stalkerArtworkCandidates(favorite)
         );
-        return cover ? { ...item, cover } : item;
+        if (!cover) return hydrated;
+        const ownCover = stalkerArtworkCandidates(hydrated)
+            .map((candidate) => resolveStalkerArtwork(base, candidate))
+            .find((url) => url && !stalkerCoverMatch(hydrated, url));
+        const match = stalkerCoverMatch(favorite, cover);
+        const hints = match && extractStalkerItemTmdbHints(favorite);
+        const original = match && resolveStalkerArtwork(base, match.original);
+        const favoriteProviderCover = match
+            ? (original ??
+              stalkerArtworkCandidates(favorite)
+                  .map((candidate) => resolveStalkerArtwork(base, candidate))
+                  .find((url) => url && !stalkerCoverMatch(favorite, url)))
+            : cover;
+        return {
+            ...hydrated,
+            cover: ownCover ?? favoriteProviderCover,
+            favoriteArtwork: {
+                url: cover,
+                fillsCover: !ownCover && !!favoriteProviderCover,
+                ...(match && {
+                    tmdbMatch: {
+                        ...match,
+                        original: original
+                            ? match.original
+                            : favoriteProviderCover,
+                        mediaType: reference.kind === 'series' ? 'tv' : 'movie',
+                        title:
+                            hints?.title ??
+                            firstProviderText(favorite.title, favorite.name),
+                        originalTitle: hints?.originalTitle,
+                        year: hints?.year,
+                    },
+                }),
+            },
+        };
     }
 
     item<T extends StalkerPortalItem>(playlist: PlaylistMeta, item: T): T {
@@ -191,7 +247,7 @@ export class StalkerCollectionMetadataService {
             instanceId
                 ? localStorage.getItem(favoriteSourceRetirementKey(instanceId))
                 : null,
-            favoriteReferenceKey(stalkerFavoriteReference(item)!),
+            localReferenceKey(item, stalkerFavoriteReference(item)!),
             this.injector.get(ParentalLockService).version(),
         ]);
     }

@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
+import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import { externalPlayerSessions } from './external-player-runtime';
 import {
@@ -31,13 +32,22 @@ export function settleVetoedFreshMpvLaunch(sessionId: string) {
         });
 }
 
-export function prepareFreshMpvMedia(playerPath: string) {
+type ConfigureMpvHttp = (
+    socketPath: string,
+    shouldDispatch: () => boolean
+) => Promise<boolean>;
+
+function prepareFreshMpvMedia(
+    playerPath: string,
+    configureHttp?: ConfigureMpvHttp
+) {
     if (/(?:^|[\\/])iina(?:-cli)?$/i.test(playerPath)) return undefined;
     const controller = new AbortController();
     let awaitingDispatch = true;
     let stopped = () => false;
     return {
         signal: controller.signal,
+        configureHttp,
         abort: () => controller.abort(),
         watchStop: (watcher: () => boolean) => {
             stopped = watcher;
@@ -50,6 +60,37 @@ export function prepareFreshMpvMedia(playerPath: string) {
         },
         settleDispatch: () => {
             awaitingDispatch = false;
+        },
+    };
+}
+
+export function prepareFreshMpvPlayback(
+    playerPath: string,
+    socketPath: string | null,
+    tracksProcess: boolean,
+    guideLaunch: boolean,
+    forcePositional: boolean,
+    options: MpvHttpOptions
+) {
+    const hasOverrides = Object.keys(options).length > 0;
+    const overrides = new MpvHttpOverrides();
+    const configure =
+        tracksProcess && hasOverrides
+            ? (socket: string, shouldDispatch: () => boolean) =>
+                  overrides.apply(socket, options, shouldDispatch)
+            : undefined;
+    const media =
+        socketPath && !forcePositional && (guideLaunch || configure)
+            ? prepareFreshMpvMedia(playerPath, configure)
+            : undefined;
+    const startupOptions = media && configure ? {} : options;
+    return {
+        media,
+        overrides: hasOverrides && (!media || !configure) ? null : overrides,
+        startupOptions: {
+            userAgent: startupOptions['user-agent'],
+            referer: startupOptions.referrer,
+            headerArgument: startupOptions['http-header-fields'],
         },
     };
 }
@@ -139,18 +180,20 @@ export async function completeFreshMpvLaunch(
     const signal = media?.signal;
     if (socketPath && signal && !signal.aborted) {
         const current = externalPlayerSessions.getSession(session.id);
-        if (current?.status === 'launching')
+        if (guideLaunch && current?.status === 'launching')
             externalPlayerSessions.updateSession(session.id, {
                 mediaLoaded: false,
             });
         if (
-            !(await loadFreshMpvGuideMedia(
+            !(await loadFreshMpvMedia(
                 session.id,
                 socketPath,
                 session.streamUrl,
                 hasOwner,
                 signal,
-                media?.settleDispatch
+                media.settleDispatch,
+                media.configureHttp,
+                guideLaunch
             ))
         )
             return null;
@@ -164,20 +207,22 @@ export async function completeFreshMpvLaunch(
         hasOwner,
         {
             confirmFreshMedia: guideLaunch,
-            reuseAvailable: tracksProcess && !!media,
+            reuseAvailable: tracksProcess && guideLaunch && !!media,
         }
     );
     return externalPlayerSessions.getSession(session.id) ?? session;
 }
 
-/** Dispatch once the new child exposes IPC, then observe the exact loadfile entry. */
-export async function loadFreshMpvGuideMedia(
+/** Dispatch once the new child exposes IPC. Guide launches observe that exact entry. */
+export async function loadFreshMpvMedia(
     sessionId: string,
     socketPath: string,
     url: string,
     hasOwner: () => boolean,
     signal: AbortSignal,
-    onDispatched?: () => void
+    onDispatched?: () => void,
+    configureHttp?: ConfigureMpvHttp,
+    observeMedia = true
 ): Promise<boolean> {
     const deadline = Date.now() + MPV_IPC_COMMAND_TIMEOUT_MS;
     const shouldDispatch = () => {
@@ -190,24 +235,32 @@ export async function loadFreshMpvGuideMedia(
                 status === 'playing')
         );
     };
+    let configured = !configureHttp;
     while (shouldDispatch()) {
         try {
+            const allowDispatch = () =>
+                shouldDispatch() && allowExternalPlayerMediaDispatch(sessionId);
+            if (configureHttp && !configured) {
+                if (!(await configureHttp(socketPath, allowDispatch)))
+                    return false;
+                configured = true;
+            }
             const reply = await sendMpvCommand(
                 socketPath,
                 'loadfile',
                 [url, 'replace'],
                 {
-                    shouldDispatch: () =>
-                        shouldDispatch() &&
-                        allowExternalPlayerMediaDispatch(sessionId),
+                    shouldDispatch: allowDispatch,
                     onDispatched,
-                    media: {
-                        signal,
-                        onOutcome: (loaded) => {
-                            if (shouldDispatch())
-                                publishMpvMediaOutcome(sessionId, loaded);
-                        },
-                    },
+                    media: observeMedia
+                        ? {
+                              signal,
+                              onOutcome: (loaded) => {
+                                  if (shouldDispatch())
+                                      publishMpvMediaOutcome(sessionId, loaded);
+                              },
+                          }
+                        : undefined,
                 }
             );
             return reply !== false;
@@ -223,6 +276,7 @@ export async function loadFreshMpvGuideMedia(
                 );
                 continue;
             }
+            if (!configured || !observeMedia) return false;
             if (shouldDispatch()) publishMpvMediaOutcome(sessionId, undefined);
             return true;
         }

@@ -154,3 +154,83 @@ it('retires cached contexts before the runtime starts and releases listeners on 
     expect(f.client.contexts.has('synthetic-source')).toBe(true);
     expect(JSON.parse(localStorage.getItem(f.key)!)).toEqual([f.contexts[1]]);
 });
+
+it('retires a replaced source from every profile’s cached history contexts', () => {
+    const prefix = 'iptvnator-server:synthetic-instance:history-contexts-v1';
+    const keep = { sourceId: 'other-source' };
+    const contexts = JSON.stringify([{ sourceId: 'synthetic-source' }, keep]);
+    localStorage.setItem(
+        'iptvnator-server:synthetic-instance:history-consent-v1',
+        '1'
+    );
+    localStorage.setItem(prefix, contexts);
+    localStorage.setItem(`${prefix}:profile:synthetic-profile`, contexts);
+    localStorage.setItem(
+        'iptvnator-server:other-instance:history-contexts-v1:profile:x',
+        contexts
+    );
+    retireFavoriteSourceContext('synthetic-instance', 'synthetic-source');
+    expect(JSON.parse(localStorage.getItem(prefix)!)).toEqual([keep]);
+    expect(
+        JSON.parse(localStorage.getItem(`${prefix}:profile:synthetic-profile`)!)
+    ).toEqual([keep]);
+    expect(
+        localStorage.getItem(
+            'iptvnator-server:other-instance:history-contexts-v1:profile:x'
+        )
+    ).toBe(contexts);
+});
+
+it.each([
+    '{',
+    '{}',
+    '[null]',
+    '[null,{"sourceId":"synthetic-source"},{"sourceId":"keep"}]',
+])(
+    'retires healthy contexts despite a malformed sibling history cache: %s',
+    (damaged) => {
+        const f = fixture();
+        const prefix =
+            'iptvnator-server:synthetic-instance:history-contexts-v1';
+        const damagedKey = `${prefix}:profile:11111111-1111-4111-8111-111111111111`;
+        localStorage.setItem(
+            'iptvnator-server:synthetic-instance:history-consent-v1',
+            '1'
+        );
+        localStorage.setItem(damagedKey, damaged);
+        const healthy = JSON.stringify([
+            { sourceId: 'synthetic-source' },
+            { sourceId: 'keep' },
+        ]);
+        localStorage.setItem(prefix, healthy);
+        localStorage.setItem(
+            `${prefix}:profile:22222222-2222-4222-8222-222222222222`,
+            healthy
+        );
+        expect(() =>
+            retireFavoriteSourceContext(
+                'synthetic-instance',
+                'synthetic-source'
+            )
+        ).not.toThrow();
+        expect(JSON.parse(localStorage.getItem(prefix)!)).toEqual([
+            { sourceId: 'keep' },
+        ]);
+        expect(
+            JSON.parse(
+                localStorage.getItem(
+                    `${prefix}:profile:22222222-2222-4222-8222-222222222222`
+                )!
+            )
+        ).toEqual([{ sourceId: 'keep' }]);
+        expect(JSON.parse(localStorage.getItem(f.key)!)).toEqual([
+            f.contexts[1],
+        ]);
+        expect(localStorage.getItem(`${f.key}:retired`)).not.toBeNull();
+        expect(localStorage.getItem(damagedKey)).toBe(
+            damaged.includes('synthetic-source')
+                ? '[null,{"sourceId":"keep"}]'
+                : damaged
+        );
+    }
+);

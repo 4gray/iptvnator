@@ -1,5 +1,6 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import { TmdbEnrichmentService, TmdbRuntimeService } from '@iptvnator/services';
 import {
     DashboardHeroTmdbItem,
     DashboardHeroTmdbService,
@@ -9,6 +10,7 @@ describe('DashboardHeroTmdbService', () => {
     const tvDetails = {
         id: 100,
         backdrop_path: '/serial.jpg',
+        poster_path: '/synthetic-series.jpg',
         vote_average: 7.4,
         vote_count: 12,
         genres: [
@@ -57,14 +59,19 @@ describe('DashboardHeroTmdbService', () => {
 
     let isEnabled: jest.Mock;
     let language: jest.Mock;
+    const locale = signal('en-US');
     let enrichMovie: jest.Mock;
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let choice: unknown;
     const getMatches = () => Promise.resolve({ read: () => choice });
 
-    function createService(): DashboardHeroTmdbService {
+    function createService(
+        apiKey = () => 'synthetic-key'
+    ): DashboardHeroTmdbService {
         TestBed.configureTestingModule({
             providers: [
+                { provide: TmdbRuntimeService, useValue: { apiKey } },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
@@ -72,6 +79,7 @@ describe('DashboardHeroTmdbService', () => {
                         language,
                         enrichMovie,
                         enrichTv,
+                        getDetailsForMatch,
                         getMatches,
                     },
                 },
@@ -82,9 +90,11 @@ describe('DashboardHeroTmdbService', () => {
 
     beforeEach(() => {
         isEnabled = jest.fn().mockReturnValue(true);
-        language = jest.fn().mockReturnValue('en-US');
+        locale.set('en-US');
+        language = jest.fn(locale);
         enrichMovie = jest.fn().mockResolvedValue(null);
         enrichTv = jest.fn().mockResolvedValue(tvDetails);
+        getDetailsForMatch = jest.fn();
         choice = null;
     });
 
@@ -96,31 +106,71 @@ describe('DashboardHeroTmdbService', () => {
             playlist_id: 'pl-1',
             xtream_id: 42,
         } as DashboardHeroTmdbItem;
-        const identity = {
-            provider: 'xtream',
-            playlistId: 'pl-1',
-            mediaType: 'movie',
-            itemId: '42',
-        };
+
+        it('waits for match storage before trusting a saved cover', async () => {
+            const service = createService();
+            expect(
+                service.choiceFor({ title: 'Synthetic Film', type: 'movie' })
+            ).toBeNull();
+            expect(service.choiceFor(xtreamMovie)).toBeUndefined();
+            const pendingKey = service.keyFor(xtreamMovie);
+            await expect(
+                service.getExtras(xtreamMovie, null, pendingKey)
+            ).resolves.toBeNull();
+            expect(enrichMovie).not.toHaveBeenCalled();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(service.choiceFor(xtreamMovie)).toBeNull();
+            choice = { mode: 'provider' };
+            expect(service.choiceFor(xtreamMovie)).toEqual(choice);
+        });
 
         it('loads the title the viewer matched by hand', async () => {
             choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
-            enrichMovie.mockResolvedValue({ ...tvDetails, id: 604 });
+            getDetailsForMatch.mockResolvedValue({ ...tvDetails, id: 604 });
             const service = createService();
 
             await expect(service.getExtras(xtreamMovie)).resolves.toEqual(
                 expect.objectContaining({ rating: '7.4' })
             );
-            expect(enrichMovie).toHaveBeenCalledTimes(1);
-            expect(enrichMovie).toHaveBeenCalledWith(
-                expect.objectContaining({ matchIdentity: identity })
+            expect(getDetailsForMatch).toHaveBeenCalledTimes(1);
+            expect(getDetailsForMatch).toHaveBeenCalledWith(
+                'movie',
+                604,
+                undefined
             );
+        });
+
+        it('refreshes failed poster metadata for the active manual match', async () => {
+            choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
+            getDetailsForMatch
+                .mockResolvedValueOnce({ poster_path: '/synthetic-old.jpg' })
+                .mockResolvedValueOnce({ poster_path: '/synthetic-new.jpg' });
+            const service = createService();
+            const first = await service.getExtras(xtreamMovie);
+            const key = service.keyFor(xtreamMovie);
+            const failedPosterUrls = first?.posterUrl ? [first.posterUrl] : [];
+            expect(failedPosterUrls).toHaveLength(1);
+            const refreshed = await service.getExtras(xtreamMovie, null, key, {
+                failedPosterUrls,
+            });
+            expect(refreshed?.posterUrl).toContain('synthetic-new.jpg');
+            expect(getDetailsForMatch).toHaveBeenLastCalledWith('movie', 604, {
+                failedPosterUrls,
+            });
+            expect(await service.getExtras(xtreamMovie)).toEqual(refreshed);
+            expect(getDetailsForMatch).toHaveBeenCalledTimes(2);
         });
 
         it('keeps movie and TV manual matches with the same numeric id separate', async () => {
             choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
-            enrichMovie.mockResolvedValue({ overview: 'Synthetic movie plot' });
-            enrichTv.mockResolvedValue({ overview: 'Synthetic series plot' });
+            getDetailsForMatch.mockImplementation(
+                async (mediaType: string) => ({
+                    overview:
+                        mediaType === 'movie'
+                            ? 'Synthetic movie plot'
+                            : 'Synthetic series plot',
+                })
+            );
             const movie = {
                 title: 'Synthetic Entry',
                 type: 'movie',
@@ -154,7 +204,7 @@ describe('DashboardHeroTmdbService', () => {
 
         it('loads a hand-picked match for a row with no searchable provider title', async () => {
             choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
-            enrichMovie.mockResolvedValue({
+            getDetailsForMatch.mockResolvedValue({
                 overview: 'Synthetic manual plot',
             });
             const row = {
@@ -168,8 +218,10 @@ describe('DashboardHeroTmdbService', () => {
             expect((await createService().getExtras(row))?.overview).toBe(
                 'Synthetic manual plot'
             );
-            expect(enrichMovie).toHaveBeenCalledWith(
-                expect.objectContaining({ title: 'Synthetic Match' })
+            expect(getDetailsForMatch).toHaveBeenCalledWith(
+                'movie',
+                604,
+                undefined
             );
         });
 
@@ -190,12 +242,14 @@ describe('DashboardHeroTmdbService', () => {
 
         it('does not retain a cold manual result when the viewer switches back to automatic', async () => {
             choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
-            enrichMovie.mockImplementation(async ({ matchIdentity }) => ({
+            getDetailsForMatch.mockResolvedValue({
                 ...tvDetails,
-                overview: matchIdentity
-                    ? 'Synthetic manual plot'
-                    : 'Synthetic automatic plot',
-            }));
+                overview: 'Synthetic manual plot',
+            });
+            enrichMovie.mockResolvedValue({
+                ...tvDetails,
+                overview: 'Synthetic automatic plot',
+            });
             const service = createService();
 
             expect((await service.getExtras(xtreamMovie))?.overview).toBe(
@@ -217,6 +271,43 @@ describe('DashboardHeroTmdbService', () => {
             choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
 
             expect(service.keyFor(xtreamMovie)).not.toBe(before);
+        });
+
+        it('keeps in-flight manual matches under the requested identity', async () => {
+            const first = {
+                mode: 'manual',
+                tmdbId: 604,
+                title: 'Synthetic First',
+            };
+            choice = first;
+            const service = createService();
+            service.keyFor(xtreamMovie);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const firstKey = service.keyFor(xtreamMovie);
+            choice = { mode: 'manual', tmdbId: 605, title: 'Synthetic Second' };
+            await expect(
+                service.getExtras(xtreamMovie, null, firstKey)
+            ).resolves.toBeNull();
+            expect(getDetailsForMatch).not.toHaveBeenCalled();
+
+            choice = first;
+            getDetailsForMatch.mockImplementation(async (_media, id) => {
+                await Promise.resolve();
+                return { poster_path: `/synthetic-${id}.jpg` };
+            });
+            const previous = service.getExtras(xtreamMovie, null, firstKey);
+            choice = { mode: 'manual', tmdbId: 605, title: 'Synthetic Second' };
+            const current = service.getExtras(xtreamMovie);
+            expect((await current)?.posterUrl).toContain('synthetic-605.jpg');
+            expect((await previous)?.posterUrl).toContain('synthetic-604.jpg');
+            choice = first;
+            expect((await service.getExtras(xtreamMovie))?.posterUrl).toContain(
+                'synthetic-604.jpg'
+            );
+            expect(getDetailsForMatch.mock.calls).toEqual([
+                ['movie', 604],
+                ['movie', 605],
+            ]);
         });
     });
 
@@ -245,7 +336,7 @@ describe('DashboardHeroTmdbService', () => {
         expect(enrichMovie).not.toHaveBeenCalled();
     });
 
-    it('maps the backdrop, rating, genres, overview and year for the slide', async () => {
+    it('maps the artwork, rating, genres, overview and year', async () => {
         enrichTv.mockResolvedValue({
             ...tvDetails,
             genres: [
@@ -262,6 +353,7 @@ describe('DashboardHeroTmdbService', () => {
             service.getExtras({ title: 'Big Pharma', type: 'series' })
         ).resolves.toEqual({
             backdropUrl: expect.stringContaining('/serial.jpg'),
+            posterUrl: 'https://image.tmdb.org/t/p/w500/synthetic-series.jpg',
             rating: '7.4',
             genres: ['Drama', 'Comedy'],
             overview: 'A pharmacist enters big business.',
@@ -278,9 +370,54 @@ describe('DashboardHeroTmdbService', () => {
         await service.getExtras(item);
         expect(enrichTv).toHaveBeenCalledTimes(1);
 
-        language.mockReturnValue('ru-RU');
+        locale.set('ru-RU');
         expect(service.keyFor(item)).not.toBe(englishKey);
         await service.getExtras(item);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
+    });
+
+    it('starts a fresh lookup after the TMDB key changes during a request', async () => {
+        const apiKey = signal('synthetic-old-key');
+        let finishOldRequest: () => void = () => undefined;
+        enrichTv.mockReturnValueOnce(
+            new Promise<null>((resolve) => {
+                finishOldRequest = () => resolve(null);
+            })
+        );
+        const service = createService(apiKey);
+        const item: DashboardHeroTmdbItem = {
+            title: 'Synthetic Show',
+            type: 'series',
+        };
+        const oldRequest = service.getExtras(item);
+
+        apiKey.set('synthetic-new-key');
+        await expect(service.getExtras(item)).resolves.toMatchObject({
+            posterUrl: expect.stringContaining('/synthetic-series.jpg'),
+        });
+        finishOldRequest();
+        await expect(oldRequest).resolves.toBeNull();
+        await service.getExtras(item);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops an in-flight poster when the language changes', async () => {
+        let finish = () => undefined as void;
+        enrichTv.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finish = () => resolve({ poster_path: '/synthetic-stale.jpg' });
+            })
+        );
+        const service = createService();
+        const item = { title: 'Synthetic Show', type: 'series' } as const;
+        const pending = service.getExtras(item);
+        locale.set('ru-RU');
+        finish();
+        await expect(pending).resolves.toBeNull();
+        locale.set('en-US');
+        expect((await service.getExtras(item))?.posterUrl).toContain(
+            'synthetic-series.jpg'
+        );
         expect(enrichTv).toHaveBeenCalledTimes(2);
     });
 
@@ -362,6 +499,108 @@ describe('DashboardHeroTmdbService', () => {
         await service.getExtras({ title: 'Heat', type: 'movie' });
 
         expect(enrichTv).not.toHaveBeenCalled();
+    });
+
+    it('publishes a recovered backdrop even if the hero cached the replacement poster', async () => {
+        enrichTv
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                backdrop_path: '/synthetic-old.jpg',
+            })
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                backdrop_path: '/synthetic-new.jpg',
+            });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const first = await service.getExtras(item);
+
+        const updated = await service.getExtras(item, null, key, {
+            failedPosterUrls: [
+                'https://image.tmdb.org/t/p/w500/synthetic-old.jpg',
+            ],
+        });
+        await Promise.resolve();
+        expect(first?.posterUrl).toBe(updated?.posterUrl);
+        expect(service.recoveredExtrasFor(key)?.backdropUrl).toContain(
+            'synthetic-new.jpg'
+        );
+    });
+
+    it('replaces a stale hero answer that arrived during poster recovery', async () => {
+        let finishRecovery!: (result: typeof tvDetails) => void;
+        enrichTv
+            .mockImplementationOnce(
+                () =>
+                    new Promise<typeof tvDetails>((resolve) => {
+                        finishRecovery = resolve;
+                    })
+            )
+            .mockResolvedValueOnce({
+                ...tvDetails,
+                poster_path: '/synthetic-old.jpg',
+            });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const replacement = service.getExtras(item, null, key, {
+            failedPosterUrls: [
+                'https://image.tmdb.org/t/p/w500/synthetic-old.jpg',
+            ],
+        });
+        expect((await service.getExtras(item))?.posterUrl).toContain(
+            'synthetic-old.jpg'
+        );
+        finishRecovery(tvDetails);
+        const recovered = await replacement;
+        await Promise.resolve();
+        expect(service.recoveredExtrasFor(key)).toBe(recovered);
+    });
+
+    it('publishes a new poster when an overlapping hero lookup misses first', async () => {
+        let finishHero!: (result: null) => void;
+        enrichTv
+            .mockImplementationOnce(
+                () =>
+                    new Promise<null>((resolve) => {
+                        finishHero = resolve;
+                    })
+            )
+            .mockResolvedValueOnce(tvDetails);
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const hero = service.getExtras(item);
+        const replacement = service.getExtras(item, null, key, {
+            failedPosterUrls: [
+                'https://image.tmdb.org/t/p/w500/synthetic-old.jpg',
+            ],
+        });
+        finishHero(null);
+        expect(await hero).toBeNull();
+        const recovered = await replacement;
+        await Promise.resolve();
+        expect(recovered?.posterUrl).toContain('synthetic-series.jpg');
+        expect(service.recoveredExtrasFor(key)).toBe(recovered);
+    });
+
+    it('refreshes posterless hero details on a poster retry', async () => {
+        enrichTv.mockResolvedValueOnce({ ...tvDetails, poster_path: null });
+        const service = createService();
+        const item = { title: 'Synthetic Series', type: 'series' } as const;
+        const key = service.keyFor(item);
+        const first = await service.getExtras(item);
+        expect(first?.posterUrl).toBeNull();
+        expect(await service.getExtras(item)).toBe(first);
+        expect(enrichTv).toHaveBeenCalledTimes(1);
+
+        const refreshed = await service.getExtras(item, null, key, {
+            retryMissingPoster: true,
+        });
+        expect(refreshed?.posterUrl).toContain('synthetic-series.jpg');
+        expect(await service.getExtras(item)).toBe(refreshed);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
     });
 
     it('memoizes results per lookup identity', async () => {

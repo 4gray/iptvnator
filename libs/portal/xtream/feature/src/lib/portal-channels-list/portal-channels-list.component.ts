@@ -29,7 +29,14 @@ import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    map,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { FavoriteFolderDialogs } from '@iptvnator/portal/shared/ui';
 import {
@@ -201,6 +208,10 @@ export class PortalChannelsListComponent implements OnDestroy {
     });
 
     favorites = new Map<string, boolean>();
+    favoritesReady = false;
+    private readonly favoritePlaylistId$ = toObservable(
+        computed(() => this.xtreamStore.currentPlaylist()?.id)
+    );
     epgPrograms = new Map<number, EpgProgram>();
     currentProgramsProgress = new Map<number, number>();
     /** The playlist `epgPrograms` was filled for. */
@@ -352,51 +363,62 @@ export class PortalChannelsListComponent implements OnDestroy {
         if (categoryId && !this.channelsOverride())
             this.xtreamStore.setSelectedCategory(Number(categoryId));
 
-        const playlist = this.xtreamStore.currentPlaylist();
-        if (playlist) {
-            this.subscriptions.add(
-                merge(
-                    of(null),
-                    fromEvent(window, 'iptvnator-favorites-changed'),
-                    this.favoriteMarks.changes$.pipe(
-                        filter((change) => change.playlistId === playlist.id)
-                    )
+        this.subscriptions.add(
+            this.favoritePlaylistId$
+                .pipe(
+                    switchMap((playlistId) => {
+                        this.retireFavoriteMarks();
+                        if (!playlistId) return EMPTY;
+                        return merge(
+                            of(null),
+                            fromEvent(window, 'iptvnator-favorites-changed'),
+                            fromEvent(
+                                window,
+                                'iptvnator-profile-switched'
+                            ).pipe(tap(() => this.retireFavoriteMarks())),
+                            this.favoriteMarks.changes$.pipe(
+                                filter(
+                                    (change) => change.playlistId === playlistId
+                                )
+                            )
+                        ).pipe(
+                            switchMap((change) => {
+                                // Acknowledged marks supersede reads independently of subscriber order.
+                                if (
+                                    change &&
+                                    'isFavorite' in change &&
+                                    this.favoritesReady
+                                )
+                                    return of({ mark: change });
+                                return this.favoritesService
+                                    .getFavorites(playlistId)
+                                    .pipe(
+                                        map((favorites) => ({ favorites })),
+                                        catchError(() => EMPTY)
+                                    );
+                            })
+                        );
+                    })
                 )
-                    .pipe(
-                        switchMap(() =>
-                            this.favoritesService
-                                .getFavorites(playlist.id)
-                                .pipe(catchError(() => EMPTY))
-                        )
-                    )
-                    .subscribe((favorites) => {
+                .subscribe((result) => {
+                    if ('mark' in result) {
+                        const change = result.mark;
+                        if (change.isFavorite)
+                            this.favorites.set(change.key, true);
+                        else this.favorites.delete(change.key);
+                    } else {
+                        this.favoritesReady = true;
                         this.favorites.clear();
-                        favorites.forEach((fav) => {
+                        result.favorites.forEach((fav) =>
                             this.favorites.set(
                                 this.getFavoriteKey(fav.xtream_id, fav.type),
                                 true
-                            );
-                        });
-                        this.cdr.markForCheck();
-                    })
-            );
-            // A toggle in another list instance (the sidebar and the
-            // fullscreen channel panel render this component side by side)
-            // must reach this instance's hearts too.
-            this.subscriptions.add(
-                this.favoriteMarks.changes$.subscribe((change) => {
-                    if (change.playlistId !== playlist.id) {
-                        return;
-                    }
-                    if (change.isFavorite) {
-                        this.favorites.set(change.key, true);
-                    } else {
-                        this.favorites.delete(change.key);
+                            )
+                        );
                     }
                     this.cdr.markForCheck();
                 })
-            );
-        }
+        );
 
         if (this.runtime.supportsProviderEpg) {
             this.subscriptions.add(
@@ -715,8 +737,15 @@ export class PortalChannelsListComponent implements OnDestroy {
         return selectedCategory !== null && selectedCategory === itemId;
     }
 
+    private retireFavoriteMarks(): void {
+        this.favorites.clear();
+        this.favoritesReady = false;
+        this.cdr.markForCheck();
+    }
+
     toggleFavorite(event: Event, item: XtreamChannelListItem) {
         event.stopPropagation();
+        if (!this.favoritesReady) return;
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         if (!playlistId) {
             return;
@@ -727,7 +756,8 @@ export class PortalChannelsListComponent implements OnDestroy {
 
         this.xtreamStore
             .toggleFavorite(item.xtream_id, playlistId, contentType)
-            .then((result: boolean) => {
+            .then((result) => {
+                if (result === undefined) return;
                 if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
                     if (result) {
                         this.favorites.set(favoriteKey, true);
@@ -812,6 +842,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
         const channel = this.contextMenuChannel();
         if (
+            !this.favoritesReady ||
             !this.showFavoriteFolderMenu() ||
             !channel ||
             this.getContentTypeForItem(channel) !== 'live' ||

@@ -1,4 +1,11 @@
-import { DestroyRef, inject, Injectable, Injector, Signal, signal } from '@angular/core';
+import {
+    DestroyRef,
+    inject,
+    Injectable,
+    Injector,
+    Signal,
+    signal,
+} from '@angular/core';
 import {
     buildCollectionUid,
     CollectionContentType,
@@ -88,8 +95,9 @@ export class UnifiedCollectionDataService {
     private readonly injector = inject(Injector);
     private readonly favoritesData = inject(UnifiedFavoritesDataService);
     private readonly recentData = inject(UnifiedRecentDataService);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly reloadIndicator = createCollectionReloadIndicator(
-        inject(DestroyRef)
+        this.destroyRef
     );
 
     /** First load with nothing on screen: the skeleton replaces the content. */
@@ -118,6 +126,25 @@ export class UnifiedCollectionDataService {
         this.request.asReadonly();
 
     private requestId = 0;
+    private profileGeneration = 0;
+
+    /** Deferred confirmations and writes belong to the profile that started them. */
+    captureProfile(): () => boolean {
+        const generation = this.profileGeneration;
+        return () =>
+            generation === this.profileGeneration && !this.destroyRef.destroyed;
+    }
+
+    resetForProfile(): void {
+        this.profileGeneration++;
+        this.requestId++;
+        this.allItems.set([]);
+        this.favoriteUidSet.set(new Set());
+        this.request.set(null);
+        this.isLoading.set(true);
+        this.reloadIndicator.settle();
+    }
+
     /**
      * Replace the collection with the rows the request resolves to. Returns
      * the loaded rows, or `null` when the load was superseded by a newer one
@@ -127,6 +154,8 @@ export class UnifiedCollectionDataService {
         params: CollectionLoadRequest & { mode: CollectionMode }
     ): Promise<UnifiedCollectionItem[] | null> {
         const requestId = ++this.requestId;
+        const current = () =>
+            requestId === this.requestId && !this.destroyRef.destroyed;
         if (this.allItems().length === 0) {
             this.isLoading.set(true);
         } else {
@@ -146,11 +175,12 @@ export class UnifiedCollectionDataService {
                           params.playlistId,
                           params.portalType
                       );
+            if (!current()) return null;
             const favoriteUids =
                 params.mode === 'favorites'
                     ? new Set(items.map((item) => item.uid))
                     : await this.loadFavoriteUidSet(params, items);
-            if (requestId !== this.requestId) {
+            if (!current()) {
                 return null;
             }
             this.allItems.set(items);
@@ -162,13 +192,13 @@ export class UnifiedCollectionDataService {
             this.favoriteUidSet.set(favoriteUids);
             return items;
         } catch {
-            if (requestId !== this.requestId) {
+            if (!current()) {
                 return null;
             }
             this.allItems.set([]);
             return null;
         } finally {
-            if (requestId === this.requestId) {
+            if (current()) {
                 this.isLoading.set(false);
                 this.reloadIndicator.settle();
             }
@@ -179,15 +209,18 @@ export class UnifiedCollectionDataService {
         mode: CollectionMode,
         item: UnifiedCollectionItem
     ): Promise<void> {
+        const stillCurrent = this.captureProfile();
+        const removed =
+            mode === 'favorites'
+                ? await this.favoritesData.removeFavorite(item)
+                : await this.recentData.removeRecentItem(item);
+        if (removed === false || !stillCurrent()) return;
         if (mode === 'favorites') {
-            await this.favoritesData.removeFavorite(item);
             this.favoriteUidSet.update((favoriteUids) => {
                 const nextFavoriteUids = new Set(favoriteUids);
                 nextFavoriteUids.delete(item.uid);
                 return nextFavoriteUids;
             });
-        } else {
-            await this.recentData.removeRecentItem(item);
         }
         this.allItems.update((items) =>
             items.filter((i) => i.uid !== item.uid)
@@ -196,17 +229,19 @@ export class UnifiedCollectionDataService {
     }
 
     async toggleFavorite(item: UnifiedCollectionItem): Promise<void> {
-        const nextFavoriteUids = new Set(this.favoriteUidSet());
+        const stillCurrent = this.captureProfile();
+        const wasFavorite = this.favoriteUidSet().has(item.uid);
+        const saved = wasFavorite
+            ? await this.favoritesData.removeFavorite(item)
+            : await this.favoritesData.addFavorite(item);
+        if (saved === false || !stillCurrent()) return;
 
-        if (nextFavoriteUids.has(item.uid)) {
-            await this.favoritesData.removeFavorite(item);
-            nextFavoriteUids.delete(item.uid);
-        } else {
-            await this.favoritesData.addFavorite(item);
-            nextFavoriteUids.add(item.uid);
-        }
-
-        this.favoriteUidSet.set(nextFavoriteUids);
+        this.favoriteUidSet.update((favoriteUids) => {
+            const nextFavoriteUids = new Set(favoriteUids);
+            if (wasFavorite) nextFavoriteUids.delete(item.uid);
+            else nextFavoriteUids.add(item.uid);
+            return nextFavoriteUids;
+        });
         await this.releaseAssignments([item]);
     }
 
@@ -226,22 +261,29 @@ export class UnifiedCollectionDataService {
         );
     }
 
-    async clearFavorites(items: UnifiedCollectionItem[]): Promise<void> {
-        await this.favoritesData.clearFavorites(items);
-        await this.releaseAssignments(items);
+    async clearFavorites(items: UnifiedCollectionItem[]): Promise<boolean> {
+        const stillCurrent = this.captureProfile();
+        const cleared = await this.favoritesData.clearFavorites(items);
+        if (cleared !== false && stillCurrent())
+            await this.releaseAssignments(items);
+        return cleared;
     }
 
-    private async releaseAssignments(items: UnifiedCollectionItem[]): Promise<void> {
+    private async releaseAssignments(
+        items: UnifiedCollectionItem[]
+    ): Promise<void> {
         if (!items.some((item) => item.contentType === 'live')) return;
         try {
-            await this.injector.get(FavoriteChannelFoldersService).unfile(items);
+            await this.injector
+                .get(FavoriteChannelFoldersService)
+                .unfile(items);
         } catch {
             // The provider has already confirmed the membership change.
         }
     }
 
-    removeRecentItemsBatch(items: UnifiedCollectionItem[]): void {
-        void this.recentData.removeRecentItemsBatch(items);
+    removeRecentItemsBatch(items: UnifiedCollectionItem[]): Promise<boolean> {
+        return this.recentData.removeRecentItemsBatch(items);
     }
 
     /** Move a just-played item back to the head of the recent list. */

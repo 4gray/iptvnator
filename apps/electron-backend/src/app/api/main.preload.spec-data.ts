@@ -19,6 +19,13 @@ type PreloadInvokeCase = {
 };
 
 const playlistId = 'playlist-1';
+const startupCondition = {
+    playlistId,
+    serverUrl: 'https://provider.example.test',
+    username: 'synthetic',
+    password: 'synthetic',
+    previousUpdateDate: 100,
+};
 export const operationId = 'operation-1';
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
@@ -37,7 +44,10 @@ const categoryIds = [10, 11];
 const reorderUpdates = [
     { content_id: 12, playlist_id: 'playlist-1', position: 1 },
 ];
-const recentItemsBatch = [{ contentId: 13, playlistId }];
+const recentItemsBatch = [
+    { contentId: 13, playlistId },
+    { liveXtreamId: 42, playlistId },
+];
 const playbackData = {
     contentXtreamId: 42,
     contentType: 'vod',
@@ -64,6 +74,12 @@ const vodSourcePin = {
 };
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
+    {
+        method: 'searchEpgPrograms',
+        args: ['news', 50],
+        channel: 'DB_SEARCH_EPG_PROGRAMS',
+        forwardedArgs: ['news', 50],
+    },
     {
         method: 'historyLocalRequest',
         args: [{ instanceId: 'history-test-instance', operation: 'read' }],
@@ -161,6 +177,32 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, playlistUpdates],
     },
     {
+        method: 'dbUpdatePlaylist',
+        args: [
+            playlistId,
+            { updateDate: 42 },
+            {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        ],
+        channel: 'DB_UPDATE_PLAYLIST',
+        forwardedArgs: [
+            playlistId,
+            { updateDate: 42 },
+            {
+                playlistId,
+                serverUrl: 'https://portal.example.test',
+                username: 'synthetic-user',
+                password: 'synthetic-password',
+                previousUpdateDate: null,
+            },
+        ],
+    },
+    {
         method: 'dbSetPlaylistServerTimezone',
         args: [
             playlistId,
@@ -185,6 +227,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, operationId],
         channel: 'DB_DELETE_XTREAM_CONTENT',
         forwardedArgs: [playlistId, operationId],
+    },
+    {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['live'], startupCondition],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['live'], startupCondition],
     },
     {
         method: 'dbRestoreXtreamFavorites',
@@ -212,7 +260,7 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds],
+        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,
@@ -220,6 +268,7 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
             'live',
             categoryIds,
             categoryIds,
+            [[17, 42]],
         ],
     },
     {
@@ -355,10 +404,28 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [13, playlistId, 'https://image.example/recent.jpg'],
     },
     {
+        method: 'dbAddRecentItem',
+        args: [13, playlistId, undefined, '2026-01-01T00:00:00.123Z'],
+        channel: 'DB_ADD_RECENT_ITEM',
+        forwardedArgs: [13, playlistId, undefined, '2026-01-01T00:00:00.123Z'],
+    },
+    {
         method: 'dbClearPlaylistRecentItems',
         args: [playlistId],
         channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
         forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbDeferXtreamLiveHistory',
+        args: [
+            playlistId,
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+        ],
+        channel: 'DB_ADD_RECENT_ITEM',
+        forwardedArgs: [
+            { xtreamId: 42, viewedAt: '2026-01-01T00:00:00.123Z' },
+            playlistId,
+        ],
     },
     {
         method: 'dbRemoveRecentItem',
@@ -389,6 +456,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [42, playlistId, 'movie', undefined, undefined, true],
         channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
         forwardedArgs: [42, playlistId, 'movie', undefined, undefined, true],
+    },
+    {
+        method: 'dbGetContentByXtreamId',
+        args: [42, playlistId, 'live', undefined, 8, undefined, true],
+        channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
+        forwardedArgs: [42, playlistId, 'live', undefined, 8, undefined, true],
     },
     {
         method: 'dbSetContentMetadataIfMissing',
@@ -667,6 +740,12 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         ],
     },
     {
+        method: 'cancelEpgFetch',
+        args: ['https://example.com/guide.xml'],
+        channel: 'EPG_CANCEL_FETCH',
+        forwardedArgs: [{ url: 'https://example.com/guide.xml' }],
+    },
+    {
         method: 'openEpgFileDialog',
         args: [],
         channel: 'EPG_OPEN_FILE_DIALOG',
@@ -701,11 +780,5 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         args: [epgUrls, 24],
         channel: 'EPG_CHECK_FRESHNESS',
         forwardedArgs: [{ urls: epgUrls, maxAgeHours: 24 }],
-    },
-    {
-        method: 'searchEpgPrograms',
-        args: ['news', 50],
-        channel: 'EPG_DB_SEARCH_PROGRAMS',
-        forwardedArgs: ['news', 50],
     },
 ];

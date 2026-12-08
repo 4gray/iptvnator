@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from './profiles/active-scope';
 import {
     DestroyableInjector,
     Injector,
@@ -56,6 +57,7 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
 
     afterEach(() => {
         window.electron = originalElectron;
+        setActivePersonalScope('shared');
         injector.destroy();
         jest.restoreAllMocks();
     });
@@ -285,6 +287,28 @@ describe('PlaybackPositionRuntimeBridgeService', () => {
             100,
             'vod'
         );
+    });
+
+    it('filters foreign native progress before any mounted cache sees it', () => {
+        let receive!: (data: PlaybackPositionData) => void;
+        runtimeCapabilities.supportsPlaybackPositionUpdates = true;
+        window.electron = {
+            onPlaybackPositionUpdate: (callback: typeof receive) => {
+                receive = callback;
+                return () => undefined;
+            },
+        } as unknown as typeof window.electron;
+        const callback = jest.fn();
+        service.onPlaybackPositionUpdate(callback);
+        const scope = 'profile:11111111-1111-4111-8111-111111111111';
+        const foreign = createPosition({ personalScope: scope });
+        receive(foreign);
+        expect(callback).not.toHaveBeenCalled();
+        setActivePersonalScope(scope);
+        receive(createPosition());
+        expect(callback).not.toHaveBeenCalled();
+        receive(foreign);
+        expect(callback).toHaveBeenCalledWith(foreign);
     });
 
     it('subscribes to playback-position updates only when update events are supported', () => {

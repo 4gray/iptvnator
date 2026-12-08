@@ -76,6 +76,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
     });
 
     it('reports Electron capabilities from the available preload bridge methods', () => {
@@ -252,6 +253,12 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsEpgDataManagement).toBe(false);
         expect(service.supportsEpgGuide).toBe(false);
         expect(service.supportsEpgProgramSearch).toBe(false);
+        expect(service.supportsEpgCancel).toBe(false);
+
+        testWindow.electron = {
+            cancelEpgFetch: jest.fn(),
+        };
+        expect(service.supportsEpgCancel).toBe(true);
     });
 
     it('reads the bridge dynamically so tests and late preload setup stay accurate', () => {
@@ -690,6 +697,22 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
         bridge['dbGetFavoritesForBackup'] = jest.fn();
         expect(service.supportsXtreamSqliteDataSource).toBe(true);
+    });
+
+    it('requires the guarded startup protocol in addition to Xtream SQLite', () => {
+        const service = new RuntimeCapabilitiesService();
+        testWindow.electron = createXtreamSqliteBridge();
+        expect(service.supportsXtreamSqliteDataSource).toBe(true);
+        expect(service.supportsXtreamStartupRefresh).toBe(false);
+
+        testWindow.electron = {
+            ...testWindow.electron,
+            xtreamStartupRefreshVersion: 1,
+        };
+        expect(service.supportsXtreamStartupRefresh).toBe(true);
+
+        delete testWindow.electron['dbDeleteXtreamContent'];
+        expect(service.supportsXtreamStartupRefresh).toBe(false);
     });
 
     it('keeps Xtream SQLite and ordinary position storage when atomic restore is unavailable', () => {

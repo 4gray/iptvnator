@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { tvBackCodes } from '@iptvnator/tv/util';
-import { addSource, chooseTv, nav, start } from './helpers';
+import { addSource, chooseTv, forgetStoredLists, nav, start } from './helpers';
 import { prepareLiveMedia } from './live-media';
 
 const sourceA = 'Synthetic playlist A';
@@ -403,6 +403,8 @@ for (const provider of ['stalker', 'm3u'] as const)
             let held = false;
             let release!: () => void;
             const gate = new Promise<void>((resolve) => (release = resolve));
+            // Without a stored playlist, opening the other source waits for its parse.
+            await forgetStoredLists(page);
             await page.clock.install();
             await page.route('**/parse?**', async (route) => {
                 held = true;
