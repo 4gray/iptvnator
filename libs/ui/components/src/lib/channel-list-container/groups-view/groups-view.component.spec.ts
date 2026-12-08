@@ -11,6 +11,7 @@ import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel
 import { GroupManagementDialogComponent } from './group-management-dialog/group-management-dialog.component';
 import { GroupsViewComponent } from './groups-view.component';
 
+const GROUP_SORT_STORAGE_KEY = 'm3u-groups-sort-mode';
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 
 function createChannel(
@@ -107,6 +108,7 @@ describe('GroupsViewComponent', () => {
     });
 
     beforeEach(async () => {
+        localStorage.removeItem(GROUP_SORT_STORAGE_KEY);
         localStorage.removeItem(GROUP_CHANNEL_SORT_STORAGE_KEY);
 
         parentalLock = {
@@ -143,6 +145,7 @@ describe('GroupsViewComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
+        localStorage.removeItem(GROUP_SORT_STORAGE_KEY);
         localStorage.removeItem(GROUP_CHANNEL_SORT_STORAGE_KEY);
     });
 
@@ -212,20 +215,85 @@ describe('GroupsViewComponent', () => {
         fixture.detectChanges();
     }
 
-    it('sorts groups with numeric buckets before alphabetic buckets', () => {
+    it('preserves playlist group order by default and sorts A-Z/Z-A with trimmed whitespace', () => {
         setInputs({
             groupedChannels: {
                 'Group 10': [sportsCenter],
+                '  Beta': [worldUpdate],
                 'Group 2': [movieClassic],
                 Alpha: [scienceNow],
             },
         });
 
+        expect(component.groupSortMode()).toBe('server');
+        expect(component.groupSortLabelKey()).toBe(
+            'CHANNELS.SORT_PLAYLIST_ORDER'
+        );
         expect(component.filteredGroups().map((group) => group.key)).toEqual([
-            'Group 2',
             'Group 10',
+            '  Beta',
+            'Group 2',
             'Alpha',
         ]);
+
+        component.setGroupSortMode('name-asc');
+        fixture.detectChanges();
+        expect(localStorage.getItem(GROUP_SORT_STORAGE_KEY)).toBe('name-asc');
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Alpha',
+            '  Beta',
+            'Group 2',
+            'Group 10',
+        ]);
+        const sortBtn = fixture.nativeElement.querySelector(
+            '.groups-nav-action--sort'
+        ) as HTMLElement | null;
+        expect(sortBtn?.classList.contains('groups-nav-action--active')).toBe(
+            true
+        );
+
+        component.setGroupSortMode('name-desc');
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Group 10',
+            'Group 2',
+            '  Beta',
+            'Alpha',
+        ]);
+    });
+
+    it('restores a saved group sort mode, ignores invalid values, and respects it in compact mode', () => {
+        fixture.destroy();
+        localStorage.setItem(GROUP_SORT_STORAGE_KEY, 'name-desc');
+        createComponent({
+            groupedChannels: {
+                'Group 2': [movieClassic],
+                'Group 10': [sportsCenter],
+                Alpha: [scienceNow],
+            },
+        });
+
+        expect(component.groupSortMode()).toBe('name-desc');
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Group 10',
+            'Group 2',
+            'Alpha',
+        ]);
+
+        fixture.componentRef.setInput('compact', true);
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.groups-nav-action--sort')
+        ).toBeNull();
+        expect(component.filteredGroups().map((group) => group.key)).toEqual([
+            'Group 10',
+            'Group 2',
+            'Alpha',
+        ]);
+
+        fixture.destroy();
+        localStorage.setItem(GROUP_SORT_STORAGE_KEY, 'invalid');
+        createComponent();
+        expect(component.groupSortMode()).toBe('server');
     });
 
     it('defaults to playlist order when no saved sort mode exists', () => {
@@ -550,6 +618,31 @@ describe('GroupsViewComponent', () => {
             'News',
             'Sports',
         ]);
+    });
+
+    it('passes groups to manage-groups dialog in the active group sort mode', async () => {
+        fixture.componentRef.setInput('managementGroups', [
+            { key: 'Group 10', count: 1 },
+            { key: 'Group 2', count: 2 },
+            { key: 'Alpha', count: 3 },
+        ]);
+        fixture.detectChanges();
+        dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+
+        await component.openGroupManagement();
+        expect(
+            dialog.open.mock.calls[0][1].data.groups.map(
+                (g: { key: string }) => g.key
+            )
+        ).toEqual(['Group 10', 'Group 2', 'Alpha']);
+
+        component.setGroupSortMode('name-asc');
+        await component.openGroupManagement();
+        expect(
+            dialog.open.mock.calls[1][1].data.groups.map(
+                (g: { key: string }) => g.key
+            )
+        ).toEqual(['Alpha', 'Group 2', 'Group 10']);
     });
 
     it('opens the manage-groups dialog without lock toggles while the lock store is unreadable', async () => {

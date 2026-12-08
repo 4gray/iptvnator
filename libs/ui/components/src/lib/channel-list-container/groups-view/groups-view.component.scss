@@ -73,12 +73,17 @@
 .groups-nav-title {
     @include layout.groups-nav-title-type;
     color: var(--mat-sys-on-surface);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .groups-nav-actions {
     display: flex;
     align-items: center;
     gap: var(--app-space-1);
+    flex-shrink: 0;
 }
 
 .groups-nav-search {
@@ -87,6 +92,15 @@
 
 .groups-nav-action {
     @include layout.list-header-action(layout.$groups-nav-action-size);
+
+    &--active {
+        background: var(--app-list-selected-bg);
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--app-list-selected-fg),
+            )
+        );
+    }
 }
 
 .groups-nav-search {
