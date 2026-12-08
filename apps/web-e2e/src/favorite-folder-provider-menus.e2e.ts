@@ -99,6 +99,61 @@ for (const provider of providers) {
         });
 
         await globalFavorites.press('Enter');
+        const empty = page.locator(
+            '[data-test-id="collection-playlist-scope-empty"]'
+        );
+        const allPlaylists = empty.getByRole('button', {
+            name: 'All playlists',
+            exact: true,
+        });
+        await expect(allPlaylists).toBeVisible();
+        await page.locator('.collection-sidebar-toggle').press('Enter');
+        const restore = page.locator('.collection-sidebar-toggle');
+        await expect(restore).toHaveAccessibleName('Show channels list');
+        await expect(allPlaylists).toBeVisible();
+        await restore.press('Enter');
+
+        const desktopViewport = page.viewportSize();
+        await page.setViewportSize({ width: 600, height: 360 });
+        await empty.hover();
+        await page.mouse.wheel(0, 600);
+        await expect(allPlaylists).toBeInViewport({ ratio: 1 });
+        await expect(
+            empty.getByRole('button', {
+                name: 'Back to dashboard',
+                exact: true,
+            })
+        ).toBeInViewport({ ratio: 1 });
+        await allPlaylists.click();
+        await expect(empty).toBeHidden();
+        await page.locator('.scope-toggle [value="playlist"] button').click();
+        await expect(empty).toBeVisible();
+        await page
+            .getByRole('link', { name: 'Recently viewed', exact: true })
+            .press('Enter');
+        await page.locator('.scope-toggle [value="playlist"] button').click();
+        await expect(empty).toBeVisible();
+        await empty.hover();
+        await page.mouse.wheel(0, 600);
+        await expect(allPlaylists).toBeInViewport({ ratio: 1 });
+        await expect(
+            empty.getByRole('button', {
+                name: 'Back to dashboard',
+                exact: true,
+            })
+        ).toBeInViewport({ ratio: 1 });
+        await page.evaluate(() =>
+            document.documentElement.style.setProperty(
+                '--app-overscroll-y',
+                'contain'
+            )
+        );
+        await expect(empty).toHaveCSS('overscroll-behavior-y', 'contain');
+        await page.evaluate(() =>
+            document.documentElement.style.removeProperty('--app-overscroll-y')
+        );
+        await globalFavorites.press('Enter');
+        if (desktopViewport) await page.setViewportSize(desktopViewport);
         await page.getByRole('button', { name: 'New folder' }).press('Enter');
         const nameField = page.getByRole('textbox', { name: 'Folder name' });
         await nameField.fill(folderName);

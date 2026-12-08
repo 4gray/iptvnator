@@ -21,6 +21,16 @@ branch commit instead of the PR merge commit. Verify each run's head SHA before
 using its result as evidence. Docker validation can use
 `gh workflow run docker.yml --ref <branch> -f push=false`.
 
+## Local execution budget
+
+Use `pnpm run check:local -- <command> [arguments...]` for heavy local checks
+across worktrees. `pr:check` already takes the slot. Repair rounds use targeted
+checks; the full gate runs on the final reviewed candidate before publication.
+See [local resource budget](../development/agent-workflow.md#local-resource-budget)
+and [review sequence](../development/agent-workflow.md#review-and-push).
+The wrapper changes local scheduling only; CI selection and required checks
+are unchanged.
+
 ## Fast validation before expensive PR checks
 
 CI runs `Fast gates` (the PR release-note gate, workflow lint, and journey/E2E

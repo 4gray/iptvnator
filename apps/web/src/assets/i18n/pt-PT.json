@@ -2421,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Nenhum favorito para mostrar",
             "NO_PLAYLISTS_BODY": "Adiciona uma playlist para começar a reunir favoritos de canais em direto, filmes e séries.",
             "NO_ITEMS_TITLE": "Ainda não há favoritos.",
-            "NO_ITEMS_BODY": "Toca no ícone de estrela de qualquer canal, filme ou série para o guardar aqui.",
+            "NO_ITEMS_BODY": "Toca no ícone de coração de qualquer canal, filme ou série para o guardar aqui.",
+            "PLAYLIST_EMPTY_TITLE": "Sem favoritos nesta playlist",
+            "PLAYLIST_EMPTY_BODY": "As tuas outras playlists podem ter alguns. Muda para Todas as playlists para os veres.",
             "UNKNOWN_CHANNEL": "Canal desconhecido"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Ainda não viste nada.",
             "NO_PLAYLISTS_BODY": "Adiciona uma playlist e o teu histórico de visualização aparecerá aqui.",
             "NO_ITEMS_TITLE": "Ainda não viste nada.",
-            "NO_ITEMS_BODY": "Começa a ver um item da tua biblioteca para que apareça aqui."
+            "NO_ITEMS_BODY": "Começa a ver um item da tua biblioteca para que apareça aqui.",
+            "PLAYLIST_EMPTY_TITLE": "Nada visto nesta playlist",
+            "PLAYLIST_EMPTY_BODY": "As tuas outras playlists podem ter histórico. Muda para Todas as playlists para o veres."
         },
         "SWITCHER": {
             "SEARCH": "Procurar uma playlist…",

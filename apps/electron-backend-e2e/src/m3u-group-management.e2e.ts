@@ -260,6 +260,49 @@ test.describe('Electron M3U group management', () => {
         }
     });
 
+    test('filters All channels and keeps management reachable when every group is hidden @m3u', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const rows = app.mainWindow.locator(
+            'app-all-channels-view app-channel-list-item'
+        );
+        try {
+            await importAndHideGroups(app, dataDir);
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(2);
+            await expect(rows).toContainText([
+                'News Channel 1',
+                'News Channel 2',
+            ]);
+
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const dialog = await openGroupManagement(app.mainWindow);
+            await groupCheckbox(dialog, 'News').uncheck();
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(0);
+            await expect(
+                app.mainWindow.locator('app-all-channels-view app-state-view')
+            ).toContainText('No visible groups');
+
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const management = await openGroupManagement(app.mainWindow);
+            for (const group of ['Movies', 'News', 'Sports']) {
+                await groupCheckbox(management, group).check();
+            }
+            await management
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(rows).toHaveCount(6);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('never shows hidden groups when the Groups route opens before the playlist inventory', async ({
         dataDir,
     }) => {

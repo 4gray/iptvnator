@@ -678,6 +678,148 @@ describe('ChannelListContainerComponent', () => {
         }
     });
 
+    it('refetches programmes only when the earliest listed programme ends', () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                start: '2026-04-11T10:00:00.000Z',
+                                stop: '2026-04-11T10:35:00.000Z',
+                                channel: 'guide-news',
+                                title: 'News',
+                                desc: null,
+                                category: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            // The guide knows this channel: nothing to retry.
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                id: 'guide-news',
+                                displayName: 'News',
+                                iconUrl: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            // No fixed one-minute poll on the fast path.
+            jest.advanceTimersByTime(4 * 60_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+
+            // The programme ends at 10:35; the refresh follows its boundary.
+            jest.advanceTimersByTime(60_000 + 1_500);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).not.toHaveBeenCalled();
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('retries a failed metadata read without programme lookups', () => {
+        jest.useFakeTimers();
+        try {
+            // EPG on, but no guide URL: logos only, no boundary timer.
+            runtimeCapabilities.supportsEpg = true;
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            expect(fixture.componentInstance.shouldShowEpg()).toBe(false);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(4);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('retries a failed metadata read at the next boundary', () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                start: '2026-04-11T10:00:00.000Z',
+                                stop: '2026-04-11T10:35:00.000Z',
+                                channel: 'guide-news',
+                                title: 'News',
+                                desc: null,
+                                category: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            // The failed read (an empty map) is retried with the programmes.
+            jest.advanceTimersByTime(5 * 60_000 + 1_500);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+
+            // A guide that never knows these channels: retried a few times.
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(3);
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
     it('restores previous EPG polling, icon map, and progress ticks when the rollback kill switch is off', () => {
         jest.useFakeTimers();
         localStorage.setItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY, 'off');
@@ -712,6 +854,13 @@ describe('ChannelListContainerComponent', () => {
 
             jest.advanceTimersByTime(30_000);
             expect(fixture.componentInstance.progressTick()).toBe(1);
+
+            // The kill switch keeps the fixed one-minute programme poll.
+            epgService.getCurrentProgramsForChannels.mockClear();
+            jest.advanceTimersByTime(30_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(1);
         } finally {
             localStorage.removeItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY);
             fixture.destroy();
@@ -781,5 +930,55 @@ describe('ChannelListContainerComponent', () => {
                 .managementGroups()
                 .map((group) => group.key)
         ).toEqual(['Sports', '10', '2']);
+    });
+
+    it('excludes hiddenGroupTitles from allViewChannels without dropping them from groups, favorites, or recent', async () => {
+        const newsChannel: Channel = {
+            ...createChannel('news-1', 'https://example.com/news.m3u8'),
+            group: { title: 'News' },
+        };
+        const sportsChannel: Channel = {
+            ...createChannel('sports-1', 'https://example.com/sports.m3u8'),
+            group: { title: 'Sports' },
+        };
+
+        fixture.componentInstance.channelList = [newsChannel, sportsChannel];
+        favoriteChannelIds$.next([newsChannel.url, sportsChannel.url]);
+        fixture.componentRef.setInput('recentItems', [
+            {
+                id: newsChannel.id,
+                url: newsChannel.url,
+                title: newsChannel.name,
+                source: 'm3u',
+                added_at: '2026-04-11T10:00:00.000Z',
+            },
+        ]);
+
+        // beforeEach sets hiddenGroupTitles: ['News']
+        expect(fixture.componentInstance.allViewChannels()).toEqual([
+            sportsChannel,
+        ]);
+        expect(Array.from(fixture.componentInstance.groupedChannels().keys())).toEqual([
+            'News',
+            'Sports',
+        ]);
+        expect(
+            await firstValueFrom(fixture.componentInstance.favorites$)
+        ).toEqual([newsChannel, sportsChannel]);
+        expect(
+            fixture.componentInstance
+                .recentChannelItems()
+                .map((item) => item.channel)
+        ).toEqual([newsChannel]);
+
+        // Even when all groups are hidden, Groups view stays mountable so
+        // Manage groups remains reachable.
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            hiddenGroupTitles: ['News', 'Sports'],
+        });
+        fixture.componentRef.setInput('activeView', 'groups');
+        expect(fixture.componentInstance.allViewChannels()).toEqual([]);
+        expect(fixture.componentInstance.showChannelViews()).toBe(true);
     });
 });

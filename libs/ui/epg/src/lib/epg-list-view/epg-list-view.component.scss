@@ -1,4 +1,5 @@
 @use '../epg-theme' as *;
+@use '../../../../styles/skeleton-shimmer' as shimmer;
 
 /* This app has no global border-box reset; the list relies on it. */
 .guide,
@@ -417,34 +418,15 @@
     align-items: center;
     padding: 11px 0;
 }
+@include shimmer.keyframes;
+
 .sk-time,
 .sk-title {
+    // Text-sized bars on the guide panel: the strength the list had before.
+    @include shimmer.block(6px, 18%);
+
     height: 12px;
-    border-radius: 6px;
-    background: linear-gradient(
-        90deg,
-        color-mix(in srgb, $text-primary 18%, transparent),
-        color-mix(in srgb, $text-primary 28%, transparent),
-        color-mix(in srgb, $text-primary 18%, transparent)
-    );
-    background-size: 200% 100%;
-    animation: epg-list-shimmer 1.4s linear infinite;
 }
 .sk-title {
     max-width: 60%;
-}
-
-@keyframes epg-list-shimmer {
-    from {
-        background-position: 200% 0;
-    }
-    to {
-        background-position: -200% 0;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .sk-time,
-    .sk-title {
-        animation: none;
-    }
 }
