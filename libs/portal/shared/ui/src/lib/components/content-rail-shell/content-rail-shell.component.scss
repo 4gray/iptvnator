@@ -8,8 +8,8 @@
 .rail {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 12px 0 0;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) 0 0;
     border: 1px solid transparent;
     border-radius: 16px;
     transition:
@@ -21,7 +21,7 @@
 // Optional active accent — used by recently-added when a section matches the
 // currently-scoped content type. Mirrors the prior `.section--active` look.
 .rail--active {
-    padding: 12px 14px 0;
+    padding: var(--app-space-3) 14px 0;
     border-color: var(--app-selection-border);
     background: linear-gradient(
         145deg,
@@ -42,8 +42,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 0 2px;
+    gap: var(--app-space-3);
+    padding: 0 var(--app-space-0-5);
     min-height: 24px;
 }
 
@@ -51,7 +51,7 @@
     margin: 0;
     display: inline-flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-size: var(--app-text-xl);
     font-weight: 600;
     line-height: 1.2;
@@ -62,8 +62,9 @@
 .rail__see-all {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 4px 8px 4px 10px;
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-1)
+        var(--app-space-2-5);
     border-radius: 999px;
     font-size: var(--app-text-xs);
     font-weight: 500;
@@ -160,7 +161,7 @@
     scroll-snap-type: x mandatory;
     scroll-padding-inline-start: 4px;
     scrollbar-width: none;
-    padding: 4px 0 16px;
+    padding: var(--app-space-1) 0 var(--app-space-4);
     margin: -4px 0 0;
 
     &::-webkit-scrollbar {
