@@ -555,12 +555,12 @@ export class GroupsViewComponent {
         if (this.localGroupSearchTerm().trim()) {
             this.closeGroupSearch();
         }
+        const targetGroup = this.workspaceFilteredGroups().find(
+            (group) => group.key === groupKey
+        );
         if (
             this.searchTerm().trim() &&
-            (!this.filteredGroups().some((group) => group.key === groupKey) ||
-                !this.selectedGroupChannels().some(
-                    (channel) => channel.url === url
-                ))
+            !targetGroup?.channels.some((channel) => channel.url === url)
         ) {
             this.clearSearchRequested.emit();
         }

@@ -1095,5 +1095,26 @@ describe('GroupsViewComponent', () => {
                 scrollToIndexSpy.mockRestore();
             }
         });
+
+        it('keeps the search term when the target group already matches the playing channel', () => {
+            // Both 'Daily Bulletin' (News) and 'Match Night' (Sports) match 'i'.
+            setInputs({
+                activeChannelUrl: dailyBulletin.url,
+                searchTerm: 'i',
+            });
+            component.selectGroup('Sports');
+            fixture.detectChanges();
+
+            const clearSearch = jest.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+
+            const button = fixture.nativeElement.querySelector(
+                '.groups-reveal-playing-button'
+            ) as HTMLButtonElement;
+            button.click();
+
+            expect(clearSearch).not.toHaveBeenCalled();
+            expect(component.selectedGroupKey()).toBe('News');
+        });
     });
 });
