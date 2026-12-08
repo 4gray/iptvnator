@@ -151,8 +151,7 @@
         "demo:cinematic": "pnpm run release:screenshots --cinematic --preview --theme dark",
         "demo:cinematic:live": "pnpm run release:screenshots --cinematic --preview --only dashboard-live-channels --theme dark",
         "lint": "nx run-many --target=lint --all",
-        "build": "nx build electron-backend",
-        "prepare": "husky"
+        "build": "nx build electron-backend"
     },
     "private": true,
     "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319",
@@ -237,7 +236,6 @@
         "@fontsource/dm-sans": "5.3.0",
         "@fontsource/ibm-plex-mono": "5.3.0",
         "@fontsource/jetbrains-mono": "5.3.0",
-        "@gglint/cli": "^0.6.0",
         "@ngrx/eslint-plugin": "22.0.1",
         "@ngx-translate/core": "16.0.4",
         "@ngx-translate/http-loader": "16.0.1",
@@ -292,7 +290,6 @@
         "github-slugger": "2.0.0",
         "globals": "15.9.0",
         "html-escaper": "3.0.3",
-        "husky": "9.1.7",
         "istanbul-lib-coverage": "3.2.2",
         "istanbul-lib-instrument": "6.0.3",
         "istanbul-lib-report": "3.0.1",
