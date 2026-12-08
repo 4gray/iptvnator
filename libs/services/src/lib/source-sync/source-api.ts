@@ -85,7 +85,17 @@ export async function requestSourceServer(
     if (!connection) throw new Error('SOURCE_SYNC.OFFLINE');
     const route = sourceRequestRoute(request);
     const url = `${connection.apiUrl}${route.path}`;
-    if (request.operation !== 'instance') assertSourceRequestAllowed(url);
+    if (request.operation !== 'instance') {
+        try {
+            assertSourceRequestAllowed(url);
+        } catch (error) {
+            // An outage clears verification without proving an identity change.
+            // Keep the request blocked, but allow a deferred local favorite edit.
+            if (request.operation === 'favorites-context' && !refusal)
+                throw new Error('SOURCE_SYNC.OFFLINE');
+            throw error;
+        }
+    }
     const authorization =
         request.operation === 'instance' ? {} : sourceAuthorization(url);
     let discoveryRefusal: number | undefined;

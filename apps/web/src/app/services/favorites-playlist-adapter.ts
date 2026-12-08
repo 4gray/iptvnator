@@ -177,10 +177,14 @@ export class FavoritesPlaylistAdapter {
         ) => Promise<void>
     ): Promise<Playlist> {
         const enabled = this.enabled();
-        // Verify a new source before set() creates its context in the middle of this action.
+        // Prepare the local source namespace before capturing this action's owner.
         if (enabled && !this.client.contexts.has(playlist._id)) {
             const generation = this.client.generation();
-            const context = await this.client.context(playlist._id, generation);
+            const context = await this.client.prepareSource(
+                playlist._id,
+                playlist.portalUrl ? 'stalker' : 'm3u',
+                generation
+            );
             this.client.current(generation);
             if (
                 this.client.contexts.get(playlist._id)?.sourceIncarnation !==

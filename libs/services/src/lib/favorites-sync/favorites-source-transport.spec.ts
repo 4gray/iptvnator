@@ -27,7 +27,7 @@ const instance = {
 };
 const originalFetch = globalThis.fetch;
 const originalElectron = window.electron;
-function fixture() {
+function fixture(contexts = [source]) {
     let record: FavoriteLocalRecord | null = null;
     const store: FavoriteLocalStore = {
         read: async () => record,
@@ -41,7 +41,7 @@ function fixture() {
             instanceId: 'nas',
             deviceId: 'synthetic-device',
             consent: () => 'generation',
-            contexts: [source],
+            contexts,
             request: requestSourceServer,
             remember: () => undefined,
             changed: () => undefined,
@@ -69,6 +69,19 @@ afterEach(async () => {
     globalThis.fetch = originalFetch;
 });
 describe('favorites through the real browser source transport', () => {
+    it('saves an uncached favorite after an outage invalidates server verification without making another request', async () => {
+        const f = fixture([]);
+        globalThis.fetch = jest
+            .fn()
+            .mockRejectedValue(new TypeError('Synthetic network outage'));
+        await expect(
+            requestSourceServer({ operation: 'instance' })
+        ).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+        await f.client.set('source', ref, true);
+        expect(await f.store.pending()).toHaveLength(1);
+        expect(f.client.contexts.get('source')?.unverified).toBe(true);
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    });
     it.each([
         { status: 200, invalidBody: true },
         { status: 204, invalidBody: true },

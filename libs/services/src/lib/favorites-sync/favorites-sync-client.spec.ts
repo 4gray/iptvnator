@@ -216,11 +216,198 @@ describe('favorites delivery and consent boundaries', () => {
             );
         }
     );
-    it('does not guess an unverified source context during HTTP 503', async () => {
+    it.each(['live', 'movie', 'series'] as const)(
+        'saves an uncached offline %s favorite, reloads and delivers only a verified address',
+        async (kind) => {
+            const f = fixture();
+            f.client.forget('source');
+            const onlineRequest = f.options.request;
+            f.options.request = async () => ({ status: 503 });
+            const content = { ...ref, kind };
+            await f.client.set('source', content, true, {
+                title: 'Synthetic favorite',
+            });
+            const [saved] = await f.client.entries('source');
+            expect(saved.record.state.member).toBe(true);
+            expect(saved.record.pending).toHaveLength(1);
+            expect(f.states.size).toBe(0);
+            const contexts = f.options.remember.mock.calls.at(-1)![0];
+            const restarted = new FavoritesSyncClient(f.local, {
+                ...f.options,
+                contexts,
+                request: onlineRequest,
+            });
+            expect(
+                (await restarted.entries('source'))[0].record.state.member
+            ).toBe(true);
+            await restarted.refresh('source');
+            expect(await f.local.pending()).toHaveLength(0);
+            expect([...f.states.values()]).toEqual([
+                {
+                    revision: 1,
+                    member: true,
+                    snapshot: { title: 'Synthetic favorite' },
+                },
+            ]);
+            const sent = f.requests.filter(
+                (r) => r.operation === 'favorites-apply'
+            );
+            expect(sent).toHaveLength(1);
+            expect(sent[0].favorite!.address.sourceIncarnation).toBe('first');
+            await restarted.set('source', content, false);
+            await restarted.refresh('source');
+            expect(
+                (await restarted.entries('source'))[0].record.state.member
+            ).toBe(false);
+            expect([...f.states.values()][0].member).toBe(false);
+        }
+    );
+    it.each([
+        'SOURCE_SYNC.OFFLINE',
+        "Error invoking remote method 'SOURCE_SYNC:REQUEST': Error: SOURCE_SYNC.OFFLINE",
+    ])(
+        'accepts a first local edit on the transport outage %s',
+        async (message) => {
+            const f = fixture();
+            f.client.forget('source');
+            f.options.request = async () => {
+                throw new Error(message);
+            };
+            await f.client.set('source', ref, true);
+            await f.client.set('source', ref, false);
+            await f.client.set('source', ref, true);
+            expect(
+                (await f.client.entries('source'))[0].record.state.member
+            ).toBe(true);
+            expect(await f.local.pending()).toHaveLength(3);
+        }
+    );
+    it.each([401, 403, 404, 409])(
+        'does not turn a first-write HTTP %s refusal into an offline context',
+        async (status) => {
+            const f = fixture();
+            f.client.forget('source');
+            f.options.request = async () => ({ status });
+            await expect(f.client.set('source', ref, true)).rejects.toThrow();
+            expect(f.local.rows.size).toBe(0);
+            expect(f.client.contexts.size).toBe(0);
+        }
+    );
+    it('does not treat a malformed successful context as an outage', async () => {
+        const f = fixture();
+        f.client.forget('source');
+        f.options.request = async () => ({ status: 200, body: null }) as never;
+        await expect(f.client.set('source', ref, true)).rejects.toThrow(
+            'Invalid favorite source'
+        );
+        expect(f.local.rows.size).toBe(0);
+    });
+    it('retains offline removals, handles response loss idempotently and retires a replaced source', async () => {
+        const f = fixture();
+        f.client.forget('source');
+        const request = f.options.request;
+        f.options.request = async () => ({ status: 503 });
+        await f.client.set('source', ref, true);
+        await f.client.set('source', ref, false);
+        f.options.request = request;
+        let lost = false;
+        f.afterApply(async () => {
+            if (!lost) {
+                lost = true;
+                throw new Error('Synthetic lost response');
+            }
+        });
+        await expect(f.client.refresh('source')).rejects.toThrow(
+            'Synthetic lost response'
+        );
+        expect((await f.client.entries('source'))[0].record.state.member).toBe(
+            false
+        );
+        await f.client.refresh('source');
+        expect(await f.local.pending()).toHaveLength(0);
+        expect([...f.states.values()][0]).toMatchObject({
+            member: false,
+            revision: 2,
+        });
+        f.options.request = async () => ({ status: 503 });
+        await f.client.set('source', ref, true);
+        f.incarnation('replacement');
+        f.options.request = request;
+        await f.client.context('source');
+        await f.client.flush();
+        expect(await f.client.entries('source')).toHaveLength(0);
+        expect(await f.local.pending()).toHaveLength(1);
+        expect([...f.states.values()][0].member).toBe(false);
+    });
+    it('keeps new offline contexts shared between concurrent clients without duplicating local rows', async () => {
+        const f = fixture();
+        let contexts: import('./favorites-client-context').FavoriteClientContext[] =
+            [];
+        const options = {
+            ...f.options,
+            contexts: [],
+            readContexts: () => structuredClone(contexts),
+            remember: (value: typeof contexts) => {
+                contexts = structuredClone(value);
+            },
+            request: async () => ({ status: 503 }),
+        };
+        const first = new FavoritesSyncClient(f.local, options);
+        const second = new FavoritesSyncClient(f.local, options);
+        await Promise.all([
+            first.set('source', ref, true),
+            second.set('source', { ...ref, id: '43' }, true),
+        ]);
+        expect(first.contexts.get('source')!.sourceIncarnation).toBe(
+            second.contexts.get('source')!.sourceIncarnation
+        );
+        expect(await first.entries('source')).toHaveLength(2);
+        // Rechecking while offline must terminate even when contexts reload from storage.
+        await first.flush();
+        const restarted = new FavoritesSyncClient(f.local, {
+            ...options,
+            contexts,
+            request: f.options.request,
+        });
+        await restarted.refresh('source');
+        expect(await f.local.pending()).toHaveLength(0);
+        expect(f.states.size).toBe(2);
+    });
+    it.each(['source', 'consent', 'profile'] as const)(
+        'does not deliver an unverified queue across %s changes',
+        async (change) => {
+            const f = fixture();
+            f.client.forget('source');
+            const request = f.options.request;
+            f.options.request = async () => ({ status: 503 });
+            await f.client.set('source', ref, true);
+            f.options.request = request;
+            // A new click after connectivity returns must await the inventory refresh too.
+            await f.client.set('source', { ...ref, id: '43' }, true);
+            await f.client.flush();
+            expect(f.states.size).toBe(0);
+            if (change === 'source') {
+                f.client.forget('source');
+                f.incarnation('replacement');
+            } else if (change === 'consent') f.consent('new-consent');
+            else f.active(false);
+            if (change === 'profile')
+                await expect(f.client.refresh('source')).rejects.toThrow();
+            else await f.client.refresh('source');
+            expect(f.states.size).toBe(0);
+            expect(await f.local.pending()).toHaveLength(2);
+        }
+    );
+    it('retains a failed local context cache write as a failure rather than acknowledging a favorite', async () => {
         const f = fixture();
         f.client.forget('source');
         f.options.request = async () => ({ status: 503 });
-        await expect(f.client.set('source', ref, true)).rejects.toThrow();
+        f.options.remember.mockImplementation(() => {
+            throw new Error('Synthetic storage quota');
+        });
+        await expect(f.client.set('source', ref, true)).rejects.toThrow(
+            'Synthetic storage quota'
+        );
         expect(f.local.rows.size).toBe(0);
     });
     it.each(['consent', 'profile', 'source', 'newer-context'])(

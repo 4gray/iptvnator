@@ -30,6 +30,7 @@ export async function deliverFavorites(
         if (
             refused.has(intent.address.scope) ||
             intent.address.instanceId !== this.options.instanceId ||
+            this.contexts.get(intent.address.sourceId)?.unverified ||
             intent.consentGeneration !== generation ||
             this.contexts.get(intent.address.sourceId)?.sourceIncarnation !==
                 intent.address.sourceIncarnation
@@ -48,7 +49,13 @@ export async function deliverFavorites(
                 {
                     operation: 'favorites-apply',
                     favorite: {
-                        address: intent.address,
+                        address: {
+                            ...intent.address,
+                            sourceIncarnation:
+                                this.contexts.get(intent.address.sourceId)!
+                                    .serverIncarnation ??
+                                intent.address.sourceIncarnation,
+                        },
                         operation: intent.operation,
                     },
                 },

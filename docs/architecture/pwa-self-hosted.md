@@ -1533,8 +1533,9 @@ Local display titles replace control characters with spaces and are capped at
 512 characters when creating a shared snapshot; the retained archive is unchanged.
 Incoming wire snapshots still use strict validation.
 Playlist membership actions capture source incarnation, profile and consent before
-projection or URL hashing. Verify an uncached source context before preparing its
-first synchronized action. Recheck before each shared/local write, archive save,
+projection or URL hashing. Prepare an uncached source context before its first
+action; a transport outage creates a durable local namespace until verification.
+Recheck before each shared/local write, archive save,
 order update and final publication; enabling sync never authorizes an earlier
 local action. Playlist and Xtream adapters share this ownership guard.
 M3U projections reuse one URL/hash index per source revision, update timestamp,
@@ -1577,9 +1578,22 @@ Retirement follows the guarded merge: rejected stale writes and reuse of a
 sibling's completed projection do not invalidate its valid context. Repeated
 identical imports already queued in the current consent generation are no-ops;
 their first delivery cannot conflict with a duplicate from the same import.
-Network failures and HTTP 5xx can queue edits against a previously verified source
-context. Without that context, or after a rejected access/source request, no edit
-is queued; consent, profile and source ownership fences still apply.
+Network failures and HTTP 5xx queue edits even before a source context has been
+cached. The client persists an explicitly unverified local namespace and commits
+membership and intent together in the existing local store. After restart these
+rows remain visible. Successful context verification records the server incarnation
+alongside the local namespace; rows and operation IDs stay in place, so interrupted
+recovery cannot duplicate or resurrect an edit. Only outgoing wire addresses use
+the verified server incarnation, and received memberships map back to the same
+local rows. Unverified addresses are never sent. Ordinary edits and outbox flushes
+leave them local; the inventory-first refresh verifies the namespace after retiring
+changed or deleted sources. Concurrent clients adopt the persisted namespace before
+creating another one.
+A known source replacement retires this mapping and leaves its old queue parked;
+profile and consent changes keep their existing fences. Access/source refusals and
+malformed responses do not authorize a new offline namespace. Existing server
+choices still use the ordinary revision/conflict protocol rather than being
+silently overwritten. Older local favorites are not implicitly imported.
 Independent overlapping offline edits can share the verified context. Starting
 another request does not retire it; a newer accepted context or explicit forget
 still fences older fallback attempts.

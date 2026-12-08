@@ -286,3 +286,76 @@ it('rejects a retired disabled-sync Xtream edit after an A-Default-A round trip'
     expect(writes).toHaveBeenCalledTimes(1);
     expect(saved?.record.local?.member).toBe(false);
 });
+
+it('persists and shares an unverified namespace, binds it on recovery and retires it before source reuse', async () => {
+    const instanceId = 'synthetic-offline-instance';
+    const sourceId = 'synthetic-offline-source';
+    localStorage.setItem(
+        'iptvnator:source-server',
+        JSON.stringify({
+            apiUrl: 'https://synthetic.test/api',
+            instanceId,
+        })
+    );
+    await prepareSourceConnection();
+    localStorage.setItem(
+        `iptvnator-server:${instanceId}:favorites-consent-v1`,
+        JSON.stringify({
+            enabled: true,
+            generation: 'synthetic-consent',
+            deviceId: 'synthetic-device',
+        })
+    );
+    const create = () =>
+        createFavoritesRuntimeClient(
+            {
+                isElectron: true,
+                supportsFavoritesStorage: true,
+                supportsXtreamSqliteDataSource: true,
+            } as RuntimeCapabilitiesService,
+            async () => ({ _id: sourceId }) as Playlist,
+            jest.fn(),
+            {
+                active: () => false,
+                withholdsEverything: () => false,
+                version: () => 0,
+            }
+        ).client;
+    const first = create();
+    const sibling = create();
+    for (const client of [first, sibling])
+        jest.spyOn(client.options, 'request').mockRejectedValue(
+            new Error(
+                "Error invoking remote method 'SOURCE_SYNC:REQUEST': Error: SOURCE_SYNC.OFFLINE"
+            )
+        );
+    const [a, b] = await Promise.all([
+        first.prepareSource(sourceId, 'xtream'),
+        sibling.prepareSource(sourceId, 'xtream'),
+    ]);
+    expect(a).toEqual(b);
+    expect(a.unverified).toBe(true);
+    const restarted = create();
+    expect(restarted.contexts.get(sourceId)).toEqual(a);
+    jest.spyOn(restarted.options, 'request').mockResolvedValue({
+        status: 200,
+        body: {
+            sourceId,
+            sourceIncarnation: 'synthetic-server-incarnation',
+            provider: 'xtream',
+        },
+    });
+    const bound = await restarted.context(sourceId);
+    expect(bound).toEqual({
+        sourceId,
+        sourceIncarnation: a.sourceIncarnation,
+        provider: 'xtream',
+        serverIncarnation: 'synthetic-server-incarnation',
+    });
+    expect(create().contexts.get(sourceId)).toEqual(bound);
+    retireFavoriteSourceContext(instanceId, sourceId);
+    expect(create().contexts.has(sourceId)).toBe(false);
+    await expect(restarted.context(sourceId)).rejects.toThrow(
+        FavoriteSupersededError
+    );
+});
