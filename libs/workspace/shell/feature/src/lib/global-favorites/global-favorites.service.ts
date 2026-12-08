@@ -158,32 +158,14 @@ export class GlobalFavoritesService {
                 .pipe(map((metas) => metas as PlaylistMeta[]))
         );
         const m3uPlaylists = allMeta.filter(
-            (p) => p._id && !p.serverUrl && !p.macAddress
+            (p) => p._id && !p.serverUrl && !p.macAddress && p.favorites?.length
         );
 
-        const results: UnifiedFavoriteChannel[] = [];
-
-        for (const meta of m3uPlaylists) {
-            if (!meta.favorites?.length) continue;
-            const favoriteIds = new Set(
-                (meta.favorites as string[]).map(String)
-            );
-
-            // Load full playlist to access channel items
-            let playlist: PlaylistWithChannels | undefined;
-            try {
-                playlist = (await firstValueFrom(
-                    this.playlistsService.getPlaylistById(meta._id)
-                )) as PlaylistWithChannels | undefined;
-            } catch {
-                continue;
-            }
-
-            const items = playlist?.playlist?.items ?? [];
-            for (const ch of items) {
-                if (favoriteIds.has(ch.id) || favoriteIds.has(ch.url)) {
+        const perPlaylist = await Promise.all(
+            m3uPlaylists.map(async (meta): Promise<UnifiedFavoriteChannel[]> => {
+                const toUnified = (ch: Channel): UnifiedFavoriteChannel => {
                     const sourceItemId = ch.url || ch.id;
-                    results.push({
+                    return {
                         uid: buildFavoriteUid('m3u', meta._id, sourceItemId),
                         name: ch.name,
                         logo: ch.tvg?.logo ?? null,
@@ -194,12 +176,52 @@ export class GlobalFavoritesService {
                         tvgId: ch.tvg?.id || ch.tvg?.name || ch.name,
                         addedAt: new Date(0).toISOString(),
                         position: 0,
-                    });
-                }
-            }
-        }
+                    };
+                };
 
-        return results;
+                // Prefer the DB-worker fast path so large M3U payloads are not
+                // transferred to the renderer just to extract favorite channels.
+                if (this.playlistsService.getM3uFavoriteChannels) {
+                    try {
+                        const resolved = await firstValueFrom(
+                            this.playlistsService.getM3uFavoriteChannels(
+                                meta._id
+                            )
+                        );
+                        if (resolved !== null) {
+                            return resolved.map(({ channel }) =>
+                                toUnified(channel)
+                            );
+                        }
+                    } catch {
+                        // Fall back to full playlist load below.
+                    }
+                }
+
+                const favoriteIds = new Set(
+                    (meta.favorites as string[]).map(String)
+                );
+                let playlist: PlaylistWithChannels | undefined;
+                try {
+                    playlist = (await firstValueFrom(
+                        this.playlistsService.getPlaylistById(meta._id)
+                    )) as PlaylistWithChannels | undefined;
+                } catch {
+                    return [];
+                }
+
+                const items = playlist?.playlist?.items ?? [];
+                const matched: UnifiedFavoriteChannel[] = [];
+                for (const ch of items) {
+                    if (favoriteIds.has(ch.id) || favoriteIds.has(ch.url)) {
+                        matched.push(toUnified(ch));
+                    }
+                }
+                return matched;
+            })
+        );
+
+        return perPlaylist.flat();
     }
 
     private async getXtreamLiveFavorites(): Promise<UnifiedFavoriteChannel[]> {
@@ -245,19 +267,10 @@ export class GlobalFavoritesService {
         for (const meta of stalkerPlaylists) {
             if (!meta.favorites?.length) continue;
 
-            // Fetch full playlist to get credentials
-            let playlist: Playlist | undefined;
-            try {
-                playlist = (await firstValueFrom(
-                    this.playlistsService.getPlaylistById(meta._id)
-                )) as Playlist | undefined;
-            } catch {
-                continue;
-            }
-            if (!playlist) continue;
-
-            const favorites = Array.isArray(playlist.favorites)
-                ? playlist.favorites.filter(isStalkerFavoriteItem)
+            // PlaylistMeta already holds favorites, portalUrl, url, and
+            // macAddress — no need to fetch full playlist payloads per portal.
+            const favorites = Array.isArray(meta.favorites)
+                ? meta.favorites.filter(isStalkerFavoriteItem)
                 : [];
 
             for (const fav of favorites) {
@@ -291,8 +304,8 @@ export class GlobalFavoritesService {
                             'WORKSPACE.SHELL.STALKER_PORTAL'
                         ),
                     stalkerCmd: fav.cmd,
-                    stalkerPortalUrl: playlist.portalUrl ?? playlist.url,
-                    stalkerMacAddress: playlist.macAddress,
+                    stalkerPortalUrl: meta.portalUrl ?? meta.url,
+                    stalkerMacAddress: meta.macAddress,
                     addedAt: fav.added_at
                         ? new Date(fav.added_at).toISOString()
                         : new Date(0).toISOString(),

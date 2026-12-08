@@ -181,6 +181,7 @@ describe('ChannelListContainerComponent', () => {
                     useValue: {
                         url: '/workspace/playlists/demo/all',
                         events: routerEvents$.asObservable(),
+                        navigate: jest.fn(),
                     },
                 },
                 {
@@ -908,6 +909,23 @@ describe('ChannelListContainerComponent', () => {
 
         expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
         expect(fixture.componentInstance.channelIconMap().size).toBe(0);
+    });
+
+    it('clears the route search query when clearSearchRequested triggers without a host searchTerm', () => {
+        const router = TestBed.inject(Router);
+        const route = TestBed.inject(ActivatedRoute);
+
+        fixture.componentInstance.onClearSearchRequested();
+        expect(router.navigate).toHaveBeenCalledWith([], {
+            relativeTo: route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+
+        (router.navigate as jest.Mock).mockClear();
+        fixture.componentRef.setInput('searchTerm', 'host-filter');
+        fixture.componentInstance.onClearSearchRequested();
+        expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('preserves insertion order for integer-only group names in groupedChannels and managementGroups', () => {

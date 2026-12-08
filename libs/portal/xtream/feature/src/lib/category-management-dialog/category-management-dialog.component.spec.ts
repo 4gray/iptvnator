@@ -245,13 +245,48 @@ describe('CategoryManagementDialogComponent', () => {
         expect(bulkButtons()[0].disabled).toBe(true);
     });
 
-    it('saves the full selection using local IDs even while filtered', async () => {
+    it('saves only changed categories using local IDs even while filtered', async () => {
         editor.searchTerm.set('FR');
         editor.deselectAll();
         await component.save();
         expect(db.updateCategoryVisibility.mock.calls).toEqual([
-            [[11, 12, 14], true, true],
-            [[13], false, true],
+            [[11], true, true],
+        ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('skips visibility DB writes when no category selection changed', async () => {
+        await component.save();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('updates baseline after a partial write so retrying a reverted toggle persists', async () => {
+        // Initial: [11: visible, 12: hidden, 13: visible, 14: hidden]
+        const checkboxes = (): HTMLInputElement[] =>
+            Array.from(
+                fixture.nativeElement.querySelectorAll('mat-checkbox input')
+            );
+        checkboxes()[0].click(); // hide 11
+        checkboxes()[1].click(); // show 12
+        fixture.detectChanges();
+        db.updateCategoryVisibility
+            .mockResolvedValueOnce(true) // toHide [11] succeeds
+            .mockResolvedValueOnce(false) // toShow [12] fails
+            .mockResolvedValueOnce(true); // retry succeeds
+
+        await component.save();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+
+        // User reverts 11 back to visible and retries.
+        checkboxes()[0].click();
+        fixture.detectChanges();
+        await component.save();
+
+        expect(db.updateCategoryVisibility.mock.calls).toEqual([
+            [[11], true, true],
+            [[12], false, true],
+            [[11, 12], false, true],
         ]);
         expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
@@ -273,8 +308,7 @@ describe('CategoryManagementDialogComponent', () => {
         }
 
         expect(db.updateCategoryVisibility.mock.calls).toEqual([
-            [[11, 12, 14], true, true],
-            [[13], false, true],
+            [[11], true, true],
         ]);
         expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
@@ -332,7 +366,7 @@ describe('CategoryManagementDialogComponent', () => {
                 if (failed) expect(dialogRef.close).not.toHaveBeenCalled();
                 else {
                     expect(db.updateCategoryVisibility).toHaveBeenCalledWith(
-                        [11, 12, 13, 14],
+                        [12, 14],
                         false,
                         true
                     );
@@ -423,6 +457,7 @@ describe('CategoryManagementDialogComponent', () => {
     it('does not blame the locks when the visibility write fails', async () => {
         parentalLock.enabled.set(true);
         component.showLocks.set(true);
+        editor.deselectAll();
         db.updateCategoryVisibility.mockRejectedValueOnce(new Error('db'));
 
         await component.save();

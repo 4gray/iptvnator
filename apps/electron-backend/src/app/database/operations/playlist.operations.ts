@@ -374,19 +374,21 @@ export async function getAppPlaylistFavoriteChannels(
     });
 
     const resolved: M3uFavoriteChannel[] = [];
+    const resolvedFavoriteIds = new Set<string>();
     for (const channel of channels) {
         const match = getFavoriteChannelMatch(channel, favoritePositions);
-        if (!match) {
+        if (!match || resolvedFavoriteIds.has(match.favoriteId)) {
             continue;
         }
 
+        resolvedFavoriteIds.add(match.favoriteId);
         resolved.push({
             favoriteId: match.favoriteId,
             favoriteIndex: match.favoriteIndex,
             channel,
         });
 
-        if (resolved.length === favoritePositions.size) {
+        if (resolvedFavoriteIds.size === favoritePositions.size) {
             break;
         }
     }
