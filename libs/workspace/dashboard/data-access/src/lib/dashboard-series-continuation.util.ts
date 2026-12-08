@@ -329,8 +329,11 @@ function listedEpisodeIds(
         return null;
     }
     const ids = new Set<number>();
-    for (const episodes of Object.values(seasons)) {
-        if (!Array.isArray(episodes)) {
+    for (const [season, episodes] of Object.entries(seasons)) {
+        if (
+            !Array.isArray(episodes) ||
+            (Number(season) !== 0 && episodes.length === 0)
+        ) {
             return null;
         }
         for (const episode of episodes) {

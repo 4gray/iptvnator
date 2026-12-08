@@ -169,6 +169,117 @@ describe('watched history', () => {
         expect(history.items().map((row) => row.xtreamId)).toEqual([25]);
     });
 
+    it.each([0, 19])(
+        'loads a matching Stalker search with its sibling within the page budget (%s earlier matches)',
+        async (earlierCount) => {
+            const regular: UnifiedCollectionItem = {
+                ...item(42, 'series'),
+                sourceType: 'stalker',
+                stalkerId: '42',
+                stalkerItem: { id: 42, category_id: 'series' },
+            };
+            const sibling: UnifiedCollectionItem = {
+                ...regular,
+                uid: 'embedded-42',
+                name: 'Other embedded title',
+                contentType: 'movie',
+                stalkerItem: { id: 42, series: [1], category_id: 'vod' },
+            };
+            const earlier = Array.from(
+                { length: earlierCount },
+                (_, index) => ({
+                    ...item(100 + index, 'series'),
+                    name: regular.name,
+                })
+            );
+            rows.set([...earlier, regular, sibling]);
+            expanded.set(true);
+            searchTerm.set(regular.name);
+            read.mockResolvedValue([
+                ...earlier.map((entry) =>
+                    episodePosition(entry.xtreamId as number, 1)
+                ),
+                episodePosition(42, 1),
+                position(4301, 10, {
+                    contentType: 'episode',
+                    seriesXtreamId: 42,
+                    seasonNumber: 1,
+                    episodeNumber: 1,
+                    updatedAt: '2026-01-02T00:00:00Z',
+                }),
+            ]);
+            const entries = signal(new Map<string, DashboardSeriesEpisodes>());
+            const mode = (r: DashboardSeriesEpisodesRequest) =>
+                r.provider === 'stalker' ? r.mode : String(r.seriesId);
+            const lookup = (r: DashboardSeriesEpisodesRequest) =>
+                entries().get(mode(r));
+            request.mockImplementation(
+                (requests: DashboardSeriesEpisodesRequest[]) => {
+                    const next = new Map(entries());
+                    for (const r of requests) {
+                        if (!next.has(mode(r)))
+                            next.set(
+                                mode(r),
+                                episodes(
+                                    r.provider === 'stalker'
+                                        ? r.mode === 'regular'
+                                            ? 42
+                                            : 43
+                                        : r.seriesId,
+                                    1
+                                )
+                            );
+                    }
+                    if (next.size !== entries().size) entries.set(next);
+                }
+            );
+            TestBed.overrideProvider(Store, {
+                useValue: {
+                    selectSignal: () =>
+                        signal([
+                            {
+                                ...playlist('demo-a'),
+                                portalUrl: 'https://portal.example.test',
+                                macAddress: '02:00:00:00:00:01',
+                            },
+                        ]),
+                },
+            });
+            TestBed.overrideProvider(DashboardSeriesEpisodesService, {
+                useValue: {
+                    get: lookup,
+                    request,
+                    getOtherStalkerCatalogs: (
+                        r: DashboardSeriesEpisodesRequest
+                    ) =>
+                        [...entries()]
+                            .filter(
+                                ([key, value]) =>
+                                    key !== mode(r) && value.status === 'loaded'
+                            )
+                            .map(([, value]) =>
+                                value.status === 'loaded' ? value.seasons : {}
+                            ),
+                },
+            });
+            const history = create();
+            await settle();
+            await settle();
+            expect(request.mock.lastCall?.[0].length).toBeLessThanOrEqual(20);
+            if (earlierCount) {
+                expect(history.items()).toEqual(earlier);
+                expect(history.hasMore()).toBe(true);
+                page.set(2);
+                await settle();
+                await settle();
+            }
+            expect(history.items()).toEqual([...earlier, regular]);
+            expect(entries().has('embedded')).toBe(true);
+            expect(history.loading()).toBe(false);
+            expect(history.hasMore()).toBe(false);
+        }
+    );
+
     it('does not reinterpret a typed Xtream series ID as another series episode', async () => {
         rows.set([item(42, 'series')]);
         read.mockResolvedValue([

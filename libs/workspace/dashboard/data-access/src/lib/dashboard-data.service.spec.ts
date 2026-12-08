@@ -1330,6 +1330,10 @@ describe('DashboardDataService', () => {
                     : []
         );
 
+        playbackPositionsMock.getSeriesPlaybackPositions.mockImplementationOnce(
+            (playlistId: string) => playbackPositionsMock.getAllPlaybackPositions(playlistId)
+        );
+
         await service.reloadPlaybackPositions();
 
         const item = service

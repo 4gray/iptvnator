@@ -206,16 +206,18 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
         onCleanup(() => {
             current = false;
         });
-        void loadDashboardPlaybackPositions(positions, ids).then((playback) => {
-            if (
-                current &&
-                playlistIds() === ids &&
-                invalidation() === revision &&
-                personalScopeGeneration() === generation
-            ) {
-                batch.set({ ids, playback, round: ++round });
+        void loadDashboardPlaybackPositions(positions, ids, history()).then(
+            (playback) => {
+                if (
+                    current &&
+                    playlistIds() === ids &&
+                    invalidation() === revision &&
+                    personalScopeGeneration() === generation
+                ) {
+                    batch.set({ ids, playback, round: ++round });
+                }
             }
-        });
+        );
     });
 
     destroyRef.onDestroy(observeActivityChanges(refresh));
@@ -259,15 +261,39 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
         const query = full
             ? foldSearchText(options.searchTerm?.().trim() ?? '')
             : '';
-        for (const candidate of candidates()) {
+        const all = candidates();
+        const scheduled = new Set<string>();
+        for (const candidate of all) {
             if (query && !foldSearchText(candidate.item.name).includes(query))
                 continue;
             if (candidate.series) {
-                if (requests.length >= limit) {
+                const { request, checkOtherCatalogs } = candidate.series;
+                // A title filter must not hide a sibling catalog needed to
+                // attribute unscoped progress. Count dependencies in the budget.
+                const needed = [
+                    request,
+                    ...(!checkOtherCatalogs
+                        ? []
+                        : all.flatMap((other) => {
+                              const sibling = other.series?.request;
+                              return sibling?.provider === 'stalker' &&
+                                  sibling.playlistId === request.playlistId &&
+                                  sibling.seriesId === request.seriesId &&
+                                  sibling.mode !==
+                                      (request.provider === 'stalker'
+                                          ? request.mode
+                                          : undefined)
+                                  ? [sibling]
+                                  : [];
+                          })),
+                ].filter(
+                    (entry) =>
+                        !scheduled.has(dashboardSeriesEpisodesRequestKey(entry))
+                );
+                if (requests.length + needed.length > limit) {
                     hasMore = true;
                     continue;
                 }
-                const { request } = candidate.series;
                 const episodes = catalogs.get(request);
                 const result = classifyDashboardSeries({
                     ...candidate.series,
@@ -279,8 +305,25 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
                 const stale =
                     result.continuation.kind === 'unknown' &&
                     result.continuation.stale;
-                requests.push(stale ? { ...request, refresh: true } : request);
-                pending ||= !episodes || episodes.status === 'loading';
+                for (const entry of needed) {
+                    const key = dashboardSeriesEpisodesRequestKey(entry);
+                    scheduled.add(key);
+                    requests.push(
+                        stale && entry === request
+                            ? { ...entry, refresh: true }
+                            : entry
+                    );
+                    const catalog = catalogs.get(entry);
+                    pending ||= !catalog || catalog.status === 'loading';
+                }
+                if (stale && !needed.includes(request)) {
+                    const index = requests.findIndex(
+                        (entry) =>
+                            dashboardSeriesEpisodesRequestKey(entry) ===
+                            dashboardSeriesEpisodesRequestKey(request)
+                    );
+                    requests[index] = { ...request, refresh: true };
+                }
                 if (!result.fullyWatched) continue;
             }
             confirmed.push(candidate.item);

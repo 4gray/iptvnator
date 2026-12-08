@@ -355,7 +355,8 @@ export class DashboardDataService {
                 ? emptyDashboardPlaybackPositionMaps()
                 : await loadDashboardPlaybackPositions(
                       this.playbackPositions,
-                      playlistIds
+                      playlistIds,
+                      this.globalRecentItems()
                   );
 
         if (generation !== this.playbackPositionsLoadGeneration) {

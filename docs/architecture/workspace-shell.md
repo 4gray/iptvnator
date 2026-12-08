@@ -130,15 +130,20 @@ history entry with its tab, scope and scroll position. It is a projection of
 retained history and saved playback positions. A series qualifies when a
 complete provider episode list confirms that all episodes in its run are
 watched. For a series that reached the finale with skipped episodes, history
-retains the entry and the Watched projection omits it.
+retains the entry and the Watched projection omits it. An explicitly empty
+main season leaves completion unknown; empty extras do not block completion.
 
 The history reads positions in bulk for the relevant playlists and shares the
-dashboard's [series list cache](workspace-dashboard.md#data-flow). It checks up
+dashboard's [series list cache](workspace-dashboard.md#data-flow). Lazy Stalker
+parents with saved episodes additionally use the existing reset-aware series
+read, so a synced reset takes precedence over a legacy watched alias. It checks up
 to twelve series in the preview and checks the full view in batches of twenty.
 Unknown progress or episode lists stay out of Watched. When the preview has
 only unchecked candidates beyond its lookup budget, its entry point remains
 available as a link in the history header. Full-view search filters candidates
-before the lookup budget is applied. Profile switches clear the projection and
+before the lookup budget is applied. Sibling Stalker catalogs needed to resolve
+ambiguous progress count toward that budget even when their titles do not match.
+Profile switches clear the projection and
 reject late progress reads from the previous profile. List offsets are restored
 after loading; a new search or user interaction cancels a pending restoration.
 Existing provider progress IDs and backup formats remain unchanged.
