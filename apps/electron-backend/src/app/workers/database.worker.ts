@@ -11,6 +11,7 @@ import {
     getWorkerDatabase,
     getWorkerSqlite,
     isEpgSearchWorker,
+    optimizeWorkerDatabase,
 } from './database.worker-connection';
 import { startContentTitleFtsBuild } from './content-title-fts-build';
 import type {
@@ -625,6 +626,10 @@ async function executeRequest(
                         controller.control,
                         capturePhase
                     );
+
+                    if (result.count > 0 && !capturePhase) {
+                        optimizeWorkerDatabase?.();
+                    }
 
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,

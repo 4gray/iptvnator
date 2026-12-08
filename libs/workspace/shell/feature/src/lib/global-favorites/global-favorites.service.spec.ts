@@ -114,6 +114,69 @@ describe('GlobalFavoritesService', () => {
         expect(channels.map((channel) => channel.position)).toEqual([0, 1]);
     });
 
+    it('uses getM3uFavoriteChannels fast path when available and avoids full M3U load', async () => {
+        const fastUrl = 'https://streams.example/fast.ts';
+        const getM3uFavoriteChannels = jest.fn().mockReturnValue(
+            of([
+                {
+                    favoriteId: 'ch-fast',
+                    channel: {
+                        id: 'ch-fast',
+                        name: 'Fast Channel',
+                        url: fastUrl,
+                    },
+                },
+            ])
+        );
+        const playlistsService = TestBed.inject(PlaylistsService) as unknown as {
+            getM3uFavoriteChannels?: jest.Mock;
+        };
+        playlistsService.getM3uFavoriteChannels = getM3uFavoriteChannels;
+        storeSelect.mockReturnValue(
+            of([
+                {
+                    _id: 'm3u-fast',
+                    title: 'Fast M3U',
+                    favorites: ['ch-fast'],
+                },
+            ])
+        );
+
+        const channels = await service.getUnifiedLiveFavorites();
+
+        expect(getM3uFavoriteChannels).toHaveBeenCalledWith('m3u-fast');
+        expect(getPlaylistById).not.toHaveBeenCalled();
+        expect(channels.map((c) => c.name)).toEqual(['Fast Channel']);
+    });
+
+    it('reads Stalker live favorites directly from PlaylistMeta without loading full playlists', async () => {
+        storeSelect.mockReturnValue(
+            of([
+                {
+                    _id: 'stalker-1',
+                    title: 'Demo Stalker',
+                    macAddress: '00:1A:79:AA:BB:CC',
+                    portalUrl: 'https://portal.example/c/',
+                    favorites: [
+                        {
+                            id: '101',
+                            name: 'Stalker News',
+                            category_id: 'itv',
+                            cmd: 'ffmpeg http://stream.example/101',
+                        },
+                    ],
+                },
+            ])
+        );
+
+        const channels = await service.getUnifiedLiveFavorites();
+
+        expect(getPlaylistById).not.toHaveBeenCalled();
+        expect(channels).toHaveLength(1);
+        expect(channels[0].name).toBe('Stalker News');
+        expect(channels[0].sourceType).toBe('stalker');
+    });
+
     describe('reorder', () => {
         it('sends playlist-scoped position updates for Xtream favorites', async () => {
             // The backend UPDATE filters by (contentId, playlistId); a payload

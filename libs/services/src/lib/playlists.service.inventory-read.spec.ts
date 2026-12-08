@@ -142,4 +142,28 @@ describe('PlaylistsService inventory reads', () => {
         await expect(freshRead).resolves.toEqual([added]);
         expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(2);
     });
+
+    it('uses metadata reads for getPlaylistsForAutoUpdate without loading full payloads', async () => {
+        const { electron, service, settle } = setup();
+        const autoRefreshM3u = {
+            ...source('auto-m3u'),
+            autoRefresh: true,
+        } as Playlist;
+        const manualM3u = {
+            ...source('manual-m3u'),
+            autoRefresh: false,
+        } as Playlist;
+
+        const pending = firstValueFrom(service.getPlaylistsForAutoUpdate());
+        await settle(0, [autoRefreshM3u, manualM3u]);
+
+        await expect(pending).resolves.toEqual([
+            expect.objectContaining({
+                _id: 'auto-m3u',
+                autoRefresh: true,
+            }),
+        ]);
+        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+        expect(electron.dbGetAppPlaylists).not.toHaveBeenCalled();
+    });
 });

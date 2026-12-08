@@ -245,14 +245,19 @@ describe('CategoryManagementDialogComponent', () => {
         expect(bulkButtons()[0].disabled).toBe(true);
     });
 
-    it('saves the full selection using local IDs even while filtered', async () => {
+    it('saves only changed categories using local IDs even while filtered', async () => {
         editor.searchTerm.set('FR');
         editor.deselectAll();
         await component.save();
         expect(db.updateCategoryVisibility.mock.calls).toEqual([
-            [[11, 12, 14], true, true],
-            [[13], false, true],
+            [[11], true, true],
         ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('skips visibility DB writes when no category selection changed', async () => {
+        await component.save();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
         expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
 
@@ -273,8 +278,7 @@ describe('CategoryManagementDialogComponent', () => {
         }
 
         expect(db.updateCategoryVisibility.mock.calls).toEqual([
-            [[11, 12, 14], true, true],
-            [[13], false, true],
+            [[11], true, true],
         ]);
         expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
@@ -332,7 +336,7 @@ describe('CategoryManagementDialogComponent', () => {
                 if (failed) expect(dialogRef.close).not.toHaveBeenCalled();
                 else {
                     expect(db.updateCategoryVisibility).toHaveBeenCalledWith(
-                        [11, 12, 13, 14],
+                        [12, 14],
                         false,
                         true
                     );
@@ -423,6 +427,7 @@ describe('CategoryManagementDialogComponent', () => {
     it('does not blame the locks when the visibility write fails', async () => {
         parentalLock.enabled.set(true);
         component.showLocks.set(true);
+        editor.deselectAll();
         db.updateCategoryVisibility.mockRejectedValueOnce(new Error('db'));
 
         await component.save();

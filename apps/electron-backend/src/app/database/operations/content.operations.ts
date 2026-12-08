@@ -987,6 +987,68 @@ export async function clearXtreamImportCache(
         : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
 }
 
+async function selectPlaylistSearchCandidatesWithFts(
+    db: AppDatabase,
+    playlistId: string,
+    matchQuery: string,
+    types: string[],
+    excludeHidden: boolean,
+    candidateLimit: number,
+    residualTitleConditions: SQL[] = []
+) {
+    if (!matchQuery || types.length === 0) {
+        return [];
+    }
+
+    return (await db.all(sql`
+        SELECT
+            c.id AS id,
+            c.category_id AS category_id,
+            c.title AS title,
+            c.rating AS rating,
+            c.added AS added,
+            c.poster_url AS poster_url,
+            c.epg_channel_id AS epg_channel_id,
+            c.tv_archive AS tv_archive,
+            c.tv_archive_duration AS tv_archive_duration,
+            c.direct_source AS direct_source,
+            c.xtream_id AS xtream_id,
+            c.type AS type
+        FROM content_title_fts
+        INNER JOIN content AS c ON c.id = content_title_fts.rowid
+        INNER JOIN categories AS cat ON c.category_id = cat.id
+        WHERE content_title_fts MATCH ${matchQuery}
+        AND cat.playlist_id = ${playlistId}
+        AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
+        AND c.type IN (${sql.join(
+            types.map((type) => sql`${type}`),
+            sql`, `
+        )})
+        ${
+            residualTitleConditions.length > 0
+                ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
+                : sql``
+        }
+        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${unlockedCategorySql()}
+        ORDER BY rank, c.title
+        LIMIT ${candidateLimit}
+    `)) as Array<{
+        id: number;
+        category_id: number;
+        title: string;
+        rating: string | null;
+        added: string | null;
+        poster_url: string | null;
+        epg_channel_id: string | null;
+        tv_archive: number | null;
+        tv_archive_duration: number | null;
+        direct_source: string | null;
+        xtream_id: number;
+        type: 'live' | 'movie' | 'series';
+    }>;
+}
+
 export async function searchContent(
     db: AppDatabase,
     playlistId: string,
@@ -999,41 +1061,61 @@ export async function searchContent(
         return [];
     }
 
-    const conditions = [
-        enabledXtreamCatalogCondition(),
-        eq(schema.categories.playlistId, playlistId),
-        inArray(
-            schema.content.type,
-            types as Array<'live' | 'movie' | 'series'>
-        ),
-        ...buildContentTitleSearchConditions(searchTerm),
-    ];
+    const executeContentScan = () => {
+        const conditions = [
+            enabledXtreamCatalogCondition(),
+            eq(schema.categories.playlistId, playlistId),
+            inArray(
+                schema.content.type,
+                types as Array<'live' | 'movie' | 'series'>
+            ),
+            ...buildContentTitleSearchConditions(searchTerm),
+        ];
 
-    if (excludeHidden) {
-        conditions.push(eq(schema.categories.hidden, false));
-    }
-    const unlockedCondition = unlockedCategoryCondition();
-    if (unlockedCondition) {
-        conditions.push(unlockedCondition);
-    }
+        if (excludeHidden) {
+            conditions.push(eq(schema.categories.hidden, false));
+        }
+        const unlockedCondition = unlockedCategoryCondition();
+        if (unlockedCondition) {
+            conditions.push(unlockedCondition);
+        }
 
-    const query = db
-        .select(selectContentFields())
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(and(...conditions))
-        .limit(200);
+        return db
+            .select(selectContentFields())
+            .from(schema.content)
+            .innerJoin(
+                schema.categories,
+                eq(schema.content.categoryId, schema.categories.id)
+            )
+            .where(and(...conditions))
+            .limit(200);
+    };
+
+    const runQuery = async () => {
+        if (shouldUseContentTitleFts(searchTerm) && typeof db.all === 'function') {
+            try {
+                return await selectPlaylistSearchCandidatesWithFts(
+                    db,
+                    playlistId,
+                    buildContentTitleFtsMatchQuery(searchTerm),
+                    types,
+                    excludeHidden,
+                    200
+                );
+            } catch {
+                return executeContentScan();
+            }
+        }
+        return executeContentScan();
+    };
 
     const candidates = capturePhase
         ? await capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_SEARCH_QUERY,
-              async () => query,
+              runQuery,
               (rows) => ({ itemCount: rows.length })
           )
-        : await query;
+        : await runQuery();
 
     return capturePhase
         ? capturePhase.captureSync(

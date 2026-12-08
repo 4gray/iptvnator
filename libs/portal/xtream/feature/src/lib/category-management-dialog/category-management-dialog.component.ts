@@ -230,8 +230,11 @@ export class CategoryManagementDialogComponent implements OnInit {
                 this.initialSelection.set(id, selected);
             return;
         }
-        const toHide = categories.filter((c) => !c.selected).map((c) => c.id);
-        const toShow = categories.filter((c) => c.selected).map((c) => c.id);
+        const changed = categories.filter(
+            (row) => row.selected !== this.initialSelection.get(row.providerId)
+        );
+        const toHide = changed.filter((c) => !c.selected).map((c) => c.id);
+        const toShow = changed.filter((c) => c.selected).map((c) => c.id);
         if (toHide.length > 0) {
             if (
                 !(await this.dbService.updateCategoryVisibility(
@@ -251,6 +254,9 @@ export class CategoryManagementDialogComponent implements OnInit {
                 ))
             )
                 throw new Error('Saving explicit category visibility failed.');
+        }
+        for (const row of changed) {
+            this.initialSelection.set(row.providerId, row.selected);
         }
     }
 
