@@ -149,6 +149,34 @@ describe('GlobalFavoritesService', () => {
         expect(channels.map((c) => c.name)).toEqual(['Fast Channel']);
     });
 
+    it('falls back to getPlaylistById when fast path throws and handles load errors', async () => {
+        const playlistsService = TestBed.inject(PlaylistsService) as unknown as {
+            getM3uFavoriteChannels?: jest.Mock;
+        };
+        playlistsService.getM3uFavoriteChannels = jest
+            .fn()
+            .mockImplementation(() => {
+                throw new Error('fast path failed');
+            });
+        getPlaylistById.mockImplementation(() => {
+            throw new Error('load failed');
+        });
+        storeSelect.mockReturnValue(
+            of([
+                {
+                    _id: 'm3u-broken',
+                    title: 'Broken M3U',
+                    favorites: ['ch-1'],
+                },
+            ])
+        );
+
+        const channels = await service.getUnifiedLiveFavorites();
+
+        expect(getPlaylistById).toHaveBeenCalledWith('m3u-broken');
+        expect(channels).toEqual([]);
+    });
+
     it('reads Stalker live favorites directly from PlaylistMeta without loading full playlists', async () => {
         storeSelect.mockReturnValue(
             of([

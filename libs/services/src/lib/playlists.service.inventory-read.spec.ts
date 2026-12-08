@@ -166,4 +166,39 @@ describe('PlaylistsService inventory reads', () => {
         expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
         expect(electron.dbGetAppPlaylists).not.toHaveBeenCalled();
     });
+
+    it('migrates Stalker flags using metadata reads and fetches only candidates', async () => {
+        const { electron, service } = setup();
+        const legacyStalker = {
+            _id: 'stalker-legacy',
+            title: 'Legacy Stalker',
+            macAddress: '00:1A:79:AA:BB:CC',
+            portalUrl: 'http://example.com/stalker_portal/c/',
+        } as Playlist;
+        const m3u = source('m3u-large');
+        const dbGetAppPlaylist = jest.fn(async (id: string) =>
+            id === 'stalker-legacy' ? legacyStalker : null
+        );
+        const dbUpsertAppPlaylists = jest.fn(async () => undefined);
+        Object.assign(electron, {
+            dbGetAppState: jest.fn(async (key: string) =>
+                key.includes('stalker') ? null : '1'
+            ),
+            dbGetAppPlaylistMetas: jest.fn(async () => [m3u, legacyStalker]),
+            dbGetAppPlaylist,
+            dbUpsertAppPlaylists,
+        });
+
+        await firstValueFrom(service.getAllPlaylists());
+
+        expect(electron.dbGetAppPlaylists).not.toHaveBeenCalled();
+        expect(dbGetAppPlaylist).toHaveBeenCalledTimes(1);
+        expect(dbGetAppPlaylist).toHaveBeenCalledWith('stalker-legacy');
+        expect(dbUpsertAppPlaylists).toHaveBeenCalledWith([
+            expect.objectContaining({
+                _id: 'stalker-legacy',
+                isFullStalkerPortal: true,
+            }),
+        ]);
+    });
 });

@@ -261,6 +261,36 @@ describe('CategoryManagementDialogComponent', () => {
         expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
 
+    it('updates baseline after a partial write so retrying a reverted toggle persists', async () => {
+        // Initial: [11: visible, 12: hidden, 13: visible, 14: hidden]
+        const checkboxes = (): HTMLInputElement[] =>
+            Array.from(
+                fixture.nativeElement.querySelectorAll('mat-checkbox input')
+            );
+        checkboxes()[0].click(); // hide 11
+        checkboxes()[1].click(); // show 12
+        fixture.detectChanges();
+        db.updateCategoryVisibility
+            .mockResolvedValueOnce(true) // toHide [11] succeeds
+            .mockResolvedValueOnce(false) // toShow [12] fails
+            .mockResolvedValueOnce(true); // retry succeeds
+
+        await component.save();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+
+        // User reverts 11 back to visible and retries.
+        checkboxes()[0].click();
+        fixture.detectChanges();
+        await component.save();
+
+        expect(db.updateCategoryVisibility.mock.calls).toEqual([
+            [[11], true, true],
+            [[12], false, true],
+            [[11, 12], false, true],
+        ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
     it('keeps a desktop visibility edit queued while Live TV is being replaced', async () => {
         const release = TestBed.inject(SourceActivityService).begin([
             data.playlistId,

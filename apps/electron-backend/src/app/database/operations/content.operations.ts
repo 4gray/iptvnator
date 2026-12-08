@@ -4,6 +4,7 @@ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     Channel,
@@ -987,6 +988,41 @@ export async function clearXtreamImportCache(
         : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
 }
 
+/**
+ * Contains-mode LIKE conditions for short (<3 char) search token groups that
+ * trigram FTS cannot index, applied in SQL before LIMIT so multi-word queries
+ * like `Arena HD` do not fill the candidate window with non-HD matches.
+ */
+function buildShortTokenResidualTitleSql(searchTerm: string): SQL[] {
+    return getSqlSearchTokenGroups(searchTerm)
+        .filter((tokens) => isShortSearchTokenGroup(tokens))
+        .map(
+            (tokens) =>
+                sql`(${sql.join(
+                    tokens.flatMap((token) =>
+                        buildLikePatterns(token).map(
+                            (pattern) =>
+                                sql`c.title LIKE ${pattern} ESCAPE '\\'`
+                        )
+                    ),
+                    sql` OR `
+                )})`
+        );
+}
+
+function isPlaylistFtsSearchEnabled(): boolean {
+    return process.env['IPTVNATOR_DISABLE_PLAYLIST_FTS_SEARCH'] !== '1';
+}
+
+async function isContentTitleFtsReady(db: AppDatabase): Promise<boolean> {
+    const rows = (await db.all(sql`
+        SELECT value FROM app_state
+        WHERE key = ${CONTENT_TITLE_FTS_MIGRATION_KEY}
+        LIMIT 1
+    `)) as Array<{ value?: string }>;
+    return rows[0]?.value === '1';
+}
+
 async function selectPlaylistSearchCandidatesWithFts(
     db: AppDatabase,
     playlistId: string,
@@ -996,10 +1032,6 @@ async function selectPlaylistSearchCandidatesWithFts(
     candidateLimit: number,
     residualTitleConditions: SQL[] = []
 ) {
-    if (!matchQuery || types.length === 0) {
-        return [];
-    }
-
     return (await db.all(sql`
         SELECT
             c.id AS id,
@@ -1092,16 +1124,23 @@ export async function searchContent(
     };
 
     const runQuery = async () => {
-        if (shouldUseContentTitleFts(searchTerm) && typeof db.all === 'function') {
+        if (
+            isPlaylistFtsSearchEnabled() &&
+            shouldUseContentTitleFts(searchTerm) &&
+            typeof db.all === 'function'
+        ) {
             try {
-                return await selectPlaylistSearchCandidatesWithFts(
-                    db,
-                    playlistId,
-                    buildContentTitleFtsMatchQuery(searchTerm),
-                    types,
-                    excludeHidden,
-                    200
-                );
+                if (await isContentTitleFtsReady(db)) {
+                    return await selectPlaylistSearchCandidatesWithFts(
+                        db,
+                        playlistId,
+                        buildContentTitleFtsMatchQuery(searchTerm),
+                        types,
+                        excludeHidden,
+                        200,
+                        buildShortTokenResidualTitleSql(searchTerm)
+                    );
+                }
             } catch {
                 return executeContentScan();
             }
