@@ -76,37 +76,6 @@
             </button>
         }
     </div>
-
-    <mat-menu #itemLists="matMenu" class="favorite-lists-menu">
-        <ng-template matMenuContent let-item="item">
-            @for (list of lists.lists(); track list.id) {
-                @let member = lists.isMember(item, list.id);
-                <button
-                    mat-menu-item
-                    type="button"
-                    role="menuitemcheckbox"
-                    [attr.aria-checked]="member"
-                    (click)="
-                        $event.stopPropagation(); lists.toggle(item, list.id)
-                    "
-                >
-                    <mat-icon>{{
-                        member ? 'check_box' : 'check_box_outline_blank'
-                    }}</mat-icon>
-                    <span>{{ list.name }}</span>
-                </button>
-            }
-            @if (lists.lists().length) {
-                <mat-divider />
-            }
-            <button mat-menu-item type="button" (click)="lists.create([item])">
-                <mat-icon>playlist_add</mat-icon>
-                <span>{{
-                    'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS' | translate
-                }}</span>
-            </button>
-        </ng-template>
-    </mat-menu>
 }
 
 @if (filteredItems().length === 0 && lists()?.filtered() && !searchTerm()) {
@@ -199,3 +168,37 @@
         }
     </div>
 }
+
+<!-- Outside the toolbar block: template references do not cross @if. -->
+<mat-menu #itemLists="matMenu" class="favorite-lists-menu">
+    <ng-template matMenuContent let-item="item">
+        @if (lists(); as lists) {
+            @for (list of lists.lists(); track list.id) {
+                @let member = lists.isMember(item, list.id);
+                <button
+                    mat-menu-item
+                    type="button"
+                    role="menuitemcheckbox"
+                    [attr.aria-checked]="member"
+                    (click)="
+                        $event.stopPropagation(); lists.toggle(item, list.id)
+                    "
+                >
+                    <mat-icon>{{
+                        member ? 'check_box' : 'check_box_outline_blank'
+                    }}</mat-icon>
+                    <span>{{ list.name }}</span>
+                </button>
+            }
+            @if (lists.lists().length) {
+                <mat-divider />
+            }
+            <button mat-menu-item type="button" (click)="lists.create([item])">
+                <mat-icon>playlist_add</mat-icon>
+                <span>{{
+                    'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS' | translate
+                }}</span>
+            </button>
+        }
+    </ng-template>
+</mat-menu>
