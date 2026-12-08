@@ -8,6 +8,7 @@ import {
     resolveChannelEpgLookupKey,
 } from '@iptvnator/m3u-state';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import {
     applyChannelNameStrip,
     getM3uArchiveDays,
@@ -63,6 +64,7 @@ const SEARCH_LIMIT = 20;
 @Injectable()
 export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly store = inject(Store);
+    private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
@@ -198,6 +200,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         watch: (guideChannel, program) => {
             const channel = this.resolveCatchUpChannel(guideChannel, program);
             if (!channel) {
+                this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED');
                 return;
             }
             const active = this.inputs()?.activeChannel();

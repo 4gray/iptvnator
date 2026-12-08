@@ -6,6 +6,7 @@ import { EMPTY, Subject } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from './m3u-epg-guide-source.service';
 
@@ -54,6 +55,7 @@ describe('M3uEpgGuideSourceService', () => {
     const selectedGroup = signal<string | null>(null);
     const resolvedEpgOffsetMinutes = signal(0);
     const dispatch = jest.fn();
+    const notifyError = jest.fn();
     const getProgramsForChannels = jest.fn();
     const getProgramCoverage = jest.fn();
     const searchPrograms = jest.fn();
@@ -63,6 +65,7 @@ describe('M3uEpgGuideSourceService', () => {
 
     beforeEach(() => {
         dispatch.mockReset();
+        notifyError.mockReset();
         getProgramsForChannels.mockReset();
         getProgramCoverage.mockReset();
         searchPrograms.mockReset();
@@ -81,6 +84,10 @@ describe('M3uEpgGuideSourceService', () => {
             providers: [
                 M3uEpgGuideSourceService,
                 { provide: Store, useValue: { dispatch } },
+                {
+                    provide: NotificationService,
+                    useValue: { error: notifyError },
+                },
                 {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
@@ -414,8 +421,7 @@ describe('M3uEpgGuideSourceService', () => {
         });
 
         it('gates catch-up availability per channel type and archive window', () => {
-            const [shiftRow, sourceRow, noneRow, plainRow] =
-                service.channels();
+            const [shiftRow, sourceRow, noneRow, plainRow] = service.channels();
             const past2h = timedProgram('shift.tv', -2 * 60 * 60_000);
             const past10d = timedProgram('shift.tv', -10 * 24 * 60 * 60_000);
             const airing = timedProgram('shift.tv', -30 * 60_000);
@@ -511,6 +517,28 @@ describe('M3uEpgGuideSourceService', () => {
                 2,
                 EpgActions.setActiveEpgProgram({ program: past2h })
             );
+        });
+
+        it('reports an obsolete dialog row after refresh and accepts the current row on retry', () => {
+            const [, oldRow] = service.channels();
+            const past = timedProgram('source.tv', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            // Refresh inserts a channel before the open dialog's row.
+            channels.set([makeChannel('inserted'), ...channels()]);
+            service.catchUp.watch(oldRow, past, service.channels());
+
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'EPG.TIMELINE.CATCHUP_FAILED'
+            );
+            const currentRow = service.channels()[2];
+            expect(service.catchUp.canWatch(currentRow, past)).toBe(true);
+            service.catchUp.watch(currentRow, past, service.channels());
+            expect(dispatch).toHaveBeenLastCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past })
+            );
+            expect(notifyError).toHaveBeenCalledTimes(1);
         });
 
         it('does not dispatch when catch-up is unsupported or outside the archive window', () => {
