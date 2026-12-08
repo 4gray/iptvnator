@@ -166,6 +166,38 @@ describe('FavoritesViewComponent', () => {
             range.mockRestore();
         });
 
+        it('locks viewport scrolling for the length of a drag', () => {
+            fixture.componentRef.setInput('favorites', many(500));
+            fixture.detectChanges();
+
+            component.onDragStarted();
+            fixture.detectChanges();
+            expect(viewport()?.classList).toContain('scroll-viewport--locked');
+
+            component.onDragEnded();
+            fixture.detectChanges();
+            expect(viewport()?.classList).not.toContain(
+                'scroll-viewport--locked'
+            );
+        });
+
+        it('ignores a drop when the rendered window moved during the drag', () => {
+            fixture.componentRef.setInput('favorites', many(500));
+            fixture.detectChanges();
+            const range = jest
+                .spyOn(CdkVirtualScrollViewportRef(), 'getRenderedRange')
+                .mockReturnValueOnce({ start: 120, end: 140 })
+                .mockReturnValueOnce({ start: 118, end: 138 });
+            const reordered = jest.fn();
+            component.favoritesReordered.subscribe(reordered);
+
+            component.onDragStarted();
+            component.onDrop(drop(2, 4));
+
+            expect(reordered).not.toHaveBeenCalled();
+            range.mockRestore();
+        });
+
         it('keeps the plain list behind the fast-path kill switch', () => {
             localStorage.setItem('m3u-channel-list:epg-fast-path', 'off');
             fixture = TestBed.createComponent(FavoritesViewComponent);

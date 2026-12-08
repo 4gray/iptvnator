@@ -1,13 +1,15 @@
 @if (filteredFavorites().length > 0) {
     @if (virtualScroll()) {
         <!-- Long lists render only the visible window. Rows still reorder
-             by drag inside that window; autoscroll stays off so the window
-             cannot change under a drag and shift the drop indices. -->
+             by drag inside that window; autoscroll is off and the viewport
+             stops scrolling during a drag, so the window cannot change under
+             it and shift the drop indices. -->
         <cdk-virtual-scroll-viewport
             appChannelScrollFocus
             [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
             [itemSize]="itemSize()"
             class="scroll-viewport app-scrollbar"
+            [class.scroll-viewport--locked]="dragging()"
             cdkDropList
             cdkDropListAutoScrollDisabled
             [cdkDropListDisabled]="!canFavorite() || hasSearchTerm()"
@@ -32,6 +34,7 @@
                 "
                 [isDraggable]="!hasSearchTerm()"
                 (dragStarted)="onDragStarted()"
+                (dragEnded)="onDragEnded()"
                 [logo]="getLogoForChannel(channel)"
                 [showEpg]="shouldShowEpg()"
                 [isRadio]="channel?.radio === 'true'"
@@ -83,6 +86,7 @@
                     "
                     [isDraggable]="!hasSearchTerm()"
                     (dragStarted)="onDragStarted()"
+                    (dragEnded)="onDragEnded()"
                     [logo]="getLogoForChannel(channel)"
                     [showEpg]="shouldShowEpg()"
                     [isRadio]="channel?.radio === 'true'"

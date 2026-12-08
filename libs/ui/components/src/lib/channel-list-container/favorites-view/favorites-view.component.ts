@@ -125,6 +125,8 @@ export class FavoritesViewComponent {
     private readonly fastPath = isM3uChannelListFastPathEnabled();
     /** First rendered index when the current drag started. */
     private dragRangeStart = 0;
+    /** Locks the viewport's own scrolling while a row is dragged. */
+    readonly dragging = signal(false);
 
     readonly filteredFavorites = computed(() => {
         const favorites = this.favorites();
@@ -229,6 +231,11 @@ export class FavoritesViewComponent {
 
     onDragStarted(): void {
         this.dragRangeStart = this.viewport()?.getRenderedRange().start ?? 0;
+        this.dragging.set(true);
+    }
+
+    onDragEnded(): void {
+        this.dragging.set(false);
     }
 
     onDrop(event: CdkDragDrop<Channel[]>): void {
@@ -238,7 +245,16 @@ export class FavoritesViewComponent {
 
         // In the virtual viewport the drop list only sees the rendered rows,
         // so its indices start at the first rendered one.
-        const offset = this.viewport() ? this.dragRangeStart : 0;
+        // Scrolling is locked during a drag; if the window moved anyway the
+        // indices no longer share a base, so the drop is dropped.
+        const viewport = this.viewport();
+        if (
+            viewport &&
+            viewport.getRenderedRange().start !== this.dragRangeStart
+        ) {
+            return;
+        }
+        const offset = viewport ? this.dragRangeStart : 0;
         const favorites = [...this.favorites()];
         moveItemInArray(
             favorites,
