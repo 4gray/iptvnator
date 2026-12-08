@@ -60,6 +60,10 @@ contracts below before changing a subsystem; do not load every document.
   `no-release-note` on exempt PRs touching runtime code.
 - Validate notes with `pnpm run release:notes:validate`. Release publication has
   separate ordered gates; follow the release-cut skill and release contract.
+- PR review and repair stay within the requested behavior. Findings must show
+  an introduced regression or unmet acceptance check; unrelated existing bugs are
+  follow-ups. Read [review scope](docs/development/agent-workflow.md#review-scope)
+  before reviewing or fixing findings, and track cumulative diff growth and rounds.
 - Before creating a pull request or pushing its branch, run
   `pnpm run pr:check "$review_base"` yourself on the candidate commit, using the
   fetched destination SHA from the

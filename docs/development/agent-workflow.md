@@ -161,7 +161,8 @@ Markdown/link validation, not app unit/E2E tests. Tooling changes need their own
 
 A push to a pull-request branch can restart the CI matrix, and runs from
 several open pull requests can queue behind one another. Fix rounds happen
-locally: push only a commit that both reviewers have already accepted.
+locally: push only after checks pass and both reviews have been resolved under
+the scope rules below.
 
 Greptile reviews committed work only. Commit first, then fetch the destination
 branch and resolve it to a commit SHA. For a PR into `master` on `origin`:
@@ -178,6 +179,57 @@ For a fork, use the remote for the repository receiving the PR in both lines
 inside the assignment. If the fetch and resolution succeed, pass the SHA to
 both reviewers so they use the same commit even if they select different Git
 remotes. Run them from the branch's worktree and keep their output outside it.
+
+### Review scope
+
+These rules apply to reviewers and to agents fixing their findings. A request to
+review, fix findings or make a PR ready to merge is bounded by the requested
+behavior. It does not authorize a general subsystem audit or redesign.
+
+Before repairs, record the intended behavior, original PR head and comparison
+base, original diff size, and acceptance checks. Keep this brief in the working
+summary, along with cumulative review rounds and finding dispositions. Preserve
+it across chat continuations and compaction. Track the author's patch separately
+from agent follow-up changes; compare against the appropriate base so upstream
+merges are not counted as new feature work.
+
+For each finding, establish a concrete trigger, user impact and causal link to
+the reviewed diff. Inspect callers and unchanged code when needed to prove that
+link; a regression can appear outside changed lines. Compare with the baseline
+using a focused reproduction where feasible, otherwise give precise code-path
+evidence. A severity label or plausible edge case alone is not evidence.
+
+- **Introduced regression or unmet acceptance check:** fix within the requested
+  behavior, with focused regression coverage. Include regressions introduced by
+  the agent's own fixes.
+- **Pre-existing, unrelated defect or optional improvement:** record separately
+  as a follow-up; do not fix it or count it as a defect introduced by this PR.
+  An existing bug explicitly included in the user's task remains in scope.
+  Report serious risks promptly without silently expanding the implementation.
+- **Unsupported finding:** investigate only enough to establish the connection;
+  decline with evidence if it is false, or report uncertainty if unverified.
+  Do not implement speculative machinery to satisfy the reviewer.
+
+Prefer the smallest complete fix. New queues, state machines, migrations or
+shared abstractions need a direct necessity for the original acceptance checks.
+When a follow-up fix creates another class of failures, first consider simplifying
+or reverting that agent-added expansion rather than layering more mechanisms.
+Preserve unrelated work and keep discarded experiments recoverable.
+
+After each repair round, compare the cumulative diff with the original scope.
+Report production, tests and docs separately; many test lines do not justify
+unrelated production changes. Treat a new subsystem or more than doubling the
+production diff as a scope checkpoint, not an automatic rejection or a line-count
+target. Explain the necessity and reduce unnecessary changes before proceeding.
+If the proposed behavior exceeds the user's existing authorization, present the
+minimal repair and the separate follow-up for a decision before implementing it.
+Ordinary in-scope fixes need no new approval.
+
+Review completion means no unresolved, confirmed defects attributable to the
+change or unmet acceptance checks, with every other finding explicitly disposed
+of. It does not mean repairing every problem discovered nearby. Keep required CI
+and repository checks intact; an unrelated failing gate still needs resolution
+through the repository's normal process, not a bypass.
 
 ### Checks before local review
 
@@ -205,7 +257,9 @@ overlap the PR.
 It applies the CI Tier A scope filter to the PR diff from the merge base. When
 coverage is in scope, it generates the same report as `coverage:ci` and shows
 changed lines with missing line or branch coverage before enforcing the coverage
-ratchets. Use those findings to fill missing test scenarios before review. The
+ratchets. Use those findings to cover changed behavior before review; coverage
+gaps in unchanged behavior do not expand the task into a subsystem test campaign.
+The
 [coverage contract](../architecture/validation-map.md#coverage-tiers) describes
 the coverage checks and the Codecov statuses calculated after upload in CI.
 If Playwright's Chromium is missing, run `pnpm exec playwright install chromium`
@@ -219,28 +273,34 @@ and rerun the command.
   otherwise runs with the caller's own configuration and may install
   dependencies or run tests in the worktree, so do not start other installs or
   builds there while it reviews.
-- Greptile: `greptile review -b "$review_base" --json`. Clean means
-  `confidence` is 5 and `comments` is empty. A non-zero exit means the review
-  did not run, not that it found problems.
+- Greptile: `greptile review -b "$review_base" --json`. An automatically clean
+  result has `confidence` 5 and no comments. Otherwise apply the scope and evidence
+  rules above to every finding; do not chase a score by adding unrelated changes.
+  A non-zero exit means the review did not run, not that it found problems.
 
 1. Finish the change and its targeted checks, then commit.
 2. Run `pnpm run pr:check "$review_base"` and wait for it to pass, then run both
    reviewers on that commit. The reviewers can run in parallel.
-3. Check every finding against the code. Fix the real ones and note a one-line
-   reason for each one declined. Never clear a finding by suppressing a rule or
-   weakening a test.
+3. Classify every finding using [review scope](#review-scope). Fix confirmed
+   in-scope defects and record evidence for declined or separate follow-up items.
+   Never clear a finding by suppressing a rule or weakening a test.
 4. Commit the fixes and repeat the local checks and reviews. Stop when both
-   reviewers are clean on the same commit. Also stop after five rounds, or when
-   a round repeats the previous findings, and report what remains instead of
-   pushing.
+   reviews on the same commit have no unresolved in-scope findings. Also stop
+   after five cumulative rounds for the same task, or when a round repeats the
+   previous findings, and report what remains instead of pushing. A new turn,
+   compaction, automatic continuation, base update or generic "continue" does
+   not reset the count or expand scope. Beyond the limit, present the remaining
+   defects, diff growth and a bounded next step; resume further repair rounds
+   only when the user explicitly authorizes that proposal.
 5. Push, open the pull request, and name the reviewed commit and any declined
    findings in the completion report.
 
 Check which commit each GitHub bot reviewed. After a push, request a fresh
 review if a bot still reports an older head. Comment `@codex review` for Codex
 or `@greptileai` for Greptile. Collect the whole round of bot findings and CI
-failures, fix it locally, pass the local checks and both reviewers again, and
-push once.
+failures, apply the same scope classification, fix attributable defects locally,
+pass the local checks and resolve both reviews again, then push once. Do not
+restart a broad audit merely because the reviewer ran on GitHub.
 
 When reporting whether a PR is ready, distinguish the reviewed head from the
 base actually tested by CI. Query the live destination branch in the receiving
