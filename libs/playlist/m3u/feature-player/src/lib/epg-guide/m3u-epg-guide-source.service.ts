@@ -345,10 +345,14 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         });
     }
 
+    // Scope-local ids can be reused after refresh; require a current row object.
+    private readonly currentRows = computed(() => new Set(this.channels()));
+
     private resolveCatchUpChannel(
         guideChannel: EpgGuideChannel,
         program: EpgProgram
     ): Channel | undefined {
+        if (!this.currentRows().has(guideChannel)) return undefined;
         const channel = this.channelsByRowId().get(guideChannel.id);
         if (!channel || !isM3uCatchupPlaybackSupported(channel)) {
             return undefined;

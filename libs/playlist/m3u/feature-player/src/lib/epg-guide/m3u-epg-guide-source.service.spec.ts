@@ -519,6 +519,46 @@ describe('M3uEpgGuideSourceService', () => {
             );
         });
 
+        it('rejects a stale duplicate row even when refresh reuses its row id', () => {
+            const first = makeChannel('duplicate', {
+                catchup: {
+                    source: 'https://archive.example.test/first',
+                    days: '7',
+                },
+            });
+            const second = makeChannel('duplicate', {
+                catchup: {
+                    source: 'https://archive.example.test/second',
+                    days: '7',
+                },
+            });
+            channels.set([first, second]);
+            const oldRow = service.channels()[0];
+            const past = timedProgram('duplicate', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            channels.set([second, first]);
+            expect(service.channels()[0].id).toBe(oldRow.id);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(false);
+            service.catchUp.watch(oldRow, past, service.channels());
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'EPG.TIMELINE.CATCHUP_FAILED'
+            );
+            service.catchUp.watch(
+                service.channels()[0],
+                past,
+                service.channels()
+            );
+            expect(dispatch).toHaveBeenNthCalledWith(
+                1,
+                ChannelActions.setActiveChannel({
+                    channel: second,
+                    skipExternalPlayback: true,
+                })
+            );
+        });
+
         it('reports an obsolete dialog row after refresh and accepts the current row on retry', () => {
             const [, oldRow] = service.channels();
             const past = timedProgram('source.tv', -2 * 60 * 60_000);
