@@ -2,6 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     hydrateStalkerFavorite,
+    favoriteContextKey,
+    mergeFavoriteSource,
+    queueFavorite,
+    pendingFavorites,
+    commitFavoriteResult,
+    favoriteItems,
     resolveFavoriteEntries,
     resolveFavoriteMedia,
     createProvider,
@@ -13,6 +19,12 @@ import {
     type FavoriteAddress,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Source } from '@iptvnator/tv/util';
+import {
+    source as linkedSource,
+    context,
+    sharedData,
+    liveItem,
+} from './favorites-fixture';
 const source: Source = {
     id: 'tv',
     libraryId: 'server',
@@ -133,4 +145,147 @@ test('URL M3U favorites resolve through the receiving TV gateway', async () => {
         media.get(favoriteAddressKey(key))?.raw.url,
         'https://stream.example/live'
     );
+});
+
+test('received Stalker favorites can be found after page 20 when the saved title changed', async () => {
+    const item = resolveFavoriteMedia(
+        source,
+        {
+            ...address,
+            content: { provider: 'stalker', kind: 'live', id: '201' },
+        },
+        { title: 'Old synthetic title' }
+    )!;
+    const pages: number[] = [];
+    const result = await hydrateStalkerFavorite(
+        item,
+        async (params) => {
+            const page = Number(params.p);
+            if (params.search)
+                return { js: { data: [], total_items: 0, max_page_items: 10 } };
+            pages.push(page);
+            return {
+                js: {
+                    data: Array.from({ length: 10 }, (_, index) => ({
+                        id: String((page - 1) * 10 + index + 1),
+                        name: 'Renamed synthetic channel',
+                        cmd: 'https://stream.example/live',
+                    })),
+                    total_items: 210,
+                    max_page_items: 10,
+                },
+            };
+        },
+        signal()
+    );
+    assert.equal(result.raw.id, '201');
+    assert.equal(pages.at(-1), 21);
+});
+
+test('Stalker lookup stops when a portal repeats a page without a total', async () => {
+    const item = resolveFavoriteMedia(source, address)!;
+    let calls = 0;
+    await assert.rejects(
+        hydrateStalkerFavorite(
+            item,
+            async () => {
+                calls++;
+                if (calls > 2) throw new Error('Repeated page was not stopped');
+                return {
+                    js: {
+                        data: [
+                            { id: '43', cmd: 'https://stream.example/other' },
+                        ],
+                        max_page_items: 1,
+                    },
+                };
+            },
+            signal()
+        ),
+        /not available/
+    );
+    assert.equal(calls, 2);
+});
+
+test('unavailable M3U metadata does not block received or queued removals', async () => {
+    const m3u: Source = {
+        ...linkedSource,
+        provider: 'm3u',
+        url: 'https://playlist.example/list.m3u',
+    };
+    const ctx = { ...context, provider: 'm3u' as const };
+    const url = 'https://stream.example/live';
+    const item = {
+        ...liveItem,
+        providerId: url,
+        raw: { url, name: liveItem.title },
+    };
+    const content = await m3uFavoriteReference(url);
+    const initial = sharedData({
+        sources: [m3u],
+        favorites: [item],
+        sharedFavoriteContexts: {
+            [favoriteContextKey('inst-1', m3u.libraryId!)]: ctx,
+        },
+    });
+    const added = queueFavorite(
+        initial,
+        m3u,
+        item,
+        true,
+        ctx,
+        content,
+        initial.favoritesConsent,
+        initial.favoritesDeviceId
+    );
+    const key = favoriteAddressKey(added.entry.address);
+    const present = { revision: 1, member: true };
+    const baseline = commitFavoriteResult(
+        added.data,
+        key,
+        added.entry.record.pending[0].operation.operationId,
+        { status: 'applied', state: present }
+    ).data;
+    class UnavailableGateway extends ProviderTransport {
+        override async request(): Promise<never> {
+            throw new Error('Synthetic playlist outage');
+        }
+    }
+    const removed = { revision: 2, member: false };
+    const serverRows = [{ address: added.entry.address, state: removed }];
+    const media = await resolveFavoriteEntries(
+        m3u,
+        serverRows,
+        new UnavailableGateway('https://backend.example'),
+        signal()
+    );
+    const received = mergeFavoriteSource(baseline, m3u, ctx, serverRows, media);
+    assert.deepEqual(favoriteItems(received), []);
+    assert.deepEqual(received.favorites, [item]);
+    const queued = queueFavorite(
+        baseline,
+        m3u,
+        item,
+        false,
+        ctx,
+        content,
+        baseline.favoritesConsent,
+        baseline.favoritesDeviceId
+    );
+    const refreshed = mergeFavoriteSource(
+        queued.data,
+        m3u,
+        ctx,
+        [{ address: added.entry.address, state: present }],
+        media
+    );
+    assert.equal(pendingFavorites(refreshed).length, 1);
+    const delivered = commitFavoriteResult(
+        refreshed,
+        key,
+        queued.entry.record.pending[0].operation.operationId,
+        { status: 'applied', state: removed }
+    ).data;
+    assert.equal(pendingFavorites(delivered).length, 0);
+    assert.deepEqual(favoriteItems(delivered), []);
 });

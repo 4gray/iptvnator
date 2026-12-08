@@ -252,10 +252,20 @@ export async function resolveFavoriteEntries(
         gateway &&
         entries.length
     ) {
-        const parsed = (await gateway.request(source, 'parse', {}, signal)) as {
-            playlist?: { items?: unknown };
-        };
-        items = validList(parsed?.playlist?.items);
+        try {
+            const parsed = (await gateway.request(
+                source,
+                'parse',
+                {},
+                signal
+            )) as {
+                playlist?: { items?: unknown };
+            };
+            items = validList(parsed?.playlist?.items);
+        } catch (failure) {
+            if (signal.aborted) throw failure;
+            // Membership remains authoritative when display metadata is unavailable.
+        }
     }
     const m3uIndex =
         source.provider === 'm3u' ? await m3uFavoriteIndex(items) : undefined;

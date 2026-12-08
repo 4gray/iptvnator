@@ -675,7 +675,8 @@ source rows remain stored but cannot project or deliver through a replacement.
 
 Received Stalker commands are resolved locally by typed ID through the existing
 session and paged catalog when opening/playing; title is only a search hint. M3U
-references resolve against the receiving TV’s parsed playlist. Commands, URLs and
+references resolve against the receiving TV’s parsed playlist. Unavailable playlist
+metadata does not block verified membership changes. Commands, URLs and
 credentials remain outside shared snapshots. This does not alter ordinary local
 provider playback, session repair, history or resume behavior.
 

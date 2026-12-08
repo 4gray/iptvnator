@@ -20,22 +20,29 @@ export async function hydrateStalkerFavorite(
     const type = String(item.raw.favoriteContentType);
     const key = favoriteReferenceKey(reference);
     const catalog = new StalkerPagedCatalog(request);
+    const referenceKey = (raw: Record<string, unknown>) => {
+        const candidate = stalkerFavoriteReference({
+            ...raw,
+            favoriteContentType: type,
+        } as never);
+        return candidate ? favoriteReferenceKey(candidate) : null;
+    };
     // Use the saved title only to narrow requests; matching always uses typed ID.
     for (const search of item.title ? [item.title, ''] : ['']) {
-        for (let page = 0; page < 20; page++) {
+        const seenPages = new Set<string>();
+        for (let page = 0; ; page++) {
             const result = await catalog.load(
                 { type, category: '*', genre: '*', search },
                 page,
                 signal
             );
             if (signal.aborted) throw new Error('Cancelled');
-            const matches = result.data.filter((raw) => {
-                const candidate = stalkerFavoriteReference({
-                    ...raw,
-                    favoriteContentType: type,
-                } as never);
-                return candidate && favoriteReferenceKey(candidate) === key;
-            });
+            const signature = JSON.stringify(result.data.map(referenceKey));
+            if (seenPages.has(signature)) break;
+            seenPages.add(signature);
+            const matches = result.data.filter(
+                (raw) => referenceKey(raw) === key
+            );
             if (matches.length > 1)
                 throw new Error('Shared favorite is ambiguous.');
             if (matches.length)
@@ -49,7 +56,8 @@ export async function hydrateStalkerFavorite(
                 };
             if (
                 !result.data.length ||
-                (page + 1) * result.pageSize >= result.total
+                (result.totalKnown &&
+                    (page + 1) * result.pageSize >= result.total)
             )
                 break;
         }
