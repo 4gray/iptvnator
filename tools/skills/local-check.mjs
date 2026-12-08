@@ -1,6 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    lstatSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,7 +30,19 @@ if (!command) {
 const ci = process.env.GITHUB_ACTIONS === 'true';
 let ownsLock = false;
 if (!ci) {
-    mkdirSync(join(lock, '..'), { recursive: true, mode: 0o700 });
+    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+    const state = lstatSync(stateDirectory);
+    // Existing directories do not inherit mkdir's mode. In shared /tmp reject
+    // attacker-owned, writable or linked roots before touching anything inside.
+    if (
+        !state.isDirectory() ||
+        state.isSymbolicLink() ||
+        (process.platform !== 'win32' &&
+            (state.uid !== process.getuid() || (state.mode & 0o077) !== 0))
+    ) {
+        console.error(`Unsafe local check state directory: ${stateDirectory}`);
+        process.exit(1);
+    }
     try {
         mkdirSync(lock);
         ownsLock = true;
@@ -34,7 +52,8 @@ if (!ci) {
                 pid: process.pid,
                 cwd: process.cwd(),
                 startedAt: new Date().toISOString(),
-            })
+            }),
+            { flag: 'wx', mode: 0o600 }
         );
     } catch (error) {
         if (ownsLock) rmSync(lock, { recursive: true, force: true });

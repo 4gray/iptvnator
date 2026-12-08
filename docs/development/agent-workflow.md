@@ -371,7 +371,11 @@ GitHub Actions bypasses the host slot and preserves its existing worker budget.
 The atomic lock lives in an `iptvnator-checks-<user-hash>` directory under the
 OS temporary directory, outside Git and writable by standard agent sandboxes.
 The hash of the home path separates users without writing to their home; keep
-the same OS temporary-directory setting across normal worktrees. A busy invocation exits 75 without starting the command and identifies the
+the same OS temporary-directory setting across normal worktrees. On Unix the
+state directory must be owned by the current user, private (no group/other
+permissions) and a real directory; unsafe pre-existing paths are rejected
+without running the command. The owner record is created exclusively.
+A busy invocation exits 75 without starting the command and identifies the
 owner PID, worktree and start time. Continue read-only work or wait for that
 owner, then retry; do not spin, bypass the wrapper or terminate another chat.
 Commands already running outside the wrapper are not captured: before the first

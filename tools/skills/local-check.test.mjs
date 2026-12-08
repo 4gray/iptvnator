@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import {
     existsSync,
+    chmodSync,
+    symlinkSync,
+    readFileSync,
     mkdirSync,
     mkdtempSync,
     rmSync,
@@ -64,17 +67,28 @@ function start(t, env, code) {
         child.once('close', (code, signal) => resolve({ code, signal }))
     );
     t.after(() => {
-        if (child.exitCode === null) child.kill('SIGTERM');
+        if (child.exitCode === null) {
+            if (process.platform === 'win32') {
+                spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+            } else child.kill('SIGTERM');
+        }
     });
     return { child, ready, done };
 }
 
 test('serializes independent processes sharing the host slot and preserves exit codes', async (t) => {
     const f = fixture(t);
+    const stop = join(f.root, 'stop');
     const first = start(
         t,
         f.env,
-        "console.log('READY'); setInterval(() => {}, 1000)"
+        `
+        const {existsSync} = require('node:fs');
+        console.log('READY');
+        const timer = setInterval(() => {
+            if (existsSync(${JSON.stringify(stop)})) clearInterval(timer);
+        }, 20);
+    `
     );
     await first.ready;
     const second = f.run("throw new Error('must not execute')");
@@ -82,8 +96,8 @@ test('serializes independent processes sharing the host slot and preserves exit 
     assert.match(second.stderr, /Owner PID/);
     assert.doesNotMatch(second.stderr, /must not execute/);
     assert.ok(existsSync(f.lock));
-    first.child.kill('SIGTERM');
-    assert.equal((await first.done).code, 143);
+    writeFileSync(stop, 'stop');
+    assert.equal((await first.done).code, 0);
     assert.equal(existsSync(f.lock), false);
     const failed = f.run('process.exit(7)');
     assert.equal(failed.status, 7, failed.stderr);
@@ -211,3 +225,76 @@ test('default lock uses shared temporary storage without writing to home', (t) =
     assert.ok(existsSync(state));
     assert.equal(existsSync(join(state, 'local-check.lock')), false);
 });
+
+test(
+    'rejects unsafe shared state directories before starting or writing',
+    {
+        skip: process.platform === 'win32',
+    },
+    async (t) => {
+        for (const kind of ['writable', 'symlink', 'foreign-owner']) {
+            await t.test(kind, (t) => {
+                const f = fixture(t);
+                const state = join(f.root, 'state');
+                const destination = join(f.root, 'destination');
+                mkdirSync(destination);
+                const marker = join(destination, 'marker');
+                writeFileSync(marker, 'preserve');
+                if (kind === 'symlink') symlinkSync(destination, state);
+                else {
+                    mkdirSync(state, { mode: 0o700 });
+                }
+                if (kind === 'writable') chmodSync(state, 0o777);
+                const env = {
+                    ...f.env,
+                    IPTVNATOR_LOCAL_CHECK_STATE_DIR: state,
+                };
+                const args = [];
+                if (kind === 'foreign-owner') {
+                    const preloader = join(f.root, 'foreign-owner.mjs');
+                    writeFileSync(
+                        preloader,
+                        `
+                    import fs from 'node:fs';
+                    import {syncBuiltinESMExports} from 'node:module';
+                    const original = fs.lstatSync;
+                    fs.lstatSync = (path, ...args) => {
+                        const stat = original(path, ...args);
+                        if (path === ${JSON.stringify(state)}) stat.uid = process.getuid() + 1;
+                        return stat;
+                    };
+                    syncBuiltinESMExports();
+                `
+                    );
+                    args.push('--import', pathToFileURL(preloader).href);
+                }
+                const result = spawnSync(
+                    process.execPath,
+                    [
+                        ...args,
+                        script,
+                        process.execPath,
+                        '-e',
+                        "console.log('MUST NOT START')",
+                    ],
+                    {
+                        env,
+                        encoding: 'utf8',
+                        timeout: 10000,
+                    }
+                );
+                assert.notEqual(result.status, 0);
+                assert.match(
+                    result.stderr,
+                    /Unsafe local check state directory/
+                );
+                assert.doesNotMatch(result.stdout, /MUST NOT START/);
+                assert.equal(
+                    existsSync(join(state, 'local-check.lock')),
+                    false
+                );
+                assert.equal(readFileSync(marker, 'utf8'), 'preserve');
+            });
+        }
+    }
+);
