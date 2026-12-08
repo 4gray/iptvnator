@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Opcje odtwarzania",
+        "ACTION_CHOOSE_PLAYER": "Otwórz w innym odtwarzaczu",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Wbudowany odtwarzacz — włącz w ustawieniach…",
+        "ACTION_OPEN_ANDROID_APP": "Inna aplikacja…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Niedostępne dla tego filmu",
+        "ANDROID_NO_PLAYER": "Brak dostępnych zgodnych aplikacji",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Otwórz we wbudowanym odtwarzaczu",
         "ACTION_RECONNECT": "Połącz ponownie",
         "ACTION_RETURN_TO_WEB_PLAYER": "Wróć do odtwarzacza internetowego",

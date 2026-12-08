@@ -197,6 +197,12 @@
     padding-right: 72px;
 }
 
+// The Android session menu lives in the persistent fullscreen owner, above
+// engine remounts. Leave room for it as well as Stream info.
+:host(.player-controls-host--android) .player-controls__title {
+    padding-right: min(60%, 440px);
+}
+
 .player-controls__title--visible {
     opacity: 1;
     transform: translateY(0);

@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { AndroidPlayerMenuComponent } from './android-player-menu.component';
+
 import {
     ComponentFixture,
     TestBed,
@@ -95,6 +97,7 @@ describe('Android TV playback handoff and recovery', () => {
                     imports: [
                         MatButtonModule,
                         MatMenuModule,
+                        AndroidPlayerMenuComponent,
                         PlaybackDiagnosticPanelComponent,
                         TranslatePipe,
                         StubArtPlayerComponent,
@@ -221,8 +224,115 @@ describe('Android TV playback handoff and recovery', () => {
         }
     });
 
-    it('shows one panel with Media3 focused and a directly available chooser', () => {
+    it('offers the Android chooser during playback without a diagnostic', () => {
+        replyToExternalCheck(true);
+        const trigger = fixture.nativeElement.querySelector(
+            '[data-tv-player-menu]'
+        );
+        expect(trigger).not.toBeNull();
+        trigger.click();
+        fixture.detectChanges();
+        const external = TestBed.inject(OverlayContainer)
+            .getContainerElement()
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="android-choose-player"]'
+            );
+        expect(external).not.toBeNull();
+        external!.click();
+        expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            'chooseExternalPlayback',
+            playback.streamUrl,
+            playback.title,
+        ]);
+    });
+
+    it('keeps the menu available when Media3 is disabled and links to settings', () => {
+        Object.assign(window, { iptvnatorAndroidPlaybackEnabled: false });
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:android-playback-availability')
+        );
+        fixture.detectChanges();
+        const trigger = fixture.nativeElement.querySelector(
+            '[data-tv-player-menu]'
+        );
+        expect(trigger).not.toBeNull();
+        trigger.click();
+        fixture.detectChanges();
+        const settings = TestBed.inject(OverlayContainer)
+            .getContainerElement()
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="android-enable-built-in"]'
+            );
+        expect(settings).not.toBeNull();
+        settings!.click();
+        expect(JSON.parse(postMessage.mock.lastCall?.[0] as string)).toEqual([
+            'openSettings',
+            'playback',
+        ]);
+        postMessage.mockClear();
+        Object.assign(window, { iptvnatorAndroidPlaybackEnabled: true });
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:android-playback-availability')
+        );
+        fixture.detectChanges();
+        expect(fixture.componentInstance.androidMenu.builtInStatus()).toBe(
+            'ready'
+        );
+        expect(
+            postMessage.mock.calls.some(
+                ([message]) => JSON.parse(message)[0] === 'playNative'
+            )
+        ).toBe(false);
+    });
+
+    it('explains a missing external app without disabling Media3', () => {
+        replyToExternalCheck(false);
+        fixture.nativeElement.querySelector('[data-tv-player-menu]').click();
+        fixture.detectChanges();
+        const menu = TestBed.inject(OverlayContainer).getContainerElement();
+        expect(
+            menu.querySelector<HTMLButtonElement>(
+                '[data-test-id="android-choose-player"]'
+            )?.disabled
+        ).toBe(true);
+        expect(menu.textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.ANDROID_NO_PLAYER'
+        );
+        expect(
+            menu.querySelector<HTMLButtonElement>('[data-tv-native-playback]')
+                ?.disabled
+        ).toBe(false);
+    });
+
+    it('finishes checking when the stream URL exceeds the bridge limit', () => {
+        fixture.componentRef.setInput('playback', {
+            ...playback,
+            streamUrl: `${playback.streamUrl}?synthetic=${'x'.repeat(65_536)}`,
+        });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.androidMenu.externalStatus()).toBe(
+            'missing'
+        );
+    });
+
+    it('blocks both manual handoffs for protected playback', () => {
+        fixture.componentRef.setInput('playback', {
+            ...playback,
+            drm: { licenseType: 'clearkey', supported: true, clearKeys: {} },
+        });
+        fixture.detectChanges();
+        postMessage.mockClear();
+        const actions = fixture.componentInstance.androidMenu;
+        expect(actions.builtInStatus()).toBe('unsupported');
+        expect(actions.externalStatus()).toBe('unsupported');
+        actions.openBuiltIn();
+        actions.openSettings();
+        actions.openExternal();
+        fixture.detectChanges();
         expect(postMessage).not.toHaveBeenCalled();
+    });
+
+    it('shows one panel with Media3 focused and a directly available chooser', () => {
         report(PlaybackDiagnosticCode.UnsupportedCodec);
         replyToExternalCheck(true);
         expect(primary()).toBe(action('builtIn'));
@@ -384,7 +494,9 @@ describe('Android TV playback handoff and recovery', () => {
             0
         );
         expect(resolveFresh).toHaveBeenCalledTimes(1);
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(
+            postMessage.mock.calls.map(([message]) => JSON.parse(message)[0])
+        ).not.toContain('playNative');
         expect(action('return')?.getAttribute('aria-disabled')).toBeNull();
         finish(renewed);
         await settleFreshLink();
@@ -417,7 +529,9 @@ describe('Android TV playback handoff and recovery', () => {
         fixture.detectChanges();
         await settleFreshLink();
 
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(
+            postMessage.mock.calls.map(([message]) => JSON.parse(message)[0])
+        ).not.toContain('playNative');
         expect(
             fixture.componentInstance.recoveryActions.androidLinkStatus()
         ).toBe('PORTALS.PLAYBACK_ERROR');

@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Lejátszási lehetőségek",
+        "ACTION_CHOOSE_PLAYER": "Megnyitás másik lejátszóban",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Beépített lejátszó — engedélyezés a beállításokban…",
+        "ACTION_OPEN_ANDROID_APP": "Másik alkalmazás…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Ehhez a videóhoz nem érhető el",
+        "ANDROID_NO_PLAYER": "Nincs elérhető kompatibilis alkalmazás",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Megnyitás a beépített lejátszóban",
         "ACTION_RECONNECT": "Újracsatlakozás",
         "ACTION_RETURN_TO_WEB_PLAYER": "Vissza a webes lejátszóhoz",

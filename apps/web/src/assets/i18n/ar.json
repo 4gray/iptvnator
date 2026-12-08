@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "خيارات التشغيل",
+        "ACTION_CHOOSE_PLAYER": "فتح في مشغّل آخر",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "المشغّل المدمج — تفعيله في الإعدادات…",
+        "ACTION_OPEN_ANDROID_APP": "تطبيق آخر…",
+        "ANDROID_PLAYER_UNAVAILABLE": "غير متاح لهذا الفيديو",
+        "ANDROID_NO_PLAYER": "لا توجد تطبيقات متوافقة متاحة",
         "ACTION_OPEN_BUILT_IN_PLAYER": "فتح في المشغّل المدمج",
         "ACTION_RECONNECT": "إعادة الاتصال",
         "ACTION_RETURN_TO_WEB_PLAYER": "العودة إلى مشغّل الويب",
