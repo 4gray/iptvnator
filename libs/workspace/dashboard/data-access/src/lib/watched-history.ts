@@ -270,23 +270,20 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
                 const { request, checkOtherCatalogs } = candidate.series;
                 // A title filter must not hide a sibling catalog needed to
                 // attribute unscoped progress. Count dependencies in the budget.
-                const needed = [
-                    request,
-                    ...(!checkOtherCatalogs
-                        ? []
-                        : all.flatMap((other) => {
-                              const sibling = other.series?.request;
-                              return sibling?.provider === 'stalker' &&
-                                  sibling.playlistId === request.playlistId &&
-                                  sibling.seriesId === request.seriesId &&
-                                  sibling.mode !==
-                                      (request.provider === 'stalker'
-                                          ? request.mode
-                                          : undefined)
-                                  ? [sibling]
-                                  : [];
-                          })),
-                ].filter(
+                const related = [request];
+                if (checkOtherCatalogs && request.provider === 'stalker') {
+                    for (const other of all) {
+                        const sibling = other.series?.request;
+                        if (
+                            sibling?.provider === 'stalker' &&
+                            sibling.playlistId === request.playlistId &&
+                            sibling.seriesId === request.seriesId &&
+                            sibling.mode !== request.mode
+                        )
+                            related.push(sibling);
+                    }
+                }
+                const needed = related.filter(
                     (entry) =>
                         !scheduled.has(dashboardSeriesEpisodesRequestKey(entry))
                 );
