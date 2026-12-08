@@ -627,7 +627,7 @@ async function executeRequest(
                         capturePhase
                     );
 
-                    if (result.count > 0 && !capturePhase) {
+                    if (result.count > 0) {
                         optimizeWorkerDatabase?.();
                     }
 

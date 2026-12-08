@@ -1020,7 +1020,7 @@ async function isContentTitleFtsReady(db: AppDatabase): Promise<boolean> {
         WHERE key = ${CONTENT_TITLE_FTS_MIGRATION_KEY}
         LIMIT 1
     `)) as Array<{ value?: string }>;
-    return rows[0]?.value === '1';
+    return rows[0]?.value === 'done';
 }
 
 async function selectPlaylistSearchCandidatesWithFts(

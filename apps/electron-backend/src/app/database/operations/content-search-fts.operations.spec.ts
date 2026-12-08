@@ -68,7 +68,7 @@ describe('searchContent FTS5 path', () => {
     it('uses content_title_fts when live index is ready and applies short-token SQL filters before LIMIT', async () => {
         const all = jest
             .fn()
-            .mockResolvedValueOnce([{ value: '1' }])
+            .mockResolvedValueOnce([{ value: 'done' }])
             .mockResolvedValueOnce([makeCandidate(7, 'Sports Arena HD')]);
         const select = jest.fn();
         const db = { all, select } as unknown as AppDatabase;
