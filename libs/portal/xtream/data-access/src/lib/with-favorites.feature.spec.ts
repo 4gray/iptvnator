@@ -162,6 +162,7 @@ describe('withFavorites', () => {
             expect(removed).toHaveBeenCalledWith({
                 sourceType: 'xtream',
                 playlistId: 'synthetic-source',
+                contentType: 'live',
                 xtreamId: 42,
             });
         } finally {

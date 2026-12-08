@@ -41,10 +41,10 @@
 }
 
 .grid-skeleton-title {
-    margin-top: 10px;
+    margin-top: var(--app-space-2-5);
     padding: 0 3px;
     display: grid;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .grid-skeleton-line {
@@ -70,8 +70,8 @@
 .list-skeleton-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-4);
     border-bottom: 1px solid
         color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent);
 }
@@ -104,7 +104,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .list-skeleton-star {

@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "repository": "https://github.com/4gray/iptvnator",
+  "historyLimitations": [
+    "History combines changelog sections and curated published announcements; absent versions are not inferred.",
+    "Changelog entries do not recover note filenames, highlights or screenshot metadata.",
+    "References and release headings do not prove complete issue resolution or publication; verify Git tags and GitHub releases."
+  ],
+  "releases": [
+    {
+      "version": "0.25.0",
+      "date": "2026-11-08",
+      "tag": "v0.25.0",
+      "file": "releases/0.25.0.json",
+      "entryCount": 319,
+      "sourceKind": "changelog",
+      "sha256": "ac4698dff40b844878f5168670240a97aab0c6b3a938d06067fed02ae712b2da"
+    },
+    {
+      "version": "0.24.0",
+      "date": "2026-09-24",
+      "tag": "v0.24.0",
+      "file": "releases/0.24.0.json",
+      "entryCount": 87,
+      "sourceKind": "changelog",
+      "sha256": "50aa64b78c43c2149ea1832feb53293257e52d37fd5c6d5b36090fd724912b90"
+    },
+    {
+      "version": "0.23.0",
+      "date": "2026-08-30",
+      "tag": "v0.23.0",
+      "file": "releases/0.23.0.json",
+      "entryCount": 134,
+      "sourceKind": "changelog",
+      "sha256": "6c5fe2fe38ecd52d4efde9ff2d8282418f0d2134c07660488cfd92a6abf65887"
+    },
+    {
+      "version": "0.22.0",
+      "date": "2026-07-05",
+      "tag": "v0.22.0",
+      "file": "releases/0.22.0.json",
+      "entryCount": 30,
+      "sourceKind": "external",
+      "sha256": "1b1b4f46b62a1ca6b344b475d027beea3ed4738919d13071f09fb32688707edb"
+    },
+    {
+      "version": "0.21.0",
+      "date": "2026-05-06",
+      "tag": "v0.21.0",
+      "file": "releases/0.21.0.json",
+      "entryCount": 29,
+      "sourceKind": "external",
+      "sha256": "c19abcc477c4d20f8214ef285692f815d969e7988f8b6c832c9d746a4fcf9d7f"
+    },
+    {
+      "version": "0.20.0",
+      "date": "2026-04-26",
+      "tag": "v0.20.0",
+      "file": "releases/0.20.0.json",
+      "entryCount": 17,
+      "sourceKind": "external",
+      "sha256": "746b191d72d7fbb1444b1390ade8c2e4a44cd2505000517c08aba8be1dc902bb"
+    },
+    {
+      "version": "0.19.0",
+      "date": "2026-02-19",
+      "tag": "v0.19.0",
+      "file": "releases/0.19.0.json",
+      "entryCount": 23,
+      "sourceKind": "external",
+      "sha256": "87a0bd016885c5f2c456304305d1280b86525ef5802e8ff1529634d7224e9855"
+    },
+    {
+      "version": "0.18.0",
+      "date": "2026-01-14",
+      "tag": "v0.18.0",
+      "file": "releases/0.18.0.json",
+      "entryCount": 20,
+      "sourceKind": "external",
+      "sha256": "d5a303668d789aeadc985d9ddde9aecad614a4c941a12ddfe8c3cd5498a073d5"
+    },
+    {
+      "version": "0.17.1",
+      "date": "2025-12-14",
+      "tag": "v0.17.1",
+      "file": "releases/0.17.1.json",
+      "entryCount": 6,
+      "sourceKind": "external",
+      "sha256": "da6324cb61139ad91774e0e586420c634658ba4ce8a54cfd31c851ed774a116e"
+    },
+    {
+      "version": "0.17.0",
+      "date": "2025-12-11",
+      "tag": "v0.17.0",
+      "file": "releases/0.17.0.json",
+      "entryCount": 12,
+      "sourceKind": "external",
+      "sha256": "89807f80de198a32eee0deb8fbebb377eed55f1a50b75a40bf0e38a185e83d9e"
+    },
+    {
+      "version": "0.16.0",
+      "date": "2024-09-26",
+      "tag": "v0.16.0",
+      "file": "releases/0.16.0.json",
+      "entryCount": 10,
+      "sourceKind": "external",
+      "sha256": "6786f11676e4281dfa17248cef0ee157245c2d142ee64ee49f37ea84a02765f1"
+    },
+    {
+      "version": "0.15.1",
+      "date": "2024-03-24",
+      "tag": "v0.15.1",
+      "file": "releases/0.15.1.json",
+      "entryCount": 7,
+      "sourceKind": "external",
+      "sha256": "eea15c6772325c6d7d24d27e6fe601a500475494a0d4ce02eb7030da1be90841"
+    },
+    {
+      "version": "0.15.0",
+      "date": "2023-10-31",
+      "tag": "v0.15.0",
+      "file": "releases/0.15.0.json",
+      "entryCount": 5,
+      "sourceKind": "external",
+      "sha256": "5a3967a9ba02df6adab3f92a69f42f4dea4c8fd82513e468b2cad7c03ddedea0"
+    },
+    {
+      "version": "0.14.0",
+      "date": "2023-07-20",
+      "tag": "v0.14.0",
+      "file": "releases/0.14.0.json",
+      "entryCount": 5,
+      "sourceKind": "external",
+      "sha256": "2c5208da7b55228661466bbb3106997ac290bac35832067f7136c0975d47621c"
+    },
+    {
+      "version": "0.13.0",
+      "date": "2023-03-24",
+      "tag": "v0.13.0",
+      "file": "releases/0.13.0.json",
+      "entryCount": 1,
+      "sourceKind": "external",
+      "sha256": "c130c8b14cfef2d5ffc9ca5ae149fe7ba9e5a0cb2925ea6d685c3d537365a7c0"
+    },
+    {
+      "version": "0.12.0",
+      "date": "2023-03-11",
+      "tag": "v0.12.0",
+      "file": "releases/0.12.0.json",
+      "entryCount": 10,
+      "sourceKind": "changelog",
+      "sha256": "aed46f8c594d2976ff5d68626cb2606d3680f53fdc6d4d3b114180de500e1870"
+    },
+    {
+      "version": "0.11.1",
+      "date": "2022-10-01",
+      "tag": "v0.11.1",
+      "file": "releases/0.11.1.json",
+      "entryCount": 5,
+      "sourceKind": "changelog",
+      "sha256": "39987dde250435cac6ffb0526765e1af22ba164a201e28c9b15b63b6a6e630a3"
+    },
+    {
+      "version": "0.11.0",
+      "date": "2022-09-11",
+      "tag": "v0.11.0",
+      "file": "releases/0.11.0.json",
+      "entryCount": 6,
+      "sourceKind": "changelog",
+      "sha256": "5a255fc8f4044ee79e46f0f3cd4b840a234400ac0cfc2bf99a2b3afbc42afb18"
+    },
+    {
+      "version": "0.10.0",
+      "date": "2022-04-24",
+      "tag": "v0.10.0",
+      "file": "releases/0.10.0.json",
+      "entryCount": 11,
+      "sourceKind": "changelog",
+      "sha256": "33dfed0b0dc5d1455381d709d9754a4538d2ed2f12383fca251efcd1f3bbfa39"
+    },
+    {
+      "version": "0.9.0",
+      "date": "2021-10-14",
+      "tag": "v0.9.0",
+      "file": "releases/0.9.0.json",
+      "entryCount": 4,
+      "sourceKind": "changelog",
+      "sha256": "4fd624a17a8878a308264ce9dbaca3260b20bb8c41149b8b43b64a53e0fb4d13"
+    },
+    {
+      "version": "0.8.0",
+      "date": "2021-07-17",
+      "tag": "v0.8.0",
+      "file": "releases/0.8.0.json",
+      "entryCount": 2,
+      "sourceKind": "changelog",
+      "sha256": "e6a4d7823c7dd737fc47540a247b65f0be03d7053c672f84348ea2542f3eaf2f"
+    },
+    {
+      "version": "0.7.0",
+      "date": "2021-05-24",
+      "tag": "v0.7.0",
+      "file": "releases/0.7.0.json",
+      "entryCount": 4,
+      "sourceKind": "changelog",
+      "sha256": "9815d123ac6a692c07363160532ce43a4987017fd49ccc3a2ba15bb324bc2e88"
+    },
+    {
+      "version": "0.6.0",
+      "date": "2021-04-10",
+      "tag": "v0.6.0",
+      "file": "releases/0.6.0.json",
+      "entryCount": 6,
+      "sourceKind": "changelog",
+      "sha256": "96e7ddb5e03db19d389df6912a2df91e299602cfbb4a3eabce196f867e5068cb"
+    },
+    {
+      "version": "0.5.0",
+      "date": "2021-02-28",
+      "tag": "v0.5.0",
+      "file": "releases/0.5.0.json",
+      "entryCount": 6,
+      "sourceKind": "changelog",
+      "sha256": "582621aa1c5dfc803738181fcf01361d0b00a44d042bed7b50d611ad89098122"
+    },
+    {
+      "version": "0.4.0",
+      "date": "2021-02-11",
+      "tag": "v0.4.0",
+      "file": "releases/0.4.0.json",
+      "entryCount": 13,
+      "sourceKind": "changelog",
+      "sha256": "8b81eab48b9e071313a1fb6a7e094913dea3427de976538120f3961f0c85768e"
+    },
+    {
+      "version": "0.2.0",
+      "date": "2020-09-27",
+      "tag": "v0.2.0",
+      "file": "releases/0.2.0.json",
+      "entryCount": 3,
+      "sourceKind": "changelog",
+      "sha256": "79793f338e0e9c2325a49b8a23832cc9be9831de28bbb2fdc8c95f9fe0b9b975"
+    },
+    {
+      "version": "0.1.0",
+      "date": "2020-09-12",
+      "tag": "v0.1.0",
+      "file": "releases/0.1.0.json",
+      "entryCount": 3,
+      "sourceKind": "changelog",
+      "sha256": "c0c87510735f45abd296f8b3aed3b64b8066094e51ca116726fa476649b9260e"
+    },
+    {
+      "version": "0.0.2",
+      "date": "2020-09-06",
+      "tag": "v0.0.2",
+      "file": "releases/0.0.2.json",
+      "entryCount": 2,
+      "sourceKind": "changelog",
+      "sha256": "6d4d1565abf0692198b8587d70d1085a58994b0834b68e2ce3d4ad44f8a8b6fa"
+    },
+    {
+      "version": "0.0.1",
+      "date": "2020-09-05",
+      "tag": "v0.0.1",
+      "file": "releases/0.0.1.json",
+      "entryCount": 21,
+      "sourceKind": "changelog",
+      "sha256": "d9cc49f2db27e9864ca3c85b88fc408338017ddf2bf8dbf8566f09ce18bb6321"
+    }
+  ]
+}

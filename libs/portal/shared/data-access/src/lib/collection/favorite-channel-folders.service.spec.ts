@@ -461,6 +461,31 @@ describe.each(['browser', 'electron'])(
             expect(service.folderOf(otherSource)).toBe(folder);
         });
 
+        it('keeps a channel filed when a movie with its provider id leaves favorites', async () => {
+            const service = open();
+            const folder = await service.create('Synthetic folder');
+            await service.move([xtream], folder);
+            const memberships = TestBed.inject(FavoriteChannelMembershipEvents);
+
+            memberships.notify({
+                sourceType: 'xtream',
+                playlistId: xtream.playlistId,
+                contentType: 'movie',
+                xtreamId: 18,
+            });
+            await service.unfile([]);
+            expect(service.folderOf(xtream)).toBe(folder);
+
+            memberships.notify({
+                sourceType: 'xtream',
+                playlistId: xtream.playlistId,
+                contentType: 'live',
+                xtreamId: 18,
+            });
+            await service.unfile([]);
+            expect(service.folderOf(xtream)).toBeNull();
+        });
+
         it('handles storage notifications only for the active browser document', async () => {
             const service = open();
             const original = await service.create('Original folder');

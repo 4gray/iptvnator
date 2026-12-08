@@ -1,6 +1,6 @@
 :host {
     display: flex;
-    margin: 10px;
+    margin: var(--app-space-2-5);
     justify-content: center;
 }
 
@@ -11,15 +11,15 @@ form {
 .loading-container {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .derive-device-ids {
-    margin: 4px 0 12px;
+    margin: var(--app-space-1) 0 var(--app-space-3);
 }
 
 .derive-device-ids__note {
-    margin: 4px 0 0;
+    margin: var(--app-space-1) 0 0;
     color: var(--mat-sys-on-surface-variant);
     font-size: var(--app-text-xs);
     line-height: 1.45;

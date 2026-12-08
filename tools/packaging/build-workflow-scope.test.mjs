@@ -101,6 +101,11 @@ test(
             path.join(repo, 'tools/packaging/pr-e2e-scope.mjs')
         );
 
+        fs.copyFileSync(
+            new URL('./local-tooling-scope.mjs', import.meta.url),
+            path.join(repo, 'tools/packaging/local-tooling-scope.mjs')
+        );
+
         const output = path.join(root, 'output');
         const env = {
             ...Object.fromEntries(

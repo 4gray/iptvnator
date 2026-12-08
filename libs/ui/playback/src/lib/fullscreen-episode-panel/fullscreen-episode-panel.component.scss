@@ -24,7 +24,7 @@
 
 .episode-panel__tabs {
     flex-shrink: 0;
-    padding: 10px 12px 8px;
+    padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-2);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     // The season tabs read the app's text/tag tokens, which the light theme
     // resolves to dark ink. This panel is always dark, so they are pinned to
@@ -42,8 +42,8 @@
 .episode-panel__season {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 0 4px 10px;
+    gap: var(--app-space-3);
+    margin: 0 var(--app-space-1) var(--app-space-2-5);
 }
 
 .episode-panel__season-poster {
@@ -58,7 +58,7 @@
 
 .episode-panel__season-meta {
     display: grid;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
 }
 
@@ -77,12 +77,12 @@
     // Positioned so a row's offsetTop is measured against this scroll box.
     position: relative;
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     align-content: start;
     flex: 1;
     min-height: 0;
     margin: 0;
-    padding: 8px;
+    padding: var(--app-space-2);
     list-style: none;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -97,8 +97,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 28px 12px;
+    gap: var(--app-space-2-5);
+    padding: 28px var(--app-space-3);
     color: rgba(255, 255, 255, 0.6);
     font-size: var(--app-text-md);
 
@@ -114,7 +114,7 @@
 .episode-panel__retry {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     padding: 7px 14px;
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 999px;
@@ -145,10 +145,10 @@
 
 .episode-panel__item {
     display: flex;
-    gap: 12px;
+    gap: var(--app-space-3);
     align-items: flex-start;
     width: 100%;
-    padding: 8px;
+    padding: var(--app-space-2);
     border: 0;
     border-radius: 10px;
     background: transparent;
@@ -254,13 +254,13 @@
     gap: 3px;
     min-width: 0;
     flex: 1;
-    padding-top: 2px;
+    padding-top: var(--app-space-0-5);
 }
 
 .episode-panel__label {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
     align-items: center;
     font-size: var(--app-text-xs);
     font-weight: 700;

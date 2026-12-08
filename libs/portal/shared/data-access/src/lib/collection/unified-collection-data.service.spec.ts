@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { FavoriteChannelFoldersService } from './favorite-channel-folders.service';
+import { FavoriteVodListsService } from './favorite-vod-lists.service';
 import { UnifiedCollectionDataService } from './unified-collection-data.service';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
@@ -33,6 +34,7 @@ describe('favorite channel assignments in unified collections', () => {
         getRecentItems: jest.fn(),
     };
     const folders = { unfile: jest.fn() };
+    const lists = { forget: jest.fn() };
     let service: UnifiedCollectionDataService;
 
     beforeEach(async () => {
@@ -47,6 +49,7 @@ describe('favorite channel assignments in unified collections', () => {
                 },
                 { provide: UnifiedRecentDataService, useValue: recentData },
                 { provide: FavoriteChannelFoldersService, useValue: folders },
+                { provide: FavoriteVodListsService, useValue: lists },
             ],
         });
         service = TestBed.inject(UnifiedCollectionDataService);
@@ -90,7 +93,8 @@ describe('favorite channel assignments in unified collections', () => {
             live,
             movie,
         ]);
-        expect(folders.unfile).toHaveBeenLastCalledWith([live, movie]);
+        expect(folders.unfile).toHaveBeenLastCalledWith([live]);
+        expect(lists.forget).toHaveBeenCalledWith([movie]);
     });
 
     it('keeps assignments when a delayed mutation was canceled', async () => {
@@ -151,5 +155,18 @@ describe('favorite channel assignments in unified collections', () => {
         await service.clearFavorites([movie]);
         expect(favoritesData.clearFavorites).toHaveBeenCalledWith([movie]);
         expect(folders.unfile).not.toHaveBeenCalled();
+        expect(lists.forget).toHaveBeenCalledWith([movie]);
+    });
+
+    it('takes a removed film out of its lists and keeps them when the list storage fails', async () => {
+        lists.forget.mockRejectedValueOnce(
+            new Error('Synthetic list storage failure')
+        );
+        await expect(
+            service.removeItem('favorites', movie)
+        ).resolves.toBeUndefined();
+        expect(lists.forget).toHaveBeenCalledWith([movie]);
+        expect(folders.unfile).not.toHaveBeenCalled();
+        expect(service.allItems()).toEqual([live]);
     });
 });

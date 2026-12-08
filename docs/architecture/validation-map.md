@@ -21,6 +21,16 @@ branch commit instead of the PR merge commit. Verify each run's head SHA before
 using its result as evidence. Docker validation can use
 `gh workflow run docker.yml --ref <branch> -f push=false`.
 
+## Local execution budget
+
+Use `pnpm run check:local -- <command> [arguments...]` for heavy local checks
+across worktrees. `pr:check` already takes the slot. Repair rounds use targeted
+checks; the full gate runs on the final reviewed candidate before publication.
+See [local resource budget](../development/agent-workflow.md#local-resource-budget)
+and [review sequence](../development/agent-workflow.md#review-and-push).
+The wrapper changes local scheduling only; CI selection and required checks
+are unchanged.
+
 ## Fast validation before expensive PR checks
 
 CI runs `Fast gates` (the PR release-note gate, workflow lint, and journey/E2E
@@ -30,9 +40,7 @@ production byte-budget build, performance journeys, and PR E2E depend directly
 on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
 `tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
-unit-test-only PRs (outside `apps/*-e2e/`). It also excludes the local
-`tools/coverage/check-before-pr.mjs` script and its test. The
-`cross-platform-e2e` label still opts a PR changing that script into E2E.
+unit-test-only PRs (outside `apps/*-e2e/`), plus the known local tooling below.
 Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
 E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
 window/chrome shell, shortcut, or capability adapters (or diffs referencing
@@ -42,6 +50,18 @@ the full Ubuntu/macOS/Windows matrix and Windows hosted-server smoke. Master
 pushes and manual E2E dispatches always run the full cross-platform matrix.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
+
+For PR E2E and Electron packaging, `tools/packaging/local-tooling-scope.mjs`
+recognizes only the local preflight and resource-wrapper scripts and their tests.
+It also compares committed `HEAD^1` and `HEAD` JSON: root `package.json` changes
+may affect only `scripts.pr:check` and `scripts.check:local`; changes to
+`tools/skills/project.json` may affect only its `test` and `lint` targets.
+Every other JSON field must be unchanged. Missing/unreadable snapshots or invalid
+JSON retain the existing checks. Mixed PRs still select checks for every other
+changed path, including the old path of a rename. Other tooling is not excluded.
+The `cross-platform-e2e` label opts local tooling back into the full E2E matrix.
+Lint, typechecks and tooling tests remain enabled; master and manual runs retain
+their existing behavior. Regression fixtures run through `packaging:test`.
 
 Packaging stays independent to protect rolling draft publication from CI
 cancellation. Selected packaging PRs run affected lint and entry-point

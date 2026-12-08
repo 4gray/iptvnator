@@ -8,9 +8,9 @@
 
 .player-shell {
     display: grid;
-    gap: 16px;
-    padding: 16px;
-    margin-top: 8px;
+    gap: var(--app-space-4);
+    padding: var(--app-space-4);
+    margin-top: var(--app-space-2);
     border-radius: 16px;
     border: 1px solid var(--app-widget-border);
     background: var(--app-widget-bg);
@@ -18,7 +18,7 @@
 
 .player-shell__header {
     display: grid;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Allow the nowrap title to shrink instead of widening the grid track
     // and pushing the actions out of the viewport.
     min-width: 0;
@@ -34,7 +34,7 @@
 .player-shell__title-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
+    gap: var(--app-space-3);
     align-items: center;
     justify-content: space-between;
     min-width: 0;
@@ -42,7 +42,7 @@
 
 .player-shell__heading {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     min-width: 0;
 }
 
@@ -66,7 +66,7 @@
 .player-shell__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
     justify-content: flex-end;
     align-items: center;
     min-width: 0;
@@ -133,7 +133,7 @@
     // Insets the docked player and the rail from the stage edges; the player
     // keeps sizing itself as the largest 16:9 box fitting the (now smaller)
     // content height.
-    padding: 12px;
+    padding: var(--app-space-3);
 }
 
 .player-shell__rail {

@@ -116,9 +116,7 @@ describe('favorite folders view', () => {
     const originalElementFromPoint = document.elementFromPoint;
     const originalCss = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
     const desktopQuery = '(min-width: 641px) and (pointer: fine)';
-    const phoneQuery = '(max-width: 640px)';
     let desktopMedia: MediaQueryList;
-    let phoneMedia: MediaQueryList;
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -126,10 +124,7 @@ describe('favorite folders view', () => {
         assignments.set({});
         folded.set(false);
         desktopMedia = mediaQuery(true, desktopQuery);
-        phoneMedia = mediaQuery(false, phoneQuery);
-        window.matchMedia = jest.fn((query) =>
-            query === desktopQuery ? desktopMedia : phoneMedia
-        );
+        window.matchMedia = jest.fn(() => desktopMedia);
         document.elementFromPoint = jest.fn();
         Object.defineProperty(globalThis, 'CSS', {
             configurable: true,
@@ -559,9 +554,8 @@ describe('favorite folders view', () => {
         expect(store.move).toHaveBeenCalledTimes(1);
     });
 
-    it('updates drag eligibility and phone layout when the media queries change', () => {
+    it('updates drag eligibility when the desktop media query changes', () => {
         const stopDesktop = jest.spyOn(desktopMedia, 'removeEventListener');
-        const stopPhone = jest.spyOn(phoneMedia, 'removeEventListener');
         folders.set([news]);
         fixture.detectChanges();
         const event = new MouseEvent('mousemove');
@@ -569,15 +563,10 @@ describe('favorite folders view', () => {
         view.startDrag(evening);
         expect(view.destinationAt(event)).toBe(news.id);
         expect(view.canDragToFolder()).toBe(true);
-        expect(view.phoneLayout()).toBe(false);
 
         desktopMedia.dispatchEvent(
             Object.assign(new Event('change'), { matches: false })
         );
-        phoneMedia.dispatchEvent(
-            Object.assign(new Event('change'), { matches: true })
-        );
-        expect(view.phoneLayout()).toBe(true);
         expect(view.canDragToFolder()).toBe(false);
         expect(view.destinationAt(event)).toBeNull();
 
@@ -586,7 +575,6 @@ describe('favorite folders view', () => {
             'change',
             expect.any(Function)
         );
-        expect(stopPhone).toHaveBeenCalledWith('change', expect.any(Function));
     });
 
     it('keeps channels outside a reordered folder in their original positions', () => {
