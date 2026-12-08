@@ -615,6 +615,13 @@ for (const theme of ['light', 'dark']) {
             groupViewport.locator('.channel-list-item.active')
         ).toBeInViewport();
         await expect(groupViewport).toBeFocused();
+        await groups
+            .getByRole('button', { name: 'Search groups', exact: true })
+            .click();
+        await groups
+            .getByRole('button', { name: 'Show playing channel', exact: true })
+            .click();
+        await expect(groups.locator('.groups-nav-search input')).toHaveCount(0);
 
         await search.fill('no-matching-station');
         await expect(

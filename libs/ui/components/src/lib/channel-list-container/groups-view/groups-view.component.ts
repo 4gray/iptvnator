@@ -576,9 +576,7 @@ export class GroupsViewComponent {
         if (!url || groupKey === null || !this.canRevealPlayingChannel()) {
             return;
         }
-        if (this.localGroupSearchTerm().trim()) {
-            this.closeGroupSearch();
-        }
+        this.closeGroupSearch();
         const targetGroup = this.workspaceFilteredGroups().find(
             (group) => group.key === groupKey
         );

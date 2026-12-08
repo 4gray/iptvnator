@@ -1223,6 +1223,22 @@ describe('GroupsViewComponent', () => {
             }
         });
 
+        it.each(['', '   '])(
+            'closes an empty local group search when revealing (%j)',
+            (localSearch) => {
+                setInputs({ activeChannelUrl: dailyBulletin.url });
+                component.toggleGroupSearch();
+                component.updateGroupSearchTerm(localSearch);
+                fixture.detectChanges();
+                expect(component.isGroupSearchOpen()).toBe(true);
+
+                component.revealPlayingChannel();
+
+                expect(component.isGroupSearchOpen()).toBe(false);
+                expect(component.localGroupSearchTerm()).toBe('');
+            }
+        );
+
         it('keeps the search term when the target group already matches the playing channel', () => {
             // Both 'Daily Bulletin' (News) and 'Match Night' (Sports) match 'i'.
             setInputs({
