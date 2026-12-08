@@ -5,6 +5,10 @@ import {
     moveItemInArray,
 } from '@angular/cdk/drag-drop';
 import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
+import {
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -28,13 +32,22 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
 import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
-import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
+import {
+    buildChannelEpgMetadataMap,
+    isM3uChannelListFastPathEnabled,
+} from '../epg-enrichment.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { APP_ICONS } from '../../app-icons/app-icons';
+
+/**
+ * Favorites longer than this render through a virtual viewport. Shorter lists
+ * keep every row in the DOM, so a drag can autoscroll across the whole list.
+ */
+export const FAVORITES_VIRTUAL_SCROLL_THRESHOLD = 60;
 
 @Component({
     selector: 'app-favorites-view',
@@ -48,6 +61,7 @@ import { APP_ICONS } from '../../app-icons/app-icons';
         ChannelListItemComponent,
         DragDropModule,
         MatIconModule,
+        ScrollingModule,
         TranslatePipe,
     ],
 })
@@ -67,6 +81,7 @@ export class FavoritesViewComponent {
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    private readonly viewport = viewChild(CdkVirtualScrollViewport);
     readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
 
     /** Favorite channels */
@@ -83,6 +98,7 @@ export class FavoritesViewComponent {
     /** Whether to show EPG data */
     readonly shouldShowEpg = input.required<boolean>();
     readonly openOnDoubleClick = input(false);
+    readonly itemSize = input(68);
 
     /** Currently active channel URL */
     readonly activeChannelUrl = input<string | undefined>();
@@ -105,6 +121,11 @@ export class FavoritesViewComponent {
     readonly hasSearchTerm = computed(
         () => this.searchTerm().trim().length > 0
     );
+    /** Read once: the M3U fast-path kill switch keeps every row. */
+    private readonly fastPath = isM3uChannelListFastPathEnabled();
+    /** First rendered index when the current drag started. */
+    private dragRangeStart = 0;
+
     readonly filteredFavorites = computed(() => {
         const favorites = this.favorites();
         const term = foldSearchText(this.searchTerm().trim());
@@ -119,6 +140,12 @@ export class FavoritesViewComponent {
             ).includes(term)
         );
     });
+
+    readonly virtualScroll = computed(
+        () =>
+            this.fastPath &&
+            this.filteredFavorites().length > FAVORITES_VIRTUAL_SCROLL_THRESHOLD
+    );
 
     /**
      * Side-car EPG metadata keyed by channel EPG lookup key. Rebuilt every
@@ -200,13 +227,24 @@ export class FavoritesViewComponent {
         ChannelDetailsDialogComponent.open(this.dialog, channel);
     }
 
+    onDragStarted(): void {
+        this.dragRangeStart = this.viewport()?.getRenderedRange().start ?? 0;
+    }
+
     onDrop(event: CdkDragDrop<Channel[]>): void {
         if (this.hasSearchTerm()) {
             return;
         }
 
+        // In the virtual viewport the drop list only sees the rendered rows,
+        // so its indices start at the first rendered one.
+        const offset = this.viewport() ? this.dragRangeStart : 0;
         const favorites = [...this.favorites()];
-        moveItemInArray(favorites, event.previousIndex, event.currentIndex);
+        moveItemInArray(
+            favorites,
+            event.previousIndex + offset,
+            event.currentIndex + offset
+        );
         this.favoritesReordered.emit(favorites.map((item) => item.url));
     }
 }

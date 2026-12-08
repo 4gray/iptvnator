@@ -14,3 +14,12 @@
 .channel-list {
     overflow-x: hidden;
 }
+
+.scroll-viewport {
+    width: 100%;
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+}
