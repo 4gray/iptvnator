@@ -52,11 +52,15 @@ class StubLiveTabComponent {
 const EMPTY_STATE = '[data-test-id="collection-playlist-scope-empty"]';
 
 describe('collection playlist-scope empty state', () => {
-    const favoritesData = { getFavorites: jest.fn() };
+    const favoritesData = {
+        getFavorites: jest.fn(),
+        removeFavorite: jest.fn(),
+    };
     let fixture: ComponentFixture<UnifiedCollectionPageComponent>;
 
     beforeEach(async () => {
         favoritesData.getFavorites.mockReset().mockResolvedValue([]);
+        favoritesData.removeFavorite.mockReset();
         const paramMap = convertToParamMap({ id: 'playlist-1' });
         const queryParamMap = convertToParamMap({});
         const route = {
@@ -155,26 +159,69 @@ describe('collection playlist-scope empty state', () => {
         fixture.detectChanges();
     }
 
-    it('offers All playlists when the playlist scope is empty', async () => {
-        await render();
+    it.each(['movie', 'series'] as const)(
+        'offers All playlists after removing the last %s with folders enabled',
+        async (contentType) => {
+            const item = {
+                uid: `xtream::playlist-1::${contentType}:42`,
+                name: 'Synthetic saved item',
+                contentType,
+                sourceType: 'xtream' as const,
+                playlistId: 'playlist-1',
+                playlistName: 'Synthetic source',
+                xtreamId: 42,
+            };
+            favoritesData.getFavorites.mockResolvedValueOnce([item]);
+            favoritesData.removeFavorite.mockResolvedValueOnce(true);
+            fixture.componentRef.setInput('portalType', 'xtream');
+            fixture.componentRef.setInput('enableFavoriteFolders', true);
+            await render();
+            const grid = fixture.debugElement.query(
+                By.css('app-unified-grid-tab')
+            );
+            expect(grid).not.toBeNull();
+            grid.triggerEventHandler('removeItem', item);
+            await render();
+            expect(favoritesData.removeFavorite).toHaveBeenCalledWith(item);
+            const empty = fixture.debugElement.query(By.css(EMPTY_STATE));
+            expect(empty).not.toBeNull();
+            empty.triggerEventHandler('action');
+            await render();
+            expect(fixture.componentInstance.scope()).toBe('all');
+        }
+    );
 
-        const emptyState = fixture.debugElement.query(By.css(EMPTY_STATE));
-        expect(emptyState).not.toBeNull();
-        expect(emptyState.componentInstance.heading()).toBe(
-            'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_TITLE'
-        );
+    it.each(['favorites', 'recent'] as const)(
+        'offers All playlists when the %s playlist scope is empty',
+        async (mode) => {
+            fixture.componentRef.setInput('mode', mode);
+            await render();
 
-        emptyState.triggerEventHandler('action');
-        await render();
+            const emptyState = fixture.debugElement.query(By.css(EMPTY_STATE));
+            expect(emptyState).not.toBeNull();
+            expect(emptyState.componentInstance.heading()).toBe(
+                mode === 'favorites'
+                    ? 'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_TITLE'
+                    : 'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_TITLE'
+            );
+            expect(emptyState.componentInstance.description()).toBe(
+                mode === 'favorites'
+                    ? 'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_BODY'
+                    : 'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_BODY'
+            );
 
-        expect(fixture.componentInstance.scope()).toBe('all');
-        expect(favoritesData.getFavorites).toHaveBeenLastCalledWith(
-            'all',
-            'playlist-1',
-            'm3u'
-        );
-        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
-    });
+            emptyState.triggerEventHandler('action');
+            await render();
+
+            expect(fixture.componentInstance.scope()).toBe('all');
+            expect(
+                mode === 'favorites'
+                    ? favoritesData.getFavorites
+                    : TestBed.inject(UnifiedRecentDataService).getRecentItems
+            ).toHaveBeenLastCalledWith('all', 'playlist-1', 'm3u');
+            expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        }
+    );
 
     it('hands focus to the scope toggle after the empty-state action', async () => {
         favoritesData.getFavorites.mockImplementation(async (scope) =>
