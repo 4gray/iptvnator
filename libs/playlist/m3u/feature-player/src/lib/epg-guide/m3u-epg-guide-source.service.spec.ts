@@ -542,6 +542,34 @@ describe('M3uEpgGuideSourceService', () => {
             );
         });
 
+        it('rejects an archive row after its group disappears and restores catch-up when it returns', () => {
+            const catalog = channels().map((channel, index) => ({
+                ...channel,
+                group: { title: index === 0 ? 'News' : 'Sports' },
+            }));
+            channels.set(catalog);
+            service.setScope('group:News');
+            const oldRow = service.channels()[0];
+            const past = timedProgram('shift.tv', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            // The host removes a hidden/locked group while its dialog is open.
+            channels.set(catalog.slice(1));
+            expect(service.scopeId()).toBe('all');
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(false);
+            service.catchUp.watch(oldRow, past, service.channels());
+            expect(dispatch).not.toHaveBeenCalled();
+
+            channels.set(catalog);
+            expect(service.scopeId()).toBe('group:News');
+            const restored = service.channels()[0];
+            expect(service.catchUp.canWatch(restored, past)).toBe(true);
+            service.catchUp.watch(restored, past, service.channels());
+            expect(dispatch).toHaveBeenLastCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past })
+            );
+        });
+
         it('rejects a stale duplicate row even when refresh reuses its row id', () => {
             const first = makeChannel('duplicate', {
                 catchup: {
