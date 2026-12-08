@@ -342,6 +342,13 @@ export class VideoPlayerComponent
     private readonly hiddenGroupTitleSet = computed(
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
+    private readonly visibilityRevision$ = toObservable(
+        computed(() => [
+            this.parentalLock.version?.() ?? 0,
+            this.parentalLock.withholdsEverything?.() ?? false,
+            this.hiddenGroupTitleSet(),
+        ] as const)
+    );
 
     /** Rows the guide may show: live channels outside locked or hidden groups. */
     readonly guideChannels = computed(() => {
@@ -1045,6 +1052,7 @@ export class VideoPlayerComponent
             this.channels$,
             this.store.select(selectActive),
             this.store.select(selectCurrentEpgProgram).pipe(startWith(null)),
+            this.visibilityRevision$.pipe(startWith(null)),
         ]).subscribe(([channels, activeChannel, epgProgram]) => {
             const remoteControl = this.remoteControlBridge;
             if (!remoteControl?.updateRemoteControlStatus) {

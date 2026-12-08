@@ -82,6 +82,11 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
     const lockVersion = signal(0);
     const withholdsEverything = signal(false);
     const lockedGroups = signal(new Set<string>());
+    let runtimeCapabilities: {
+        supportsEpg: boolean;
+        isElectron: boolean;
+        supportsRemoteControl: boolean;
+    };
 
     const newsChannel = makeChannelInGroup('news-1', 'News');
     const hiddenChannel = makeChannelInGroup('hidden-1', 'Trash');
@@ -108,6 +113,11 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
         showCaptions.set(false);
         stripCountryPrefix.set(false);
         externalSession.set(null);
+        runtimeCapabilities = {
+            supportsEpg: true,
+            isElectron: false,
+            supportsRemoteControl: false,
+        };
 
         const catalog = [newsChannel, hiddenChannel, lockedChannel, sportsChannel];
         channels.set(catalog);
@@ -144,11 +154,7 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
                 { provide: DataService, useValue: dataServiceMock },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: {
-                        supportsEpg: true,
-                        isElectron: false,
-                        supportsRemoteControl: false,
-                    },
+                    useValue: runtimeCapabilities,
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
                 { provide: EpgService, useValue: epgServiceMock },
@@ -307,5 +313,60 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
                 startPlayback: true,
             })
         );
+    });
+
+    it('re-publishes remote channelNumber when hidden or locked groups change', async () => {
+        const updateRemoteControlStatus = jest.fn();
+        const prevElectron = (window as unknown as Record<string, unknown>)[
+            'electron'
+        ];
+        (window as unknown as Record<string, unknown>)['electron'] = {
+            updateRemoteControlStatus,
+        };
+        runtimeCapabilities.supportsRemoteControl = true;
+
+        try {
+            activeChannel.set(sportsChannel);
+            activeChannel$.next(sportsChannel);
+            await fixture.whenStable();
+
+            expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    channelName: sportsChannel.name,
+                    channelNumber: 2,
+                })
+            );
+
+            // Unlocking 'Adult' shifts sportsChannel from #2 to #3
+            updateRemoteControlStatus.mockClear();
+            lockedGroups.set(new Set());
+            lockVersion.update((v) => v + 1);
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    channelNumber: 3,
+                })
+            );
+
+            // Unhiding 'Trash' shifts sportsChannel from #3 to #4
+            updateRemoteControlStatus.mockClear();
+            activePlaylistMeta.set({
+                ...activePlaylistMeta()!,
+                hiddenGroupTitles: [],
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    channelNumber: 4,
+                })
+            );
+        } finally {
+            (window as unknown as Record<string, unknown>)['electron'] =
+                prevElectron;
+        }
     });
 });
