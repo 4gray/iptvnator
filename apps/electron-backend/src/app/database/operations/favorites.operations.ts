@@ -111,10 +111,7 @@ export async function getFavoritesForBackup(
 }
 
 export async function getGlobalFavorites(db: AppDatabase) {
-    const favorites = await selectFavoriteRows(db);
-    return favorites
-        .filter((favorite) => favorite.type === 'live')
-        .slice(0, 300);
+    return selectFavoriteRows(db, undefined, false, 'live').limit(300);
 }
 
 export async function getAllGlobalFavorites(db: AppDatabase) {

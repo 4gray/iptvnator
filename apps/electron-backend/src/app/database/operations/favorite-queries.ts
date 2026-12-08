@@ -13,7 +13,8 @@ import {
 export function selectFavoriteRows(
     db: AppDatabase,
     playlistId?: string,
-    includeLocked = false
+    includeLocked = false,
+    contentType?: 'live' | 'movie' | 'series'
 ) {
     return (
         db
@@ -75,6 +76,9 @@ export function selectFavoriteRows(
                     playlistId === undefined
                         ? undefined
                         : eq(schema.favorites.playlistId, playlistId),
+                    contentType === undefined
+                        ? undefined
+                        : eq(schema.favorites.type, contentType),
                     includeLocked ? undefined : unlockedCategoryCondition()
                 )
             )

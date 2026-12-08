@@ -142,4 +142,63 @@ describe('PlaylistsService inventory reads', () => {
         await expect(freshRead).resolves.toEqual([added]);
         expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(2);
     });
+
+    it('uses metadata reads for getPlaylistsForAutoUpdate without loading full payloads', async () => {
+        const { electron, service, settle } = setup();
+        const autoRefreshM3u = {
+            ...source('auto-m3u'),
+            autoRefresh: true,
+        } as Playlist;
+        const manualM3u = {
+            ...source('manual-m3u'),
+            autoRefresh: false,
+        } as Playlist;
+
+        const pending = firstValueFrom(service.getPlaylistsForAutoUpdate());
+        await settle(0, [autoRefreshM3u, manualM3u]);
+
+        await expect(pending).resolves.toEqual([
+            expect.objectContaining({
+                _id: 'auto-m3u',
+                autoRefresh: true,
+            }),
+        ]);
+        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+        expect(electron.dbGetAppPlaylists).not.toHaveBeenCalled();
+    });
+
+    it('migrates Stalker flags using metadata reads and fetches only candidates', async () => {
+        const { electron, service } = setup();
+        const legacyStalker = {
+            _id: 'stalker-legacy',
+            title: 'Legacy Stalker',
+            macAddress: '00:1A:79:AA:BB:CC',
+            portalUrl: 'http://example.com/stalker_portal/c/',
+        } as Playlist;
+        const m3u = source('m3u-large');
+        const dbGetAppPlaylist = jest.fn(async (id: string) =>
+            id === 'stalker-legacy' ? legacyStalker : null
+        );
+        const dbUpsertAppPlaylists = jest.fn(async () => undefined);
+        Object.assign(electron, {
+            dbGetAppState: jest.fn(async (key: string) =>
+                key.includes('stalker') ? null : '1'
+            ),
+            dbGetAppPlaylistMetas: jest.fn(async () => [m3u, legacyStalker]),
+            dbGetAppPlaylist,
+            dbUpsertAppPlaylists,
+        });
+
+        await firstValueFrom(service.getAllPlaylists());
+
+        expect(electron.dbGetAppPlaylists).not.toHaveBeenCalled();
+        expect(dbGetAppPlaylist).toHaveBeenCalledTimes(1);
+        expect(dbGetAppPlaylist).toHaveBeenCalledWith('stalker-legacy');
+        expect(dbUpsertAppPlaylists).toHaveBeenCalledWith([
+            expect.objectContaining({
+                _id: 'stalker-legacy',
+                isFullStalkerPortal: true,
+            }),
+        ]);
+    });
 });

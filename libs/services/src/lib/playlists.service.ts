@@ -257,23 +257,17 @@ export class PlaylistsService {
         } as Playlist;
     }
 
-    private withExplicitLegacyStalkerPortalFlag(playlist: Playlist): Playlist {
-        return withExplicitStalkerPortalFlag(playlist);
-    }
-
     private collectStalkerMetadataMigrationUpdates(
         playlists: Playlist[]
     ): Playlist[] {
-        return playlists.reduce<Playlist[]>((updates, playlist) => {
-            const migratedPlaylist =
-                this.withExplicitLegacyStalkerPortalFlag(playlist);
-
-            if (migratedPlaylist !== playlist) {
-                updates.push(migratedPlaylist);
+        const updates: Playlist[] = [];
+        for (const playlist of playlists) {
+            const migrated = withExplicitStalkerPortalFlag(playlist);
+            if (migrated !== playlist) {
+                updates.push(migrated);
             }
-
-            return updates;
-        }, []);
+        }
+        return updates;
     }
 
     private readIndexedDbMigrationFlag(key: string): string | null {
@@ -307,23 +301,34 @@ export class PlaylistsService {
                 return;
             }
 
-            const storedPlaylists =
-                (await store.dbGetAppPlaylists()) as Playlist[];
-            const updates =
-                this.collectStalkerMetadataMigrationUpdates(storedPlaylists);
+            // Read lightweight metadata first so large M3U payloads are never
+            // deserialized during startup migration when no Stalker sources
+            // need updating; fall back to full rows if metas API is absent.
+            const isServer = this.storageBackend.kind() === 'server';
+            const rows = (
+                store.dbGetAppPlaylistMetas
+                    ? await store.dbGetAppPlaylistMetas()
+                    : await store.dbGetAppPlaylists()
+            ) as Playlist[];
+            const updates = this.collectStalkerMetadataMigrationUpdates(rows);
 
-            if (this.storageBackend.kind() === 'server') {
-                // Shared with other devices: each row is read again and
-                // written on that version, never over a newer copy. A
-                // conflict leaves the flag unset, so the next start retries.
+            if (isServer || store.dbGetAppPlaylistMetas) {
+                const toSave: Playlist[] = [];
                 for (const { _id } of updates) {
                     const fresh = await store.dbGetAppPlaylist(_id);
-                    const [update] = fresh
-                        ? this.collectStalkerMetadataMigrationUpdates([fresh])
-                        : [];
-                    if (update) {
-                        await store.dbUpsertAppPlaylist(update);
+                    const migrated =
+                        fresh && withExplicitStalkerPortalFlag(fresh);
+                    if (!migrated || migrated === fresh) {
+                        continue;
                     }
+                    if (isServer) {
+                        await store.dbUpsertAppPlaylist(migrated);
+                    } else {
+                        toSave.push(migrated);
+                    }
+                }
+                if (toSave.length > 0) {
+                    await store.dbUpsertAppPlaylists(toSave);
                 }
             } else if (updates.length > 0) {
                 await store.dbUpsertAppPlaylists(updates);
@@ -361,7 +366,7 @@ export class PlaylistsService {
                         next: (cursor) => {
                             try {
                                 const migratedPlaylist =
-                                    this.withExplicitLegacyStalkerPortalFlag(
+                                    withExplicitStalkerPortalFlag(
                                         cursor.value
                                     );
                                 if (migratedPlaylist !== cursor.value) {
@@ -1353,7 +1358,7 @@ export class PlaylistsService {
     }
 
     getPlaylistsForAutoUpdate() {
-        return this.getAllData().pipe(
+        return this.getAllPlaylists().pipe(
             map((playlists: Playlist[]) => {
                 return playlists
                     .filter((item) => item.autoRefresh)
