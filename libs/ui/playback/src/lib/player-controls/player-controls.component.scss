@@ -200,7 +200,8 @@
 // The Android session menu lives in the persistent fullscreen owner, above
 // engine remounts. Leave room for it as well as Stream info.
 :host(.player-controls-host--android) .player-controls__title {
-    padding-right: min(60%, 440px);
+    right: min(60%, 440px);
+    padding-right: 0;
 }
 
 .player-controls__title--visible {
@@ -731,7 +732,7 @@
 // same treatment as a phone viewport.
 @container player-controls (max-width: 719px) {
     :host(.player-controls-host--android) .player-controls__title {
-        padding-right: 128px;
+        right: 128px;
     }
 
     .player-controls__top-scrim {

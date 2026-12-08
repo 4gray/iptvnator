@@ -28,7 +28,7 @@ button[mat-flat-button] {
         min-width: 44px;
         width: 44px;
         height: 44px;
-        padding: 10px;
+        padding: var(--app-space-2-5);
 
         mat-icon {
             margin: 0;
