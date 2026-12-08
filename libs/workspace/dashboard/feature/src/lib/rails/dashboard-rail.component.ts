@@ -1,3 +1,4 @@
+import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
 import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import {
     AfterViewInit,
@@ -142,6 +143,8 @@ export interface DashboardRailImageFailure {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+    /** Rail chevron kill switch, read once per rail. */
+    readonly legacyChevronBlur = isLegacyRailChevronBlur();
     private readonly settingsStore = inject(SettingsStore);
 
     readonly label = input.required<string>();
