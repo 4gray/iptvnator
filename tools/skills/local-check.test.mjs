@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import {
     existsSync,
@@ -171,3 +172,42 @@ test(
         assert.ok(!state || state.startsWith('Z'), state);
     }
 );
+
+test('default lock uses shared temporary storage without writing to home', (t) => {
+    const f = fixture(t);
+    const unavailableHome = join(f.root, 'unavailable-home');
+    const preloader = join(f.root, 'os-fixture.mjs');
+    writeFileSync(
+        preloader,
+        `
+        import os from 'node:os';
+        import { syncBuiltinESMExports } from 'node:module';
+        os.homedir = () => ${JSON.stringify(unavailableHome)};
+        os.tmpdir = () => ${JSON.stringify(f.root)};
+        syncBuiltinESMExports();
+    `
+    );
+    const env = { ...f.env };
+    delete env.IPTVNATOR_LOCAL_CHECK_STATE_DIR;
+    const result = spawnSync(
+        process.execPath,
+        [
+            '--import',
+            preloader,
+            script,
+            process.execPath,
+            '-e',
+            "console.log('command started')",
+        ],
+        { env, encoding: 'utf8', timeout: 10000 }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /command started/);
+    assert.equal(existsSync(unavailableHome), false);
+    const state = join(
+        f.root,
+        `iptvnator-checks-${createHash('sha256').update(unavailableHome).digest('hex').slice(0, 16)}`
+    );
+    assert.ok(existsSync(state));
+    assert.equal(existsSync(join(state, 'local-check.lock')), false);
+});

@@ -1,13 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // One slot per OS user, shared by worktrees and independent clones. Keep lock
 // ownership outside the checkout so clean-worktree checks remain meaningful.
 const stateDirectory =
     process.env.IPTVNATOR_LOCAL_CHECK_STATE_DIR ??
-    join(homedir(), '.cache', 'iptvnator');
+    join(
+        tmpdir(),
+        `iptvnator-checks-${createHash('sha256').update(homedir()).digest('hex').slice(0, 16)}`
+    );
 const lock = join(stateDirectory, 'local-check.lock');
 const args = process.argv.slice(2);
 if (args[0] === '--') args.shift();
@@ -20,7 +24,7 @@ if (!command) {
 const ci = process.env.GITHUB_ACTIONS === 'true';
 let ownsLock = false;
 if (!ci) {
-    mkdirSync(join(lock, '..'), { recursive: true });
+    mkdirSync(join(lock, '..'), { recursive: true, mode: 0o700 });
     try {
         mkdirSync(lock);
         ownsLock = true;
