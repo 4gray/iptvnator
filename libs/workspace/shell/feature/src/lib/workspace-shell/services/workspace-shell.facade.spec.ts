@@ -803,7 +803,10 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.showContextPanel()).toBe(false);
 
         facade.currentUrl.set('/workspace/global-favorites');
+        // Clearing channel folders leaves the lists panel in place.
         folders.clear();
+        expect(facade.showContextPanel()).toBe(true);
+        folders.clear('lists');
         expect(facade.showContextPanel()).toBe(false);
     });
 
