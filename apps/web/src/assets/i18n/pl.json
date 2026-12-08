@@ -2421,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Brak ulubionych do wyświetlenia",
             "NO_PLAYLISTS_BODY": "Dodaj listę odtwarzania, aby zacząć zbierać ulubione z kanałów na żywo, filmów i seriali.",
             "NO_ITEMS_TITLE": "Brak ulubionych",
-            "NO_ITEMS_BODY": "Dotknij ikony gwiazdki przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
+            "NO_ITEMS_BODY": "Dotknij ikony serca przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
+            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych na tej liście odtwarzania",
+            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą je mieć. Przełącz na Wszystkie listy odtwarzania, aby je zobaczyć.",
             "UNKNOWN_CHANNEL": "Nieznany kanał"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Jeszcze nic nie oglądano",
             "NO_PLAYLISTS_BODY": "Dodaj listę odtwarzania, a historia oglądania pojawi się tutaj.",
             "NO_ITEMS_TITLE": "Jeszcze nic nie oglądano",
-            "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj."
+            "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj.",
+            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano na tej liście odtwarzania",
+            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą mieć historię. Przełącz na Wszystkie listy odtwarzania, aby ją zobaczyć."
         },
         "SWITCHER": {
             "SEARCH": "Znajdź playlistę…",

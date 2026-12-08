@@ -75,11 +75,38 @@
         </div>
     }
 } @else {
+    <!-- "This playlist" holds nothing while other sources may: the scoped
+         empty state replaces the tabs, or fills the live tab beside the
+         folder rail where folders are on. -->
+    @let playlistScopeEmpty =
+        showScopeToggle() &&
+        scope() === 'playlist' &&
+        !workspaceSearchTerm() &&
+        !hasLive() &&
+        !hasMovies() &&
+        !hasSeries();
     @let headerInRail =
         enableFavoriteFolders() &&
         selectedContentType() === 'live' &&
         !folderView.phoneLayout() &&
         !isSidebarCollapsed();
+    <!-- "This playlist" can be empty while other sources hold items: say so
+         and offer the wider scope, instead of the "nothing saved yet" copy. -->
+    <ng-template #scopeEmptyState>
+        <app-state-view
+            data-test-id="collection-playlist-scope-empty"
+            data-scope-focus-origin
+            [icon]="emptyStateIcon()"
+            [heading]="labels.playlistEmptyTitleKey() | translate"
+            [description]="labels.playlistEmptyBodyKey() | translate"
+            [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
+            actionIcon="public"
+            (action)="onScopeChange('all')"
+            [secondaryLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+            secondaryIcon="space_dashboard"
+            (secondaryAction)="goToDashboard()"
+        />
+    </ng-template>
     <ng-template #collectionHeader>
         <div
             class="collection-header"
@@ -294,6 +321,12 @@
                         (restoreSidebarRequested)="toggleSidebar(true)"
                     >
                         <ng-container
+                            ngProjectAs="[unifiedLiveEmpty]"
+                            [ngTemplateOutlet]="
+                                playlistScopeEmpty ? scopeEmptyState : null
+                            "
+                        />
+                        <ng-container
                             ngProjectAs="[unifiedLiveHeader]"
                             [ngTemplateOutlet]="
                                 headerInRail ? collectionHeader : null
@@ -344,6 +377,8 @@
                         'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
                     "
                 />
+            } @else if (playlistScopeEmpty) {
+                <ng-container [ngTemplateOutlet]="scopeEmptyState" />
             } @else {
                 <app-state-view
                     [icon]="emptyStateIcon()"

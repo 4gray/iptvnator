@@ -2421,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Nincs megjeleníthető kedvenc",
             "NO_PLAYLISTS_BODY": "Adjon hozzá egy lejátszási listát, hogy elkezdhessen kedvenceket gyűjteni élő csatornákból, filmekből és sorozatokból.",
             "NO_ITEMS_TITLE": "Még nincsenek kedvencek",
-            "NO_ITEMS_BODY": "Bármely csatorna, film vagy sorozat csillag ikonjával felveheti a tartalmat a kedvencei közé.",
+            "NO_ITEMS_BODY": "Bármely csatorna, film vagy sorozat szív ikonjával felveheti a tartalmat a kedvencei közé.",
+            "PLAYLIST_EMPTY_TITLE": "Ebben a lejátszási listában nincs kedvenc",
+            "PLAYLIST_EMPTY_BODY": "Lehet, hogy a többi listában van. Váltson az Összes lejátszási lista nézetre a megtekintésükhöz.",
             "UNKNOWN_CHANNEL": "Ismeretlen"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Még nincs megtekintett tartalom",
             "NO_PLAYLISTS_BODY": "Adjon hozzá egy lejátszási listát, és megtekintési előzményei itt fognak megjelenni.",
             "NO_ITEMS_TITLE": "Még nincs megtekintett tartalom",
-            "NO_ITEMS_BODY": "Ha elindít egy tartalmat a médiatárából, az itt is megjelenik."
+            "NO_ITEMS_BODY": "Ha elindít egy tartalmat a médiatárából, az itt is megjelenik.",
+            "PLAYLIST_EMPTY_TITLE": "Ebben a lejátszási listában még nem nézett semmit",
+            "PLAYLIST_EMPTY_BODY": "Lehet, hogy a többi listának van előzménye. Váltson az Összes lejátszási lista nézetre a megtekintéséhez."
         },
         "SWITCHER": {
             "SEARCH": "Lejátszási lista keresése…",

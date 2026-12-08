@@ -2421,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Geen favorieten om te tonen",
             "NO_PLAYLISTS_BODY": "Voeg een afspeellijst toe om favorieten uit livekanalen, films en reeksen te verzamelen.",
             "NO_ITEMS_TITLE": "Nog geen favorieten",
-            "NO_ITEMS_BODY": "Tik op het sterpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
+            "NO_ITEMS_BODY": "Tik op het hartpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
+            "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze afspeellijst",
+            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben er misschien wel. Schakel over naar Alle afspeellijsten om ze te zien.",
             "UNKNOWN_CHANNEL": "Onbekend kanaal"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Nog niets bekeken",
             "NO_PLAYLISTS_BODY": "Voeg een afspeellijst toe en uw kijkgeschiedenis verschijnt hier.",
             "NO_ITEMS_TITLE": "Nog niets bekeken",
-            "NO_ITEMS_BODY": "Begin iets uit uw bibliotheek te kijken en het verschijnt hier."
+            "NO_ITEMS_BODY": "Begin iets uit uw bibliotheek te kijken en het verschijnt hier.",
+            "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze afspeellijst",
+            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben misschien een geschiedenis. Schakel over naar Alle afspeellijsten om die te zien."
         },
         "SWITCHER": {
             "SEARCH": "Afspeellijst zoeken…",
