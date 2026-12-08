@@ -82,16 +82,11 @@ export function shouldChangeVjsSource(
     );
 }
 
-export function initializeVjsPlugins(player: VideoJsPlayer): void {
+export function initializeVjsQualitySelector(player: VideoJsPlayer): void {
     try {
         player.qualitySelectorHls?.({ displayCurrentQuality: true });
     } catch (error) {
         console.warn('qualitySelectorHls plugin failed to initialize:', error);
-    }
-    try {
-        player.aspectRatioPanel?.();
-    } catch (error) {
-        console.warn('aspectRatioPanel plugin failed to initialize:', error);
     }
 }
 

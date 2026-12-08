@@ -3,15 +3,17 @@ import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
     type PlaybackSourceMetadata,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,
-    createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
     type PlaybackCodecTrack,
 } from '@iptvnator/playback/util';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
 
 /**

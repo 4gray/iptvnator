@@ -3,7 +3,7 @@ import {
     exitOwnedVjsFullscreen,
     hasVjsMpegTsModeChanged,
     hasVjsPlaybackInputChanged,
-    initializeVjsPlugins,
+    initializeVjsQualitySelector,
     shouldChangeVjsSource,
 } from './vjs-player-setup';
 import type { VideoJsPlayer } from './vjs-player.types';
@@ -139,22 +139,19 @@ describe('Video.js player setup', () => {
         );
     });
 
-    it('initializes optional plugins independently', () => {
+    it('contains a failure from the optional quality selector', () => {
         const qualitySelectorHls = jest.fn(() => {
             throw new Error('quality failed');
         });
-        const aspectRatioPanel = jest.fn();
         const warn = jest.spyOn(console, 'warn').mockImplementation();
 
-        initializeVjsPlugins({
+        initializeVjsQualitySelector({
             qualitySelectorHls,
-            aspectRatioPanel,
         } as unknown as VideoJsPlayer);
 
         expect(qualitySelectorHls).toHaveBeenCalledWith({
             displayCurrentQuality: true,
         });
-        expect(aspectRatioPanel).toHaveBeenCalledTimes(1);
         expect(warn).toHaveBeenCalledWith(
             'qualitySelectorHls plugin failed to initialize:',
             expect.any(Error)

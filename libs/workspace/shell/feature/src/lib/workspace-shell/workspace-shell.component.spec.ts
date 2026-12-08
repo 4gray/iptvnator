@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
 import { TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
@@ -150,6 +152,11 @@ class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
 }
 
+const mockSettingsStore = {
+    provide: SettingsStore,
+    useValue: { player: signal(VideoPlayer.VideoJs) },
+};
+
 class MockWorkspaceShellFacade {
     readonly backTarget = signal(null);
     goBack = jest.fn();
@@ -241,6 +248,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -339,6 +347,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -491,6 +500,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -593,6 +603,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
