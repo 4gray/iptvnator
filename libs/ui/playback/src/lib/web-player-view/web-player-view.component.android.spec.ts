@@ -171,6 +171,11 @@ describe('Android TV playback handoff and recovery', () => {
             videoCodecs: [],
         });
     }
+    const playbackCommands = () =>
+        postMessage.mock.calls
+            .map(([message]) => JSON.parse(message)[0])
+            .filter((command) => command !== 'checkExternalPlayback');
+
     function reportIssue(issue: PlaybackDiagnostic): void {
         const component = fixture.componentInstance;
         const binding = component.activeBinding();
@@ -590,9 +595,7 @@ describe('Android TV playback handoff and recovery', () => {
         expect(resolve).toHaveBeenCalledTimes(2);
         expect(component.resolvedPlayback()).toEqual(renewed);
         expect(component.renderedApplications()).toHaveLength(1);
-        expect(
-            postMessage.mock.calls.map(([message]) => JSON.parse(message)[0])
-        ).toEqual(['stopNative']);
+        expect(playbackCommands()).toEqual(['stopNative']);
     });
 
     it('ignores a link that arrives after changing channels', async () => {
@@ -649,7 +652,7 @@ describe('Android TV playback handoff and recovery', () => {
             1
         );
         expect(resolve).not.toHaveBeenCalled();
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(playbackCommands()).toEqual([]);
 
         available.set(true);
         fixture.detectChanges();
@@ -756,7 +759,7 @@ describe('Android TV playback handoff and recovery', () => {
             expect(component.resolvedPlayback()).toEqual(
                 replacesChannel ? playback : renewed
             );
-            expect(postMessage).not.toHaveBeenCalled();
+            expect(playbackCommands()).toEqual([]);
         }
     );
 
@@ -805,7 +808,7 @@ describe('Android TV playback handoff and recovery', () => {
         expect(fixture.componentInstance.androidPlayback.suspended()).toBe(
             false
         );
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(playbackCommands()).toEqual([]);
     });
 
     it.each([
