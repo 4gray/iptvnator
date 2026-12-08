@@ -1,46 +1,48 @@
-<div
-    appChannelScrollFocus
-    [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
-    class="channel-list app-scrollbar"
-    id="recent-list"
->
+<div id="recent-list" class="channel-list">
     @if (enrichedRecentItems().length > 0) {
-        @for (
-            item of enrichedRecentItems();
-            track item.channel.url;
-            let i = $index
-        ) {
-            <app-channel-list-item
-                [name]="
-                    i +
-                    1 +
-                    '. ' +
-                    (item.channel.name || 'CHANNELS.UNNAMED_CHANNEL'
-                        | translate)
-                "
-                [logo]="item.logo"
-                [showEpg]="shouldShowEpg()"
-                [isRadio]="item.channel.radio === 'true'"
-                [epgProgram]="item.epgProgram"
-                [progressPercentage]="item.progressPercentage"
-                [selected]="activeChannelUrl() === item.channel.url"
-                [showDetailsContextMenu]="true"
-                [showContextMenuButton]="folderMenu?.available() ?? false"
-                [showAuxActionButton]="true"
-                [auxActionIcon]="'delete'"
-                [auxActionTooltip]="
-                    'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY' | translate
-                "
-                (clicked)="onChannelClick(item.channel)"
-                (activated)="onChannelActivate(item.channel)"
-                (keyboardActivated)="
-                    channelPlaybackRequested.emit(item.channel)
-                "
-                (contextMenuRequested)="
-                    onChannelContextMenu(item.channel, $event)
-                "
-                (auxActionClicked)="onRemoveRecent(item.channel, $event)"
-            />
+        @if (virtualScroll) {
+            <!-- History can hold hundreds of channels and never reorders by
+                 drag, so only the visible window of rows is rendered. -->
+            <cdk-virtual-scroll-viewport
+                appChannelScrollFocus
+                [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
+                [itemSize]="itemSize()"
+                class="scroll-viewport app-scrollbar"
+            >
+                <!-- No view cache: a recycled row would keep the focus of a
+                     deleted one connected, and focus recovery would skip it. -->
+                <ng-container
+                    *cdkVirtualFor="
+                        let item of enrichedRecentItems();
+                        index as i;
+                        trackBy: trackByFn;
+                        templateCacheSize: 0
+                    "
+                    [ngTemplateOutlet]="row"
+                    [ngTemplateOutletContext]="{ $implicit: item, index: i }"
+                />
+            </cdk-virtual-scroll-viewport>
+        } @else {
+            <!-- Rollback (fast path switched off): every row in the DOM. -->
+            <div
+                appChannelScrollFocus
+                [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
+                class="recent-list__rows app-scrollbar"
+            >
+                @for (
+                    item of enrichedRecentItems();
+                    track item.channel.url;
+                    let i = $index
+                ) {
+                    <ng-container
+                        [ngTemplateOutlet]="row"
+                        [ngTemplateOutletContext]="{
+                            $implicit: item,
+                            index: i,
+                        }"
+                    />
+                }
+            </div>
         }
     } @else {
         <app-state-view
@@ -73,3 +75,32 @@
     (details)="openChannelDetails()"
     (removeFromHistory)="removeContextMenuChannel()"
 />
+
+<ng-template #row let-item let-i="index">
+    <app-channel-list-item
+        [name]="
+            i +
+            1 +
+            '. ' +
+            (item.channel.name || 'CHANNELS.UNNAMED_CHANNEL' | translate)
+        "
+        [logo]="item.logo"
+        [showEpg]="shouldShowEpg()"
+        [isRadio]="item.channel.radio === 'true'"
+        [epgProgram]="item.epgProgram"
+        [progressPercentage]="item.progressPercentage"
+        [selected]="activeChannelUrl() === item.channel.url"
+        [showDetailsContextMenu]="true"
+        [showContextMenuButton]="folderMenu?.available() ?? false"
+        [showAuxActionButton]="true"
+        [auxActionIcon]="'delete'"
+        [auxActionTooltip]="
+            'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY' | translate
+        "
+        (clicked)="onChannelClick(item.channel)"
+        (activated)="onChannelActivate(item.channel)"
+        (keyboardActivated)="channelPlaybackRequested.emit(item.channel)"
+        (contextMenuRequested)="onChannelContextMenu(item.channel, $event)"
+        (auxActionClicked)="onRemoveRecent(item.channel, $event)"
+    />
+</ng-template>
