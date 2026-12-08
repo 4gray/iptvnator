@@ -188,6 +188,13 @@
     // A denser fill instead of a backdrop blur: every rail had two blurred
     // chevrons composited over the posters even while hidden.
     background: rgba(0, 0, 0, 0.8);
+
+    // Kill switch (ui:rail-chevron-blur=legacy): the previous blurred glass.
+    &--legacy-blur {
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
     color: #fff;
     cursor: pointer;
     opacity: 0;

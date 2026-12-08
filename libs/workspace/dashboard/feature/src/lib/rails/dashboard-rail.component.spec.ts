@@ -51,6 +51,44 @@ describe('DashboardRailComponent', () => {
         TestBed.resetTestingModule();
     });
 
+    it('marks the chevrons for the blur kill switch only when it is set', async () => {
+        const resizeObserver = globalThis.ResizeObserver;
+        globalThis.ResizeObserver = class {
+            observe(): void {}
+            disconnect(): void {}
+        } as unknown as typeof ResizeObserver;
+        const chevrons = async (): Promise<Element[]> => {
+            await createComponent(true);
+            const fixture = TestBed.createComponent(DashboardRailComponent);
+            fixture.componentRef.setInput('label', 'Rail');
+            fixture.componentRef.setInput('items', []);
+            fixture.detectChanges();
+            return Array.from(
+                fixture.nativeElement.querySelectorAll('.rail__chev')
+            );
+        };
+
+        const dense = await chevrons();
+        expect(dense).toHaveLength(2);
+        expect(
+            dense.some((el) => el.classList.contains('rail__chev--legacy-blur'))
+        ).toBe(false);
+
+        TestBed.resetTestingModule();
+        localStorage.setItem('ui:rail-chevron-blur', 'legacy');
+        try {
+            const legacy = await chevrons();
+            expect(
+                legacy.every((el) =>
+                    el.classList.contains('rail__chev--legacy-blur')
+                )
+            ).toBe(true);
+        } finally {
+            localStorage.removeItem('ui:rail-chevron-blur');
+            globalThis.ResizeObserver = resizeObserver;
+        }
+    });
+
     it('strips the prefix from live card titles when the setting is enabled', async () => {
         const component = await createComponent(true);
 

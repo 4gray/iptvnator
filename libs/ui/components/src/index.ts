@@ -68,3 +68,4 @@ export * from '@iptvnator/ui/dialog';
 export * from './lib/app-icons/app-icons';
 
 export * from './lib/detail-ui/age-rating-chip.component';
+export * from './lib/rail-chevron/rail-chevron-blur';
