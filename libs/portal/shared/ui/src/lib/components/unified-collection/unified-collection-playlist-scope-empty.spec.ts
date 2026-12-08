@@ -27,7 +27,6 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 @Component({
     selector: 'app-unified-live-tab',
     template: `
-        <ng-content select="[unifiedLiveHeader]" />
         <ng-content select="[unifiedLiveEmpty]" />
     `,
 })
@@ -257,7 +256,7 @@ describe('collection playlist-scope empty state', () => {
         fixture.nativeElement.remove();
     });
 
-    it('shows it inside the live tab on folder-enabled Favorites, keeping the folder rail', async () => {
+    it('shows it inside the live tab on folder-enabled Favorites, keeping the header', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
 
@@ -266,10 +265,16 @@ describe('collection playlist-scope empty state', () => {
         );
         expect(liveTab).not.toBeNull();
         expect(liveTab.querySelector(EMPTY_STATE)).not.toBeNull();
-        expect(liveTab.querySelector('.scope-toggle')).not.toBeNull();
+        // The header with the scope toggle stays above the tabs.
+        expect(liveTab.querySelector('.scope-toggle')).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '.collection-header .scope-toggle'
+            )
+        ).not.toBeNull();
     });
 
-    it('hands focus to the rail toggle after the action on folder-enabled Favorites', async () => {
+    it('hands focus to the header toggle after the action on folder-enabled Favorites', async () => {
         favoritesData.getFavorites.mockImplementation(async (scope) =>
             scope === 'all'
                 ? [
@@ -299,7 +304,7 @@ describe('collection playlist-scope empty state', () => {
         expect(
             document.activeElement
                 ?.closest(
-                    'app-unified-live-tab .scope-toggle mat-button-toggle'
+                    '.collection-header .scope-toggle mat-button-toggle'
                 )
                 ?.getAttribute('value')
         ).toBe('all');
