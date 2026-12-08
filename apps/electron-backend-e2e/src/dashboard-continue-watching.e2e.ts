@@ -451,7 +451,7 @@ test.describe('Dashboard Continue Watching', () => {
             // Use the fixture catalog to exercise a real, scrollable Watched grid.
             await page.evaluate(async (id) => {
                 const movies = (
-                    await window.electron.dbGetContent(id, 'vod')
+                    await window.electron.dbGetContent(id, 'movie')
                 ).slice(0, 30);
                 for (const movie of movies)
                     await window.electron.dbAddRecentItem(movie.id, id);

@@ -1,5 +1,6 @@
 import {
-    afterEveryRender,
+    afterNextRender,
+    Injector,
     DestroyRef,
     inject,
     ElementRef,
@@ -23,11 +24,15 @@ export function createCollectionScrollState(host: ElementRef<HTMLElement>) {
         );
     const readSearch = () =>
         new URLSearchParams(location.search).get('q') ?? '';
+    const injector = inject(Injector);
+    let generation = 0;
     let pendingSearch = '';
     let pending: Record<string, [number, number]> = {};
 
     const clear = () => {
         pending = {};
+        generation++;
+        observer.disconnect();
     };
     for (const event of ['wheel', 'pointerdown', 'keydown']) {
         host.nativeElement.addEventListener(event, clear, { passive: true });
@@ -39,7 +44,7 @@ export function createCollectionScrollState(host: ElementRef<HTMLElement>) {
     inject(DestroyRef).onDestroy(() =>
         window.removeEventListener('iptvnator-profile-switched', clear)
     );
-    afterEveryRender(() => {
+    function restoreOffsets(): void {
         if (Object.keys(pending).length === 0) return;
         if (pendingSearch !== readSearch()) {
             clear();
@@ -63,7 +68,10 @@ export function createCollectionScrollState(host: ElementRef<HTMLElement>) {
             // A shorter settled list clamps naturally; do not fight later user scroll.
             delete pending[key];
         }
-    });
+        if (Object.keys(pending).length === 0) observer.disconnect();
+    }
+    const observer = new MutationObserver(restoreOffsets);
+    inject(DestroyRef).onDestroy(clear);
 
     return {
         commit(): void {
@@ -89,8 +97,24 @@ export function createCollectionScrollState(host: ElementRef<HTMLElement>) {
             const state = currentPersonalNavigationState(
                 window.history.state?.[SCROLL_STATE_KEY]
             ) as { positions?: typeof pending; search?: string } | null;
+            clear();
             pending = { ...state?.positions };
             pendingSearch = state?.search ?? readSearch();
+            if (Object.keys(pending).length === 0) return;
+            const current = generation;
+            afterNextRender(
+                () => {
+                    if (current !== generation) return;
+                    restoreOffsets();
+                    if (Object.keys(pending).length)
+                        observer.observe(host.nativeElement, {
+                            subtree: true,
+                            childList: true,
+                            attributeFilter: ['aria-busy'],
+                        });
+                },
+                { injector }
+            );
         },
     };
 }

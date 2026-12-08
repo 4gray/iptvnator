@@ -15,7 +15,7 @@ class ScrollFixtureComponent {
     readonly scroll = createCollectionScrollState(inject(ElementRef));
 }
 
-it('restores the watched rail and history grid offsets after the list remounts', () => {
+it('restores the watched rail and history grid offsets after the list remounts', async () => {
     window.history.replaceState({}, document.title);
     const fixture = TestBed.createComponent(ScrollFixtureComponent);
     const host = fixture.nativeElement as HTMLElement;
@@ -37,6 +37,8 @@ it('restores the watched rail and history grid offsets after the list remounts',
     component.visible.set(true);
     fixture.detectChanges();
 
+    // MutationObserver runs outside Angular's stability tracking.
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(scroller('grid').scrollTop).toBe(275);
     expect(scroller('rail').scrollLeft).toBe(140);
 });
