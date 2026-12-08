@@ -218,7 +218,7 @@ describe('SettingsProfilesSectionComponent', () => {
         });
     });
 
-    it('offers only the switch while profiles are off', async () => {
+    it('hides the start choice and the consent offer while profiles are off, and keeps the list for setting up', async () => {
         const { fake, fixture, q } = await setup();
         expect(q('profiles-start-ask')).toBeTruthy();
         fake.list.update((list) => list && { ...list, enabled: false });
