@@ -195,7 +195,11 @@
 }
 
 // Choose compact mode before the folders rail can narrow the pane to 800px.
-@include bp.width-below(favorites) {
+// Only Favorites needs this width, so it stays out of the shared scale
+// (and out of the startup bundle's matchMedia table).
+$favorites-compact-width: 1200px;
+
+@media (max-width: $favorites-compact-width) {
     .collection-header--favorites {
         @include compact-collection-header;
     }

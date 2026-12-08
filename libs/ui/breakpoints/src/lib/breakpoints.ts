@@ -14,7 +14,6 @@ export const VIEWPORT_WIDTHS = {
     tablet: 800,
     laptop: 960,
     desktop: 1100,
-    favorites: 1200,
 } as const;
 
 /** Heights, shortest first (px). */

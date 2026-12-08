@@ -2039,7 +2039,6 @@ for `matchMedia`, and its spec fails when the two files disagree.
 | `tablet` | 800px | detail pages and catalog panes drop to one column |
 | `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
 | `desktop` | 1100px | the compact band above `phone` collapses the live TV categories rail and stacks the Favorites filter groups |
-| `favorites` | 1200px | Favorites moves its filters below the title and actions |
 
 | Step | Height | Where the layout changes |
 | --- | --- | --- |
