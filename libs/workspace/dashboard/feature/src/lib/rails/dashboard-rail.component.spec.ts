@@ -54,8 +54,8 @@ describe('DashboardRailComponent', () => {
     it('marks the chevrons for the blur kill switch only when it is set', async () => {
         const resizeObserver = globalThis.ResizeObserver;
         globalThis.ResizeObserver = class {
-            observe(): void {}
-            disconnect(): void {}
+            observe = jest.fn();
+            disconnect = jest.fn();
         } as unknown as typeof ResizeObserver;
         const chevrons = async (): Promise<Element[]> => {
             await createComponent(true);
