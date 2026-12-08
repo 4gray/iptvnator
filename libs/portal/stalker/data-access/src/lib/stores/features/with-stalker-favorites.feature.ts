@@ -1,6 +1,9 @@
 import { inject } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
+import {
+    FavoriteChannelMembershipEvents,
+    FavoriteTitleMembershipEvents,
+} from '@iptvnator/services/favorites-events';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -38,7 +41,8 @@ export function withStalkerFavorites() {
                 notifications = inject(NotificationService),
                 translate = inject(TranslateService),
                 ngrxStore = inject(Store),
-                favoriteMembership = inject(FavoriteChannelMembershipEvents)
+                favoriteMembership = inject(FavoriteChannelMembershipEvents),
+                titleMembership = inject(FavoriteTitleMembershipEvents)
             ) => {
                 const storeContext = store as typeof store &
                     FavoritesStoreContext;
@@ -57,6 +61,16 @@ export function withStalkerFavorites() {
                             stalkerId: reference.id,
                             radio:
                                 reference.kind === 'radio' ? 'true' : undefined,
+                        });
+                    } else if (
+                        reference?.kind === 'movie' ||
+                        reference?.kind === 'series'
+                    ) {
+                        titleMembership.notify({
+                            sourceType: 'stalker',
+                            playlistId,
+                            contentType: reference.kind,
+                            stalkerId: reference.id,
                         });
                     }
                 };

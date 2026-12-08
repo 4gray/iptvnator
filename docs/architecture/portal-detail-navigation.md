@@ -581,9 +581,12 @@ effect that becomes a static highlight with reduced motion.
 `FavoriteVodListsService` keeps lists of favorite movies and series in its own
 versioned document (`global-favorite-vod-lists-v1`, suffixed per household
 profile), stored and locked like the folder document. Memberships map a title
-key to list ids, because a title can be in several lists. The key is the
-collection uid of an Xtream or Stalker title, which carries the provider's own
-id and no credentials; M3U favorites are channels and have no list key.
-Lists are a label over favorites: removing or clearing favorites forgets the
-removed titles' memberships, and deleting a list clears it from every
+key to list ids, because a title can be in several lists. The key is the source
+kind, playlist ID, movie or series kind and the provider's own id (Stalker uses
+`stalkerFavoriteReference`), with no credentials; M3U favorites are channels
+and have no list key. Lists are a label over favorites: removing or clearing
+favorites on the collection page forgets the removed titles' memberships, and
+the Xtream and Stalker favorite stores report detail-page adds and removals
+through `FavoriteTitleMembershipEvents`, which forget them too. Deleting a list
+clears it from every
 membership in the same write. Empty memberships are not stored.

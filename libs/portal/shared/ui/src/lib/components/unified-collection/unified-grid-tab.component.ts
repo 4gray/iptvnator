@@ -6,7 +6,7 @@ import {
     OnInit,
     output,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -35,6 +35,7 @@ import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-l
     imports: [
         StateViewComponent,
         ContentCardComponent,
+        MatButton,
         MatDivider,
         MatIconButton,
         MatIconModule,

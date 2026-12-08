@@ -6,6 +6,7 @@ import {
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import { FavoriteTitleMembershipEvents } from '@iptvnator/services/favorites-events';
 import { FavoriteFolderNameError } from './favorite-channel-folders.document';
 import {
     parseVodListDocument,
@@ -30,6 +31,8 @@ const series: UnifiedCollectionItem = {
     name: 'Synthetic series',
     sourceType: 'stalker',
     playlistId: 'source-two',
+    xtreamId: undefined,
+    stalkerId: 'series-7',
 };
 const channel: UnifiedCollectionItem = {
     ...movie,
@@ -38,12 +41,25 @@ const channel: UnifiedCollectionItem = {
 };
 
 describe('favorite movie and series list keys', () => {
-    it('keys Xtream and Stalker titles by uid and refuses channels and M3U', () => {
-        expect(vodListKey(movie)).toBe(movie.uid);
-        expect(vodListKey(series)).toBe(series.uid);
+    it('keys Xtream and Stalker titles by provider id and refuses channels and M3U', () => {
+        expect(vodListKey(movie)).toBe(
+            JSON.stringify(['xtream', 'source-one', 'movie', '21'])
+        );
+        expect(vodListKey(series)).toBe(
+            JSON.stringify(['stalker', 'source-two', 'series', 'series-7'])
+        );
+        // A Stalker snapshot wins over the row id, like the detail page's
+        // removal event.
+        expect(
+            vodListKey({
+                ...series,
+                stalkerId: 'row-3',
+                stalkerItem: { id: '7', category_id: 'vod' },
+            })
+        ).toBe(JSON.stringify(['stalker', 'source-two', 'movie', '7']));
         expect(vodListKey(channel)).toBeNull();
         expect(vodListKey({ ...movie, sourceType: 'm3u' })).toBeNull();
-        expect(vodListKey({ ...movie, uid: '' })).toBeNull();
+        expect(vodListKey({ ...movie, xtreamId: undefined })).toBeNull();
     });
 
     it('rejects documents that are not version 1 lists with id memberships', () => {
@@ -189,12 +205,37 @@ describe.each(['browser', 'electron'])(
             const before = documents.get(listKey);
 
             await service.forget([channel]);
-            await service.forget([{ ...movie, uid: 'xtream::x::movie:99' }]);
+            await service.forget([{ ...movie, xtreamId: 99 }]);
             expect(documents.get(listKey)).toBe(before);
 
             await service.forget([movie]);
             expect(service.listsOf(movie)).toEqual([]);
             expect(service.listsOf(series)).toEqual([id]);
+        });
+
+        it('forgets a title removed from favorites outside the Favorites page', async () => {
+            const service = open();
+            await service.load();
+            const id = await service.create('Weekend', [movie, series]);
+            const events = TestBed.inject(FavoriteTitleMembershipEvents);
+
+            events.notify({
+                sourceType: 'xtream',
+                playlistId: 'source-one',
+                contentType: 'movie',
+                xtreamId: 21,
+            });
+            events.notify({
+                sourceType: 'stalker',
+                playlistId: 'source-two',
+                contentType: 'series',
+                stalkerId: 'series-7',
+            });
+            await service.load();
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(service.listsOf(movie)).toEqual([]);
+            expect(service.listsOf(series)).toEqual([]);
+            expect(service.lists()).toEqual([{ id, name: 'Weekend' }]);
         });
 
         it('keeps the confirmed document when a write fails', async () => {

@@ -10,12 +10,15 @@ import {
     USER_DATA_STORAGE,
     withIndexedDbExclusiveAccess,
 } from '@iptvnator/services';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FavoriteTitleMembershipEvents } from '@iptvnator/services/favorites-events';
 import { activePersonalScope } from '@iptvnator/services/profiles';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { validateName } from './favorite-channel-folders.document';
 import {
+    changedTitleKey,
     EMPTY_VOD_LISTS,
     type FavoriteVodList,
     parseVodListDocument,
@@ -63,7 +66,16 @@ export class FavoriteVodListsService {
         };
         window.addEventListener('storage', onStorage);
         window.addEventListener('iptvnator-profile-switched', onSwitched);
-        inject(DestroyRef).onDestroy(() => {
+        const destroyRef = inject(DestroyRef);
+        // A title added or removed outside the Favorites page leaves its lists.
+        inject(FavoriteTitleMembershipEvents)
+            .changed$.pipe(takeUntilDestroyed(destroyRef))
+            .subscribe((change) => {
+                void this.forgetKeys([changedTitleKey(change)]).catch(
+                    () => undefined
+                );
+            });
+        destroyRef.onDestroy(() => {
             window.removeEventListener('storage', onStorage);
             window.removeEventListener(
                 'iptvnator-profile-switched',
@@ -181,9 +193,10 @@ export class FavoriteVodListsService {
 
     /** Called after titles leave favorites: they leave every list too. */
     forget(items: readonly VodListItem[]): Promise<void> {
-        const keys = items
-            .map((item) => vodListKey(item))
-            .filter((key): key is string => key !== null);
+        return this.forgetKeys(this.keysOf(items));
+    }
+
+    private forgetKeys(keys: readonly string[]): Promise<void> {
         if (!keys.length) return Promise.resolve();
         return this.mutate((current) => {
             if (!keys.some((key) => key in current.memberships))

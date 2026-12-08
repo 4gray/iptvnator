@@ -29,6 +29,29 @@ export class FavoriteChannelMembershipEvents {
     }
 }
 
+/**
+ * A favorite movie or series was added or removed through a provider store
+ * (for example from its detail page). The Stalker id and kind follow
+ * `stalkerFavoriteReference`.
+ */
+export type ChangedFavoriteTitle = {
+    readonly playlistId: string;
+    readonly contentType: 'movie' | 'series';
+} & (
+    | { readonly sourceType: 'xtream'; readonly xtreamId: number }
+    | { readonly sourceType: 'stalker'; readonly stalkerId: string }
+);
+
+@Injectable({ providedIn: 'root' })
+export class FavoriteTitleMembershipEvents {
+    private readonly changes = new Subject<ChangedFavoriteTitle>();
+    readonly changed$ = this.changes.asObservable();
+
+    notify(title: ChangedFavoriteTitle): void {
+        this.changes.next(title);
+    }
+}
+
 /** App composition supplies the optional domain; ordinary source/legacy writes never enqueue. */
 export interface FavoritesPlaylistBridge {
     active(): boolean;

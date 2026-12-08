@@ -1,4 +1,7 @@
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import type { ChangedFavoriteTitle } from '@iptvnator/services/favorites-events';
+import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoriteChannelFolder } from './favorite-channel-folders.document';
 
 /** A named list of favorite movies and series. Same shape as a channel folder. */
@@ -23,20 +26,66 @@ export const EMPTY_VOD_LISTS: VodListDocument = {
 
 export type VodListItem = Pick<
     UnifiedCollectionItem,
-    'uid' | 'sourceType' | 'contentType'
+    | 'sourceType'
+    | 'playlistId'
+    | 'contentType'
+    | 'xtreamId'
+    | 'stalkerId'
+    | 'stalkerItem'
 >;
 
 /**
- * Xtream and Stalker build a movie or series uid from the provider's own id
- * (`xtream::<playlist>::movie:<id>`), which holds no credentials and survives
- * reloads. M3U favorites are channels only, so they have no list key.
+ * Source, playlist, kind and the provider's own id: the same identity a
+ * provider store reports when a title leaves favorites from its detail page.
+ * It holds no credentials. M3U favorites are channels only, so they have none.
  */
 export function vodListKey(item: VodListItem): string | null {
     if (item.contentType !== 'movie' && item.contentType !== 'series')
         return null;
-    if (item.sourceType !== 'xtream' && item.sourceType !== 'stalker')
-        return null;
-    return item.uid || null;
+    if (!item.playlistId) return null;
+    if (item.sourceType === 'xtream') {
+        return item.xtreamId == null
+            ? null
+            : titleKey(
+                  'xtream',
+                  item.playlistId,
+                  item.contentType,
+                  item.xtreamId
+              );
+    }
+    if (item.sourceType !== 'stalker') return null;
+    const reference = item.stalkerItem
+        ? stalkerFavoriteReference(item.stalkerItem as StalkerPortalItem)
+        : null;
+    if (reference?.kind === 'movie' || reference?.kind === 'series')
+        return titleKey(
+            'stalker',
+            item.playlistId,
+            reference.kind,
+            reference.id
+        );
+    const id = String(item.stalkerId ?? '').trim();
+    return id
+        ? titleKey('stalker', item.playlistId, item.contentType, id)
+        : null;
+}
+
+export function changedTitleKey(change: ChangedFavoriteTitle): string {
+    return titleKey(
+        change.sourceType,
+        change.playlistId,
+        change.contentType,
+        change.sourceType === 'xtream' ? change.xtreamId : change.stalkerId
+    );
+}
+
+function titleKey(
+    sourceType: 'xtream' | 'stalker',
+    playlistId: string,
+    contentType: 'movie' | 'series',
+    id: string | number
+): string {
+    return JSON.stringify([sourceType, playlistId, contentType, String(id)]);
 }
 
 export function parseVodListDocument(raw: string | null): VodListDocument {
