@@ -81,7 +81,7 @@ export function createFavoriteFoldersView(options: {
     );
     destroyRef.onDestroy(() => {
         clearTimeout(flashTimeout);
-        if (options.enabled()) panel?.clear();
+        if (options.enabled()) panel?.clear('folders');
     });
 
     const membership = computed(() => {
@@ -306,7 +306,7 @@ export function createFavoriteFoldersView(options: {
     effect(() => {
         if (!options.enabled()) return;
         if (!options.active()) {
-            panel?.clear();
+            panel?.clear('folders');
             untracked(() => {
                 resetSelection();
                 clearDrag();
@@ -314,7 +314,7 @@ export function createFavoriteFoldersView(options: {
             return;
         }
         if (!folders().length) {
-            panel?.clear();
+            panel?.clear('folders');
             return;
         }
         panel?.set({

@@ -575,3 +575,15 @@ header moves between the live channel list and the movies or series view.
 On phones, the header sits above the capped channel list to leave room for rows.
 Desktop drops highlight the destination and confirm the move with a brief CSS
 effect that becomes a static highlight with reduced motion.
+
+## Global favorite movie and series lists
+
+`FavoriteVodListsService` keeps lists of favorite movies and series in its own
+versioned document (`global-favorite-vod-lists-v1`, suffixed per household
+profile), stored and locked like the folder document. Memberships map a title
+key to list ids, because a title can be in several lists. The key is the
+collection uid of an Xtream or Stalker title, which carries the provider's own
+id and no credentials; M3U favorites are channels and have no list key.
+Lists are a label over favorites: removing or clearing favorites forgets the
+removed titles' memberships, and deleting a list clears it from every
+membership in the same write. Empty memberships are not stored.

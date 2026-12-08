@@ -496,15 +496,25 @@ The shell decides which secondary panel to show from the current route:
     1. `WorkspaceSettingsContextPanelComponent`
 5. Downloads sections
     1. `WorkspaceCollectionContextPanelComponent`
-6. `/workspace/global-favorites` on Live TV, once a folder exists
+6. `/workspace/global-favorites` on Live TV, once a folder exists, and on
+   Movies or Series, once a list exists
     1. `WorkspaceFavoriteFoldersPanelComponent`
 
 Favorite channel folders use the same context drawer on phones. The first folder
 action lives above the flat channel list and moves to the folder panel when it
 opens. All channels and Without folder use the same source and search filters
 as the list. The folder filter changes the rows available for browsing without
-changing the mounted player or its selection. Movies and Series have no folder
-panel, and returning to Live TV restores its folder within the page.
+changing the mounted player or its selection. Returning to Live TV restores its
+folder within the page.
+
+Movies and Series use the same panel for lists of favorite titles
+(`kind: 'lists'`). A title can be in several lists, so the panel filters the
+grid and never moves a title: All movies or All series, Not in a list, then the
+user's lists, with counts for the tab on screen. The grid's bookmark button
+opens a menu of checkboxes that save on click, plus New list. The view belongs
+to the grid tab and clears only its own kind of panel state, so the Live TV
+folders and the lists never remove each other's panel. Both kinds share the
+panel's fold state.
 
 Right-clicking a user-created folder opens its rename and delete actions. The
 menu targets that folder without selecting it. If a deleted folder was active,

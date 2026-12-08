@@ -7,7 +7,15 @@ export interface WorkspaceFavoriteFolderEntry {
     count: number;
 }
 
+/**
+ * `folders` are favorite channel folders (one folder per channel); `lists`
+ * are lists of favorite movies and series (a title can be in several).
+ */
+export type WorkspaceFavoriteCollectionKind = 'folders' | 'lists';
+
 export interface WorkspaceFavoriteFoldersPanelState {
+    /** Defaults to `folders`. */
+    kind?: WorkspaceFavoriteCollectionKind;
     entries: readonly WorkspaceFavoriteFolderEntry[];
     selectedId: string;
     onSelect(id: string): void;
@@ -20,7 +28,10 @@ export interface WorkspaceFavoriteFoldersPanelState {
     flashedId?: string | null;
 }
 
-/** The active Favorites Live page supplies the state for the shell's panel. */
+/**
+ * The active Favorites page supplies the state for the shell's panel: channel
+ * folders on the Live tab, movie and series lists on the other tabs.
+ */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceFavoriteFoldersPanel {
     private readonly panelState =
@@ -31,7 +42,10 @@ export class WorkspaceFavoriteFoldersPanel {
         this.panelState.set(state);
     }
 
-    clear(): void {
-        this.panelState.set(null);
+    /** With a kind, clears only that kind's state, never the other tab's. */
+    clear(kind?: WorkspaceFavoriteCollectionKind): void {
+        const current = this.panelState();
+        if (!kind || (current?.kind ?? 'folders') === kind)
+            this.panelState.set(null);
     }
 }

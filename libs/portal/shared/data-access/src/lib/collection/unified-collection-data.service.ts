@@ -15,6 +15,7 @@ import {
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import { FavoriteChannelFoldersService } from './favorite-channel-folders.service';
+import { FavoriteVodListsService } from './favorite-vod-lists.service';
 import { createCollectionReloadIndicator } from './collection-reload-indicator';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
@@ -272,11 +273,19 @@ export class UnifiedCollectionDataService {
     private async releaseAssignments(
         items: UnifiedCollectionItem[]
     ): Promise<void> {
-        if (!items.some((item) => item.contentType === 'live')) return;
+        const live = items.filter((item) => item.contentType === 'live');
+        const titles = items.filter((item) => item.contentType !== 'live');
         try {
-            await this.injector
-                .get(FavoriteChannelFoldersService)
-                .unfile(items);
+            await Promise.all([
+                live.length
+                    ? this.injector
+                          .get(FavoriteChannelFoldersService)
+                          .unfile(live)
+                    : undefined,
+                titles.length
+                    ? this.injector.get(FavoriteVodListsService).forget(titles)
+                    : undefined,
+            ]);
         } catch {
             // The provider has already confirmed the membership change.
         }
