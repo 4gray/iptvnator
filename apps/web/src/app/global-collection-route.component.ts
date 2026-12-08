@@ -37,14 +37,13 @@ import {
     WatchedHistoryComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
-    COLLECTION_VIEW_STATE_KEY,
     CollectionScope,
-    getCollectionViewState,
     PortalProvider,
     queryParamSignal,
     SeriesResumeTarget,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
+import { readWatchedPage, saveWatchedPage } from './watched-pagination';
 import { createWatchedHistory } from '@iptvnator/workspace/dashboard/data-access';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 
@@ -315,9 +314,7 @@ export class GlobalCollectionRouteComponent {
         () => this.isRecent() && this.view() === 'watched'
     );
     private readonly watchedPage = linkedSignal(() =>
-        this.watchedExpanded()
-            ? (getCollectionViewState(history.state)?.watchedPage ?? 1)
-            : 1
+        this.watchedExpanded() ? readWatchedPage() : 1
     );
 
     private readonly playlists = this.store.selectSignal(
@@ -409,16 +406,7 @@ export class GlobalCollectionRouteComponent {
 
     loadMoreWatched(): void {
         const watchedPage = this.watchedPage() + 1;
-        history.replaceState(
-            {
-                ...history.state,
-                [COLLECTION_VIEW_STATE_KEY]: {
-                    ...getCollectionViewState(history.state),
-                    watchedPage,
-                },
-            },
-            document.title
-        );
+        saveWatchedPage(watchedPage);
         this.watchedPage.set(watchedPage);
     }
 

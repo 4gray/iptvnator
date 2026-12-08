@@ -447,6 +447,49 @@ test.describe('Dashboard Continue Watching', () => {
                     .locator('.content-toggle')
                     .getByRole('radio', { name: 'Live TV' })
             ).toBeChecked();
+
+            // Use the fixture catalog to exercise a real, scrollable Watched grid.
+            await page.evaluate(async (id) => {
+                const movies = (
+                    await window.electron.dbGetContent(id, 'vod')
+                ).slice(0, 30);
+                for (const movie of movies)
+                    await window.electron.dbAddRecentItem(movie.id, id);
+                await window.electron.dbSavePlaybackPositionsBatch(
+                    id,
+                    movies.map((movie) => ({
+                        contentXtreamId: movie.xtream_id,
+                        contentType: 'vod' as const,
+                        positionSeconds: 100,
+                        durationSeconds: 100,
+                    }))
+                );
+            }, finished.playlistId);
+            await goToDashboard(page);
+            await openGlobalRecent(page);
+            await switchUnifiedCollectionScope(page, 'All playlists');
+            await watchedRail.getByRole('link', { name: 'See all' }).click();
+            const scroller = watchedView.locator(
+                '[data-collection-scroll="watched"]'
+            );
+            await expect
+                .poll(() =>
+                    scroller.evaluate(
+                        (element) => element.scrollHeight - element.clientHeight
+                    )
+                )
+                .toBeGreaterThan(100);
+            await watchedView.locator('app-content-card').last().click();
+            const savedTop = await page.evaluate(
+                () =>
+                    window.history.state.collectionScroll.positions
+                        .watched[1] as number
+            );
+            expect(savedTop).toBeGreaterThan(100);
+            await page.getByTestId('workspace-header-back').click();
+            await expect
+                .poll(() => scroller.evaluate((element) => element.scrollTop))
+                .toBeCloseTo(savedTop, 0);
         } finally {
             await closeElectronApp(app);
         }
