@@ -66,13 +66,13 @@ try {
     initiallyEnabled = await page.evaluate(() => window.iptvnatorAndroidPlaybackEnabled === true);
     await setEnabled(false);
     await page.goto(new URL('/', page.url()).href);
-    await page.getByRole('button', { name: 'Add playlist', exact: true }).click();
+    await page.getByRole('button', { name: 'Add source', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
     await dialog.getByLabel('Insert m3u(8) playlist as text').fill(
         `#EXTM3U\n#EXTINF:-1,Synthetic menu video\nhttp://127.0.0.1:${port}/synthetic.mp4`
     );
-    await dialog.getByRole('button', { name: 'Add playlist', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add source', exact: true }).click();
     await page.locator('[data-test-id="channel-item"]').filter({ hasText: 'Synthetic menu video' }).click();
     const stage = page.locator('app-web-player-view');
     await expect.poll(() => stage.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0.5);

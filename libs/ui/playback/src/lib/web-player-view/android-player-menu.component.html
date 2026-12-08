@@ -1,14 +1,15 @@
 <button
+    #trigger
     mat-flat-button
+    cdkMonitorElementFocus
     type="button"
     data-tv-player-menu
     [attr.aria-label]="'PLAYBACK_DIAGNOSTICS.ACTION_CHOOSE_PLAYER' | translate"
     [attr.aria-disabled]="actions.pending() || null"
     [matMenuTriggerFor]="actions.pending() ? null : players"
     (menuOpened)="actions.menuOpen.set(true)"
-    (menuClosed)="actions.menuOpen.set(false)"
-    (focusin)="actions.engaged.set(true)"
-    (focusout)="actions.engaged.set(false)"
+    (menuClosed)="onMenuClosed(trigger)"
+    (cdkFocusChange)="onFocusChange($event)"
     (pointerdown)="actions.engaged.set(false)"
 >
     <mat-icon>open_in_new</mat-icon>

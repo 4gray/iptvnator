@@ -37,7 +37,7 @@ try {
         await dialog.getByLabel('Insert m3u(8) playlist as text').fill(
             '#EXTM3U\n#EXTINF:-1,Synthetic video\nhttp://127.0.0.1:43331/movie/user/pass/clip.webm'
         );
-        await dialog.getByRole('button', { name: 'Add playlist', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Add source', exact: true }).click();
         await page.locator('[data-test-id="channel-item"]').filter({ hasText: 'Synthetic video' }).click();
         const stage = page.locator('app-web-player-view');
         const video = stage.locator('video');
@@ -46,6 +46,14 @@ try {
         await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(0.1);
         await expect(stage.locator('app-playback-diagnostic-panel')).toHaveCount(0);
         const trigger = stage.locator('[data-tv-player-menu]');
+        if (layout === 'touch') await trigger.tap();
+        else await trigger.click();
+        const backdrop = page.locator('.cdk-overlay-backdrop');
+        if (layout === 'touch') await backdrop.tap({ position: { x: 8, y: 200 } });
+        else await backdrop.click({ position: { x: 8, y: 200 } });
+        await page.mouse.move(0, 0);
+        await expect(trigger).toBeHidden({ timeout: 8000 });
+        await video.evaluate(element => element.parentElement.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })));
         await trigger.click();
         await expect(page.locator('[data-test-id="android-enable-built-in"]')).toBeVisible();
         const external = page.locator('[data-test-id="android-choose-player"]');
