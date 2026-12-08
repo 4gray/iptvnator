@@ -19,6 +19,7 @@ import { createRandomId } from '@iptvnator/shared/interfaces';
 import { validateName } from './favorite-channel-folders.document';
 import {
     changedTitleKey,
+    isChangedFavoriteTitle,
     EMPTY_VOD_LISTS,
     type FavoriteVodList,
     parseVodListDocument,
@@ -71,7 +72,7 @@ export class FavoriteVodListsService {
         inject(FavoriteChannelMembershipEvents)
             .changed$.pipe(takeUntilDestroyed(destroyRef))
             .subscribe((change) => {
-                if (!('contentType' in change)) return;
+                if (!isChangedFavoriteTitle(change)) return;
                 void this.forgetKeys([changedTitleKey(change)]).catch(
                     () => undefined
                 );

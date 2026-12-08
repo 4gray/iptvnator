@@ -1,5 +1,8 @@
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import type { ChangedFavoriteTitle } from '@iptvnator/services/favorites-events';
+import type {
+    ChangedFavoriteChannel,
+    ChangedFavoriteTitle,
+} from '@iptvnator/services/favorites-events';
 import type { StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoriteChannelFolder } from './favorite-channel-folders.document';
@@ -69,6 +72,16 @@ export function vodListKey(item: VodListItem): string | null {
     return id
         ? titleKey('stalker', item.playlistId, item.contentType, id)
         : null;
+}
+
+/** A movie or series on the favorite membership bus, not a channel. */
+export function isChangedFavoriteTitle(
+    change: ChangedFavoriteChannel | ChangedFavoriteTitle
+): change is ChangedFavoriteTitle {
+    return (
+        'contentType' in change &&
+        (change.contentType === 'movie' || change.contentType === 'series')
+    );
 }
 
 export function changedTitleKey(change: ChangedFavoriteTitle): string {

@@ -36,6 +36,7 @@ import {
     validateName,
     channelReference,
 } from './favorite-channel-folders.document';
+import { isChangedFavoriteTitle } from './favorite-vod-lists.document';
 export { FavoriteFolderNameError, type FavoriteChannelFolder };
 
 @Injectable({ providedIn: 'root' })
@@ -75,7 +76,7 @@ export class FavoriteChannelFoldersService {
         inject(FavoriteChannelMembershipEvents)
             .changed$.pipe(takeUntilDestroyed(destroyRef))
             .subscribe((item) => {
-                if (!('contentType' in item)) this.forgetAssignment(item);
+                if (!isChangedFavoriteTitle(item)) this.forgetAssignment(item);
             });
 
         const onStorage = (event: StorageEvent) => {

@@ -7,15 +7,12 @@ export interface WorkspaceFavoriteFolderEntry {
     count: number;
 }
 
-/**
- * `folders` are favorite channel folders (one folder per channel); `lists`
- * are lists of favorite movies and series (a title can be in several).
- */
-export type WorkspaceFavoriteCollectionKind = 'folders' | 'lists';
-
 export interface WorkspaceFavoriteFoldersPanelState {
-    /** Defaults to `folders`. */
-    kind?: WorkspaceFavoriteCollectionKind;
+    /**
+     * `lists` for lists of favorite movies and series (a title can be in
+     * several); unset for channel folders (one folder per channel).
+     */
+    kind?: 'lists';
     /**
      * Translation keys for the phone drawer toggle; channel folders when unset.
      * The state carries them so the startup shell holds no list-specific keys.
@@ -47,10 +44,8 @@ export class WorkspaceFavoriteFoldersPanel {
         this.panelState.set(state);
     }
 
-    /** With a kind, clears only that kind's state, never the other tab's. */
-    clear(kind?: WorkspaceFavoriteCollectionKind): void {
-        const current = this.panelState();
-        if (!kind || (current?.kind ?? 'folders') === kind)
-            this.panelState.set(null);
+    /** Clears only the given kind's state (channel folders when unset). */
+    clear(kind?: 'lists'): void {
+        if (this.panelState()?.kind === kind) this.panelState.set(null);
     }
 }

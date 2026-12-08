@@ -11,7 +11,11 @@ export type ChangedFavoriteChannel = {
     readonly playlistId: string;
 } & (
     | { readonly sourceType: 'm3u'; readonly streamUrl: string }
-    | { readonly sourceType: 'xtream'; readonly xtreamId: number }
+    | {
+          readonly sourceType: 'xtream';
+          readonly xtreamId: number;
+          readonly contentType?: 'live';
+      }
     | {
           readonly sourceType: 'stalker';
           readonly stalkerId: string | number;
@@ -39,7 +43,8 @@ export type ChangedFavoriteTitle = {
 
 /**
  * One bus for favorite channels and titles, so provider stores that already
- * report channels need no second service. Titles carry `contentType`.
+ * report channels need no second service. Titles carry a movie or series
+ * `contentType` (`isChangedFavoriteTitle` in the collection data-access).
  */
 @Injectable({ providedIn: 'root' })
 export class FavoriteChannelMembershipEvents {
