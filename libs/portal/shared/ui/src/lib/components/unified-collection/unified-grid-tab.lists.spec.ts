@@ -42,6 +42,7 @@ describe('UnifiedGridTabComponent favorite lists', () => {
     beforeEach(async () => {
         lists.set([]);
         memberships.clear();
+        store.load.mockClear();
         store.setMember.mockClear();
         await TestBed.configureTestingModule({
             imports: [UnifiedGridTabComponent],
@@ -94,8 +95,11 @@ describe('UnifiedGridTabComponent favorite lists', () => {
         expect(store.load).not.toHaveBeenCalled();
     });
 
-    it('offers the first list, then filters the grid from the shell panel', () => {
+    it('offers the first list, then filters the grid from the shell panel', async () => {
         fixture.componentRef.setInput('enableLists', true);
+        fixture.detectChanges();
+        // The load defers a microtask so a profile switch can cancel it.
+        await fixture.whenStable();
         fixture.detectChanges();
         expect(store.load).toHaveBeenCalled();
         expect(query('[data-test-id="favorite-first-list"]')).not.toBeNull();
