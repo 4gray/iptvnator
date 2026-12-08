@@ -265,13 +265,43 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
         );
     });
 
-    it('blocks numeric zapping into hidden or locked groups while keeping visible zapping intact', () => {
-        component.switchToChannelByNumber(2); // hiddenChannel
-        component.switchToChannelByNumber(3); // lockedChannel
+    it('aligns 1-based numeric zapping with visible channels and updates on unlock', () => {
+        // Catalog is [newsChannel, hiddenChannel, lockedChannel, sportsChannel].
+        // Displayed visible rows are 1: newsChannel, 2: sportsChannel.
+        component.switchToChannelByNumber(1);
+        expect(storeMock.dispatch).toHaveBeenLastCalledWith(
+            ChannelActions.setActiveChannel({
+                channel: newsChannel,
+                startPlayback: true,
+            })
+        );
+
+        component.switchToChannelByNumber(2);
+        expect(storeMock.dispatch).toHaveBeenLastCalledWith(
+            ChannelActions.setActiveChannel({
+                channel: sportsChannel,
+                startPlayback: true,
+            })
+        );
+
+        storeMock.dispatch.mockClear();
+        component.switchToChannelByNumber(3);
         expect(storeMock.dispatch).not.toHaveBeenCalled();
 
-        component.switchToChannelByNumber(4); // sportsChannel
-        expect(storeMock.dispatch).toHaveBeenCalledWith(
+        // After unlocking 'Adult', visible rows become 1: news, 2: locked, 3: sports.
+        lockedGroups.set(new Set());
+        lockVersion.update((v) => v + 1);
+
+        component.switchToChannelByNumber(2);
+        expect(storeMock.dispatch).toHaveBeenLastCalledWith(
+            ChannelActions.setActiveChannel({
+                channel: lockedChannel,
+                startPlayback: true,
+            })
+        );
+
+        component.switchToChannelByNumber(3);
+        expect(storeMock.dispatch).toHaveBeenLastCalledWith(
             ChannelActions.setActiveChannel({
                 channel: sportsChannel,
                 startPlayback: true,

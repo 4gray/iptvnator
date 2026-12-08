@@ -1064,7 +1064,7 @@ export class VideoPlayerComponent
             const currentEpgProgram = this.epgPreferences.enabled()
                 ? (epgProgram as EpgProgram | null | undefined)
                 : null;
-            const currentIndex = channels.findIndex(
+            const currentIndex = this.filterVisibleChannels(channels).findIndex(
                 (channel) => channel.url === activeChannel.url
             );
 
@@ -1106,12 +1106,12 @@ export class VideoPlayerComponent
             .subscribe({
                 next: ({ channels, activeChannel }) => {
                     const inFullscreen = this.isLivePlayerFullscreen();
-                    const zappable = channels.filter(
-                        (channel) =>
-                            !this.isGroupLocked(channel) &&
-                            !this.isGroupHidden(channel) &&
-                            (!inFullscreen || this.keepsInlinePlayer(channel))
-                    );
+                    const visible = this.filterVisibleChannels(channels);
+                    const zappable = inFullscreen
+                        ? visible.filter((channel) =>
+                              this.keepsInlinePlayer(channel)
+                          )
+                        : visible;
                     if (zappable.length === 0) {
                         return;
                     }
@@ -1533,23 +1533,22 @@ export class VideoPlayerComponent
     }
 
     /**
-     * Switch to channel by number (1-based index)
+     * Switch to channel by number (1-based index of visible channels)
      */
     switchToChannelByNumber(channelNumber: number): void {
         this.channels$
             .pipe(
                 take(1),
                 map((channels) =>
-                    getChannelItemByNumber(channels, channelNumber)
+                    getChannelItemByNumber(
+                        this.filterVisibleChannels(channels),
+                        channelNumber
+                    )
                 )
             )
             .subscribe((channel) => {
-                // The number indexes the full list; locked and hidden groups
-                // are not zapped to (consistent with the EPG guide and list).
                 if (
                     channel &&
-                    !this.isGroupLocked(channel) &&
-                    !this.isGroupHidden(channel) &&
                     (!this.isLivePlayerFullscreen() ||
                         this.keepsInlinePlayer(channel))
                 ) {
@@ -1558,6 +1557,13 @@ export class VideoPlayerComponent
                     );
                 }
             });
+    }
+
+    private filterVisibleChannels(channels: readonly Channel[]): Channel[] {
+        return channels.filter(
+            (channel) =>
+                !this.isGroupLocked(channel) && !this.isGroupHidden(channel)
+        );
     }
 
     private isGroupLocked(channel: Channel): boolean {
