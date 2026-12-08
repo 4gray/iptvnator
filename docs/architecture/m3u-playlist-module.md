@@ -1644,8 +1644,8 @@ Programme details opened from the EPG timeline or list offer **Copy archive
 URL** when catch-up is available. Xtream Live TV, M3U playback and their
 Favorites/Recent live tabs resolve the same URL as archive playback without
 selecting a programme or changing the player. Stalker and unsupported/expired
-archive entries expose no copy action. The full M3U guide currently has no
-catch-up capability and therefore does not expose this action.
+archive entries expose no copy action. The full M3U guide supports archive
+playback but does not expose the copy action.
 
 The URL can contain account credentials; the dialog explains that external
 players may also need the source's HTTP headers. Copy is explicit, errors use
@@ -1657,6 +1657,12 @@ the view is destroyed. A copied M3U start-over URL need not stop at the programm
 end. Copying a URL does not download or preserve an expiring archive.
 
 ### Programme guide
+
+Past programmes on supported M3U channels can be replayed from the guide using
+its existing archive window and display-offset rules. Selecting another channel
+suppresses its external live launch before resolving the archive URL. If a
+refresh makes an open dialog's row obsolete, Watch reports the existing catch-up
+failure message; reopen the programme from the updated guide to retry.
 
 `app-epg-guide` (`libs/ui/epg/src/lib/epg-guide/`) is a host-agnostic
 multi-channel grid. It reads everything through the `EPG_GUIDE_SOURCE`
