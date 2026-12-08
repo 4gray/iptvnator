@@ -826,6 +826,15 @@ restriction restores eligible channels without reopening the playlist.
   rendering. Playlist order avoids cloning the full list when no search term is
   active.
 
+### Revealing the playing channel
+
+All Channels and Groups expose Show playing channel while the active URL is
+eligible in that view. It centers the active row in the sorted virtual list and
+focuses the viewport without starting playback again. Groups also restores the
+playing group and closes its local group search. A workspace search is cleared
+through the route only when it hides the target channel; matching searches stay
+intact. Hidden or parentally withheld channels do not become reveal targets.
+
 ### ChannelEpgMetadata Pattern
 
 For performance optimization, EPG data is kept in a side-car map instead of

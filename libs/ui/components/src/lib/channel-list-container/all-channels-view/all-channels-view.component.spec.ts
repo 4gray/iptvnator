@@ -394,6 +394,22 @@ describe('AllChannelsViewComponent', () => {
             ).not.toBeNull();
         });
 
+        it('preserves a matching search and ignores reveal without an eligible playing channel', () => {
+            const clearSearch = jest.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+            component.revealPlayingChannel();
+            expect(clearSearch).not.toHaveBeenCalled();
+
+            fixture.componentRef.setInput(
+                'activeChannelUrl',
+                primaryChannel.url
+            );
+            fixture.componentRef.setInput('searchTerm', 'News');
+            fixture.detectChanges();
+            component.revealPlayingChannel();
+            expect(clearSearch).not.toHaveBeenCalled();
+        });
+
         it('clears search if needed and scrolls the viewport to the playing channel', async () => {
             const secondChannel = createChannel(
                 'channel-2',
