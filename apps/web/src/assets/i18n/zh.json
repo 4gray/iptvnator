@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "已处理所选 {{total}} 个源中的 {{done}} 个"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "隐藏分类",
+        "HIDE_GROUP": "隐藏分组",
+        "CATEGORY_HIDDEN": "已隐藏\"{{name}}\"",
+        "GROUP_HIDDEN": "已隐藏分组\"{{name}}\"",
+        "UNDO": "撤销"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "输入家长 PIN 码",

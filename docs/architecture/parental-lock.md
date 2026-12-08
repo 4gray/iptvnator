@@ -396,8 +396,9 @@ so a cancelled or refused PIN leaves it showing the real state.
 - Right-click accelerator: a `contextmenu` on a category row (Xtream and
   Stalker rail, `WorkspaceContextCategoryViewComponent`) or an M3U group
   row opens the shared `CategoryLockMenuComponent` (`libs/ui/components`)
-  with one "Lock / Unlock category (group)" item, only while the feature
-  is on. The portal rail persists through
+  with a "Lock / Unlock category (group)" item, only while the feature
+  is on. The same menu also offers "Hide category (group)", whether or not
+  the lock is on. For locks, the portal rail persists through
   `WorkspaceCategoryLockActionService` (PIN gate, then one-id edit of the
   lock store, failure snackbar); the M3U rail emits the toggled group to
   `ChannelListContainerComponent`, which captures the playlist, asks for

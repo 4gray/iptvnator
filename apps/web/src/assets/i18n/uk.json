@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "Оброблено {{done}} із {{total}} обраних джерел"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Приховати категорію",
+        "HIDE_GROUP": "Приховати групу",
+        "CATEGORY_HIDDEN": "\"{{name}}\" приховано",
+        "GROUP_HIDDEN": "Групу \"{{name}}\" приховано",
+        "UNDO": "Скасувати"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Введіть батьківський PIN-код",

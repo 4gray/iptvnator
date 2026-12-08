@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "Procesadas {{done}} de {{total}} fuentes seleccionadas"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Ocultar categoría",
+        "HIDE_GROUP": "Ocultar grupo",
+        "CATEGORY_HIDDEN": "\"{{name}}\" oculta",
+        "GROUP_HIDDEN": "Grupo \"{{name}}\" oculto",
+        "UNDO": "Deshacer"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Introduce el PIN parental",

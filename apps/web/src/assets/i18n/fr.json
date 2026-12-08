@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "Sources sélectionnées traitées : {{done}} sur {{total}}"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Masquer la catégorie",
+        "HIDE_GROUP": "Masquer le groupe",
+        "CATEGORY_HIDDEN": "\"{{name}}\" masquée",
+        "GROUP_HIDDEN": "Groupe \"{{name}}\" masqué",
+        "UNDO": "Annuler"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Saisir le code PIN parental",

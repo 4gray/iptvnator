@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "Обработано {{done}} из {{total}} выбранных источников"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "Скрыть категорию",
+        "HIDE_GROUP": "Скрыть группу",
+        "CATEGORY_HIDDEN": "\"{{name}}\" скрыта",
+        "GROUP_HIDDEN": "Группа \"{{name}}\" скрыта",
+        "UNDO": "Отменить"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "Введите родительский PIN",

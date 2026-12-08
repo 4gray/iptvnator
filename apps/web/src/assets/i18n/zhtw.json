@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "所選的 {{total}} 個來源中已處理 {{done}} 個"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "隱藏類別",
+        "HIDE_GROUP": "隱藏群組",
+        "CATEGORY_HIDDEN": "已隱藏\"{{name}}\"",
+        "GROUP_HIDDEN": "已隱藏群組\"{{name}}\"",
+        "UNDO": "復原"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "輸入家長 PIN 碼",

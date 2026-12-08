@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "تعالجو {{done}} من {{total}} ديال المصادر المختارة"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "خبّي الفئة",
+        "HIDE_GROUP": "خبّي المجموعة",
+        "CATEGORY_HIDDEN": "تخبّات \"{{name}}\"",
+        "GROUP_HIDDEN": "تخبّات المجموعة \"{{name}}\"",
+        "UNDO": "تراجع"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "دخّل رمز PIN ديال الرقابة الأبوية",

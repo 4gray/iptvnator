@@ -2523,6 +2523,13 @@
         },
         "DELETE_PROGRESS": "選択した {{total}} 件のソースのうち、{{done}} 件を処理しました"
     },
+    "CATEGORY_ACTIONS": {
+        "HIDE_CATEGORY": "カテゴリーを非表示",
+        "HIDE_GROUP": "グループを非表示",
+        "CATEGORY_HIDDEN": "\"{{name}}\" を非表示にしました",
+        "GROUP_HIDDEN": "グループ \"{{name}}\" を非表示にしました",
+        "UNDO": "元に戻す"
+    },
     "PARENTAL_LOCK": {
         "PIN_DIALOG": {
             "UNLOCK_TITLE": "ペアレンタル PIN を入力",

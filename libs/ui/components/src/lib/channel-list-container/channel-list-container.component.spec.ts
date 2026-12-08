@@ -23,6 +23,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import {
     Channel,
     EpgProgram,
@@ -85,6 +86,7 @@ describe('ChannelListContainerComponent', () => {
     let favoriteChannelIds$: BehaviorSubject<string[]>;
     let runtimeCapabilities: { supportsEpg: boolean };
     let globalEpgUrls: WritableSignal<string[]>;
+    let notificationInfo: jest.Mock;
 
     beforeEach(async () => {
         const routerEvents$ = new Subject<NavigationEnd>();
@@ -92,6 +94,7 @@ describe('ChannelListContainerComponent', () => {
         favoriteChannelIds$ = new BehaviorSubject<string[]>([]);
         runtimeCapabilities = { supportsEpg: true };
         globalEpgUrls = signal([]);
+        notificationInfo = jest.fn();
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
             epgDataRefreshed$: new Subject<void>(),
@@ -134,6 +137,13 @@ describe('ChannelListContainerComponent', () => {
             imports: [ChannelListContainerComponent],
             providers: [
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                {
+                    provide: NotificationService,
+                    useValue: {
+                        error: jest.fn(),
+                        info: notificationInfo,
+                    },
+                },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -493,7 +503,7 @@ describe('ChannelListContainerComponent', () => {
     });
 
     it('dispatches playlist meta updates when hidden group titles change', () => {
-        fixture.componentInstance.onHiddenGroupTitlesChanged([
+        fixture.componentInstance.m3uGroupVisibility.replace([
             'Movies',
             'Sports',
         ]);
@@ -506,6 +516,55 @@ describe('ChannelListContainerComponent', () => {
                 } as PlaylistMeta,
             })
         );
+    });
+
+    it('quick-hides an M3U group and offers an undo action', () => {
+        fixture.componentInstance.m3uGroupVisibility.hide('Sports');
+
+        expect(dispatch).toHaveBeenNthCalledWith(
+            1,
+            PlaylistActions.updatePlaylistMeta({
+                playlist: {
+                    _id: 'playlist-1',
+                    hiddenGroupTitles: ['News', 'Sports'],
+                } as PlaylistMeta,
+            })
+        );
+        expect(notificationInfo).toHaveBeenCalledWith(
+            'CATEGORY_ACTIONS.GROUP_HIDDEN',
+            { name: 'Sports' },
+            expect.objectContaining({
+                action: expect.objectContaining({
+                    labelKey: 'CATEGORY_ACTIONS.UNDO',
+                }),
+            })
+        );
+
+        activePlaylistSignal.set({
+            _id: 'playlist-1',
+            title: 'Playlist One',
+            count: 0,
+            importDate: '2026-04-11T00:00:00.000Z',
+            hiddenGroupTitles: ['News', 'Sports', 'Movies'],
+        } as PlaylistMeta);
+        notificationInfo.mock.calls[0][2]?.action?.run();
+
+        expect(dispatch).toHaveBeenNthCalledWith(
+            2,
+            PlaylistActions.updatePlaylistMeta({
+                playlist: {
+                    _id: 'playlist-1',
+                    hiddenGroupTitles: ['News', 'Movies'],
+                } as PlaylistMeta,
+            })
+        );
+    });
+
+    it('does not quick-hide a group that is already hidden', () => {
+        fixture.componentInstance.m3uGroupVisibility.hide('News');
+
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(notificationInfo).not.toHaveBeenCalled();
     });
 
     it('maps favorite URLs with one channel lookup pass while preserving order and first duplicate match', async () => {

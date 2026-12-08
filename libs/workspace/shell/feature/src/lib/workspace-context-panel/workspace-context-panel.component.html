@@ -241,5 +241,6 @@
 
 <app-category-lock-menu
     #categoryLockMenu
+    (hideRequested)="onCategoryHide()"
     (toggleRequested)="onCategoryLockToggle($event)"
 />
