@@ -18,9 +18,9 @@
 .m3u-fullscreen-channel-list__views {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 2px;
+    gap: var(--app-space-0-5);
     flex-shrink: 0;
-    margin: 8px 12px;
+    margin: var(--app-space-2) var(--app-space-3);
     padding: 3px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.06);

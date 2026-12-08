@@ -67,6 +67,18 @@
     flex-direction: column;
 }
 
+.collection-scope-empty {
+    overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
+    justify-content: safe center;
+
+    @include bp.height-below(short) {
+        --app-state-view-icon-display: none;
+        --app-state-view-padding: var(--app-space-3);
+        --app-state-view-gap: var(--app-space-2);
+    }
+}
+
 // The grid dims as a whole; the live tab dims only its channel rail
 // (see unified-live-tab.component.scss), so a playing channel stays bright.
 .collection-content--reloading app-unified-grid-tab {
@@ -165,12 +177,16 @@
     }
 }
 
+@mixin compact-collection-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        'title actions'
+        'filters filters';
+}
+
 @container collection-page (max-width: 800px) {
     .collection-header {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'title actions'
-            'filters filters';
+        @include compact-collection-header;
     }
 
     .collection-header-toggles {
@@ -178,39 +194,24 @@
     }
 }
 
-.collection-header--in-rail {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-        'title actions'
-        'divider divider'
-        'filters filters';
-    padding: var(--app-space-2-5) var(--app-space-4) 0;
-    row-gap: 0;
-    border-bottom: 0;
+// Choose compact mode before the folders rail can narrow the pane to 800px.
+// Only Favorites needs this width, so it stays out of the shared scale
+// (and out of the startup bundle's matchMedia table).
+$favorites-compact-width: 1200px;
 
-    @include bp.width-above(phone) {
-        // Extend the header separator through the resize gutter.
-        margin-inline-end: -8px;
+@media (max-width: $favorites-compact-width) {
+    .collection-header--favorites {
+        @include compact-collection-header;
     }
+}
 
-    &::after {
-        content: '';
-        grid-area: divider;
-        height: 1px;
-        margin-block-start: var(--app-space-2-5);
-        margin-inline: calc(-1 * var(--app-space-4));
-        background: var(--app-separator);
-    }
+@include bp.width-above(phone) {
+    .collection-header--favorites .collection-header-toggles {
+        justify-content: flex-end;
 
-    .collection-reload-bar {
-        bottom: 0;
-    }
-
-    .collection-header-toggles {
-        justify-content: flex-start;
-
-        &:not(:empty) {
-            padding-block: var(--app-space-2) var(--app-space-1);
+        @include bp.width-below(desktop) {
+            flex-direction: column;
+            align-items: flex-end;
         }
     }
 }

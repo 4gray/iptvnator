@@ -21,7 +21,7 @@
     align-items: center;
     gap: 14px;
     min-height: 56px;
-    padding: 8px 12px;
+    padding: var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
     border-radius: 10px;
     background: var(--source-row-fill);
@@ -29,8 +29,8 @@
 
     &:has(> .source-row__handle) {
         grid-template-columns: 18px 36px minmax(0, 1fr) auto;
-        gap: 10px 14px;
-        padding-inline-start: 4px;
+        gap: var(--app-space-2-5) 14px;
+        padding-inline-start: var(--app-space-1);
     }
 
     &:hover,
@@ -51,9 +51,9 @@
 // ── Compact (playlist switcher) ──────────────────────────────────────────
 .source-row--compact {
     grid-template-columns: 32px minmax(0, 1fr) auto;
-    gap: 12px;
+    gap: var(--app-space-3);
     min-height: 52px;
-    padding: 0 8px;
+    padding: 0 var(--app-space-2);
     border-radius: 9px;
 
     &.source-row--highlighted {
@@ -110,7 +110,7 @@ app-source-tile {
     outline: none;
 
     .source-row--compact & {
-        gap: 2px;
+        gap: var(--app-space-0-5);
     }
 }
 
@@ -123,7 +123,7 @@ app-source-tile {
 .source-row__title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
 }
 
@@ -148,7 +148,7 @@ app-source-tile {
 
 .source-row__tag {
     flex: none;
-    padding: 2px 7px;
+    padding: var(--app-space-0-5) 7px;
     border-radius: 999px;
     background: var(--app-danger-surface);
     color: var(--app-danger-text);
@@ -166,7 +166,7 @@ app-source-tile {
 .source-row__meta {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
@@ -211,7 +211,7 @@ app-source-tile {
 .source-row__busy {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--app-space-3);
     font-size: var(--app-text-xs);
     color: var(--app-body-color);
 }
@@ -227,14 +227,14 @@ app-source-tile {
 }
 
 .source-row__busy-bar {
-    margin-top: 2px;
+    margin-top: var(--app-space-0-5);
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
 .source-row__actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .source-row__action {
@@ -349,8 +349,8 @@ app-source-tile {
 // Phones keep the ⋯ menu, which holds every action, and drop the rest.
 @include bp.width-below(phone-sm) {
     .source-row {
-        gap: 10px;
-        padding-inline: 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2);
     }
 
     .source-row__action:not(.source-row__more):not(

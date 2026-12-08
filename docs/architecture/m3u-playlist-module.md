@@ -797,6 +797,22 @@ channel-list-container/
   hidden by separating "playlist has no groups" from "no visible/search-matching
   groups" empty states.
 
+Hidden M3U groups are also excluded from All Channels, the multi-channel EPG
+and remote/keyboard/numeric channel switching. Parental locks apply to those
+surfaces and to Favorites/Recent; hiding alone leaves Favorites/Recent intact.
+The guide falls back to All while its selected group is unavailable and restores
+that scope if the group returns before another scope is selected. Removing a
+restriction restores eligible channels without reopening the playlist.
+
+### Group Sorting
+
+- M3U groups follow their first occurrence in the playlist by default. Grouping
+  uses a `Map` so integer-only titles retain that order too.
+- The groups rail supports `Playlist Order`, `Name A-Z` and `Name Z-A`, saving
+  its choice under `m3u-groups-sort-mode`, independently of channel sorting.
+- Manage groups uses the active group sort mode and includes hidden and locked
+  groups; sorting does not change visibility or parental restrictions.
+
 ### Channel Sorting
 
 - `AllChannelsViewComponent` owns sorting for the all-channels list and
@@ -809,6 +825,15 @@ channel-list-container/
 - Sorting is applied after the current search filter and before virtual-scroll
   rendering. Playlist order avoids cloning the full list when no search term is
   active.
+
+### Revealing the playing channel
+
+All Channels and Groups expose Show playing channel while the active URL is
+eligible in that view. It centers the active row in the sorted virtual list and
+focuses the viewport without starting playback again. Groups also restores the
+playing group and closes its local group search. A workspace search is cleared
+through the route only when it hides the target channel; matching searches stay
+intact. Hidden or parentally withheld channels do not become reveal targets.
 
 ### ChannelEpgMetadata Pattern
 
@@ -1637,8 +1662,8 @@ Programme details opened from the EPG timeline or list offer **Copy archive
 URL** when catch-up is available. Xtream Live TV, M3U playback and their
 Favorites/Recent live tabs resolve the same URL as archive playback without
 selecting a programme or changing the player. Stalker and unsupported/expired
-archive entries expose no copy action. The full M3U guide currently has no
-catch-up capability and therefore does not expose this action.
+archive entries expose no copy action. The full M3U guide supports archive
+playback but does not expose the copy action.
 
 The URL can contain account credentials; the dialog explains that external
 players may also need the source's HTTP headers. Copy is explicit, errors use
@@ -1650,6 +1675,12 @@ the view is destroyed. A copied M3U start-over URL need not stop at the programm
 end. Copying a URL does not download or preserve an expiring archive.
 
 ### Programme guide
+
+Past programmes on supported M3U channels can be replayed from the guide using
+its existing archive window and display-offset rules. Selecting another channel
+suppresses its external live launch before resolving the archive URL. If a
+refresh makes an open dialog's row obsolete, Watch reports the existing catch-up
+failure message; reopen the programme from the updated guide to retry.
 
 `app-epg-guide` (`libs/ui/epg/src/lib/epg-guide/`) is a host-agnostic
 multi-channel grid. It reads everything through the `EPG_GUIDE_SOURCE`

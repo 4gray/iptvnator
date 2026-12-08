@@ -96,6 +96,15 @@ export class WorkspaceShellComponent {
         // rendered, so the first list or portal opens without waiting for them.
         warmPlayerChunk(inject(Router));
 
+        // Kill switch for the compositor skeleton shimmer, removal within two
+        // releases (see libs/ui/styles/_skeleton-shimmer.scss).
+        try {
+            if (localStorage.getItem('ui:skeleton-shimmer') === 'legacy')
+                document.documentElement.dataset['legacyShimmer'] = '';
+        } catch {
+            // Storage unavailable: keep the default shimmer.
+        }
+
         // A tab can remove its context panel without navigating.
         effect(() => {
             if (

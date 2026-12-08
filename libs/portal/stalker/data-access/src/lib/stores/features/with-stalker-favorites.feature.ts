@@ -58,6 +58,17 @@ export function withStalkerFavorites() {
                             radio:
                                 reference.kind === 'radio' ? 'true' : undefined,
                         });
+                    } else if (
+                        reference?.kind === 'movie' ||
+                        reference?.kind === 'series'
+                    ) {
+                        favoriteMembership.notify({
+                            sourceType: 'stalker',
+                            playlistId,
+                            contentType: reference.kind,
+                            stalkerId: reference.id,
+                            stalkerMode: reference.mode,
+                        });
                     }
                 };
                 return {

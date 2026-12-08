@@ -1037,7 +1037,7 @@ describe('extract-changelog-section CLI contracts', () => {
                 stdout: '',
                 stderr: [
                     'CHANGELOG.md has no section for 9.9.9.',
-                    'The release flow writes it before tagging:',
+                    'For an unpublished failed release, verify the exact tag and target, then remove that tag locally and remotely before regeneration.',
                     '  pnpm run release:notes:changelog',
                     '  node tools/release/build-release-notes.mjs --consume',
                     'Commit the changelog, then re-tag.',
@@ -1080,7 +1080,7 @@ describe('extract-changelog-section CLI contracts', () => {
             stdout: '',
             stderr: [
                 'CHANGELOG.md has no section for 9.9.9.',
-                'The release flow writes it before tagging:',
+                'For an unpublished failed release, verify the exact tag and target, then remove that tag locally and remotely before regeneration.',
                 '  pnpm run release:notes:changelog',
                 '  node tools/release/build-release-notes.mjs --consume',
                 'Commit the changelog, then re-tag.',

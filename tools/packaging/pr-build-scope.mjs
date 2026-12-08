@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { isLocalToolingChange, readMergeFile } from './local-tooling-scope.mjs';
 
 // Skip only known application-only inputs; new build inputs keep packaging on.
 function needsPackaging(file) {
     if (/[\r\n]/.test(file)) return true;
+    if (isLocalToolingChange(file, readMergeFile)) return false;
     if (
         /\.md$/.test(file) ||
         /^(docs|\.plans|\.changes|\.agents|\.codex|\.claude)\//.test(file)

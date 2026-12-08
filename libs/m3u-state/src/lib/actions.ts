@@ -86,6 +86,7 @@ export const ChannelActions = createActionGroup({
         'Set Active Channel': props<{
             channel: Channel;
             startPlayback?: boolean;
+            skipExternalPlayback?: boolean;
         }>(),
         'Set Active Channel Success': props<{ channel: Channel }>(),
         'Reset Active Channel': emptyProps(),

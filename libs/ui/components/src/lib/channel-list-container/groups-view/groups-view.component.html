@@ -56,6 +56,77 @@
                             >
                                 <mat-icon>search</mat-icon>
                             </button>
+                            @if (!compact()) {
+                                <button
+                                    type="button"
+                                    mat-icon-button
+                                    class="groups-nav-action groups-nav-action--sort"
+                                    [class.groups-nav-action--active]="
+                                        groupSortMode() !== 'server'
+                                    "
+                                    [matMenuTriggerFor]="groupSortMenu"
+                                    [matTooltip]="
+                                        ('WORKSPACE.SORT_LABEL' | translate) +
+                                        (groupSortLabelKey() | translate)
+                                    "
+                                    [attr.aria-label]="
+                                        'WORKSPACE.CATEGORY_SORT_ARIA'
+                                            | translate
+                                    "
+                                >
+                                    <mat-icon>sort_by_alpha</mat-icon>
+                                </button>
+                                <mat-menu #groupSortMenu="matMenu">
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'server'
+                                        "
+                                        (click)="setGroupSortMode('server')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>drag_indicator</mat-icon>
+                                        <span>{{
+                                            'CHANNELS.SORT_PLAYLIST_ORDER'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'name-asc'
+                                        "
+                                        (click)="setGroupSortMode('name-asc')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>sort_by_alpha</mat-icon>
+                                        <span>{{
+                                            'WORKSPACE.SORT_NAME_ASC'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'name-desc'
+                                        "
+                                        (click)="setGroupSortMode('name-desc')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>sort_by_alpha</mat-icon>
+                                        <span>{{
+                                            'WORKSPACE.SORT_NAME_DESC'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                </mat-menu>
+                            }
                             <button
                                 type="button"
                                 mat-icon-button
@@ -211,6 +282,22 @@
                                 }}
                             </span>
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                         <button
                             mat-icon-button
                             class="groups-content-header__action"
@@ -345,6 +432,22 @@
                                 {{ 'CHANNELS.GROUPS' | translate }}
                             </h2>
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                     </header>
                 }
 

@@ -11,7 +11,11 @@ export type ChangedFavoriteChannel = {
     readonly playlistId: string;
 } & (
     | { readonly sourceType: 'm3u'; readonly streamUrl: string }
-    | { readonly sourceType: 'xtream'; readonly xtreamId: number }
+    | {
+          readonly sourceType: 'xtream';
+          readonly xtreamId: number;
+          readonly contentType?: 'live';
+      }
     | {
           readonly sourceType: 'stalker';
           readonly stalkerId: string | number;
@@ -19,13 +23,38 @@ export type ChangedFavoriteChannel = {
       }
 );
 
+/**
+ * A favorite movie or series was added or removed through a provider store
+ * (for example from its detail page). The Stalker id and kind follow
+ * `stalkerFavoriteReference`.
+ */
+export type ChangedFavoriteTitle = {
+    readonly playlistId: string;
+    readonly contentType: 'movie' | 'series';
+} & (
+    | { readonly sourceType: 'xtream'; readonly xtreamId: number }
+    | {
+          readonly sourceType: 'stalker';
+          readonly stalkerId: string;
+          /** How the portal serves a series; one id can hold several modes. */
+          readonly stalkerMode?: 'regular' | 'embedded' | 'lazy';
+      }
+);
+
+/**
+ * One bus for favorite channels and titles, so provider stores that already
+ * report channels need no second service. Titles carry a movie or series
+ * `contentType` (`isChangedFavoriteTitle` in the collection data-access).
+ */
 @Injectable({ providedIn: 'root' })
 export class FavoriteChannelMembershipEvents {
-    private readonly changes = new Subject<ChangedFavoriteChannel>();
+    private readonly changes = new Subject<
+        ChangedFavoriteChannel | ChangedFavoriteTitle
+    >();
     readonly changed$ = this.changes.asObservable();
 
-    notify(channel: ChangedFavoriteChannel): void {
-        this.changes.next(channel);
+    notify(change: ChangedFavoriteChannel | ChangedFavoriteTitle): void {
+        this.changes.next(change);
     }
 }
 

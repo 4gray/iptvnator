@@ -8,7 +8,11 @@ import {
     SourceActivityService,
 } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
+import {
+    type ChangedFavoriteChannel,
+    type ChangedFavoriteTitle,
+    FavoriteChannelMembershipEvents,
+} from '@iptvnator/services/favorites-events';
 import { DestroyRef, inject } from '@angular/core';
 import {
     type ContentMetadataPatch,
@@ -236,12 +240,14 @@ export const withFavorites = function () {
                                             backdropUrl
                                         );
                                 }
-                                if (contentType === 'live' && current())
+                                // Folders forget channels, lists forget titles.
+                                if (current())
                                     favoriteMembership.notify({
                                         sourceType: 'xtream',
                                         playlistId,
+                                        contentType,
                                         xtreamId: normalizedXtreamId,
-                                    });
+                                    } as ChangedFavoriteChannel | ChangedFavoriteTitle);
                             } catch (error) {
                                 nextStatus = currentStatus;
                                 if (activeTarget === targetKey) {

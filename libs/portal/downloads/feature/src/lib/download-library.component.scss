@@ -8,16 +8,16 @@
 
 .download-library {
     display: grid;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .download-library__header {
     h2 {
         display: inline-flex;
         align-items: baseline;
-        gap: 8px;
+        gap: var(--app-space-2);
         margin: 0;
-        padding: 0 2px;
+        padding: 0 var(--app-space-0-5);
         color: var(--app-heading-color);
         font-size: var(--app-text-xl);
         font-weight: 600;
@@ -153,9 +153,13 @@
     right: 4px;
     width: 32px;
     height: 32px;
-    padding: 4px;
+    padding: var(--app-space-1);
     color: #fff;
-    @include mat.icon-button-overrides((state-layer-size: 32px));
+    @include mat.icon-button-overrides(
+        (
+            state-layer-size: 32px,
+        )
+    );
 
     &::before {
         position: absolute;
@@ -182,7 +186,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
-    padding: 9px 4px 0;
+    padding: 9px var(--app-space-1) 0;
 }
 
 .download-library__title-button {
@@ -216,7 +220,7 @@
     min-height: 44px;
     align-items: center;
     margin: -8px -4px;
-    padding: 8px 4px;
+    padding: var(--app-space-2) var(--app-space-1);
     background: transparent;
     color: var(--mat-sys-primary);
     font-weight: 600;
@@ -224,7 +228,7 @@
 
 .download-library__episode-label {
     width: fit-content;
-    padding: 3px 6px;
+    padding: 3px var(--app-space-1-5);
     border-radius: 5px;
     background: color-mix(
         in srgb,

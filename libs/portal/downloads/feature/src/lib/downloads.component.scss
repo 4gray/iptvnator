@@ -30,7 +30,7 @@
     flex: none;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: var(--app-space-5);
     padding: clamp(18px, 2.2vw, 28px) clamp(16px, 2.6vw, 34px) 16px;
     border-bottom: 1px solid
         var(--app-separator, var(--mat-sys-outline-variant));
@@ -47,7 +47,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
 
     h1 {
@@ -63,7 +63,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 24px;
-    padding: 2px 9px;
+    padding: var(--app-space-0-5) 9px;
     border-radius: 999px;
     color: var(--app-list-selected-fg);
     background: var(--app-list-selected-bg);
@@ -75,7 +75,7 @@
 .downloads__tracked {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     color: var(--app-body-color, var(--mat-sys-on-surface-variant));
     font-size: var(--app-text-xs);
@@ -95,7 +95,7 @@
     align-items: center;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
 
     button {
@@ -112,7 +112,7 @@
     gap: 7px;
     min-width: 0;
     max-width: min(32vw, 360px);
-    padding: 8px 10px;
+    padding: var(--app-space-2) var(--app-space-2-5);
     border: 1px solid var(--app-separator, var(--mat-sys-outline-variant));
     border-radius: 10px;
     color: var(--app-body-color, var(--mat-sys-on-surface-variant));
@@ -164,7 +164,7 @@
     z-index: 1;
     display: flex;
     flex: none;
-    gap: 8px;
+    gap: var(--app-space-2);
     padding: 12px clamp(16px, 2.6vw, 34px);
     border-bottom: 1px solid
         color-mix(
@@ -222,7 +222,7 @@
 .downloads__skeleton {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .downloads__skeleton-row {
@@ -285,7 +285,7 @@
 .downloads__skeleton-library {
     display: grid;
     grid-column: 1 / -1;
-    gap: 12px;
+    gap: var(--app-space-3);
     margin-top: 18px;
 }
 
@@ -305,9 +305,9 @@
 
 .downloads__skeleton-card {
     display: grid;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
-    padding-bottom: 12px;
+    padding-bottom: var(--app-space-3);
 }
 
 .downloads__skeleton-card-artwork {
@@ -319,7 +319,7 @@
 .downloads__skeleton-card-copy {
     width: 76%;
     height: 12px;
-    margin-inline: 8px;
+    margin-inline: var(--app-space-2);
 }
 
 .downloads__sr-only {
@@ -361,11 +361,11 @@
     }
 
     .downloads__content {
-        padding-inline: 12px;
+        padding-inline: var(--app-space-3);
     }
 
     .downloads__filters {
-        padding-inline: 12px;
+        padding-inline: var(--app-space-3);
     }
 }
 

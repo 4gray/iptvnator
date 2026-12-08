@@ -78,15 +78,18 @@ import {
 import { ChannelListLoadingStateComponent } from '../channel-list-loading-state/channel-list-loading-state.component';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
-function groupChannelsByTitle(channels: Channel[]): Record<string, Channel[]> {
-    return channels.reduce<Record<string, Channel[]>>((groups, channel) => {
+function groupChannelsByTitle(channels: Channel[]): Map<string, Channel[]> {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of channels) {
         const key = channel.group?.title ?? '';
-        if (!groups[key]) {
-            groups[key] = [];
+        const list = groups.get(key);
+        if (list) {
+            list.push(channel);
+        } else {
+            groups.set(key, [channel]);
         }
-        groups[key].push(channel);
-        return groups;
-    }, {});
+    }
+    return groups;
 }
 
 function mapChannelsByFirstUrl(channels: Channel[]): Map<string, Channel> {
@@ -419,7 +422,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
     /** Every group with its size, locked ones included, for the management dialog. */
     readonly managementGroups = computed<GroupManagementDialogGroup[]>(() =>
-        Object.entries(groupChannelsByTitle(this.channelListSignal())).map(
+        Array.from(
+            groupChannelsByTitle(this.channelListSignal()).entries(),
             ([key, channels]) => ({ key, count: channels.length })
         )
     );
@@ -427,6 +431,19 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /** Displayed channels - the playlist minus the parental lock's withheld groups */
     readonly displayedChannels = computed(() => {
         return this.visibleChannelList();
+    });
+
+    /** Channels shown in All Channels: excludes both parental-locked and hidden groups. */
+    readonly allViewChannels = computed(() => {
+        const channels = this.visibleChannelList();
+        const hidden = this.hiddenGroupTitles();
+        if (hidden.length === 0) {
+            return channels;
+        }
+        const hiddenSet = new Set(hidden);
+        return channels.filter(
+            (channel) => !hiddenSet.has(channel.group?.title ?? '')
+        );
     });
 
     /** Object with channels sorted by groups */
@@ -720,6 +737,17 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     onChannelSelected(channel: Channel): void {
         this.store.dispatch(ChannelActions.setActiveChannel({ channel }));
+    }
+
+    onClearSearchRequested(): void {
+        if (this.searchTerm() !== null) {
+            return;
+        }
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
     }
 
     onChannelPlaybackRequested(channel: Channel): void {

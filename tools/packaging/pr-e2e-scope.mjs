@@ -10,8 +10,8 @@
  *
  * Policy:
  * - Docs/plan/agent/website-only and unit-test-only PRs (outside `apps/*-e2e/`)
- *   skip E2E completely (`run=false`). The local PR preflight script and its
- *   test are also excluded. The label can still opt a preflight change into E2E.
+ *   skip E2E completely (`run=false`). Known local tooling changes are also
+ *   excluded by local-tooling-scope.mjs. The label can opt them back into E2E.
  * - A relevant PR with the `cross-platform-e2e` label or touching Electron main,
  *   SQLite/database, web-backend, native/embedded-mpv, desktop window/chrome
  *   shell or shortcut adapters, root build/dependency config, E2E
@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { isLocalToolingChange, readMergeFile } from './local-tooling-scope.mjs';
 
 export const CROSS_PLATFORM_LABEL = 'cross-platform-e2e';
 
@@ -34,12 +35,6 @@ const E2E_IGNORED_PATTERNS = [
     /^(docs|\.plans|\.agents|\.codex|\.claude)\//,
     /^apps\/website\//,
 ];
-
-// Other coverage tools can participate in CI E2E reporting.
-const LOCAL_PREFLIGHT_FILES = new Set([
-    'tools/coverage/check-before-pr.mjs',
-    'tools/coverage/check-before-pr.test.mjs',
-]);
 
 const E2E_APP_PREFIXES = [
     'apps/electron-backend-e2e/',
@@ -118,6 +113,7 @@ export function evaluatePrE2EScope({
     labels = [],
     diffFailed = false,
     readFileContent = () => '',
+    readFileAtRevision = () => undefined,
 }) {
     if (diffFailed) {
         return {
@@ -131,7 +127,8 @@ export function evaluatePrE2EScope({
     const relevant = files.filter(
         (file) =>
             !isIgnoredForE2E(file) &&
-            (crossPlatformRequested || !LOCAL_PREFLIGHT_FILES.has(file))
+            (crossPlatformRequested ||
+                !isLocalToolingChange(file, readFileAtRevision))
     );
     if (relevant.length === 0) {
         return {
@@ -197,11 +194,15 @@ function readChangedFileContent(file) {
     }
     try {
         parts.push(
-            execFileSync('git', ['diff', '--unified=0', 'HEAD^1', 'HEAD', '--', file], {
-                encoding: 'utf8',
-                stdio: ['ignore', 'pipe', 'ignore'],
-                maxBuffer: 16 * 1024 * 1024,
-            })
+            execFileSync(
+                'git',
+                ['diff', '--unified=0', 'HEAD^1', 'HEAD', '--', file],
+                {
+                    encoding: 'utf8',
+                    stdio: ['ignore', 'pipe', 'ignore'],
+                    maxBuffer: 16 * 1024 * 1024,
+                }
+            )
         );
     } catch {
         // Missing base or binary diff; path rules still apply.
@@ -242,6 +243,7 @@ function main() {
         labels,
         diffFailed,
         readFileContent: readChangedFileContent,
+        readFileAtRevision: readMergeFile,
     });
     if (process.env.GITHUB_OUTPUT) {
         appendFileSync(

@@ -17,7 +17,7 @@ import {
     UnifiedFavoriteChannel,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { PHONE_VIEWPORT_QUERY, widthAbove } from '@iptvnator/ui/breakpoints';
+import { widthAbove } from '@iptvnator/ui/breakpoints';
 import { FavoriteFolderDialogs } from './favorite-folder-dialogs.service';
 import { injectFavoriteFoldersFocus } from './favorite-folders-focus';
 import { createFavoriteFoldersLoad } from './favorite-folders-load';
@@ -65,21 +65,15 @@ export function createFavoriteFoldersView(options: {
     const dragTargetId = signal<string | null>(null);
     const flashedId = signal<string | null>(null);
     let flashTimeout: ReturnType<typeof setTimeout> | undefined;
-    const watchMedia = (query: string) => {
-        const media = document.defaultView?.matchMedia?.(query);
-        const matches = signal(media?.matches ?? false);
-        const update = (event: MediaQueryListEvent) =>
-            matches.set(event.matches);
-        media?.addEventListener('change', update);
-        destroyRef.onDestroy(() =>
-            media?.removeEventListener('change', update)
-        );
-        return matches.asReadonly();
-    };
-    const desktopDrag = watchMedia(
+    const desktopDragMedia = document.defaultView?.matchMedia?.(
         `${widthAbove('phone')} and (pointer: fine)`
     );
+    const desktopDrag = signal(desktopDragMedia?.matches ?? false);
+    const updateDesktopDrag = (event: MediaQueryListEvent) =>
+        desktopDrag.set(event.matches);
+    desktopDragMedia?.addEventListener('change', updateDesktopDrag);
     destroyRef.onDestroy(() => {
+        desktopDragMedia?.removeEventListener('change', updateDesktopDrag);
         clearTimeout(flashTimeout);
         if (options.enabled()) panel?.clear();
     });
@@ -371,7 +365,6 @@ export function createFavoriteFoldersView(options: {
                 !selectionMode()
         ),
         panelFolded,
-        phoneLayout: watchMedia(PHONE_VIEWPORT_QUERY),
         showPanel: () => setPanelFolded(false),
         startDrag: (channel: UnifiedFavoriteChannel) => {
             if (desktopDrag() && folders().length && store().canFile(channel))

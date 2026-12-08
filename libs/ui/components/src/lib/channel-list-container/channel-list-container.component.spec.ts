@@ -181,6 +181,7 @@ describe('ChannelListContainerComponent', () => {
                     useValue: {
                         url: '/workspace/playlists/demo/all',
                         events: routerEvents$.asObservable(),
+                        navigate: jest.fn(),
                     },
                 },
                 {
@@ -908,5 +909,152 @@ describe('ChannelListContainerComponent', () => {
 
         expect(epgService.getChannelMetadataForChannels).not.toHaveBeenCalled();
         expect(fixture.componentInstance.channelIconMap().size).toBe(0);
+    });
+
+    it('clears the route search query when clearSearchRequested triggers without a host searchTerm', () => {
+        const router = TestBed.inject(Router);
+        const route = TestBed.inject(ActivatedRoute);
+
+        fixture.componentInstance.onClearSearchRequested();
+        expect(router.navigate).toHaveBeenCalledWith([], {
+            relativeTo: route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+
+        (router.navigate as jest.Mock).mockClear();
+        fixture.componentRef.setInput('searchTerm', 'host-filter');
+        fixture.componentInstance.onClearSearchRequested();
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('preserves insertion order for integer-only group names in groupedChannels and managementGroups', () => {
+        const makeChannelInGroup = (
+            id: string,
+            groupTitle: string
+        ): Channel => ({
+            ...createChannel(id, `https://example.com/${id}.m3u8`),
+            group: { title: groupTitle },
+        });
+
+        fixture.componentInstance.channelList = [
+            makeChannelInGroup('ch-sports', 'Sports'),
+            makeChannelInGroup('ch-10', '10'),
+            makeChannelInGroup('ch-2', '2'),
+            makeChannelInGroup('ch-sports-2', 'Sports'),
+        ];
+
+        expect(
+            fixture.componentInstance
+                .groupedChannels()
+                .get('Sports')
+                ?.map((channel) => channel.id)
+        ).toEqual(['ch-sports', 'ch-sports-2']);
+        expect(
+            Array.from(fixture.componentInstance.groupedChannels().keys())
+        ).toEqual(['Sports', '10', '2']);
+        expect(
+            fixture.componentInstance
+                .managementGroups()
+                .map((group) => group.key)
+        ).toEqual(['Sports', '10', '2']);
+    });
+
+    it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {
+        const parentalLock = TestBed.inject(ParentalLockService);
+        const lockActive = signal(true);
+        jest.spyOn(parentalLock, 'active').mockImplementation(() =>
+            lockActive()
+        );
+        jest.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
+        jest.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
+            'Sports',
+        ]);
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            hiddenGroupTitles: ['10'],
+        });
+        const channels = ['Sports', '10', '2'].map((title, index) => ({
+            ...createChannel(
+                `channel-${index}`,
+                `https://example.test/${index}.m3u8`
+            ),
+            group: { title },
+        }));
+        const component = fixture.componentInstance;
+        component.channelList = channels;
+        favoriteChannelIds$.next(channels.map((channel) => channel.url));
+
+        expect(Array.from(component.groupedChannels().keys())).toEqual([
+            '10',
+            '2',
+        ]);
+        expect(component.managementGroups().map((group) => group.key)).toEqual([
+            'Sports',
+            '10',
+            '2',
+        ]);
+        expect(component.withheldGroupCount()).toBe(1);
+        expect(component.allViewChannels()).toEqual([channels[2]]);
+        expect(await firstValueFrom(component.favorites$)).toEqual(
+            channels.slice(1)
+        );
+
+        lockActive.set(false);
+        expect(Array.from(component.groupedChannels().keys())).toEqual([
+            'Sports',
+            '10',
+            '2',
+        ]);
+        expect(component.allViewChannels()).toEqual([channels[0], channels[2]]);
+    });
+
+    it('excludes hiddenGroupTitles from allViewChannels without dropping them from groups, favorites, or recent', async () => {
+        const newsChannel: Channel = {
+            ...createChannel('news-1', 'https://example.com/news.m3u8'),
+            group: { title: 'News' },
+        };
+        const sportsChannel: Channel = {
+            ...createChannel('sports-1', 'https://example.com/sports.m3u8'),
+            group: { title: 'Sports' },
+        };
+
+        fixture.componentInstance.channelList = [newsChannel, sportsChannel];
+        favoriteChannelIds$.next([newsChannel.url, sportsChannel.url]);
+        fixture.componentRef.setInput('recentItems', [
+            {
+                id: newsChannel.id,
+                url: newsChannel.url,
+                title: newsChannel.name,
+                source: 'm3u',
+                added_at: '2026-04-11T10:00:00.000Z',
+            },
+        ]);
+
+        // beforeEach sets hiddenGroupTitles: ['News']
+        expect(fixture.componentInstance.allViewChannels()).toEqual([
+            sportsChannel,
+        ]);
+        expect(
+            Array.from(fixture.componentInstance.groupedChannels().keys())
+        ).toEqual(['News', 'Sports']);
+        expect(
+            await firstValueFrom(fixture.componentInstance.favorites$)
+        ).toEqual([newsChannel, sportsChannel]);
+        expect(
+            fixture.componentInstance
+                .recentChannelItems()
+                .map((item) => item.channel)
+        ).toEqual([newsChannel]);
+
+        // Even when all groups are hidden, Groups view stays mountable so
+        // Manage groups remains reachable.
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            hiddenGroupTitles: ['News', 'Sports'],
+        });
+        fixture.componentRef.setInput('activeView', 'groups');
+        expect(fixture.componentInstance.allViewChannels()).toEqual([]);
+        expect(fixture.componentInstance.showChannelViews()).toBe(true);
     });
 });

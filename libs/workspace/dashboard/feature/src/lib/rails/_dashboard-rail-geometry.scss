@@ -55,8 +55,8 @@ $channel-progress-line-height: 1.3;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 0 2px;
+    gap: var(--app-space-3);
+    padding: 0 var(--app-space-0-5);
     min-height: $header-min-height;
 }
 
@@ -109,7 +109,7 @@ $channel-progress-line-height: 1.3;
     display: flex;
     flex-direction: column;
     gap: $meta-gap;
-    padding: 0 2px;
+    padding: 0 var(--app-space-0-5);
     min-width: 0;
 }
 
@@ -127,14 +127,14 @@ $channel-progress-line-height: 1.3;
 @mixin card-meta-row-box {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     min-height: line-box($card-meta-font-size, $card-meta-line-height);
 }
 
 // ── Channel cards: logo row, then the live progress row ────────────────────
 @mixin channel-card-box {
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     border: 1px solid var(--app-widget-header-border, rgba(255, 255, 255, 0.05));
     border-radius: var(--rail-radius);
 }
@@ -142,13 +142,13 @@ $channel-progress-line-height: 1.3;
 @mixin channel-stack {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 @mixin channel-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
 }
 
@@ -164,7 +164,7 @@ $channel-progress-line-height: 1.3;
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 @mixin channel-name-type {
@@ -181,7 +181,7 @@ $channel-progress-line-height: 1.3;
 @mixin channel-progress-row-box {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-size: $channel-progress-font-size;
     line-height: $channel-progress-line-height;
     min-height: line-box(

@@ -95,8 +95,27 @@ test('counts distinct normalized values per category', () => {
         radius: 0,
         zIndex: 1,
         boxShadow: 0,
+        spacing: 0,
         breakpoint: 0,
     });
+});
+
+test('counts spacing by declaration and skips tokens and zero', () => {
+    const source = [
+        '.a { padding: 8px 12px; margin: 0 auto; gap: var(--app-space-2); }',
+        '.b { padding: 8px 12px; margin-block-end: -4px; row-gap: 6px; }',
+        '.c { padding: var(--app-space-2) 0; margin: 0; column-gap: 0; }',
+    ].join('\n');
+    const found = findLiterals('a.scss', source)
+        .filter((f) => f.category === 'spacing')
+        .map(({ line, value }) => [line, value]);
+    assert.deepEqual(found, [
+        [1, '8px 12px'],
+        [2, '8px 12px'],
+        [2, '-4px'],
+        [2, '6px'],
+    ]);
+    assert.equal(countDistinct(findLiterals('a.scss', source)).spacing, 4);
 });
 
 test('counts literal viewport widths and heights in @media, not steps or container queries', () => {
@@ -150,11 +169,19 @@ test('the baseline only moves down', () => {
         radius: 2,
         zIndex: 1,
         boxShadow: 4,
+        spacing: 9,
         breakpoint: 5,
     };
     assert.deepEqual(
         compareToBaseline(
-            { fontSize: 4, radius: 2, zIndex: 0, boxShadow: 4, breakpoint: 5 },
+            {
+                fontSize: 4,
+                radius: 2,
+                zIndex: 0,
+                boxShadow: 4,
+                spacing: 9,
+                breakpoint: 5,
+            },
             baseline
         ),
         {
@@ -169,11 +196,12 @@ test('the baseline only moves down', () => {
                 radius: 0,
                 zIndex: 0,
                 boxShadow: 0,
+                spacing: 0,
                 breakpoint: 0,
             },
             { fontSize: 0 }
         ).grown.map(({ key }) => key),
-        ['radius', 'zIndex', 'boxShadow', 'breakpoint']
+        ['radius', 'zIndex', 'boxShadow', 'spacing', 'breakpoint']
     );
 });
 
