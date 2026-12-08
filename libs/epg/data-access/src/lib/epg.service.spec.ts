@@ -958,6 +958,10 @@ describe('EpgService', () => {
     });
 
     it('caches scoped batch current programs by EPG source URL scope', async () => {
+        // Cached answers last until their programme ends; keep it airing.
+        const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse('2026-05-23T10:30:00.000Z'));
         epgBridge.supportsProgramLookup = true;
         epgBridge.supportsCurrentProgramBatch = true;
         epgBridge.getCurrentProgramsBatch = jest
@@ -990,6 +994,7 @@ describe('EpgService', () => {
             'Playlist Guide Bulletin'
         );
         expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+        now.mockRestore();
     });
 
     it('clears cached null current programs after a successful EPG import', async () => {
