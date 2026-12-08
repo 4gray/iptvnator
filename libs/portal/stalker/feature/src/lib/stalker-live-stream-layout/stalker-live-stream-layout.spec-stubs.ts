@@ -43,9 +43,11 @@ export class StubChannelListItemComponent {
     readonly isRadio = input(false);
     readonly epgProgram = input<unknown>(null);
     readonly progressPercentage = input(0);
+    readonly canFavorite = input(true);
     readonly showFavoriteButton = input(false);
     readonly showProgramInfoButton = input(false);
     readonly showDetailsContextMenu = input(false);
+    readonly showContextMenuButton = input(false);
     readonly isFavorite = input(false);
     readonly clicked = output<void>();
     readonly activated = output<void>();
@@ -64,6 +66,7 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
+    readonly resolveFreshLivePlayback = input<unknown>(null);
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     readonly recordingStopped = output<RecordingStoppedEvent>();

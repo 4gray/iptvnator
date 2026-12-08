@@ -43,6 +43,7 @@ export class StubResizableDirective {
 })
 export class StubGlobalFavoritesListComponent {
     readonly channels = input.required<UnifiedFavoriteChannel[]>();
+    readonly folderView = input<unknown>(null);
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly showEpg = input(true);
     readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
@@ -114,6 +115,7 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input.required<string>();
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
+    readonly resolveFreshLivePlayback = input<unknown>(null);
     readonly playerOverride = input<VideoPlayer | null>(null);
     readonly timelineSegments = input<unknown>(null);
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);

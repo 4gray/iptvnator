@@ -236,6 +236,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
             <app-unified-collection-page
                 #collection
                 [mode]="mode()"
+                [enableFavoriteFolders]="mode() === 'favorites'"
                 [playlistId]="collectionPlaylistId()"
                 [portalType]="collectionPortalType()"
                 [defaultScope]="effectiveDefaultScope()"

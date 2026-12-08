@@ -1,3 +1,4 @@
+@use '../../../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: flex;
     flex-direction: column;
@@ -63,6 +64,32 @@
     overflow: visible;
 }
 
+.context-panel--favorite-folders {
+    box-sizing: border-box;
+    // The channel rail and player share the rest of the workspace.
+    max-width: max(190px, 28vw);
+    padding-block-start: 0;
+
+    &.is-resizing {
+        transition: none;
+    }
+
+    // The directive appends the handle outside this component's style scope.
+    // Keep the hit area inside the gutter so overflow does not clip it.
+    ::ng-deep > .resize-handle {
+        right: 0;
+        width: var(--app-space-2);
+
+        @include bp.width-below(phone) {
+            display: none;
+        }
+    }
+
+    &.context-panel--collapsed ::ng-deep > .resize-handle {
+        display: none;
+    }
+}
+
 .context-panel--route app-workspace-context-panel {
     display: flex;
     flex: 1;
@@ -90,7 +117,7 @@
 // drawer in by toggling the `drawer-open` class on this host. Hidden state
 // uses visibility (delayed until the slide-out finishes) so the off-screen
 // panel can't be tabbed or scrolled into.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         position: fixed;
         top: 0;

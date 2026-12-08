@@ -156,7 +156,11 @@ describe.each(['movie', 'tv'] as const)('saved %s selection', (mediaType) => {
         expect(details).not.toHaveBeenCalled();
         await matches.save(identity, null);
         expect((await enrich())?.id).toBe(900001);
-        expect(resolver.resolveBySearch).toHaveBeenCalledWith(mediaType, query);
+        expect(resolver.resolveBySearch).toHaveBeenCalledWith(
+            mediaType,
+            query,
+            undefined
+        );
         runtime.isEnabled.mockReturnValue(false);
         expect(await enrich()).toBeNull();
     });

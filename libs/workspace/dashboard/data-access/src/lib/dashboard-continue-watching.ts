@@ -56,6 +56,8 @@ export interface DashboardContinueWatchingDeps {
      * episode lookups and refreshes lists past their age.
      */
     readonly positionReloads: Signal<number>;
+    /** Counts profile switches: a new profile's rail settles afresh. */
+    readonly profileEpoch?: Signal<number>;
 }
 
 export interface DashboardContinueWatching {
@@ -96,8 +98,8 @@ export function createDashboardContinueWatching(
     deps: DashboardContinueWatchingDeps
 ): DashboardContinueWatching {
     const seriesEpisodes = inject(DashboardSeriesEpisodesService);
-    const lookupWaitOver = signal(false);
-    let lookupWaitStarted = false;
+    const timedOutEpoch = signal<number | null>(null);
+    const profileEpoch = () => deps.profileEpoch?.() ?? 0;
 
     /**
      * A title listed without an episode lookup: a movie not watched yet, or
@@ -200,18 +202,24 @@ export function createDashboardContinueWatching(
     /** What each looked-up series continues with, by recent item key. */
     const continuations = computed(() => lookupPlan().continuations);
 
-    const settled = linkedSignal<boolean, boolean>({
+    const settled = linkedSignal<{ ready: boolean; epoch: number }, boolean>({
         source: () => {
             const loaded = deps.positionsLoadedFor();
-            return (
-                deps.historyLoaded() &&
-                deps
-                    .items()
-                    .every((item) => loaded?.has(item.playlist_id) ?? false) &&
-                (lookupsSettled() || lookupWaitOver())
-            );
+            return {
+                ready:
+                    deps.historyLoaded() &&
+                    deps
+                        .items()
+                        .every(
+                            (item) => loaded?.has(item.playlist_id) ?? false
+                        ) &&
+                    (lookupsSettled() || timedOutEpoch() === profileEpoch()),
+                epoch: profileEpoch(),
+            };
         },
-        computation: (ready, previous) => previous?.value === true || ready,
+        computation: ({ ready, epoch }, previous) =>
+            (previous?.value === true && previous.source.epoch === epoch) ||
+            ready,
     }).asReadonly();
 
     const items = computed<PortalRecentItem[]>(() => {
@@ -235,16 +243,18 @@ export function createDashboardContinueWatching(
         if (pending.length === 0) {
             return;
         }
-        untracked(() => {
-            seriesEpisodes.request(pending, round);
-            if (!lookupWaitStarted) {
-                lookupWaitStarted = true;
-                setTimeout(
-                    () => lookupWaitOver.set(true),
-                    CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS
-                );
-            }
-        });
+        untracked(() => seriesEpisodes.request(pending, round));
+    });
+
+    const hasRequests = computed(() => requests().length > 0);
+    effect((onCleanup) => {
+        const epoch = profileEpoch();
+        if (!hasRequests()) return;
+        const timer = setTimeout(
+            () => timedOutEpoch.set(epoch),
+            CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS
+        );
+        onCleanup(() => clearTimeout(timer));
     });
 
     return {

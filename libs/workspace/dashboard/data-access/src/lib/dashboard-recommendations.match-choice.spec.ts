@@ -38,6 +38,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
     let otherChoice: unknown;
     let enrichMovie: jest.Mock;
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let playbackPosition: PlaybackPositionData | null;
     let seeds: object[];
 
@@ -50,6 +51,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
                         isEnabled: () => true,
                         enrichMovie,
                         enrichTv,
+                        getDetailsForMatch,
                         language: () => 'en-US',
                         getMatches: async () => ({
                             read: (identity: { itemId: string }) =>
@@ -96,15 +98,11 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
         seeds = [seed];
         playbackPosition = null;
         enrichTv = jest.fn(async () => null);
-        enrichMovie = jest.fn(
-            async (query: { matchIdentity?: unknown; title: string }) =>
-                recommendations(
-                    query.matchIdentity
-                        ? 500
-                        : query.title === 'Synthetic Other'
-                          ? 300
-                          : 100
-                )
+        getDetailsForMatch = jest.fn(async (_mediaType: string, id: number) =>
+            id === 604 ? recommendations(500) : null
+        );
+        enrichMovie = jest.fn(async (query: { title: string }) =>
+            recommendations(query.title === 'Synthetic Other' ? 300 : 100)
         );
     });
 
@@ -123,11 +121,17 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
             await createService().load();
 
-            expect(enrichTv).toHaveBeenCalledTimes(1);
-            const [query] = enrichTv.mock.calls[0];
-            expect(query.matchIdentity?.itemId).toBe(
-                seriesXtreamId?.toString()
-            );
+            if (seriesXtreamId) {
+                expect(getDetailsForMatch).toHaveBeenCalledWith(
+                    'tv',
+                    604,
+                    undefined
+                );
+                expect(enrichTv).not.toHaveBeenCalled();
+            } else {
+                expect(getDetailsForMatch).not.toHaveBeenCalled();
+                expect(enrichTv).toHaveBeenCalledTimes(1);
+            }
         }
     );
 
@@ -137,15 +141,10 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
         await service.load();
 
-        expect(enrichMovie).toHaveBeenCalledWith(
-            expect.objectContaining({
-                matchIdentity: {
-                    provider: 'xtream',
-                    playlistId: 'pl-1',
-                    mediaType: 'movie',
-                    itemId: '42',
-                },
-            })
+        expect(getDetailsForMatch).toHaveBeenCalledWith(
+            'movie',
+            604,
+            undefined
         );
         expect(service.items()[0].title).toBe('Alpha 500');
     });
@@ -166,6 +165,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
             choice = newChoice;
             enrichMovie.mockResolvedValue(null);
+            getDetailsForMatch.mockResolvedValue(null);
             await service.load();
 
             expect(service.items().map(({ tmdbId }) => tmdbId)).toEqual(
@@ -185,6 +185,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
         otherChoice = choice;
         enrichMovie.mockResolvedValue(null);
+        getDetailsForMatch.mockResolvedValue(null);
         await service.load();
 
         expect(service.items().map(({ tmdbId }) => tmdbId)).toEqual(
@@ -210,7 +211,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
             await service.load();
             const sharedIds = titles.map((_, i) => 500 + i);
-            expect(enrichMovie).toHaveBeenCalledTimes(2);
+            expect(enrichMovie).toHaveBeenCalledTimes(1);
             expect(service.items().map(({ tmdbId }) => tmdbId)).toEqual(
                 sharedIds
             );
@@ -218,6 +219,7 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
 
             choice = newChoice;
             enrichMovie.mockResolvedValue(null);
+            getDetailsForMatch.mockResolvedValue(null);
             await service.load();
 
             expect(service.items().map(({ tmdbId }) => tmdbId)).toEqual(
@@ -320,7 +322,12 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
         choice = { mode: 'manual', tmdbId: 604, title: 'Synthetic Match' };
         await service.load();
 
-        expect(enrichMovie).toHaveBeenCalledTimes(2);
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
+        expect(getDetailsForMatch).toHaveBeenCalledWith(
+            'movie',
+            604,
+            undefined
+        );
         expect(service.items()[0].title).toBe('Alpha 500');
     });
 });

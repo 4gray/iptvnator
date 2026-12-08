@@ -34,7 +34,8 @@
     display: flex;
     overflow: hidden;
     background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
-    padding: 12px 10px 10px 12px;
+    padding: var(--app-space-3) var(--app-space-2-5) var(--app-space-2-5)
+        var(--app-space-3);
     box-sizing: border-box;
     container-type: inline-size;
 }
@@ -46,7 +47,7 @@
 .groups-nav-panel--compact {
     min-width: 148px;
     max-width: 148px;
-    padding-inline: 8px;
+    padding-inline: var(--app-space-2);
 }
 
 .groups-nav-panel--compact ::ng-deep .resize-handle {
@@ -77,7 +78,7 @@
 .groups-nav-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 .groups-nav-search {
@@ -91,8 +92,8 @@
 .groups-nav-search {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 10px;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-2-5);
     min-height: 36px;
     border-radius: 10px;
     border: 1px solid var(--app-search-border, var(--mat-sys-outline-variant));
@@ -166,7 +167,7 @@
 .groups-nav-list {
     height: 100%;
     min-height: 0;
-    padding-inline: 0 2px;
+    padding-inline: 0 var(--app-space-0-5);
 }
 
 .group-nav-item {
@@ -199,7 +200,7 @@
     flex: 1;
     min-height: 0;
     width: 100%;
-    padding: 4px 8px 12px;
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
 
     ::ng-deep .cdk-virtual-scroll-content-wrapper {
@@ -219,10 +220,10 @@
 .groups-locked-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     width: 100%;
-    margin-top: 4px;
-    padding: 8px 12px;
+    margin-top: var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-3);
     border: 1px dashed var(--app-separator);
     border-radius: 10px;
     background: transparent;

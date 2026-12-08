@@ -18,7 +18,24 @@ function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
     return meta;
 }
 
+/** Catalog payloads must retain the personal state already projected in the store. */
+function retainPersonalProjection(current?: PlaylistMeta) {
+    return {
+        favorites: current?.favorites ?? [],
+        recentlyViewed: current?.recentlyViewed ?? [],
+        hiddenStalkerCategories: current?.hiddenStalkerCategories,
+    };
+}
+
 export const playlistReducers = [
+    on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
+        ...state,
+        favoritesReady: [],
+        playlists: playlistsAdapter.map(
+            (playlist) => ({ ...playlist, favorites: [], recentlyViewed: [] }),
+            state.playlists
+        ),
+    })),
     on(PlaylistActions.loadPlaylists, (state): PlaylistState => ({
         ...state,
         playlists: {
@@ -34,6 +51,14 @@ export const playlistReducers = [
     on(PlaylistActions.loadPlaylistsSuccess, (state, action): PlaylistState => {
         return {
             ...state,
+            // The authoritative inventory already contains scope-verified memberships.
+            ...(action.authoritative && state.favoritesReady
+                ? {
+                      favoritesReady: action.playlists.map(
+                          (playlist) => playlist._id
+                      ),
+                  }
+                : {}),
             playlists: (action.authoritative
                 ? playlistsAdapter.setAll
                 : playlistsAdapter.addMany)(
@@ -79,7 +104,9 @@ export const playlistReducers = [
             const isActivePlaylist =
                 state.playlists.selectedId === action.playlistId;
             const currentPlaylist = state.playlists.entities[action.playlistId];
-            const refresh = action.type === PlaylistActions.updatePlaylist.type;
+            const refresh =
+                action.type === PlaylistActions.updatePlaylist.type ||
+                action.catalogOnly;
             if (
                 refresh &&
                 !playlistRefreshMatchesSource(currentPlaylist, action.playlist)
@@ -124,15 +151,18 @@ export const playlistReducers = [
                                   action.playlist.userAgent ??
                                   currentPlaylist?.userAgent,
                               ...(refresh
-                                  ? retainPlaylistRefreshSource(currentPlaylist)
-                                  : {}),
-                              ...(refresh
                                   ? {
-                                        hiddenStalkerCategories:
-                                            currentPlaylist.hiddenStalkerCategories,
+                                        ...retainPlaylistRefreshSource(
+                                            currentPlaylist
+                                        ),
+                                        ...retainPersonalProjection(
+                                            currentPlaylist
+                                        ),
                                     }
-                                  : {}),
-                              favorites: currentPlaylist?.favorites ?? [],
+                                  : {
+                                        favorites:
+                                            currentPlaylist.favorites ?? [],
+                                    }),
                               epgUrls: epgSourceState.epgUrls,
                               detectedEpgUrls: epgSourceState.detectedEpgUrls,
                               manualEpgUrls: epgSourceState.manualEpgUrls,
@@ -187,6 +217,19 @@ export const playlistReducers = [
         }
     ),
     on(
+        PlaylistActions.xtreamStartupRefreshCommitted,
+        (state, action): PlaylistState => ({
+            ...state,
+            playlists: playlistsAdapter.updateOne(
+                {
+                    id: action.playlistId,
+                    changes: { updateDate: action.updateDate },
+                },
+                state.playlists
+            ),
+        })
+    ),
+    on(
         PlaylistActions.stalkerCategoryVisibilitySaved,
         (state, action): PlaylistState => ({
             ...state,
@@ -222,9 +265,7 @@ export const playlistReducers = [
                         ...(p.origin !== undefined ? { origin: p.origin } : {}),
                         // An M3U source edited in the details dialog (#1677).
                         ...(p.url != null ? { url: p.url } : {}),
-                        ...(p.filePath != null
-                            ? { filePath: p.filePath }
-                            : {}),
+                        ...(p.filePath != null ? { filePath: p.filePath } : {}),
                         ...(p.serverUrl != null
                             ? { serverUrl: p.serverUrl }
                             : {}),
@@ -309,16 +350,18 @@ export const playlistReducers = [
         return {
             ...state,
             playlists: playlistsAdapter.updateMany(
-                action.playlists.map((updatedPlaylist) => ({
-                    id: updatedPlaylist._id,
-                    changes: {
-                        ...toEntityMeta(updatedPlaylist),
-                        hiddenStalkerCategories:
-                            state.playlists.entities[updatedPlaylist._id]
-                                ?.hiddenStalkerCategories,
-                        updateDate: Date.now(),
-                    },
-                })),
+                action.playlists.map((updatedPlaylist) => {
+                    const current =
+                        state.playlists.entities[updatedPlaylist._id];
+                    return {
+                        id: updatedPlaylist._id,
+                        changes: {
+                            ...toEntityMeta(updatedPlaylist),
+                            ...retainPersonalProjection(current),
+                            updateDate: Date.now(),
+                        },
+                    };
+                }),
                 state.playlists
             ),
         };

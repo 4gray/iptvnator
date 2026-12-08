@@ -32,9 +32,9 @@
 .epg-timeline__toolbar {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     height: 44px;
-    padding: 0 12px 0 8px;
+    padding: 0 var(--app-space-3) 0 var(--app-space-2);
     border-bottom: 1px solid $line;
     background: $surface-1;
     flex: 0 0 auto;
@@ -58,7 +58,7 @@
     border: none;
     color: $text-primary;
     cursor: pointer;
-    padding: 2px 6px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: controls.$radius-sm;
     font: inherit;
     /* Shrinks only when the toolbar overflows: the channel + programme title
@@ -123,7 +123,7 @@
     .epg-timeline__subtitle {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: var(--app-space-1);
         font-size: var(--app-text-xs);
         color: $text-secondary;
         white-space: nowrap;
@@ -150,10 +150,10 @@
     align-items: center;
     gap: 7px;
     height: 32px;
-    padding: 0 12px;
+    padding: 0 var(--app-space-3);
     border-radius: 999px;
-    background: rgba(255, 91, 110, 0.14);
-    border: 1px solid rgba(255, 91, 110, 0.32);
+    background: color-mix(in srgb, $accent-live 14%, transparent);
+    border: 1px solid color-mix(in srgb, $accent-live 32%, transparent);
     color: $live-text;
     font: inherit;
     font-size: var(--app-text-sm);
@@ -223,7 +223,7 @@
     justify-content: center;
     gap: 5px;
     min-width: 96px;
-    padding: 0 6px;
+    padding: 0 var(--app-space-1-5);
     font-size: var(--app-text-sm);
     font-weight: 500;
     line-height: 1;
@@ -247,7 +247,7 @@
     white-space: nowrap;
     /* gives way (with an ellipsis) only after the programme title */
     flex: 0 1 auto;
-    margin-inline-end: 4px;
+    margin-inline-end: var(--app-space-1);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -380,8 +380,8 @@
 .epg-timeline__ribbon--skeleton {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 24px 12px 10px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-6) var(--app-space-3) var(--app-space-2-5);
     overflow: hidden;
 }
 

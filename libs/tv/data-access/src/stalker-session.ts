@@ -9,8 +9,12 @@ import {
     normalizeStalkerMacAddress,
 } from '@iptvnator/shared/interfaces';
 import { Source } from '@iptvnator/tv/util';
-import { ProviderRequestError, ProviderTransport } from './transport';
-/** One source, one serialized repair. Credentials never leave this configured backend. */
+import {
+    ProviderGateway,
+    ProviderRequestError,
+    ProviderUnavailableError,
+} from './gateway';
+/** One source, one serialized repair. Credentials go only to the selected provider gateway. */
 export class StalkerSession {
     private repair?: Promise<void>;
     private watchdog?: ReturnType<typeof setInterval>;
@@ -20,7 +24,7 @@ export class StalkerSession {
     private auth: StalkerAuthApi;
     constructor(
         readonly source: Source,
-        private readonly transport: ProviderTransport,
+        private readonly transport: ProviderGateway,
         private readonly save: (source: Source) => Promise<void>
     ) {
         this.auth = new StalkerAuthApi(
@@ -72,6 +76,8 @@ export class StalkerSession {
         );
     }
     async discover(signal: AbortSignal) {
+        // A saved simple portal sends nothing below, so ask the gateway first.
+        this.transport.assertCarries?.('stalker');
         // Normalize at source entry only. An existing account identity is never rewritten on read.
         if (!normalizeStalkerMacAddress(this.source.macAddress))
             throw new Error('Enter a valid MAC address.');
@@ -102,9 +108,11 @@ export class StalkerSession {
                         ''
                     )
                 );
-            } catch {
+            } catch (error) {
                 if (signal.aborted)
                     throw new DOMException('Aborted', 'AbortError');
+                // No candidate can answer through a gateway that cannot carry Stalker.
+                if (error instanceof ProviderUnavailableError) throw error;
                 continue;
             }
             if (classification === 'not-a-portal') continue;

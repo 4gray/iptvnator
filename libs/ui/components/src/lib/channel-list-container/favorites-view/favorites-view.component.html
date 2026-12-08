@@ -3,7 +3,7 @@
     [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     class="channel-list app-scrollbar"
     cdkDropList
-    [cdkDropListDisabled]="hasSearchTerm()"
+    [cdkDropListDisabled]="!canFavorite() || hasSearchTerm()"
     (cdkDropListDropped)="onDrop($event)"
     id="favorites-list"
 >
@@ -35,12 +35,14 @@
                         ?.progressPercentage ?? 0
                 "
                 [showDetailsContextMenu]="true"
+                [showContextMenuButton]="folderMenu?.available() ?? false"
                 (clicked)="onChannelClick(channel)"
                 (activated)="onChannelActivate(channel)"
                 (keyboardActivated)="channelPlaybackRequested.emit(channel)"
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"
                 [showFavoriteButton]="true"
+                [canFavorite]="canFavorite()"
                 [isFavorite]="true"
                 (favoriteToggled)="onFavoriteToggle(channel, $event)"
             />
@@ -67,6 +69,8 @@
 </div>
 
 <app-channel-context-menu
+    [favoriteFolderAction]="folderMenu?.action(contextMenuChannel()) ?? null"
+    (favoriteFolderRequested)="folderMenu?.open(contextMenuChannel(), $event)"
     [showMapEpg]="supportsEpgMapping"
     [showDetails]="true"
     (mapEpg)="openEpgMapping()"

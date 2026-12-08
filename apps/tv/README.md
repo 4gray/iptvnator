@@ -45,10 +45,14 @@ The build targets Chromium 68. LG lists the engine used by each platform in its
 Stream formats, codecs, audio and seeking depend on the TV and provider; a
 successful browser test does not establish native playback compatibility.
 
-A matching **IPTVnator web backend is required**, even when sources are entered
-directly on the TV. Host it on a computer, NAS or server reachable from the TV
-and phone. The backend handles provider API requests and phone setup; streams
-play directly on the TV. Shared server sources are optional.
+**No home server is needed for your sources.** On LG webOS, a provider service
+packaged with the app connects Xtream, Stalker and M3U sources from the TV.
+Samsung Tizen connects Xtream accounts and M3U playlists directly. Its web
+runtime cannot send the MAG cookie and User-Agent that Stalker portals expect,
+so Stalker on Samsung needs a home server. A matching IPTVnator web backend
+(home server) stays optional: it adds phone setup and the shared server library,
+and when configured it carries all provider requests. Streams always play
+directly on the TV.
 
 ## Installation
 
@@ -58,9 +62,11 @@ locally built `.ipk` package. The TV application has its own package version,
 declared in [`public/appinfo.json`](public/appinfo.json), independently of the
 desktop app.
 
-### 1. Prepare the backend
+### 1. Optional: prepare the backend
 
-The [self-hosted Docker setup](../../docker/README.md) includes the backend,
+Skip this step unless you want phone setup, the server source library, or
+Stalker portals on a Samsung TV. The
+[self-hosted Docker setup](../../docker/README.md) includes the backend,
 phone setup page and server source library. Build it from the same checkout as
 the TV app; an older backend may lack the required TV APIs.
 
@@ -109,10 +115,10 @@ pnpm install --frozen-lockfile
 pnpm nx run tv:package
 ```
 
-The command builds and verifies the TV app, then writes the package to
-`dist/tv-package/`. With the current app manifest, the filename is
-`com.iptvnator.tv.prototype_0.1.25_all.ipk`. Use the filename printed by your
-build if its version differs.
+The command builds and verifies the TV app and its webOS provider service, then
+writes one package containing both to `dist/tv-package/`. With the current app
+manifest, the filename is `com.iptvnator.tv.prototype_0.1.25_all.ipk`. Use the
+filename printed by your build if its version differs.
 
 ### 3. Enable Developer Mode and connect your TV
 
@@ -143,10 +149,13 @@ pnpm exec ares-install --device living-room-tv dist/tv-package/com.iptvnator.tv.
 pnpm exec ares-launch --device living-room-tv com.iptvnator.tv.prototype
 ```
 
-On first launch, use **Find backend** or enter the backend URL and access token
-under **Sources** or **Settings → Connection**. Wait for **Connected** before
-adding sources. Discovery covers only a limited set of local addresses and
-ports; manual entry remains available for custom deployments.
+On first launch, add your sources under **Sources**. Leave the backend URL empty
+to connect from the TV itself. To use a home server, choose **Find backend** or
+enter the backend URL and access token under **Sources** or
+**Settings → Connection**, and wait for **Connected**. Discovery covers only a
+limited set of local addresses and ports; manual entry remains available for
+custom deployments. **Stop using home server** returns saved sources to
+connecting from the TV.
 
 Developer Mode has a session timer. Use **EXTEND** in LG's Developer Mode app
 before it expires; LG removes developer-installed apps when Developer Mode is
@@ -228,6 +237,8 @@ describe how to reproduce them without provider accounts or real TMDB keys.
 - Native video cannot attach arbitrary provider headers such as MAG cookies
   or custom User-Agent/Referer values. Some streams therefore need capabilities
   outside this client.
+- Without a home server, Samsung TVs cannot use Stalker portals or apply a
+  playlist's custom User-Agent.
 
 ## Development and troubleshooting
 

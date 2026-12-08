@@ -5,6 +5,7 @@
 @use '../../../libs/ui/styles/scales';
 @use './settings-theme';
 @use './cover-size';
+@use '../../../libs/ui/styles/breakpoints' as bp;
 
 // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
 // Preflight is disabled in tailwind.config.js to avoid conflicts with
@@ -352,7 +353,7 @@ body:has(.unsaved-bar, .mat-mdc-snack-bar-container)
     app-pwa-update-notification {
     --pwa-update-bottom-clearance: 96px;
 
-    @media (max-width: 960px) {
+    @include bp.width-below(laptop) {
         --pwa-update-bottom-clearance: 160px;
     }
 }

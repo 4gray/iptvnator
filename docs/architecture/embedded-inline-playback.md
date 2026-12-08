@@ -169,7 +169,18 @@ listener loads only with the Android bridge. If its module fails to load, startu
 continues and Android keeps the pending checkpoint for a later page load.
 The listener saves through the portal resume
 store for the original WebView origin and source profile. A page in another
-profile leaves the checkpoint pending. While Android can replay an older
+profile leaves the checkpoint pending. The shell advertises
+`iptvnatorAndroidScopedCheckpoints` with playback availability. Native handoff for
+a named profile requires that capability; older APKs keep playback in the web
+engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
+and closes a dispatched native launch with `finishNative`, retaining its launch
+scope and checkpoint. The shell finishes the matching child through its final
+snapshot path, so a seek just before a profile switch does not fall back to the
+previous timer sample. A deferred launch is cancelled before posting. Older shells
+that do not advertise scoped checkpoints receive `stopNative` instead, so outgoing
+Default playback also stops on a profile switch. Named profiles use the web engine
+on those older shells.
+While Android can replay an older
 position, a reset or backup restore records its time with the position change.
 Older checkpoints cannot undo that change. Android reports when the durable
 queue and active launch are empty. The WebView then removes the reset markers
@@ -192,8 +203,20 @@ Autoplay and watch-history confirmation require the original screen.
 The web engine can resume explicitly from that position. The
 [Android shell guide](../../tv-shell/README.md#trying-the-built-in-player)
 documents eligible streams, the bridge's header policy and device validation.
-The pilot is unavailable when parental controls are enabled and for provider
-links that require fresh resolution before another engine can open them.
+The pilot is unavailable when parental controls are enabled. Android can
+handoff temporary live Stalker and Ministra links when the host supplies a
+fresh-link resolver. The player invokes it after releasing the web engine and
+discards the result if the original playback owner changed. A saved web engine
+change loads the target engine before asking for the fresh link, then mounts
+the engine with the result. A preference change during renewal takes effect
+after the current request settles. A retry queued
+during tuning runs if the original channel remains selected. If a link request
+is canceled for that channel without a newer tune, the player offers another
+web recovery attempt. Enabling parental controls cancels the Media3 handoff.
+Web recovery follows the portal's parental access checks and renews the link
+for a channel that remains available. If Android recreates Media3 during a
+temporary live session, the activity returns to the WebView with its playback
+result so a subsequent handoff can request a new link.
 
 ## Two-State Detail Layout (Browse ↔ Watch)
 
@@ -1118,6 +1141,18 @@ the reply wait settles the right session and no poll can save the new stream's
 position under the old content; a child that exited while its reply was in
 flight is returned as the session its exit handler settled, never reported as
 opened and never replaced by a fresh launch under that terminal session.
+A reused MPV `loadfile` carries the stream's start offset, title and optional
+HTTP values as a native JSON options object after insertion index `-1`. MPV
+does not copy these options into entries expanded from a plain M3U. The app
+also applies each stream's HTTP options to the process for the duration of
+the tune, before first loading the input over IPC. When a reuse needs different
+HTTP values, the app stops the previous input and waits for MPV to go idle
+before changing them. The Stop write transfers session ownership like a
+`loadfile` write. The app reads the original value of each option before its
+first override and restores that value when a new stream omits the option.
+A positional fallback with HTTP flags is replaced on the next tune because
+those original values are unavailable. The header list keeps MPV stringlist
+comma escaping, and the options object preserves punctuation in titles.
 MPV launches run one at a time. A reused launch waits for mpv's replies and a
 failed one for its teardown and fallback spawn, so a launch that arrives
 meanwhile, such as a quick channel switch, starts only once the previous one
@@ -1482,8 +1517,13 @@ The new contract is:
   newest position: it writes at once on a `playing: false` report (pause,
   seek), on `reset()` (the player closes or a new playback supersedes it) and
   on `pagehide`. A held position is written under its own media key; its
-  `onSaved` local resume state is skipped once the host's `ownerKey` shows
-  another item. Nothing is written before the resume latch reaches
+  `onSaved` local resume state follows a successful asynchronous save and is
+  skipped after a profile change, a new playback or a different `ownerKey`.
+  Identical paused reports share the pending save until acknowledgement, without
+  advancing its publication sequence; a failed save can retry. A changed position,
+  duration, playback or profile still receives its own save.
+  A refused save is handled without publishing Resume; closing the same playback
+  can still publish its acknowledged final row. Nothing is written before the resume latch reaches
   `startTime`. On app quit the `pagehide` write is best effort: nothing in
   the main process waits for it
 

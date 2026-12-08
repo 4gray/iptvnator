@@ -8,13 +8,18 @@ import {
     CategoryEditorComponent,
     CategoryEditorRow,
 } from '@iptvnator/portal/shared/ui';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+    MAT_DIALOG_DATA,
+    MatDialogRef,
+    MatDialogState,
+} from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     ParentalLockService,
     RuntimeCapabilitiesService,
+    SourceActivityService,
     XtreamPendingRestoreService,
     XCategoryFromDb,
 } from '@iptvnator/services';
@@ -52,7 +57,10 @@ describe('CategoryManagementDialogComponent', () => {
     const dataSource = {
         getAllCategories: jest.fn(),
     };
-    const dialogRef = { close: jest.fn() };
+    const dialogRef = {
+        close: jest.fn(),
+        getState: jest.fn(),
+    };
     const snackBar = { open: jest.fn().mockResolvedValue(null) };
     const parentalLock = {
         enabled: signal(false),
@@ -67,7 +75,7 @@ describe('CategoryManagementDialogComponent', () => {
         itemCounts: new Map(),
     };
 
-    /** `supportsVisibility` false is the PWA: no SQLite hide/show. */
+    /** The browser path stores choices by provider ID. */
     async function createDialog(supportsVisibility: boolean): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
@@ -109,7 +117,9 @@ describe('CategoryManagementDialogComponent', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        dialogRef.getState.mockReturnValue(MatDialogState.OPEN);
         dataSource.getAllCategories.mockResolvedValue(categories);
+        localStorage.removeItem('xtream-category-visibility:mock-playlist');
         db.updateCategoryVisibility.mockResolvedValue(true);
         parentalLock.enabled.set(false);
         parentalLock.active.set(false);
@@ -244,6 +254,42 @@ describe('CategoryManagementDialogComponent', () => {
             [[13], false, true],
         ]);
         expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('keeps a desktop visibility edit queued while Live TV is being replaced', async () => {
+        const release = TestBed.inject(SourceActivityService).begin([
+            data.playlistId,
+        ]);
+        editor.searchTerm.set('FR');
+        editor.deselectAll();
+        const saving = component.save();
+        try {
+            expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+            expect(component.isSaving()).toBe(true);
+            expect(dialogRef.close).not.toHaveBeenCalled();
+        } finally {
+            release();
+            await saving;
+        }
+
+        expect(db.updateCategoryVisibility.mock.calls).toEqual([
+            [[11, 12, 14], true, true],
+            [[13], false, true],
+        ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('discards a queued desktop save when the editor closes before replacement finishes', async () => {
+        const release = TestBed.inject(SourceActivityService).begin([
+            data.playlistId,
+        ]);
+        const saving = component.save();
+        dialogRef.getState.mockReturnValue(MatDialogState.CLOSING);
+        release();
+        await saving;
+
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
     });
 
     it.each([false, true])(
@@ -402,52 +448,57 @@ describe('CategoryManagementDialogComponent', () => {
         );
     });
 
-    describe('in the PWA, where hide/show is unavailable', () => {
+    describe('in the PWA', () => {
         beforeEach(async () => {
             TestBed.resetTestingModule();
             parentalLock.enabled.set(true);
             await createDialog(false);
         });
 
-        function text(): string {
-            fixture.detectChanges();
-            return fixture.nativeElement.textContent;
-        }
-
-        it('shows only the lock controls, not the selection count or bulk actions', () => {
-            expect(component.showLocks()).toBe(true);
-            expect(
-                fixture.nativeElement.querySelector('.bulk-actions')
-            ).toBeNull();
-            expect(text()).not.toContain('XTREAM.CATEGORY_MANAGEMENT.SELECTED');
-            expect(
-                fixture.nativeElement.querySelector('mat-checkbox')
-            ).toBeNull();
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[data-test-id="category-locked-count"]'
-                ).textContent
-            ).toContain('PARENTAL_LOCK.LOCKED_COUNT');
-            expect(
-                fixture.nativeElement.querySelectorAll('.lock-toggle')
-            ).toHaveLength(categories.length);
-        });
-
-        it('shows no header at all while the lock feature is off', async () => {
+        it('offers visibility controls when parental locking is off', async () => {
             TestBed.resetTestingModule();
             parentalLock.enabled.set(false);
             await createDialog(false);
-
             expect(
-                fixture.nativeElement.querySelector('.header-actions')
-            ).toBeNull();
+                fixture.nativeElement.querySelectorAll('mat-checkbox')
+            ).toHaveLength(categories.length);
+            expect(
+                fixture.nativeElement.querySelectorAll('.lock-toggle')
+            ).toHaveLength(0);
         });
 
-        it('saves the lock draft and never writes visibility', async () => {
+        it('saves edited provider IDs without replacing missing categories or another section', async () => {
+            const key = 'xtream-category-visibility:mock-playlist';
+            const unlisted = {
+                categoryType: 'live',
+                xtreamId: 77,
+                hidden: true,
+            };
+            const otherSection = {
+                categoryType: 'movies',
+                xtreamId: 101,
+                hidden: true,
+            };
+            localStorage.setItem(
+                key,
+                JSON.stringify({
+                    version: 1,
+                    categories: [unlisted, otherSection],
+                })
+            );
+            editor.toggleCategory(component.categories()[0]);
             editor.toggleLock(component.categories()[1]);
 
             await component.save();
 
+            expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+                version: 1,
+                categories: [
+                    unlisted,
+                    otherSection,
+                    { categoryType: 'live', xtreamId: 101, hidden: true },
+                ],
+            });
             expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
             expect(parentalLock.setXtreamLocks).toHaveBeenCalledWith(
                 'mock-playlist',
@@ -455,6 +506,20 @@ describe('CategoryManagementDialogComponent', () => {
                 [102]
             );
             expect(dialogRef.close).toHaveBeenCalledWith(true);
+        });
+
+        it('keeps the draft open when the stored visibility cannot be read', async () => {
+            const key = 'xtream-category-visibility:mock-playlist';
+            localStorage.setItem(key, '{');
+            editor.toggleCategory(component.categories()[0]);
+            await component.save();
+            expect(localStorage.getItem(key)).toBe('{');
+            expect(snackBar.open).toHaveBeenCalledWith(
+                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED',
+                'CLOSE',
+                ERROR_TOAST
+            );
+            expect(dialogRef.close).not.toHaveBeenCalled();
         });
 
         it('reports a failed lock write with the translated lock message', async () => {

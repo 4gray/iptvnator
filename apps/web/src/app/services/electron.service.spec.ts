@@ -1,4 +1,8 @@
-import { DataService, SourceActivityService } from '@iptvnator/services';
+import {
+    DataService,
+    ParentalLockExternalLaunches,
+    SourceActivityService,
+} from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
@@ -82,6 +86,14 @@ describe('ElectronService', () => {
         TestBed.configureTestingModule({
             providers: [
                 ElectronService,
+                {
+                    provide: ParentalLockExternalLaunches,
+                    useValue: {
+                        capture: jest.fn(),
+                        register: jest.fn(() => 'synthetic-request'),
+                        finish: jest.fn(),
+                    },
+                },
                 {
                     provide: LazySnackBar,
                     useValue: snackBar,
@@ -466,6 +478,22 @@ describe('ElectronService', () => {
         );
     });
 
+    it('flags background playlist downloads in the Electron request', async () => {
+        const url = 'https://example.test/synthetic.m3u';
+        await service.fetchPlaylistDefinition(url, 'SyntheticAgent', {
+            background: true,
+        });
+
+        expect(electronBridge.fetchPlaylistByUrl).toHaveBeenCalledWith(
+            url,
+            undefined,
+            expect.objectContaining({
+                userAgent: 'SyntheticAgent',
+                background: true,
+            })
+        );
+    });
+
     it('redacts credentials from backend player errors before logging', () => {
         const secret = 'player-error-token-secret';
         const listener = electronBridge.onPlayerError.mock.calls[0][0];
@@ -708,7 +736,8 @@ describe('ElectronService', () => {
             {
                 'User-Agent': 'FallbackAgent/1.0',
             },
-            'synthetic-mpv-launch'
+            'synthetic-mpv-launch',
+            'synthetic-request'
         );
     });
 
@@ -733,7 +762,8 @@ describe('ElectronService', () => {
             {
                 'User-Agent': 'FallbackAgent/1.0',
             },
-            'synthetic-vlc-launch'
+            'synthetic-vlc-launch',
+            'synthetic-request'
         );
     });
 

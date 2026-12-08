@@ -8,7 +8,15 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject, map, of, switchMap } from 'rxjs';
+import {
+    BehaviorSubject,
+    catchError,
+    map,
+    of,
+    startWith,
+    switchMap,
+    tap,
+} from 'rxjs';
 import { PlaylistsService } from '@iptvnator/services';
 import {
     DetailIconButtonComponent,
@@ -52,30 +60,39 @@ export class FavoritesButtonComponent {
 
     private readonly favoritesChanged$ = new BehaviorSubject<void>(undefined);
 
+    private membership: boolean | null = null;
+
     readonly isFavorite$ = this.favoritesChanged$.pipe(
         switchMap(() => {
             const playlistId = this.stalkerStore.currentPlaylist()?._id;
-            return playlistId
+            const read = playlistId
                 ? this.playlistService.getPortalFavorites(playlistId)
                 : of([]);
+            return read.pipe(
+                map((favorites) =>
+                    favorites.some((favorite) =>
+                        matchesFavoriteById(
+                            favorite,
+                            this.itemId(),
+                            this.favoriteContext()
+                        )
+                    )
+                ),
+                startWith(null),
+                catchError(() => of(null))
+            );
         }),
-        map((favorites) =>
-            favorites.some((favorite) =>
-                matchesFavoriteById(
-                    favorite,
-                    this.itemId(),
-                    this.favoriteContext()
-                )
-            )
-        )
+        tap((member) => (this.membership = member))
     );
 
     constructor() {
         const refresh = () => this.favoritesChanged$.next();
         window.addEventListener('iptvnator-favorites-changed', refresh);
-        inject(DestroyRef).onDestroy(() =>
-            window.removeEventListener('iptvnator-favorites-changed', refresh)
-        );
+        window.addEventListener('iptvnator-profile-switched', refresh);
+        inject(DestroyRef).onDestroy(() => {
+            window.removeEventListener('iptvnator-favorites-changed', refresh);
+            window.removeEventListener('iptvnator-profile-switched', refresh);
+        });
     }
 
     private favoriteContext() {
@@ -87,6 +104,7 @@ export class FavoritesButtonComponent {
         };
     }
     removeFromFavorites() {
+        if (this.membership !== true) return;
         this.stalkerStore.removeFromFavorites(
             this.itemId(),
             () => this.favoritesChanged$.next(),
@@ -95,6 +113,7 @@ export class FavoritesButtonComponent {
     }
 
     addToFavorites() {
+        if (this.membership !== false) return;
         const item = this.item();
         const favoriteBase = {
             ...item,

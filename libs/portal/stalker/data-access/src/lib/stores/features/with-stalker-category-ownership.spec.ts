@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { DataService, ParentalLockService } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
+import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
 import { StalkerContentType } from '../stalker-store.contracts';
 import { withStalkerContent } from './with-stalker-content.feature';
@@ -119,6 +120,79 @@ describe('Stalker category ownership', () => {
         { category_id: '01', category_name: 'First genre' },
         { category_id: '02', category_name: 'Second genre' },
     ];
+
+    it.each([
+        ['without error fields', {}, {}],
+        ['with null and empty error fields', { error: null }, { error: '' }],
+    ])(
+        'loads nested categories %s in provider order',
+        async (_label, response, envelope) => {
+            request.mockResolvedValueOnce({
+                ...response,
+                js: {
+                    ...envelope,
+                    data: [
+                        { id: 7, title: 'Synthetic Z', censored: '1' },
+                        { id: 'a', title: 'Synthetic A' },
+                    ],
+                },
+            });
+            store.selectPlaylist('a');
+            await settle();
+
+            expect(store.getCategoryResource()).toEqual([
+                {
+                    category_id: '*',
+                    category_name: '',
+                    labelKey: 'PORTALS.ALL_CATEGORIES',
+                },
+                {
+                    category_id: '7',
+                    category_name: 'Synthetic Z',
+                    censored: true,
+                },
+                {
+                    category_id: 'a',
+                    category_name: 'Synthetic A',
+                    censored: false,
+                },
+            ]);
+            expect(store.isCategoryResourceFailed()).toBeNull();
+        }
+    );
+
+    it.each([
+        [
+            'an outer error',
+            {
+                js: { data: [{ id: '7', title: 'Synthetic category' }] },
+                error: 'Synthetic category request failed',
+            },
+        ],
+        [
+            'a nested error',
+            { js: { data: [], error: 'Synthetic category request failed' } },
+        ],
+        [
+            'an authorization refusal',
+            { js: { data: [], msg: 'Authorization failed' } },
+        ],
+        ['data that is not a list', { js: { data: { id: '7' } } }],
+        ['no response body', undefined],
+    ])('keeps the category failure for %s', async (_reason, response) => {
+        jest.spyOn(
+            TestBed.inject(StalkerPortalRepairService),
+            'shouldAttemptRepair'
+        ).mockReturnValue(false);
+        request.mockResolvedValueOnce(response);
+        store.selectPlaylist('a');
+        await settle();
+
+        expect(store.getCategoryResource()).toEqual([]);
+        expect(store.isCategoryResourceFailed()).toEqual(
+            new Error('Invalid categories response')
+        );
+    });
 
     it.each(['vod', 'series'] as const)(
         'continues past a hidden first %s page using the original provider total',

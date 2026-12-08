@@ -571,6 +571,11 @@ test('cross-source playback retry restores the complete Home origin', async ({
     );
     await page.reload();
     await expect(resume(page, sourceA)).toBeVisible();
+    // Scroll a settled Home: its rails can still change the layout above the card.
+    await expect(
+        page.locator('.rail .poster-card:not(.channel-card)').first()
+    ).toBeVisible();
+    await expect(page.locator('.loading')).toBeHidden();
     let fail = true;
     await page.route('**/xtream?**', async (route) => {
         const params = new URL(route.request().url()).searchParams;
@@ -589,7 +594,12 @@ test('cross-source playback retry restores the complete Home origin', async ({
     await resume(page, sourceA).focus();
     const scroll = await page.locator('main').evaluate((e) => e.scrollTop);
     expect(scroll).toBeGreaterThan(0);
-    await cardAction(page, resume(page, sourceA));
+    // OK on the focused card, as with a remote: a pointer click may scroll it first.
+    await page.keyboard.press('Enter');
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Resume', exact: true })
+        .click();
     const retry = page.getByRole('button', {
         name: 'Retry playback',
         exact: true,

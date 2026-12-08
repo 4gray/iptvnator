@@ -300,7 +300,9 @@ for (const failReceipt of [false, true]) {
                 await expect(
                     notice.getByRole('button', { name: /hide server notice/i })
                 ).toHaveCount(0);
-                await notice.getByRole('link', { name: 'Server' }).click();
+                await notice
+                    .getByRole('link', { name: 'Connectivity' })
+                    .click();
                 await expect(
                     page.getByTestId('source-server-connect')
                 ).toBeVisible();
@@ -991,7 +993,10 @@ test('keeps standalone pending favorites out of a server profile with the same s
         ).toBe(archive);
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
-            page.getByRole('heading', { name: 'No favorites yet', exact: true })
+            page.getByRole('heading', {
+                name: 'No live TV favorites yet',
+                exact: true,
+            })
         ).toBeVisible();
         expect(
             await page.evaluate(() => window.electron.dbGetAllGlobalFavorites())

@@ -17,6 +17,10 @@ export interface MpvIpcReply {
 
 export type MpvMediaOutcome = boolean | 'unsupported' | undefined;
 
+/** Native JSON values mpv accepts as command parameters. */
+export type MpvIpcCommandArgument =
+    string | number | Record<string, string> | string[];
+
 export interface MpvIpcCommandOptions {
     /** Checked once connected; a `false` skips the write and resolves `false`. */
     shouldDispatch?: () => boolean;
@@ -89,7 +93,7 @@ function readEntryId(value: unknown): number | undefined {
 export function sendMpvCommand(
     socketPath: string,
     command: string,
-    args: Array<string | number>,
+    args: MpvIpcCommandArgument[],
     options: MpvIpcCommandOptions = {}
 ): Promise<MpvIpcReply | false> {
     return new Promise((resolve, reject) => {

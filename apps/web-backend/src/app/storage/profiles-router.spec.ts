@@ -5,6 +5,8 @@ import {
     withServer,
 } from '../web-backend-app.spec-helpers';
 import { withTempStorage } from './server-storage.spec-helpers';
+import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profile-colours';
+import { PROFILE_LIMIT } from '@iptvnator/shared/interfaces/profiles';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type {
     ServerProfile,
@@ -397,6 +399,26 @@ describe('profiles routes', () => {
             })
         ));
 
+    it('gives every profile up to the limit its own colour', () =>
+        withTempStorage((storage) =>
+            withServer(app(storage), async (baseUrl) => {
+                const call = client(baseUrl, storage);
+                for (let i = 1; i < PROFILE_LIMIT; i++) {
+                    const response = await call('/profiles', {
+                        method: 'POST',
+                        body: { name: `P${i}` },
+                    });
+                    expect(response.status).toBe(201);
+                }
+                const list = await profilesIn(await call('/profiles'));
+                expect(list).toHaveLength(PROFILE_LIMIT);
+                const colours = list.map((p) => p.colour);
+                expect(new Set(colours).size).toBe(PROFILE_LIMIT);
+                for (const colour of colours)
+                    expect(PROFILE_COLOURS.map((c) => c.hex)).toContain(colour);
+            })
+        ));
+
     it('refuses a create over the limit or with a taken name before hashing its PIN', () =>
         withTempStorage((storage) =>
             withServer(app(storage), async (baseUrl) => {
@@ -604,6 +626,10 @@ describe('profiles routes', () => {
                 expect(
                     Number(locked.headers.get('retry-after'))
                 ).toBeGreaterThan(0);
+                // Another origin's browser can read the countdown.
+                expect(
+                    locked.headers.get('access-control-expose-headers')
+                ).toContain('Retry-After');
             })
         ));
 

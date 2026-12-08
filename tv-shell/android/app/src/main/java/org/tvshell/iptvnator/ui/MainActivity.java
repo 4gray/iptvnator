@@ -406,6 +406,12 @@ public class MainActivity extends ComponentActivity {
                 root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 webView.setVisibility(View.GONE);
                 view.setFocusable(true);
+                // The fullscreen view is a wrapper around Chromium's content view. A focusable
+                // ViewGroup takes focus itself (FOCUS_BEFORE_DESCENDANTS), and then the remote's
+                // keys stop at the wrapper and never reach the page: give the inner view focus.
+                if (view instanceof ViewGroup) {
+                    ((ViewGroup) view).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                }
                 view.requestFocus();
             }
 
@@ -960,7 +966,7 @@ public class MainActivity extends ComponentActivity {
     private void updateNativePlaybackAvailability() {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
-            + ";window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
+            + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
     void playNative(String id, Object payload) {
@@ -1000,6 +1006,12 @@ public class MainActivity extends ComponentActivity {
         result.run();
     }
 
+    /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
+    void finishNative(String id) {
+        if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id))
+            finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;
@@ -1007,7 +1019,7 @@ public class MainActivity extends ComponentActivity {
         finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
-    private void deliverNativePlaybackCheckpoint() {
+    void deliverNativePlaybackCheckpoint() {
         if (!pageReady || webView == null || SettingsActivity.dataCleared) return;
         // A fallback port uses a different WebView data store.
         List<JSONObject> checkpoints = nativePlaybackCheckpoints.forOrigin(bridgeOrigin);
@@ -1030,20 +1042,34 @@ public class MainActivity extends ComponentActivity {
             + lastRequest + "}))");
     }
 
+    void checkExternalPlayback(String id, String url) {
+        if (!pageReady) return;
+        boolean available = canShareStream(url) && ExternalPlayer.canChoose(this, url);
+        js("window.dispatchEvent(new CustomEvent('iptvnator:android-external-playback',{detail:{id:"
+            + JSONObject.quote(id) + ",available:" + available + "}}))");
+    }
+
+    void chooseExternalPlayback(String url, String title) {
+        if (pageReady && resumed && canShareStream(url)) ExternalPlayer.choose(this, url, title);
+    }
+
     void openExternal(String url, String title) {
-        if (url == null || url.trim().isEmpty()) {
+        if (url == null || !canShareStream(url.trim())) {
             toast(getString(R.string.no_stream_to_open));
             return;
         }
-        String candidate = url.trim();
+        ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage());
+    }
+
+    private boolean canShareStream(String candidate) {
+        if (candidate.isEmpty()) return false;
+        String libraryOrigin = effectiveLibraryOrigin();
+        if (libraryOrigin.isEmpty()) return true;
         Uri media = Uri.parse(candidate);
         String scheme = media.getScheme();
-        if (!effectiveLibraryOrigin().isEmpty() && ((!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
-            || media.getHost() == null || HostedOrigin.sameOrigin(nasLibrary != null ? nasLibrary.serverOrigin : effectiveLibraryOrigin(), candidate))) {
-            toast(getString(R.string.no_stream_to_open));
-            return;
-        }
-        ExternalPlayer.open(this, candidate, title, prefs.externalPlayerPackage());
+        return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+            && media.getHost() != null
+            && !HostedOrigin.sameOrigin(nasLibrary != null ? nasLibrary.serverOrigin : libraryOrigin, candidate);
     }
 
     /**
@@ -1334,7 +1360,7 @@ public class MainActivity extends ComponentActivity {
         updateNativePlaybackAvailability();
         deliverNativePlaybackResult();
         deliverNativePlaybackCheckpoint();
-        if (loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT && errorPanel.getVisibility() != View.VISIBLE) {
+        if (loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT && errorPanel.getVisibility() != View.VISIBLE && !webView.hasFocus()) {
             webView.requestFocus(View.FOCUS_DOWN);
         }
         // Give a foreground startup a fresh ready budget.

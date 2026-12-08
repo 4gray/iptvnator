@@ -43,12 +43,14 @@ import { spawn, type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { createConnection } from 'net';
 import {
+    MPV_PLAYER_ARGUMENTS,
     MPV_PLAYER_PATH,
     MPV_REUSE_INSTANCE,
     VLC_PLAYER_PATH,
     VLC_REUSE_INSTANCE,
     store,
 } from '../services/store.service';
+import * as mpvIpcEndpoint from './mpv-ipc-endpoint';
 import { externalPlayerSessions } from './external-player-runtime';
 import { externalPlayerProcessTeardownGate } from './external-player-process';
 import {
@@ -402,24 +404,27 @@ describe('external player shutdown on app quit', () => {
                 .map(
                     (chunk) =>
                         JSON.parse(chunk.trim()).command as Array<
-                            string | number
+                            string | number | Record<string, string>
                         >
                 )
                 .find((command) => command[0] === 'loadfile');
             expect(loadfile).toBeDefined();
             // ['loadfile', url, 'replace', index, options]
-            return String(loadfile?.[4]);
+            return loadfile?.[4] as Record<string, string>;
         };
 
-        expect(await loadfileOptionsOf(0)).toBe(
-            'start=0,force-media-title=Episode 4'
-        );
-        expect(await loadfileOptionsOf(undefined)).toBe(
-            'start=0,force-media-title=Episode 4'
-        );
-        expect(await loadfileOptionsOf(90)).toBe(
-            'start=90,force-media-title=Episode 4'
-        );
+        expect(await loadfileOptionsOf(0)).toMatchObject({
+            start: '0',
+            'force-media-title': 'Episode 4',
+        });
+        expect(await loadfileOptionsOf(undefined)).toMatchObject({
+            start: '0',
+            'force-media-title': 'Episode 4',
+        });
+        expect(await loadfileOptionsOf(90)).toMatchObject({
+            start: '90',
+            'force-media-title': 'Episode 4',
+        });
 
         shutdownMpvSession();
     });
@@ -444,33 +449,39 @@ describe('external player shutdown on app quit', () => {
 
         // Capture the JSON IPC traffic of the second, reused launch.
         const written: string[] = [];
-        mockMpvSockets({ written });
+        mockMpvSockets({
+            written,
+            dataForCommand: ([, property]) =>
+                property === 'idle-active' ? true : [],
+        });
 
         await openMpvPlayer({
-            title: 'Stalker live stream',
+            title: 'Portal live stream',
             url: 'https://portal.example/ch/1234',
             headers: {
                 'X-User-Agent':
-                    'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250',
+                    'SyntheticBrowser/1.0 (KHTML, like Gecko) TestDevice250',
             },
         });
 
         const commands = written.map(
             (chunk) =>
-                JSON.parse(chunk.trim()).command as Array<string | number>
+                JSON.parse(chunk.trim()).command as Array<
+                    string | number | Record<string, string>
+                >
         );
-        const setHeaderFields = commands.find(
-            (command) =>
-                command[0] === 'set_property' &&
-                command[1] === 'http-header-fields'
-        );
+        const loadfile = commands.find((command) => command[0] === 'loadfile');
+        const fileOptions = loadfile?.[4] as Record<string, string>;
 
         // The value must survive the JSON IPC transport with the mpv escape
-        // intact: mpv re-parses the property as a comma-separated stringlist
-        // on its side, so an unescaped comma truncates the MAG user agent.
-        expect(setHeaderFields).toBeDefined();
-        expect(setHeaderFields?.[2]).toContain('(KHTML\\, like Gecko) MAG250');
-        expect(setHeaderFields?.[2]).not.toContain('(KHTML, like Gecko)');
+        // intact: mpv re-parses the option as a comma-separated stringlist
+        // on its side, so an unescaped comma truncates the user agent.
+        expect(fileOptions?.['http-header-fields']).toContain(
+            '(KHTML\\, like Gecko) TestDevice250'
+        );
+        expect(fileOptions?.['http-header-fields']).not.toContain(
+            '(KHTML, like Gecko)'
+        );
 
         shutdownMpvSession();
     });
@@ -1241,5 +1252,117 @@ describe('external player shutdown on app quit', () => {
 
         Object.defineProperty(proc, 'exitCode', { value: 0 });
         proc.emit('exit', 0);
+    });
+});
+
+describe('external MPV window for audio-only streams', () => {
+    const radioStream = {
+        title: 'Radio station',
+        url: 'https://radio.example.com/live.mp3',
+    };
+
+    function spawnedMpvArgs(): string[] {
+        return (spawn as unknown as jest.Mock).mock.calls.at(
+            -1
+        )?.[1] as string[];
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        shutdownMpvSession();
+    });
+
+    afterEach(() => {
+        shutdownMpvSession();
+    });
+
+    it('forces a window for an audio-only radio stream', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        // mpv creates its window only once it has video, so an audio-only
+        // stream otherwise plays with no window to reach its volume controls.
+        expect(spawnedMpvArgs()).toContain('--force-window=yes');
+    });
+
+    it('forces a window when the reusable MPV instance is spawned', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: true,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        expect(spawnedMpvArgs()).toContain('--force-window=yes');
+    });
+
+    it('forces a window when MPV launches without an IPC socket', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+        });
+        const endpointSpy = jest
+            .spyOn(mpvIpcEndpoint, 'createMpvIpcEndpoint')
+            .mockReturnValue(undefined);
+
+        try {
+            await openMpvPlayer(radioStream);
+        } finally {
+            endpointSpy.mockRestore();
+        }
+
+        const args = spawnedMpvArgs();
+        expect(args.some((arg) => arg.startsWith('--input-ipc-server='))).toBe(
+            false
+        );
+        expect(args).toContain('--force-window=yes');
+    });
+
+    it.each([
+        '--force-window=no',
+        '--no-force-window',
+        '--force-window=immediate',
+    ])('leaves a configured %s in charge of the window', async (argument) => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+            [MPV_PLAYER_ARGUMENTS]: argument,
+        });
+
+        await openMpvPlayer(radioStream);
+
+        // User arguments are placed before IPTVnator's own, and mpv keeps the
+        // last occurrence, so an appended value would silently win.
+        const args = spawnedMpvArgs();
+        expect(args).toContain(argument);
+        expect(args).not.toContain('--force-window=yes');
+    });
+
+    it('keeps forcing a window when only --force-window-position is configured', async () => {
+        const proc = createMockChildProcess();
+        (spawn as unknown as jest.Mock).mockReturnValue(proc);
+        mockStoreValues({
+            [MPV_PLAYER_PATH]: '/usr/bin/mpv',
+            [MPV_REUSE_INSTANCE]: false,
+            [MPV_PLAYER_ARGUMENTS]: '--volume=50\n--force-window-position',
+        });
+
+        await openMpvPlayer(radioStream);
+
+        const args = spawnedMpvArgs();
+        expect(args).toContain('--force-window-position');
+        expect(args).toContain('--force-window=yes');
     });
 });

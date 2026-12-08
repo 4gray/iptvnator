@@ -27,6 +27,7 @@ import {
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
@@ -51,6 +52,7 @@ import { APP_ICONS } from '../../app-icons/app-icons';
     ],
 })
 export class FavoritesViewComponent {
+    readonly canFavorite = input(true);
     readonly appIcons = APP_ICONS;
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
@@ -65,6 +67,7 @@ export class FavoritesViewComponent {
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
 
     /** Favorite channels */
     readonly favorites = input.required<Channel[]>();

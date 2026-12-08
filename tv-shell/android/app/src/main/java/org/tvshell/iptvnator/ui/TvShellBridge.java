@@ -38,13 +38,31 @@ final class TvShellBridge {
                     if (id != null && id.matches("[a-f0-9-]{36}")) activity.playNative(id, args.get(2));
                 }
                 break;
+            case "requestNativePlaybackCheckpoints":
+                activity.deliverNativePlaybackCheckpoint();
+                break;
             case "acknowledgeNativePlaybackCheckpoint":
                 String checkpointId = stringAt(args, 1);
                 if (checkpointId != null) activity.acknowledgeNativePlaybackCheckpoint(checkpointId);
                 break;
+            case "finishNative":
+                String finishingId = stringAt(args, 1);
+                if (finishingId != null) activity.finishNative(finishingId);
+                break;
             case "stopNative":
                 String playbackId = stringAt(args, 1);
                 if (playbackId != null) activity.stopNative(playbackId);
+                break;
+            case "checkExternalPlayback":
+                String checkId = stringAt(args, 1);
+                String checkUrl = stringAt(args, 2);
+                if (checkId != null && checkId.matches("[a-f0-9-]{36}") && checkUrl != null)
+                    activity.checkExternalPlayback(checkId, checkUrl);
+                break;
+            case "chooseExternalPlayback":
+                String stream = stringAt(args, 1);
+                String label = stringAt(args, 2);
+                if (stream != null && label != null) activity.chooseExternalPlayback(stream, label);
                 break;
             case "openExternal":
             case "onUrlCopied":

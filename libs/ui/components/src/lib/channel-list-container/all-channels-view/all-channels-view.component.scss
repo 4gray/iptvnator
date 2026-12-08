@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../styles/channel-list-layout' as layout;
+@use '../../../../../styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -20,7 +21,7 @@
 }
 
 .search-panel {
-    padding: 10px 0 0 0;
+    padding: var(--app-space-2-5) 0 0 0;
     display: flex;
     justify-content: center;
 }
@@ -91,6 +92,6 @@
     color: #fff;
 }
 
-@media only screen and (max-width: 599px) {
+@include bp.width-below(phone) {
     /* Mobile responsive tweaks if needed */
 }

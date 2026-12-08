@@ -26,6 +26,55 @@ describe('StalkerSeriesLaunchQueue', () => {
     const A = 'playlist-1:100';
     const B = 'playlist-1:200';
 
+    it('keeps the incoming launch and choice when a retired launch settles', async () => {
+        const queue = new StalkerSeriesLaunchQueue();
+        const outgoing = deferred();
+        const incoming = deferred();
+        const oldRun = queue.run(A, () => outgoing.promise, release());
+        const oldChoice = jest.fn();
+        queue.hold(A, oldChoice);
+        queue.retire();
+        expect(queue.isLaunching(A)).toBe(false);
+        const newRun = queue.run(A, () => incoming.promise, release());
+        const newChoice = jest.fn();
+        queue.hold(A, newChoice);
+        outgoing.settle();
+        await oldRun;
+        expect(queue.isLaunching(A)).toBe(true);
+        expect(oldChoice).not.toHaveBeenCalled();
+        expect(newChoice).not.toHaveBeenCalled();
+        incoming.settle();
+        await newRun;
+        expect(newChoice).toHaveBeenCalledTimes(1);
+        expect(queue.isLaunching(A)).toBe(false);
+    });
+
+    it('keeps new choices when an outgoing close finishes after retirement', async () => {
+        const queue = new StalkerSeriesLaunchQueue();
+        const closing = deferred<boolean>();
+        const replacing = jest.fn(() => closing.promise);
+        const oldRun = queue.run(
+            A,
+            () => Promise.resolve(),
+            release({ replacePlayer: replacing })
+        );
+        queue.hold(A, jest.fn());
+        await Promise.resolve();
+        expect(replacing).toHaveBeenCalledTimes(1);
+        queue.retire();
+        const launching = deferred();
+        const newRun = queue.run(A, () => launching.promise, release());
+        const choice = jest.fn();
+        queue.hold(A, choice);
+        closing.settle(true);
+        await oldRun;
+        expect(queue.isLaunching(A)).toBe(true);
+        expect(choice).not.toHaveBeenCalled();
+        launching.settle();
+        await newRun;
+        expect(choice).toHaveBeenCalledTimes(1);
+    });
+
     it('plays the last choice held during a launch once it settles', async () => {
         const queue = new StalkerSeriesLaunchQueue();
         const launch = deferred();

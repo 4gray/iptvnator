@@ -1,7 +1,9 @@
+import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     ChannelContextMenuComponent,
     ChannelScrollFocusDirective,
+    type FavoriteFolderMenuAction,
 } from '@iptvnator/ui/components';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -84,6 +86,7 @@ import {
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
+    buildCollectionUid,
     createLivePanelsController,
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
@@ -96,10 +99,13 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
+    FavoriteFolderDialogs,
     PortalEmptyStateComponent,
 } from '@iptvnator/portal/shared/ui';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
+    firstNonBlankStalkerIdText,
     StalkerFavoriteItem,
     StalkerItvChannel,
     StalkerStore,
@@ -127,6 +133,7 @@ type StalkerPlayableChannel = StalkerPortalItem & {
 interface StalkerActiveLivePlaybackIdentity {
     readonly sourceId: string;
     readonly contentId: string;
+    readonly channel: StalkerItvChannel;
 }
 
 interface StalkerPlaybackResolutionOwner {
@@ -385,6 +392,12 @@ export class StalkerLiveStreamLayoutComponent
         ChannelContextMenuComponent
     );
     readonly contextMenuChannel = signal<StalkerItvChannel | null>(null);
+    private contextMenuPlaylistId: string | undefined;
+    private readonly folderStore = inject(FavoriteChannelFoldersService);
+    private readonly folderDialogs = inject(FavoriteFolderDialogs);
+    readonly showFavoriteFolderMenu = computed(
+        () => this.folderStore.folders().length > 0
+    );
     readonly isElectron = this.runtime.isElectron;
     get supportsProviderEpg(): boolean {
         return (
@@ -408,7 +421,11 @@ export class StalkerLiveStreamLayoutComponent
     readonly playbackSessionKey = computed(() => {
         const identity = this.activePlaybackIdentity();
         return identity
-            ? createPlaybackSessionKey({ kind: 'live', ...identity })
+            ? createPlaybackSessionKey({
+                  kind: 'live',
+                  sourceId: identity.sourceId,
+                  contentId: identity.contentId,
+              })
             : '';
     });
     readonly streamUrl = computed(() => this.activePlayback()?.streamUrl ?? '');
@@ -694,14 +711,16 @@ export class StalkerLiveStreamLayoutComponent
     private playbackRequestId = 0;
     /** Stream URL of the radio playback whose header override this layout configured. */
     private radioHeaderScopeUrl: string | null = null;
-    private playbackResolution: {
+    private readonly playbackResolution = signal<{
         ownerKey: string;
         promise: Promise<ResolvedPortalPlayback>;
-    } | null = null;
+    } | null>(null);
     private lastPlaylistId: string | null | undefined = undefined;
     private favoritesRequestId = 0;
+    favoritesReady = false;
 
     constructor() {
+        void this.folderStore.load().catch(() => undefined);
         this.epgClockTimer = setInterval(
             () => this.epgClockTick.update((tick) => tick + 1),
             30_000
@@ -732,37 +751,56 @@ export class StalkerLiveStreamLayoutComponent
                 this.playlistService
                     .getPortalFavorites(playlistId)
                     .pipe(takeUntilDestroyed(destroyRef))
-                    .subscribe((favs) => {
-                        if (
-                            requestId !== this.favoritesRequestId ||
-                            playlistId !==
-                                this.stalkerStore.currentPlaylist()?._id
-                        )
-                            return;
-                        this.favorites.clear();
-                        favs.forEach((fav: StalkerFavoriteItem) => {
-                            const reference = stalkerFavoriteReference(
-                                fav as StalkerPortalItem
-                            );
+                    .subscribe({
+                        next: (favs) => {
                             if (
-                                reference &&
-                                reference.kind !==
-                                    (this.isRadioMode() ? 'radio' : 'live')
+                                requestId !== this.favoritesRequestId ||
+                                playlistId !==
+                                    this.stalkerStore.currentPlaylist()?._id
                             )
                                 return;
-                            if (fav.id !== undefined) {
-                                this.favorites.set(
-                                    normalizeStalkerEntityId(fav.id),
-                                    true
+                            this.favorites.clear();
+                            this.favoritesReady = true;
+                            favs.forEach((fav: StalkerFavoriteItem) => {
+                                const reference = stalkerFavoriteReference(
+                                    fav as StalkerPortalItem
                                 );
-                            }
-                        });
-                        // OnPush: the Map changed outside any template event.
-                        this.cdr.markForCheck();
+                                if (
+                                    reference &&
+                                    reference.kind !==
+                                        (this.isRadioMode() ? 'radio' : 'live')
+                                )
+                                    return;
+                                if (fav.id !== undefined) {
+                                    this.favorites.set(
+                                        normalizeStalkerEntityId(fav.id),
+                                        true
+                                    );
+                                }
+                            });
+                            // OnPush: the Map changed outside any template event.
+                            this.cdr.markForCheck();
+                        },
+                        error: () => {
+                            /* Keep unknown incoming membership unavailable until a retry. */
+                        },
                     });
             }
         };
-        refreshFavorites();
+        const profileSwitched = () => {
+            this.favoritesRequestId++;
+            this.favorites.clear();
+            this.favoritesReady = false;
+            this.cdr.markForCheck();
+            refreshFavorites();
+        };
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+        destroyRef.onDestroy(() =>
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            )
+        );
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -867,6 +905,7 @@ export class StalkerLiveStreamLayoutComponent
             }
 
             this.lastPlaylistId = playlistId;
+            untracked(profileSwitched);
             this.epgLoadRequestId += 1;
             this.fallbackEpgPrograms.set(null);
             this.isLoadingFallbackEpg.set(false);
@@ -1106,6 +1145,7 @@ export class StalkerLiveStreamLayoutComponent
                 this.setActivePlayback(playback, {
                     sourceId,
                     contentId: channelId,
+                    channel: item,
                 });
             } else if (startPlayback) {
                 void this.portalPlayer.openResolvedPlayback(playback, true);
@@ -1136,19 +1176,18 @@ export class StalkerLiveStreamLayoutComponent
         isRadioMode: boolean
     ): Promise<ResolvedPortalPlayback> {
         const ownerKey = JSON.stringify(owner);
-        if (this.playbackResolution?.ownerKey === ownerKey) {
-            return this.playbackResolution.promise;
-        }
+        const current = this.playbackResolution();
+        if (current?.ownerKey === ownerKey) return current.promise;
 
         const playableItem = this.toPlayableChannel(item);
         const promise = isRadioMode
             ? this.stalkerStore.resolveRadioPlayback(playableItem)
             : this.stalkerStore.resolveItvPlayback(playableItem);
-        this.playbackResolution = { ownerKey, promise };
+        this.playbackResolution.set({ ownerKey, promise });
 
         const cleanup = () => {
-            if (this.playbackResolution?.promise === promise) {
-                this.playbackResolution = null;
+            if (this.playbackResolution()?.promise === promise) {
+                this.playbackResolution.set(null);
             }
         };
 
@@ -1192,8 +1231,54 @@ export class StalkerLiveStreamLayoutComponent
         this.activePlayback.set(null);
     }
 
+    readonly resolveFreshLivePlayback = {
+        available: () =>
+            this.activePlaybackIdentity()?.sourceId ===
+                normalizeStalkerEntityId(
+                    this.stalkerStore.currentPlaylist()?._id
+                ) &&
+            !this.isRadioMode() &&
+            !this.playbackResolution(),
+        resolve: () => this.renewLivePlayback(),
+        selectionRevision: () => this.playbackRequestId,
+    };
+
+    private async renewLivePlayback(): Promise<ResolvedPortalPlayback | null> {
+        const identity = this.activePlaybackIdentity();
+        if (!identity || !this.resolveFreshLivePlayback.available())
+            return null;
+        const requestId = this.playbackRequestId;
+        const owner = {
+            sourceId: identity.sourceId,
+            contentType: this.stalkerStore.selectedContentType(),
+            channelId: identity.contentId,
+            lockVersion: this.parentalLock.version(),
+        };
+        const selected = this.selectedChannelId();
+        const isCurrent = () =>
+            this.activePlaybackIdentity() === identity &&
+            this.isPlaybackRequestCurrent(requestId, owner, selected);
+        if (!isCurrent()) return null;
+        try {
+            const playback = await this.stalkerStore.resolveItvPlayback(
+                this.toPlayableChannel(identity.channel),
+                { freshLink: true }
+            );
+            return isCurrent() ? playback : null;
+        } catch (error) {
+            if (isCurrent()) throw error;
+            return null;
+        }
+    }
+
     toggleFavorite(item: StalkerItvChannel) {
-        const itemId = normalizeStalkerEntityId(item.id);
+        if (this.favoritesReady === false) return;
+        const owner = personalScopeGeneration();
+        const playlistId = this.stalkerStore.currentPlaylist()?._id;
+        const providerId = firstNonBlankStalkerIdText(item.stream_id, item.id);
+        const itemId = this.favorites.has(providerId)
+            ? providerId
+            : normalizeStalkerEntityId(item.id);
         const favorite = {
             ...this.toPlayableChannel(item),
             category_id: this.isRadioMode() ? 'radio' : 'itv',
@@ -1205,16 +1290,26 @@ export class StalkerLiveStreamLayoutComponent
             this.stalkerStore.removeFromFavorites(
                 itemId,
                 () => {
+                    if (
+                        owner !== personalScopeGeneration() ||
+                        this.stalkerStore.currentPlaylist()?._id !== playlistId
+                    )
+                        return;
                     this.favoritesRequestId++;
                     this.favorites.delete(itemId);
                     this.cdr.markForCheck();
                 },
-                favorite
+                { ...favorite, id: itemId }
             );
         } else {
             this.stalkerStore.addToFavorites(favorite, () => {
+                if (
+                    owner !== personalScopeGeneration() ||
+                    this.stalkerStore.currentPlaylist()?._id !== playlistId
+                )
+                    return;
                 this.favoritesRequestId++;
-                this.favorites.set(itemId, true);
+                this.favorites.set(providerId, true);
                 this.cdr.markForCheck();
             });
         }
@@ -1365,7 +1460,79 @@ export class StalkerLiveStreamLayoutComponent
 
     onChannelContextMenu(channel: StalkerItvChannel, event: MouseEvent): void {
         this.contextMenuChannel.set(channel);
+        this.contextMenuPlaylistId = this.stalkerStore.currentPlaylist()?._id;
         this.channelContextMenu().open(event);
+    }
+
+    isLiveFavorite(channel: StalkerItvChannel): boolean {
+        return (
+            this.favorites.has(
+                firstNonBlankStalkerIdText(channel.stream_id, channel.id)
+            ) || this.favorites.has(normalizeStalkerEntityId(channel.id))
+        );
+    }
+
+    favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
+        const channel = this.contextMenuChannel();
+        if (
+            !this.showFavoriteFolderMenu() ||
+            !channel ||
+            !this.contextMenuPlaylistId ||
+            this.stalkerStore.currentPlaylist()?._id !==
+                this.contextMenuPlaylistId
+        )
+            return null;
+
+        return this.isLiveFavorite(channel) ? 'move' : 'add';
+    }
+
+    async openFavoriteFolderMenu(
+        action: FavoriteFolderMenuAction
+    ): Promise<void> {
+        const channel = this.contextMenuChannel();
+        const playlist = this.stalkerStore.currentPlaylist();
+        if (!channel || !playlist || this.favoriteFolderMenuAction() !== action)
+            return;
+
+        const providerId = firstNonBlankStalkerIdText(
+            channel.stream_id,
+            channel.id
+        );
+        const originalId = normalizeStalkerEntityId(channel.id);
+        const stalkerId =
+            this.favorites.has(originalId) && !this.favorites.has(providerId)
+                ? originalId
+                : providerId;
+        if (!stalkerId) return;
+        const kind = this.isRadioMode() ? 'radio' : 'itv';
+        const changed = await this.folderDialogs.move(
+            [
+                {
+                    uid: buildCollectionUid('stalker', playlist._id, stalkerId),
+                    sourceType: 'stalker',
+                    contentType: 'live',
+                    playlistId: playlist._id,
+                    playlistName: playlistDisplayLabel(
+                        playlist.title || playlist.filename,
+                        'Stalker'
+                    ),
+                    name: channel.o_name || channel.name || '',
+                    logo: channel.logo,
+                    stalkerId,
+                    stalkerCmd: channel.cmd,
+                    categoryId: kind,
+                    radio: kind === 'radio' ? 'true' : undefined,
+                    stalkerItem: {
+                        ...this.toPlayableChannel(channel),
+                        id: stalkerId,
+                        favoriteContentType: kind,
+                    },
+                },
+            ],
+            { add: action === 'add' }
+        );
+        if (changed && action === 'add')
+            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
     }
 
     async openEpgMapping(): Promise<void> {

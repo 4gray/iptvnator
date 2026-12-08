@@ -4,12 +4,13 @@ import {
     loadTmdbMergers,
     type TmdbMatchIdentity,
 } from '@iptvnator/services';
-import { StalkerVodInfo, TmdbMediaType } from '@iptvnator/shared/interfaces';
-import { StalkerVodSource } from '../models';
 import {
-    firstNonBlankStalkerIdText,
-    isStalkerSeriesItem,
-} from '../stalker-vod.utils';
+    stalkerVodMediaType,
+    StalkerVodInfo,
+    TmdbMediaType,
+} from '@iptvnator/shared/interfaces';
+import { StalkerVodSource } from '../models';
+import { firstNonBlankStalkerIdText } from '../stalker-vod.utils';
 
 /**
  * Async TMDB enrichment of the currently selected Stalker item. Runs after
@@ -37,9 +38,7 @@ export function stalkerSelectionMediaType(
     item: StalkerVodSource,
     contentType: string
 ): TmdbMediaType {
-    return contentType === 'series' || isStalkerSeriesItem(item)
-        ? 'tv'
-        : 'movie';
+    return stalkerVodMediaType(item, contentType);
 }
 
 export async function enrichStalkerSelectionWithTmdb(
@@ -112,11 +111,12 @@ export async function enrichStalkerSelectionWithTmdb(
         });
     }
 
+    const choice = matchIdentity ? matches?.read(matchIdentity) : null;
     // A saved enriched snapshot must also honor a provider-only choice on reopen.
     if (
         item.info?.tmdb_provider_info ||
         !enrichment.isEnabled() ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     ) {
         const current = isCurrent();
         if (current)
@@ -125,26 +125,23 @@ export async function enrichStalkerSelectionWithTmdb(
     if (
         !enrichment.isEnabled() ||
         (matchIdentity && !matches) ||
-        (matchIdentity && matches?.read(matchIdentity)?.mode === 'provider')
+        choice?.mode === 'provider'
     )
         return;
 
-    if (
-        (!title || title === 'Unknown') &&
-        (!matchIdentity || matches?.read(matchIdentity)?.mode !== 'manual')
-    )
-        return;
+    if ((!title || title === 'Unknown') && choice?.mode !== 'manual') return;
 
     const query = {
         title,
         originalTitle: info?.o_name,
         year: extractYear(info?.releasedate, title),
-        ...(matchIdentity ? { matchIdentity } : {}),
     };
     const details =
-        mediaType === 'tv'
-            ? await enrichment.enrichTv(query)
-            : await enrichment.enrichMovie(query);
+        choice?.mode === 'manual'
+            ? await enrichment.getDetailsForMatch(mediaType, choice.tmdbId)
+            : mediaType === 'tv'
+              ? await enrichment.enrichTv(query)
+              : await enrichment.enrichMovie(query);
     if (!details) {
         return;
     }
@@ -168,6 +165,8 @@ export async function enrichStalkerSelectionWithTmdb(
                     mediaType
                 ),
                 tmdb_provider_info: currentInfo,
+                tmdb_match_mode:
+                    choice?.mode === 'manual' ? 'manual' : 'automatic',
             },
         });
     } catch (error) {

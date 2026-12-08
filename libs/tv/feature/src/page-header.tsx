@@ -1,6 +1,7 @@
 import { TvSelect } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { FavoriteSources, favoritesFor } from './favorites';
+import { useCatalogSync } from './use-catalog-sync';
 export function PageHeader({
     tv,
     cancelOpening,
@@ -9,6 +10,12 @@ export function PageHeader({
     cancelOpening: () => void;
 }) {
     const view = tv.route.view;
+    const sync = useCatalogSync(
+        tv.guideClient,
+        view,
+        tv.route.kind,
+        tv.reloadCatalog
+    );
     const title = {
         movies: 'Movies',
         series: 'Series',
@@ -29,7 +36,7 @@ export function PageHeader({
               ? tv.catalog.total
               : undefined;
     return (
-        <header class="page-header">
+        <header class={`page-header${sync ? ' has-sync' : ''}`}>
             {view === 'detail' || view === 'person' ? (
                 <button
                     data-focus={
@@ -51,6 +58,22 @@ export function PageHeader({
                     ) : null}
                 </div>
             )}
+            {sync ? (
+                <div class={`catalog-sync${sync.failed ? ' failed' : ''}`}>
+                    <div class="catalog-sync-text" role="status">
+                        <span>{sync.updated}</span>
+                        <span class="catalog-sync-state">{sync.status}</span>
+                    </div>
+                    <button
+                        data-focus="catalog-update"
+                        aria-disabled={sync.busy ? 'true' : undefined}
+                        aria-busy={sync.busy ? 'true' : undefined}
+                        onClick={sync.update}
+                    >
+                        Update now
+                    </button>
+                </div>
+            ) : null}
             {view === 'home' || view === 'history' ? (
                 <span class="home-scope">All sources</span>
             ) : view === 'favorites' ? (

@@ -1,4 +1,8 @@
 import {
+    ownPersonalNavigationState,
+    currentPersonalNavigationState,
+} from '@iptvnator/services/profiles';
+import {
     DestroyRef,
     inject,
     effect,
@@ -11,6 +15,7 @@ import {
     COLLECTION_RELOAD_STATE_KEY,
     buildCollectionViewState,
     buildOpenCollectionDetailItemState,
+    getOpenLiveCollectionItemState,
     COLLECTION_VIEW_STATE_KEY,
     CollectionContentType,
     CollectionScope,
@@ -153,11 +158,11 @@ export function pushOpenCollectionDetailState(
     item: UnifiedCollectionItem
 ): void {
     window.history.pushState(
-        {
+        ownPersonalNavigationState({
             ...toHistoryStateRecord(window.history.state),
             [OPEN_COLLECTION_DETAIL_STATE_KEY]:
                 buildOpenCollectionDetailItemState(item),
-        },
+        }),
         document.title
     );
 }
@@ -185,4 +190,11 @@ function toHistoryStateRecord(state: unknown): Record<string, unknown> {
     return state && typeof state === 'object'
         ? { ...(state as Record<string, unknown>) }
         : {};
+}
+
+/** Read a live handoff only for the viewer who created the history entry. */
+export function currentLiveCollectionItemState() {
+    return getOpenLiveCollectionItemState(
+        currentPersonalNavigationState(window.history.state)
+    );
 }

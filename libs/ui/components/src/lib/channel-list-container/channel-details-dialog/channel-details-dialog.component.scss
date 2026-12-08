@@ -1,4 +1,5 @@
 @use '../../../../../styles/app-controls' as controls;
+@use '../../../../../styles/breakpoints' as bp;
 :host {
     display: block;
     color: var(--app-body-color, var(--mat-sys-on-surface));
@@ -8,8 +9,8 @@
 // The hero band runs edge to edge under the shell's header: it cancels the
 // body's 20px padding on three sides.
 .channel-dialog__hero {
-    margin: -20px -20px 20px;
-    padding: 20px 20px 18px;
+    margin: -20px -20px var(--app-space-5);
+    padding: var(--app-space-5) var(--app-space-5) 18px;
     display: grid;
     gap: 18px;
     background:
@@ -21,13 +22,13 @@
 
 .channel-dialog__hero-copy {
     display: grid;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .channel-dialog__eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
     color: var(--app-eyebrow-color, var(--mat-sys-on-surface-variant));
     font-size: var(--app-text-xs);
@@ -60,7 +61,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     flex-shrink: 0;
 }
 
@@ -69,7 +70,7 @@
     align-items: center;
     justify-content: center;
     min-height: 26px;
-    padding: 0 10px;
+    padding: 0 var(--app-space-2-5);
     border-radius: 999px;
     border: 1px solid var(--app-separator);
     background: var(--mat-sys-surface-container);
@@ -102,13 +103,13 @@
 .channel-dialog__hero-stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .channel-stat {
     display: grid;
-    gap: 4px;
-    padding: 12px 14px;
+    gap: var(--app-space-1);
+    padding: var(--app-space-3) 14px;
     border-radius: 12px;
     border: 1px solid var(--app-widget-border, transparent);
     background: var(--app-widget-bg, var(--mat-sys-surface-container));
@@ -181,8 +182,8 @@
 .channel-dialog__url-block {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 10px 10px 10px 14px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-2-5) var(--app-space-2-5) var(--app-space-2-5) 14px;
     border-radius: 10px;
     border: 1px solid var(--app-separator);
     background: var(--mat-sys-surface-container);
@@ -208,7 +209,7 @@
 .channel-panel {
     display: grid;
     gap: 14px;
-    padding: 16px;
+    padding: var(--app-space-4);
     border-radius: 16px;
     border: 1px solid var(--app-widget-border, transparent);
     background: var(--app-widget-bg, var(--mat-sys-surface-container-low));
@@ -220,7 +221,7 @@
 
 .channel-panel__header {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 .channel-panel__header h3 {
@@ -250,9 +251,9 @@
 .channel-detail-row {
     display: grid;
     grid-template-columns: minmax(100px, 130px) minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--app-space-3);
     align-items: baseline;
-    padding: 8px 0;
+    padding: var(--app-space-2) 0;
     border-bottom: 1px solid var(--app-separator);
 }
 
@@ -292,8 +293,8 @@
 // ─── Chip sections (sub-group headers) ──────────────────────────────────────
 .channel-chip-section {
     display: grid;
-    gap: 10px;
-    padding-top: 4px;
+    gap: var(--app-space-2-5);
+    padding-top: var(--app-space-1);
 }
 
 .channel-chip-section__label {
@@ -303,14 +304,14 @@
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    padding-top: 4px;
+    padding-top: var(--app-space-1);
     border-top: 1px solid var(--app-separator);
 }
 
 // ─── Footer actions ─────────────────────────────────────────────────────────
 
 // ─── Responsive breakpoints ─────────────────────────────────────────────────
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     // Only the pills re-align: the hero is a grid whose column must keep
     // stretching to the band, or its stats size to their content.
     .channel-dialog__status-cluster {
@@ -324,11 +325,11 @@
 
     .channel-detail-row {
         grid-template-columns: 1fr;
-        gap: 4px;
+        gap: var(--app-space-1);
     }
 }
 
-@media (max-width: 480px) {
+@include bp.width-below(phone-sm) {
     .channel-dialog__hero-stats {
         grid-template-columns: 1fr;
     }

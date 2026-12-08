@@ -1,5 +1,6 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -25,7 +26,7 @@
 .now-playing__eyebrow {
     display: flex;
     min-width: 0;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     align-items: center;
     font: 500 var(--app-text-2xs) $font-mono;
     letter-spacing: 0.12em;
@@ -75,7 +76,7 @@
 .now-playing__progress {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     font: var(--app-text-2xs) $font-mono;
     color: $text-secondary;
 
@@ -99,7 +100,7 @@
     flex: none;
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 // Kit roles: Close guide is the strip's ordinary action (small secondary),
@@ -112,12 +113,12 @@
     @include controls.ghost-button(sm);
 }
 .now-playing--collapsed {
-    gap: 12px;
+    gap: var(--app-space-3);
 
     .now-playing__body {
         flex-direction: row;
         align-items: center;
-        gap: 12px;
+        gap: var(--app-space-3);
     }
     .now-playing__title {
         font-size: var(--app-text-sm);
@@ -130,7 +131,7 @@
     }
 }
 
-@media (max-height: 400px), (max-width: 640px) and (max-height: 600px) {
+@media #{bp.height-below(short)}, #{bp.width-below(phone)} and #{bp.height-below(compact)} {
     .now-playing .now-playing__body {
         flex-direction: column;
         align-items: stretch;
@@ -150,7 +151,7 @@ kbd {
     font: 500 var(--app-text-2xs) $font-mono;
     border: 1px solid $line-strong;
     border-radius: 4px;
-    padding: 0 4px;
-    margin-left: 6px;
+    padding: 0 var(--app-space-1);
+    margin-left: var(--app-space-1-5);
     color: $text-secondary;
 }

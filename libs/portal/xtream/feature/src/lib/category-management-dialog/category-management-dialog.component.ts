@@ -6,13 +6,20 @@ import {
     OnInit,
     signal,
 } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+    MAT_DIALOG_DATA,
+    MatDialogRef,
+    MatDialogState,
+} from '@angular/material/dialog';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
+    editPwaXtreamVisibility,
     ParentalLockService,
     RuntimeCapabilitiesService,
+    SourceActivityService,
+    USER_DATA_STORAGE,
     XCategoryFromDb,
 } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util';
@@ -39,7 +46,6 @@ interface CategoryWithSelection extends CategoryEditorRow {
         <app-category-editor
             [(categories)]="categories"
             subtitle="DIALOGS.XTREAM_CATEGORIES"
-            [supportsVisibility]="supportsVisibility"
             [showLocks]="showLocks()"
             [isLoading]="isLoading()"
             [isSaving]="isSaving()"
@@ -53,12 +59,10 @@ export class CategoryManagementDialogComponent implements OnInit {
     private readonly dbService = inject(DatabaseService);
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly sourceActivity = inject(SourceActivityService);
     private readonly parentalLock = inject(ParentalLockService);
-    /**
-     * Hide/show is SQLite-backed and Electron-only; the PWA data source lists
-     * its raw categories so the lock toggles still have candidates there.
-     */
-    readonly supportsVisibility = this.runtime.supportsXtreamSqliteDataSource;
+    private readonly userDataStorage = inject(USER_DATA_STORAGE);
+    private initialSelection = new Map<number, boolean>();
     private readonly notifications = inject(NotificationService);
     private readonly dialogRef = inject(
         MatDialogRef<CategoryManagementDialogComponent>
@@ -103,6 +107,12 @@ export class CategoryManagementDialogComponent implements OnInit {
             // column is only its SQLite mirror.
             const lockedIds = new Set(
                 this.parentalLock.lockedXtreamIds(this.data.playlistId, type)
+            );
+            this.initialSelection = new Map(
+                allCategories.map((category) => [
+                    category.xtream_id,
+                    !category.hidden,
+                ])
             );
             this.categories.set(
                 allCategories.map((c) => ({
@@ -160,29 +170,64 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.isSaving.set(true);
         try {
             const categories = this.categories();
-            try {
-                await this.saveVisibility(categories);
-            } catch (error) {
-                this.logger.error('Error saving category visibility', error);
-                this.notifications.error(
-                    'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
+            if (this.runtime.supportsXtreamSqliteDataSource) {
+                await this.sourceActivity.runWhenIdle(
+                    this.data.playlistId,
+                    async () => {
+                        if (
+                            this.dialogRef.getState() === MatDialogState.OPEN &&
+                            !this.parentalLock.active()
+                        ) {
+                            await this.saveDraft(categories);
+                        }
+                    }
                 );
-                return;
+            } else {
+                await this.saveDraft(categories);
             }
-            if (!(await this.saveLocks(categories))) {
-                this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
-                return;
-            }
-            this.dialogRef.close(true);
         } finally {
             this.isSaving.set(false);
         }
     }
 
+    private async saveDraft(
+        categories: CategoryWithSelection[]
+    ): Promise<void> {
+        try {
+            await this.saveVisibility(categories);
+        } catch (error) {
+            this.logger.error('Error saving category visibility', error);
+            this.notifications.error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+            return;
+        }
+        if (!(await this.saveLocks(categories))) {
+            this.notifications.error('PARENTAL_LOCK.SAVE_FAILED');
+            return;
+        }
+        this.dialogRef.close(true);
+    }
+
     private async saveVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
-        if (!this.supportsVisibility) {
+        if (!this.runtime.supportsXtreamSqliteDataSource) {
+            const changes = new Map(
+                categories
+                    .filter(
+                        (row) =>
+                            row.selected !==
+                            this.initialSelection.get(row.providerId)
+                    )
+                    .map((row) => [row.providerId, row.selected])
+            );
+            editPwaXtreamVisibility(
+                this.userDataStorage,
+                this.data.playlistId,
+                this.getDbType(),
+                changes
+            );
+            for (const [id, selected] of changes)
+                this.initialSelection.set(id, selected);
             return;
         }
         const toHide = categories.filter((c) => !c.selected).map((c) => c.id);

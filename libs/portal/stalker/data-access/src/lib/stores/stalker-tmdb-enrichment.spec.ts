@@ -1,8 +1,5 @@
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
-import {
-    type TmdbEnrichmentService,
-    type TmdbSelectionQuery,
-} from '@iptvnator/services';
+import type { TmdbEnrichmentService } from '@iptvnator/services';
 import type { StalkerVodSource } from '../models';
 import { mergeStalkerDisplayInfo } from '../stalker-display-info';
 import { enrichStalkerSelectionWithTmdb } from './stalker-tmdb-enrichment';
@@ -44,23 +41,20 @@ function fixture(name = original.name, description = original.description) {
     const apply = jest.fn((next: StalkerVodSource) => {
         selected = next;
     });
-    const enrichTv = jest.fn(async (query?: TmdbSelectionQuery) => {
-        const choice = matches.read(query?.matchIdentity ?? identity);
-        return choice?.mode === 'provider'
-            ? null
-            : {
-                  id: choice?.mode === 'manual' ? choice.tmdbId : 900102,
-                  overview:
-                      choice?.mode === 'manual'
-                          ? 'Chosen plot'
-                          : 'Automatic plot',
-                  poster_path: '/poster.jpg',
-              };
-    });
+    const enrichTv = jest.fn(async () => ({
+        id: 900102,
+        overview: 'Automatic plot',
+        poster_path: '/poster.jpg',
+    }));
     const enrichment = {
         isEnabled: () => true,
         getMatches: async () => matches,
         enrichTv,
+        getDetailsForMatch: async (_mediaType: string, id: number) => ({
+            id,
+            overview: 'Chosen plot',
+            poster_path: '/poster.jpg',
+        }),
     } as unknown as TmdbEnrichmentService;
     return {
         store,
@@ -171,12 +165,16 @@ it('restores original Stalker metadata and preserves it through enriched snapsho
     expect(context.store.selectedItem().info?.tmdb_provider_info).toEqual(
         original
     );
+    expect(context.store.selectedItem().info?.tmdb_match_mode).toBe(
+        'automatic'
+    );
     await context.matches.save(identity, {
         mode: 'manual',
         tmdbId: 900101,
         title: 'Синтетический сериал Альфа',
     });
     expect(context.store.selectedItem().info?.description).toBe('Chosen plot');
+    expect(context.store.selectedItem().info?.tmdb_match_mode).toBe('manual');
     await context.run(); // Reopen the enriched snapshot.
     expect(context.store.selectedItem().info?.tmdb_provider_info).toEqual(
         original

@@ -1,6 +1,7 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -14,10 +15,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    row-gap: 8px;
+    gap: var(--app-space-2-5);
+    row-gap: var(--app-space-2);
     min-height: 52px;
-    padding: 6px 18px;
+    padding: var(--app-space-1-5) 18px;
     border-bottom: 1px solid $line;
     background: var(--app-content-bg);
     color: $text-primary;
@@ -71,8 +72,8 @@
 .guide-toolbar__date {
     display: inline-flex;
     align-items: baseline;
-    gap: 6px;
-    padding: 0 8px;
+    gap: var(--app-space-1-5);
+    padding: 0 var(--app-space-2);
     font-size: var(--app-text-sm);
     font-weight: 500;
     white-space: nowrap;
@@ -127,7 +128,7 @@
 .guide-toolbar__toggle {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-size: var(--app-text-sm);
     cursor: pointer;
     white-space: nowrap;
@@ -180,7 +181,7 @@
 .guide-toolbar__zoom {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     color: $text-secondary;
 
     input[type='range'] {
@@ -197,10 +198,10 @@
 .guide-toolbar__input {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     box-sizing: border-box;
     height: 32px;
-    padding: 0 4px 0 10px;
+    padding: 0 var(--app-space-1) 0 var(--app-space-2-5);
     // Grows to its old fixed width when there is room and shrinks before the
     // row wraps; `max-width` keeps the wide-window layout unchanged.
     flex: 1 1 160px;
@@ -240,7 +241,7 @@
     max-width: 230px;
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     // Too narrow for one row: the flexible spacer goes, the toggle keeps only
     // its switch (the label stays in the DOM for assistive technology and the
     // tooltip still names it) and the programme search takes the second row.
@@ -272,7 +273,7 @@
     white-space: nowrap;
 }
 
-@media (max-height: 400px) {
+@include bp.height-below(short) {
     .guide-toolbar {
         flex-wrap: nowrap;
         overflow-x: auto;

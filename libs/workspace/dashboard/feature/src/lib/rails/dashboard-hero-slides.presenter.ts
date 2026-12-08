@@ -36,6 +36,7 @@ import {
 } from './dashboard-hero-slides.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import type { DashboardLiveEpgDetails } from './dashboard-live-epg.utils';
+import { selectDashboardSavedArtwork } from './dashboard-saved-artwork';
 import {
     buildDashboardEpisodeBadge,
     formatRemainingLabel,
@@ -207,7 +208,7 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
-        void this.heroTmdb.getExtras(item, position).then((extras) => {
+        void this.heroTmdb.getExtras(item, position, key).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
         });
     }
@@ -223,24 +224,55 @@ export class DashboardHeroSlidesPresenter {
             : this.data.getPlaybackPositionForItem(item);
         const matchPosition = 'viewed_at' in item ? position : null;
         // Single reactive read, gated on the TMDB opt-in
-        const extras =
+        const tmdbKey =
             !isLive && this.heroTmdb.isEnabled()
-                ? (this.tmdbExtras().get(
-                      this.heroTmdb.keyFor(item, matchPosition)
-                  ) ?? null)
+                ? this.heroTmdb.keyFor(item, matchPosition)
                 : null;
+        const failedImages = this.failedImages();
+        const favoriteUrl = item.stalker_item?.favoriteArtwork?.url;
+        const favoriteRecovery = tmdbKey
+            ? this.heroTmdb.favoriteRecoveryFor(
+                  item,
+                  matchPosition,
+                  favoriteUrl
+              )
+            : undefined;
+        const recovered =
+            favoriteRecovery ??
+            (tmdbKey ? this.heroTmdb.recoveredExtrasFor(tmdbKey) : undefined);
+        const extras =
+            recovered ?? (tmdbKey ? this.tmdbExtras().get(tmdbKey) : null);
         const details =
             source.kind === 'live'
                 ? liveDetails
                 : isLive
                   ? this.liveEpg.heroDetailsFor(item)
                   : null;
+        const savedArtwork = selectDashboardSavedArtwork(item, {
+            stalkerBase: () => {
+                const playlist = this.data
+                    .playlists()
+                    .find(({ _id }) => _id === item.playlist_id);
+                return playlist?.portalUrl ?? playlist?.url ?? '';
+            },
+            tmdbChoice: () =>
+                this.heroTmdb.isEnabled()
+                    ? this.heroTmdb.choiceFor(item)
+                    : undefined,
+            imageFailed: (url) =>
+                !!failedImages[url] ||
+                (!!favoriteRecovery && url === favoriteUrl),
+        });
         const artwork = resolveDashboardHeroArtwork(
             {
                 backdropUrl: item.backdrop_url || extras?.backdropUrl || null,
-                posterUrl: item.poster_url,
+                recoveredBackdropUrl:
+                    item.source === 'stalker'
+                        ? recovered?.backdropUrl
+                        : undefined,
+                posterUrl: savedArtwork?.url ?? extras?.posterUrl,
             },
-            this.failedImages()
+            failedImages
         );
 
         // Watch kind: a Stalker embedded-VOD show routes as a movie

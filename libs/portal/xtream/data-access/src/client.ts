@@ -14,6 +14,19 @@ export type XtreamWireRequest = (
     params: Record<string, string | number>,
     signal: AbortSignal
 ) => Promise<unknown>;
+/** The provider answered, but this account cannot stream; retrying will not help. */
+export class XtreamAccountError extends Error {
+    constructor(readonly reason: 'expired' | 'disabled' | 'rejected') {
+        super(
+            reason === 'expired'
+                ? 'Xtream subscription has expired.'
+                : reason === 'disabled'
+                  ? 'Xtream account is disabled.'
+                  : 'Xtream did not accept the username and password.'
+        );
+        this.name = 'XtreamAccountError';
+    }
+}
 /** Framework-free wire client. The host chooses and owns its transport. */
 export class XtreamClient extends XtreamEpgNormalizer {
     timezone?: string;
@@ -40,8 +53,25 @@ export class XtreamClient extends XtreamEpgNormalizer {
                 user_info?: { allowed_output_formats?: string[] };
             };
             if (result?.user_info) {
-                if (resolveXtreamPortalStatus(result) !== 'active')
-                    throw new Error('Xtream account is inactive or expired.');
+                const status = resolveXtreamPortalStatus(result);
+                if (status === 'unavailable')
+                    throw new Error(
+                        'Xtream did not return valid account information.'
+                    );
+                const stated = String(result.user_info.status ?? '')
+                    .trim()
+                    .toLowerCase();
+                // A stated account state names the cause. Otherwise the account
+                // is inactive because auth is 0, which panels answer for a
+                // wrong login and for some disabled accounts.
+                if (status !== 'active')
+                    throw new XtreamAccountError(
+                        status === 'expired' || stated === 'expired'
+                            ? 'expired'
+                            : stated && stated !== 'active'
+                              ? 'disabled'
+                              : 'rejected'
+                    );
                 this.timezone = resolveXtreamServerTimezone(
                     (
                         result as unknown as {

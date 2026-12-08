@@ -1,3 +1,4 @@
+@use '../../../../../../ui/styles/breakpoints' as bp;
 :host {
     display: block;
     height: 100%;
@@ -93,7 +94,7 @@
     }
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     .recently-added-page {
         padding: 16px 16px 32px;
         gap: 20px;

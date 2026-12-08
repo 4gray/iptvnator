@@ -1,5 +1,6 @@
 @use '../player-controls/player-palette' as palette;
 @use '@yangkghjh/videojs-aspect-ratio-panel/dist/videojs-aspect-ratio-panel.css';
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     // Vendor chrome over video takes the player's focus ring.
@@ -77,7 +78,7 @@
     }
 }
 
-@media (max-width: 600px) {
+@include bp.width-below(phone) {
     .vjs-hls-wait {
         inset: 8px 8px auto;
         padding: 10px;

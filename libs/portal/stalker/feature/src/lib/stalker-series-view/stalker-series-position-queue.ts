@@ -1,8 +1,15 @@
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+    requirePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 
 /** The playlist and series one generation of position reads and writes belongs to. */
 export interface StalkerSeriesPositionContext {
     readonly generation: number;
+    readonly personalScope: PersonalScope;
     readonly playlistId: string;
     readonly seriesXtreamId: number;
     readonly mutationKey: string;
@@ -50,9 +57,14 @@ export class StalkerSeriesPositionQueue {
     ): StalkerSeriesPositionContext {
         const context: StalkerSeriesPositionContext = {
             generation: ++this.contextGeneration,
+            personalScope: activePersonalScope(),
             playlistId,
             seriesXtreamId,
-            mutationKey: JSON.stringify([playlistId, seriesXtreamId]),
+            mutationKey: JSON.stringify([
+                activePersonalScope(),
+                playlistId,
+                seriesXtreamId,
+            ]),
         };
         this.activeContext = context;
         return context;
@@ -68,6 +80,7 @@ export class StalkerSeriesPositionQueue {
     isActive(context: StalkerSeriesPositionContext): boolean {
         const activeContext = this.activeContext;
         return (
+            context.personalScope === activePersonalScope() &&
             activeContext === context &&
             activeContext.generation === context.generation &&
             this.host.isShown(context)
@@ -82,6 +95,7 @@ export class StalkerSeriesPositionQueue {
         const context = this.activeContext;
         if (
             !context ||
+            context.personalScope !== activePersonalScope() ||
             context.playlistId !== playlistId ||
             (seriesXtreamId != null &&
                 context.seriesXtreamId !== seriesXtreamId)
@@ -121,8 +135,13 @@ export class StalkerSeriesPositionQueue {
             this.reloadKeys.add(context.mutationKey);
         }
         this.loadGeneration++;
+        const current = capturePersonalScopeGuard();
         const previous = this.waitForMutations(context.mutationKey);
-        const result = previous.then(operation);
+        const result = previous.then(() => {
+            current();
+            requirePersonalScope(context.personalScope);
+            return operation();
+        });
         const barrier = result.then(
             () => undefined,
             () => undefined
@@ -182,6 +201,6 @@ export class StalkerSeriesPositionQueue {
         ) {
             return;
         }
-        void this.load(context);
+        void this.load(context).catch(() => undefined);
     }
 }
