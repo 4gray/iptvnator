@@ -5,7 +5,10 @@ import {
     readActiveProfileId,
     readProfilesStart,
 } from '../services/profiles-preferences';
-import { loadProfilesRuntime } from '../services/profiles-runtime.providers';
+import {
+    loadProfileSwitch,
+    loadProfilesRuntime,
+} from '../services/profiles-runtime.providers';
 import { needsPicker } from '../services/profiles-start';
 import { PROFILES_UI_ENABLED_TOKEN } from '../services/profiles-ui-enabled';
 import {
@@ -62,7 +65,7 @@ async function shouldAsk(
         // No verified answer (offline, refused, checking): stay on Default
         // for the session, so a later poll cannot switch the viewer.
         if (runtime.state() !== 'ready') return null;
-        return needsPicker({
+        const ask = needsPicker({
             uiEnabled: true,
             connected: true,
             capable: runtime.capable(),
@@ -71,6 +74,17 @@ async function shouldAsk(
             lastId: readActiveProfileId(instanceId),
             profiles: runtime.list()?.profiles ?? [],
         });
+        // Showing the picker needs nothing more: the switch loads in the
+        // background (the picker loads it too), and a failure there must
+        // not turn the picker into a silent Default.
+        if (ask) {
+            void loadProfileSwitch(injector).catch(() => undefined);
+            return true;
+        }
+        // The restored profile's state loads before the first screen.
+        const profileSwitch = await loadProfileSwitch(injector);
+        await profileSwitch.apply(runtime.scope());
+        return false;
     } catch {
         return null;
     }

@@ -12,6 +12,7 @@ import {
     writeActiveProfileId,
     writeProfilesStart,
 } from '../services/profiles-preferences';
+import { ProfileSwitchService } from '../services/profile-switch.service';
 import { ProfilesRuntime } from '../services/profiles-runtime';
 import { PROFILES_UI_ENABLED_TOKEN } from '../services/profiles-ui-enabled';
 import {
@@ -89,6 +90,23 @@ describe('profilePickerGuard', () => {
         const { run, target } = setup(true);
         expect(target(await run('/workspace/playlists/abc?x=1'))).toBe(
             '/profile-picker?returnUrl=%2Fworkspace%2Fplaylists%2Fabc%3Fx%3D1'
+        );
+    });
+
+    it('still shows the picker when the switch fails to load', async () => {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: ProfileSwitchService,
+                    useFactory: () => {
+                        throw new Error('Synthetic chunk failure');
+                    },
+                },
+            ],
+        });
+        const { run, target } = setup(true);
+        expect(target(await run('/workspace/dashboard'))).toBe(
+            '/profile-picker?returnUrl=%2Fworkspace%2Fdashboard'
         );
     });
 

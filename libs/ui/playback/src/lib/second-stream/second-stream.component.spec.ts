@@ -9,6 +9,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { SourceActivityService } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
@@ -216,6 +217,7 @@ describe('SecondStreamComponent', () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
+        setActivePersonalScope('shared');
         if (originalElectron)
             Object.defineProperty(window, 'electron', originalElectron);
         else Reflect.deleteProperty(window, 'electron');
@@ -423,6 +425,77 @@ describe('SecondStreamComponent', () => {
         expect(component.active()).toBe(false);
     });
 
+    it('closes the old picker and allows a new one while the same live primary stays mounted', async () => {
+        const live = { ...playback, isLive: true };
+        Object.defineProperty(first, 'playback', { value: signal(live) });
+        const { result } = await dialogFor(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(dialogClose).toHaveBeenCalledTimes(1);
+        expect(component.editing()).toBe(false);
+        // Reopen before the old afterClosed continuation gets a turn.
+        const incoming = dialogFor(2);
+        expect(await result).toBeNull();
+        const openedIncoming = await incoming;
+        expect(component.editing()).toBe(true);
+        afterClosed.next(vodSelection(42, 18));
+        expect(await openedIncoming.result).toBe(2);
+        expect(first.playback()).toBe(live);
+        expect(component.selectionAt(2)?.playback.startTime).toBe(18);
+    });
+
+    it.each([false, true])(
+        'rejects a pending movie resume after a profile change (return=%s)',
+        async (returnToDefault) => {
+            const live = { ...playback, isLive: true };
+            Object.defineProperty(first, 'playback', { value: signal(live) });
+            const { result } = await dialogFor(2);
+            // The resolver read Default's resume before finishing its provider request.
+            const oldResume = vodSelection(42, 75);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            afterClosed.next(oldResume);
+            expect(await result).toBeNull();
+            expect(first.playback()).toBe(live);
+            expect(component.selectionAt(2)).toBeNull();
+            expect(savePlaybackPosition).not.toHaveBeenCalled();
+            expect(recordPlayback).not.toHaveBeenCalled();
+            const incoming = await choose(2, vodSelection(42, 18));
+            expect(incoming.playback()?.startTime).toBe(18);
+            report(2, incoming, 24);
+            expect(savePlaybackPosition).toHaveBeenCalled();
+        }
+    );
+
+    it('rejects a profile change while the companion picker chunk is loading', async () => {
+        const pending = component.openPicker(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        // Also drain the old dialog on the unfixed implementation, avoiding a hung test.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        afterClosed.next(vodSelection(42, 75));
+        expect(await pending).toBeNull();
+        expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('rejects a replacement resume when the profile changes during audio handoff', async () => {
+        await choose(2, vodSelection(41));
+        await component.swap();
+        const { result } = await dialogFor(2, true);
+        const mute = deferredAck();
+        volume.mockReturnValueOnce(mute.promise);
+        afterClosed.next(vodSelection(42, 75));
+        await Promise.resolve();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        mute.confirm();
+        expect(await result).toBeNull();
+        expect(
+            component.selectionAt(2)?.playback.contentInfo?.contentXtreamId
+        ).toBe(41);
+    });
+
     it('reclamps the floating window on viewport changes and removes listeners on destroy', () => {
         const stage = document.createElement('section');
         const measure = jest.spyOn(component.placement, 'measure');
@@ -515,6 +588,60 @@ describe('SecondStreamComponent', () => {
         await choose(2);
         expect(component.layout()).toBe('pip');
     });
+
+    it.each(['live', 'vod'] as const)(
+        'keeps a %s companion confirmation with the profile that launched it',
+        async (kind) => {
+            activity.active.mockReturnValue(true);
+            const choice =
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(42),
+                          item: {
+                              ...selection.item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 42,
+                          },
+                      }
+                    : {
+                          ...selection,
+                          playback: { ...playback, isLive: true },
+                      };
+            const second = await choose(2, choice);
+            report(2, second, 10);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            report(2, second, 12);
+            expect(recordPlayback).not.toHaveBeenCalled();
+
+            const third = await choose(
+                3,
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(43),
+                          item: {
+                              ...distinctSelection(3).item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 43,
+                          },
+                      }
+                    : {
+                          ...distinctSelection(3),
+                          playback: { ...playback, isLive: true },
+                      }
+            );
+            report(3, third, 10);
+            report(3, third, 12);
+            expect(recordPlayback).toHaveBeenCalledTimes(1);
+            expect(recordPlayback).toHaveBeenCalledWith(
+                component.selectionAt(3)?.item
+            );
+        }
+    );
 
     it('records independent local progress and history, flushing only the closed companion', async () => {
         const second = await choose(2, vodSelection(42, 20));

@@ -134,16 +134,22 @@ Worker operations use the shared table contract in
    events and cooperative cancellation use that stable identity across the
    renderer, preload, main process, and worker.
 
-### Why one long-lived worker
+### Why one long-lived writer
 
 - It avoids worker startup cost on every search/delete/import.
 - It centralizes failure handling and restart behavior.
 - It mirrors the existing EPG worker approach without multiplying writable
   SQLite owners.
 
+EPG programme search reuses the worker bundle with a separate read-only
+connection. Long scans leave the writable worker available for its own requests.
+The search worker opens the file from the initialized main SQLite connection.
+It keeps that profile during disconnect, even after the profile selector is
+cleared for relaunch.
+
 ### Shutdown on quit
 
-Quit and the source-server relaunch close the worker with
+Quit and the source-server relaunch close the writable worker with
 `DatabaseWorkerClient.drainAndShutdown()`, never with a bare terminate.
 It waits up to `DB_WORKER_DRAIN_TIMEOUT_MS` (2 s) for every request the client
 already accepted, including one still waiting for worker readiness and a write
@@ -151,7 +157,9 @@ sent while the drain runs (the renderer's `pagehide` flush of a held resume
 position). Then it posts `close`, so the worker closes SQLite and checkpoints
 the WAL, and terminates it after `DB_WORKER_CLOSE_TIMEOUT_MS` (1 s) at the
 latest. Requests after that are rejected instead of starting a new worker.
-`shutdown()` still stops the worker at once.
+`shutdown()` still stops the worker at once. Quit discards pending read-only EPG
+searches without waiting for the search worker, so those reads cannot delay
+the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
 `shutdownDeferredServices()` drains, then resumes the quit; the windows are

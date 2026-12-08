@@ -12,8 +12,9 @@
     min-height: 68px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 10px 8px 12px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
@@ -49,7 +50,7 @@
     &.compact {
         height: 52px;
         min-height: 52px;
-        padding-block: 6px;
+        padding-block: var(--app-space-1-5);
     }
 }
 
@@ -82,7 +83,7 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .channel-logo-shell {
@@ -127,7 +128,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 6px;
+    padding: var(--app-space-1-5);
     box-sizing: border-box;
 }
 
@@ -144,7 +145,7 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .channel-name {
@@ -199,7 +200,7 @@
     height: 14px;
     font-size: 14px;
     vertical-align: middle;
-    margin-inline-end: 2px;
+    margin-inline-end: var(--app-space-0-5);
 }
 
 .epg-timeline {
@@ -207,7 +208,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .epg-time {
@@ -276,7 +277,7 @@
 
     .channel-list-item.compact & {
         flex-direction: row;
-        gap: 2px;
+        gap: var(--app-space-0-5);
     }
 
     .channel-list-item:not(.compact) &.action-buttons--with-menu {
@@ -331,7 +332,7 @@
 }
 
 :host(.stack-actions) .channel-list-item {
-    padding-block: 4px;
+    padding-block: var(--app-space-1);
 
     &.compact {
         height: 66px;
@@ -362,8 +363,8 @@
 
 @container (max-width: 360px) {
     .channel-list-item {
-        gap: 10px;
-        padding-inline: 10px 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2-5) var(--app-space-2);
     }
 
     .channel-logo-shell {
@@ -372,7 +373,7 @@
     }
 
     .epg-timeline {
-        gap: 8px;
+        gap: var(--app-space-2);
     }
 
     .action-buttons {
@@ -393,8 +394,8 @@
 
 @container (max-width: 270px) {
     .channel-list-item {
-        gap: 8px;
-        padding-inline: 8px 6px;
+        gap: var(--app-space-2);
+        padding-inline: var(--app-space-2) var(--app-space-1-5);
     }
 
     .channel-list-item:not(.compact) {

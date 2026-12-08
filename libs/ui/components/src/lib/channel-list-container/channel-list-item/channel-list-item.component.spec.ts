@@ -34,6 +34,28 @@ describe('ChannelListItemComponent', () => {
         fixture = TestBed.createComponent(ChannelListItemComponent);
     });
 
+    it('disables only favorite edits while membership is unknown', () => {
+        fixture.componentRef.setInput('showFavoriteButton', true);
+        fixture.componentRef.setInput('canFavorite', false);
+        fixture.detectChanges();
+        const toggled = jest.fn();
+        fixture.componentInstance.favoriteToggled.subscribe(toggled);
+        const button = fixture.nativeElement.querySelector(
+            'button.favorite-button'
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        expect(
+            fixture.nativeElement.querySelector('button.channel-content')
+                .disabled
+        ).toBe(false);
+        button.click();
+        expect(toggled).not.toHaveBeenCalled();
+        fixture.componentRef.setInput('canFavorite', true);
+        fixture.detectChanges();
+        button.click();
+        expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
     it('exposes a separate keyboard activation button without nesting row actions', () => {
         fixture.componentRef.setInput('name', 'News');
         fixture.componentRef.setInput('showFavoriteButton', true);

@@ -1,4 +1,5 @@
 import { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     emptyHistoryRecord,
@@ -7,13 +8,17 @@ import {
 } from '@iptvnator/shared/interfaces/history-sync';
 
 export function createHistoryAdapterFixture(
-    provider: HistoryScope['provider']
+    provider: HistoryScope['provider'],
+    personalScope?: PersonalScope
 ) {
     const scope: HistoryScope = {
         instanceId: 'nas',
         sourceId: 'source',
         sourceIncarnation: 'first',
         provider,
+        ...(personalScope && personalScope !== 'shared'
+            ? { personalScope }
+            : {}),
     };
     let record: HistoryRecord = emptyHistoryRecord();
     const store = {
@@ -26,6 +31,7 @@ export function createHistoryAdapterFixture(
         },
     };
     const client = new HistorySyncClient(store, {
+        scope: personalScope,
         instanceId: 'nas',
         deviceId: 'device',
         active: () => true,

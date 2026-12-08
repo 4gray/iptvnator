@@ -169,7 +169,18 @@ listener loads only with the Android bridge. If its module fails to load, startu
 continues and Android keeps the pending checkpoint for a later page load.
 The listener saves through the portal resume
 store for the original WebView origin and source profile. A page in another
-profile leaves the checkpoint pending. While Android can replay an older
+profile leaves the checkpoint pending. The shell advertises
+`iptvnatorAndroidScopedCheckpoints` with playback availability. Native handoff for
+a named profile requires that capability; older APKs keep playback in the web
+engine so their checkpoint allowlist cannot silently assign it to Default. A profile switch retires the web session
+and closes a dispatched native launch with `finishNative`, retaining its launch
+scope and checkpoint. The shell finishes the matching child through its final
+snapshot path, so a seek just before a profile switch does not fall back to the
+previous timer sample. A deferred launch is cancelled before posting. Older shells
+that do not advertise scoped checkpoints receive `stopNative` instead, so outgoing
+Default playback also stops on a profile switch. Named profiles use the web engine
+on those older shells.
+While Android can replay an older
 position, a reset or backup restore records its time with the position change.
 Older checkpoints cannot undo that change. Android reports when the durable
 queue and active launch are empty. The WebView then removes the reset markers
@@ -1506,8 +1517,13 @@ The new contract is:
   newest position: it writes at once on a `playing: false` report (pause,
   seek), on `reset()` (the player closes or a new playback supersedes it) and
   on `pagehide`. A held position is written under its own media key; its
-  `onSaved` local resume state is skipped once the host's `ownerKey` shows
-  another item. Nothing is written before the resume latch reaches
+  `onSaved` local resume state follows a successful asynchronous save and is
+  skipped after a profile change, a new playback or a different `ownerKey`.
+  Identical paused reports share the pending save until acknowledgement, without
+  advancing its publication sequence; a failed save can retry. A changed position,
+  duration, playback or profile still receives its own save.
+  A refused save is handled without publishing Resume; closing the same playback
+  can still publish its acknowledged final row. Nothing is written before the resume latch reaches
   `startTime`. On app quit the `pagehide` write is best effort: nothing in
   the main process waits for it
 

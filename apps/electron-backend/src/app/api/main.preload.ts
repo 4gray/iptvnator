@@ -813,7 +813,7 @@ const electronApi: ElectronBridgeApi = {
     checkEpgFreshness: (urls: string[], maxAgeHours?: number) =>
         ipcRenderer.invoke('EPG_CHECK_FRESHNESS', { urls, maxAgeHours }),
     searchEpgPrograms: (searchTerm: string, limit?: number) =>
-        ipcRenderer.invoke('EPG_DB_SEARCH_PROGRAMS', searchTerm, limit),
+        ipcRenderer.invoke('DB_SEARCH_EPG_PROGRAMS', searchTerm, limit),
     getEpgMapping: (channelKey: string) =>
         ipcRenderer.invoke('EPG_MAPPING_GET', { channelKey }),
     getEpgMappingsBatch: (channelKeys: string[]) =>

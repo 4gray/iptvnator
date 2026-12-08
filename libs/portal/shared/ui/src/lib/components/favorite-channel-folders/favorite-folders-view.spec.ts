@@ -605,6 +605,31 @@ describe('favorite folders view', () => {
         expect(host.items()).toEqual(favorites);
     });
 
+    it('drops the folder selection and ignores the outgoing profile’s pending load', async () => {
+        folders.set([news]);
+        fixture.detectChanges();
+        panelState().onSelect(news.id);
+        view.beginSelection();
+        view.toggleSelected(morning.uid);
+        let rejectOld!: (reason: Error) => void;
+        store.load.mockReturnValueOnce(
+            new Promise((_, reject) => (rejectOld = reject))
+        );
+        const pending = view.load();
+        await Promise.resolve();
+
+        view.resetForProfile();
+        expect(view.currentFolder()).toBeUndefined();
+        expect(view.selectionMode()).toBe(false);
+        expect(view.selectedUids().size).toBe(0);
+        rejectOld(new Error('Outgoing load failed'));
+        await pending;
+        expect(error).not.toHaveBeenCalled();
+        expect(view.isLoading()).toBe(true);
+        await view.load();
+        expect(view.isLoading()).toBe(false);
+    });
+
     it('reports folder-load failures and skips the store on the disabled surface', async () => {
         host.enabled.set(false);
         fixture.detectChanges();
