@@ -23,14 +23,22 @@ export class AndroidPlayerMenuComponent {
     readonly actions = inject(ANDROID_PLAYBACK_ACTIONS);
     private focusOrigin: FocusOrigin = null;
 
-    onFocusChange(origin: FocusOrigin): void {
+    onFocusChange(origin: FocusOrigin, trigger: HTMLButtonElement): void {
         this.focusOrigin = origin;
         this.actions.engaged.set(origin === 'keyboard' || origin === 'program');
+        this.releasePointerFocus(trigger);
     }
 
     onMenuClosed(trigger: HTMLButtonElement): void {
         this.actions.menuOpen.set(false);
+        this.releasePointerFocus(trigger);
+    }
+
+    // Focus monitoring can notify after menuClosed. Handle either order,
+    // retaining focus while a native handoff owns the trigger.
+    private releasePointerFocus(trigger: HTMLButtonElement): void {
         if (
+            !this.actions.menuOpen() &&
             !this.actions.pending() &&
             (this.focusOrigin === 'mouse' || this.focusOrigin === 'touch')
         ) {

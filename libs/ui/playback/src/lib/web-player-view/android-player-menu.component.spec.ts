@@ -47,7 +47,12 @@ describe('Android player menu pointer dismissal', () => {
             trigger.dispatchEvent(
                 origin === 'touch'
                     ? new Event('touchstart', { bubbles: true })
-                    : new MouseEvent('mousedown', { bubbles: true, button: 0 })
+                    : new MouseEvent('mousedown', {
+                          bubbles: true,
+                          button: 0,
+                          buttons: 1,
+                          detail: 1,
+                      })
             );
             TestBed.inject(FocusMonitor).focusVia(trigger, origin);
             trigger.click();

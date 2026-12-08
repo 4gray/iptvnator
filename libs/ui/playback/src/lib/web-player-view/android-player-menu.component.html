@@ -9,7 +9,7 @@
     [matMenuTriggerFor]="actions.pending() ? null : players"
     (menuOpened)="actions.menuOpen.set(true)"
     (menuClosed)="onMenuClosed(trigger)"
-    (cdkFocusChange)="onFocusChange($event)"
+    (cdkFocusChange)="onFocusChange($event, trigger)"
     (pointerdown)="actions.engaged.set(false)"
 >
     <mat-icon>open_in_new</mat-icon>
