@@ -1587,8 +1587,10 @@ recovery cannot duplicate or resurrect an edit. Only outgoing wire addresses use
 the verified server incarnation, and received memberships map back to the same
 local rows. Unverified addresses are never sent. Ordinary edits and outbox flushes
 leave them local; the inventory-first refresh verifies the namespace after retiring
-changed or deleted sources. Concurrent clients adopt the persisted namespace before
-creating another one.
+changed or deleted sources. Allocation and verification update the shared context
+cache inside a short IndexedDB read/write transaction, rechecking it after acquiring
+the transaction so concurrent renderers cannot allocate competing namespaces.
+Network requests stay outside this critical section; Web Locks are not required.
 A known source replacement retires this mapping and leaves its old queue parked;
 profile and consent changes keep their existing fences. Access/source refusals and
 malformed responses do not authorize a new offline namespace. Existing server

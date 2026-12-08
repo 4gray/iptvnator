@@ -41,35 +41,39 @@ export class FavoriteClientContexts {
                 !['m3u', 'xtream', 'stalker'].includes(received.provider)
             )
                 throw new Error('Invalid favorite source');
-            // Construct an allowlisted context: local routing metadata cannot come from the server.
-            let context: FavoriteClientContext = {
-                sourceId,
-                sourceIncarnation: received.sourceIncarnation,
-                provider: received.provider,
-            };
-            this.synchronize();
-            const cached = client.contexts.get(sourceId);
-            if (
-                cached?.provider === context.provider &&
-                (cached.unverified ||
-                    cached.serverIncarnation === context.sourceIncarnation)
-            )
-                context = {
-                    ...context,
-                    sourceIncarnation: cached.sourceIncarnation,
-                    serverIncarnation: context.sourceIncarnation,
+            return await this.exclusive(() => {
+                client.current(generation);
+                // Construct an allowlisted context: local routing metadata cannot come from the server.
+                let context: FavoriteClientContext = {
+                    sourceId,
+                    sourceIncarnation: received.sourceIncarnation,
+                    provider: received.provider,
                 };
-            if (owner < (this.accepted.get(sourceId) ?? 0)) {
+                this.synchronize();
+                const cached = client.contexts.get(sourceId);
                 if (
-                    cached?.sourceIncarnation === context.sourceIncarnation &&
-                    cached.provider === context.provider
+                    cached?.provider === context.provider &&
+                    (cached.unverified ||
+                        cached.serverIncarnation === context.sourceIncarnation)
                 )
-                    return cached;
-                throw new FavoriteSupersededError();
-            }
-            this.remember(context);
-            this.accepted.set(sourceId, owner);
-            return context;
+                    context = {
+                        ...context,
+                        sourceIncarnation: cached.sourceIncarnation,
+                        serverIncarnation: context.sourceIncarnation,
+                    };
+                if (owner < (this.accepted.get(sourceId) ?? 0)) {
+                    if (
+                        cached?.sourceIncarnation ===
+                            context.sourceIncarnation &&
+                        cached.provider === context.provider
+                    )
+                        return cached;
+                    throw new FavoriteSupersededError();
+                }
+                this.remember(context);
+                this.accepted.set(sourceId, owner);
+                return context;
+            });
         } catch (error) {
             client.current(generation);
             if (
@@ -92,6 +96,7 @@ export class FavoriteClientContexts {
         generation: string
     ) {
         this.client.current(generation);
+        this.assertWritable();
         this.synchronize();
         const local = this.client.contexts.get(sourceId);
         // Ordinary writes leave verification to the inventory-first refresh.
@@ -109,17 +114,24 @@ export class FavoriteClientContexts {
                           error.message.match(/SOURCE_SYNC\.[A-Z_]+/)?.[0] ===
                               'SOURCE_SYNC.OFFLINE');
             if (!offline) throw error;
-            this.synchronize();
-            const cached = this.client.contexts.get(sourceId);
-            if (cached) return cached;
-            const context: FavoriteClientContext = {
-                sourceId,
-                provider,
-                sourceIncarnation: `local:${createRandomId()}`,
-                unverified: true,
-            };
-            this.remember(context);
-            return context;
+            const accepted = this.accepted.get(sourceId);
+            return this.exclusive(() => {
+                this.client.current(generation);
+                this.assertWritable();
+                if (this.accepted.get(sourceId) !== accepted)
+                    throw new FavoriteSupersededError();
+                this.synchronize();
+                const cached = this.client.contexts.get(sourceId);
+                if (cached) return cached;
+                const context: FavoriteClientContext = {
+                    sourceId,
+                    provider,
+                    sourceIncarnation: `local:${createRandomId()}`,
+                    unverified: true,
+                };
+                this.remember(context);
+                return context;
+            });
         }
     }
 
@@ -131,6 +143,18 @@ export class FavoriteClientContexts {
         this.client.contexts.delete(sourceId);
         if (persist)
             this.client.options.remember([...this.client.contexts.values()]);
+    }
+
+    private exclusive<T>(change: () => T): Promise<T> {
+        return (
+            this.client.options.serializeContexts?.(change) ??
+            Promise.resolve().then(change)
+        );
+    }
+
+    private assertWritable() {
+        const refusal = this.client.options.contextRefusal?.();
+        if (refusal) throw new FavoriteRequestError(refusal);
     }
 
     private synchronize() {

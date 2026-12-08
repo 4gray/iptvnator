@@ -1,5 +1,8 @@
 import { webcrypto } from 'node:crypto';
-import { FavoritesSyncClient } from './favorites-sync-client';
+import {
+    FavoritesSyncClient,
+    FavoriteSupersededError,
+} from './favorites-sync-client';
 import {
     applyFavoriteOperation,
     emptyFavoriteState,
@@ -398,6 +401,37 @@ describe('favorites delivery and consent boundaries', () => {
             expect(await f.local.pending()).toHaveLength(2);
         }
     );
+    it('rejects source retirement while waiting to allocate an offline namespace', async () => {
+        const f = fixture();
+        f.client.forget('source');
+        let enter!: () => void;
+        let ready!: () => void;
+        const waiting = new Promise<void>((resolve) => {
+            ready = resolve;
+        });
+        const client = new FavoritesSyncClient(f.local, {
+            ...f.options,
+            contexts: [],
+            request: async () => ({ status: 503 }),
+            serializeContexts: (change) =>
+                new Promise((resolve, reject) => {
+                    enter = () => {
+                        try {
+                            resolve(change());
+                        } catch (error) {
+                            reject(error);
+                        }
+                    };
+                    ready();
+                }),
+        });
+        const pending = client.set('source', ref, true);
+        await waiting;
+        client.forget('source');
+        enter();
+        await expect(pending).rejects.toThrow(FavoriteSupersededError);
+        expect(f.local.rows.size).toBe(0);
+    });
     it('retains a failed local context cache write as a failure rather than acknowledging a favorite', async () => {
         const f = fixture();
         f.client.forget('source');

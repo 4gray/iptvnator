@@ -14,12 +14,20 @@ import type {
 import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
+    IndexedDbFavoriteLocalStore,
     FavoriteSupersededError,
     retireFavoriteSourceContext,
     observeFavoriteSourceRetirement,
 } from '@iptvnator/services/favorites-sync';
 import { createFavoritesRuntimeClient } from './favorites-runtime-client';
 import { FavoritesSyncRuntime } from './favorites-sync-runtime';
+
+beforeEach(() => {
+    jest.spyOn(
+        IndexedDbFavoriteLocalStore.prototype,
+        'serialize'
+    ).mockImplementation(async (change) => change());
+});
 
 afterEach(async () => {
     setActivePersonalScope('shared');

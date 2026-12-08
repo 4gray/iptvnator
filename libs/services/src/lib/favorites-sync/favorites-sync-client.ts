@@ -46,6 +46,8 @@ export interface FavoriteClientOptions {
     changed(): void;
     contexts?: FavoriteClientContext[];
     readContexts?(): FavoriteClientContext[];
+    serializeContexts?<T>(change: () => T): Promise<T>;
+    contextRefusal?(): number | undefined;
     profileActive?(): boolean;
     /** Whose favorites this client reads and writes; fixed for the client's life. */
     scope?: PersonalScope;

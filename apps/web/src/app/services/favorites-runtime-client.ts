@@ -6,7 +6,10 @@ import {
     favoriteSourceRetirementKey,
     type FavoriteClientContext,
 } from '@iptvnator/services/favorites-sync';
-import { requestSourceServer } from '@iptvnator/services/source-sync';
+import {
+    requestSourceServer,
+    sourceVerificationRefusal,
+} from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     activePersonalScope,
@@ -49,11 +52,12 @@ export function createFavoritesRuntimeClient(
             : [];
     };
     const contexts = readContexts();
+    const contextStore = new IndexedDbFavoriteLocalStore(instanceId);
     const local = capabilities.isElectron
         ? new ElectronFavoriteLocalStore(instanceId, (request) =>
               window.electron!.favoritesLocalRequest!(request)
           )
-        : new IndexedDbFavoriteLocalStore(instanceId);
+        : contextStore;
     const profileActive = () =>
         sourceConnection()?.instanceId === instanceId &&
         personalScopeGeneration() === scopeGeneration &&
@@ -66,6 +70,8 @@ export function createFavoritesRuntimeClient(
         deviceId: consent.deviceId,
         contexts,
         readContexts,
+        serializeContexts: (change) => contextStore.serialize(change),
+        contextRefusal: sourceVerificationRefusal,
         request: requestSourceServer,
         consent: () =>
             profileActive() && favoritesEnabled()
