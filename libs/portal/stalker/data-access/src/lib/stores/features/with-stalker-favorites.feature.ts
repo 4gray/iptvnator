@@ -1,8 +1,6 @@
 import { inject } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
-import {
-    FavoriteChannelMembershipEvents,
-} from '@iptvnator/services/favorites-events';
+import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';

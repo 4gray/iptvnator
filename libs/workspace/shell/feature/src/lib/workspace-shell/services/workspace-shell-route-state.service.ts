@@ -201,15 +201,12 @@ export class WorkspaceShellRouteStateService {
     readonly contextDrawerLabelKeys = computed(() => {
         switch (this.contextPanel()) {
             case 'favorite-folders':
-                return this.favoriteFolders.state()?.kind === 'lists'
-                    ? {
-                          aria: 'WORKSPACE.FAVORITE_LISTS.OPEN_LISTS',
-                          tooltip: 'WORKSPACE.FAVORITE_LISTS.LISTS',
-                      }
-                    : {
-                          aria: 'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS',
-                          tooltip: 'WORKSPACE.FAVORITE_FOLDERS.CHANNEL_FOLDERS',
-                      };
+                return (
+                    this.favoriteFolders.state()?.drawerLabels ?? {
+                        aria: 'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS',
+                        tooltip: 'WORKSPACE.FAVORITE_FOLDERS.CHANNEL_FOLDERS',
+                    }
+                );
             case 'settings':
                 return {
                     aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',

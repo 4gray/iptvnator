@@ -16,6 +16,11 @@ export type WorkspaceFavoriteCollectionKind = 'folders' | 'lists';
 export interface WorkspaceFavoriteFoldersPanelState {
     /** Defaults to `folders`. */
     kind?: WorkspaceFavoriteCollectionKind;
+    /**
+     * Translation keys for the phone drawer toggle; channel folders when unset.
+     * The state carries them so the startup shell holds no list-specific keys.
+     */
+    drawerLabels?: { aria: string; tooltip: string };
     entries: readonly WorkspaceFavoriteFolderEntry[];
     selectedId: string;
     onSelect(id: string): void;

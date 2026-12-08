@@ -21,6 +21,10 @@ import { FavoriteVodListDialogs } from './favorite-vod-list-dialogs.service';
 const ALL = 'all';
 const UNLISTED = 'unfiled';
 const LABELS = 'WORKSPACE.FAVORITE_LISTS';
+const DRAWER_LABELS = {
+    aria: LABELS + '.OPEN_LISTS',
+    tooltip: LABELS + '.LISTS',
+};
 
 export type FavoriteVodListsView = ReturnType<
     typeof createFavoriteVodListsView
@@ -160,6 +164,7 @@ export function createFavoriteVodListsView(options: {
         }
         panel?.set({
             kind: 'lists',
+            drawerLabels: DRAWER_LABELS,
             entries: entries(),
             selectedId: currentId(),
             onSelect: selectList,

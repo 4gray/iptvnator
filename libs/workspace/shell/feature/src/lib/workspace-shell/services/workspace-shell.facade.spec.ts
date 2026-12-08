@@ -788,6 +788,17 @@ describe('WorkspaceShellFacade', () => {
             'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS'
         );
 
+        // Movie and series lists name the drawer themselves.
+        folders.set({
+            ...folders.state()!,
+            kind: 'lists',
+            drawerLabels: { aria: 'Example open', tooltip: 'Example lists' },
+        });
+        expect(facade.contextDrawerLabelKeys()).toEqual({
+            aria: 'Example open',
+            tooltip: 'Example lists',
+        });
+
         facade.currentUrl.set('/workspace/global-recent');
         expect(facade.showContextPanel()).toBe(false);
 

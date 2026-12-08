@@ -8,9 +8,7 @@ import {
     SourceActivityService,
 } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
-import {
-    FavoriteChannelMembershipEvents,
-} from '@iptvnator/services/favorites-events';
+import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import { DestroyRef, inject } from '@angular/core';
 import {
     type ContentMetadataPatch,
@@ -238,19 +236,22 @@ export const withFavorites = function () {
                                             backdropUrl
                                         );
                                 }
-                                if (contentType === 'live' && current())
-                                    favoriteMembership.notify({
-                                        sourceType: 'xtream',
-                                        playlistId,
-                                        xtreamId: normalizedXtreamId,
-                                    });
-                                else if (contentType !== 'live' && current())
-                                    favoriteMembership.notify({
-                                        sourceType: 'xtream',
-                                        playlistId,
-                                        contentType,
-                                        xtreamId: normalizedXtreamId,
-                                    });
+                                // Titles carry their type; lists forget them.
+                                if (current())
+                                    favoriteMembership.notify(
+                                        contentType === 'live'
+                                            ? {
+                                                  sourceType: 'xtream',
+                                                  playlistId,
+                                                  xtreamId: normalizedXtreamId,
+                                              }
+                                            : {
+                                                  sourceType: 'xtream',
+                                                  playlistId,
+                                                  contentType,
+                                                  xtreamId: normalizedXtreamId,
+                                              }
+                                    );
                             } catch (error) {
                                 nextStatus = currentStatus;
                                 if (activeTarget === targetKey) {
