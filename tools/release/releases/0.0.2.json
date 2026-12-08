@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.0.2",
+  "date": "2020-09-06",
+  "tag": "v0.0.2",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "8ee1bf76561293cf50b6761bb72b7efef3b44f648e4c11c7ba1416185ba8a622"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:00ad80be4aa59550",
+      "type": "fix",
+      "area": null,
+      "body": "define path to userData folder as db store ([8e8c107](https://github.com/4gray/iptvnator/commit/8e8c107ca78d30bc6e90c6894fc021b1ee83d5ea))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "8e8c107ca78d30bc6e90c6894fc021b1ee83d5ea"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:7fc9412384bc7caf",
+      "type": "fix",
+      "area": null,
+      "body": "enable copy-paste hotkeys for mac os ([4357c17](https://github.com/4gray/iptvnator/commit/4357c172932231d50c33ee8bc7decfb5a73d9419))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4357c172932231d50c33ee8bc7decfb5a73d9419"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

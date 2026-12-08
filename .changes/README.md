@@ -5,6 +5,9 @@ in plain language. At release time
 `tools/release/build-release-notes.mjs` turns the accumulated files into the
 GitHub release body, the `CHANGELOG.md` section, a blog-post scaffold for
 the website, and Telegram/Reddit announcement drafts — then deletes them.
+Generating the changelog also saves the notes and their metadata in the
+per-version files under `tools/release/releases/`, linked from the small
+`tools/release/release-index.json` manifest, before consumption.
 
 The point is to write the note **while the context is still fresh**, instead of
 reconstructing three months of work from commit titles at release time.
@@ -81,6 +84,10 @@ test-only, documentation, CI/workflow, or pure-refactor changes under
 pnpm run release:notes:validate
 pnpm run release:notes:github
 pnpm run release:notes:changelog
+pnpm run release:notes:index
+pnpm run release:index:backfill
+pnpm run release:index:check
+pnpm --silent run release:index:export
 pnpm run release:notes:blog
 pnpm --silent run release:notes:telegram
 pnpm --silent run release:notes:reddit
@@ -99,9 +106,23 @@ A bare `--` separator is accepted and ignored, so the npm habit of
 that separator to the script rather than consuming it the way npm does.
 
 `--validate`, `--format github`, `--format telegram`, and `--format reddit`
-only read and print. `--format changelog` and `--format blog` write their
-target file (rerunning `changelog` for the same version replaces that section
-rather than duplicating it). Only `--consume` deletes anything.
+only read and print. `--format changelog` writes the changelog and release index;
+`--format index` writes only the index, and `--format blog` writes its target
+file. Rerunning `changelog` for the same version replaces that section rather
+than duplicating it. Only `--consume` deletes anything, and it refuses deletion
+until the current notes match both the indexed version and its changelog section. Regenerate the changelog
+after editing notes. Existing-version index previews require a separate temporary
+output directory; temporary indexes cannot authorize consumption. Commit the manifest and changed per-version files with the
+other release files.
+
+`release:index:backfill` imports available changelog sections without replacing
+metadata already saved from notes or curated announcements. It also rebuilds
+the manifest after validated edits to per-version files. `release:index:check`
+validates paths, file hashes and historical entries against the changelog
+without writing. `release:index:export` prints all releases as one aggregate JSON
+for queries or external consumers; use `--silent` when piping its output.
+The [index contract](../docs/architecture/release-pipeline.md#release-index)
+describes coverage limits and fields; absent release sections are not inferred.
 
 The announcement formats print paste-ready posts to stdout, each guaranteed
 to fit its platform's limit: Telegram plain text within 4096 characters,
@@ -112,8 +133,8 @@ actionable error rather than shipping a post that cannot be submitted. Use `pnpm
 plain `pnpm run` prints its lifecycle banner to the same stdout, so a
 redirected post starts with two lines of build noise. Render and save them
 **before**
-`--consume` — the changelog keeps the entries, but the `highlight:` metadata
-lives only in the note files. Publishing is manual; nothing posts anywhere.
+`--consume` — these renderers read the note files, while the release index
+retains their metadata afterwards. Publishing is manual; nothing posts anywhere.
 An internal-only release has nothing to announce: both formats then print an
 explanation on stderr, leave stdout empty, and exit 0 — the same shape
 `extract-changelog-section.mjs --public` uses for its empty public body.
@@ -122,7 +143,7 @@ The release sequence is: bump the version → `release:notes:changelog` →
 `release:notes:blog` → `release:screenshots` → `release:notes:telegram` /
 `release:notes:reddit` → `release:cards:generate` → `--consume` → commit → tag
 → push → `release:verify:draft`. Everything reading `highlight:` comes before
-`--consume`, because that step deletes the only copy of it. Full contract:
+`--consume`, because these generators still read the note files. Full contract:
 `docs/architecture/release-pipeline.md`. The tag build then
 extracts the new `CHANGELOG.md` section into the GitHub release body
 (`tools/release/extract-changelog-section.mjs`) and **fails the release** if
