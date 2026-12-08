@@ -111,6 +111,23 @@ describe('resolveDashboardSeriesContinuation', () => {
         }
     );
 
+    it('continues with a known episode when a later main season is empty', () => {
+        const newest = row(11, WATCHED);
+        expect(
+            resolveDashboardSeriesContinuation(
+                candidate(newest),
+                [newest],
+                loaded({
+                    '1': [episode(11, 1, 1), episode(12, 1, 2)],
+                    '2': [],
+                })
+            )
+        ).toMatchObject({
+            kind: 'continue',
+            position: { contentXtreamId: 12 },
+        });
+    });
+
     const season1 = [
         episode(1, 1, 1),
         episode(2, 1, 2),

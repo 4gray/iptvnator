@@ -169,9 +169,15 @@ describe('watched history', () => {
         expect(history.items().map((row) => row.xtreamId)).toEqual([25]);
     });
 
-    it.each([0, 19])(
-        'loads a matching Stalker search with its sibling within the page budget (%s earlier matches)',
-        async (earlierCount) => {
+    it.each([
+        [0, false],
+        [19, false],
+        [0, true],
+        [19, true],
+        [18, true],
+    ] as const)(
+        'loads a matching Stalker search within budget (%s earlier matches, scoped sibling: %s)',
+        async (earlierCount, scopedSibling) => {
             const regular: UnifiedCollectionItem = {
                 ...item(42, 'series'),
                 sourceType: 'stalker',
@@ -192,7 +198,12 @@ describe('watched history', () => {
                     name: regular.name,
                 })
             );
-            rows.set([...earlier, regular, sibling]);
+            rows.set([
+                ...earlier,
+                regular,
+                sibling,
+                { ...sibling, uid: 'duplicate-embedded-42' },
+            ]);
             expanded.set(true);
             searchTerm.set(regular.name);
             read.mockResolvedValue([
@@ -208,6 +219,28 @@ describe('watched history', () => {
                     updatedAt: '2026-01-02T00:00:00Z',
                 }),
             ]);
+            if (scopedSibling) {
+                const unscoped = await read('demo-a');
+                read.mockResolvedValue([
+                    ...unscoped,
+                    position(4302, 10, {
+                        contentType: 'episode',
+                        seriesXtreamId: 42,
+                        seasonNumber: 1,
+                        episodeNumber: 2,
+                        updatedAt: '2026-01-03T00:00:00Z',
+                        activityIdentity: {
+                            provider: 'stalker',
+                            kind: 'episode',
+                            mode: 'embedded',
+                            seriesId: '42',
+                            id: '2',
+                            episodeNumber: 2,
+                            seasonKey: '1',
+                        },
+                    }),
+                ]);
+            }
             const entries = signal(new Map<string, DashboardSeriesEpisodes>());
             const mode = (r: DashboardSeriesEpisodesRequest) =>
                 r.provider === 'stalker' ? r.mode : String(r.seriesId);
@@ -226,7 +259,9 @@ describe('watched history', () => {
                                             ? 42
                                             : 43
                                         : r.seriesId,
-                                    1
+                                    scopedSibling && mode(r) === 'embedded'
+                                        ? 2
+                                        : 1
                                 )
                             );
                     }
@@ -266,7 +301,7 @@ describe('watched history', () => {
             await settle();
             await settle();
             expect(request.mock.lastCall?.[0].length).toBeLessThanOrEqual(20);
-            if (earlierCount) {
+            if (earlierCount === 19) {
                 expect(history.items()).toEqual(earlier);
                 expect(history.hasMore()).toBe(true);
                 page.set(2);

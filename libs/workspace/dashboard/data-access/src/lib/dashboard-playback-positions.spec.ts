@@ -95,6 +95,63 @@ describe('dashboard progress for legacy Stalker episodes', () => {
         expect(getSeriesPlaybackPositions).toHaveBeenCalledTimes(1);
         expect(getSeriesPlaybackPositions).toHaveBeenCalledWith('fixture', 42);
     });
+    it('retains a later reset for reconciliation but keeps the last played episode for next-up', async () => {
+        const laterReset = {
+            ...reset,
+            contentXtreamId: 1003,
+            episodeNumber: 3,
+            updatedAt: '2026-01-03T00:00:00Z',
+        };
+        const maps = await loadDashboardPlaybackPositions(
+            {
+                getAllPlaybackPositions: async () => [first],
+                getSeriesPlaybackPositions: async () => [first, laterReset],
+            },
+            ['fixture'],
+            [item]
+        );
+        const key = seriesPlaybackPositionMapKey('fixture', 42);
+        expect(maps.episodesBySeries.get(key)).toEqual([first, laterReset]);
+        expect(maps.newestBySeries.get(key)).toEqual(first);
+    });
+
+    it('does not expose reset-only series as recently played', async () => {
+        const maps = await loadDashboardPlaybackPositions(
+            {
+                getAllPlaybackPositions: async () => [reset],
+                getSeriesPlaybackPositions: async () => [reset],
+            },
+            ['fixture'],
+            [item]
+        );
+        expect(
+            maps.episodesBySeries.get(
+                seriesPlaybackPositionMapKey('fixture', 42)
+            )
+        ).toEqual([reset]);
+        expect(maps.newestBySeries.size).toBe(0);
+    });
+
+    it.each([{ durationSeconds: undefined }, { watched: true }])(
+        'preserves a zero-position launch or explicit watched mark as activity (%j)',
+        async (fields) => {
+            const activity = { ...reset, ...fields };
+            const maps = await loadDashboardPlaybackPositions(
+                {
+                    getAllPlaybackPositions: async () => [activity],
+                    getSeriesPlaybackPositions: async () => [activity],
+                },
+                ['fixture'],
+                [item]
+            );
+            expect(
+                maps.newestBySeries.get(
+                    seriesPlaybackPositionMapKey('fixture', 42)
+                )
+            ).toEqual(activity);
+        }
+    );
+
     it('does not fall back to watched aliases when the reset-aware read fails', async () => {
         const maps = await loadDashboardPlaybackPositions(
             {

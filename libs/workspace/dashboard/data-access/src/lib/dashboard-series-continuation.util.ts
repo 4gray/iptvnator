@@ -303,6 +303,12 @@ export function classifyDashboardSeries(input: {
         return unknownSeries;
     }
     if (nextUp.kind === 'caught-up') {
+        if (
+            Object.entries(episodes.seasons).some(
+                ([season, rows]) => Number(season) !== 0 && rows.length === 0
+            )
+        )
+            return unknownSeries;
         return {
             continuation: { kind: 'finished' },
             fullyWatched: nextUp.skipped === null,
@@ -321,7 +327,7 @@ export function classifyDashboardSeries(input: {
     };
 }
 
-/** Reject incomplete catalog shapes and ambiguous tracking ids. */
+/** Reject malformed catalog shapes and ambiguous tracking ids. */
 function listedEpisodeIds(
     seasons: Readonly<Record<string, readonly XtreamSerieEpisode[]>>
 ): Set<number> | null {
@@ -329,11 +335,8 @@ function listedEpisodeIds(
         return null;
     }
     const ids = new Set<number>();
-    for (const [season, episodes] of Object.entries(seasons)) {
-        if (
-            !Array.isArray(episodes) ||
-            (Number(season) !== 0 && episodes.length === 0)
-        ) {
+    for (const episodes of Object.values(seasons)) {
+        if (!Array.isArray(episodes)) {
             return null;
         }
         for (const episode of episodes) {

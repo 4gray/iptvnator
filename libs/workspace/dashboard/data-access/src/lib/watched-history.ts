@@ -272,13 +272,27 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
                 // attribute unscoped progress. Count dependencies in the budget.
                 const related = [request];
                 if (checkOtherCatalogs && request.provider === 'stalker') {
-                    for (const other of all) {
-                        const sibling = other.series?.request;
+                    for (const other of history()) {
+                        if (
+                            other.sourceType !== 'stalker' ||
+                            other.playlistId !== request.playlistId
+                        )
+                            continue;
+                        const sibling = createDashboardSeriesEpisodesRequest(
+                            other,
+                            request.playlist,
+                            request.seriesId
+                        );
                         if (
                             sibling?.provider === 'stalker' &&
                             sibling.playlistId === request.playlistId &&
                             sibling.seriesId === request.seriesId &&
-                            sibling.mode !== request.mode
+                            sibling.mode !== request.mode &&
+                            !related.some(
+                                (entry) =>
+                                    dashboardSeriesEpisodesRequestKey(entry) ===
+                                    dashboardSeriesEpisodesRequestKey(sibling)
+                            )
                         )
                             related.push(sibling);
                     }

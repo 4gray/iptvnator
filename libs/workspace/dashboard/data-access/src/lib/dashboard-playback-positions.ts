@@ -1,4 +1,7 @@
-import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    isPortalPlaybackWatched,
+    type UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     resolvePortalActivityWatchKind,
@@ -130,6 +133,13 @@ export function newestPlaybackPosition(
     current: PlaybackPositionData | null | undefined,
     candidate: PlaybackPositionData | null | undefined
 ): PlaybackPositionData | null {
+    // Reset barriers block legacy aliases but are not played activity.
+    if (
+        candidate?.positionSeconds === 0 &&
+        candidate.durationSeconds === 0 &&
+        !isPortalPlaybackWatched(candidate)
+    )
+        return current ?? null;
     if (!current) {
         return candidate ?? null;
     }
@@ -270,13 +280,11 @@ export async function loadDashboardPlaybackPositions(
                 playlistId,
                 position.seriesXtreamId as number
             );
-            maps.newestBySeries.set(
-                seriesKey,
-                newestPlaybackPosition(
-                    maps.newestBySeries.get(seriesKey),
-                    position
-                ) as PlaybackPositionData
+            const newest = newestPlaybackPosition(
+                maps.newestBySeries.get(seriesKey),
+                position
             );
+            if (newest) maps.newestBySeries.set(seriesKey, newest);
             const seriesRows = maps.episodesBySeries.get(seriesKey);
             if (seriesRows) {
                 seriesRows.push(position);
