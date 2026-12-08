@@ -11,7 +11,6 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     identity,
-    rows,
     text,
     artwork,
     type Kind,
@@ -66,11 +65,9 @@ export function mediaFavoriteSnapshot(
         reference.kind === 'series' &&
         reference.mode === 'embedded' &&
         Array.isArray(item.raw.series)
-            ? rows(item.raw.series)
+            ? item.raw.series
                   .map((value) => Number(value))
-                  .filter(
-                      (value) => Number.isSafeInteger(value) && value >= 0
-                  )
+                  .filter((value) => Number.isSafeInteger(value) && value > 0)
             : undefined;
     try {
         return parseFavoriteSnapshot({
@@ -83,6 +80,11 @@ export function mediaFavoriteSnapshot(
                 ? { releaseYear: item.year }
                 : {}),
             ...(episodes ? { episodes } : {}),
+            ...(reference?.provider === 'stalker' &&
+            reference.kind === 'series' &&
+            item.raw.origin === 'series'
+                ? { stalkerSeriesCatalog: 'series' as const }
+                : {}),
         });
     } catch {
         /* Out-of-contract titles still share; they only lose metadata. */
@@ -92,10 +94,14 @@ export function mediaFavoriteSnapshot(
 
 /** The requested catalog kind encoded in a Stalker media identity. */
 function stalkerCatalogKind(
-    reference: Extract<FavoriteReference, { provider: 'stalker' }>
+    reference: Extract<FavoriteReference, { provider: 'stalker' }>,
+    snapshot?: FavoriteSnapshot
 ): Kind {
     if (reference.kind === 'series')
-        return reference.mode === 'regular' ? 'series' : 'movie';
+        return reference.mode === 'regular' ||
+            snapshot?.stalkerSeriesCatalog === 'series'
+            ? 'series'
+            : 'movie';
     return reference.kind === 'movie' ? 'movie' : 'live';
 }
 
@@ -106,6 +112,8 @@ function stalkerRaw(
 ): Record<string, unknown> {
     const id = reference.id;
     const kind = reference.kind;
+    const catalog =
+        stalkerCatalogKind(reference, snapshot) === 'series' ? 'series' : 'vod';
     if (kind === 'series')
         return {
             id,
@@ -115,9 +123,9 @@ function stalkerRaw(
                 : {}),
             ...(reference.mode === 'lazy' ? { is_series: true } : {}),
             stream_type: 'movie',
-            origin: 'vod',
-            favoriteContentType: 'vod',
-            category_id: 'vod',
+            origin: catalog,
+            favoriteContentType: catalog,
+            category_id: catalog,
         };
     if (kind === 'movie')
         return {
@@ -163,7 +171,7 @@ export function resolveFavoriteMedia(
             raw: {},
         };
     if (reference.provider === 'stalker') {
-        const catalogKind = stalkerCatalogKind(reference);
+        const catalogKind = stalkerCatalogKind(reference, snapshot);
         return {
             id: identity(
                 source,
@@ -176,7 +184,7 @@ export function resolveFavoriteMedia(
             title,
             category: snapshot?.categoryId,
             year: snapshot?.releaseYear,
-            raw: stalkerRaw(reference, snapshot),
+            raw: { ...stalkerRaw(reference, snapshot), sharedFavorite: true },
         };
     }
     return null;

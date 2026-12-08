@@ -251,7 +251,9 @@ export function NativePlayerView({
                             ) : null}
                             <button
                                 class="tv-toggle"
-                                aria-pressed={!!current && tv.isFavorite(current)}
+                                aria-pressed={
+                                    !!current && tv.isFavorite(current)
+                                }
                                 onClick={() => current && tv.favorite(current)}
                             >
                                 {current && tv.isFavorite(current)

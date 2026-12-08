@@ -19,7 +19,6 @@ import {
     resumeSeconds,
 } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
-import { favoriteItems, isFavoriteItem } from '@iptvnator/tv/data-access';
 export function useTv(video: { current: HTMLVideoElement | null }) {
     const [route, setRoute] = useState(firstRoute);
     const { error, errorRetry, errorRetryLabel, setError, clearError } =
@@ -56,7 +55,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         pendingScroll.current = undefined;
     });
     const library = useLibrary(data, storageReady, !!playing, update);
-    const favoritesSync = useFavoritesSync(data, storageReady, !!playing, update);
+    const favoritesSync = useFavoritesSync(user, !!playing);
     const backend = useBackend(data, storageReady, update);
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
         useProvider(data, storageReady, retry, {
@@ -352,11 +351,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         ...user,
         library,
         favoritesSync,
-        favorite: async (item: Media) => {
-            if (!(await favoritesSync.toggle(item))) await user.favorite(item);
-        },
-        isFavorite: (item: Media) => isFavoriteItem(data, item),
-        favoriteItems: () => favoriteItems(data),
+        ...favoritesSync.bindings,
         guideClient: ready ? provider.current : undefined,
         retryPlayback,
         retryConnection,

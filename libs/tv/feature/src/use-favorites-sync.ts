@@ -1,174 +1,207 @@
+import type { useUserData } from './user-data';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
-    favoriteReferenceKey,
-    type FavoriteList,
-} from '@iptvnator/shared/interfaces/favorites-sync';
-import {
+    importLocalFavorites,
+    clearFavoriteIntents,
+    favoriteItems,
+    activeFavorite,
+    resolveFavoriteConflict,
     FavoritesError,
     ServerFavorites,
     commitFavoriteResult,
+    favoriteContextKey,
+    isFavoriteItem,
     isSharedFavorite,
+    loggedProviderGateway,
     mediaFavoriteReference,
     mergeFavoriteSource,
     pendingFavorites,
     queueFavorite,
     resolveFavoriteEntries,
-    serverMemberKeys,
+    sameFavoriteScope,
     sharedFavoriteCounts,
 } from '@iptvnator/tv/data-access';
-import { LatestRequest, type Media, type UserData } from '@iptvnator/tv/util';
+import {
+    LatestRequest,
+    type Media,
+    type Source,
+    type UserData,
+} from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-/** Local favorites that can be shared: on a library-linked source and not an episode. */
 export function shareableFavorites(data: UserData): Media[] {
     return data.favorites.filter(
         (item) =>
             item.kind !== 'episode' &&
-            data.sources.some((s) => s.id === item.sourceId && s.libraryId)
+            data.sources.some(
+                (source) => source.id === item.sourceId && source.libraryId
+            )
     );
 }
 
 export function useFavoritesSync(
-    data: UserData,
-    ready: boolean,
-    playing: boolean,
-    update: (change: (data: UserData) => UserData) => Promise<void>
+    user: ReturnType<typeof useUserData>,
+    playing: boolean
 ) {
+    const { data, storageReady: ready, update, repo } = user;
+    const getData = () => repo.current!.data;
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
-    const latest = useRef({ data, playing, update });
-    latest.current = { data, playing, update };
+    const latest = useRef({ getData, playing, update });
+    latest.current = { getData, playing, update };
     const lane = useRef(new LatestRequest());
     const running = useRef(false);
-
-    const client = () => {
-        const library = latest.current.data.library;
-        return library
-            ? new ServerFavorites(
-                  library.url,
-                  library.token,
-                  library.instanceId
-              )
-            : undefined;
-    };
-
-    async function deliver(server: ServerFavorites, signal: AbortSignal) {
-        for (;;) {
-            const pending = pendingFavorites(latest.current.data);
-            if (!pending.length) return;
-            const { key, entry } = pending[0];
-            const head = entry.record.pending[0];
-            const result = await server.apply(
-                head.address,
-                head.operation,
-                signal
-            );
-            await latest.current.update(
-                (current) =>
-                    commitFavoriteResult(
-                        current,
-                        key,
-                        head.operation.operationId,
-                        result
-                    ).data
-            );
-        }
-    }
+    const current = () => latest.current.getData();
+    const client = (start: UserData) =>
+        new ServerFavorites(
+            start.library!.url,
+            start.library!.token,
+            start.library!.instanceId
+        );
+    const owns = (start: UserData, signal: AbortSignal, source?: Source) =>
+        !signal.aborted && sameFavoriteScope(current(), start, source);
 
     async function contextFor(
         server: ServerFavorites,
-        sourceId: string,
+        start: UserData,
+        source: Source,
         signal: AbortSignal
     ) {
-        const cached =
-            latest.current.data.sharedFavoriteContexts[sourceId];
+        const key = favoriteContextKey(
+            start.library!.instanceId,
+            source.libraryId!
+        );
+        const cached = current().sharedFavoriteContexts[key];
         try {
-            const context = await server.context(sourceId, signal);
-            if (
-                context.sourceIncarnation !== cached?.sourceIncarnation ||
-                context.provider !== cached?.provider
-            )
-                await latest.current.update((current) => ({
-                    ...current,
-                    sharedFavoriteContexts: {
-                        ...current.sharedFavoriteContexts,
-                        [context.sourceId]: context,
-                    },
-                }));
+            const context = await server.context(
+                source.libraryId!,
+                signal,
+                source
+            );
+            if (!owns(start, signal, source)) throw new Error('Cancelled');
+            await latest.current.update((d) =>
+                owns(start, signal, source)
+                    ? {
+                          ...d,
+                          sharedFavoriteContexts: {
+                              ...d.sharedFavoriteContexts,
+                              [key]: context,
+                          },
+                      }
+                    : d
+            );
             return context;
-        } catch (error) {
-            // Offline writes can reuse a verified incarnation; server
-            // errors and job cancellation must not.
-            if (
-                cached &&
-                !signal.aborted &&
-                !(error instanceof FavoritesError)
-            )
-                return cached;
-            throw error;
+        } catch (failure) {
+            if (!owns(start, signal, source)) throw failure;
+            if (failure instanceof FavoritesError) {
+                await latest.current.update((d) => {
+                    if (!owns(start, signal, source)) return d;
+                    const contexts = { ...d.sharedFavoriteContexts };
+                    delete contexts[key];
+                    return { ...d, sharedFavoriteContexts: contexts };
+                });
+            } else if (cached) return cached;
+            throw failure;
         }
     }
 
     async function sync(manual = false) {
-        const snapshot = latest.current;
-        if (snapshot.data.favoritesMode !== 'shared') return;
-        const server = client();
-        if (!server || running.current) return;
-        if (snapshot.playing) {
+        const start = current();
+        if (
+            start.favoritesMode !== 'shared' ||
+            !start.library ||
+            running.current
+        )
+            return;
+        if (latest.current.playing) {
             if (manual)
                 setError('Stop playback before refreshing shared favorites.');
             return;
         }
+        const server = client(start);
         const job = lane.current.start();
         running.current = true;
         setBusy(true);
         setError('');
+        let failed = false;
+        const verified = new Set<string>();
         try {
-            await deliver(server, job.signal);
-            for (const source of latest.current.data.sources) {
-                if (!source.libraryId) continue;
-                const context = await contextFor(
-                    server,
-                    source.libraryId,
+            // Revalidate all sources before any queued write can block discovery.
+            for (const source of start.sources) {
+                if (!source.libraryId || !owns(start, job.signal, source))
+                    continue;
+                try {
+                    const context = await contextFor(
+                        server,
+                        start,
+                        source,
+                        job.signal
+                    );
+                    const entries = await server.listAll(
+                        source.libraryId!,
+                        job.signal
+                    );
+                    if (!owns(start, job.signal, source)) continue;
+                    const media = await resolveFavoriteEntries(
+                        source,
+                        entries,
+                        loggedProviderGateway(start),
+                        job.signal
+                    );
+                    await latest.current.update((d) =>
+                        owns(start, job.signal, source)
+                            ? mergeFavoriteSource(
+                                  d,
+                                  source,
+                                  context,
+                                  entries,
+                                  media
+                              )
+                            : d
+                    );
+                    verified.add(source.libraryId);
+                } catch {
+                    failed = true;
+                }
+            }
+            while (owns(start, job.signal)) {
+                const next = pendingFavorites(current()).find(({ entry }) =>
+                    verified.has(entry.address.sourceId)
+                );
+                if (!next) break;
+                const head = next.entry.record.pending[0];
+                const result = await server.apply(
+                    head.address,
+                    head.operation,
                     job.signal
                 );
-                const entries: FavoriteList['entries'] = [];
-                let cursor: string | undefined;
-                do {
-                    const page = await server.list(
-                        source.libraryId,
-                        job.signal,
-                        cursor
-                    );
-                    entries.push(...page.entries);
-                    cursor = page.cursor;
-                } while (cursor);
-                const media = await resolveFavoriteEntries(source, entries);
-                await latest.current.update((current) =>
-                    mergeFavoriteSource(
-                        current,
-                        source,
-                        context,
-                        entries,
-                        media
-                    )
+                await latest.current.update((d) =>
+                    owns(start, job.signal)
+                        ? commitFavoriteResult(
+                              d,
+                              next.key,
+                              head.operation.operationId,
+                              result
+                          ).data
+                        : d
                 );
             }
-            // Merges can unblock intents that were queued behind dead heads.
-            await deliver(server, job.signal);
-            if (lane.current.owns(job))
+            if (owns(start, job.signal)) {
                 setStatus(
-                    `Synced · ${sharedFavoriteCounts(latest.current.data).members} shared`
+                    failed
+                        ? 'Not synchronized'
+                        : `Synced · ${sharedFavoriteCounts(current()).members} shared`
                 );
-        } catch (failure) {
-            if (lane.current.owns(job)) {
+                if (failed)
+                    setError(
+                        'Some shared favorites could not be refreshed. Retry when the source is available.'
+                    );
+            }
+        } catch {
+            if (owns(start, job.signal)) {
                 setStatus('Not synchronized');
-                setError(
-                    failure instanceof FavoritesError
-                        ? failure.message
-                        : 'Shared favorites could not be synchronized.'
-                );
+                setError('Shared favorites could not be synchronized.');
             }
         } finally {
             if (lane.current.owns(job)) {
@@ -178,138 +211,136 @@ export function useFavoritesSync(
         }
     }
 
-    /** Returns false so the caller stores the item as a TV-only favorite. */
+    /** False delegates episodes/unlinked items and TV-only removals to local storage. */
     async function toggle(item: Media): Promise<boolean> {
-        const snapshot = latest.current;
-        if (snapshot.data.favoritesMode !== 'shared') return false;
-        const source = snapshot.data.sources.find(
-            (s) => s.id === item.sourceId
-        );
-        if (!source?.libraryId || item.kind === 'episode') return false;
-        const server = client();
-        if (!server) return false;
+        const start = current();
+        const source = start.sources.find((s) => s.id === item.sourceId);
+        if (
+            start.favoritesMode !== 'shared' ||
+            !start.library ||
+            !source?.libraryId ||
+            item.kind === 'episode'
+        )
+            return false;
+        if (
+            !isSharedFavorite(start, item) &&
+            start.favorites.some((m) => m.id === item.id) &&
+            isFavoriteItem(start, item)
+        )
+            return false;
+        const abort = new AbortController();
         try {
             const content = await mediaFavoriteReference(item, source);
             if (!content) return false;
-            const abort = new AbortController();
             const context = await contextFor(
-                server,
-                source.libraryId,
+                client(start),
+                start,
+                source,
                 abort.signal
             );
-            const member = isSharedFavorite(snapshot.data, item);
-            if (
-                !member &&
-                snapshot.data.favorites.some((m) => m.id === item.id)
-            )
-                return false; // Local-only favorite: the local toggle removes it.
-            await latest.current.update(
-                (current) =>
-                    queueFavorite(
-                        current,
-                        source,
-                        item,
-                        !member,
-                        context,
-                        content,
-                        current.favoritesConsent,
-                        current.favoritesDeviceId || 'tv'
-                    ).data
+            await latest.current.update((d) =>
+                owns(start, abort.signal, source)
+                    ? queueFavorite(
+                          d,
+                          source,
+                          item,
+                          !isFavoriteItem(d, item),
+                          context,
+                          content,
+                          start.favoritesConsent,
+                          d.favoritesDeviceId
+                      ).data
+                    : d
             );
             if (!latest.current.playing) void sync();
-            return true;
         } catch {
-            setError('The shared favorite could not be changed.');
-            return true;
+            if (owns(start, abort.signal, source))
+                setError('The shared favorite could not be changed.');
         }
+        return true;
     }
 
-    /** Uploads local favorites that the server does not already have. */
     async function uploadLocal(): Promise<number> {
-        const server = client();
-        if (!server || latest.current.data.favoritesMode !== 'shared')
-            return 0;
+        const start = current();
+        if (!start.library || start.favoritesMode !== 'shared') return 0;
+        const server = client(start);
         const abort = new AbortController();
-        let imported = 0;
-        for (const source of latest.current.data.sources) {
-            if (!source.libraryId) continue;
-            const context = await contextFor(
-                server,
-                source.libraryId,
-                abort.signal
+        try {
+            const imported = await importLocalFavorites(
+                start,
+                current,
+                latest.current.update,
+                async (source) => ({
+                    context: await contextFor(
+                        server,
+                        start,
+                        source,
+                        abort.signal
+                    ),
+                    entries: await server.listAll(
+                        source.libraryId!,
+                        abort.signal
+                    ),
+                })
             );
-            const entries: FavoriteList['entries'] = [];
-            let cursor: string | undefined;
-            do {
-                const page = await server.list(
-                    source.libraryId,
-                    abort.signal,
-                    cursor
+            await sync();
+            return imported;
+        } catch {
+            if (owns(start, abort.signal))
+                setError(
+                    'TV favorites could not be uploaded. Retry when the library is available.'
                 );
-                entries.push(...page.entries);
-                cursor = page.cursor;
-            } while (cursor);
-            const keys = serverMemberKeys(entries);
-            for (const item of latest.current.data.favorites.filter(
-                (m) => m.sourceId === source.id
-            )) {
-                const content = await mediaFavoriteReference(item, source);
-                if (
-                    !content ||
-                    keys.has(favoriteReferenceKey(content)) ||
-                    isSharedFavorite(latest.current.data, item)
-                )
-                    continue;
-                await latest.current.update(
-                    (current) =>
-                        queueFavorite(
-                            current,
-                            source,
-                            item,
-                            true,
-                            context,
-                            content,
-                            current.favoritesConsent,
-                            current.favoritesDeviceId || 'tv'
-                        ).data
-                );
-                imported++;
-            }
+            return 0;
         }
-        await sync();
-        return imported;
     }
 
-    /** `uploadLocal` only applies when enabling; local rows are never deleted. */
-    async function setShared(shared: boolean, uploadLocalFavorites = false) {
+    async function resolve(key: string, local: boolean) {
+        const start = current();
+        try {
+            await latest.current.update((d) =>
+                sameFavoriteScope(d, start)
+                    ? resolveFavoriteConflict(d, key, local)
+                    : d
+            );
+            await sync();
+        } catch {
+            setError('The conflict choice could not be saved.');
+        }
+    }
+
+    async function setShared(shared: boolean, upload = false) {
         try {
             if (!shared) {
-                await latest.current.update((current) => ({
-                    ...current,
+                lane.current.cancel();
+                running.current = false;
+                setBusy(false);
+                await latest.current.update((d) => ({
+                    ...d,
                     favoritesMode: 'local',
                     favoritesConsent: '',
+                    sharedFavorites: clearFavoriteIntents(d),
                 }));
                 setError('');
                 setStatus('Favorites stay on this TV.');
                 return;
             }
-            if (!latest.current.data.library) {
+            if (!current().library) {
                 setError(
                     'Connect the server library before sharing favorites.'
                 );
                 return;
             }
-            await latest.current.update((current) => ({
-                ...current,
+            await latest.current.update((d) => ({
+                ...d,
+                sharedFavorites: clearFavoriteIntents(d),
                 favoritesMode: 'shared',
                 favoritesConsent: createRandomId(),
-                favoritesDeviceId:
-                    current.favoritesDeviceId || createRandomId(),
+                favoritesDeviceId: d.favoritesDeviceId || createRandomId(),
             }));
-            if (uploadLocalFavorites) await uploadLocal();
+            if (upload) await uploadLocal();
             else await sync();
         } catch {
-            setError('Shared favorites could not be enabled.');
+            setError('Shared favorite settings could not be saved.');
         }
     }
 
@@ -322,6 +353,9 @@ export function useFavoritesSync(
         )
             void sync();
     };
+    const links = data.sources
+        .map((s) => `${s.id}:${s.libraryId ?? ''}`)
+        .join('|');
     useEffect(() => {
         if (!ready || data.favoritesMode !== 'shared') return;
         refresh.current();
@@ -333,10 +367,30 @@ export function useFavoritesSync(
             document.removeEventListener('visibilitychange', visible);
             lane.current.cancel();
             running.current = false;
+            setBusy(false);
         };
-    }, [ready, data.favoritesMode]);
+    }, [
+        ready,
+        data.favoritesConsent,
+        data.library?.instanceId,
+        data.library?.url,
+        data.library?.token,
+        links,
+        playing,
+    ]);
 
     return {
+        bindings: {
+            favorite: async (item: Media) => {
+                if (!(await toggle(item))) await user.favorite(item);
+            },
+            isFavorite: (item: Media) => isFavoriteItem(data, item),
+            favoriteItems: () => favoriteItems(data),
+        },
+        conflicts: Object.entries(data.sharedFavorites).filter(
+            ([, entry]) => activeFavorite(data, entry) && entry.record.conflict
+        ),
+        resolve,
         busy,
         status,
         error,

@@ -16,8 +16,8 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
         <section class="source-form" aria-label="Server library">
             <h2>Server library</h2>
             <p class="muted">
-                Share sources with your self-hosted PWA. Viewing progress
-                stays on this TV.
+                Share sources with your self-hosted PWA. Viewing progress stays
+                on this TV.
             </p>
             <form
                 onSubmit={(event) => {
@@ -191,6 +191,28 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                     </div>
                 </>
             ) : null}
+            {sync.mode === 'shared'
+                ? sync.conflicts.map(([key, entry]) => (
+                      <div key={key} class="filters">
+                          <span>
+                              {entry.media?.title || 'Favorite'} changed on
+                              another device.
+                          </span>
+                          <button
+                              disabled={sync.busy}
+                              onClick={() => void sync.resolve(key, false)}
+                          >
+                              Use server choice
+                          </button>
+                          <button
+                              disabled={sync.busy}
+                              onClick={() => void sync.resolve(key, true)}
+                          >
+                              Keep TV choice
+                          </button>
+                      </div>
+                  ))
+                : null}
             {sync.status ? <p role="status">{sync.status}</p> : null}
             {sync.error ? <p role="alert">{sync.error}</p> : null}
             {askUpload ? (
@@ -199,9 +221,9 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                     close={() => setAskUpload(false)}
                 >
                     <p>
-                        {sync.shareableCount} favorites on this TV can be
-                        shared with the server. Items already on the server
-                        are skipped. Nothing is deleted from this TV.
+                        {sync.shareableCount} favorites on this TV can be shared
+                        with the server. Items already on the server are
+                        skipped. Nothing is deleted from this TV.
                     </p>
                     <div class="tv-card-options" role="group">
                         <button

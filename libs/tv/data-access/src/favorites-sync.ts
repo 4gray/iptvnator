@@ -1,3 +1,6 @@
+import type { ProviderGateway } from './gateway';
+import { validList } from './catalog-cache';
+import { activeFavorite } from './favorites-scope';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     assertFavoriteState,
@@ -8,7 +11,6 @@ import {
     parseFavoriteOperation,
     type FavoriteAddress,
     type FavoriteList,
-    type FavoriteOperation,
     type FavoriteResult,
     type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -24,86 +26,7 @@ import {
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
 } from './favorites-refs';
-import { backendUrl } from './backend';
-
-export class FavoritesError extends Error {}
-
-/** `/v1/favorites` client; transport errors stay retryable, record writes stay local. */
-export class ServerFavorites {
-    readonly url: string;
-    constructor(
-        url: string,
-        private token: string,
-        private instanceId: string
-    ) {
-        this.url = backendUrl(url);
-    }
-    private async request(
-        path: string,
-        signal: AbortSignal,
-        init: RequestInit = {}
-    ) {
-        const response = await fetch(`${this.url}/v1${path}`, {
-            ...init,
-            signal,
-            cache: 'no-store',
-            redirect: 'error',
-            headers: {
-                ...(this.token
-                    ? { Authorization: `Bearer ${this.token}` }
-                    : {}),
-                'x-iptvnator-instance-id': this.instanceId,
-                ...init.headers,
-            },
-        });
-        if (!response.ok)
-            throw new FavoritesError(
-                response.status === 401
-                    ? 'Server access denied. Check the library access token.'
-                    : 'The shared favorites request failed.'
-            );
-        return response.json();
-    }
-    async context(sourceId: string, signal: AbortSignal) {
-        const context = (await this.request(
-            `/favorites/sources/${encodeURIComponent(sourceId)}`,
-            signal
-        )) as FavoriteSourceContext;
-        if (
-            context.sourceId !== sourceId ||
-            !context.sourceIncarnation ||
-            !['m3u', 'xtream', 'stalker'].includes(context.provider)
-        )
-            throw new FavoritesError('Invalid shared favorite source.');
-        return context;
-    }
-    async list(sourceId: string, signal: AbortSignal, cursor?: string) {
-        const page = (await this.request(
-            `/favorites/sources/${encodeURIComponent(sourceId)}/items${
-                cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-            }`,
-            signal
-        )) as FavoriteList;
-        if (!Array.isArray(page.entries))
-            throw new FavoritesError('Invalid shared favorite list.');
-        return page;
-    }
-    async apply(
-        address: FavoriteAddress,
-        operation: FavoriteOperation,
-        signal: AbortSignal
-    ) {
-        const result = (await this.request(`/favorites/operations`, signal, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address, operation }),
-        })) as FavoriteResult;
-        assertFavoriteState(result.state);
-        if (!['applied', 'conflict'].includes(result.status))
-            throw new FavoritesError('Invalid shared favorite receipt.');
-        return result;
-    }
-}
+import { FavoritesError } from './favorites-server';
 
 const latestBase = (entry: SharedFavoriteEntry) =>
     entry.record.conflict &&
@@ -120,10 +43,16 @@ export function queueFavorite(
     context: FavoriteSourceContext,
     content: FavoriteAddress['content'],
     consent: string,
-    deviceId: string
+    deviceId: string,
+    importOnly = false
 ): { data: UserData; entry: SharedFavoriteEntry } {
     if (!data.library)
         throw new FavoritesError('The server library is not connected.');
+    if (
+        source.libraryId !== context.sourceId ||
+        source.provider !== context.provider
+    )
+        throw new FavoritesError('Shared favorite source mismatch.');
     const address: FavoriteAddress = {
         instanceId: data.library.instanceId,
         scope: 'shared',
@@ -133,7 +62,10 @@ export function queueFavorite(
     };
     const key = favoriteAddressKey(address);
     const current = data.sharedFavorites[key];
-    const state = current?.record.state ?? emptyFavoriteState();
+    const state =
+        current?.record.conflict ??
+        current?.record.state ??
+        emptyFavoriteState();
     const operation = parseFavoriteOperation({
         operationId: createRandomId(),
         deviceId,
@@ -150,20 +82,20 @@ export function queueFavorite(
             state: {
                 revision: state.revision + 1,
                 member,
-                ...(operation.snapshot
-                    ? { snapshot: operation.snapshot }
-                    : {}),
+                ...(operation.snapshot ? { snapshot: operation.snapshot } : {}),
             },
             pending: [
-                ...(current?.record.pending ?? []),
+                ...(current?.record.conflict
+                    ? []
+                    : (current?.record.pending ?? [])),
                 { address, consentGeneration: consent, operation },
             ],
             conflict: undefined,
             local: undefined,
             localOnly: false,
         },
-        media: member ? item : current?.media,
-        retries: 0,
+        media: item,
+        importOnly,
     };
     return {
         data: {
@@ -184,14 +116,14 @@ export function pendingFavorites(data: UserData): {
             ([, entry]) =>
                 entry.record.pending[0]?.consentGeneration ===
                     data.favoritesConsent &&
-                entry.address.sourceIncarnation ===
-                    data.sharedFavoriteContexts[entry.address.sourceId]
-                        ?.sourceIncarnation
+                data.favoritesMode === 'shared' &&
+                !entry.record.conflict &&
+                activeFavorite(data, entry)
         )
         .map(([key, entry]) => ({ key, entry }));
 }
 
-/** Commits one apply receipt; conflicts rebase the intent twice before the server wins. */
+/** Conflicting offline edits wait for an explicit TV/server choice. */
 export function commitFavoriteResult(
     data: UserData,
     key: string,
@@ -203,71 +135,39 @@ export function commitFavoriteResult(
     if (
         !entry ||
         head?.operation.operationId !== operationId ||
-        head.consentGeneration !== data.favoritesConsent
+        head.consentGeneration !== data.favoritesConsent ||
+        data.favoritesMode !== 'shared' ||
+        !activeFavorite(data, entry)
     )
         return { data, delivered: false, rebased: false };
     const base =
         result.state.revision >= latestBase(entry).revision
             ? result.state
             : latestBase(entry);
-    if (result.status === 'conflict') {
-        const retries = entry.retries ?? 0;
-        if (head.operation.member !== result.state.member && retries < 2) {
-            const rebased: SharedFavoriteEntry = {
-                ...entry,
-                retries: retries + 1,
-                record: {
-                    ...entry.record,
-                    base,
-                    conflict: base,
-                    pending: [
-                        {
-                            ...head,
-                            operation: {
-                                ...head.operation,
-                                expectedRevision: base.revision,
-                            },
-                        },
-                        ...entry.record.pending.slice(1),
-                    ],
-                },
-            };
-            return {
-                data: {
-                    ...data,
-                    sharedFavorites: {
-                        ...data.sharedFavorites,
-                        [key]: rebased,
-                    },
-                },
-                delivered: false,
-                rebased: true,
-            };
-        }
-        const adopted: SharedFavoriteEntry = {
-            ...entry,
-            retries: 0,
-            record: {
-                ...entry.record,
-                base,
-                state: base,
-                pending: [],
-                conflict: undefined,
-            },
-        };
+    if (
+        result.status === 'conflict' &&
+        head.operation.member !== base.member &&
+        !entry.importOnly
+    ) {
         return {
             data: {
                 ...data,
-                sharedFavorites: { ...data.sharedFavorites, [key]: adopted },
+                sharedFavorites: {
+                    ...data.sharedFavorites,
+                    [key]: {
+                        ...entry,
+                        record: { ...entry.record, base, conflict: base },
+                    },
+                },
             },
-            delivered: true,
+            delivered: false,
             rebased: false,
         };
     }
+
     const pending = entry.record.pending.slice(1);
     const applied: SharedFavoriteEntry = {
         ...entry,
-        retries: 0,
         record: {
             ...entry.record,
             base,
@@ -286,21 +186,80 @@ export function commitFavoriteResult(
     };
 }
 
+/** Resolve only this record; choosing TV creates a fresh idempotency receipt. */
+export function resolveFavoriteConflict(
+    data: UserData,
+    key: string,
+    local: boolean
+): UserData {
+    const entry = data.sharedFavorites[key];
+    if (
+        !entry?.record.conflict ||
+        !activeFavorite(data, entry) ||
+        data.favoritesMode !== 'shared'
+    )
+        return data;
+    const base = entry.record.base;
+    const next = {
+        ...data,
+        sharedFavorites: {
+            ...data.sharedFavorites,
+            [key]: {
+                ...entry,
+                record: {
+                    ...entry.record,
+                    base,
+                    state: base,
+                    pending: [],
+                    conflict: undefined,
+                },
+            },
+        },
+    };
+    const source = data.sources.find((s) => s.id === entry.media?.sourceId);
+    if (!local || !source || !entry.media) return next;
+    return queueFavorite(
+        next,
+        source,
+        entry.media,
+        entry.record.state.member,
+        {
+            sourceId: entry.address.sourceId,
+            sourceIncarnation: entry.address.sourceIncarnation,
+            provider: entry.address.content.provider,
+        },
+        entry.address.content,
+        data.favoritesConsent,
+        data.favoritesDeviceId
+    ).data;
+}
+
 /**
  * Async phase of a refresh: resolves a TV item for every member entry that a
  * sync merge may create or update. Runs outside the persistence update.
  */
 export async function resolveFavoriteEntries(
     source: Source,
-    entries: FavoriteList['entries']
+    entries: FavoriteList['entries'],
+    gateway?: ProviderGateway,
+    signal = new AbortController().signal
 ): Promise<Map<string, Media>> {
     const media = new Map<string, Media>();
+    let items = source.m3uItems ?? [];
+    if (
+        source.provider === 'm3u' &&
+        !source.m3uItems &&
+        gateway &&
+        entries.length
+    ) {
+        const parsed = (await gateway.request(source, 'parse', {}, signal)) as {
+            playlist?: { items?: unknown };
+        };
+        items = validList(parsed?.playlist?.items);
+    }
     const m3uIndex =
-        source.provider === 'm3u'
-            ? await m3uFavoriteIndex(source.m3uItems ?? [])
-            : undefined;
+        source.provider === 'm3u' ? await m3uFavoriteIndex(items) : undefined;
     for (const entry of entries) {
-        if (!entry.state.member) continue;
         try {
             const address = parseFavoriteAddress(entry.address);
             const item =
@@ -329,6 +288,7 @@ export function mergeFavoriteSource(
         const address = parseFavoriteAddress(entry.address);
         assertFavoriteState(entry.state);
         if (
+            address.scope !== 'shared' ||
             address.instanceId !== data.library?.instanceId ||
             address.sourceId !== context.sourceId ||
             address.sourceIncarnation !== context.sourceIncarnation ||
@@ -343,14 +303,12 @@ export function mergeFavoriteSource(
         sharedFavorites[key] = {
             address,
             media: media.get(key) ?? current?.media,
-            retries: current?.retries ?? 0,
+            importOnly: current?.importOnly,
             record: current?.record.pending.length
                 ? {
                       ...current.record,
                       base,
-                      ...(current.record.conflict
-                          ? { conflict: base }
-                          : {}),
+                      ...(current.record.conflict ? { conflict: base } : {}),
                   }
                 : {
                       ...current?.record,
@@ -387,7 +345,9 @@ export function mergeFavoriteSource(
 }
 
 /** Server member references, for import deduplication. */
-export function serverMemberKeys(entries: FavoriteList['entries']): Set<string> {
+export function serverMemberKeys(
+    entries: FavoriteList['entries']
+): Set<string> {
     const keys = new Set<string>();
     for (const entry of entries) {
         if (!entry.state.member) continue;
