@@ -48,7 +48,7 @@ export class WatchedHistoryComponent {
     readonly loadMoreRequested = output<void>();
 
     protected readonly historyLink = ['/workspace', 'global-recent'];
-    protected readonly spinnerDiameter = SPINNER_DIAMETERS.md;
+    protected readonly SPINNER_DIAMETERS = SPINNER_DIAMETERS;
     protected readonly normalizedSearch = computed(() =>
         foldSearchText(this.searchTerm().trim())
     );

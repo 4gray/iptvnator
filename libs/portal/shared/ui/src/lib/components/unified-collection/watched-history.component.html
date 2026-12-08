@@ -42,7 +42,7 @@
                 <div class="watched-actions">
                     @if (loading()) {
                         <mat-spinner
-                            [diameter]="spinnerDiameter"
+                            [diameter]="SPINNER_DIAMETERS.md"
                             [attr.aria-label]="'LOADING' | translate"
                         />
                     }
