@@ -369,6 +369,29 @@ describe('M3uEpgGuideSourceService', () => {
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
     });
 
+    it('falls back to all when the active group scope disappears from channels', () => {
+        service.setScope('group:News');
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
+        ]);
+
+        const originalChannels = channels();
+        // Hidden/locked News group removed from host channels
+        channels.set([makeChannel('b', { name: 'Beta', group: 'Sports' })]);
+
+        expect(service.scopeId()).toBe('all');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Beta',
+        ]);
+
+        channels.set(originalChannels);
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
+        ]);
+    });
+
     describe('catchUp', () => {
         const nowMs = Date.UTC(2026, 11, 6, 12, 0, 0);
         let nowSpy: jest.SpyInstance<number, []>;
@@ -516,6 +539,34 @@ describe('M3uEpgGuideSourceService', () => {
             expect(dispatch).toHaveBeenNthCalledWith(
                 2,
                 EpgActions.setActiveEpgProgram({ program: past2h })
+            );
+        });
+
+        it('rejects an archive row after its group disappears and restores catch-up when it returns', () => {
+            const catalog = channels().map((channel, index) => ({
+                ...channel,
+                group: { title: index === 0 ? 'News' : 'Sports' },
+            }));
+            channels.set(catalog);
+            service.setScope('group:News');
+            const oldRow = service.channels()[0];
+            const past = timedProgram('shift.tv', -2 * 60 * 60_000);
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(true);
+
+            // The host removes a hidden/locked group while its dialog is open.
+            channels.set(catalog.slice(1));
+            expect(service.scopeId()).toBe('all');
+            expect(service.catchUp.canWatch(oldRow, past)).toBe(false);
+            service.catchUp.watch(oldRow, past, service.channels());
+            expect(dispatch).not.toHaveBeenCalled();
+
+            channels.set(catalog);
+            expect(service.scopeId()).toBe('group:News');
+            const restored = service.channels()[0];
+            expect(service.catchUp.canWatch(restored, past)).toBe(true);
+            service.catchUp.watch(restored, past, service.channels());
+            expect(dispatch).toHaveBeenLastCalledWith(
+                EpgActions.setActiveEpgProgram({ program: past })
             );
         });
 
