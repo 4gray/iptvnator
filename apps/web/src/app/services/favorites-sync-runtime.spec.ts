@@ -1,3 +1,4 @@
+import { IndexedDbFavoriteLocalStore } from '@iptvnator/services/favorites-sync';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -68,6 +69,10 @@ describe('favorites runtime consent and lifecycle', () => {
     };
     const create = () => (runtime = TestBed.inject(FavoritesSyncRuntime));
     beforeEach(async () => {
+        jest.spyOn(
+            IndexedDbFavoriteLocalStore.prototype,
+            'serialize'
+        ).mockImplementation(async (change) => change());
         jest.useFakeTimers();
         localStorage.clear();
         localStorage.setItem(
