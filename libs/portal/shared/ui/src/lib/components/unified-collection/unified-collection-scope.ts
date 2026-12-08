@@ -12,6 +12,7 @@ import {
     CollectionScope,
     focusIfFocusLost,
     queryParamSignal,
+    routeParamSignal,
     ScopeToggleService,
 } from '@iptvnator/portal/shared/util';
 
@@ -125,4 +126,16 @@ export function createCollectionScopeState(options: {
             }
         },
     };
+}
+
+/** Resolve collection ownership from its explicit source or the routed portal. */
+export function injectCollectionPlaylistId(
+    explicit: Signal<string | undefined>
+) {
+    const routed = routeParamSignal(
+        inject(ActivatedRoute),
+        'id',
+        (value) => value ?? undefined
+    );
+    return computed(() => explicit() ?? routed());
 }

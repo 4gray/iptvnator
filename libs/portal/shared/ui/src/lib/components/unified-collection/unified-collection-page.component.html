@@ -7,6 +7,8 @@
     />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
+} @else if (alternateContent(); as alternate) {
+    <ng-container [ngTemplateOutlet]="alternate" />
 } @else if (showInitialLoading()) {
     <div
         class="collection-header"
@@ -269,6 +271,8 @@
             />
         }
     </div>
+
+    <ng-container [ngTemplateOutlet]="headerContent()" />
 
     <div
         class="collection-content"
