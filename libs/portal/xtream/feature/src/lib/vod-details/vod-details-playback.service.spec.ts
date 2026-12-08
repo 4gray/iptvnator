@@ -817,6 +817,25 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.playbackStartPending()).toBe(false);
     });
 
+    it('retires a Resume start waiting for an external close when the profile changes', async () => {
+        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+        activeSession.set(launched);
+        const closing = deferred<void>();
+        closeSession.mockReturnValueOnce(closing.promise);
+        const pending = service.startResolvedPlayback({
+            streamUrl: 'https://media.example.test/movie',
+            title: 'Synthetic movie',
+            startTime: 120,
+            contentInfo: launched.contentInfo,
+        });
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.playbackStartPending()).toBe(false);
+        closing.resolve();
+        expect(await pending).toBe(false);
+        expect(openResolvedPlayback).not.toHaveBeenCalled();
+        expect(service.inlinePlayback()).toBeNull();
+    });
+
     it('does not carry a pending start over to the next routed movie', async () => {
         const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
         activeSession.set(launched);
@@ -839,6 +858,77 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     describe('stored position loads', () => {
+        it('retires inline checkpoints and held progress when the profile changes', () => {
+            service.inlinePlayback.set({
+                streamUrl: 'https://media.example.test/movie',
+                title: 'Synthetic movie',
+                contentInfo: {
+                    playlistId: ROUTE_PLAYLIST,
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                },
+            });
+            service.handleInlineTimeUpdate({ currentTime: 10, duration: 100 });
+            service.handleInlineTimeUpdate({ currentTime: 11, duration: 100 });
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            const saves = savePlaybackPosition.mock.calls.length;
+            service.handleInlineTimeUpdate({
+                currentTime: 12,
+                duration: 100,
+                checkpoint: true,
+            });
+            service.closeInlinePlayer();
+            expect(service.vodPlaybackPosition()).toBeNull();
+            expect(service.routePlaybackPosition()).toBeNull();
+            expect(savePlaybackPosition).toHaveBeenCalledTimes(saves);
+            expect(service.inlinePlayback()).toBeNull();
+        });
+
+        it.each([false, true])(
+            'clears mounted resume data and retires old reads on a profile switch, inline=%s',
+            async (inline) => {
+                getPlaybackPosition.mockResolvedValueOnce(
+                    positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
+                );
+                await service.loadPosition(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+                expect(service.hasPlaybackPosition()).toBe(true);
+                const oldRead = deferred<PlaybackPositionData | null>();
+                getPlaybackPosition.mockReturnValueOnce(oldRead.promise);
+                const pending = service.loadPosition(
+                    ROUTE_PLAYLIST,
+                    ROUTE_VOD_ID
+                );
+                if (inline)
+                    service.inlinePlayback.set({
+                        streamUrl: 'https://media.example.test/movie',
+                        title: 'Synthetic movie',
+                    });
+                const nextRead = deferred<PlaybackPositionData | null>();
+                getPlaybackPosition.mockReturnValueOnce(nextRead.promise);
+
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                expect(service.vodPlaybackPosition()).toBeNull();
+                expect(service.routePlaybackPosition()).toBeNull();
+                expect(service.hasPlaybackPosition()).toBe(false);
+                expect(service.positionLoaded()).toBe(false);
+
+                oldRead.resolve(positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120));
+                await pending;
+                expect(service.routePlaybackPosition()).toBeNull();
+                expect(service.positionLoaded()).toBe(false);
+                if (!inline) {
+                    nextRead.resolve(
+                        positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 30)
+                    );
+                    await nextRead.promise;
+                    await Promise.resolve();
+                    expect(
+                        service.routePlaybackPosition()?.positionSeconds
+                    ).toBe(30);
+                }
+            }
+        );
+
         it('drops a result after the route changes without starting another load', async () => {
             const oldLoad = deferred<PlaybackPositionData | null>();
             getPlaybackPosition.mockReturnValueOnce(oldLoad.promise);

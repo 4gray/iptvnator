@@ -8,7 +8,9 @@ import {
     EpgDatabaseClearOperation,
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
+import { retainedProgrammeStart } from './epg-import-coverage';
 import type { ParsedChannel } from './epg-streaming-parser';
+import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
 
 function createDatabaseMock(exec: jest.Mock) {
@@ -30,10 +32,6 @@ function createEpgDatabaseMock(
     options: {
         /** Result of the sqlite_master index-existence probe. */
         dedupIndexExists?: boolean;
-        /** Make the CREATE UNIQUE INDEX statement throw on run(). */
-        failIndexCreation?: boolean;
-        /** Make the legacy index sqlite_master probe throw on get(). */
-        failLegacyProbe?: boolean;
         /** Simulate being inside an active outer SQLite transaction. */
         inTransaction?: boolean;
     } = {}
@@ -41,23 +39,10 @@ function createEpgDatabaseMock(
     const statements = new Map<string, jest.Mock>();
     const prepare = jest.fn((statement: string) => {
         const normalized = normalizeSql(statement);
-        const run = jest.fn(() => {
-            if (
-                options.failIndexCreation &&
-                normalized.startsWith('CREATE UNIQUE INDEX')
-            ) {
-                throw new Error('UNIQUE constraint failed');
-            }
-        });
-        const get = jest.fn(() => {
-            if (
-                options.failLegacyProbe &&
-                normalized.includes("name = 'idx_epg_programs_dedup'")
-            ) {
-                throw new Error('sqlite_master unavailable');
-            }
-            return options.dedupIndexExists ? { 1: 1 } : undefined;
-        });
+        const run = jest.fn();
+        const get = jest.fn(() =>
+            options.dedupIndexExists ? { 1: 1 } : undefined
+        );
         statements.set(normalized, run);
         return { run, get };
     });
@@ -67,6 +52,7 @@ function createEpgDatabaseMock(
     const database = {
         close: jest.fn(),
         inTransaction: options.inTransaction ?? false,
+        function: jest.fn(),
         pragma: jest.fn(),
         prepare,
         transaction,
@@ -96,10 +82,9 @@ describe('EpgDatabase', () => {
         const preparedSql = database.prepare.mock.calls.map(([sql]) =>
             normalizeSql(sql)
         );
-        const deleteTodayAndFutureSql = normalizeSql(`
+        const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = ?
-              AND (start >= date('now') OR start < date('now', '-7 days'))
+            WHERE source_url = @sourceUrl AND NOT ${retainedProgrammeStart('start')}
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
@@ -115,7 +100,7 @@ describe('EpgDatabase', () => {
               )
         `);
 
-        expect(preparedSql).toContain(deleteTodayAndFutureSql);
+        expect(preparedSql).toContain(deleteExpiredProgrammesSql);
         expect(preparedSql).toContain(deleteOrphanChannelsSql);
         // A refresh must not wipe the whole source: the last 7 days of
         // programmes stay behind so catch-up remains browsable (#1138),
@@ -126,8 +111,11 @@ describe('EpgDatabase', () => {
         expect(preparedSql).not.toContain(
             'DELETE FROM epg_channels WHERE source_url = ?'
         );
-        expect(statements.get(deleteTodayAndFutureSql)).toHaveBeenCalledWith(
-            sourceUrl
+        expect(statements.get(deleteExpiredProgrammesSql)).toHaveBeenCalledWith(
+            {
+                sourceUrl,
+                archiveCutoff: expect.any(Number),
+            }
         );
         expect(statements.get(deleteOrphanChannelsSql)).toHaveBeenCalledWith(
             sourceUrl
@@ -149,56 +137,8 @@ describe('EpgDatabase', () => {
         );
     });
 
-    it('removes pre-existing duplicate programs before creating the dedup index', () => {
-        const { Database, database, statements } = createEpgDatabaseMock();
-
-        new EpgDatabase(Database);
-
-        const preparedSql = database.prepare.mock.calls.map(([sql]) =>
-            normalizeSql(sql)
-        );
-        const dedupDeleteSql = preparedSql.find((sql) =>
-            sql.startsWith('DELETE FROM epg_programs WHERE id NOT IN')
-        );
-        const createIndexSql = preparedSql.find((sql) =>
-            sql.startsWith('CREATE UNIQUE INDEX idx_epg_programs_dedup_v2')
-        );
-        const dropOldIndexSql = preparedSql.find((sql) =>
-            sql.startsWith('DROP INDEX IF EXISTS idx_epg_programs_dedup')
-        );
-
-        expect(dedupDeleteSql).toBeDefined();
-        expect(createIndexSql).toBeDefined();
-        expect(dropOldIndexSql).toBeDefined();
-        expect(statements.get(dedupDeleteSql!)).toHaveBeenCalled();
-        expect(statements.get(createIndexSql!)).toHaveBeenCalled();
-        expect(statements.get(dropOldIndexSql!)).toHaveBeenCalled();
-
-        // The dedup key and index are source-aware so programmes imported
-        // from different EPG sources are not collapsed.
-        expect(dedupDeleteSql).toContain(
-            'GROUP BY channel_id, start, title, source_url'
-        );
-        expect(createIndexSql).toContain(
-            'epg_programs(channel_id, start, title, source_url)'
-        );
-
-        const insertProgramSql = preparedSql.find((sql) =>
-            sql.startsWith('INSERT INTO epg_programs')
-        );
-        expect(insertProgramSql).toContain(
-            'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
-        );
-        expect(insertProgramSql).toContain('WHERE stop IS NOT excluded.stop');
-        expect(insertProgramSql).not.toContain(
-            'source_url = excluded.source_url'
-        );
-    });
-
-    it('skips the dedup pass when the index already exists', () => {
-        const { Database, database } = createEpgDatabaseMock({
-            dedupIndexExists: true,
-        });
+    it('leaves legacy rows and indexes untouched when opening the database', () => {
+        const { Database, database } = createEpgDatabaseMock();
 
         new EpgDatabase(Database);
 
@@ -207,7 +147,29 @@ describe('EpgDatabase', () => {
         );
         expect(
             preparedSql.some((sql) =>
-                sql.startsWith('DELETE FROM epg_programs WHERE id NOT IN')
+                /(?:DROP INDEX|CREATE UNIQUE INDEX|DELETE FROM epg_programs WHERE id IN)/.test(
+                    sql
+                )
+            )
+        ).toBe(false);
+    });
+
+    it('skips the dedup pass when the index already exists', () => {
+        const { Database, database } = createEpgDatabaseMock({
+            dedupIndexExists: true,
+        });
+
+        new EpgDatabase(Database).insertPrograms(
+            [],
+            'https://guide.example.com/guide.xml'
+        );
+
+        const preparedSql = database.prepare.mock.calls.map(([sql]) =>
+            normalizeSql(sql)
+        );
+        expect(
+            preparedSql.some((sql) =>
+                sql.startsWith('DELETE FROM epg_programs WHERE id IN')
             )
         ).toBe(false);
         expect(
@@ -219,6 +181,11 @@ describe('EpgDatabase', () => {
         );
         expect(insertProgramSql).toContain(
             'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
+        );
+        expect(insertProgramSql).toContain('stop IS NOT excluded.stop');
+        expect(insertProgramSql).toContain("excluded.stop <> ''");
+        expect(insertProgramSql).not.toContain(
+            'source_url = excluded.source_url'
         );
     });
 
@@ -288,12 +255,13 @@ describe('EpgDatabase', () => {
         }
     });
 
-    it('falls back to plain inserts when index creation fails', () => {
-        const { Database, database } = createEpgDatabaseMock({
-            failIndexCreation: true,
-        });
+    it('allows direct inserts before the staged import upgrades the index', () => {
+        const { Database, database } = createEpgDatabaseMock();
 
-        expect(() => new EpgDatabase(Database)).not.toThrow();
+        new EpgDatabase(Database).insertPrograms(
+            [],
+            'https://guide.example.com/guide.xml'
+        );
 
         const preparedSql = database.prepare.mock.calls.map(([sql]) =>
             normalizeSql(sql)
@@ -305,48 +273,73 @@ describe('EpgDatabase', () => {
         expect(insertProgramSql).not.toContain('ON CONFLICT');
     });
 
-    it('keeps _v2 upsert readiness when legacy dedup index cleanup hits a SQLite writer lock and drops it on commit', () => {
-        const moduleUrl = pathToFileURL(
-            resolve(__dirname, 'test-stubs/epg-dual-index-lock-scenario.ts')
-        ).href;
-        const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
-            const result = runEpgDualIndexLockScenario();
+    it.each([
+        {
+            withV2: true,
+            holdWriterLock: true,
+            setup: 'an existing index and a writer lock',
+        },
+        {
+            withV2: false,
+            holdWriterLock: true,
+            setup: 'a legacy cache and a writer lock',
+        },
+        {
+            withV2: false,
+            holdWriterLock: false,
+            setup: 'a legacy cache without a lock',
+        },
+    ])(
+        'preserves uncovered programmes when importing with $setup',
+        ({ withV2, holdWriterLock }) => {
+            const moduleUrl = pathToFileURL(
+                resolve(__dirname, 'test-stubs/epg-dual-index-lock-scenario.ts')
+            ).href;
+            const script = `const { runEpgDualIndexLockScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgDualIndexLockScenario(${withV2}, ${holdWriterLock});
             process.stdout.write('RESULT:' + JSON.stringify(result));`;
-        const output = execFileSync(
-            createRequire(__filename)('electron'),
-            ['--input-type=module', '--import', 'tsx', '--eval', script],
-            {
-                cwd: process.cwd(),
-                encoding: 'utf8',
-                timeout: 30000,
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
-                },
-            }
-        );
-        const resultLine = output
-            .split('\n')
-            .find((line) => line.startsWith('RESULT:'));
-        expect(resultLine).toBeDefined();
-        const result = JSON.parse(
-            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
-        ) as EpgDualIndexLockResult;
+            const output = execFileSync(
+                createRequire(__filename)('electron'),
+                ['--input-type=module', '--import', 'tsx', '--eval', script],
+                {
+                    cwd: process.cwd(),
+                    encoding: 'utf8',
+                    timeout: 30000,
+                    env: {
+                        ...process.env,
+                        ELECTRON_RUN_AS_NODE: '1',
+                        TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                    },
+                }
+            );
+            const resultLine = output
+                .split('\n')
+                .find((line) => line.startsWith('RESULT:'));
+            expect(resultLine).toBeDefined();
+            const result = JSON.parse(
+                resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+            ) as EpgDualIndexLockResult;
 
-        expect(result.openMs).toBeLessThan(2000);
-        expect(result.legacyIndexPresentAfterCommit).toBe(false);
-        expect(result.rows).toEqual([
-            {
-                source_url: 'https://source-a.example/epg.xml',
-                description: 'Updated desc',
-            },
-            {
-                source_url: 'https://source-b.example/epg.xml',
-                description: 'Source B desc',
-            },
-        ]);
-    }, 30000);
+            expect(result.rowsAfterOpen).toBe(withV2 ? 1 : 3);
+            if (holdWriterLock) expect(result.openMs).toBeLessThan(2000);
+            expect(result.retainedStop).toBe(true);
+            expect(result.legacyIndexPresentAfterCommit).toBe(false);
+            expect(result.sourceIndexPresentAfterCommit).toBe(true);
+            if (!withV2 && !holdWriterLock)
+                expect(result.rollbackPreservedLegacy).toBe(true);
+            expect(result.rows).toEqual([
+                {
+                    source_url: 'https://source-a.example/epg.xml',
+                    description: 'Updated desc',
+                },
+                {
+                    source_url: 'https://source-b.example/epg.xml',
+                    description: 'Source B desc',
+                },
+            ]);
+        },
+        30000
+    );
 
     it('skips nested savepoint transactions when insertChannels and insertPrograms run inside an outer transaction', () => {
         const { Database, database, statements } = createEpgDatabaseMock({
@@ -400,21 +393,95 @@ describe('EpgDatabase', () => {
         }
     });
 
-    it('keeps _v2 upsert mode when probing sqlite_master for the legacy index throws', () => {
-        const { Database, database } = createEpgDatabaseMock({
-            dedupIndexExists: true,
-            failLegacyProbe: true,
-        });
-
-        expect(() => new EpgDatabase(Database)).not.toThrow();
-
-        const insertProgramSql = database.prepare.mock.calls
-            .map(([sql]) => normalizeSql(sql))
-            .find((sql) => sql.startsWith('INSERT INTO epg_programs'));
-        expect(insertProgramSql).toContain(
-            'ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET'
+    it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {
+        const moduleUrl = pathToFileURL(
+            resolve(
+                __dirname,
+                'test-stubs/epg-coverage-replacement-scenario.ts'
+            )
+        ).href;
+        const script = `import { mock } from 'node:test';
+            mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-03T12:00:00Z') });
+            const { runEpgCoverageReplacementScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgCoverageReplacementScenario();
+            process.stdout.write('RESULT:' + JSON.stringify(result));`;
+        const output = execFileSync(
+            createRequire(__filename)('electron'),
+            ['--input-type=module', '--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                timeout: 30000,
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TZ: 'Europe/Madrid',
+                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                },
+            }
         );
-    });
+        const resultLine = output
+            .split('\n')
+            .find((line) => line.startsWith('RESULT:'));
+        expect(resultLine).toBeDefined();
+        const result = JSON.parse(
+            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+        ) as EpgCoverageReplacementResult;
+
+        expect(result.revisedOverlapCount).toBe(0);
+        expect(result.revisedRows.map((row) => row.title)).toEqual([
+            'Harbor Forecast',
+            'Orchard Hour',
+            'Midnight Workshop',
+        ]);
+        expect(result.forwardOnlyRows.map((row) => row.title)).toEqual([
+            'Previous Day Finale',
+            'Morning Preview',
+        ]);
+        expect(result.zoneLessRows.map((row) => row.title)).toEqual([
+            'Earlier Slot',
+            'Corrected Slot',
+        ]);
+        expect(result.sparseRows.map((row) => row.title)).toEqual([
+            'Day5 Revised',
+            'Day3 Cached',
+            'Day1 Cached',
+            'Today Show',
+        ]);
+        expect(result.sourceBRows.map((row) => row.title)).toEqual([
+            'Source B Show',
+        ]);
+        expect(result.orphanRows.map((row) => row.title)).toEqual([
+            'Kept Archive',
+        ]);
+        expect(result.gapTitles).toEqual([
+            ['Left Slot', 'Small Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Exact Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Long Gap Archive', 'Right Slot'],
+            ['Left Slot', 'Same-Day Gap Archive', 'Right Slot'],
+        ]);
+        expect(result.precisionTitles).toEqual([
+            'Exact Boundary',
+            'Subsecond Correction',
+        ]);
+        expect(result.invalidTitles).toEqual(['Valid Archive']);
+        expect(result.duplicateTitles).toEqual([
+            'Corrected Duration',
+            'Archived After Correction',
+        ]);
+        expect(result.legacyTitles).toEqual([
+            'Inside UTC Retention',
+            'Archive With Invalid End',
+            'Updated Legacy Schedule',
+            'Lowercase Correction',
+            'Whitespace Archive',
+            'Named Zone Archive',
+            'Short GMT Offset Archive',
+            'Annotated Zone Archive',
+        ]);
+        expect(result.repeatKeptProgrammeIds).toBe(true);
+        expect(result.ftsIntegrityOk).toBe(true);
+    }, 30000);
 });
 
 describe('EpgDatabaseClearOperation', () => {

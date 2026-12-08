@@ -645,6 +645,43 @@ try {
     }).toBe(true);
     await back();
 
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidScopedCheckpoints), true);
+    // A profile switch closes Media3 without revoking the outgoing checkpoint.
+    // Default must leave the other profile's checkpoint pending for recovery.
+    const scopedLaunch = await page.evaluate((url) => {
+        const id = crypto.randomUUID();
+        window.__scopedCheckpoint = null;
+        window.addEventListener('iptvnator:android-playback-checkpoint', event => {
+            if (event.detail.id === id) window.__scopedCheckpoint = event.detail;
+        });
+        window.TvShell.postMessage(JSON.stringify(['playNative', id, {
+            url, startTime: 8, checkpoint: {
+                profile: 'iptvnator',
+                personalScope: 'profile:11111111-1111-4111-8111-111111111111',
+                playlistId: 'synthetic-profile-source',
+                contentType: 'episode', contentXtreamId: 17, seriesXtreamId: 3,
+            },
+        }]));
+        return id;
+    }, origin + '/synthetic-ac3.mkv');
+    await waitNative();
+    await waitAudio();
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['finishNative', id])
+    ), scopedLaunch);
+    await page.waitForFunction(() => window.__scopedCheckpoint !== null);
+    const scopedCheckpoint = await page.evaluate(() => window.__scopedCheckpoint);
+    const launchContent = JSON.parse(scopedCheckpoint.content);
+    assert.equal(launchContent.personalScope, 'profile:11111111-1111-4111-8111-111111111111');
+    assert.equal(launchContent.playlistId, 'synthetic-profile-source');
+    assert.ok(scopedCheckpoint.positionMs >= 8000, 'The outgoing position survives the stop.');
+    assert.ok(adb('shell', 'run-as', app, 'cat', 'shared_prefs/native_playback_checkpoints.xml')
+        .includes(scopedLaunch), "Default cannot acknowledge another profile's checkpoint.");
+    // Remove only this synthetic fixture after checking durable retention.
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['acknowledgeNativePlaybackCheckpoint', id])
+    ), scopedLaunch);
+
     const playlistId = 'synthetic-reload-' + randomUUID();
     const beforeRotation = await page.evaluate(() => ({
         width: window.innerWidth,

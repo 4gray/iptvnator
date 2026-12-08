@@ -4,7 +4,10 @@ import {
     type FavoriteResult,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoritesSyncClient } from './favorites-sync-client';
-import { FavoriteSupersededError } from './favorites-sync-errors';
+import {
+    FavoriteRequestError,
+    FavoriteSupersededError,
+} from './favorites-sync-errors';
 export async function refreshFavoriteSources(
     client: FavoritesSyncClient,
     sourceIds: string[]
@@ -20,10 +23,13 @@ export async function deliverFavorites(
     this: FavoritesSyncClient
 ): Promise<void> {
     const generation = this.generation();
+    const refused = new Set<string>();
     let failure: { error: unknown } | undefined;
     for (const intent of await this.store.pending()) {
         this.current(generation);
         if (
+            refused.has(intent.address.scope) ||
+            intent.address.instanceId !== this.options.instanceId ||
             intent.consentGeneration !== generation ||
             this.contexts.get(intent.address.sourceId)?.sourceIncarnation !==
                 intent.address.sourceIncarnation
@@ -53,6 +59,11 @@ export async function deliverFavorites(
                 throw new Error('Invalid favorite receipt');
         } catch (error) {
             if (error instanceof FavoriteSupersededError) throw error;
+            if (error instanceof FavoriteRequestError && error.refusal) {
+                // One scope's refusal never blocks the others.
+                refused.add(intent.address.scope);
+                continue;
+            }
             failure ??= { error };
             continue; // Durable intent stays queued for reconnect/restart.
         }

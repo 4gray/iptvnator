@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     afterRenderEffect,
+    computed,
     effect,
     inject,
     input,
@@ -52,6 +53,11 @@ export class PlayerTimelineComponent {
 
     readonly formatTime = formatTime;
     readonly unknownTime = UNKNOWN_TIME_TEXT;
+    // Reserve room for the longest clock text so scrub previews cannot move the bar.
+    // The remaining clock rounds up and also needs space for its minus sign.
+    readonly clockColumns = computed(
+        () => formatTime(Math.ceil(this.timeline().duration())).length
+    );
 
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =

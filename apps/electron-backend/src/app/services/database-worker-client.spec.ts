@@ -87,6 +87,7 @@ describe('DatabaseWorkerClient', () => {
                     '/mock/resources/app.asar.unpacked/node_modules',
                 ],
                 parentalLockActive: false,
+                epgSearchOnly: false,
             },
         });
 
@@ -444,6 +445,91 @@ describe('DatabaseWorkerClient', () => {
 
         await client.shutdown();
         await result;
+    });
+
+    it('discards search requests on exit and never restarts that worker', async () => {
+        const client = new DatabaseWorkerClient(undefined, 'epg-search');
+        const options = { epgDatabasePath: '/synthetic/profile/iptvnator.db' };
+        const request = client.request('DB_SEARCH_EPG_PROGRAMS', {}, options);
+        const rejected = expect(request).rejects.toThrow(
+            'Database worker shut down'
+        );
+
+        expect(jest.requireMock('worker_threads').Worker).toHaveBeenLastCalledWith(
+            expect.any(URL),
+            {
+                workerData: expect.objectContaining({
+                    epgSearchOnly: true,
+                    epgDatabasePath: options.epgDatabasePath,
+                }),
+            }
+        );
+        await client.shutdown(true);
+        await rejected;
+        await expect(
+            client.request('DB_SEARCH_EPG_PROGRAMS', {}, options)
+        ).rejects.toThrow('Database worker shut down');
+        expect(mockWorkerInstances).toHaveLength(1);
+    });
+
+    it('replaces an EPG search worker when the open database file changes', async () => {
+        const client = new DatabaseWorkerClient(undefined, 'epg-search');
+        clients.push(client);
+        const first = client.request('DB_SEARCH_EPG_PROGRAMS', {}, {
+            epgDatabasePath: '/synthetic/first/iptvnator.db',
+        });
+        const rejected = expect(first).rejects.toThrow('Database worker shut down');
+        const secondPath = '/synthetic/second/iptvnator.db';
+        const second = client.request('DB_SEARCH_EPG_PROGRAMS', {}, {
+            epgDatabasePath: secondPath,
+        });
+        const rejectedOnQuit = expect(second).rejects.toThrow('Database worker shut down');
+
+        await rejected;
+        expect(mockWorkerInstances[0].terminate).toHaveBeenCalledTimes(1);
+        expect(jest.requireMock('worker_threads').Worker).toHaveBeenLastCalledWith(
+            expect.any(URL),
+            { workerData: expect.objectContaining({ epgDatabasePath: secondPath }) }
+        );
+        await client.shutdown();
+        await rejectedOnQuit;
+    });
+
+    it('omits EPG search terms and results from database tracing', async () => {
+        const originalFlag = process.env['IPTVNATOR_TRACE_DB'];
+        const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        process.env['IPTVNATOR_TRACE_DB'] = '1';
+        const client = new DatabaseWorkerClient(undefined, 'epg-search');
+        clients.push(client);
+
+        try {
+            const request = client.request(
+                'DB_SEARCH_EPG_PROGRAMS',
+                { term: 'synthetic private search term', limit: 50 },
+                { epgDatabasePath: '/synthetic/profile/iptvnator.db' }
+            );
+            const worker = mockWorkerInstances[0];
+            worker.emit('message', { type: 'ready' });
+            await flushPromises();
+
+            const message = worker.postMessage.mock.calls[0][0];
+            worker.emit('message', {
+                type: 'response',
+                requestId: message.requestId,
+                success: true,
+                result: [{ title: 'synthetic private programme title' }],
+            });
+            await request;
+
+            const logs = log.mock.calls.flat().join(' ');
+            expect(logs).toContain('DB_SEARCH_EPG_PROGRAMS');
+            expect(logs).not.toContain('synthetic private search term');
+            expect(logs).not.toContain('synthetic private programme title');
+        } finally {
+            if (originalFlag === undefined) delete process.env['IPTVNATOR_TRACE_DB'];
+            else process.env['IPTVNATOR_TRACE_DB'] = originalFlag;
+            log.mockRestore();
+        }
     });
 
     it('posts the deferred title index build once the worker is ready', async () => {

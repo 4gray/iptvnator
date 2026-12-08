@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { Location } from '@angular/common';
 import {
     Component,
@@ -171,7 +172,63 @@ describe('StalkerSearchComponent playback session key', () => {
         fixture = TestBed.createComponent(StalkerSearchComponent);
     });
 
-    afterEach(() => fixture?.destroy());
+    afterEach(() => {
+        fixture?.destroy();
+        setActivePersonalScope('shared');
+    });
+
+    it('clears and reloads a mounted Search Resume position when profiles switch', async () => {
+        const positions = TestBed.inject(PORTAL_PLAYBACK_POSITIONS);
+        const incoming = deferred<
+            import('@iptvnator/shared/interfaces').PlaybackPositionData | null
+        >();
+        jest.mocked(positions.getPlaybackPosition)
+            .mockResolvedValueOnce({
+                playlistId: 'playlist|one',
+                contentXtreamId: 42,
+                contentType: 'vod',
+                positionSeconds: 120,
+                durationSeconds: 300,
+            })
+            .mockReturnValueOnce(incoming.promise);
+        const favorites = jest.spyOn(
+            TestBed.inject(PlaylistsService),
+            'getPortalFavorites'
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+        favorites.mockClear();
+        const component = fixture.componentInstance;
+        component.selectedFilterType.set('vod');
+        component.selectItem({
+            id: '42',
+            name: 'Synthetic movie',
+            cmd: '/media/file_42.mpg',
+        });
+        await flushMicrotasks();
+        expect(component.selectedVodPosition()?.positionSeconds).toBe(120);
+        component.inlinePlayback.set({
+            streamUrl: 'https://media.example.test/movie',
+            title: 'Synthetic movie',
+        });
+        component.isSelectedVodFavorite.set(true);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(component.selectedVodPosition()).toBeNull();
+        expect(component.inlinePlayback()).toBeNull();
+        expect(component.isSelectedVodFavorite()).toBe(false);
+        incoming.resolve({
+            playlistId: 'playlist|one',
+            contentXtreamId: 42,
+            contentType: 'vod',
+            positionSeconds: 60,
+            durationSeconds: 300,
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(favorites).toHaveBeenCalled();
+        expect(component.selectedVodPosition()?.positionSeconds).toBe(60);
+    });
 
     it('owns the original item identity and threads it unchanged through payload replacement', () => {
         const first = {

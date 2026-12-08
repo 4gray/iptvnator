@@ -1,6 +1,6 @@
 import { epgLogger } from '../util/epg-logger';
 import { epgSourceGeneration, requestEpgSource } from './epg-source-generation';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
 import * as schema from '../database/schema';
@@ -54,7 +54,12 @@ export async function checkEpgFreshness(
             const result = await db
                 .select({ updatedAt: schema.epgChannelSources.updatedAt })
                 .from(schema.epgChannelSources)
-                .where(eq(schema.epgChannelSources.sourceUrl, url))
+                .where(
+                    and(
+                        eq(schema.epgChannelSources.sourceUrl, url),
+                        isNotNull(schema.epgChannelSources.updatedAt)
+                    )
+                )
                 .limit(1);
 
             const isFresh =

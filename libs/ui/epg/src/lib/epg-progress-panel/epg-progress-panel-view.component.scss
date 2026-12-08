@@ -74,14 +74,14 @@
     // Never scroll sideways: every row truncates or wraps instead.
     overflow: hidden auto;
     overscroll-behavior: contain;
-    padding: 4px 0;
+    padding: var(--app-space-1) 0;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
 }
 
 .import-item {
-    padding: 6px 10px;
+    padding: var(--app-space-1-5) var(--app-space-2-5);
     transition: background 0.15s ease;
     position: relative;
 
@@ -96,8 +96,8 @@
     .item-header {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 4px;
+        gap: var(--app-space-2);
+        margin-bottom: var(--app-space-1);
 
         mat-icon {
             font-size: 16px;
@@ -192,8 +192,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
-    padding-left: 24px;
+    gap: var(--app-space-1) var(--app-space-1-5);
+    padding-left: var(--app-space-6);
     min-height: 20px;
 
     .phase-label {
@@ -228,8 +228,8 @@
 }
 
 .queue-section {
-    margin: 2px 0 0;
-    padding: 6px 10px 8px;
+    margin: var(--app-space-0-5) 0 0;
+    padding: var(--app-space-1-5) var(--app-space-2-5) var(--app-space-2);
     border-top: 1px solid var(--app-separator);
 
     // When queue is the only content (no active imports above),
@@ -244,8 +244,8 @@
 .queue-header {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
+    gap: var(--app-space-1-5);
+    margin-bottom: var(--app-space-1);
     font-size: var(--app-text-xs);
     font-weight: 600;
     color: var(--app-muted-color);
@@ -263,14 +263,14 @@
 .queue-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .queue-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 3px 6px;
+    gap: var(--app-space-2);
+    padding: 3px var(--app-space-1-5);
     border-radius: 6px;
     color: var(--app-muted-color);
 

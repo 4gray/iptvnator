@@ -966,7 +966,7 @@ public class MainActivity extends ComponentActivity {
     private void updateNativePlaybackAvailability() {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
-            + ";window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
+            + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
     void playNative(String id, Object payload) {
@@ -1006,6 +1006,12 @@ public class MainActivity extends ComponentActivity {
         result.run();
     }
 
+    /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
+    void finishNative(String id) {
+        if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id))
+            finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;
@@ -1013,7 +1019,7 @@ public class MainActivity extends ComponentActivity {
         finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
-    private void deliverNativePlaybackCheckpoint() {
+    void deliverNativePlaybackCheckpoint() {
         if (!pageReady || webView == null || SettingsActivity.dataCleared) return;
         // A fallback port uses a different WebView data store.
         List<JSONObject> checkpoints = nativePlaybackCheckpoints.forOrigin(bridgeOrigin);
