@@ -292,6 +292,78 @@ test.describe('household profiles @self-hosted', () => {
         }
     });
 
+    for (const rememberedKids of [true, false]) {
+        test(`requires the parental PIN after directly reloading the picker with the ordinary lock off (remembered kids: ${rememberedKids})`, async ({
+            browser,
+        }) => {
+            const page = await newServerPage(browser, PROFILES_BACKEND_URL);
+            try {
+                await pickAtStart(page, ids.ana);
+                await setParentalPin(page);
+                // Turning the ordinary lock off keeps its PIN. Kids profiles must
+                // still force the lock, including on a cold picker entry.
+                const toggle = page.locator(
+                    '[data-test-id="parental-lock-enabled"] button[role="switch"]'
+                );
+                await toggle.click();
+                await page.getByTestId('parental-lock-pin').fill(PIN);
+                await page.getByTestId('parental-lock-pin-submit').click();
+                await expect(toggle).toHaveAttribute('aria-checked', 'false');
+                await switchTo(page, ids.kai);
+                await expect(switcher(page)).toHaveAccessibleName(
+                    /Synthetic Kai/
+                );
+
+                for (const entry of ['direct', 'reload']) {
+                    // A missing hint must not bypass enforcement when the runtime
+                    // restores a kids profile from its saved active-profile ID.
+                    if (!rememberedKids)
+                        await page.evaluate((serverId) => {
+                            localStorage.removeItem(
+                                `iptvnator-server:${serverId}:kids-last-v1`
+                            );
+                        }, instanceId);
+                    if (entry === 'direct')
+                        await page.goto(
+                            '/profile-picker?returnUrl=/workspace/sources'
+                        );
+                    else await page.reload();
+                    await expect(
+                        page.getByTestId(`profile-tile-${ids.kai}`)
+                    ).toHaveAttribute('aria-current', 'true');
+                }
+                await page.getByTestId(`profile-tile-${ids.ana}`).click();
+                await expect(
+                    page.getByTestId('parental-lock-pin')
+                ).toBeVisible();
+                await page
+                    .getByRole('button', { name: 'Cancel', exact: true })
+                    .click();
+                await expect(page).toHaveURL(/\/profile-picker/);
+                await expect(
+                    page.getByTestId(`profile-tile-${ids.kai}`)
+                ).toHaveAttribute('aria-current', 'true');
+
+                // Default must be protected too; only the correct PIN may leave.
+                await page.getByTestId('profile-tile-default').click();
+                await page.getByTestId('parental-lock-pin').fill('1357');
+                await page.getByTestId('parental-lock-pin-submit').click();
+                await expect(
+                    page.getByTestId('parental-lock-pin-error')
+                ).toBeVisible();
+                await expect(page).toHaveURL(/\/profile-picker/);
+                await page.getByTestId('parental-lock-pin').fill(PIN);
+                await page.getByTestId('parental-lock-pin-submit').click();
+                await expect(page).toHaveURL(/\/workspace\/sources/);
+                await expect(switcher(page)).not.toHaveAccessibleName(
+                    /Synthetic Kai/
+                );
+            } finally {
+                await page.context().close();
+            }
+        });
+    }
+
     test('keeps the lock forced on a slow start after a kids profile', async ({
         browser,
     }) => {

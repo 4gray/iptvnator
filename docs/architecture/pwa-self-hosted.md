@@ -1930,8 +1930,12 @@ no valid last profile, or a last profile that has a PIN). It asks once per sessi
 It never blocks: an error, an offline server or no answer within 1.5 seconds
 (`PROFILES_GUARD_TIMEOUT_MS`) lets the user in as Default. The runtime loads lazily
 and only for a device with a connected server, so the static code on the start-up
-path stays small. `/profile-picker` itself needs a connected server, and a server that has
-no profiles shows the picker's "continue" state rather than a spinner.
+path stays small. `/profile-picker` itself needs a connected server. On a direct visit
+or reload, its route guard applies the remembered kids lock synchronously and the
+picker creates `ProfilesKidsLock` before a profile can be chosen. Restored kids
+profiles therefore require the parental PIN to leave even when the ordinary lock
+setting is off or the remembered kids flag is missing. A server that has no profiles
+shows the picker's "continue" state rather than a spinner.
 Settings > Profiles waits for the server's answer before a direct visit to its
 URL can be redirected away: the section counts as available while a connected
 server has not answered.
