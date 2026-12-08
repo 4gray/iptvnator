@@ -92,6 +92,7 @@ describe('watched history', () => {
     const active = signal(true);
     const expanded = signal(false);
     const page = signal(1);
+    const searchTerm = signal('');
     const catalog = signal(new Map<number, DashboardSeriesEpisodes>());
     const read = jest.fn<Promise<PlaybackPositionData[]>, [string]>();
     const request = jest.fn();
@@ -100,7 +101,13 @@ describe('watched history', () => {
 
     function create() {
         return TestBed.runInInjectionContext(() =>
-            createWatchedHistory({ items: rows, active, expanded, page })
+            createWatchedHistory({
+                items: rows,
+                active,
+                expanded,
+                page,
+                searchTerm,
+            })
         );
     }
 
@@ -117,6 +124,7 @@ describe('watched history', () => {
         active.set(true);
         expanded.set(false);
         page.set(1);
+        searchTerm.set('');
         catalog.set(new Map());
         read.mockReset().mockResolvedValue([]);
         request.mockReset();
@@ -139,6 +147,69 @@ describe('watched history', () => {
                 },
             ],
         });
+    });
+
+    it('searches series beyond the first lookup page', async () => {
+        rows.set(Array.from({ length: 25 }, (_, i) => item(i + 1, 'series')));
+        read.mockResolvedValue(
+            Array.from({ length: 25 }, (_, i) => episodePosition(i + 1, 1))
+        );
+        catalog.set(
+            new Map(
+                Array.from({ length: 25 }, (_, i) => [
+                    i + 1,
+                    episodes(i + 1, 1),
+                ])
+            )
+        );
+        expanded.set(true);
+        searchTerm.set('Title 25');
+        const history = create();
+        await settle();
+        expect(history.items().map((row) => row.xtreamId)).toEqual([25]);
+    });
+
+    it('does not reinterpret a typed Xtream series ID as another series episode', async () => {
+        rows.set([item(42, 'series')]);
+        read.mockResolvedValue([
+            position(42, 100, {
+                contentType: 'episode',
+                seriesXtreamId: 99,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            }),
+        ]);
+        catalog.set(
+            new Map([
+                [
+                    99,
+                    {
+                        status: 'loaded',
+                        seasons: {
+                            '1': [
+                                { id: '42', season: 1, episode_num: 1 },
+                            ] as XtreamSerieEpisode[],
+                        },
+                    },
+                ],
+            ])
+        );
+        const history = create();
+        await settle();
+        expect(history.items()).toEqual([]);
+    });
+
+    it('clears watched results when the active profile changes on the same playlist', async () => {
+        rows.set([item(1)]);
+        read.mockResolvedValue([position(1, 100)]);
+        const history = create();
+        await settle();
+        expect(history.items()).toHaveLength(1);
+        read.mockResolvedValue([]);
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(history.items()).toEqual([]);
+        await settle();
+        expect(history.items()).toEqual([]);
     });
 
     it('includes only finished movies and keeps history order and scope', async () => {
@@ -194,21 +265,6 @@ describe('watched history', () => {
         );
         await settle();
         expect(history.items()).toEqual([]);
-    });
-
-    it('opens the parent series for legacy episode-keyed Xtream history', async () => {
-        rows.set([item(101, 'series')]);
-        catalog.set(new Map([[1, episodes(1, 1)]]));
-        read.mockResolvedValue([episodePosition(1, 1)]);
-        const history = create();
-        await settle();
-
-        expect(history.items()).toEqual([
-            expect.objectContaining({
-                xtreamId: 1,
-                uid: 'xtream::demo-a::series:1',
-            }),
-        ]);
     });
 
     it('limits the preview and requests the next batch only from the full view', async () => {

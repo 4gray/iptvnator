@@ -364,6 +364,9 @@ export class GlobalCollectionRouteComponent {
         active: this.isRecent,
         expanded: this.watchedExpanded,
         page: this.watchedPage,
+        searchTerm: computed(
+            () => this.collection()?.workspaceSearchTerm() ?? ''
+        ),
         items: computed(() => this.collection()?.scopedItems() ?? EMPTY_ITEMS),
     });
     readonly watchedLinkParams = computed(() => {

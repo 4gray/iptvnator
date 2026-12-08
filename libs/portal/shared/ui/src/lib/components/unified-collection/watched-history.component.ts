@@ -20,6 +20,7 @@ import { ContentRailShellComponent } from '../content-rail-shell/content-rail-sh
 
 @Component({
     selector: 'app-watched-history',
+    host: { '[attr.aria-busy]': 'loading()' },
     templateUrl: './watched-history.component.html',
     styleUrl: './watched-history.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

@@ -10,14 +10,15 @@ import {
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
-    buildXtreamCollectionUid,
     isPortalPlaybackWatched,
     PORTAL_PLAYBACK_POSITIONS,
     type UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { normalizeStalkerEntityIdAsNumber } from '@iptvnator/portal/stalker/data-access';
+import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
+    foldSearchText,
     isCatalogUnavailable,
     isStalkerSeriesItem,
     type PlaybackPositionData,
@@ -49,6 +50,7 @@ interface WatchedHistoryOptions {
     readonly active: Signal<boolean>;
     readonly expanded: Signal<boolean>;
     readonly page: Signal<number>;
+    readonly searchTerm?: Signal<string>;
 }
 
 interface HistorySeries {
@@ -101,9 +103,11 @@ function watchedCandidates(
         const parentKey = seriesPlaybackPositionMapKey(item.playlistId, id);
         const indexedNewest =
             playback.newestBySeries.get(parentKey) ??
-            playback.byContent.get(
-                playbackPositionMapKey(item.playlistId, id, 'episode')
-            );
+            (item.sourceType === 'stalker'
+                ? playback.byContent.get(
+                      playbackPositionMapKey(item.playlistId, id, 'episode')
+                  )
+                : undefined);
         const parentId = indexedNewest?.seriesXtreamId;
         if (!indexedNewest || parentId == null) continue;
         const request = createDashboardSeriesEpisodesRequest(
@@ -146,20 +150,8 @@ function watchedCandidates(
             continue;
         }
         seen.add(key);
-        const detailItem =
-            item.sourceType === 'xtream' && item.xtreamId !== parentId
-                ? {
-                      ...item,
-                      uid: buildXtreamCollectionUid(
-                          item.playlistId,
-                          'series',
-                          parentId
-                      ),
-                      xtreamId: parentId,
-                  }
-                : item;
         candidates.push({
-            item: detailItem,
+            item,
             series: { request, newest, positions, checkOtherCatalogs },
         });
     }
@@ -205,6 +197,7 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
     effect((onCleanup) => {
         const ids = playlistIds();
         const revision = invalidation();
+        const generation = personalScopeGeneration();
         if (!ids.length) {
             batch.set(null);
             return;
@@ -217,7 +210,8 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
             if (
                 current &&
                 playlistIds() === ids &&
-                invalidation() === revision
+                invalidation() === revision &&
+                personalScopeGeneration() === generation
             ) {
                 batch.set({ ids, playback, round: ++round });
             }
@@ -225,10 +219,19 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
     });
 
     destroyRef.onDestroy(observeActivityChanges(refresh));
+    const resetForProfile = () => {
+        batch.set(null);
+        refresh();
+    };
     window.addEventListener('iptvnator-history-changed', refresh);
-    destroyRef.onDestroy(() =>
-        window.removeEventListener('iptvnator-history-changed', refresh)
-    );
+    window.addEventListener('iptvnator-profile-switched', resetForProfile);
+    destroyRef.onDestroy(() => {
+        window.removeEventListener('iptvnator-history-changed', refresh);
+        window.removeEventListener(
+            'iptvnator-profile-switched',
+            resetForProfile
+        );
+    });
 
     const loaded = computed(() => {
         const value = batch();
@@ -253,7 +256,12 @@ export function createWatchedHistory(options: WatchedHistoryOptions) {
         const limit = full ? options.page() * PAGE_LOOKUPS : PREVIEW_LOOKUPS;
         let pending = false;
         let hasMore = false;
+        const query = full
+            ? foldSearchText(options.searchTerm?.().trim() ?? '')
+            : '';
         for (const candidate of candidates()) {
+            if (query && !foldSearchText(candidate.item.name).includes(query))
+                continue;
             if (candidate.series) {
                 if (requests.length >= limit) {
                     hasMore = true;

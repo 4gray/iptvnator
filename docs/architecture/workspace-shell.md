@@ -137,7 +137,11 @@ dashboard's [series list cache](workspace-dashboard.md#data-flow). It checks up
 to twelve series in the preview and checks the full view in batches of twenty.
 Unknown progress or episode lists stay out of Watched. When the preview has
 only unchecked candidates beyond its lookup budget, its entry point remains
-available as a link in the history header.
+available as a link in the history header. Full-view search filters candidates
+before the lookup budget is applied. Profile switches clear the projection and
+reject late progress reads from the previous profile. List offsets are restored
+after loading; a new search or user interaction cancels a pending restoration.
+Existing provider progress IDs and backup formats remain unchanged.
 
 ## Shell Structure
 

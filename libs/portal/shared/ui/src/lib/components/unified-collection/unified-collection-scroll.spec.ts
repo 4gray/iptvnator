@@ -40,3 +40,25 @@ it('restores the watched rail and history grid offsets after the list remounts',
     expect(scroller('grid').scrollTop).toBe(275);
     expect(scroller('rail').scrollLeft).toBe(140);
 });
+
+it('does not reapply a pending offset after the user scrolls while the list loads', () => {
+    window.history.replaceState({}, document.title);
+    const fixture = TestBed.createComponent(ScrollFixtureComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const grid = host.querySelector<HTMLElement>(
+        '[data-collection-scroll="grid"]'
+    )!;
+    grid.scrollTop = 275;
+    fixture.componentInstance.scroll.commit();
+    grid.setAttribute('aria-busy', 'true');
+    grid.scrollTop = 0;
+    fixture.componentInstance.scroll.restore();
+    fixture.detectChanges();
+    expect(grid.scrollTop).toBe(0);
+    grid.dispatchEvent(new Event('wheel', { bubbles: true }));
+    grid.scrollTop = 80;
+    grid.removeAttribute('aria-busy');
+    fixture.detectChanges();
+    expect(grid.scrollTop).toBe(80);
+});

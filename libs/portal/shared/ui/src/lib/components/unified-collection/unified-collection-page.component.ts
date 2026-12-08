@@ -10,7 +10,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
     AfterContentInit,
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     computed,
     contentChild,
@@ -43,11 +42,9 @@ import {
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
     queryParamSignal,
-    routeParamSignal,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import {
-    CollectionLoadRequest,
     CollectionMode,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
@@ -71,8 +68,15 @@ import {
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
-import { setupCollectionLoad } from './unified-collection-load';
-import { createCollectionScopeState } from './unified-collection-scope';
+import {
+    setupCollectionLoad,
+    setupCollectionProfileSwitch,
+    createCollectionRequests,
+} from './unified-collection-load';
+import {
+    createCollectionScopeState,
+    injectCollectionPlaylistId,
+} from './unified-collection-scope';
 import { createCollectionScrollState } from './unified-collection-scroll';
 import { collectionSkeletonShowsEpg } from './unified-collection-skeleton';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
@@ -116,7 +120,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly changeDetector = inject(ChangeDetectorRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly notifications = inject(NotificationService);
@@ -129,14 +132,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
         (value ?? '').trim()
     );
-    private readonly routePlaylistId = routeParamSignal<string | undefined>(
-        this.route,
-        'id',
-        (value) => value ?? undefined
-    );
-    readonly playlistId = computed(
-        () => this.playlistIdInput() ?? this.routePlaylistId()
-    );
+    readonly playlistId = injectCollectionPlaylistId(this.playlistIdInput);
     private readonly viewStateHistory = new CollectionViewStateHistory();
 
     readonly isLoading = this.data.isLoading;
@@ -184,15 +180,14 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly onScopeChange = this.scopeState.select;
     readonly showScopeToggle = this.scopeState.showToggle;
     readonly effectiveScope = this.scopeState.effective;
-    readonly scopedItems = computed(() => {
-        const request = this.data.loadedRequest();
-        return request?.scope === this.effectiveScope() &&
-            (request.scope === 'all' ||
-                (request.playlistId === this.playlistId() &&
-                    request.portalType === this.portalType()))
-            ? this.allItems()
-            : EMPTY_ITEMS;
+    private readonly requests = createCollectionRequests({
+        scope: this.effectiveScope,
+        playlistId: this.playlistId,
+        portalType: this.portalType,
+        loaded: this.data.loadedRequest,
+        items: this.allItems,
     });
+    readonly scopedItems = this.requests.scopedItems;
     private readonly scrollState = createCollectionScrollState(
         this.hostElement
     );
@@ -206,21 +201,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
                 this.runtime.supportsProviderEpg,
         })
     );
-    private readonly requestedScope = computed<CollectionLoadRequest>(() => ({
-        scope: this.effectiveScope(),
-        playlistId: this.playlistId(),
-        portalType: this.portalType(),
-    }));
-    /**
-     * Scope of the rows on screen. Every action on them (Clear, drag
-     * reorder) uses this instead of `effectiveScope()`, which already names
-     * the requested scope while a reload is in flight — "This playlist"
-     * against global rows would delete other playlists' favorites or write
-     * foreign URLs into this playlist.
-     */
-    private readonly mutationRequest = computed(
-        () => this.data.loadedRequest() ?? this.requestedScope()
-    );
+    private readonly mutationRequest = this.requests.mutation;
 
     private readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
@@ -248,12 +229,20 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             (this.hasLive() || this.enableFavoriteFolders())
     );
 
-    private readonly loadEffect = setupCollectionLoad({
+    private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
-        portalType: this.portalType,
-        playlistId: this.playlistId,
-        scope: this.effectiveScope,
-        load: (request) => void this.loadData(request),
+        request: this.requests.requested,
+        load: (params) => this.data.load(params),
+        loadFolders: () => this.folderView.load(),
+        onLoaded: (items) => {
+            this.autoSelectContentType();
+            if (
+                this.pendingAutoOpenLiveItem() &&
+                items.some((item) => item.contentType === 'live')
+            ) {
+                this.selectedContentType.set('live');
+            }
+        },
     });
     private readonly viewStateSync = setupCollectionViewStateSync({
         history: this.viewStateHistory,
@@ -299,6 +288,14 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     });
 
     constructor() {
+        setupCollectionProfileSwitch({
+            resetFolders: () => this.folderView.resetForProfile(),
+            resetView: () => {
+                this.detailState.clear();
+                this.onLiveAutoOpenHandled();
+            },
+            reload: this.loadCurrentScope,
+        });
         setupClearCollectionViewCommand({
             mode: this.mode,
             selectedContentType: this.selectedContentType,
@@ -318,18 +315,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.viewStateSync.restore();
         this.detailState.syncFromHistory();
         this.scrollState.restore();
-    }
-
-    @HostListener('window:iptvnator-profile-switched')
-    onProfileSwitched(): void {
-        this.data.resetForProfile();
-        this.folderView.resetForProfile();
-        this.detailState.clear();
-        this.onLiveAutoOpenHandled();
-        // Destroy the previous profile's player even if the new list resolves
-        // before Angular's next render and contains the same channel.
-        this.changeDetector.detectChanges();
-        void this.loadCurrentScope();
     }
 
     @HostListener('window:iptvnator-history-changed')
@@ -441,29 +426,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private dropCurrentContentType(): void {
         this.data.dropContentType(this.selectedContentType());
         this.autoSelectContentType();
-    }
-
-    private loadCurrentScope(): Promise<void> {
-        return this.loadData({ mode: this.mode(), ...this.requestedScope() });
-    }
-
-    private async loadData(
-        params: CollectionLoadRequest & { mode: CollectionMode }
-    ): Promise<void> {
-        const stillCurrent = this.data.captureProfile();
-        const [items] = await Promise.all([
-            this.data.load(params),
-            this.folderView.load(),
-        ]);
-        if (!items || !stillCurrent() || this.allItems() !== items) return;
-
-        this.autoSelectContentType();
-        if (
-            this.pendingAutoOpenLiveItem() &&
-            items.some((item) => item.contentType === 'live')
-        ) {
-            this.selectedContentType.set('live');
-        }
     }
 
     /** Never moves off the tab an open inline detail belongs to. */
