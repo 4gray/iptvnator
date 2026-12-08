@@ -1005,9 +1005,10 @@ remain local when the meaning is explicit.
 - The workspace rail's footer holds the household profile switcher on a
   self-hosted server with profiles on: a 44px `nav-item` button, `app-region:
   no-drag`, showing the active profile's avatar, named by `aria-label`, that
-  opens a `mat-menu` of the other profiles and "Manage profiles". It sits in
-  the server-storage block, so a host without server storage renders no extra
-  DOM.
+  opens a `mat-menu` of the other profiles and "Manage profiles". It sits
+  after the server-storage status, not inside it, so it shows with a connected
+  server even where that status does not; a host without a connected server
+  renders no extra DOM.
 - While the rail is collapsed and nothing is playing, every live host renders
   `app-channel-list-hidden-state` (`@iptvnator/portal/shared/ui`) instead of
   the "select a channel" empty state: a title that says the list is hidden, a

@@ -2172,10 +2172,12 @@ refused.
 
 B2 makes the profiles UI visible.
 
-**Switcher.** A rail-footer avatar button with a `mat-menu`, inside the existing
-`serverState() !== 'inactive'` block of `WorkspaceShellRailComponent`, so a host
-without server storage renders no extra DOM (`launch/renderer.domMutationsToFirstCard`
-has no slack). It shows only when profiles are enabled, the server supports them, and at least two
+**Switcher.** A rail-footer avatar button with a `mat-menu` in
+`WorkspaceShellRailComponent`. It sits after the `serverState() !== 'inactive'`
+block, not inside it: the web app shows it with a connected server even where
+no server-storage status is shown. A host without a connected server renders no
+extra DOM, because the provider builds nothing until a server is connected
+(`launch/renderer.domMutationsToFirstCard` has no slack). It shows only when profiles are enabled, the server supports them, and at least two
 profiles exist (Default plus one more), matching the picker, which skips a lone Default. It
 is a `nav-item` button of 44 px with an `aria-label` naming the active profile and
 `app-region: no-drag`; the phone's sticky footer fits it at 375 px. The menu lists
