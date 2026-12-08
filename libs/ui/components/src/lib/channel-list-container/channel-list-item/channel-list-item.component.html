@@ -38,7 +38,8 @@
                 <img
                     class="channel-logo"
                     [src]="logo()"
-                    (error)="onLogoError($event)"
+                    [style.display]="logoFailed() ? 'none' : null"
+                    (error)="onLogoError()"
                     alt=""
                 />
             }

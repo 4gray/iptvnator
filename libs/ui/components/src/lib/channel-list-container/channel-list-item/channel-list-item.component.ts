@@ -43,7 +43,9 @@ import { favoriteIcon } from '../../app-icons/app-icons';
 })
 export class ChannelListItemComponent {
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
-    private readonly logoFailed = signal(false);
+    // Bound in the template, not set on the element: a recycled virtual row
+    // must show the next channel's logo again.
+    protected readonly logoFailed = signal(false);
     private readonly settingsStore = inject(SettingsStore);
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
 
@@ -177,11 +179,7 @@ export class ChannelListItemComponent {
         return !this.logo() || this.logoFailed();
     }
 
-    onLogoError(event: Event): void {
+    onLogoError(): void {
         this.logoFailed.set(true);
-        (event.target as HTMLImageElement | null)?.style.setProperty(
-            'display',
-            'none'
-        );
     }
 }
