@@ -508,6 +508,10 @@ shared-library source, browser-backend and non-desktop app changes skip full
 packaging. Electron main/preload/native code, Electron/native library paths,
 SQLite, packaging/runtime/release tooling, dependency manifests, project and
 TypeScript configuration, and unknown paths select the complete matrix.
+Known local preflight/resource-wrapper changes are exempt, including narrowly
+validated local-command and validation-target JSON edits; the shared
+[local-tooling scope policy](validation-map.md#fast-validation-before-expensive-pr-checks) describes the
+allowed fields and conservative fallback.
 An unavailable or empty comparison also selects packaging. The scope decision
 is summarized in the workflow. Website changes, including mixed PRs, retain
 the standalone AppStream check whenever packaging is skipped.

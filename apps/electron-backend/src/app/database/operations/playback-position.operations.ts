@@ -54,29 +54,24 @@ export async function savePlaybackPosition(
         updatedAt: sql`CURRENT_TIMESTAMP`,
     };
 
-    const existing = await db
-        .select()
-        .from(schema.playbackPositions)
-        .where(
-            and(
-                eq(schema.playbackPositions.playlistId, playlistId),
-                eq(
-                    schema.playbackPositions.contentXtreamId,
-                    data.contentXtreamId
-                ),
-                eq(schema.playbackPositions.contentType, data.contentType)
-            )
-        )
-        .limit(1);
-
-    if (existing.length > 0) {
-        await db
-            .update(schema.playbackPositions)
-            .set(values)
-            .where(eq(schema.playbackPositions.id, existing[0].id));
-    } else {
-        await db.insert(schema.playbackPositions).values(values);
-    }
+    await db
+        .insert(schema.playbackPositions)
+        .values(values)
+        .onConflictDoUpdate({
+            target: [
+                schema.playbackPositions.contentXtreamId,
+                schema.playbackPositions.playlistId,
+                schema.playbackPositions.contentType,
+            ],
+            set: {
+                seriesXtreamId: data.seriesXtreamId,
+                seasonNumber: data.seasonNumber,
+                episodeNumber: data.episodeNumber,
+                positionSeconds: data.positionSeconds,
+                durationSeconds: data.durationSeconds,
+                updatedAt: sql`CURRENT_TIMESTAMP`,
+            },
+        });
 
     return { success: true };
 }

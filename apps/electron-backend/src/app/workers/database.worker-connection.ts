@@ -71,6 +71,23 @@ export function getWorkerSqlite(): BetterSqlite3.Database {
     return sqlite;
 }
 
+/**
+ * Refreshes SQLite's query-planner statistics after bulk catalog mutations so
+ * queries on freshly imported portals pick category-driven plans immediately
+ * instead of waiting for app shutdown. Advisory only — never fails the caller.
+ */
+export function optimizeWorkerDatabase(): void {
+    if (!sqlite || isEpgSearchWorker) {
+        return;
+    }
+
+    try {
+        sqlite.pragma('optimize');
+    } catch {
+        // Advisory only; never block or fail a completed catalog mutation.
+    }
+}
+
 // IPTVNATOR_PERF_CAPTURE=1 with IPTVNATOR_PERF_COUNT_SQL=1 only: the main
 // process keeps the running total.
 const sqlStatementCount = isSqlStatementCountEnabled()

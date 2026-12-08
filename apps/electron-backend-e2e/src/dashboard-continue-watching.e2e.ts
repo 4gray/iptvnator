@@ -395,10 +395,10 @@ test.describe('Dashboard Continue Watching', () => {
             await switchUnifiedCollectionContent(page, 'Movies');
             const scope = page.locator('.scope-toggle');
             const thisPlaylist = scope.getByRole('radio', {
-                name: 'This playlist',
+                name: 'This source',
             });
             await expect(
-                scope.getByRole('radio', { name: 'All playlists' })
+                scope.getByRole('radio', { name: 'All sources' })
             ).toBeChecked();
             await expect(watchedRail).toContainText(finished.title);
             await expect(watchedRail).toContainText(halfway.title);
@@ -410,7 +410,7 @@ test.describe('Dashboard Continue Watching', () => {
                 })
             ).toBeVisible();
 
-            await switchUnifiedCollectionScope(page, 'This playlist');
+            await switchUnifiedCollectionScope(page, 'This source');
             await switchUnifiedCollectionContent(page, 'Live TV');
             await expect(watchedRail).toContainText(other.title);
             await expect(watchedRail).not.toContainText(finished.title);
@@ -467,7 +467,7 @@ test.describe('Dashboard Continue Watching', () => {
             }, finished.playlistId);
             await goToDashboard(page);
             await openGlobalRecent(page);
-            await switchUnifiedCollectionScope(page, 'All playlists');
+            await switchUnifiedCollectionScope(page, 'All sources');
             await watchedRail.getByRole('link', { name: 'See all' }).click();
             const scroller = watchedView.locator(
                 '[data-collection-scroll="watched"]'

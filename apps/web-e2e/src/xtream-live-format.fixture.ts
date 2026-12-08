@@ -47,7 +47,7 @@ export async function addLiveFormatPortal(page: Page) {
     await page.getByRole('link', { name: 'Live TV', exact: true }).click();
     const liveRail = page.locator('app-workspace-context-panel').filter({
         has: page.getByRole('heading', {
-            name: 'Live Categories',
+            name: 'Live categories',
             exact: true,
         }),
     });

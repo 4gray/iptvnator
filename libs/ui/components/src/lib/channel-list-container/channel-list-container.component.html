@@ -38,6 +38,7 @@
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('groups') {
@@ -70,6 +71,7 @@
                 (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (selectedGroupChange)="selectedGroupChange.emit($event)"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('favorites') {
