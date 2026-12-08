@@ -1587,7 +1587,11 @@ recovery cannot duplicate or resurrect an edit. Only outgoing wire addresses use
 the verified server incarnation, and received memberships map back to the same
 local rows. Unverified addresses are never sent. Ordinary edits and outbox flushes
 leave them local; the inventory-first refresh verifies the namespace after retiring
-changed or deleted sources. Allocation and verification update the shared context
+changed or deleted sources. A failed inventory refresh leaves binding and delivery
+blocked even if native IPC can independently reach favorites again; the runtime
+requires the source service's reconciled `connected` state before automatic
+refresh or manual import can proceed.
+Allocation and verification update the shared context
 cache inside a short IndexedDB read/write transaction, rechecking it after acquiring
 the transaction so concurrent renderers cannot allocate competing namespaces.
 Network requests stay outside this critical section; Web Locks are not required.

@@ -23,9 +23,17 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
     const backend = await startSourceSyncServer();
     let offline = false;
     let favoritesOffline = true;
+    let inventoryOffline = false;
+    let inventoryFailures = 0;
+    let favoriteRequests = 0;
     const proxy = createServer((incoming, outgoing) => {
+        const inventoryUnavailable =
+            inventoryOffline && incoming.url?.split('?')[0] === '/v1/sources';
+        if (inventoryUnavailable) inventoryFailures++;
+        if (incoming.url?.startsWith('/v1/favorites')) favoriteRequests++;
         if (
             offline ||
+            inventoryUnavailable ||
             (favoritesOffline && incoming.url?.startsWith('/v1/favorites'))
         ) {
             outgoing.writeHead(503, { 'Content-Type': 'application/json' });
@@ -144,7 +152,17 @@ test('saves an uncached Xtream favorite offline, survives Electron restart and s
         ).toBeVisible();
         offline = false;
         favoritesOffline = false;
+        inventoryOffline = true;
+        const requestsBeforeInventoryRecovery = favoriteRequests;
         await settings(desktop.mainWindow);
+        // Native IPC can reach favorites while the source inventory still fails.
+        // Wait for two real refresh attempts, not just a transient UI state.
+        await expect
+            .poll(() => inventoryFailures, { timeout: 20000 })
+            .toBeGreaterThanOrEqual(2);
+        expect(favoriteRequests).toBe(requestsBeforeInventoryRecovery);
+        expect(await list()).toHaveLength(0);
+        inventoryOffline = false;
         // The regular reconnect timer must deliver without a manual refresh.
         await expect
             .poll(
