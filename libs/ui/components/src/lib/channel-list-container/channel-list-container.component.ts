@@ -429,6 +429,19 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return this.visibleChannelList();
     });
 
+    /** Channels shown in All Channels: excludes both parental-locked and hidden groups. */
+    readonly allViewChannels = computed(() => {
+        const channels = this.visibleChannelList();
+        const hidden = this.hiddenGroupTitles();
+        if (hidden.length === 0) {
+            return channels;
+        }
+        const hiddenSet = new Set(hidden);
+        return channels.filter(
+            (channel) => !hiddenSet.has(channel.group?.title ?? '')
+        );
+    });
+
     /** Object with channels sorted by groups */
     readonly groupedChannels = computed(() =>
         groupChannelsByTitle(this.displayedChannels())

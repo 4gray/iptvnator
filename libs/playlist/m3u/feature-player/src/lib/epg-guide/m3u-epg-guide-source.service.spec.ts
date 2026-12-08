@@ -354,4 +354,20 @@ describe('M3uEpgGuideSourceService', () => {
         );
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
     });
+
+    it('falls back to all when the active group scope disappears from channels', () => {
+        service.setScope('group:News');
+        expect(service.scopeId()).toBe('group:News');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Channel a',
+        ]);
+
+        // Hidden/locked News group removed from host channels
+        channels.set([makeChannel('b', { name: 'Beta', group: 'Sports' })]);
+
+        expect(service.scopeId()).toBe('all');
+        expect(service.channels().map((channel) => channel.name)).toEqual([
+            'Beta',
+        ]);
+    });
 });

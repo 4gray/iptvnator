@@ -59,7 +59,12 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly scope = signal(SCOPE_ALL);
     private readonly languageTick = injectTranslationTick();
 
-    readonly scopeId = this.scope.asReadonly();
+    readonly scopeId = computed(() => {
+        const current = this.scope();
+        return this.scopes().some((scope) => scope.id === current)
+            ? current
+            : SCOPE_ALL;
+    });
 
     private readonly allChannels = computed(
         () => this.inputs()?.channels() ?? []
@@ -96,7 +101,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     });
 
     private readonly scopedChannels = computed(() => {
-        const scope = this.scope();
+        const scope = this.scopeId();
         const channels = this.allChannels();
         if (scope === SCOPE_FAVORITES) {
             const favorites = new Set(this.inputs()?.favoriteKeys() ?? []);
