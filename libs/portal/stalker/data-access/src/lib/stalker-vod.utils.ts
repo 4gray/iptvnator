@@ -13,6 +13,7 @@ import { PlaylistsService } from '@iptvnator/services';
 import {
     createStalkerVodItem,
     firstProviderText,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     readProviderRating,
@@ -62,7 +63,7 @@ export interface StalkerFavoriteToggleOptions {
 // Single definition, shared with the activity-item normalizer and the TMDB
 // hints reader: the dashboard has to reproduce the media type this predicate
 // picks here, and a second copy would drift away from it.
-export { isStalkerSeriesFlag, isStalkerSeriesItem };
+export { isStalkerInlineSeriesFlag, isStalkerSeriesFlag, isStalkerSeriesItem };
 
 export function normalizeStalkerSeriesFlag(
     value: unknown
@@ -140,6 +141,10 @@ function toStringOrFallback(value: unknown, fallback = ''): string {
     if (typeof value === 'string') return value;
     if (value === null || value === undefined) return fallback;
     return String(value);
+}
+
+function embeddedStalkerSeries(value: unknown): unknown[] | undefined {
+    return Array.isArray(value) ? value : undefined;
 }
 
 /**
@@ -242,12 +247,14 @@ export function buildStalkerSelectedVodItem(
     return {
         id: readStalkerVodId(item) ?? '',
         cmd: toStringOrFallback(item.cmd),
-        series: item.series,
+        series: embeddedStalkerSeries(item.series),
         has_files: item.has_files,
         use_http_tmp_link: item.use_http_tmp_link,
         use_load_balancing: item.use_load_balancing,
         is_series:
-            forceSeries || isStalkerSeriesFlag(item?.is_series)
+            forceSeries ||
+            isStalkerSeriesFlag(item?.is_series) ||
+            isStalkerInlineSeriesFlag(item?.series)
                 ? true
                 : undefined,
         video_id: item.video_id,
@@ -272,9 +279,11 @@ export function normalizeStalkerFavoriteItem(
         ...item,
         ...source,
     });
-    const normalizedIsSeries = normalizeStalkerSeriesFlag(
-        (item as StalkerVodSource).is_series ?? source.is_series
-    );
+    const sourceSeries = (item as StalkerVodSource).series ?? source.series;
+    const normalizedIsSeries =
+        normalizeStalkerSeriesFlag(
+            (item as StalkerVodSource).is_series ?? source.is_series
+        ) || (isStalkerInlineSeriesFlag(sourceSeries) ? true : undefined);
 
     return {
         ...item,
@@ -285,7 +294,7 @@ export function normalizeStalkerFavoriteItem(
                 (item as StalkerVodSource).cmd ?? source.cmd
             ),
             id: firstNonBlankStalkerIdText(item.stream_id, item.id, source.id),
-            series: (item as StalkerVodSource).series ?? source.series,
+            series: embeddedStalkerSeries(sourceSeries),
             is_series: normalizedIsSeries ? true : undefined,
             video_id: (item as StalkerVodSource).video_id ?? source.video_id,
             category_id:
@@ -303,9 +312,11 @@ export function normalizeStalkerVodDetailsItem(
     return {
         ...buildStalkerSelectedVodItem(item),
         info: createStalkerInfo(item),
-        is_series: normalizeStalkerSeriesFlag(item?.is_series)
-            ? true
-            : undefined,
+        is_series:
+            normalizeStalkerSeriesFlag(item?.is_series) ||
+            isStalkerInlineSeriesFlag(item?.series)
+                ? true
+                : undefined,
     };
 }
 

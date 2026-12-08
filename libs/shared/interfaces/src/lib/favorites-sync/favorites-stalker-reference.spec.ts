@@ -28,6 +28,20 @@ describe('historical Stalker favorite references', () => {
             })
         ).toEqual({ provider: 'stalker', kind: 'series', id: '42', mode });
     });
+    it('treats a scalar series attribute as a lazy series origin', () => {
+        expect(
+            stalkerFavoriteReference({
+                id: '42',
+                category_id: 'vod',
+                series: 'true',
+            })
+        ).toEqual({
+            provider: 'stalker',
+            kind: 'series',
+            id: '42',
+            mode: 'lazy',
+        });
+    });
     it.each(['true', ' TRUE ', '1'])(
         'keeps the supported radio marker %s',
         (radio) => {

@@ -150,6 +150,24 @@ describe('withStalkerFavorites', () => {
             );
         });
 
+        it('keeps an inline series marker in the VOD catalog', () => {
+            store.addToFavorites({
+                id: '88',
+                title: 'Inline Series',
+                category_id: '17',
+                series: true,
+            });
+
+            expect(playlistService.addPortalFavorite).toHaveBeenCalledWith(
+                'portal-1',
+                expect.objectContaining({
+                    id: '88',
+                    favoriteContentType: 'vod',
+                    series: true,
+                })
+            );
+        });
+
         it('falls back to the item id when no stream id is present', () => {
             store.addToFavorites({ id: '77', name: 'Channel' });
 
