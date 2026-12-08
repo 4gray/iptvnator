@@ -1,5 +1,5 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { KeyValue, TitleCasePipe } from '@angular/common';
+import { TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -66,9 +66,17 @@ import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
+const GROUP_SORT_STORAGE_KEY = 'm3u-groups-sort-mode';
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
+
+/** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
+function groupedChannelEntries(
+    grouped: ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+): Iterable<[string, Channel[]]> {
+    return grouped instanceof Map ? grouped.entries() : Object.entries(grouped);
+}
 
 interface GroupView {
     readonly channels: Channel[];
@@ -127,8 +135,10 @@ export class GroupsViewComponent {
     readonly groupSearchInput =
         viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
 
-    /** Grouped channels object */
-    readonly groupedChannels = input.required<{ [key: string]: Channel[] }>();
+    /** Grouped channels map or object */
+    readonly groupedChannels = input.required<
+        ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+    >();
     readonly searchTerm = input('');
     /**
      * The selected group's title / sort / collapse header over the channel
@@ -255,6 +265,12 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
+    readonly groupSortMode = signal<PlaylistChannelSortMode>(
+        restorePlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY)
+    );
+    readonly groupSortLabelKey = computed(() =>
+        getPlaylistChannelSortModeLabelKey(this.groupSortMode())
+    );
     readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
         restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
     );
@@ -388,14 +404,22 @@ export class GroupsViewComponent {
     }
 
     readonly allGroups = computed<GroupView[]>(() => {
-        const grouped = this.groupedChannels();
-        const groups = Object.entries(grouped).map(([key, channels]) => ({
-            channels,
-            count: channels.length,
-            key,
-        }));
+        const groups = Array.from(
+            groupedChannelEntries(this.groupedChannels()),
+            ([key, channels]) => ({
+                channels,
+                count: channels.length,
+                key,
+            })
+        );
 
-        return groups.sort(this.groupsComparator);
+        return [
+            ...sortPlaylistChannelItems(
+                groups,
+                this.groupSortMode(),
+                (group) => group.key
+            ),
+        ];
     });
 
     readonly visibleGroups = computed(() => {
@@ -519,7 +543,7 @@ export class GroupsViewComponent {
     private readonly groupKeyByChannelUrl = computed(() => {
         const groupKeys = new Map<string, string>();
 
-        for (const [groupKey, channels] of Object.entries(
+        for (const [groupKey, channels] of groupedChannelEntries(
             this.groupedChannels()
         )) {
             for (const channel of channels) {
@@ -633,7 +657,7 @@ export class GroupsViewComponent {
         ) {
             return;
         }
-        const groups =
+        const rawGroups =
             this.managementGroups() ??
             this.allGroups().map<GroupManagementDialogGroup>(
                 ({ key, count }) => ({
@@ -641,6 +665,13 @@ export class GroupsViewComponent {
                     count,
                 })
             );
+        const groups = [
+            ...sortPlaylistChannelItems(
+                rawGroups,
+                this.groupSortMode(),
+                (group) => group.key
+            ),
+        ];
         // Lock toggles only from a lock store that was read: a draft built
         // from the empty fail-closed snapshot would, if storage recovered by
         // Save, replace the real locks with nothing. Hidden groups stay
@@ -676,6 +707,11 @@ export class GroupsViewComponent {
                 this.lockedGroupTitlesChanged.emit(result.lockedGroupTitles);
             }
         });
+    }
+
+    setGroupSortMode(mode: PlaylistChannelSortMode): void {
+        this.groupSortMode.set(mode);
+        persistPlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY, mode);
     }
 
     setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
@@ -771,31 +807,6 @@ export class GroupsViewComponent {
         this.channelContextMenu().close();
         ChannelDetailsDialogComponent.open(this.dialog, channel);
     }
-
-    /**
-     * Comparator for sorting groups - numeric groups first, then alphabetical
-     */
-    readonly groupsComparator = (
-        a: KeyValue<string, Channel[]> | { key: string },
-        b: KeyValue<string, Channel[]> | { key: string }
-    ): number => {
-        const numA = parseInt(a.key.replace(/\D/g, ''), 10);
-        const numB = parseInt(b.key.replace(/\D/g, ''), 10);
-
-        if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
-            return numA - numB;
-        }
-
-        if (!Number.isNaN(numA) && Number.isNaN(numB)) {
-            return -1;
-        }
-
-        if (Number.isNaN(numA) && !Number.isNaN(numB)) {
-            return 1;
-        }
-
-        return a.key.localeCompare(b.key);
-    };
 
     private emitSidebarWidthRequest(
         navWidth: number,

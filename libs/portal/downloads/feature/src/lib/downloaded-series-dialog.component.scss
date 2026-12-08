@@ -18,7 +18,7 @@
 
 .downloaded-series-dialog__list {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -28,9 +28,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     min-height: 64px;
-    padding: 8px 10px 8px 12px;
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 10px;
     transition:
@@ -48,7 +49,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 4px 10px;
+    gap: var(--app-space-1) var(--app-space-2-5);
     min-width: 0;
 }
 
@@ -108,7 +109,7 @@ button:disabled {
 @media (max-width: 620px) {
     .downloaded-series-dialog__episode {
         grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
+        gap: var(--app-space-1-5);
     }
 
     .downloaded-series-dialog__actions {

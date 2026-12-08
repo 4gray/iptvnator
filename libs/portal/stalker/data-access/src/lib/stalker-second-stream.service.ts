@@ -53,7 +53,7 @@ import {
 } from './stores/utils';
 
 export function stalkerSecondStreamType(
-    item: UnifiedCollectionItem
+    item: Pick<UnifiedCollectionItem, 'contentType' | 'stalkerItem'>
 ): StalkerSearchContentType {
     const raw = item.stalkerItem as
         (StalkerVodSource & { favoriteContentType?: string }) | undefined;
@@ -205,7 +205,8 @@ export class StalkerSecondStreamService {
     async episodes(
         playlist: PlaylistMeta,
         item: UnifiedCollectionItem,
-        signal: AbortSignal
+        signal: AbortSignal,
+        options?: { refreshEmbedded?: boolean }
     ) {
         const type = stalkerSecondStreamType(item);
         const original = item.stalkerItem as StalkerVodSource;
@@ -271,22 +272,29 @@ export class StalkerSecondStreamService {
                       ),
                   () => !signal.aborted
               );
-        const series =
-            embedded && !original?.series?.length
-                ? await this.favorites.metadata(playlist, {
-                      ...original,
-                      info: original?.info ?? undefined,
-                      is_series: original?.is_series ?? undefined,
-                      id,
-                      favoriteContentType: type,
-                  })
-                : original;
+        let series = original;
+        if (
+            embedded &&
+            (options?.refreshEmbedded || !original?.series?.length)
+        ) {
+            const reference = {
+                ...original,
+                info: original?.info ?? undefined,
+                is_series: original?.is_series ?? undefined,
+                id,
+                favoriteContentType: type,
+            } as const;
+            series = options?.refreshEmbedded
+                ? await this.favorites.metadata(playlist, reference, signal)
+                : await this.favorites.metadata(playlist, reference);
+        }
         signal.throwIfAborted();
+        const seasons = mapRegularSeriesSeasons(
+            embedded ? series : null,
+            sortByNumericValue(rows)
+        );
         return mapRegularSeriesEpisodes(
-            mapRegularSeriesSeasons(
-                embedded ? series : null,
-                sortByNumericValue(rows)
-            ),
+            seasons,
             item.posterUrl ?? undefined,
             item.name,
             id,

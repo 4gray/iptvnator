@@ -39,8 +39,8 @@
     z-index: 6;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-4);
     background: rgba(12, 17, 25, 0.96);
     color: palette.$text;
     border: 1px solid rgba(palette.$text, 0.2);
@@ -58,10 +58,10 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: var(--app-space-1-5);
         flex-shrink: 0;
         min-height: 44px;
-        padding: 8px 12px;
+        padding: var(--app-space-2) var(--app-space-3);
         border: 0;
         border-radius: 6px;
         background: palette.$text;
@@ -81,7 +81,7 @@
 @include bp.width-below(phone) {
     .vjs-hls-wait {
         inset: 8px 8px auto;
-        padding: 10px;
+        padding: var(--app-space-2-5);
         flex-wrap: wrap;
     }
 }

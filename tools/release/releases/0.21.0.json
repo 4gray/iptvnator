@@ -1,0 +1,833 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.21.0",
+  "date": "2026-05-06",
+  "tag": "v0.21.0",
+  "publishedAt": "2026-05-06T20:36:52Z",
+  "source": {
+    "kind": "external",
+    "digest": "dcba343ac38c99c63916a268f7b4bca215eb049ca29274ff3772112f61f171e7",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.21.0",
+        "publishedAt": "2026-05-06T20:36:52Z",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "blog",
+        "kind": "website-post",
+        "url": "https://4gray.github.io/iptvnator/blog/v0-21-release-notes/",
+        "path": "apps/website/src/content/blog/v0-21-release-notes.mdx",
+        "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
+        "contentDigest": "07540f1903e9c3cf8690446120d189ee71ee58779a3ea867ea02922613e05713",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/ed6302c05956365ecc21a385f4d5bd3cee0d4fc8/apps/electron-backend/src/app/events/player.events.ts",
+        "path": "apps/electron-backend/src/app/events/player.events.ts",
+        "revision": "ed6302c05956365ecc21a385f4d5bd3cee0d4fc8",
+        "contentDigest": "9adfd59e0b28f294136dd2f9a4e1be791fbc3995ebbaf21f295baf01e465975a",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "playback",
+      "body": "Ship experimental Embedded MPV inside the macOS app with no separate installation. This release's embedded player is macOS-only and still has fullscreen and codec limitations.",
+      "issues": [
+        877
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "macOS Embedded MPV Player (Experimental)"
+        },
+        {
+          "source": "blog",
+          "section": "Embedded MPV on macOS (experimental)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "ui",
+      "body": "Independently collapse the live channel sidebar and EPG panel; collapsed state is shared across M3U, Xtream and Stalker live views.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Layout & Navigation"
+        },
+        {
+          "source": "blog",
+          "section": "Toggleable sidebars in Live TV"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "feature",
+      "area": "keyboard",
+      "body": "Switch the player in the command palette and access the five most recent actions.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Command Palette Improvements"
+        },
+        {
+          "source": "blog",
+          "section": "Command palette upgrades"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "fix",
+      "area": "favorites",
+      "body": "Do not mark live channels as favorites by default.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Favorites & Recently Viewed"
+        },
+        {
+          "source": "blog",
+          "section": "Favorites & Recently Viewed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Favorite channels directly from Recently Viewed.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Favorites & Recently Viewed"
+        },
+        {
+          "source": "blog",
+          "section": "Favorites & Recently Viewed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:6",
+      "type": "feature",
+      "area": "history",
+      "body": "Remove individual entries from Recently Viewed through the context menu.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Favorites & Recently Viewed"
+        },
+        {
+          "source": "blog",
+          "section": "Favorites & Recently Viewed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:7",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Rename GLOBAL Favorites to Favorites.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Favorites & Recently Viewed"
+        },
+        {
+          "source": "blog",
+          "section": "Favorites & Recently Viewed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:8",
+      "type": "fix",
+      "area": "playback",
+      "body": "Restore MPV/VLC custom-path fallback when a configured path is empty or invalid.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Playback & Playlist Management"
+        },
+        {
+          "source": "blog",
+          "section": "Playback & playlists"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:9",
+      "type": "fix",
+      "area": "m3u",
+      "body": "Restore manual refresh for file-based playlists and retain their file paths across refreshes.",
+      "issues": [
+        891
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Playback & Playlist Management"
+        },
+        {
+          "source": "blog",
+          "section": "Playback & playlists"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:10",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Choose XL, L or M channel covers.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / M3U"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:11",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Sort All Channels alphabetically or by original playlist order. This covers only the sorting part of the linked request.",
+      "issues": [
+        738
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / M3U"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:12",
+      "type": "fix",
+      "area": "m3u",
+      "body": "Improve the channel drag-and-drop ghost styling.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / M3U"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / M3U"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:13",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Improve handling of unavailable portals.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:14",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Add a clear button to the playlist form.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:15",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Fix search without a selected category.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Xtream"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / Xtream"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:16",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Fix the live channel list being limited to 14 items.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Module Improvements / Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Module-level changes / Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:17",
+      "type": "fix",
+      "area": "ui",
+      "body": "Improve category-count badges and No Results styling.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "UI & UX Improvements"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:18",
+      "type": "perf",
+      "area": "startup",
+      "body": "Improve loading times and favorite lookups.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Performance & Internal Improvements"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:19",
+      "type": "perf",
+      "area": "database",
+      "body": "Tune SQLite WAL settings for the application's workload.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Performance & Internal Improvements"
+        },
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:20",
+      "type": "internal",
+      "area": "settings",
+      "body": "Split Settings and additional facade logic into smaller components.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Performance & Internal Improvements"
+        },
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:21",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Add missing strings across supported languages.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Localization"
+        },
+        {
+          "source": "blog",
+          "section": "Localization"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:22",
+      "type": "fix",
+      "area": "downloads",
+      "body": "Fix Download Manager loading screens.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Other Fixes & Improvements"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:23",
+      "type": "fix",
+      "area": "history",
+      "body": "Fix resetting Recently Viewed for M3U.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Other Fixes & Improvements"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:24",
+      "type": "feature",
+      "area": "playback",
+      "body": "Optionally reuse an external VLC window through its RC interface instead of spawning a new window for every stream. VLC reuse is disabled in Flatpak even when the setting is enabled.",
+      "issues": [
+        893
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "Playback & playlists"
+        },
+        {
+          "source": "tagged-code",
+          "section": "shouldReuseVlcInstance, lines 177–182"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:25",
+      "type": null,
+      "area": "playback",
+      "body": "Document existing external IINA launch compatibility on macOS. This is a community configuration tip, not a new fully supported player integration; controls, position polling and reuse remain guaranteed only for MPV IPC.",
+      "issues": [
+        896
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "IINA on macOS — community tip"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest",
+        "type"
+      ]
+    },
+    {
+      "id": "history:26",
+      "type": "perf",
+      "area": "epg",
+      "body": "Batch current-programme lookups into one IPC and SQL query.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:27",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Avoid cloning the entire channel list on each EPG tick.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:28",
+      "type": "perf",
+      "area": "dashboard",
+      "body": "Use per-rail skeletons and lazy image loading on content cards.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:29",
+      "type": "perf",
+      "area": "xtream",
+      "body": "Stream portal-status results so one slow server does not block the rest.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "blog",
+          "section": "Performance & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

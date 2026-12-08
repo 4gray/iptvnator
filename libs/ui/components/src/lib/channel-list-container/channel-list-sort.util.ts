@@ -52,8 +52,8 @@ export function sortPlaylistChannelItems<T>(
 
     return [...items].sort((a, b) => {
         const result = CHANNEL_LIST_SORT_COLLATOR.compare(
-            getDisplayName(a) ?? '',
-            getDisplayName(b) ?? ''
+            (getDisplayName(a) ?? '').trim(),
+            (getDisplayName(b) ?? '').trim()
         );
         return mode === 'name-asc' ? result : -result;
     });

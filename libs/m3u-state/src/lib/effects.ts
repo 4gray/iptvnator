@@ -234,7 +234,9 @@ export class PlaylistEffects {
             withLatestFrom(this.#store.select(selectActivePlaylist)),
             map(([action, activePlaylist]) => {
                 const { channel } = action;
-                const parentalLaunch = this.captureExternalLaunch();
+                const parentalLaunch = action.skipExternalPlayback
+                    ? undefined
+                    : this.#captureExternalLaunch();
 
                 // Use modern EPG service to get channel programs
                 const channelId = resolveChannelEpgLookupKey(channel);
@@ -260,44 +262,52 @@ export class PlaylistEffects {
                         );
                     });
 
-                firstValueFrom(this.#storage.get(STORE_KEY.Settings)).then(
-                    (settings: any) => {
-                        const payload = buildExternalPlayerPayload(
-                            channel,
-                            channel.url,
-                            activePlaylist
-                        );
-                        if (!payload) {
-                            return;
-                        }
+                if (!action.skipExternalPlayback) {
+                    firstValueFrom(this.#storage.get(STORE_KEY.Settings)).then(
+                        (settings: any) => {
+                            const payload = buildExternalPlayerPayload(
+                                channel,
+                                channel.url,
+                                activePlaylist
+                            );
+                            if (!payload) {
+                                return;
+                            }
 
-                        if (
-                            shouldAutoLaunchExternalPlayer(
-                                settings,
-                                action.startPlayback,
-                                channel,
-                                VideoPlayer.MPV
-                            )
-                        ) {
-                            this.#dataService.sendIpcEvent(OPEN_MPV_PLAYER, {
-                                ...payload,
-                                parentalLaunch,
-                            });
-                        } else if (
-                            shouldAutoLaunchExternalPlayer(
-                                settings,
-                                action.startPlayback,
-                                channel,
-                                VideoPlayer.VLC
-                            )
-                        ) {
-                            this.#dataService.sendIpcEvent(OPEN_VLC_PLAYER, {
-                                ...payload,
-                                parentalLaunch,
-                            });
+                            if (
+                                shouldAutoLaunchExternalPlayer(
+                                    settings,
+                                    action.startPlayback,
+                                    channel,
+                                    VideoPlayer.MPV
+                                )
+                            ) {
+                                this.#dataService.sendIpcEvent(
+                                    OPEN_MPV_PLAYER,
+                                    {
+                                        ...payload,
+                                        parentalLaunch,
+                                    }
+                                );
+                            } else if (
+                                shouldAutoLaunchExternalPlayer(
+                                    settings,
+                                    action.startPlayback,
+                                    channel,
+                                    VideoPlayer.VLC
+                                )
+                            ) {
+                                this.#dataService.sendIpcEvent(
+                                    OPEN_VLC_PLAYER,
+                                    {
+                                        ...payload,
+                                        parentalLaunch,
+                                    }
+                                );
+                            }
                         }
-                    }
-                );
+                    );
+                }
 
                 return ChannelActions.setActiveChannelSuccess({
                     channel: action.channel,
@@ -369,7 +379,7 @@ export class PlaylistEffects {
             return;
         }
 
-        const parentalLaunch = this.captureExternalLaunch();
+        const parentalLaunch = this.#captureExternalLaunch();
         const settings: any = await firstValueFrom(
             this.#storage.get(STORE_KEY.Settings)
         );
@@ -393,7 +403,7 @@ export class PlaylistEffects {
         }
     }
 
-    private captureExternalLaunch() {
+    #captureExternalLaunch() {
         return this.#runtime.supportsManagedExternalPlayers
             ? this.#injector.get(ParentalLockExternalLaunches).capture()
             : undefined;

@@ -23,7 +23,7 @@
         @case ('all') {
             <app-all-channels-view
                 [canFavorite]="canFavorite()"
-                [channels]="displayedChannels()"
+                [channels]="allViewChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
                 [channelEpgMap]="channelEpgMap()"
@@ -85,6 +85,7 @@
                     [channelIconMap]="channelIconMap()"
                     [progressTick]="progressTick()"
                     [shouldShowEpg]="shouldShowEpg()"
+                    [itemSize]="itemSize()"
                     [openOnDoubleClick]="openStreamOnDoubleClick()"
                     [activeChannelUrl]="activeChannelUrl()"
                     (channelSelected)="onChannelSelected($event)"

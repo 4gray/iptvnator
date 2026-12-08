@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.1.0",
+  "date": "2020-09-12",
+  "tag": "v0.1.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "b27200bd9346a145fd7eb2d68fa65ccd8fffd601d99b17760decbe756d23f7b5"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:4e06ab8c8c9ebc65",
+      "type": "fix",
+      "area": null,
+      "body": "playlist upload for mac os [#6](https://github.com/4gray/iptvnator/issues/6) ([78ca56f](https://github.com/4gray/iptvnator/commit/78ca56f2b64ca61d7acdce0038d1210e99b07ffc))",
+      "issues": [
+        6
+      ],
+      "pullRequests": [],
+      "commits": [
+        "78ca56f2b64ca61d7acdce0038d1210e99b07ffc"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:1d6329e0fbbc79d0",
+      "type": "feature",
+      "area": null,
+      "body": "add new application icon ([0ce0b1f](https://github.com/4gray/iptvnator/commit/0ce0b1f1b5222470c79e666f6be92f507dc2f68d))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0ce0b1f1b5222470c79e666f6be92f507dc2f68d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:7c315cc7e38cf5c8",
+      "type": "feature",
+      "area": null,
+      "body": "open playlist from file system ([861e480](https://github.com/4gray/iptvnator/commit/861e480b7076fe0e02f96908f4f30ac626722a9a))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "861e480b7076fe0e02f96908f4f30ac626722a9a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

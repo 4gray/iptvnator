@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Ratchet for the web scales in `libs/ui/styles/_scales.scss` (type,
- * radius, elevation, z layers) and the viewport steps in
+ * radius, elevation, z layers, spacing) and the viewport steps in
  * `libs/ui/styles/_breakpoints.scss`. It counts the distinct literal values
  * the stylesheets still write for four properties, and the literal
  * `(min|max)-(width|height)` features of their `@media` queries, and fails
@@ -14,6 +14,11 @@ import { fileURLToPath } from 'node:url';
  * `13px`, `inset 0 0 0 1px var(--x)` and `1000` are literal;
  * `var(--app-text-sm)` and `controls.$radius-sm` are not. `0` and `none`
  * are not counted: they turn the property off rather than pick a step.
+ *
+ * Spacing (`padding`, `margin`, `gap`) is counted by declaration, not by
+ * distinct value: the 4px scale already covers the values, so the ratchet
+ * tracks how many declarations still write pixels instead of
+ * `--app-space-*` and lets that number only fall.
  *
  * It also enforces the type floor: no literal text size below 11px.
  *
@@ -45,7 +50,11 @@ export const CATEGORIES = {
     radius: /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/,
     zIndex: /^z-index$/,
     boxShadow: /^box-shadow$/,
+    spacing: /^(?:(?:padding|margin)(?:-[a-z-]+)?|(?:row-|column-)?gap)$/,
 };
+
+/** Categories counted by declaration rather than by distinct value. */
+export const COUNTED_BY_DECLARATION = new Set(['spacing']);
 
 /**
  * Every counted category: the four properties, then viewport widths and
@@ -201,9 +210,12 @@ export function findUndersized(file, source) {
 export function countDistinct(findings) {
     const counts = {};
     for (const key of CATEGORY_KEYS) {
-        counts[key] = new Set(
-            findings.filter((f) => f.category === key).map((f) => f.value)
-        ).size;
+        const values = findings
+            .filter((f) => f.category === key)
+            .map((f) => f.value);
+        counts[key] = COUNTED_BY_DECLARATION.has(key)
+            ? values.length
+            : new Set(values).size;
     }
     return counts;
 }
@@ -292,10 +304,13 @@ if (isMain) {
 
     if (grown.length > 0) {
         console.error(
-            'New literal style values. Use a token from libs/ui/styles/_scales.scss (--app-text-*, --app-radius-*, --app-elev-*, --app-z-*) or a step from libs/ui/styles/_breakpoints.scss (bp.width-below(phone)…) instead:'
+            'New literal style values. Use a token from libs/ui/styles/_scales.scss (--app-text-*, --app-radius-*, --app-elev-*, --app-z-*, --app-space-*) or a step from libs/ui/styles/_breakpoints.scss (bp.width-below(phone)…) instead:'
         );
         for (const { key, count, allowed } of grown) {
-            console.error(`- ${key}: ${count} distinct (baseline ${allowed})`);
+            const unit = COUNTED_BY_DECLARATION.has(key)
+                ? 'declarations'
+                : 'distinct';
+            console.error(`- ${key}: ${count} ${unit} (baseline ${allowed})`);
         }
         console.error('Run with --list to see every literal and its uses.');
         process.exitCode = 1;

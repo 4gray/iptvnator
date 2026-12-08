@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
 // Everything that sets the rail's height comes from the geometry partial,
 // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
 @use 'dashboard-rail-geometry' as geometry;
@@ -21,7 +22,7 @@
     margin: 0;
     display: inline-flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-size: var(--app-text-xl); // 18px — matches Netflix rail-title scale
     font-weight: 600;
     line-height: 1.2;
@@ -32,8 +33,9 @@
 .rail__see-all {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 4px 8px 4px 10px;
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-1)
+        var(--app-space-2-5);
     border-radius: 999px;
     font-size: var(--app-text-xs);
     font-weight: 500;
@@ -320,7 +322,7 @@
     font-size: var(--app-text-2xs);
     font-weight: 700;
     line-height: 1;
-    padding: 2px 6px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
     background: color-mix(
         in srgb,
@@ -342,7 +344,7 @@
     font-size: var(--app-text-2xs);
     font-weight: 700;
     line-height: 1;
-    padding: 2px 6px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
     background: var(
         --app-expiry-warn-surface,
@@ -573,34 +575,16 @@
 // Shown while a portal card's first "now on air" answer is on its way: a
 // quiet shimmer bar in the programme slot, sized like one line of text.
 .rail__channel-now-placeholder {
+    @include shimmer.block(4px);
+
     display: inline-block;
     width: 62%;
     height: 0.66em;
     margin-top: 0.3em;
-    border-radius: 4px;
     vertical-align: top;
-    background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 25%,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 34%, transparent) 50%,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 75%
-    );
-    background-size: 200% 100%;
-    animation: rail-now-placeholder-shimmer 1.4s ease-in-out infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-        animation: none;
-    }
 }
 
-@keyframes rail-now-placeholder-shimmer {
-    from {
-        background-position: 200% 0;
-    }
-    to {
-        background-position: -200% 0;
-    }
-}
+@include shimmer.keyframes;
 
 .rail__channel-progress-row {
     @include geometry.channel-progress-row-box;
@@ -610,7 +594,7 @@
 .rail__channel-live-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
