@@ -7,7 +7,7 @@
 }
 
 .recently-added-page {
-    padding: 24px 28px 40px;
+    padding: var(--app-space-6) 28px var(--app-space-10);
     max-width: 1440px;
     margin: 0 auto;
     display: flex;
@@ -41,8 +41,8 @@
 .recently-added-page__skeleton-rail {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 12px 0 0;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) 0 0;
 }
 
 .recently-added-page__skeleton-header {
@@ -52,8 +52,8 @@
 
 .recently-added-page__skeleton-track {
     display: flex;
-    gap: 16px;
-    padding: 4px 0 16px;
+    gap: var(--app-space-4);
+    padding: var(--app-space-1) 0 var(--app-space-4);
     overflow: hidden;
 }
 
@@ -80,8 +80,8 @@
 
 @include bp.width-below(compact) {
     .recently-added-page {
-        padding: 16px 16px 32px;
-        gap: 20px;
+        padding: var(--app-space-4) var(--app-space-4) var(--app-space-8);
+        gap: var(--app-space-5);
     }
 
     .recently-added-page__skeleton-card {

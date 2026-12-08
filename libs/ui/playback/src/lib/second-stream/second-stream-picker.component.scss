@@ -22,14 +22,14 @@
 }
 
 .picker__filters {
-    padding-bottom: 12px;
+    padding-bottom: var(--app-space-3);
     flex: none;
 }
 
 .picker__source-error {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     color: var(--app-danger-text);
     font-size: var(--app-text-sm);
 }
@@ -62,9 +62,9 @@
 .picker__search {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     height: 44px;
-    padding-inline: 12px 6px;
+    padding-inline: var(--app-space-3) var(--app-space-1-5);
     border: 1px solid var(--app-search-border);
     border-radius: 10px;
     background: var(--app-content-bg);
@@ -121,7 +121,7 @@ button.picker__search-clear {
 .picker__body {
     display: grid;
     grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--app-space-2);
     flex: 1;
     min-height: 0;
     border-block: 1px solid var(--app-widget-header-border);
@@ -137,7 +137,7 @@ button.picker__search-clear {
     overscroll-behavior: contain;
     min-width: 0;
     min-height: 0;
-    padding: 8px 4px;
+    padding: var(--app-space-2) var(--app-space-1);
 }
 
 .picker__groups {
@@ -160,7 +160,7 @@ button.picker__search-clear {
 
 .picker__state {
     margin: 0;
-    padding: 24px 12px;
+    padding: var(--app-space-6) var(--app-space-3);
     color: var(--app-body-color);
     flex: 1;
 }
@@ -168,7 +168,7 @@ button.picker__search-clear {
 .picker__status {
     flex: none;
     &:not(:empty) {
-        padding-top: 8px;
+        padding-top: var(--app-space-2);
     }
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
@@ -187,7 +187,7 @@ select {
 @include bp.width-below(phone) {
     .picker__body {
         grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
-        gap: 4px;
+        gap: var(--app-space-1);
     }
 }
 
@@ -200,12 +200,12 @@ select {
 
 .picker__types {
     display: flex;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     flex-wrap: wrap;
-    padding-bottom: 10px;
+    padding-bottom: var(--app-space-2-5);
 
     button {
-        padding: 4px 10px;
+        padding: var(--app-space-1) var(--app-space-2-5);
         border: 1px solid var(--app-search-border);
         border-radius: 7px;
         background: transparent;
@@ -229,8 +229,8 @@ select {
 .picker__series {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding-bottom: 4px;
+    gap: var(--app-space-2);
+    padding-bottom: var(--app-space-1);
 
     > button {
         flex: none;
@@ -249,14 +249,14 @@ select {
     overflow: auto;
     overscroll-behavior: contain;
     border-block: 1px solid var(--app-widget-header-border);
-    padding: 4px;
+    padding: var(--app-space-1);
 }
 
 .picker__vod-row {
     @include side-list.row;
     height: auto;
     min-height: 46px;
-    padding-block: 6px;
+    padding-block: var(--app-space-1-5);
 
     &:disabled {
         cursor: default;
@@ -273,7 +273,7 @@ select {
 .picker__vod-text {
     display: grid;
     min-width: 0;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 
     strong {
         @include side-list.row-label;
@@ -293,7 +293,7 @@ select {
 
         .mat-icon {
             vertical-align: middle;
-            margin-inline-end: 2px;
+            margin-inline-end: var(--app-space-0-5);
         }
     }
 }
@@ -339,8 +339,8 @@ select {
     }
 
     .picker__vod-row {
-        padding-inline: 6px;
-        gap: 8px;
+        padding-inline: var(--app-space-1-5);
+        gap: var(--app-space-2);
     }
 
     .picker__episode-thumb {

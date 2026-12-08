@@ -136,7 +136,7 @@
     width: max-content;
     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
     max-width: calc(100cqw - 16px);
-    padding: 5px 8px;
+    padding: 5px var(--app-space-2);
     color: var(--pc-text);
     background: var(--pc-glass-bg-dense);
     border-radius: 6px;
@@ -167,7 +167,7 @@
 .player-controls__recording-status {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     color: var(--pc-text-dim);
     font-size: var(--app-text-xs);
@@ -201,8 +201,8 @@
 .player-controls__live-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
+    gap: var(--app-space-1-5);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 4px;
     color: #ffffff;
     background: var(--pc-live);
@@ -273,7 +273,7 @@
 // Keep in sync with `COMPACT_LAYOUT_MAX_WIDTH` in controls-layout.ts.
 @container player-controls (max-width: 719px) {
     :host {
-        gap: 10px;
+        gap: var(--app-space-2-5);
     }
 
     .player-controls__time {
