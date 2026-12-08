@@ -804,6 +804,15 @@ The guide falls back to All while its selected group is unavailable and restores
 that scope if the group returns before another scope is selected. Removing a
 restriction restores eligible channels without reopening the playlist.
 
+### Group Sorting
+
+- M3U groups follow their first occurrence in the playlist by default. Grouping
+  uses a `Map` so integer-only titles retain that order too.
+- The groups rail supports `Playlist Order`, `Name A-Z` and `Name Z-A`, saving
+  its choice under `m3u-groups-sort-mode`, independently of channel sorting.
+- Manage groups uses the active group sort mode and includes hidden and locked
+  groups; sorting does not change visibility or parental restrictions.
+
 ### Channel Sorting
 
 - `AllChannelsViewComponent` owns sorting for the all-channels list and

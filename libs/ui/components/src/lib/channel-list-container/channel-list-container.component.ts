@@ -78,15 +78,18 @@ import {
 import { ChannelListLoadingStateComponent } from '../channel-list-loading-state/channel-list-loading-state.component';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
-function groupChannelsByTitle(channels: Channel[]): Record<string, Channel[]> {
-    return channels.reduce<Record<string, Channel[]>>((groups, channel) => {
+function groupChannelsByTitle(channels: Channel[]): Map<string, Channel[]> {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of channels) {
         const key = channel.group?.title ?? '';
-        if (!groups[key]) {
-            groups[key] = [];
+        const list = groups.get(key);
+        if (list) {
+            list.push(channel);
+        } else {
+            groups.set(key, [channel]);
         }
-        groups[key].push(channel);
-        return groups;
-    }, {});
+    }
+    return groups;
 }
 
 function mapChannelsByFirstUrl(channels: Channel[]): Map<string, Channel> {
@@ -419,7 +422,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
     /** Every group with its size, locked ones included, for the management dialog. */
     readonly managementGroups = computed<GroupManagementDialogGroup[]>(() =>
-        Object.entries(groupChannelsByTitle(this.channelListSignal())).map(
+        Array.from(
+            groupChannelsByTitle(this.channelListSignal()).entries(),
             ([key, channels]) => ({ key, count: channels.length })
         )
     );

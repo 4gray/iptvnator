@@ -170,9 +170,9 @@ async function importAndHideGroups(
     await waitForM3uCatalog(app.mainWindow);
     await openWorkspaceSection(app.mainWindow, 'Groups');
     await expect(groupNavLabels(app.mainWindow)).toHaveText([
-        'Movies',
         'News',
         'Sports',
+        'Movies',
     ]);
 
     const dialog = await openGroupManagement(app.mainWindow);
@@ -225,6 +225,107 @@ async function recordVisibleHiddenGroups(
 }
 
 test.describe('Electron M3U group management', () => {
+    test('preserves numeric playlist group order and saved sorting with hidden groups @m3u @persistence', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        try {
+            const filePath = writeTemporaryM3uFile(
+                dataDir,
+                'group-sort-source.m3u',
+                ['Sports', '10', '2'].map((group, index) => ({
+                    groupTitle: group,
+                    name: `Channel ${index + 1}`,
+                    url: `https://streams.example.test/sort-${index + 1}.m3u8`,
+                }))
+            );
+            await importM3uPlaylistFromNativeDialog(app, filePath);
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            const sortButton = () =>
+                app.mainWindow.locator('.groups-nav-action--sort');
+            const chooseSort = async (label: string) => {
+                await sortButton().click();
+                await app.mainWindow
+                    .getByRole('menuitemradio', { name: label })
+                    .click();
+            };
+            const expectManagementOrder = async (order: string[]) => {
+                const dialog = await openGroupManagement(app.mainWindow);
+                await expect(dialog.locator('.group-name')).toHaveText(order);
+                await dialog
+                    .getByRole('button', { name: 'Close', exact: true })
+                    .click();
+            };
+
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '10',
+                '2',
+            ]);
+            await expectManagementOrder(['Sports', '10', '2']);
+            await chooseSort('Name A-Z');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                '10',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+            await chooseSort('Name Z-A');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '10',
+                '2',
+            ]);
+            await expectManagementOrder(['Sports', '10', '2']);
+            await chooseSort('Name A-Z');
+
+            const dialog = await openGroupManagement(app.mainWindow);
+            await groupCheckbox(dialog, '10').uncheck();
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await openWorkspaceSection(app.mainWindow, 'All channels');
+            await expect(
+                app.mainWindow.locator(
+                    'app-all-channels-view app-channel-list-item'
+                )
+            ).toHaveCount(2);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+            await openSources(app.mainWindow);
+            await sourceRowByTitle(app.mainWindow, 'group-sort-source')
+                .first()
+                .click();
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                '2',
+                'Sports',
+            ]);
+            await expectManagementOrder(['2', '10', 'Sports']);
+            await chooseSort('Playlist order');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText([
+                'Sports',
+                '2',
+            ]);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('keeps groups hidden in Manage groups after a restart (#1894)', async ({
         dataDir,
     }) => {
