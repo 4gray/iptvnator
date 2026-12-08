@@ -347,6 +347,49 @@ left without reviewable files (Greptile ignores Markdown-only changes) does not
 block the other one. Say which reviewer did not run; do not install a CLI, sign
 in or onboard an account on the maintainer's behalf.
 
+## CI failure triage and cancellation
+
+When monitoring an authorized PR task, stop obsolete validation work only after
+confirming a failure requires a new candidate commit. A red badge, retryable
+flake, download error, runner-capacity cancellation or unrelated baseline failure
+alone is not that confirmation. Read the failed job's final diagnostics first;
+keep independent jobs running when their results are needed to investigate.
+
+Before cancelling, save the failure/run/job links, relevant sanitized diagnostics,
+and any available artifacts needed for the repair in the task card. Record the
+reason a new commit is required and which remaining results are unnecessary.
+Wait for useful reports/artifacts before cancellation; a cancelled run may not
+finish its teardown, uploads or summary. Do not copy real provider data into notes.
+
+Cancel only explicitly identified validation-only runs for this task's open PR
+and current candidate. Immediately before each cancellation, re-read the live PR
+head and the run's repository, event, PR association, head SHA, run attempt and
+status. Match the exact PR, SHA and attempt inspected above; stop and reassess
+if anything changed or ownership is uncertain. This prevents cancelling a newer
+repair or another task. A branch name alone is insufficient evidence.
+
+Use the available GitHub connector, or inspect with `gh api` / `gh run view` and
+cancel the verified run with:
+
+```sh
+gh run cancel "$run_id" --repo "$repository"
+```
+
+This cancels a whole workflow run, not an individual step. Allow only the CI
+validation workflow (`ci.yml`, including its reusable E2E jobs) and CodeQL
+(`codeql-analysis.yml`) under this procedure. Never cancel master/push, tag,
+release, deployment, package/image/APK publication, manual runs, or another PR.
+In particular, `build-and-make.yaml` publishes rolling drafts even on PRs and
+is outside this rule. Do not use `--force` or cancel every run on a branch.
+Check the cancellation result; it is not immediate proof of a free runner slot.
+
+A cancelled candidate is not green and cannot be merged. After the repair,
+complete scoped local verification/review and the final pre-push gate, then
+require all applicable checks and reviews on the new candidate. For retryable
+infrastructure failures on an unchanged SHA, retry only failed/cancelled jobs
+and their dependants using the repository's normal process. Cancellation is a
+case-by-case agent action, not an automatic response to the first failed shard.
+
 ## Local resource budget
 
 Use one heavy local job per OS user across IPTVnator worktrees and clones.

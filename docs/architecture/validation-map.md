@@ -364,6 +364,21 @@ The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
 
+PR E2E commands set Playwright `--max-failures=3` for each invocation,
+including Web/Electron shards, source-sync, hosted-server and PWA-update checks.
+Playwright counts final failures after retries; a successful retry does not
+consume the budget. The limit stops further scheduling within that invocation;
+parallel workers already running may finish. The job still fails and uploads
+its normal reports via `always()`. Matrix `fail-fast` remains disabled, preserving
+independent shard/OS diagnostics. Master pushes and manual dispatches pass `0`
+(unlimited), as do explicit diagnostic reruns using `--max-failures=0` locally.
+Local default configs and retry settings retain their existing behavior.
+This bounds failure work, not successful-run duration or runner queue time.
+The browser-free Playwright regression fixture in `packaging:test` checks retries,
+teardown and JSON reporting against the installed Playwright version.
+For confirmed failures requiring a new commit, follow
+[CI failure triage and cancellation](../development/agent-workflow.md#ci-failure-triage-and-cancellation).
+
 The Web E2E CI job runs Chromium across three Ubuntu shards (`--workers=2`,
 `--shard=<n>/3`), with `web-e2e:pwa-updates` running once on shard 1 and
 uploaded as a separate artifact so `Web E2E summary` merges only the three

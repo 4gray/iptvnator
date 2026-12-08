@@ -41,6 +41,9 @@ concurrency:
 permissions:
     contents: read
 
+# Bound final test failures per Playwright invocation on PRs. Successful retries
+# do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
+# Keep matrix fail-fast disabled so independent OS/shard failures remain visible.
 jobs:
     # Builds the platform-independent Electron E2E JS/renderer/worker assets
     # once and resolves the OS shard matrix so each shard downloads `dist/`
@@ -191,13 +194,13 @@ jobs:
 
             - name: Run Electron E2E Tests (Linux)
               if: runner.os == 'Linux'
-              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }}
+              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'
-              run: pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }}
+              run: pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
@@ -249,7 +252,7 @@ jobs:
               run: pnpm exec playwright install chromium
 
             - name: Run hosted server smoke
-              run: pnpm nx run electron-backend-e2e:hosted-server
+              run: pnpm nx run electron-backend-e2e:hosted-server -- --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
 
             - name: Upload hosted server test results
               if: always()
@@ -305,7 +308,7 @@ jobs:
               run: pnpm exec playwright install --with-deps chromium
 
             - name: Run source-sync E2E Tests
-              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts
+              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.source-sync.config.ts --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
@@ -425,7 +428,7 @@ jobs:
               run: sudo apt-get install -y fonts-noto-cjk
 
             - name: Run Web E2E Tests
-              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3
+              run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
@@ -435,7 +438,7 @@ jobs:
             # only the three sharded web-e2e reports.
             - name: Run production PWA update recovery
               if: matrix.shard == 1
-              run: pnpm nx run web-e2e:pwa-updates
+              run: pnpm nx run web-e2e:pwa-updates -- --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
 
             - name: Upload Web Test Results
               if: always()
