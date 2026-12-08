@@ -1,4 +1,7 @@
-import { EpgPreferencesService } from '@iptvnator/services';
+import {
+    EpgPreferencesService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import {
     isCatalogUnavailable,
     XTREAM_FAVORITE_IDENTITY_CONFLICT,
@@ -7,10 +10,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
     AfterContentInit,
     ChangeDetectionStrategy,
+    ChangeDetectorRef,
     Component,
     computed,
     contentChild,
-    DestroyRef,
     ElementRef,
     HostListener,
     inject,
@@ -35,7 +38,6 @@ import {
 import {
     clearNavigationStateKeys,
     CollectionScope,
-    getOpenLiveCollectionItemState,
     isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
@@ -48,7 +50,6 @@ import {
     CollectionMode,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import {
@@ -64,6 +65,7 @@ import { createCollectionDetailState } from './unified-collection-detail-state';
 import { createFavoritesSortState } from './unified-collection-favorites-sort';
 import {
     CollectionViewStateHistory,
+    currentLiveCollectionItemState,
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
@@ -110,7 +112,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly destroyRef = inject(DestroyRef);
+    private readonly changeDetector = inject(ChangeDetectorRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly notifications = inject(NotificationService);
@@ -142,9 +144,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly allItems = this.data.allItems;
     readonly favoriteUidSet = this.data.favoriteUidSet;
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
-    readonly pendingAutoOpenLiveItem = signal(
-        getOpenLiveCollectionItemState(window.history.state)
-    );
+    readonly pendingAutoOpenLiveItem = signal(currentLiveCollectionItemState());
 
     private readonly contentType = createCollectionContentTypeState(
         this.allItems,
@@ -201,7 +201,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         () => this.data.loadedRequest() ?? this.requestedScope()
     );
 
-    private readonly labels = createCollectionModeLabels(this.mode);
+    protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
     readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
     readonly emptyStateIcon = this.labels.emptyStateIcon;
@@ -286,22 +286,28 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             typeLabelKey: this.currentTypeLabelKey,
             run: () => this.clearAllCurrent(),
         });
-
-        if (typeof window !== 'undefined') {
-            const onPopState = () => {
-                this.viewStateSync.restore();
-                this.detailState.syncFromHistory();
-            };
-            window.addEventListener('popstate', onPopState);
-            this.destroyRef.onDestroy(() => {
-                window.removeEventListener('popstate', onPopState);
-            });
-        }
     }
 
     ngAfterContentInit(): void {
+        this.restoreFromHistory();
+    }
+
+    @HostListener('window:popstate')
+    restoreFromHistory(): void {
         this.viewStateSync.restore();
         this.detailState.syncFromHistory();
+    }
+
+    @HostListener('window:iptvnator-profile-switched')
+    onProfileSwitched(): void {
+        this.data.resetForProfile();
+        this.folderView.resetForProfile();
+        this.detailState.clear();
+        this.onLiveAutoOpenHandled();
+        // Destroy the previous profile's player even if the new list resolves
+        // before Angular's next render and contains the same channel.
+        this.changeDetector.detectChanges();
+        void this.loadCurrentScope();
     }
 
     @HostListener('window:iptvnator-history-changed')
@@ -375,9 +381,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     async onFavoriteToggled(item: UnifiedCollectionItem): Promise<void> {
-        if (this.mode() !== 'recent') {
-            return;
-        }
+        if (this.mode() !== 'recent') return;
 
         try {
             await this.data.toggleFavorite(item);
@@ -399,11 +403,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     onItemPlayed(item: UnifiedCollectionItem): void {
-        if (this.mode() !== 'recent') {
-            return;
-        }
-
-        this.data.promoteRecentItem(item);
+        if (this.mode() === 'recent') this.data.promoteRecentItem(item);
     }
 
     onLiveAutoOpenHandled(): void {
@@ -424,11 +424,12 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private async loadData(
         params: CollectionLoadRequest & { mode: CollectionMode }
     ): Promise<void> {
+        const stillCurrent = this.data.captureProfile();
         const [items] = await Promise.all([
             this.data.load(params),
             this.folderView.load(),
         ]);
-        if (!items) return;
+        if (!items || !stillCurrent() || this.allItems() !== items) return;
 
         this.autoSelectContentType();
         if (

@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "Ambra",
         "ACCENT_CORAL": "Corallo",
         "ACCENT_MAGENTA": "Magenta",
-        "ACCENT_VIOLET": "Viola"
+        "ACCENT_VIOLET": "Viola",
+        "ACCENT_RED": "Rosso",
+        "ACCENT_CYAN": "Ciano",
+        "ACCENT_LIME": "Verde lime",
+        "ACCENT_SLATE": "Ardesia",
+        "ACCENT_BROWN": "Marrone"
     },
     "AUDIO_PLAYER": {
         "PLAY": "Riproduci",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Nessun preferito da mostrare",
             "NO_PLAYLISTS_BODY": "Aggiungi una playlist per iniziare a raccogliere preferiti da canali live, film e serie.",
             "NO_ITEMS_TITLE": "Ancora nessun preferito",
-            "NO_ITEMS_BODY": "Tocca l’icona a stella su qualsiasi canale, film o serie per salvarlo qui.",
+            "NO_ITEMS_BODY": "Tocca l’icona a cuore su qualsiasi canale, film o serie per salvarlo qui.",
+            "PLAYLIST_EMPTY_TITLE": "Nessun preferito in questa playlist",
+            "PLAYLIST_EMPTY_BODY": "Le altre playlist potrebbero averne. Passa a «Tutte le playlist» per vederli.",
             "UNKNOWN_CHANNEL": "Sconosciuto"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Ancora nessun contenuto guardato",
             "NO_PLAYLISTS_BODY": "Aggiungi una playlist e la tua cronologia di visione apparirà qui.",
             "NO_ITEMS_TITLE": "Ancora nessun contenuto guardato",
-            "NO_ITEMS_BODY": "Inizia a guardare qualsiasi contenuto della tua libreria e apparirà qui."
+            "NO_ITEMS_BODY": "Inizia a guardare qualsiasi contenuto della tua libreria e apparirà qui.",
+            "PLAYLIST_EMPTY_TITLE": "Nulla di visto in questa playlist",
+            "PLAYLIST_EMPTY_BODY": "Le altre playlist potrebbero avere una cronologia. Passa a «Tutte le playlist» per vederla."
         },
         "SWITCHER": {
             "SEARCH": "Trova una playlist…",

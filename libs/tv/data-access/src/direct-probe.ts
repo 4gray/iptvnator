@@ -64,7 +64,7 @@ export async function probeDirect(
                 ? 'Catalog endpoint is directly readable from this browser.'
                 : 'Direct endpoint returned an unsupported response.';
         } catch {
-            return 'Direct catalog could not be read (CORS, network, TLS or timeout). Backend remains selected.';
+            return 'Direct catalog could not be read (CORS, network, TLS or timeout). The connection setting is unchanged.';
         }
     });
     const media = mediaUrl

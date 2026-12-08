@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "Amber",
         "ACCENT_CORAL": "Coral",
         "ACCENT_MAGENTA": "Magenta",
-        "ACCENT_VIOLET": "Violet"
+        "ACCENT_VIOLET": "Violet",
+        "ACCENT_RED": "Red",
+        "ACCENT_CYAN": "Cyan",
+        "ACCENT_LIME": "Lime",
+        "ACCENT_SLATE": "Slate",
+        "ACCENT_BROWN": "Brown"
     },
     "AUDIO_PLAYER": {
         "PLAY": "Play",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "No favorites to show",
             "NO_PLAYLISTS_BODY": "Add a playlist to start collecting favorites from live channels, movies, and series.",
             "NO_ITEMS_TITLE": "No favorites yet",
-            "NO_ITEMS_BODY": "Tap the star icon on any channel, movie, or series to save it here.",
+            "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
+            "PLAYLIST_EMPTY_TITLE": "No favorites in this playlist",
+            "PLAYLIST_EMPTY_BODY": "Your other playlists may have some. Switch to All playlists to see them.",
             "UNKNOWN_CHANNEL": "Unknown"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Nothing watched yet",
             "NO_PLAYLISTS_BODY": "Add a playlist and your watching history will appear here.",
             "NO_ITEMS_TITLE": "Nothing watched yet",
-            "NO_ITEMS_BODY": "Start watching anything from your library and it will show up here."
+            "NO_ITEMS_BODY": "Start watching anything from your library and it will show up here.",
+            "PLAYLIST_EMPTY_TITLE": "Nothing watched in this playlist",
+            "PLAYLIST_EMPTY_BODY": "Your other playlists may have history. Switch to All playlists to see it."
         },
         "SWITCHER": {
             "SEARCH": "Find a playlist…",

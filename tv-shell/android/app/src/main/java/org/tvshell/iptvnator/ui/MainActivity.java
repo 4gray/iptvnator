@@ -406,6 +406,12 @@ public class MainActivity extends ComponentActivity {
                 root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 webView.setVisibility(View.GONE);
                 view.setFocusable(true);
+                // The fullscreen view is a wrapper around Chromium's content view. A focusable
+                // ViewGroup takes focus itself (FOCUS_BEFORE_DESCENDANTS), and then the remote's
+                // keys stop at the wrapper and never reach the page: give the inner view focus.
+                if (view instanceof ViewGroup) {
+                    ((ViewGroup) view).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                }
                 view.requestFocus();
             }
 
@@ -960,7 +966,7 @@ public class MainActivity extends ComponentActivity {
     private void updateNativePlaybackAvailability() {
         if (!pageReady) return;
         js("window.iptvnatorAndroidPlaybackEnabled=" + prefs.nativePlayback()
-            + ";window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
+            + ";window.iptvnatorAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('iptvnator:android-playback-availability'))");
     }
 
     void playNative(String id, Object payload) {
@@ -1000,6 +1006,12 @@ public class MainActivity extends ComponentActivity {
         result.run();
     }
 
+    /** Retire a profile's screen while retaining its launch metadata and checkpoint. */
+    void finishNative(String id) {
+        if (id.equals(nativePlaybackId) && !NativePlayerActivity.finishRequest(id))
+            finishActivity(NATIVE_PLAYBACK_REQUEST);
+    }
+
     void stopNative(String id) {
         if (!id.equals(nativePlaybackId)) return;
         nativePlaybackContent = null;
@@ -1007,7 +1019,7 @@ public class MainActivity extends ComponentActivity {
         finishActivity(NATIVE_PLAYBACK_REQUEST);
     }
 
-    private void deliverNativePlaybackCheckpoint() {
+    void deliverNativePlaybackCheckpoint() {
         if (!pageReady || webView == null || SettingsActivity.dataCleared) return;
         // A fallback port uses a different WebView data store.
         List<JSONObject> checkpoints = nativePlaybackCheckpoints.forOrigin(bridgeOrigin);

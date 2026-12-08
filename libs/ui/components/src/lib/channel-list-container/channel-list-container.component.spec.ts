@@ -12,7 +12,11 @@ import { Store } from '@ngrx/store';
 import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    ChannelActions,
+    PlaylistActions,
+    selectFavoritesReady,
+} from '@iptvnator/m3u-state';
 import {
     ParentalLockService,
     PlaylistsService,
@@ -163,7 +167,13 @@ describe('ChannelListContainerComponent', () => {
                             .mockReturnValue(
                                 favoriteChannelIds$.asObservable()
                             ),
-                        selectSignal: jest.fn(() => signal(undefined)),
+                        selectSignal: jest.fn((selector) =>
+                            signal(
+                                selector === selectFavoritesReady
+                                    ? true
+                                    : undefined
+                            )
+                        ),
                     },
                 },
                 {
@@ -195,6 +205,30 @@ describe('ChannelListContainerComponent', () => {
             .compileComponents();
 
         fixture = TestBed.createComponent(ChannelListContainerComponent);
+    });
+
+    it('does not dispatch favorite edits or reorders before membership is ready', () => {
+        const component = fixture.componentInstance;
+        dispatch.mockClear();
+        const readiness = component.canFavorite as WritableSignal<boolean>;
+        readiness.set(false);
+        const channel = createChannel(
+            'synthetic-channel',
+            'https://streams.example.test/live'
+        );
+        component.onFavoriteToggled({
+            channel,
+            event: new MouseEvent('click'),
+        });
+        component.onFavoritesReordered([channel.url]);
+        expect(dispatch).not.toHaveBeenCalled();
+        readiness.set(true);
+        component.onFavoriteToggled({
+            channel,
+            event: new MouseEvent('click'),
+        });
+        component.onFavoritesReordered([channel.url]);
+        expect(dispatch).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the groups view (and its unlock row) when every group is withheld', () => {
@@ -600,12 +634,12 @@ describe('ChannelListContainerComponent', () => {
             fixture.componentInstance.channelList = [
                 createChannel('guide-news', 'https://example.com/news.m3u8'),
             ];
-            expect(fixture.componentInstance.channelIconMap().get('guide-news')).toBe(
-                'https://cdn.example.com/news.png'
-            );
-            expect(fixture.componentInstance.channelIconMap().has('guide-empty')).toBe(
-                false
-            );
+            expect(
+                fixture.componentInstance.channelIconMap().get('guide-news')
+            ).toBe('https://cdn.example.com/news.png');
+            expect(
+                fixture.componentInstance.channelIconMap().has('guide-empty')
+            ).toBe(false);
 
             // Active EPG with entries ticks every 30 s.
             jest.advanceTimersByTime(30_000);
@@ -638,6 +672,148 @@ describe('ChannelListContainerComponent', () => {
             expect(
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(1);
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('refetches programmes only when the earliest listed programme ends', () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                start: '2026-04-11T10:00:00.000Z',
+                                stop: '2026-04-11T10:35:00.000Z',
+                                channel: 'guide-news',
+                                title: 'News',
+                                desc: null,
+                                category: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            // The guide knows this channel: nothing to retry.
+            epgService.getChannelMetadataForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                id: 'guide-news',
+                                displayName: 'News',
+                                iconUrl: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            // No fixed one-minute poll on the fast path.
+            jest.advanceTimersByTime(4 * 60_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+
+            // The programme ends at 10:35; the refresh follows its boundary.
+            jest.advanceTimersByTime(60_000 + 1_500);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).not.toHaveBeenCalled();
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('retries a failed metadata read without programme lookups', () => {
+        jest.useFakeTimers();
+        try {
+            // EPG on, but no guide URL: logos only, no boundary timer.
+            runtimeCapabilities.supportsEpg = true;
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            expect(fixture.componentInstance.shouldShowEpg()).toBe(false);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(4);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+        } finally {
+            fixture.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    it('retries a failed metadata read at the next boundary', () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        try {
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                of(
+                    new Map([
+                        [
+                            'guide-news',
+                            {
+                                start: '2026-04-11T10:00:00.000Z',
+                                stop: '2026-04-11T10:35:00.000Z',
+                                channel: 'guide-news',
+                                title: 'News',
+                                desc: null,
+                                category: null,
+                            },
+                        ],
+                    ])
+                )
+            );
+
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = [
+                createChannel('guide-news', 'https://example.com/news.m3u8'),
+            ];
+            epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.getChannelMetadataForChannels.mockClear();
+
+            // The failed read (an empty map) is retried with the programmes.
+            jest.advanceTimersByTime(5 * 60_000 + 1_500);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(1);
+
+            // A guide that never knows these channels: retried a few times.
+            jest.advanceTimersByTime(30 * 60_000);
+            expect(
+                epgService.getChannelMetadataForChannels
+            ).toHaveBeenCalledTimes(3);
         } finally {
             fixture.destroy();
             jest.useRealTimers();
@@ -678,6 +854,13 @@ describe('ChannelListContainerComponent', () => {
 
             jest.advanceTimersByTime(30_000);
             expect(fixture.componentInstance.progressTick()).toBe(1);
+
+            // The kill switch keeps the fixed one-minute programme poll.
+            epgService.getCurrentProgramsForChannels.mockClear();
+            jest.advanceTimersByTime(30_000);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(1);
         } finally {
             localStorage.removeItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY);
             fixture.destroy();

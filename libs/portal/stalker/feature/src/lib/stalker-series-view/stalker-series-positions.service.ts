@@ -102,6 +102,15 @@ export class StalkerSeriesPositionsService {
     });
 
     constructor() {
+        const switched = () => {
+            this.registeredActivity = '';
+            this.loadShownSeries();
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() => {
+            this.queue.deactivate();
+            window.removeEventListener('iptvnator-profile-switched', switched);
+        });
         inject(DestroyRef).onDestroy(
             observeActivityChanges(() => {
                 const id = this.stalkerStore.currentPlaylist()?._id;
@@ -124,6 +133,11 @@ export class StalkerSeriesPositionsService {
      * playlist, so an `effect` calling it re-runs when either changes.
      */
     loadShownSeries(): void {
+        this.queue.deactivate();
+        this.rawSeriesPositions.set([]);
+        this.seriesPositionsLoadedKey.set(null);
+        this.episodePlaybackPositions.set(new Map());
+        this.legacyPositionByTrackingId.set(new Map());
         const item = this.displayItem();
         const playlist = this.stalkerStore.currentPlaylist();
         const normalizedSeriesId = toStalkerSeriesId(item?.id ?? 0);
@@ -133,15 +147,11 @@ export class StalkerSeriesPositionsService {
                 seriesId: normalizedSeriesId,
                 isSeries: item.is_series,
             });
-            this.rawSeriesPositions.set([]);
-            this.seriesPositionsLoadedKey.set(null);
-            this.episodePlaybackPositions.set(new Map());
-            this.legacyPositionByTrackingId.set(new Map());
             const context = this.queue.activate(
                 playlist._id,
                 normalizedSeriesId
             );
-            void this.queue.load(context);
+            void this.queue.load(context).catch(() => undefined);
         } else {
             this.queue.deactivate();
         }

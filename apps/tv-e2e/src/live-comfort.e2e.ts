@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fillTvField, addSource, backend, nav, start } from './helpers';
+import {
+    fillTvField,
+    addSource,
+    backend,
+    forgetStoredLists,
+    nav,
+    start,
+} from './helpers';
 import { playLive, prepareLiveMedia } from './live-media';
 
 const recents = (page: Page) =>
@@ -478,6 +485,8 @@ for (const removeSource of [false, true])
     }) => {
         await page.clock.install();
         const a = await openForeignPrevious(page, 'm3u');
+        // Without a stored playlist, returning to the other source parses it again.
+        await forgetStoredLists(page);
         const now = await page.evaluate(() => Date.now());
         await page.clock.pauseAt(new Date(now + 500));
         let release!: () => void;

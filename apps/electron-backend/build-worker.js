@@ -163,6 +163,10 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/database/src/lib/path-utils.ts'
                     ),
+                    '@iptvnator/shared/database/epg-time': path.join(
+                        __dirname,
+                        '../../libs/shared/database/src/lib/epg-time.ts'
+                    ),
                     '@iptvnator/shared/database/content-title-fts': path.join(
                         __dirname,
                         '../../libs/shared/database/src/lib/content-title-fts.ts'

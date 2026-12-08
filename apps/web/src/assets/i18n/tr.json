@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "Kehribar",
         "ACCENT_CORAL": "Mercan",
         "ACCENT_MAGENTA": "Macenta",
-        "ACCENT_VIOLET": "Mor"
+        "ACCENT_VIOLET": "Mor",
+        "ACCENT_RED": "Kırmızı",
+        "ACCENT_CYAN": "Camgöbeği",
+        "ACCENT_LIME": "Misket limonu",
+        "ACCENT_SLATE": "Arduvaz",
+        "ACCENT_BROWN": "Kahverengi"
     },
     "AUDIO_PLAYER": {
         "PLAY": "Oynat",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Gösterilecek favori yok",
             "NO_PLAYLISTS_BODY": "Canlı kanallardan, filmlerden ve dizilerden favoriler toplamaya başlamak için bir oynatma listesi ekleyin.",
             "NO_ITEMS_TITLE": "Henüz favori yok",
-            "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki yıldız simgesine dokunun.",
+            "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki kalp simgesine dokunun.",
+            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde favori yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin.",
             "UNKNOWN_CHANNEL": "Bilinmiyor"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Henüz hiçbir şey izlenmedi",
             "NO_PLAYLISTS_BODY": "Bir oynatma listesi ekleyin; izleme geçmişiniz burada görünecek.",
             "NO_ITEMS_TITLE": "Henüz hiçbir şey izlenmedi",
-            "NO_ITEMS_BODY": "Kitaplığınızdaki herhangi bir şeyi izlemeye başlayın, burada görünecek."
+            "NO_ITEMS_BODY": "Kitaplığınızdaki herhangi bir şeyi izlemeye başlayın, burada görünecek.",
+            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde izlenen bir şey yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde geçmiş olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin."
         },
         "SWITCHER": {
             "SEARCH": "Oynatma listesi bul…",

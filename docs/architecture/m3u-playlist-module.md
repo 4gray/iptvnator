@@ -21,6 +21,8 @@ owned action payloads used by effects. Shared-source inventory replacement keeps
 the active cache and removes deleted metadata without retaining another parsed
 payload. Shared hydration replaces the active channels while preserving local
 favorites and EPG preferences, and clears any previously retained entity payload.
+Catalog-only refreshes also retain the current profile's projected history;
+the persisted playlist's raw `recentlyViewed` never replaces that projection.
 
 ## Adding a URL source
 
@@ -209,10 +211,11 @@ Global EPG opt-out hides this checkbox without changing the source's import
 preference, so re-enabling EPG can use its declared sources normally.
 
 The self-hosted backend's `/parse` response uses the shared M3U playlist
-builder, including detected and enabled EPG URLs. URL imports and first-time
-source projections therefore receive the same header-derived guide selection
-as local file and text imports; the backend only replaces IDs and timestamps
-with its injected values.
+builder through `createUrlPlaylistImport`
+(`@iptvnator/shared/m3u-utils/url-playlist`), including detected and enabled
+EPG URLs. URL imports and first-time source projections therefore receive the
+same header-derived guide selection as local file and text imports; the
+backend only replaces IDs and timestamps with its injected values.
 
 `Playlist.autoImportEpg: false` retains detected addresses as candidates without
 enabling them. An absent flag keeps the legacy default-on behavior. Refresh,
@@ -1213,22 +1216,21 @@ These URLs are playlist-scoped by default:
   per-channel TTL cache and order-insensitive in-flight batch deduplication
   before reaching IPC; missing exact channel-id matches are resolved with batched
   id/display-name candidate queries rather than a per-channel fallback loop.
-  Those candidate queries match the **raw key case-sensitively** as well as via
-  `LOWER()`: SQLite's `LOWER()`/`COLLATE NOCASE` only fold ASCII, so for non-ASCII
-  names (Cyrillic, Greek, …) a `LOWER()`-only match would miss channels whose
-  M3U name and EPG `display_name` share the same casing — the raw exact match
-  keeps parity with the timeline's single-channel exact-display-name lookup, and
-  the JS `resolveEpgChannelCandidate` then folds with full-Unicode
-  `toLowerCase()`, using id/display-name lookup tables built once per candidate
-  list (`epg-channel-candidate-index.util.ts`) rather than scanning candidates
-  per key. Every id list bound into SQL on this path (candidate keys,
+  The timeline looks for an active exact name in SQLite first, so an exact
+  match in the global guide can use the existing channel-name index.
+  Small candidate requests filter in SQLite. They use `LOWER()` for ASCII
+  keys and a SQLite function backed by JavaScript's Unicode-aware
+  `toLowerCase()` for non-ASCII keys. Large batches scan the scope once and
+  apply the same folding in JavaScript.
+  The id and display-name lookup tables are built once per candidate list
+  (`epg-channel-candidate-index.util.ts`). Every id list bound into SQL on this path (candidate keys,
   current-programme channel ids, manual-mapping keys) is chunked below SQLite's
   32,766-variable limit, so playlists with tens of thousands of channels still
-  resolve. The "airing now" window is compared with timezone-aware SQLite
-  `datetime()` on both sides (`EpgQueryService.isAiringAt`), not raw string
-  comparison: stored EPG timestamps often carry an offset (e.g. `+03:00`) while
-  `now` is built as UTC (`…Z`), so a lexical compare would be wrong by the offset
-  and surface a stale (or no) current programme. After the scoped + legacy
+  resolve. The "airing now" window compares normalized UTC instants in SQLite
+  (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
+  returned timestamps are UTC, including for previously stored zone-less rows.
+  The query filters on widened raw bounds before normalizing cached timestamps.
+  After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),
   mirroring the timeline's own unscoped `getChannelPrograms` lookup. This keeps
@@ -1244,8 +1246,11 @@ These URLs are playlist-scoped by default:
   fallback strategy so icons and display names can still come from global EPG
   sources when the playlist-local guide only supplies programs. If multiple EPG
   sources reuse the same XMLTV channel id, channel metadata and display-name
-  fallback lookups treat a channel as source-scoped when either the channel row
-  itself or matching programs are tagged with the requested `source_url`.
+  fallback lookups take the requested source's snapshot when it exists,
+  including the name of an archived channel. For caches without a snapshot
+  in that scope, the channel row or matching programmes can still establish
+  source ownership. The global row supplies scoped freshness only when its
+  source was requested and the channel has no per-source snapshots.
 - The playlist details dialog shows enabled EPG URLs with explicit actions to
   refresh, remove, or add a source to global Settings. It also allows adding one
   or more manual playlist-local sources and indicates when additional detected
@@ -1539,13 +1544,19 @@ process) is a window around now in the provider's clock, after applying the
 saved EPG display offset, not the oldest rows: the upcoming
 programmes (the one airing included) and the nearest past ones, oldest
 first, with an ordinary window of up to `CHANNEL_SCHEDULE_LIMIT` (500)
-distinct slots. The past reserves up to `CHANNEL_SCHEDULE_PAST_SLOTS` (250)
+distinct slots. For each channel and title, the schedule groups equal start
+instants before taking its upcoming and past limits. The grid uses the same slot
+identity. Both reads keep the latest eligible end at millisecond precision
+when sources disagree and return the selected times as UTC.
+Stored rows remain source-scoped. The past reserves up to
+`CHANNEL_SCHEDULE_PAST_SLOTS` (250)
 and takes whatever the upcoming rows leave, so a long history cannot fill
 the cap and hide today. When the channel advertises catch-up days, the
 M3U player, unified collections and the Xtream XMLTV schedule keep all
 available slots within that window. The M3U player keeps the same window
-on background refills. The query filters unsupported timestamps before
-applying the limits. When sources disagree on a slot's end time, the latest valid end
+on background refills. The query filters unsupported timestamps and nonpositive
+durations before applying the limits. When sources disagree on a slot's end
+time, the latest valid end
 decides which half contains that slot. Both halves are returned in
 chronological order regardless of the offset in the stored time.
 
@@ -1626,8 +1637,8 @@ Programme details opened from the EPG timeline or list offer **Copy archive
 URL** when catch-up is available. Xtream Live TV, M3U playback and their
 Favorites/Recent live tabs resolve the same URL as archive playback without
 selecting a programme or changing the player. Stalker and unsupported/expired
-archive entries expose no copy action. The full M3U guide currently has no
-catch-up capability and therefore does not expose this action.
+archive entries expose no copy action. The full M3U guide supports archive
+playback but does not expose the copy action.
 
 The URL can contain account credentials; the dialog explains that external
 players may also need the source's HTTP headers. Copy is explicit, errors use
@@ -1639,6 +1650,12 @@ the view is destroyed. A copied M3U start-over URL need not stop at the programm
 end. Copying a URL does not download or preserve an expiring archive.
 
 ### Programme guide
+
+Past programmes on supported M3U channels can be replayed from the guide using
+its existing archive window and display-offset rules. Selecting another channel
+suppresses its external live launch before resolving the archive URL. If a
+refresh makes an open dialog's row obsolete, Watch reports the existing catch-up
+failure message; reopen the programme from the updated guide to retry.
 
 `app-epg-guide` (`libs/ui/epg/src/lib/epg-guide/`) is a host-agnostic
 multi-channel grid. It reads everything through the `EPG_GUIDE_SOURCE`
@@ -2064,16 +2081,71 @@ The parser worker stages incoming channel and programme batches in
 connection-private, file-backed SQLite temporary tables. It publishes the new
 guide only after the stream and XML parser finish successfully with at least one
 channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one transaction; an insert failure rolls back the entire
-replacement. A truncated stream, invalid XML, empty feed or worker terminated
-before publication leaves the previous guide available. Temporary rows disappear
+updates commit in one immediate SQLite transaction. It acquires the writer
+lock after staging and before reading the live cache, so it can wait for
+another writer without using a stale WAL snapshot. An insert failure rolls
+back the entire replacement. A truncated stream, invalid XML, empty feed or
+worker terminated before publication leaves the previous guide available.
+Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
 final commit reads bounded batches instead of loading the whole feed into JS
-memory. The existing source isolation and seven-day archive policy still apply.
-UTF-8 decoding retains partial code points across decoded stream chunks. Progress
-counts describe staged rows, not visible rows; success is sent only after commit
-and connection close. An empty feed remains an error. Channel-only feeds keep
-the existing replacement semantics.
+memory. Before publication the worker builds per-channel coverage in file-backed
+temporary tables by merging only overlapping or adjacent incoming programmes.
+Uncovered listings remain available, including listings from channels omitted
+by the refresh and feeds with channels but no programmes. An omitted channel's
+snapshot retains its last known name for that source until its cached listings
+expire. It carries no freshness timestamp. The seven-day archive expiry uses
+the cached start in UTC and prunes rows with unparseable starts for the
+refreshed source. Listings are replaced only when they overlap the incoming
+coverage for the same source and channel. Listings present under the same
+deduplication key use the existing metadata upsert, which skips unchanged rows.
+
+Import, archive expiry and guide queries share timestamp normalization for
+legacy values. It supports minute-precision compact XMLTV, numeric offsets and
+the fixed abbreviations recognized by the renderer, including EST and EDT.
+Legacy unpadded numeric offsets such as `GMT+1` are normalized to UTC.
+Balanced parentheses after an explicit zone leave the offset intact,
+including multiple or nested labels.
+Missing offsets mean UTC. Validated ISO times with UTC and numeric offsets use
+SQLite's native conversion. Invalid calendar dates cannot extend cached coverage.
+Programmes with invalid timestamps are skipped. A programme with an omitted stop
+remains searchable by its start and supplies no replacement coverage. Search
+returns unusable end times as missing. Search
+orders programmes with valid starts by the same normalized UTC timestamps as
+the guide. Before applying the result limit, search collapses equivalent
+starts for the same title, channel and source, preferring a valid end. The SQLite expression index on normalized
+starts lets search stop at the result limit for indexed timestamp formats.
+A dedicated read-only worker runs search and checks the index's null entries for
+formats that need the legacy parser. At startup, caches with up to 10,000 rows
+can get the index when SQLite has space and the writer lock is available.
+For caches without the index, search samples the raw start index up to the
+requested limit to bound the first read-only page and includes legacy spellings
+and timezone offsets. If that page does not fill the limit, search streams the
+remaining candidates in timestamp order in one scan.
+After filling the limit, search checks for timed copies only for the selected
+listings with missing ends at the final start instant.
+The guide coverage probe stops at the first qualifying programme per channel.
+Search results use the saved channel name
+from each programme's source, falling back to the global channel name when no
+source snapshot exists. A start-only programme's cached
+end remains available unless a timed replacement overlaps it, including when
+the feed still lists a programme beyond the normal archive expiry. Refresh resolves
+equivalent cached starts on the same listing, including old ISO values without
+a zone or with a compact offset, and updates those rows with canonical UTC times.
+Duplicate cached keys for the same instant are consolidated. When the feed
+lists only the start, the latest usable end outside incoming coverage wins.
+On older databases, publication resolves coverage before enforcing the
+source-aware unique index. A failed publication rolls back the index upgrade.
+A cached listing with no usable end is matched at its start. It stays available
+in gaps and on repeated imports that still list it. Coverage uses the last
+dated listing for each channel, start instant and title. Later start-only copies
+can update the metadata without erasing that coverage.
+Timestamps use the renderer's truncated millisecond precision, so fractional
+seconds cannot cross a coverage boundary when SQLite compares them. UTF-8 decoding
+retains partial code points across decoded stream chunks. Parsing reports the
+raw programme count, while saving and completion report the deduplicated
+staged count. Success is sent only after commit and
+connection close. A feed with no channels remains an error.
 
 Temporary storage grows with the serialized feed (in addition to live database
 and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
@@ -2189,10 +2261,19 @@ Existing ledgers gain the column with zero for unknowable historical order. Befo
 source provenance, cleanup restores affected global channels from a surviving
 snapshot, including when the legacy channel owner differs from the removed
 metadata writer. Metadata-only owners survive another source's refresh or removal.
-Refresh restores affected metadata before discarding that source's old snapshots;
-clear-all deletes the snapshots too. Freshness reads source-specific snapshot
-timestamps, so legacy sources without snapshots are refreshed on their next import
-check. No legacy snapshot is guessed from global
+Refresh marks existing snapshots for that source as archived before writing the
+current channel metadata. It uses cached programme provenance before expiry
+to locate legacy channels that need metadata restored. Active snapshots take
+precedence over archived names during restoration and when channel names match
+within the requested sources, including names that differ only by case.
+Exact schedule name lookups use indexed snapshot and global names to narrow the
+candidate list before resolving the name effective in each source.
+When requested sources share an XMLTV ID, lookups of that ID also prefer
+active metadata. An archived snapshot remains available in its own scope.
+If the last active source is removed, an archived source can restore its name.
+Snapshots with no remaining programmes are pruned on refresh. Clear-all removes
+the snapshots too. Freshness only reads timestamps from active snapshots, so an
+archived-only or legacy source is refreshed on its next import check. No legacy snapshot is guessed from global
 channel metadata: its last writer may differ from its recorded owner. Affected
 legacy channels without a surviving snapshot retain programmes with a neutral
 XMLTV ID label, no logo/URL and no freshness timestamp until reimport. Historical
@@ -2356,9 +2437,32 @@ The [self-hosted favorites contract](pwa-self-hosted.md#favorites-synchronizatio
 keeps M3U URL-based membership: duplicate URLs share a favorite. Version 1 hashes
 the exact URL and resolves legacy IDs through the local catalog, without title or
 tvg-id inference. Explicit favorite actions use the optional composition bridge;
-source/refresh writes never infer uploads from playlist snapshots. Original local
+source/refresh writes never infer uploads from playlist snapshots. A profile
+switch marks membership unknown per source until its projection hydrates; heart
+buttons and favorite reorders remain disabled while the catalog stays playable.
+The scope-verified authoritative inventory also restores readiness for every
+included source, so a settled all/groups route needs no navigation or catalog
+reload after a profile switch. A failed inventory or route projection read leaves
+membership unknown; it never hydrates a verified empty favorites list. A catalog-only
+recovery cannot enable hearts until a successful personal projection arrives.
+Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
+The dashboard uses the same favorite projection while the composition bridge is
+active; its SQLite resolved-channel shortcut contains Default membership and is
+only authoritative when that bridge is inactive.
+An optimistic favorite change can reach the dashboard before its SQLite write.
+The confirmed M3U membership notification advances that source's cache revision
+and reloads mounted dashboard favorites; reads from before that acknowledgement
+cannot refill the cache or rail with stale results. Other sources keep their caches.
+A playlist read captures the profile before it joins the write queue. If the
+profile changes during favorite or history projection, the active M3U route
+retries the read before publishing channels or favorites. The all/groups route
+preloads the favorite-edit handler before mounting the channel list, so its first
+offline edit never depends on a new JS download after the viewer presses the heart.
+A failed preload does not reject playlist navigation or playback. The favorite
+effect retains its existing persistence-error handling when the handler remains
+unavailable.
 
 
 ## Optional shared recently-viewed history
@@ -2366,8 +2470,13 @@ unresolved; switching profiles does not transplant memberships or queued actions
 The [history consent](pwa-self-hosted.md#recently-viewed-synchronization) keeps
 exact URL-based membership and resolves received hashes against this source's
 current channel catalog. Duplicate URLs share one history entry; names, tvg-id and
-random local channel IDs do not establish a match. Playback-confirmation ownership
-is captured before waiting and retired with its source/profile. Legacy rows remain
+random local channel IDs do not establish a match. A refused profile history
+confirmation is handled without updating Default metadata or raising an unhandled
+playback promise; subsequent confirmations remain usable. Queued history writes
+capture the profile generation before joining the playlist queue, so an A→B→A
+round trip cannot revive an earlier confirmation. Playback-confirmation ownership
+is captured before waiting and retired with its source/profile generation, including
+a switch away and back. Legacy rows remain
 local until explicit preview/import; URL and credential-bearing metadata do not
 travel through the history API.
 Received and newly confirmed rows recover artwork, XMLTV identifiers/names and

@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "琥珀色",
         "ACCENT_CORAL": "珊瑚色",
         "ACCENT_MAGENTA": "洋红色",
-        "ACCENT_VIOLET": "紫罗兰色"
+        "ACCENT_VIOLET": "紫罗兰色",
+        "ACCENT_RED": "红色",
+        "ACCENT_CYAN": "青色",
+        "ACCENT_LIME": "酸橙色",
+        "ACCENT_SLATE": "石板灰",
+        "ACCENT_BROWN": "棕色"
     },
     "AUDIO_PLAYER": {
         "PLAY": "播放",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "没有可显示的收藏",
             "NO_PLAYLISTS_BODY": "添加播放列表后，即可开始收集直播频道、电影和剧集中的收藏。",
             "NO_ITEMS_TITLE": "还没有收藏",
-            "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的星标图标，即可保存到这里。",
+            "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的爱心图标，即可保存到这里。",
+            "PLAYLIST_EMPTY_TITLE": "此播放列表中没有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有。切换到“所有播放列表”即可查看。",
             "UNKNOWN_CHANNEL": "未知频道"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "还没有观看记录",
             "NO_PLAYLISTS_BODY": "添加播放列表后，您的观看历史会显示在这里。",
             "NO_ITEMS_TITLE": "还没有观看记录",
-            "NO_ITEMS_BODY": "开始观看媒体库中的任意内容后，它会显示在这里。"
+            "NO_ITEMS_BODY": "开始观看媒体库中的任意内容后，它会显示在这里。",
+            "PLAYLIST_EMPTY_TITLE": "此播放列表中还没有观看记录",
+            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有记录。切换到“所有播放列表”即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "查找播放列表…",

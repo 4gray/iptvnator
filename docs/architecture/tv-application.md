@@ -16,14 +16,18 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
   preview, detail/episode navigation, and selection/request ownership.
 - `tv-ui`: poster/hero primitives, directional geometry, stable focus keys and
   platform Back. Pointer movement focuses controls without starting streams.
-- `tv-data-access`: provider adapters, backend transport, TV storage, explicit
-  direct-access diagnostics and the single native video adapter.
+- `tv-data-access`: provider adapters, provider gateways (home server, device
+  service, direct), TV storage, explicit direct-access diagnostics and the
+  single native video adapter.
 - `tv-util`: provider, source, catalog and playback contracts. A media key is a
   JSON tuple containing source identity, provider, content type and provider ID.
   Episode keys additionally preserve parent and season/episode coordinates.
 - Framework-free clients live in their provider domains and are exposed via
   `@iptvnator/portal/xtream/client` and `@iptvnator/portal/stalker/client`.
   Angular imports must continue to use the existing data-access wrappers.
+- `tv-webos-service` (`apps/tv-webos-service`): the webOS JS service packaged
+  with the LG app. It serves the provider routes on loopback; see
+  [Provider gateways](#provider-gateways).
 
 The Vite build targets `chrome68`, emits a single classic deferred IIFE and
 relative assets for packaged `file://` launch. Runtime module inspection rejects
@@ -47,10 +51,12 @@ external Tizen CLI using a local `TIZEN_SIGNING_PROFILE`; signing material and
 WGT output stay outside Git. The neutral widget ID is
 `https://github.com/4gray/iptvnator/tv`, package `IPTVnatorT` and app ID
 `IPTVnatorT.TV`; the maintainer may change these before distribution.
-Internet permits configured backends/media/artwork; `tv.inputdevice` permits
+Internet permits configured backends, providers, media and artwork; `tv.inputdevice` permits
 remote media-key registration. No other platform privilege is requested.
-The wildcard access policy permits user-selected HTTP(S) endpoints; it does not
-replace backend Origin admission. webOS network-service discovery stays LG-only;
+The wildcard access policy permits user-selected HTTP(S) endpoints, including
+direct Xtream and M3U requests without a home server; it does not replace
+backend Origin admission. The Samsung TV web service needs partner-level
+certification, so Tizen has no device provider service. webOS network-service discovery stays LG-only;
 Tizen keeps the existing hostname discovery and manual backend entry.
 
 `libs/tv/util/src/platform.ts` owns detection and key mapping;
@@ -76,8 +82,8 @@ Actual Auto Protection Time behavior remains an unchecked hardware requirement.
 ## Provider contract
 
 `ProviderClient` implements connection, paged catalogs/categories, metadata,
-episodes, EPG and fresh playback resolution. Transport is explicitly configured
-by the user; it never silently falls back from backend to direct access.
+episodes, EPG and fresh playback resolution. Provider adapters send their
+requests through one `ProviderGateway`; see [Provider gateways](#provider-gateways).
 
 The backend's existing `provider-targets`, `xtream`, `stalker` and `parse` routes
 retain URL admission, redirect, host-guard and MAG-header policies. Backend URL
@@ -86,11 +92,291 @@ must allow their actual Origin in the backend's `CLIENT_URL` setting. A backend
 is an explicit credential destination; use one you control. No API response,
 credential, portal URL or resolved stream URL is logged by the TV application.
 
-The TV client allows 310 seconds for an M3U `parse` response, including the
-backend download, parsing and response transfer. Target registration and portal
-requests use 35 seconds. The accompanying Docker proxy allows 300 seconds to
+The TV client allows 310 seconds for an M3U `parse` response and for a whole
+Xtream catalog list (`get_live_streams`, `get_vod_streams`, `get_series`),
+including the backend download, parsing and response transfer: a large
+provider keeps sending such a list well past 35 seconds, and the TV then
+showed "Could not load titles". Target registration and other portal requests
+use 35 seconds. The accompanying Docker proxy allows 300 seconds to
 receive the backend's response after a playlist request. The TV transport opts
 into playlist heartbeats when its backend is hosted through Cloudflare.
+
+### Stored catalogs
+
+Xtream whole lists (`get_live_streams`, `get_vod_streams`, `get_series`) and
+URL M3U playlists are kept on the TV in IndexedDB: the index database
+`iptvnator-tv-lists` names each saved list, and each saved copy has a database
+of its own, `iptvnator-tv-list-<generation>` (`libs/tv/data-access/src/catalog-lists.ts`,
+`catalog-cache.ts`, `catalog-store.ts`, `catalog-idb.ts`, `catalog-chunks.ts`). A list comes from memory, then from the
+TV, and only then from the provider; a download is saved after it is shown.
+Lists of the last opened source stay in memory when its provider is recreated,
+so returning to the app or reconnecting reads nothing again; opening any other
+source releases them and empties their maps, so a provider of the earlier
+source that something still references holds no rows while the next source
+downloads. Requests for one list share a single load. Leaving the
+screen that asked for it, for example opening Movies while Home loads, does not
+stop it: the next screen joins it. Only closing the provider (switching source
+or reconnecting) cancels a download in progress.
+
+A stored list saved six hours ago or more, or later than the TV clock, is shown
+at once and downloaded again in the background, one list at a time. The next
+first-page request (Home, or a grid that is opened, filtered, sorted or
+searched) adopts the refreshed list; appended pages come from the list the
+grid's first page used. `ProviderClient.revision` changes on adoption, so a grid entered again
+afterwards reloads instead of reusing its rows, and a grid whose list was
+replaced meanwhile (by Update now or another screen's first page, also while
+one of its pages loads) starts again at the new list's first page instead of
+appending from it (`libs/tv/feature/src/use-catalog.ts`). A failed refresh keeps the
+stored list and is not repeated until the provider is recreated or a viewer
+presses Update now. As on desktop, only an actual array is a list: an account error
+object or an error page fails the download (`InvalidCatalogError`) and is never shown or stored as an
+empty list.
+
+The Movies, Series and TV page headers show the list behind the page
+(`ProviderClient.sync`, `libs/tv/feature/src/use-catalog-sync.ts`): when it was
+downloaded ("Last updated today, 14:05", "yesterday" or a date), its state and
+Update now. The states are Downloading…, Updating…, New list ready, Up to date,
+Not saved on this TV, and Update failed with a short reason from
+`failureOf` (`failure-reason.ts`): TV is offline, took too long, source sent no
+list (also for a reply that arrived whole but is not JSON), access refused,
+couldn’t connect, reply was cut short, list is too large,
+TV service didn’t start, provider error
+or server error with its HTTP status. Raw error text is never shown. Update now
+shows a ready list at once; otherwise it downloads the list, joining a refresh
+already running and queued behind other lists, then reloads the grid's first
+page in place, keeping the titles until the new page arrives and focus on the
+button. Each page's button is busy only for its own list, so Series can be
+updated while Movies downloads, and only a grid whose list changed reloads. A
+grid scrolled beyond the new first page, as a channel list in its own pane can
+be, shows the end of that page instead of an empty window. A failure stays with the source's resident lists, so a reconnect still
+names it, until a download succeeds. So does Not saved on this TV. Stalker and server-library playlists have
+no whole list and show no status; below 1100 px wide the status is hidden.
+
+Xtream categories are still requested with every page, so labels stay current;
+when that request fails or answers with anything but a list, such as a
+maintenance page, the page uses the categories this source answered
+last in the session, or none, and the log notes it. The Xtream account check on connect still needs the provider. Stalker
+catalogs, which the portal pages, and server-library M3U playlists, saved with
+their source, are not stored. Lists are keyed by source ID and a hash of
+provider, URL, username and password: renaming a source keeps its lists, and
+changing its account or removing it deletes them.
+
+Rows are written in 10,000-row records into the copy's database, one
+transaction each, with the field names once per record and then each row's
+values in that order, a third less to store than whole rows. The index notes
+the database before it is created; a final transaction switches the list's
+header to it, and the previous copy's database is then deleted, so an
+interrupted write leaves that copy in use. Each copy has a database of its own
+because deleting a database frees its space at once, also on Chromium 68,
+where deleted records keep counting toward the quota until a later compaction
+(a deleted list's records still counted 30 s later on the webOS 5 emulator).
+An Xtream download keeps only the fields the TV reads from a list
+(`xtream-rows.ts`): identity and playback, titles, dates, category, artwork,
+year, genre, country and TMDB ID. Plot text, cast, ratings and the rest come
+with a title's details, which its detail page and Home's featured movie
+request. A write for a source the TV
+has left stops before its next record the same way, again after each storage
+estimate it waits for, and inside each header change just before it, so it
+neither replaces the previous copy nor deletes a list of the source the TV
+opened meanwhile; only a list whose header is already gone is still deleted,
+which costs that source one download. "Left" follows
+`ResidentLists.departure`, a signal that a reconnect to the same source keeps
+and opening another source aborts for good, also when the TV returns to the
+first source later. At that moment the write lets its rows go and answers
+`false`, even while a record or its cleanup is still being written: only a
+`PendingRows` holder references them (a background refresh drops its own
+references while its save runs), and the next source may build its lists at
+once (a stored list or a server library) rather than after a download. The
+write itself still finishes its cleanup before the next queued one starts, and
+does not start the header switch, which would delete the previous copy.
+Reading a stored list stops when its provider closes, which happens before the
+next source's provider starts, so a list the TV left is not built in memory;
+the records it read so far go at once, not at the abort event a later task
+delivers.
+Pruning, queued behind writes, deletes the databases no header names: those
+the index notes and, where the browser lists its databases (not Chromium 68),
+any other list database. A write starts only while `navigator.storage.estimate()`
+reports under 80% of the origin quota and stops before a chunk once usage
+passes 90%, keeping the previous copy, so viewing data keeps room. Over either
+limit, other sources' lists are deleted first, then the list's own previous
+copy, which the write replaces anyway; a list that still does not fit
+stays in memory and is retried after the app restarts. A save for a source the
+TV left never marks its list that way, and a save of the list that succeeds
+anyway, already queued, clears the mark. Sources, settings, favorites and
+viewing progress come first: a save of them that the browser aborts for space
+(`QuotaExceededError`; `put()` itself never throws for it) deletes every list
+database (26.5 MB became 0.2 MB in 0.3 s on the webOS 5 emulator), marks the
+lists in memory Not saved on this TV, logs it and, if it deleted any, saves
+once more (`UserDataStorage`, `freeStoredCatalogs`). Deleting the databases needs no
+write to the index, which a full TV may refuse. The index stays, naming no list:
+it keeps noting a database whose deletion did not finish, or that a write
+still in progress may create, so a later prune deletes it and Chromium 68,
+which cannot list databases, loses none. A list write that overlaps the
+deletion stops before its next record or header change, keeps nothing and
+does not mark its list as not fitting. Lists stored by earlier
+versions in `iptvnator-tv-catalogs` are deleted when the store first opens and
+download once. Measured on the emulators, the origin quota was 43 MB on
+webOS 5 and 80 MB on Tizen 10. A provider with 201,000 movies, 47,000 series
+and 56,000 channels needed about 92 MB and 133 MB there as whole rows, more
+than either quota. As stored now, the app used 21.6 MB on webOS 5 and 44.7 MB
+on Tizen 10 with those lists saved, and read them back in 0.6 s. Storage
+failures show as Not saved on this TV and in the Diagnostics log.
+Setting the browser storage key `iptvnator.tv.disableCatalogStorage` to `1`
+keeps lists in memory for the current connection only, as before, from the
+next reload. Retire the switch within two TV releases.
+
+### Provider gateways
+
+`createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
+the gateway from the saved settings:
+
+| Mode | When | Requests |
+| --- | --- | --- |
+| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
+| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+
+A saved backend is never replaced silently. When it fails, requests fail and
+recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
+only **Stop using home server**, or saving a source with an empty server
+address, changes the mode. `device` and `direct` keep credentials on the TV.
+
+Request building and reply shapes are shared, framework-free routines:
+`@iptvnator/shared/interfaces/provider-gateway` (Xtream/Stalker requests,
+control parameters, timeouts, replies and failures) and
+`@iptvnator/shared/m3u-utils/url-playlist` (the `parse` playlist document,
+kept out of the m3u-utils barrel so eager bundles do not load the parser). The
+web backend, the webOS service and the direct gateway all use them, so each
+returns the same values for the same provider response.
+
+Direct requests omit cookies, follow provider redirects in the web runtime and
+use the same 35/310-second deadlines. A web runtime cannot send Stalker's MAG
+Cookie and User-Agent or a source's custom User-Agent. Stalker therefore needs
+a home server on such a TV. The Stalker form says so as soon as it is chosen
+with an empty server address and does not save a portal without one; a saved
+portal whose server was removed fails with the same explanation, which the
+connection panel shows as well. M3U downloads omit a source User-Agent. Direct
+mode relies on reading cross-origin responses. Packaged apps on the LG webOS 5
+and Samsung Tizen 10 emulators read provider responses that carry no CORS
+headers; they send no Origin header and no preflight, send `X-User-Agent`,
+`Authorization` and `SN`, and drop `Cookie` and a custom `User-Agent`. A desktop
+browser needs providers that send CORS headers.
+
+The webOS service (`apps/tv-webos-service`) has the app ID plus `.service` as
+its ID; `tv:package` packs it with the app. esbuild bundles it for Node 8.12,
+the JS service runtime of webOS 5 and 6, with polyfills for missing globals.
+The service registers under the `name` in its _package.json_, and the app
+subscribes once per launch to `luna://<app ID>.service/start`, reading its own
+app ID from `webOSSystem.identifier` (or `PalmSystem.identifier`). A package
+whose app and service IDs are both renamed therefore uses its own service.
+The reply `{ returnValue, protocol: 1, port, token }` locates an HTTP server
+bound to `127.0.0.1` that requires a random 32-byte Bearer token. The open
+subscription holds a keepAlive activity; 60 seconds after the last subscription
+ends, the server closes. A request that cannot reach the service, or that the
+service refuses with its token-rejected code, locates the service again once
+and retries; concurrent failures of the same service share one replacement. A
+provider's own failure, including a reply that breaks off, keeps the service.
+The service
+implements the `provider-targets`, `xtream`, `stalker` and `parse` routes used
+by the TV with the web backend's request and reply shapes: at most five
+redirects, no cycles, no credential headers across origins, gzip/deflate as
+lenient as the web backend's axios (a missing gzip trailer, raw deflate), a
+128 MiB response cap (see below) and the shared per-route timeouts. Without a User-Agent
+override, Xtream requests send `XTREAM_CLIENT_USER_AGENT`, as Electron does:
+Node sends none, and some panels challenge generic clients. A redirect or failure
+answer is closed as soon as its status and location are read. The server has
+no idle socket timeout, which Node 8 otherwise sets to two minutes and which
+would cut a reply still waiting for a slow provider. It does not apply the
+web backend's private-network admission or host guard, because the TV user is
+its only client and providers on the home network must stay reachable.
+
+The `xtream` and `stalker` routes relay a provider's JSON object or array into
+the reply's `payload` byte for byte as it arrives, instead of parsing and
+serializing it again. Catalog lists and a portal's weekly guide reach tens of
+megabytes: holding a 62 MiB movie list
+parsed took the service to about 600 MB on the 1 GB webOS 5 emulator, where the
+kernel stopped it, and the app then showed "Could not load titles". Relayed,
+the service stays near 50 MB at any list size. The reply parses to the same
+value as the web backend's; any other body (HTML, a JSON scalar, an empty body)
+is parsed as before, up to 4 MiB, after which the request fails with 413 and
+`PROVIDER_PAGE_TOO_LARGE` and its download stops: that page is no list, so the
+TV reports a provider error and keeps its retries. A body that starts like JSON but is not valid fails on the
+TV instead of arriving as text. Stalker endpoint discovery probes
+(`skipConnectionGuard`) are still parsed whole, as the web backend does,
+which drops a portal-page marker sent by the portal itself; the TV reads no
+marker from any other answer.
+
+Because the `xtream` and `stalker` routes relay, their cap bounds what the app
+parses, not the service's own memory. Large panels exceed 64 MiB: a list of about 200,000
+movies is about 80 MB, sent chunked, uncompressed and without a length, and the
+earlier 64 MiB cap cut it short on every download. On the webOS 5 emulator
+(273 MB JavaScript heap limit) such a panel's three lists, the movie list
+downloaded beside about 70 MB of series and channels, peaked at 148 MB of app
+heap and kept 113 MB; Update now on Movies peaked at 139 MB, while the service
+stayed under 70 MB. In direct mode the Tizen 10 emulator peaked at 194 MB of
+its 347 MB heap with the same lists. The cap is therefore 128 MiB. The `parse`
+route keeps 64 MiB of playlist (`MAX_PLAYLIST_BYTES`) and holds the document it
+sends to the same 128 MiB: that document is about three times the playlist, and
+the TV parses it whole. On the webOS 5 emulator a 200,000-entry playlist
+(36 MB) became a 116 MB document that peaked at 168 MB of app heap on a clean
+start, while a 330,000-entry playlist (60 MB, a 189 MB document) is cut at
+128 MiB instead of stopping the app. The 1 GB emulator did stop the app when
+a large playlist arrived while another source's 100 MB of lists, or a
+reloaded page, were still in memory, even a second into its download: the
+engine had not yet freed the earlier lists. webOS then started the app again
+with the new source. Entries rather than bytes set the app's memory, so a
+playlist of very short entries can stay under the cap and still exceed a
+webOS 5 heap; parsing and keeping playlists in pages would remove both limits. The home server keeps its
+64 MiB default (`IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, see the
+[PWA contract](pwa-self-hosted.md)), and direct mode has no cap.
+
+The `parse` route converts a playlist into its document while it arrives
+(`createUrlPlaylistImportStream` in `@iptvnator/shared/m3u-utils/url-playlist`):
+whole entries are parsed in batches of 500, or fewer once a batch holds 1 MiB
+of text (inline artwork), and their JSON is sent before the next batch
+arrives. On the emulator a 100,000-entry playlist (18 MB) took the
+service to 356 MB converted whole and 51 MB converted this way. The document
+parses to the one `createUrlPlaylistImport` builds, apart from key order:
+`count` follows the playlist. The first non-blank line still decides the
+status, so a body that is not a playlist answers 502 without being downloaded
+in full.
+
+Once a streamed reply has started, a provider failure or the size cap can only
+end it early, as a body that breaks off (a `TypeError` on the TV). The service
+therefore names each relayed reply (`X-Iptvnator-Reply`, exposed to the app)
+and remembers the last 32 it cut at its size limit: after a reply breaks off,
+the app asks `GET /replies/<id>` once. A cut list or playlist then reads "list
+is too large" (`PROVIDER_RESPONSE_TOO_LARGE`) and gets no timed retries; any
+other break reads "reply was cut short" (`INTERRUPTED`) without blaming the
+provider and keeps them. Retrying a 128 MiB cut made the 1 GB webOS 5 emulator
+stop the app on the third attempt, as each attempt holds the body it received,
+so a list refused for its size is not downloaded again for other screens,
+categories or searches: Update now, the grid's Retry loading (one request for
+that list, owned by the grid and dropped if the viewer leaves), Retry connection
+or the next start try once more (`CatalogLists`, `use-catalog.ts`). A question
+that the viewer's cancellation or the request's deadline overtakes stays an
+abort.
+A reply that arrived whole but is not JSON
+rejects with a `SyntaxError` instead and reads "source sent no list"
+(`INVALID_REPLY`); both were checked on the webOS 5 and Tizen 10 engines. The service
+signals these failures with an `error` event and no `end`, not with
+`destroy(error)`: on Node 8 a destroyed `PassThrough` ends first, which passed
+a cut body off as complete.
+
+LG's access control (ACG) applies to the app and its in-app service together:
+webOS TV 26 Re:New enforces `requiredACG` once _appinfo.json_ declares it, and
+webOS TV 27 requires it. The app declares `network.query` for the connection
+manager's network status (discovery) and `activity.operation` for the service's
+keepAlive activity. `tv:verify-build` fails when the app or service bundle calls
+a Luna service whose group is not declared; calls to the app's own service need
+none. ACG enforcement has not yet been validated on a webOS TV 26 Re:New or 27
+device. The webOS TV 26 Simulator runs the app and its service (with its own
+Node, a no-op activity manager and no ACG), which covers the app–service
+handshake only.
+
+Another TV shell adds its `DeviceServiceLocator` to `deviceServiceLocator()`.
+An Android TV variant can reuse the Android shell's embedded Java backend, which
+already serves these routes on loopback.
 
 Xtream retains URL normalization, account status, complete VOD stream-ID and
 extension or explicit HTTP(S) direct-address candidates, Unicode/base64 EPG and
@@ -124,9 +410,49 @@ predicate. Lazy playback retains original file IDs, parent and season coordinate
 Relative commands, file lookup and static/temporary link flags retain provider
 semantics. Bulk provider EPG falls back to short EPG independently of playback.
 
-M3U URL imports use the existing backend parser and shared VOD detection.
+M3U URL imports use the shared playlist parser on the selected gateway and
+shared VOD detection.
 Groups and recognized standalone VOD are exposed. Standalone episode URLs do
 not acquire an invented series hierarchy. XMLTV and DRM are excluded.
+
+### Diagnostics log
+
+Settings › Diagnostics shows what the TV did recently, newest first, so a tester
+can read or photograph it on the screen; there is no other log collection.
+`tvLog()` (`libs/tv/data-access/src/tv-log.ts`) keeps the newest 400 entries
+and saves them in local storage (`iptvnator.tv.log`) two seconds after a change
+and when the app is hidden, so they survive a restart. Clear log empties it and
+hides older TV service entries. Entries record:
+
+- the app start (version, platform, engine, viewport), uncaught errors, and
+  network and visibility changes;
+- every provider request's API action, gateway, duration and outcome
+  (`LoggedGateway`, which `loggedProviderGateway` wraps around the selected
+  gateway); quick detail requests that succeed are skipped;
+- list reads, downloads, saves and refreshes, and storage clean-up;
+- connection attempts, automatic retries, TV service start and restart, and
+  banners shown to the viewer;
+- playback start and media errors.
+
+The TV never logs portal or stream addresses, account values, tokens or source
+names. Requests are named by their API action only, and `scrubLogText` removes
+every address, up to the next space, double quote or angle bracket, since
+account names may hold parentheses or quotes, and hides credential-like values,
+MAC addresses and long tokens in any text before it is kept; only the setting
+name `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB`, which the size-limit notice names,
+stays readable. A Stalker portal's
+refusal is logged by its kind only: the portal's own words may name the
+account. Where local storage refuses the log, it stays in memory for the
+session.
+
+In `device` mode the panel also reads the TV service's log from its
+token-protected `GET /log` route (`apps/tv-webos-service/src/service-log.ts`):
+the newest 300 events with route, API action, relayed size, duration, failure
+code and the service's memory, plus listen, connect and idle-close events. It
+holds no provider address, account or target ID and lives until the service
+stops. A service that stopped answering is located once more for the panel, as
+for provider requests. The panel also shows the connection mode, network state, origin storage
+use and, where Chromium reports it, JavaScript heap use.
 
 ## Backend discovery and phone setup
 
@@ -136,7 +462,8 @@ checked on launch and every 30 seconds while visible. Editing either address or
 token invalidates the indicator and cancels stale checks. This TV package needs
 the matching backend version; older backends without these routes must be updated.
 
-With no saved address, the TV reads its current network through the read-only
+During first setup, with no saved address and no sources, the TV reads its
+current network through the read-only
 webOS connection-manager service. Discovery probes only `iptvnator.local` and,
 when a private IPv4 /24 or smaller subnet is available, that local subnet on
 ports 3333, 3335 and 4333 (`/api`). Twelve concurrent requests, 750 ms per probe
@@ -145,18 +472,48 @@ A single unprotected match is checked and saved automatically; multiple matches
 require selection and protected servers require their access token. Other
 subnets, IPv6, unavailable platform APIs, custom ports and failed searches keep
 manual entry available. This is bounded HTTP discovery, not universal mDNS/SSDP.
+A TV that already has sources never searches by itself: it may run without a
+home server. **Stop using home server** clears the saved address and token,
+and saving a source with an empty address does the same; sources then use the
+device or direct gateway.
 
-The 30-second backend check updates connection status independently. Failed
-provider initialization and initial catalog/detail loads retry after 2, 5, 10
-and 30 seconds, then stop with a manual recovery action. Retries pause while
+The 30-second backend check updates connection status independently. Its
+failures read as advice: an offline TV, an unreachable or silent server, an
+address without `http://` and an incompatible reply each have their own status;
+raw browser errors such as "Failed to fetch" never reach the status line.
+
+If initial provider initialization remains incomplete for 15 seconds while the
+backend check is disconnected, the shell names the configured server in an
+unreachable alert. Failed attempts and automatic retry gaps share that initial
+deadline; fast connection refusals do not restart it. Changing the server starts
+a fresh deadline. Try again starts a fresh initialization and deadline, while
+Sources / Settings opens the backend entry; the timeout does not cancel the in-flight or scheduled
+reconnection, and a later success clears the alert. Foreground errors and their
+recovery actions remain visible ahead of the backend alert. Without a configured
+home server, device and direct connections do not show this alert.
+
+Failed provider initialization and initial catalog/detail loads retry after 2, 5, 10
+and 30 seconds, then stop with a manual recovery action. An Xtream account the
+provider reports as expired, disabled or refused names that cause instead and
+gets no timed retries, as does a Stalker source on a TV without a home server;
+so does a list or playlist over a gateway's size limit
+(`PROVIDER_RESPONSE_TOO_LARGE`: refused by a home server, or cut by the TV
+service, which the app asks about; on a grid, on connecting or when all of
+Home's lists fail), whose message names `IPTVNATOR_MAX_PROVIDER_RESPONSE_MB` for
+those who use a home server;
+returning to the app or the network checks it once more, and Retry connection
+remains. Retries pause while
 hidden, offline or in a playback session. Network/app return reinitializes an
 idle provider; it never automatically replaces an existing media session.
 Manual retry, a changed source/backend or network/app return resets the budget;
-a healthy minute also resets it. Failed appended pages retain their loaded rows
+a healthy minute also resets it, counted only while no list or Home is loading:
+a whole list may take up to five minutes, and one that always failed after more
+than a minute would otherwise retry forever. Failed appended pages retain their loaded rows
 and explicit Retry loading action. Reconnection recreates provider transport
-and reloads the current view. Missing backend target registrations are renewed
+and reloads the current view from lists already in memory or on the TV (see
+[Stored catalogs](#stored-catalogs)). Missing backend target registrations are renewed
 once after a backend 404; upstream errors do not trigger target renewal.
-Transport requests have a 35-second deadline and refuse redirects.
+Transport requests use the deadlines above and refuse redirects.
 
 Sources and Settings offer the selected home server's shared library when its
 public instance endpoint verifies compatibility. The capability probe sends no
@@ -215,8 +572,13 @@ OK toggles a checkbox without submitting its form. Closed-disclosure fields are
 excluded from entry and restoration. At a panel control boundary, Up/Down can
 scroll the remaining explanatory content without changing category.
 Phone setup is a compact action available above every category; an open QR session
-owns modal directional and Tab focus. A viewport backdrop blocks background
-pointer access, and a focus guard rejects programmatic focus outside the dialog.
+owns modal directional and Tab focus. On Sources, the phone setup action precedes
+saved source rows. When Add from phone is enabled, Up from any button in the
+first saved source row focuses it directly. Down from Add from phone focuses the
+first saved source. Up and Down between saved rows keep the same control when it is
+enabled, otherwise focus moves to the source name in the adjacent row. A viewport
+backdrop blocks background pointer access, and a focus guard rejects programmatic
+focus outside the dialog.
 Restoration ignores disabled controls and restores each category's saved scroll
 when its panel becomes visible. Its cancellation and committed-write rules remain
 unchanged. Panel layout uses Chromium-68-compatible flex and explicit dimensions.
@@ -525,7 +887,10 @@ Superseding requests abort transport and lose publication rights, even if a
 transport later delivers a response. Movies, series, search and live lists append
 provider pages near the scroll boundary. A failed append preserves loaded rows
 and exposes Retry loading; repeated/duplicate pages cannot create an endless
-request loop. Source/category/query changes cancel the append lane. Returning
+request loop. Source/category/query changes cancel the append lane; a page or
+failure that arrives after the grid changed or closed (Settings keeps its key)
+but before that cancellation runs publishes nothing, so it can neither move
+focus nor start a reconnect. Returning
 from details retains the active query's loaded items, identity and scroll offset.
 
 `VirtualCollection` windows the DOM with measured row geometry and spacer
@@ -554,7 +919,10 @@ keys all parameters, including sort. This follows the existing Angular Stalker
 request and the middleware's [VOD implementation](https://github.com/iptvhakr/stalker_portal/blob/master/server/lib/vod.class.php).
 Portals that ignore ordering cannot be globally repaired by sorting one page.
 Xtream sorts matching rows before taking a client page and retains one ordered
-list of row references per provider instance. Each page uses the latest category
+list of row references per list type in each provider instance, so Home's
+three rails do not discard each other's order. Adopting a refreshed list drops
+the order built from the list it replaced, so that list can be freed even
+before its grid is opened again. Each page uses the latest category
 labels and maps only its own rows to media items. The temporary browser storage
 key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
 reload. Remove the key and reload to enable reuse. Retire the switch within two
@@ -568,7 +936,9 @@ keeps playlist order with a visible explanation; alphabetical VOD remains
 available. Live channel order and season/episode numbering are unaffected.
 
 `iptvnator-tv-user-data` is a separate IndexedDB database (schema 1 and payload
-version 1). Sources, active source, backend settings, favorites, history and
+version 1); downloaded lists use `iptvnator-tv-lists` and a database per saved
+copy instead (see
+[Stored catalogs](#stored-catalogs)). Sources, active source, backend settings, favorites, history and
 positions survive browser relaunch. Updates serialize and become visible only
 when the read/write transaction completes. Quota, open and write failures are
 visible; the application never reports an uncommitted favorite as saved.
@@ -915,7 +1285,9 @@ covers HLS playback and seek on one model. Other codecs, models and app
 visibility transitions still need device testing.
 
 Settings exposes an opt-in direct catalog request and a separate media HEAD
-probe. A readable HEAD response establishes HTTP reachability only, not native
+probe. While it runs, the check button stays focusable and marked
+`aria-disabled`; disabling a focused button would drop remote focus to the page.
+A readable HEAD response establishes HTTP reachability only, not native
 codec, audio, seek or HLS support. A failed CORS probe does not prove native
 video failure. Real subscription credentials must be entered through Sources.
 

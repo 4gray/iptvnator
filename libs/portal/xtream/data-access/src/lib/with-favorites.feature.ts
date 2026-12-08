@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
@@ -71,6 +72,14 @@ export const withFavorites = function () {
                     changed,
                     { signal: changes.signal }
                 );
+                window.addEventListener(
+                    'iptvnator-profile-switched',
+                    () => {
+                        patchState(store, { isFavorite: false });
+                        changed();
+                    },
+                    { signal: changes.signal }
+                );
                 inject(DestroyRef).onDestroy(() => changes.abort());
                 const resolveTarget = async (
                     id: number,
@@ -103,10 +112,12 @@ export const withFavorites = function () {
                     playlistId: string,
                     xtreamId: number
                 ) =>
-                    missingXtreamLiveFavoriteId(
-                        await db.getFavorites(playlistId),
-                        xtreamId
-                    );
+                    activePersonalScope() === 'shared'
+                        ? missingXtreamLiveFavoriteId(
+                              await db.getFavorites(playlistId),
+                              xtreamId
+                          )
+                        : undefined;
                 const methods = {
                     async toggleFavorite(
                         xtreamId: number | string,

@@ -32,6 +32,7 @@ export function localBackupPosition(
 ): PlaybackPositionData {
     const local = { ...position, playlistId };
     delete local.activitySessionId;
+    delete local.personalScope;
     delete local.activityAction;
     if (local.watched) {
         const duration =
@@ -50,8 +51,10 @@ export function localBackupPosition(
 export function normalizeBackupPosition(
     position: PlaybackPositionData
 ): PlaybackPositionData {
+    const local = { ...position };
+    delete local.personalScope;
     return {
-        ...position,
+        ...local,
         seriesXtreamId: position.seriesXtreamId ?? undefined,
         seasonNumber: position.seasonNumber ?? undefined,
         episodeNumber: position.episodeNumber ?? undefined,

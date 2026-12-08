@@ -81,6 +81,7 @@ export class AllChannelsViewComponent {
         );
     }
 
+    readonly canFavorite = input(true);
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );

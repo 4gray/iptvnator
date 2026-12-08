@@ -15,8 +15,8 @@
 .status {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
+    gap: var(--app-space-1);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 999px;
     font-size: var(--app-text-2xs);
     font-weight: 600;

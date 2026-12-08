@@ -68,7 +68,7 @@ $ruler-height: 34px;
     position: absolute;
     top: 0;
     bottom: 0;
-    padding-left: 8px;
+    padding-left: var(--app-space-2);
     display: flex;
     align-items: center;
     border-left: 1px solid $line-strong;
@@ -128,8 +128,8 @@ $ruler-height: 34px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 48px 16px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-12) var(--app-space-4);
     color: $text-tertiary;
 
     mat-icon {
@@ -178,19 +178,19 @@ $ruler-height: 34px;
     border-radius: 10px;
     box-shadow: 0 16px 40px
         color-mix(in srgb, var(--app-on-surface) 25%, transparent);
-    padding: 6px;
+    padding: var(--app-space-1-5);
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .epg-guide__search-result {
     display: flex;
     width: 100%;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     text-align: left;
-    padding: 8px 10px;
+    padding: var(--app-space-2) var(--app-space-2-5);
     border: 0;
     border-radius: 7px;
     background: transparent;

@@ -27,8 +27,8 @@
         auto-fill,
         minmax(var(--cover-grid-min-width, 148px), 1fr)
     );
-    gap: var(--cover-gap, 16px);
-    padding: 16px;
+    gap: var(--cover-gap, var(--app-space-4));
+    padding: var(--app-space-4);
     align-content: start;
 }
 
@@ -38,8 +38,8 @@
     grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
     grid-template-areas: 'title actions filters';
     align-items: center;
-    gap: 8px 12px;
-    padding: 10px 16px;
+    gap: var(--app-space-2) var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-4);
     flex-shrink: 0;
     border-bottom: 1px solid var(--app-separator);
 }
@@ -65,6 +65,18 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+}
+
+.collection-scope-empty {
+    overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
+    justify-content: safe center;
+
+    @include bp.height-below(short) {
+        --app-state-view-icon-display: none;
+        --app-state-view-padding: var(--app-space-3);
+        --app-state-view-gap: var(--app-space-2);
+    }
 }
 
 // The grid dims as a whole; the live tab dims only its channel rail
@@ -115,7 +127,7 @@
     grid-area: actions;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     // As tall as the segmented toggles beside it.
     min-height: 32px;
 
@@ -133,7 +145,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
 }
 

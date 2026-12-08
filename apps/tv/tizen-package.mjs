@@ -43,6 +43,28 @@ export function stageTizenPackage(workspace) {
     return input;
 }
 
+/**
+ * The file name for the signed WGT, `<application ID>_<version>.wgt` like the
+ * LG IPK. The Tizen CLI names its output after the widget's display name,
+ * whose space `tizen install -n` cannot take.
+ */
+export function tizenPackageName(input) {
+    const config = new JSDOM(readFileSync(input + '/config.xml', 'utf8'), {
+        contentType: 'text/xml',
+    }).window.document;
+    const application = config.getElementsByTagNameNS(
+        'http://tizen.org/ns/widgets',
+        'application'
+    )[0];
+    const name = `${application?.getAttribute('id')}_${config.documentElement.getAttribute('version')}.wgt`;
+    assert.match(
+        name,
+        /^[A-Za-z0-9]+\.[A-Za-z0-9]+_[0-9][0-9.]*\.wgt$/,
+        'Tizen package name must be the application ID and version'
+    );
+    return name;
+}
+
 export function verifyTizenPackage(input) {
     const bytes = verifyTvBundle(input);
     const html = readFileSync(input + '/index.html', 'utf8');

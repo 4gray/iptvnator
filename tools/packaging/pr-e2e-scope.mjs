@@ -10,8 +10,9 @@
  *
  * Policy:
  * - Docs/plan/agent/website-only and unit-test-only PRs (outside `apps/*-e2e/`)
- *   skip E2E completely (`run=false`).
- * - Any PR with the `cross-platform-e2e` label or touching Electron main,
+ *   skip E2E completely (`run=false`). The local PR preflight script and its
+ *   test are also excluded. The label can still opt a preflight change into E2E.
+ * - A relevant PR with the `cross-platform-e2e` label or touching Electron main,
  *   SQLite/database, web-backend, native/embedded-mpv, desktop window/chrome
  *   shell or shortcut adapters, root build/dependency config, E2E
  *   harness/workflow files, or unknown root inputs runs the full
@@ -33,6 +34,12 @@ const E2E_IGNORED_PATTERNS = [
     /^(docs|\.plans|\.agents|\.codex|\.claude)\//,
     /^apps\/website\//,
 ];
+
+// Other coverage tools can participate in CI E2E reporting.
+const LOCAL_PREFLIGHT_FILES = new Set([
+    'tools/coverage/check-before-pr.mjs',
+    'tools/coverage/check-before-pr.test.mjs',
+]);
 
 const E2E_APP_PREFIXES = [
     'apps/electron-backend-e2e/',
@@ -120,7 +127,12 @@ export function evaluatePrE2EScope({
         };
     }
 
-    const relevant = files.filter((file) => !isIgnoredForE2E(file));
+    const crossPlatformRequested = labels.includes(CROSS_PLATFORM_LABEL);
+    const relevant = files.filter(
+        (file) =>
+            !isIgnoredForE2E(file) &&
+            (crossPlatformRequested || !LOCAL_PREFLIGHT_FILES.has(file))
+    );
     if (relevant.length === 0) {
         return {
             run: false,
@@ -129,7 +141,7 @@ export function evaluatePrE2EScope({
         };
     }
 
-    if (labels.includes(CROSS_PLATFORM_LABEL)) {
+    if (crossPlatformRequested) {
         return {
             run: true,
             crossPlatform: true,

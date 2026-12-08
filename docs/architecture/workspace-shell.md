@@ -518,6 +518,11 @@ width for their row layout, irrespective of the folders panel's width.
 The header carries the list's restore button. Channel rows
 stack the favorite and overflow actions. The list's overflow menu enters
 bulk selection, and finishing selection restores focus to that menu.
+An empty This playlist scope offers All playlists in Favorites and Recently
+viewed. This also applies after removing the last saved movie or series while
+favorite folders are enabled. The actions remain available with the channel
+rail collapsed; the header keeps its restore button. On short screens the
+empty pane scrolls so both actions stay reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

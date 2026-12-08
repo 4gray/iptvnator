@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "Ambre",
         "ACCENT_CORAL": "Corail",
         "ACCENT_MAGENTA": "Magenta",
-        "ACCENT_VIOLET": "Violet"
+        "ACCENT_VIOLET": "Violet",
+        "ACCENT_RED": "Rouge",
+        "ACCENT_CYAN": "Bleu cyan",
+        "ACCENT_LIME": "Citron vert",
+        "ACCENT_SLATE": "Ardoise",
+        "ACCENT_BROWN": "Marron"
     },
     "AUDIO_PLAYER": {
         "PLAY": "Lecture",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Aucun favori à afficher",
             "NO_PLAYLISTS_BODY": "Ajoutez une playlist pour commencer à collecter des favoris parmi les chaînes en direct, les films et les séries.",
             "NO_ITEMS_TITLE": "Aucun favori pour le moment",
-            "NO_ITEMS_BODY": "Touchez l’icône étoile sur une chaîne, un film ou une série pour l’enregistrer ici.",
+            "NO_ITEMS_BODY": "Touchez l’icône cœur sur une chaîne, un film ou une série pour l’enregistrer ici.",
+            "PLAYLIST_EMPTY_TITLE": "Aucun favori dans cette liste de lecture",
+            "PLAYLIST_EMPTY_BODY": "Vos autres listes de lecture en contiennent peut-être. Passez à « Toutes les listes de lecture » pour les voir.",
             "UNKNOWN_CHANNEL": "Inconnu"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Rien regardé pour le moment",
             "NO_PLAYLISTS_BODY": "Ajoutez une playlist et votre historique de visionnage apparaîtra ici.",
             "NO_ITEMS_TITLE": "Rien regardé pour le moment",
-            "NO_ITEMS_BODY": "Commencez à regarder un contenu de votre bibliothèque et il apparaîtra ici."
+            "NO_ITEMS_BODY": "Commencez à regarder un contenu de votre bibliothèque et il apparaîtra ici.",
+            "PLAYLIST_EMPTY_TITLE": "Rien de regardé dans cette liste de lecture",
+            "PLAYLIST_EMPTY_BODY": "Vos autres listes de lecture ont peut-être un historique. Passez à « Toutes les listes de lecture » pour le voir."
         },
         "SWITCHER": {
             "SEARCH": "Trouver une playlist…",

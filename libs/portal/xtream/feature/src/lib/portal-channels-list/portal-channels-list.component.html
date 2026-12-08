@@ -55,6 +55,7 @@
                     getContentTypeForItem(item) === 'live'
                 "
                 [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
+                [canFavorite]="favoritesReady"
                 (clicked)="playClicked.emit(item)"
                 (activated)="playbackRequested.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"

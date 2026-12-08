@@ -17,6 +17,7 @@ export interface MpvSocketMockOptions {
      */
     reply?: (command: Array<string | number>) => string | null;
     data?: unknown;
+    dataForCommand?: (command: MpvIpcRequest['command']) => unknown;
 }
 
 interface MpvIpcRequest {
@@ -33,6 +34,7 @@ export function createMpvSocketMock({
     connect = true,
     reply = () => 'success',
     data,
+    dataForCommand,
 }: MpvSocketMockOptions = {}): MpvSocketMock {
     const socket: MpvSocketMock = Object.assign(new EventEmitter(), {
         write: jest.fn((chunk: string) => {
@@ -44,7 +46,9 @@ export function createMpvSocketMock({
                     JSON.stringify({
                         request_id: request.request_id,
                         error,
-                        data,
+                        data: dataForCommand
+                            ? dataForCommand(request.command)
+                            : data,
                     }) + '\n';
                 setImmediate(() => socket.emit('data', Buffer.from(line)));
             }

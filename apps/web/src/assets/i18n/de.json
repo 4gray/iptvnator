@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "Bernstein",
         "ACCENT_CORAL": "Koralle",
         "ACCENT_MAGENTA": "Magenta",
-        "ACCENT_VIOLET": "Violett"
+        "ACCENT_VIOLET": "Violett",
+        "ACCENT_RED": "Rot",
+        "ACCENT_CYAN": "Zyan",
+        "ACCENT_LIME": "Limette",
+        "ACCENT_SLATE": "Schiefer",
+        "ACCENT_BROWN": "Braun"
     },
     "AUDIO_PLAYER": {
         "PLAY": "Wiedergabe",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "Keine Favoriten zum Anzeigen",
             "NO_PLAYLISTS_BODY": "Füge eine Wiedergabeliste hinzu, um Favoriten aus Live-Kanälen, Filmen und Serien zu sammeln.",
             "NO_ITEMS_TITLE": "Noch keine Favoriten",
-            "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Sternsymbol, um ihn bzw. sie hier zu speichern.",
+            "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Herzsymbol, um ihn bzw. sie hier zu speichern.",
+            "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Playlist",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists enthalten vielleicht welche. Wechsle zu „Alle Playlists“, um sie zu sehen.",
             "UNKNOWN_CHANNEL": "Unbekannt"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "Noch nichts angesehen",
             "NO_PLAYLISTS_BODY": "Füge eine Wiedergabeliste hinzu, und dein Wiedergabeverlauf erscheint hier.",
             "NO_ITEMS_TITLE": "Noch nichts angesehen",
-            "NO_ITEMS_BODY": "Beginne, etwas aus deiner Bibliothek anzusehen, dann erscheint es hier."
+            "NO_ITEMS_BODY": "Beginne, etwas aus deiner Bibliothek anzusehen, dann erscheint es hier.",
+            "PLAYLIST_EMPTY_TITLE": "In dieser Playlist wurde noch nichts angesehen",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists haben vielleicht einen Verlauf. Wechsle zu „Alle Playlists“, um ihn zu sehen."
         },
         "SWITCHER": {
             "SEARCH": "Playlist suchen…",

@@ -948,7 +948,12 @@
         "ACCENT_AMBER": "アンバー",
         "ACCENT_CORAL": "コーラル",
         "ACCENT_MAGENTA": "マゼンタ",
-        "ACCENT_VIOLET": "バイオレット"
+        "ACCENT_VIOLET": "バイオレット",
+        "ACCENT_RED": "レッド",
+        "ACCENT_CYAN": "シアン",
+        "ACCENT_LIME": "ライム",
+        "ACCENT_SLATE": "スレート",
+        "ACCENT_BROWN": "ブラウン"
     },
     "AUDIO_PLAYER": {
         "PLAY": "再生",
@@ -2416,14 +2421,18 @@
             "NO_PLAYLISTS_TITLE": "表示できるお気に入りはありません",
             "NO_PLAYLISTS_BODY": "プレイリストを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
             "NO_ITEMS_TITLE": "お気に入りはまだありません",
-            "NO_ITEMS_BODY": "チャンネル、映画、シリーズの星アイコンをタップすると、ここに保存できます。",
+            "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
+            "PLAYLIST_EMPTY_TITLE": "このプレイリストにお気に入りはありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストにあるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル"
         },
         "GLOBAL_RECENT": {
             "NO_PLAYLISTS_TITLE": "視聴履歴はまだありません",
             "NO_PLAYLISTS_BODY": "プレイリストを追加すると、視聴履歴がここに表示されます。",
             "NO_ITEMS_TITLE": "視聴履歴はまだありません",
-            "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。"
+            "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。",
+            "PLAYLIST_EMPTY_TITLE": "このプレイリストの視聴履歴はありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストに履歴があるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。"
         },
         "SWITCHER": {
             "SEARCH": "プレイリストを検索…",

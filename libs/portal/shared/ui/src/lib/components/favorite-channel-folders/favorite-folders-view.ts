@@ -17,10 +17,10 @@ import {
     UnifiedFavoriteChannel,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { NotificationService } from '@iptvnator/services/notifications';
 import { widthAbove } from '@iptvnator/ui/breakpoints';
 import { FavoriteFolderDialogs } from './favorite-folder-dialogs.service';
 import { injectFavoriteFoldersFocus } from './favorite-folders-focus';
+import { createFavoriteFoldersLoad } from './favorite-folders-load';
 
 const ALL = 'all';
 const UNFILED = 'unfiled';
@@ -36,7 +36,6 @@ export function createFavoriteFoldersView(options: {
 }) {
     const injector = inject(Injector);
     const document = inject(DOCUMENT);
-    const notifications = inject(NotificationService);
     const panel = inject(WorkspaceFavoriteFoldersPanel, { optional: true });
     const sidebar = inject(LiveLayoutSidebarStateService);
     const panelFolded = sidebar.isCollapsedFor('favorite-folders');
@@ -44,7 +43,7 @@ export function createFavoriteFoldersView(options: {
     const destroyRef = inject(DestroyRef);
     const store = () => injector.get(FavoriteChannelFoldersService);
     const dialogs = () => injector.get(FavoriteFolderDialogs);
-    const initialLoadPending = signal(true);
+    const loading = createFavoriteFoldersLoad(options.enabled, store);
     const folders = computed(() =>
         options.enabled() ? store().folders() : []
     );
@@ -283,16 +282,18 @@ export function createFavoriteFoldersView(options: {
 
         clearTimeout(flashTimeout);
         flashedId.set(null);
+        const stillCurrent = loading.captureProfile();
         try {
             await store().move(
                 [item],
                 destination === UNFILED ? null : destination
             );
+            if (!stillCurrent()) return;
             clearTimeout(flashTimeout);
             flashedId.set(destination);
             flashTimeout = setTimeout(() => flashedId.set(null), 420);
         } catch {
-            notifications.error(LABELS + '.SAVE_FAILED');
+            if (stillCurrent()) loading.reportFailure();
         }
     }
 
@@ -339,7 +340,7 @@ export function createFavoriteFoldersView(options: {
     return {
         folders,
         folderItems,
-        isLoading: computed(() => options.enabled() && initialLoadPending()),
+        isLoading: loading.isLoading,
         currentFolder,
         hasFolderAssignments: computed(() => {
             const folder = currentFolder();
@@ -402,15 +403,13 @@ export function createFavoriteFoldersView(options: {
                 .items()
                 .map((item) => (ordered.has(item.uid) ? items[index++] : item));
         },
-        load: async () => {
-            if (!options.enabled()) return;
-            try {
-                await store().load();
-            } catch {
-                notifications.error(LABELS + '.SAVE_FAILED');
-            } finally {
-                initialLoadPending.set(false);
-            }
+        resetForProfile: () => {
+            loading.reset();
+            selectFolder(ALL);
+            clearDrag();
+            clearTimeout(flashTimeout);
+            flashedId.set(null);
         },
+        load: loading.load,
     };
 }

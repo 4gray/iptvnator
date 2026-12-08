@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { Location } from '@angular/common';
 import {
     Component,
@@ -384,6 +385,42 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
         fixture.detectChanges();
         expect(child.playbackStartPending()).toBe(false);
     });
+
+    it.each([false, true])(
+        'retires the catalog player and gate on profile switch (resolving=%s)',
+        async (resolving) => {
+            let finish!: (value: { streamUrl: string }) => void;
+            resolveVodPlayback.mockReturnValueOnce(
+                new Promise((resolve) => (finish = resolve))
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const component = fixture.componentInstance;
+            if (resolving)
+                component.onVodPlay({
+                    type: 'stalker',
+                    cmd: '/media/42',
+                    data: selectedItem(),
+                } as never);
+            else
+                component.inlinePlayback.set({
+                    streamUrl: 'https://media.example.test/movie',
+                    title: 'Synthetic movie',
+                });
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            try {
+                expect(component.playbackStartPending()).toBe(false);
+                expect(component.inlinePlayback()).toBeNull();
+            } finally {
+                finish({ streamUrl: 'https://media.example.test/old' });
+                await fixture.whenStable();
+                setActivePersonalScope('shared');
+            }
+        }
+    );
 
     it('does not carry a pending start over to the next selected movie', async () => {
         let resolve!: (value: { streamUrl: string }) => void;
