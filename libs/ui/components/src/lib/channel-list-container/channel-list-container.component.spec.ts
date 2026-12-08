@@ -923,8 +923,15 @@ describe('ChannelListContainerComponent', () => {
             makeChannelInGroup('ch-sports', 'Sports'),
             makeChannelInGroup('ch-10', '10'),
             makeChannelInGroup('ch-2', '2'),
+            makeChannelInGroup('ch-sports-2', 'Sports'),
         ];
 
+        expect(
+            fixture.componentInstance
+                .groupedChannels()
+                .get('Sports')
+                ?.map((channel) => channel.id)
+        ).toEqual(['ch-sports', 'ch-sports-2']);
         expect(
             Array.from(fixture.componentInstance.groupedChannels().keys())
         ).toEqual(['Sports', '10', '2']);
