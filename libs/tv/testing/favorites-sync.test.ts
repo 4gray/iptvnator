@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    importLocalFavorites,
     commitFavoriteResult,
     resolveFavoriteConflict,
     isSharedFavorite,
@@ -12,7 +13,6 @@ import {
     sharedFavoriteMedia,
 } from '@iptvnator/tv/data-access';
 import { favoriteAddressKey } from '@iptvnator/shared/interfaces/favorites-sync';
-import {} from '@iptvnator/tv/util';
 
 import {
     source,
@@ -269,4 +269,63 @@ test('serverMemberKeys dedupes only member entries by reference', () => {
     assert(
         keys.has(JSON.stringify({ provider: 'xtream', kind: 'live', id: '42' }))
     );
+});
+
+test('an import cannot overwrite a shared removal queued while its server read was pending', async () => {
+    const initial = sharedData({ favorites: [liveItem] });
+    let data = queueFavorite(
+        initial,
+        source,
+        liveItem,
+        true,
+        context,
+        address.content,
+        initial.favoritesConsent,
+        initial.favoritesDeviceId
+    ).data;
+    const start = data;
+    const count = await importLocalFavorites(
+        start,
+        () => data,
+        async (change) => {
+            data = change(data);
+        },
+        async () => {
+            data = queueFavorite(
+                data,
+                source,
+                liveItem,
+                false,
+                context,
+                address.content,
+                data.favoritesConsent,
+                data.favoritesDeviceId
+            ).data;
+            return { context, entries: [] };
+        }
+    );
+    const record = data.sharedFavorites[favoriteAddressKey(address)].record;
+    assert.equal(count, 0);
+    assert.equal(record.state.member, false);
+    assert.deepEqual(
+        record.pending.map((intent) => intent.operation.member),
+        [true, false]
+    );
+});
+
+test('an import cannot recreate a local favorite removed during the server read', async () => {
+    let data = sharedData({ favorites: [liveItem] });
+    const count = await importLocalFavorites(
+        data,
+        () => data,
+        async (change) => {
+            data = change(data);
+        },
+        async () => {
+            data = { ...data, favorites: [] };
+            return { context, entries: [] };
+        }
+    );
+    assert.equal(count, 0);
+    assert.deepEqual(data.sharedFavorites, {});
 });

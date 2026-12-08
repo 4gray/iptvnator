@@ -289,3 +289,54 @@ test('unavailable M3U metadata does not block received or queued removals', asyn
     assert.equal(pendingFavorites(delivered).length, 0);
     assert.deepEqual(favoriteItems(delivered), []);
 });
+
+test('a first M3U sync matches a server removal to retained local URLs during a parser outage', async () => {
+    const m3u: Source = {
+        ...linkedSource,
+        provider: 'm3u',
+        url: 'https://playlist.example/list.m3u',
+    };
+    const ctx = { ...context, provider: 'm3u' as const };
+    const url = 'https://stream.example/live';
+    const item = {
+        ...liveItem,
+        providerId: url,
+        raw: { url, name: liveItem.title },
+    };
+    const data = sharedData({
+        sources: [m3u],
+        favorites: [item],
+        sharedFavoriteContexts: {
+            [favoriteContextKey('inst-1', m3u.libraryId!)]: ctx,
+        },
+    });
+    const row = {
+        address: {
+            instanceId: 'inst-1',
+            scope: 'shared' as const,
+            sourceId: ctx.sourceId,
+            sourceIncarnation: ctx.sourceIncarnation,
+            content: await m3uFavoriteReference(url),
+        },
+        state: { revision: 1, member: false },
+    };
+    class UnavailableGateway extends ProviderTransport {
+        override async request(): Promise<never> {
+            throw new Error('Synthetic playlist outage');
+        }
+    }
+    const media = await resolveFavoriteEntries(
+        m3u,
+        [row],
+        new UnavailableGateway('https://backend.example'),
+        signal(),
+        data.favorites
+    );
+    const received = mergeFavoriteSource(data, m3u, ctx, [row], media);
+    assert.deepEqual(favoriteItems(received), []);
+    assert.deepEqual(received.favorites, [item]);
+    assert.equal(
+        received.sharedFavorites[favoriteAddressKey(row.address)].media?.id,
+        item.id
+    );
+});

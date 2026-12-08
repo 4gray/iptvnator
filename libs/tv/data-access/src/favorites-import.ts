@@ -1,11 +1,11 @@
 import {
+    favoriteAddressKey,
     favoriteReferenceKey,
     type FavoriteList,
     type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Source, UserData } from '@iptvnator/tv/util';
 import { sameFavoriteScope } from './favorites-scope';
-import { isSharedFavorite } from './favorites-projection';
 import { mediaFavoriteReference } from './favorites-refs';
 import { queueFavorite } from './favorites-sync';
 
@@ -32,10 +32,18 @@ export async function importLocalFavorites(
         )) {
             const content = await mediaFavoriteReference(item, source);
             if (!content || known.has(favoriteReferenceKey(content))) continue;
+            const key = favoriteAddressKey({
+                instanceId: start.library!.instanceId,
+                scope: 'shared',
+                sourceId: context.sourceId,
+                sourceIncarnation: context.sourceIncarnation,
+                content,
+            });
             await update((data) => {
                 if (
                     !sameFavoriteScope(data, start, source) ||
-                    isSharedFavorite(data, item)
+                    data.sharedFavorites[key] ||
+                    !data.favorites.some((favorite) => favorite.id === item.id)
                 )
                     return data;
                 imported++;

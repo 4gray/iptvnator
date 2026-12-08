@@ -64,12 +64,15 @@ export class ServerFavorites {
                 `/playlists/${encodeURIComponent(sourceId)}`,
                 signal
             );
-            if (
-                !sameLibrarySource(
-                    source,
-                    librarySource(document, this.instanceId)
-                )
-            )
+            const remote = librarySource(document, this.instanceId);
+            const sameSource =
+                sameLibrarySource(source, remote) ||
+                sameLibrarySource({ ...source, endpoint: undefined }, remote) ||
+                (source.provider === 'm3u' &&
+                    remote.provider === 'm3u' &&
+                    !source.url &&
+                    !remote.url);
+            if (!sameSource)
                 throw new FavoritesError(
                     'The source has changed. Refresh the server library first.'
                 );

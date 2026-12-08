@@ -147,7 +147,8 @@ export function useFavoritesSync(
                         source,
                         entries,
                         loggedProviderGateway(start),
-                        job.signal
+                        job.signal,
+                        current().favorites
                     );
                     await latest.current.update((d) =>
                         owns(start, job.signal, source)

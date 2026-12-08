@@ -23,6 +23,7 @@ import type {
 import {
     m3uFavoriteIndex,
     mediaFavoriteSnapshot,
+    mediaFavoriteReference,
     resolveFavoriteMedia,
     resolveM3uFavoriteMedia,
 } from './favorites-refs';
@@ -242,7 +243,8 @@ export async function resolveFavoriteEntries(
     source: Source,
     entries: FavoriteList['entries'],
     gateway?: ProviderGateway,
-    signal = new AbortController().signal
+    signal = new AbortController().signal,
+    localFavorites: readonly Media[] = []
 ): Promise<Map<string, Media>> {
     const media = new Map<string, Media>();
     let items = source.m3uItems ?? [];
@@ -269,6 +271,14 @@ export async function resolveFavoriteEntries(
     }
     const m3uIndex =
         source.provider === 'm3u' ? await m3uFavoriteIndex(items) : undefined;
+    const retained = new Map<string, Media>();
+    if (source.provider === 'm3u') {
+        for (const item of localFavorites) {
+            if (item.sourceId !== source.id) continue;
+            const reference = await mediaFavoriteReference(item, source);
+            if (reference) retained.set(favoriteReferenceKey(reference), item);
+        }
+    }
     for (const entry of entries) {
         try {
             const address = parseFavoriteAddress(entry.address);
@@ -276,7 +286,8 @@ export async function resolveFavoriteEntries(
                 resolveFavoriteMedia(source, address, entry.state.snapshot) ??
                 (m3uIndex
                     ? resolveM3uFavoriteMedia(source, address, m3uIndex)
-                    : null);
+                    : null) ??
+                retained.get(favoriteReferenceKey(address.content));
             if (item) media.set(favoriteAddressKey(address), item);
         } catch {
             /* Rows outside the contract are rejected by the merge. */

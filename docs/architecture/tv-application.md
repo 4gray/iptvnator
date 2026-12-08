@@ -663,20 +663,23 @@ unlinked sources stay local. History and resume positions are not synchronized.
 The TV stores membership and its outbox together in its existing IndexedDB record.
 Current shared membership, including removals, projects over matching local rows;
 disabling restores the local view without deleting the archive. Imports preserve
-server decisions, including concurrent removals. Conflicting ordinary edits wait
+server decisions, including concurrent removals, and never replace a newer local
+removal or an existing shared decision. Conflicting ordinary edits wait
 for “Use server choice” or “Keep TV choice”; a fresh operation ID accompanies the
 latter. Later queued actions survive acknowledgements of earlier actions.
 
 Startup, foreground return, manual refresh and a 60-second foreground timer refresh
 favorites outside playback. Contexts are revalidated before delivery, are scoped by
-server instance, and verify that the linked provider account still matches. Async
+server instance, and verify that the linked provider account still matches. This
+accepts stored M3U playlists and either the configured or discovered Stalker URL. Async
 imports and edits retain their original consent; disconnect revokes it. Retired
 source rows remain stored but cannot project or deliver through a replacement.
 
 Received Stalker commands are resolved locally by typed ID through the existing
 session and paged catalog when opening/playing; title is only a search hint. M3U
 references resolve against the receiving TV’s parsed playlist. Unavailable playlist
-metadata does not block verified membership changes. Commands, URLs and
+metadata does not block verified membership changes; retained local M3U URLs also
+match server removals during the first refresh. Commands, URLs and
 credentials remain outside shared snapshots. This does not alter ordinary local
 provider playback, session repair, history or resume behavior.
 
