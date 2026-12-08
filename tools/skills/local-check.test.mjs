@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 
 const script = fileURLToPath(new URL('./local-check.mjs', import.meta.url));
@@ -193,7 +193,7 @@ test('default lock uses shared temporary storage without writing to home', (t) =
         process.execPath,
         [
             '--import',
-            preloader,
+            pathToFileURL(preloader).href,
             script,
             process.execPath,
             '-e',
