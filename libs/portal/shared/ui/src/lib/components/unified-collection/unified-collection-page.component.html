@@ -96,6 +96,7 @@
          and offer the wider scope, instead of the "nothing saved yet" copy. -->
     <ng-template #scopeEmptyState>
         <app-state-view
+            class="collection-scope-empty"
             data-test-id="collection-playlist-scope-empty"
             data-scope-focus-origin
             [icon]="emptyStateIcon()"
@@ -369,7 +370,7 @@
             !hasLive() &&
             !hasMovies() &&
             !hasSeries() &&
-            !enableFavoriteFolders()
+            (!enableFavoriteFolders() || selectedContentType() !== 'live')
         ) {
             @if (workspaceSearchTerm()) {
                 <app-state-view
