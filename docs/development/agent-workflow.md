@@ -388,6 +388,56 @@ it. Read-only inspection and remote CI polling can continue concurrently.
 Log check duration separately from review, repair, CI queue and CI execution
 time; a chat's elapsed time is not its CPU time.
 
+## Task status and handoff
+
+Keep one compact task card in the chat's working summary, alongside the scope
+and review-round record above. Update it when the phase, dependency, tested SHA
+or next action changes; preserve it across continuations and compaction. These
+are workflow phases, not app status flags. Do not create a second tracked task
+registry or a permanent coordinator just to maintain them.
+
+| Phase | Meaning |
+| --- | --- |
+| Implementing | Editing or investigating the agreed behavior. |
+| Validating | Running named local checks; record their tested head or dirty diff. |
+| Reviewing | Reviewing the candidate or a repair diff; retain cumulative rounds. |
+| Waiting for local slot | A heavy command has not started; identify the slot owner. |
+| Waiting for CI | Identify the run and head; distinguish queued from running. |
+| Blocked by dependency | Name the prerequisite, owner, evidence and unblock condition. |
+| Ready to merge | Required checks and scoped review are resolved for the intended head/base. |
+| Done | The requested deliverable is complete; state whether it is local, published or merged. |
+
+Use a short handoff with these fields; link existing evidence instead of copying
+logs or another chat's history:
+
+```text
+Task / owner: <bounded outcome>; <responsible chat or person>
+State / next: <phase>; <next concrete action>
+Candidate: <worktree and branch>; head <SHA>; destination <branch and SHA>
+Dependency: none | <PR/branch + head>; <shared behavior>; <owner>; <unblock condition>
+Evidence: <checks and review results + tested head/base>; <log or CI links>
+Remaining: <open findings and cumulative rounds>; <follow-ups outside scope>
+```
+
+Keep the original scope/base and diff-growth record when the candidate changes.
+A green result belongs to its tested SHA, not to the branch name. A local commit
+is not a published PR; an agent finishing its turn is not proof of merge readiness.
+For docs-only or analysis tasks, omit irrelevant Git/CI fields and finish at the
+requested deliverable rather than manufacturing a merge workflow.
+
+When related tasks need combined validation, designate one integration owner
+in the card (normally the chat delivering that PR). Other tasks supply their
+bounded changes and evidence; they do not independently merge, rebase or repair
+the shared integration branch. Ownership does not grant extra authority or
+require creating another agent. Follow the dependency checks below.
+
+Prefer an available completion notification or wait tool for a known CI run or
+prerequisite. If unavailable, check that specific source at a bounded interval
+with backoff; do not repeatedly list or read every chat. On completion, failure,
+a changed dependency or required user action, update the card and choose the
+next step. Report meaningful transitions, not unchanged polling results. This
+does not create a standing monitor or authorize messages to other people.
+
 ## Integration checkpoints
 
 Check dependencies at task start, before the final full gate/push, and before
@@ -398,8 +448,9 @@ recent messages only when a shared file, contract, migration, dependency or
 reported failure is relevant. Do not continually reread all chat histories.
 If chat tools are unavailable, Git worktrees, PR diffs and CI provide the fallback.
 
-Record only: dependency PR/branch and head, overlapping behavior, owner, required
-order (if any), and the base/head actually tested. A neighboring chat's report
+Keep dependencies in the [task card](#task-status-and-handoff): PR/branch and
+head, overlapping behavior, owner and required order/unblock condition. Record
+the base/head actually tested with the evidence. A neighboring chat's report
 is a lead, not proof: confirm the SHA and failure against code or CI. Existing
 failures on the base belong to the normal follow-up process; do not silently
 fold their repair into the current PR. A red unrelated CI job does not justify

@@ -72,6 +72,8 @@ contracts below before changing a subsystem; do not load every document.
   `pr:check` already acquires that slot. Follow the
   [local resource budget](docs/development/agent-workflow.md#local-resource-budget)
   and [integration checkpoints](docs/development/agent-workflow.md#integration-checkpoints).
+- Keep a compact [task status and handoff](docs/development/agent-workflow.md#task-status-and-handoff)
+  with dependencies, tested SHAs and next action; update on meaningful transitions.
 
 ## Performance threads
 
