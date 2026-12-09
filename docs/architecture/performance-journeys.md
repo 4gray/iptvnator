@@ -2102,7 +2102,8 @@ runs `m3u-favorite-mutation-<size>-<add|remove>` for 1k, 10k, 50k and
 100k channels. It uses the existing synthetic M3U generator (1k is the
 first 1,000 entries of its 10k fixture), native import, an isolated profile,
 and the performance build. One neighboring favorite is seeded through the
-UI. Each iteration starts a fresh process and profile copy, opens the source,
+UI; its write acknowledgement and idle are awaited before opening the diagnostic
+connection. Each iteration starts a fresh process and profile copy, opens the source,
 adds the first channel, removes it, checks SQLite through a separate
 connection, then restarts to verify durability. Default: one warm-up and
 five measured iterations per size. `IPTVNATOR_M3U_FAVORITES_SIZE=1000` and
@@ -2146,8 +2147,8 @@ bytes written. Separately, after timing, an online backup is opened with
 `journal_mode=WAL`, `wal_autocheckpoint=0`, and `wal_checkpoint(TRUNCATE)`
 before each operation. That probe updates only the existing `favorites`
 column: add, equal-length replacement, then remove. It tests SQLite record
-rewrite cost under a potential narrow update; it does **not** represent the
-application's current full upsert or predict its latency. Neither diagnostic
+rewrite cost for a narrow update; it does **not** measure the application's
+end-to-end mutation latency. Neither diagnostic
 alters the measured application's PRAGMAs.
 
 This journey is skipped by the default `journeys` target unless
@@ -2169,6 +2170,39 @@ upsert acknowledgement or `DB_MUTATE_M3U_FAVORITES` plus its matching renderer
 success trace. Transfer counting and the click/quiet boundaries are unchanged.
 The ordinary one-build run can also exercise the kill switch by passing
 `IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES=1`.
+
+
+### Local compact-favorites comparison (2026-12-09)
+
+Paired run `20261209T090444Z`, baseline `c8ec1a102`, candidate `aa6b5966d`,
+common master `b9a051433`. Apple M5 Pro (15 logical CPUs, 48 GiB), Darwin 27
+arm64, Electron 43.9.1, SQLite 3.54.1. One warm-up and five measured iterations
+per build/size, alternating build order, identical synthetic profiles/probes.
+The counter `renderer.fullPlaylistTransfersPerMutation` was **2 → 0** in all
+40 measured mutations per build; transferred catalog items were **2 × N → 0**.
+DB calls were **9 → 8**. Wall-clock medians below are local evidence, not CI limits.
+
+| Channels | Add: baseline → compact, ms | Remove: baseline → compact, ms |
+| ---: | ---: | ---: |
+| 1,000 | 23.6 → 8.9 | 24.4 → 10.8 |
+| 10,000 | 147.1 → 23.6 | 143.4 → 27.0 |
+| 50,000 | 772.9 → 87.5 | 755.6 → 84.1 |
+| 100,000 | 1697.2 → 164.6 | 1645.6 → 165.4 |
+
+These times are click to successful write-handler return, not physical fsync.
+At 100k, median renderer timer delay fell from 447.9/452.5 ms (add/remove)
+to 1.0/1.1 ms. Main-process CPU to commit fell from 978.3/927.5 ms to
+173.7/164.0 ms; sampled main RSS is diagnostic, not an exact application peak.
+Three favorite-channel projections still read/parse the catalog. Total DB work
+ends at 309.3/298.1 ms for compact add/remove; it remains size-dependent.
+The isolated favorites-only UPDATE still produces 50,016,832 WAL bytes at
+100k for add/remove (4,152 for equal-length replacement). Storage is unchanged.
+
+An earlier paired attempt stopped during baseline 100k seed preparation with
+a native SQLite SIGBUS in WAL/mmap work, before that size's measurements.
+Seed diagnostics now wait for successful write acknowledgement and idle;
+the complete paired series was rerun. The precise native crash cause remains
+unconfirmed. Timed probes and counter extraction were not changed by this repair.
 
 ## Adding a counter
 
