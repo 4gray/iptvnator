@@ -367,7 +367,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     onGridItemSelected(item: UnifiedCollectionItem): void {
         if (isCatalogUnavailable(item)) return;
         this.viewStateSync.commitCurrent();
-        if (this.alternateContent()) this.rememberScroll();
+        if (this.showWatchedTab() || this.alternateContent())
+            this.rememberScroll();
 
         if (this.detailState.canOpen(item)) {
             pushOpenCollectionDetailState(item);

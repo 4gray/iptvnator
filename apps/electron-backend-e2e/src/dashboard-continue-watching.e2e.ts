@@ -505,30 +505,41 @@ test.describe('Dashboard Continue Watching', () => {
             await goToDashboard(page);
             await openGlobalRecent(page);
             await switchUnifiedCollectionScope(page, 'All sources');
-            await switchUnifiedCollectionContent(page, 'Watched');
-            await expect(watchedView).toContainText(completedSeries.title);
-            await expect(watchedView).toContainText(finished.title);
-            const scroller = watchedView.locator(
-                '[data-collection-scroll="watched"]'
-            );
-            await expect
-                .poll(() =>
-                    scroller.evaluate(
-                        (element) => element.scrollHeight - element.clientHeight
+            for (const tab of ['Movies', 'Watched'] as const) {
+                await switchUnifiedCollectionContent(page, tab);
+                const view = tab === 'Watched' ? watchedView : history;
+                const scrollKey = tab === 'Watched' ? 'watched' : 'grid';
+                if (tab === 'Watched') {
+                    await expect(view).toContainText(completedSeries.title);
+                    await expect(view).toContainText(finished.title);
+                }
+                const scroller = view.locator(
+                    `[data-collection-scroll="${scrollKey}"]`
+                );
+                await expect
+                    .poll(() =>
+                        scroller.evaluate(
+                            (element) =>
+                                element.scrollHeight - element.clientHeight
+                        )
                     )
-                )
-                .toBeGreaterThan(100);
-            await watchedView.locator('app-content-card').last().click();
-            const savedTop = await page.evaluate(
-                () =>
-                    window.history.state.collectionScroll.positions
-                        .watched[1] as number
-            );
-            expect(savedTop).toBeGreaterThan(100);
-            await page.getByTestId('workspace-header-back').click();
-            await expect
-                .poll(() => scroller.evaluate((element) => element.scrollTop))
-                .toBeCloseTo(savedTop, 0);
+                    .toBeGreaterThan(100);
+                await view.locator('app-content-card').last().click();
+                const savedTop = await page.evaluate(
+                    (key) =>
+                        window.history.state.collectionScroll.positions[
+                            key
+                        ][1] as number,
+                    scrollKey
+                );
+                expect(savedTop).toBeGreaterThan(100);
+                await page.getByTestId('workspace-header-back').click();
+                await expect
+                    .poll(() =>
+                        scroller.evaluate((element) => element.scrollTop)
+                    )
+                    .toBeCloseTo(savedTop, 0);
+            }
         } finally {
             await closeElectronApp(app);
         }

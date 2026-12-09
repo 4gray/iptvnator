@@ -225,6 +225,44 @@ describe('Global watched history route', () => {
         ).toContain('Fixture movie');
     });
 
+    it.each(['movie', 'series'] as const)(
+        'saves the regular recent %s grid position before opening detail',
+        async (contentType) => {
+            const item: UnifiedCollectionItem = {
+                uid: `xtream::other-source::${contentType}:77`,
+                name: 'Scroll fixture',
+                contentType,
+                sourceType: 'xtream',
+                playlistId: otherSource._id,
+                playlistName: 'Fixture source',
+                xtreamId: 77,
+            };
+            getRecentItems.mockResolvedValue([item]);
+            const harness = await RouterTestingHarness.create(
+                '/workspace/global-recent'
+            );
+            for (let turn = 0; turn < 10; turn++) {
+                TestBed.tick();
+                await Promise.resolve();
+            }
+            harness.detectChanges();
+            const scroller =
+                harness.routeNativeElement?.querySelector<HTMLElement>(
+                    '[data-collection-scroll="grid"]'
+                );
+            expect(scroller).toBeTruthy();
+            if (!scroller) throw new Error('Expected the regular history grid');
+            scroller.scrollTop = 428;
+            const page = harness.routeDebugElement?.query(
+                By.directive(UnifiedCollectionPageComponent)
+            )?.componentInstance as UnifiedCollectionPageComponent;
+            page.onGridItemSelected(item);
+            expect(
+                window.history.state.collectionScroll.positions.grid
+            ).toEqual([0, 428]);
+        }
+    );
+
     it('pins the requested playlist in the full view and does not offer Clear', async () => {
         getRecentItems.mockResolvedValue([
             {
