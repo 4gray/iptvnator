@@ -75,7 +75,11 @@ export function createDownloadArtworkHandler(
             await store.load();
             const located = store.filePath(key);
             if (!located) return notFound();
-            const stats = await lstat(located.path);
+            const stats = await lstat(located.path).catch((error: unknown) => {
+                const code = (error as NodeJS.ErrnoException)?.code;
+                if (code === 'ENOENT' || code === 'ENOTDIR') store.forget(key);
+                throw error;
+            });
             if (
                 !stats.isFile() ||
                 stats.isSymbolicLink() ||

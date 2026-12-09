@@ -1,5 +1,6 @@
 import {
     mkdtempSync,
+    unlinkSync,
     readdirSync,
     rmSync,
     symlinkSync,
@@ -117,6 +118,18 @@ describe('download artwork store and protocol', () => {
         expect(
             (await handler(new Request(downloadArtworkLocalUrl(key)))).status
         ).toBe(404);
+    });
+
+    it('forgets an entry whose file was deleted behind the app', async () => {
+        await store.write(key, 'png', PNG);
+        unlinkSync(join(directory, `${key}.png`));
+
+        const response = await handler(
+            new Request(downloadArtworkLocalUrl(key))
+        );
+
+        expect(response.status).toBe(404);
+        expect(store.has(key)).toBe(false);
     });
 
     it('replaces a file whose format changed and tracks total bytes', async () => {

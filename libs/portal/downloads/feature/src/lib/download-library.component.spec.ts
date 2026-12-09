@@ -620,6 +620,35 @@ describe('DownloadLibraryComponent', () => {
         expect(placeholders).toHaveLength(1);
     });
 
+    it('shows the cached poster after the remote poster failed', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        const cached = `iptvnator-artwork://image/${'f'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            ENTITIES[0],
+            ENTITIES[1],
+            {
+                ...ENTITIES[2],
+                item: {
+                    ...FALLBACK_EPISODE,
+                    offlineArtwork: {
+                        [FALLBACK_EPISODE.posterUrl ?? '']: cached,
+                    },
+                },
+            },
+        ]);
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
+    });
+
     it('uses the shared cover-grid sizing contract', () => {
         const styles = readFileSync(
             join(__dirname, 'download-library.component.scss'),

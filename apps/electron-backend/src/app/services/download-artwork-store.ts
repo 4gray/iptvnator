@@ -152,6 +152,34 @@ export class DownloadArtworkStore {
         }
     }
 
+    /** Drops an entry whose file vanished; it is fetched again later. */
+    forget(key: string): void {
+        this.entries?.delete(key);
+    }
+
+    /**
+     * Re-checks every indexed file so one deleted behind the app's back is
+     * refetched instead of being reported (and served) as a 404 forever.
+     * Returns how many entries were dropped.
+     */
+    async revalidate(): Promise<number> {
+        await this.load();
+        let dropped = 0;
+        for (const key of this.keys()) {
+            const located = this.filePath(key);
+            if (!located) continue;
+            try {
+                const stats = await lstat(located.path);
+                if (stats.isFile() && !stats.isSymbolicLink()) continue;
+            } catch (error) {
+                if (!isMissing(error)) continue;
+            }
+            this.forget(key);
+            dropped += 1;
+        }
+        return dropped;
+    }
+
     async remove(key: string): Promise<void> {
         const located = this.filePath(key);
         if (!located) return;

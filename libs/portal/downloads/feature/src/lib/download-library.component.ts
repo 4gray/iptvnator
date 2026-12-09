@@ -105,29 +105,43 @@ export class DownloadLibraryComponent {
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
-        const raw =
-            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
-        const lookup = offlineArtworkLookup(
-            entity.kind === 'series' ? entity.members : [entity.item]
-        );
-        return this.failedArtwork().has(entity.key)
-            ? undefined
-            : offlineArtworkUrl(raw, lookup);
+        const url = this.resolvedArtworkUrl(entity);
+        // Failures are remembered per resolved URL: a remote poster that
+        // failed offline must not hide the cached copy reported later.
+        return url && !this.failedArtwork().has(artworkFailureKey(entity, url))
+            ? url
+            : undefined;
     }
 
     protected markArtworkFailed(
         entity: DownloadLibraryEntity,
         event: Event
     ): void {
-        if (this.failedArtwork().has(entity.key)) {
+        const url = this.resolvedArtworkUrl(entity);
+        if (!url) return;
+        const key = artworkFailureKey(entity, url);
+        if (this.failedArtwork().has(key)) {
             return;
         }
         this.failedArtwork.update((failed) => {
             const next = new Set(failed);
-            next.add(entity.key);
+            next.add(key);
             return next;
         });
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
+    }
+
+    private resolvedArtworkUrl(
+        entity: DownloadLibraryEntity
+    ): string | undefined {
+        const raw =
+            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
+        return offlineArtworkUrl(
+            raw,
+            offlineArtworkLookup(
+                entity.kind === 'series' ? entity.members : [entity.item]
+            )
+        );
     }
 
     protected isPending(item: DownloadItem): boolean {
@@ -160,4 +174,8 @@ export class DownloadLibraryComponent {
             ? 'DOWNLOADS.EPISODE_COUNT_ONE'
             : 'DOWNLOADS.EPISODE_COUNT_OTHER';
     }
+}
+
+function artworkFailureKey(entity: DownloadLibraryEntity, url: string): string {
+    return `${entity.key}\n${url}`;
 }

@@ -105,11 +105,10 @@ export class DownloadArtworkCache {
 
     private async reconcile(): Promise<boolean> {
         const { store } = this.deps;
-        await store.load();
+        let changed = (await store.revalidate()) > 0;
         const referenced = collectReferencedDownloadArtwork(
             await this.deps.loadRows()
         );
-        let changed = false;
         for (const key of store.keys()) {
             if (!referenced.has(key)) {
                 await store.remove(key);

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -72,6 +72,22 @@ describe('DownloadArtworkCache', () => {
             [backdrop]: downloadArtworkLocalUrl(downloadArtworkKey(backdrop)),
             [poster]: downloadArtworkLocalUrl(downloadArtworkKey(poster)),
         });
+    });
+
+    it('refetches a cached file that was deleted while the app runs', async () => {
+        await cache.schedule();
+        const posterFile = readdirSync(directory).find((name) =>
+            name.startsWith(downloadArtworkKey(poster))
+        );
+        unlinkSync(join(directory, posterFile ?? ''));
+        fetch.mockClear();
+        onChanged.mockClear();
+
+        await cache.schedule();
+
+        expect(fetch).toHaveBeenCalledWith(poster, rows[0].url);
+        expect(onChanged).toHaveBeenCalledTimes(1);
+        expect(readdirSync(directory)).toHaveLength(2);
     });
 
     it('does not cache artwork for unfinished downloads', async () => {
