@@ -344,4 +344,86 @@ describe('Global watched history route', () => {
             TestBed.inject(WorkspaceBackNavigationService).target()
         ).not.toBeNull();
     });
+    it('retains the source selected after opening Watched from all sources', async () => {
+        TestBed.overrideProvider(PlaylistContextFacade, {
+            useValue: {
+                activePlaylist: signal(otherSource),
+                getProviderForPlaylist: () => 'xtreams',
+            },
+        });
+        const items: UnifiedCollectionItem[] = [otherSource, activeSource].map(
+            (source, index) => ({
+                uid: `xtream::${source._id}::movie:${index + 1}`,
+                name:
+                    index === 0
+                        ? 'Scoped fixture movie'
+                        : 'Other fixture movie',
+                sourceType: 'xtream',
+                contentType: 'movie',
+                playlistId: source._id,
+                playlistName: source.title,
+                xtreamId: index + 1,
+            })
+        );
+        getRecentItems.mockImplementation(async (scope, id) =>
+            scope === 'playlist'
+                ? items.filter((item) => item.playlistId === id)
+                : items
+        );
+        getPlaybackPositions.mockResolvedValue(
+            [1, 2].map((contentXtreamId) => ({
+                contentXtreamId,
+                contentType: 'vod',
+                positionSeconds: 100,
+                durationSeconds: 100,
+            }))
+        );
+        const harness = await RouterTestingHarness.create(
+            '/workspace/global-recent'
+        );
+        const settle = async () => {
+            for (let turn = 0; turn < 15; turn++) {
+                TestBed.tick();
+                await Promise.resolve();
+            }
+            harness.detectChanges();
+        };
+        await settle();
+        const root = () => harness.routeNativeElement as HTMLElement;
+        const click = (selector: string) => {
+            const button = root().querySelector<HTMLButtonElement>(selector);
+            expect(button).not.toBeNull();
+            button?.click();
+        };
+        click('.content-toggle [value="watched"] button');
+        await harness.fixture.whenStable();
+        await settle();
+        expect(TestBed.inject(Router).url).toContain('scope=all');
+        click('.scope-toggle [value="playlist"] button');
+        await settle();
+        await harness.fixture.whenStable();
+        await settle();
+        const page = harness.routeDebugElement?.query(
+            By.directive(UnifiedCollectionPageComponent)
+        )?.componentInstance as UnifiedCollectionPageComponent;
+        expect(page.effectiveScope()).toBe('playlist');
+        expect(
+            root()
+                .querySelector('.scope-toggle [value="playlist"] button')
+                ?.getAttribute('aria-checked')
+        ).toBe('true');
+        expect(getRecentItems).toHaveBeenLastCalledWith(
+            'playlist',
+            otherSource._id,
+            'xtream'
+        );
+        const watched = root().querySelector(
+            '[data-testid="workspace-recent-watched-full"]'
+        );
+        expect(watched?.textContent).toContain('Scoped fixture movie');
+        expect(watched?.textContent).not.toContain('Other fixture movie');
+        page.restoreFromHistory();
+        await settle();
+        expect(page.effectiveScope()).toBe('playlist');
+    });
 });
