@@ -81,6 +81,9 @@
                 "libs/playback/data-access/src/index.ts"
             ],
             "@iptvnator/playback/util": ["libs/playback/util/src/index.ts"],
+            "@iptvnator/playback/util/hls-diagnostics": [
+                "libs/playback/util/src/lib/diagnostics/hls-playback-evidence.util.ts"
+            ],
             "@iptvnator/playlist/shared/ui": [
                 "libs/playlist/shared/ui/src/index.ts"
             ],
@@ -105,6 +108,9 @@
             ],
             "@iptvnator/ui/playback/embedded-mpv-player": [
                 "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
+            ],
+            "@iptvnator/ui/playback/web-engines": [
+                "libs/ui/playback/src/lib/web-player-view/load-web-engines.ts"
             ],
             "@iptvnator/ui/playback": ["libs/ui/playback/src/index.ts"],
             "@iptvnator/playlist/import/feature": [

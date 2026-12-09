@@ -1,8 +1,6 @@
-// A local chunk keeps the rollback from marking the shared UI project as lazy.
-export {
-    ArtPlayerComponent,
-    HtmlVideoPlayerComponent,
-    VjsPlayerComponent,
-} from '@iptvnator/ui/playback';
+import { loadWebPlaybackEngines } from '@iptvnator/ui/playback/web-engines';
 
-export const ready = import('@iptvnator/playlist/m3u/feature-player');
+export const ready = Promise.all([
+    loadWebPlaybackEngines(),
+    import('@iptvnator/playlist/m3u/feature-player'),
+]);

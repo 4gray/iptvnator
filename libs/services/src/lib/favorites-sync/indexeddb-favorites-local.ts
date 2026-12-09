@@ -95,6 +95,11 @@ export class IndexedDbFavoriteLocalStore implements FavoriteLocalStore {
         }
     }
 
+    /** A short cross-renderer critical section; no network or record writes inside. */
+    serialize<T>(change: () => T): Promise<T> {
+        return this.transaction('context-lock', 'readwrite', change);
+    }
+
     private async visit<T>(
         address: FavoriteAddress,
         mode: IDBTransactionMode,
@@ -108,6 +113,18 @@ export class IndexedDbFavoriteLocalStore implements FavoriteLocalStore {
             throw new Error('Favorite profile mismatch');
         }
         const key = favoriteAddressKey(address);
+        return this.transaction(key, mode, visit);
+    }
+
+    private async transaction<T>(
+        key: string,
+        mode: IDBTransactionMode,
+        visit: (
+            current: FavoriteLocalRecord | null,
+            store: IDBObjectStore,
+            key: string
+        ) => T
+    ): Promise<T> {
         const database = await this.open();
         try {
             return await new Promise<T>((resolve, reject) => {

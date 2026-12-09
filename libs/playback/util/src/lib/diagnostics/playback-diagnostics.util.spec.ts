@@ -1,4 +1,5 @@
 import { ErrorDetails, ErrorTypes } from 'hls.js';
+import { classifyHlsPlaybackIssue } from './hls-playback-evidence.util';
 import type {
     NativePlaybackErrorInput,
     PlaybackDiagnostic,
@@ -7,7 +8,6 @@ import type {
 import * as diagnostics from './playback-diagnostics.util';
 import {
     PlaybackDiagnosticCode,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyNativePlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,

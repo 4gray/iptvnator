@@ -19,7 +19,6 @@ import type { M3uVodDetailComponent as M3uVodDetailComponentType } from './m3u-v
 jest.unstable_mockModule('video.js', () => ({
     default: jest.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 

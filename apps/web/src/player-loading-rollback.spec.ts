@@ -3,6 +3,17 @@ import {
     preparePlayerLoading,
 } from './player-loading-rollback';
 
+const eagerEngines = jest.fn(async () => ['web engines']);
+const m3uRoute = { feature: 'M3U route' };
+
+jest.unstable_mockModule('@iptvnator/ui/playback/web-engines', () => ({
+    loadWebPlaybackEngines: eagerEngines,
+}));
+jest.unstable_mockModule(
+    '@iptvnator/playlist/m3u/feature-player',
+    () => m3uRoute
+);
+
 describe('preparePlayerLoading', () => {
     it('keeps deferred startup unless the rollback is explicitly enabled', () => {
         const load = jest.fn(() => Promise.resolve());
@@ -27,6 +38,16 @@ describe('preparePlayerLoading', () => {
         expect(storage.getItem).toHaveBeenCalledWith(EAGER_PLAYER_LOADING_KEY);
         finish();
         await result;
+    });
+
+    it('loads all web engines and the M3U route with the default rollback loader', async () => {
+        const ready = await preparePlayerLoading(undefined, {
+            getItem: () => '1',
+        });
+
+        expect(ready).toHaveProperty('0', ['web engines']);
+        expect(ready).toHaveProperty('1.feature', m3uRoute.feature);
+        expect(eagerEngines).toHaveBeenCalledTimes(1);
     });
 
     it('does not block startup when storage access is denied', () => {

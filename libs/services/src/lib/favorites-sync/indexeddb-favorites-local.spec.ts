@@ -40,6 +40,34 @@ describe('favorites outbox in real browser IndexedDB', () => {
                 assert.equal(http.secure, false); assert.equal(http.subtle, 'undefined'); assert.equal(http.randomUUID, 'undefined');
                 assert.equal(http.hash, '59936cfe563ba8f9672e4c077e3f9a8f7473db9bd9ce922aa97aa9081165d271'); assert.equal(http.pending.length, 1);
                 assert.match(http.pending[0].operation.operationId, /^[a-f0-9-]{36}$/);
+                const cold = async (page, tab) => page.evaluate(async tab => {
+                    const api = window.favoritesTest;
+                    const store = new api.IndexedDbFavoriteLocalStore('cold-nas');
+                    const key = 'synthetic-contexts';
+                    const readContexts = () => {
+                        const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
+                        // Widen the race between the shared read and write across renderers.
+                        const until = performance.now() + 15;
+                        while (performance.now() < until) {}
+                        return saved;
+                    };
+                    const client = new api.FavoritesSyncClient(store, {instanceId: 'cold-nas', deviceId: 'device-' + tab, contexts: readContexts(), readContexts,
+                        serializeContexts: change => store.serialize(change), consent: () => 'consent', request: async () => ({status:503}),
+                        remember: values => localStorage.setItem(key, JSON.stringify(values)), changed: () => {}});
+                    for (let i=0;i<8;i++) await client.set('cold-' + i, {provider:'xtream', kind:'movie', id:String(tab + 1)}, true);
+                }, tab);
+                await Promise.all(pages.map(cold));
+                const coldSaved = await pages[0].evaluate(async () => {
+                    const contexts = JSON.parse(localStorage.getItem('synthetic-contexts'));
+                    const store = new window.favoritesTest.IndexedDbFavoriteLocalStore('cold-nas');
+                    const rows = [];
+                    for (let i=0;i<8;i++) rows.push(...await store.entries('cold-' + i));
+                    return { contexts, rows, pending: await store.pending() };
+                });
+                assert.equal(coldSaved.contexts.length, 8);
+                assert.equal(coldSaved.rows.length, 16);
+                assert.equal(coldSaved.pending.length, 16);
+                for (const row of coldSaved.rows) assert.equal(row.address.sourceIncarnation, coldSaved.contexts.find(c => c.sourceId === row.address.sourceId).sourceIncarnation);
                 const address = { instanceId: 'nas', scope: 'shared', sourceId: 'source', sourceIncarnation: 'first', content: { provider: 'xtream', kind: 'movie', id: '42' } };
                 await Promise.all(pages.map((page, tab) => page.evaluate(async ({ address, tab }) => {
                     const store = new window.favoritesTest.IndexedDbFavoriteLocalStore('nas');
