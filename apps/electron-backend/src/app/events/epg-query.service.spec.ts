@@ -216,13 +216,13 @@ describe('EpgQueryService', () => {
 
     it('returns each primary XMLTV name and each distinct source alias to the renderer', async () => {
         const primaryRows = [
-            { id: 'guide.synthetic1', displayName: 'Metro+ Champions League 2' },
+            { id: 'guide.synthetic1', displayName: 'Sample League 2' },
             { id: 'single.name', displayName: 'Single Name' },
         ];
         const aliasRows = [
-            { id: 'guide.synthetic1', displayName: 'Metro+ Champions 2 HD' },
-            { id: 'guide.synthetic1', displayName: 'Metro+ Champions League 2' },
-            { id: 'guide.synthetic2', displayName: 'Metro+ Champions 2 HD' },
+            { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
+            { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+            { id: 'guide.synthetic2', displayName: 'Sample League 2 HD' },
         ];
         const select = jest
             .fn()
@@ -240,9 +240,9 @@ describe('EpgQueryService', () => {
 
         await expect(service.getAllChannels()).resolves.toEqual({
             channels: [
-                { id: 'guide.synthetic1', displayName: 'Metro+ Champions 2 HD' },
-                { id: 'guide.synthetic2', displayName: 'Metro+ Champions 2 HD' },
-                { id: 'guide.synthetic1', displayName: 'Metro+ Champions League 2' },
+                { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+                { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
+                { id: 'guide.synthetic2', displayName: 'Sample League 2 HD' },
                 { id: 'single.name', displayName: 'Single Name' },
             ],
             programs: [],

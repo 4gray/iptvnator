@@ -303,14 +303,14 @@ describe('EpgQueueService', () => {
     it('batch-prefetches XMLTV for entries with epgChannelId on enqueue', async () => {
         fallback.getCurrentProgramsBatch.mockResolvedValue({
             'sample.guide': makeEpgItem('sample.guide', 'Sample Evening News'),
-            'sat1.de': makeEpgItem('sat1.de', 'Akte'),
+            'sample.secondary.guide': makeEpgItem('sample.secondary.guide', 'Sample Case'),
         });
         xtreamApi.getShortEpg.mockResolvedValue([]);
 
         await service.enqueue(
             [
                 { streamId: 1, epgChannelId: 'sample.guide' },
-                { streamId: 2, epgChannelId: 'sat1.de' },
+                { streamId: 2, epgChannelId: 'sample.secondary.guide' },
                 { streamId: 3 },
             ],
             new Set([1, 2, 3]),
@@ -320,7 +320,7 @@ describe('EpgQueueService', () => {
         expect(fallback.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
         expect(fallback.getCurrentProgramsBatch).toHaveBeenCalledWith([
             'sample.guide',
-            'sat1.de',
+            'sample.secondary.guide',
         ]);
     });
 
@@ -367,7 +367,7 @@ describe('EpgQueueService', () => {
 
     it('passes the original channel name to fallback matching', async () => {
         fallback.findChannelIdsByName.mockResolvedValue({
-            [normalizeEpgName('Metro+ SampleLeagueTVHD+')]: 'xml.league',
+            [normalizeEpgName('Sample League TV HD+')]: 'xml.league',
         });
         fallback.getCurrentProgramsBatch
             .mockResolvedValueOnce({})
@@ -379,11 +379,11 @@ describe('EpgQueueService', () => {
         await service.enqueue([{
             streamId: 31,
             epgChannelId: 'missing',
-            channelName: 'Metro+ SampleLeagueTVHD+',
+            channelName: 'Sample League TV HD+',
         }], new Set([31]), credentials);
 
         expect(fallback.findChannelIdsByName).toHaveBeenCalledWith([
-            'Metro+ SampleLeagueTVHD+',
+            'Sample League TV HD+',
         ]);
         expect(service.getCached(31)?.[0].channel_id).toBe('xml.league');
     });
@@ -419,8 +419,8 @@ describe('EpgQueueService', () => {
 
     it('keeps numbered sports channels distinct and leaves ambiguous names unmapped', async () => {
         fallback.findChannelIdsByName.mockResolvedValue({
-            'orbit league 1': 'xml.one',
-            'orbit league 2': 'xml.two',
+            'sample sports 1': 'xml.one',
+            'sample sports 2': 'xml.two',
             'ambiguous channel': null,
         });
         fallback.getCurrentProgramsBatch
@@ -431,8 +431,8 @@ describe('EpgQueueService', () => {
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
 
         await service.enqueue([
-            { streamId: 10, epgChannelId: 'missing', channelName: 'Orbit League 1 HD' },
-            { streamId: 11, epgChannelId: 'missing', channelName: 'Orbit League 2 UHD' },
+            { streamId: 10, epgChannelId: 'missing', channelName: 'Sample Sports 1 HD' },
+            { streamId: 11, epgChannelId: 'missing', channelName: 'Sample Sports 2 UHD' },
             { streamId: 12, epgChannelId: 'missing', channelName: 'Ambiguous Channel' },
         ], new Set([10, 11, 12]), credentials);
 
