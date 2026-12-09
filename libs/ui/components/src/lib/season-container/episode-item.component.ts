@@ -42,7 +42,8 @@ export type EpisodeItemLayout = 'list' | 'grid';
  * Hosts other than the season container (the offline download detail)
  * reuse it: they hide the watch actions, project
  * facts after the meta (`[episodeItemMeta]`) and actions before "…"
- * (`[episodeItemActions]`), and may hand over their own "…" menu. Without
+ * (`[episodeItemActions]`), and may hand over their own "…" menu, declared
+ * inside the item (`[episodeItemMenu]`) so list rows stay adjacent. Without
  * a provided `SeasonDownloadPresenter` the download action is absent.
  */
 @Component({

@@ -189,4 +189,7 @@
             </button>
         }
     </mat-menu>
+    <!-- A host's own "…" menu (see moreMenu): kept inside the item so the
+         list's sibling selectors still see adjacent items. -->
+    <ng-content select="[episodeItemMenu]" />
 </div>

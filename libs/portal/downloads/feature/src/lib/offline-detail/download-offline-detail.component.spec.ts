@@ -435,6 +435,10 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(
             firstSeasonEpisodes.map(({ dataset }) => dataset['testid'])
         ).toEqual(['offline-episode-19', 'offline-episode-18']);
+        // The list draws its separators between adjacent items only.
+        expect(firstSeasonEpisodes[0].nextElementSibling).toBe(
+            firstSeasonEpisodes[1]
+        );
         expect(firstSeasonEpisodes[0].textContent).toContain('Arrival');
         expect(firstSeasonEpisodes[0].textContent).toContain(
             'Available offline'

@@ -305,30 +305,34 @@
                                         >play_circle</mat-icon
                                     >
                                 </button>
-                            </app-episode-item>
-                            <mat-menu #episodeMenu="matMenu" xPosition="before">
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    [attr.data-testid]="
-                                        'episode-reveal-' + item.id
-                                    "
-                                    [disabled]="isPending(item)"
-                                    [attr.aria-label]="
-                                        ('DOWNLOADS.REVEAL' | translate) +
-                                        ': ' +
-                                        entry.label
-                                    "
-                                    (click)="runFileAction('reveal', item)"
+                                <mat-menu
+                                    episodeItemMenu
+                                    #episodeMenu="matMenu"
+                                    xPosition="before"
                                 >
-                                    <mat-icon aria-hidden="true"
-                                        >folder_open</mat-icon
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        [attr.data-testid]="
+                                            'episode-reveal-' + item.id
+                                        "
+                                        [disabled]="isPending(item)"
+                                        [attr.aria-label]="
+                                            ('DOWNLOADS.REVEAL' | translate) +
+                                            ': ' +
+                                            entry.label
+                                        "
+                                        (click)="runFileAction('reveal', item)"
                                     >
-                                    <span>{{
-                                        'DOWNLOADS.REVEAL' | translate
-                                    }}</span>
-                                </button>
-                            </mat-menu>
+                                        <mat-icon aria-hidden="true"
+                                            >folder_open</mat-icon
+                                        >
+                                        <span>{{
+                                            'DOWNLOADS.REVEAL' | translate
+                                        }}</span>
+                                    </button>
+                                </mat-menu>
+                            </app-episode-item>
                         }
                     </div>
                 }

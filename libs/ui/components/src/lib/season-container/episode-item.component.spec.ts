@@ -230,10 +230,10 @@ describe('EpisodeItemComponent', () => {
             <button episodeItemActions type="button" class="host-action">
                 play
             </button>
+            <mat-menu episodeItemMenu #hostMenu="matMenu">
+                <button mat-menu-item class="host-menu-item">Reveal</button>
+            </mat-menu>
         </app-episode-item>
-        <mat-menu #hostMenu="matMenu">
-            <button mat-menu-item class="host-menu-item">Reveal</button>
-        </mat-menu>
     `,
 })
 class OfflineHostComponent {
