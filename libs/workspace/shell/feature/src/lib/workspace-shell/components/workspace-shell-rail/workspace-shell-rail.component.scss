@@ -228,16 +228,19 @@
         touch-action: pan-x pinch-zoom;
         // Icons fade out at an edge with more of the bar behind it: the only
         // hint that the bar scrolls. A mask, so it never takes a tap.
-        // Without scroll timelines the bar simply has no fade.
-        mask-image: linear-gradient(
-            to right,
-            transparent,
-            #000 var(--rail-fade-start),
-            #000 calc(100% - var(--rail-fade-end)),
-            transparent
-        );
-        animation: rail-edge-fade linear both;
-        animation-timeline: scroll(self inline);
+        // Without scroll timelines the bar simply has no fade: the
+        // animation would otherwise end at once on its last keyframe.
+        @supports (animation-timeline: scroll()) {
+            mask-image: linear-gradient(
+                to right,
+                transparent,
+                #000 var(--rail-fade-start),
+                #000 calc(100% - var(--rail-fade-end)),
+                transparent
+            );
+            animation: rail-edge-fade linear both;
+            animation-timeline: scroll(self inline);
+        }
 
         &.is-macos {
             padding-top: 6px;

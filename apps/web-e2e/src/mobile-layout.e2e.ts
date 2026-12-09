@@ -275,9 +275,14 @@ test.describe('touch-only phone', () => {
     // platform, so a swipe that started on an icon never moved the bar and
     // only the gaps between icons scrolled it.
     test('@mobile @pwa @xtream top bar scrolls from a swipe that starts on an icon', async ({
+        browserName,
         page,
         pwaMocks,
     }) => {
+        test.skip(
+            browserName !== 'chromium',
+            'The swipe is sent as CDP touch events, which only Chromium has.'
+        );
         await interceptPwaProviderRequests(page);
         await page.goto('/');
         await addXtreamPortal(page, 'Touch Rail Portal', pwaMocks);
