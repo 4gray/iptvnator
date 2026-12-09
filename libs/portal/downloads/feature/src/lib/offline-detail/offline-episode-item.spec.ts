@@ -87,7 +87,9 @@ describe('toOfflineEpisodeItem', () => {
             })
         );
 
-        expect(mapped.episode.info.movie_image).toBe(cached);
+        expect(mapped.episode).toMatchObject({
+            info: { movie_image: cached },
+        });
         expect(mapped.hasStill).toBe(true);
     });
 });
