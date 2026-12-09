@@ -243,7 +243,7 @@ explicit, warns that playback stops, and retains the browser's unsaved-settings
 beforeunload confirmation. Later check or candidate failures retain an already
 pending Refresh action. The deferred card uses the desktop notification's
 bottom-right layout and respects the bottom safe area. It moves up while an
-unsaved-settings bar or a snackbar is present, so both sets of controls remain
+unsaved-settings bar, connection notice or snackbar is present, so both sets of controls remain
 reachable. Dismiss hides a failed or ready notice until the status changes or
 the page is loaded again. Background checks continue, and About keeps the
 current status and update action. Unrecoverable cache errors keep the recovery
@@ -505,6 +505,8 @@ conditional source writes and local projections. Startup loads the sync service
 only when a server is selected; the always-mounted status host defers its
 Material view until a connection or recovery notice is present. A native
 settings button remains available if that view chunk fails to load.
+The status host sits below the app viewport in both Electron and PWA, so
+connection notices use the same bottom position during startup and browsing.
 `PlaylistStorageBackend` wraps the selected local store with `SyncedPlaylistStore`; local activity writes stay
 local. Source comparisons use SQLite's trimmed/nonempty representation for
 projected string columns, so normalized empty headers cannot turn offline

@@ -1574,6 +1574,16 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ## Floating Panels And Toasts
 
+- **Connection banners.** Source-sync notices (including lazy-load recovery)
+  and the workspace server-storage banner use the shared `scales.body(20px)`
+  role: 13px/400, the app font family and normal tracking. They must not
+  inherit the page's 16px body size. Recovery actions retain the small kit
+  button's 13px/600 role; dismiss controls retain their accessible target.
+  The global source-sync notice sits below the app viewport in both Electron
+  and PWA. A cached-library outage can be dismissed until the next launch;
+  blocking recovery states keep their recovery actions without a close button.
+  PWA update cards clear connection notices with the same responsive bottom
+  spacing used for save bars and toasts, keeping recovery actions reachable.
 - **Frame.** A floating, non-modal card anchored to a viewport corner (the
   EPG import panel at the bottom left, the update notification at the bottom
   right) takes `controls.floating-panel` from `_app-controls.scss`: the

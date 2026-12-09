@@ -1,6 +1,10 @@
 @use '../../../../libs/ui/styles/app-controls' as controls;
+@use '../../../../libs/ui/styles/scales';
 
 .server-status {
+    @include scales.body(20px);
+    font-family: var(--app-font-family);
+    letter-spacing: normal;
     position: relative;
     z-index: 20;
     display: flex;
