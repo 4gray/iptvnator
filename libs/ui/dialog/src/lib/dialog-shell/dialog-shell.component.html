@@ -1,5 +1,5 @@
 <header class="app-dialog__header">
-    @if (icon(); as icon) {
+    @if (variant() !== 'browse' && icon(); as icon) {
         <span
             class="app-dialog__icon"
             [class.app-dialog__icon--warn]="iconTone() === 'warn'"
@@ -10,7 +10,7 @@
     }
     <div class="app-dialog__heading">
         <h2 mat-dialog-title class="app-dialog__title">{{ heading() }}</h2>
-        @if (subtitle(); as subtitle) {
+        @if (variant() !== 'browse' && subtitle(); as subtitle) {
             <p class="app-dialog__subtitle">{{ subtitle }}</p>
         }
     </div>
@@ -29,6 +29,9 @@
 </mat-dialog-content>
 @if (hasFooter()) {
     <mat-dialog-actions align="end" class="app-dialog__footer">
+        @if (variant() === 'browse') {
+            <p class="app-dialog__hint">{{ subtitle() }}</p>
+        }
         <ng-content select="[appDialogFooterStart]" />
         <span class="app-dialog__footer-spacer"></span>
         <ng-content select="[appDialogFooter]" />

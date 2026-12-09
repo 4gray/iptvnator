@@ -1,4 +1,11 @@
-import type { HostedServerCommand, HostedServerStatus, HostedCloudflareCommand, HostedCloudflareStatus, HostedDeviceCommand, HostedDeviceResults } from './hosted-server.interface';
+import type {
+    HostedServerCommand,
+    HostedServerStatus,
+    HostedCloudflareCommand,
+    HostedCloudflareStatus,
+    HostedDeviceCommand,
+    HostedDeviceResults,
+} from './hosted-server.interface';
 export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
@@ -726,6 +733,12 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /**
+     * Derived at read time, never persisted: remote artwork URL → app-owned
+     * `iptvnator-artwork:` URL for images cached for offline display. The
+     * snapshot keeps remote URLs; renderers map them only for display.
+     */
+    offlineArtwork?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -800,8 +813,12 @@ export interface ElectronBridgeApi {
             tokenPersisted: boolean;
         }
     >;
-    hostedCloudflareControl?: (command: HostedCloudflareCommand) => Promise<HostedCloudflareStatus>;
-    hostedServerControl?: (command: HostedServerCommand) => Promise<HostedServerStatus>;
+    hostedCloudflareControl?: (
+        command: HostedCloudflareCommand
+    ) => Promise<HostedCloudflareStatus>;
+    hostedServerControl?: (
+        command: HostedServerCommand
+    ) => Promise<HostedServerStatus>;
     hostedServerAccessCode?: () => Promise<string>;
     hostedDeviceControl?: <Command extends HostedDeviceCommand>(
         command: Command
@@ -1507,6 +1524,10 @@ export interface ElectronBridgeApi {
     setEmbeddedMpvSpeed?: (
         sessionId: string,
         speed: number
+    ) => Promise<EmbeddedMpvSession | null>;
+    setEmbeddedMpvVideoFit?: (
+        sessionId: string,
+        mode: 'original' | 'crop' | 'stretch'
     ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvAspect?: (
         sessionId: string,

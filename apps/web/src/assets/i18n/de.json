@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Videodarstellung",
+        "ORIGINAL": "Originalgröße",
+        "CROP": "Zuschneiden",
+        "STRETCH": "Strecken"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Mehrfachansicht",
         "ADD_STREAM": "Stream hinzufügen",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Kleine Ansicht",
         "MOVE": "Kleinansicht ziehen oder mit den Pfeiltasten verschieben.",
         "RESIZE_LEFT": "Größe links unten oder mit den Pfeiltasten ändern.",
+        "RESIZE_SPLIT": "Breite der beiden Fenster durch Ziehen des Trenners oder mit den Pfeiltasten ändern.",
         "RESIZE_RIGHT": "Größe rechts unten oder mit den Pfeiltasten ändern."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} gesehen",
         "BACK_TO_PLAYING_EPISODE": "Zurück zur laufenden Folge",
         "GRID_VIEW": "Rasteransicht",
+        "PLAY_RANDOM_EPISODE": "Zufällige Folge abspielen",
         "LIST_VIEW": "Listenansicht",
         "NO_EPISODES_AVAILABLE": "Keine Episoden verfügbar",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Diese Serie wird von Ihrem Anbieter gelistet, es sind jedoch keine Staffeln oder Folgen zum Abspielen verfügbar.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "Datei fehlt",
             "RECORDING": "Wird aufgenommen",
             "INTERRUPTED": "Unterbrochen"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "Die Verbindung wurde unterbrochen. Erneut versuchen, um fortzufahren.",
+            "RESTART": "Beim Beenden von IPTVnator angehalten. Erneut versuchen, um fortzufahren.",
+            "STORAGE": "Schreiben in den Download-Ordner nicht möglich. Freien Speicher und Berechtigungen prüfen.",
+            "SOURCE": "Die Quelle hat diese Datei abgelehnt.",
+            "GENERIC": "Der Download konnte nicht abgeschlossen werden. Erneut versuchen oder entfernen."
         },
         "ACTIVE_COUNT": "{{count}} aktiv",
         "TRACKED_DOWNLOADS": "Überwachte Downloads",

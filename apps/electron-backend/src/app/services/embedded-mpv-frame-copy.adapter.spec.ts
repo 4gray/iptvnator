@@ -46,6 +46,17 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
 
     const createSession = () => createFrameCopySession(adapter);
 
+    it.each(['original', 'crop', 'stretch'])(
+        'forwards %s fit to its helper session',
+        (mode) => {
+            const id = createSession();
+            adapter.setVideoFit(id, mode);
+            expect(child.stdin.written.at(-1)).toBe(
+                `video-fit\tvalue=${mode}\n`
+            );
+        }
+    );
+
     it('spawns the helper with device-pixel size and initial volume', () => {
         const sessionId = createSession();
         expect(sessionId).toMatch(/^impv-fc-/);

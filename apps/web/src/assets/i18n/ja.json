@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "映像の表示方法",
+        "ORIGINAL": "元の表示",
+        "CROP": "切り抜き",
+        "STRETCH": "引き伸ばし"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "マルチビュー",
         "ADD_STREAM": "ストリームを追加",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "小画面",
         "MOVE": "小画面をドラッグまたは矢印キーで移動します。",
         "RESIZE_LEFT": "左下隅または矢印キーでサイズを変更します。",
+        "RESIZE_SPLIT": "区切り線をドラッグするか矢印キーで2つのウィンドウの幅を変更します。",
         "RESIZE_RIGHT": "右下隅または矢印キーでサイズを変更します。"
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} 本視聴済み",
         "BACK_TO_PLAYING_EPISODE": "再生中のエピソードに戻る",
         "GRID_VIEW": "グリッド表示",
+        "PLAY_RANDOM_EPISODE": "ランダムなエピソードを再生",
         "LIST_VIEW": "リスト表示",
         "NO_EPISODES_AVAILABLE": "利用可能なエピソードはありません",
         "NO_EPISODES_AVAILABLE_MESSAGE": "このシリーズはプロバイダーに登録されていますが、再生可能なシーズンやエピソードはありません。",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "ファイルが見つかりません",
             "RECORDING": "録画中",
             "INTERRUPTED": "中断"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "接続が中断されました。再試行して続行してください。",
+            "RESTART": "IPTVnator の終了時に停止しました。再試行して続行してください。",
+            "STORAGE": "ダウンロードフォルダーに書き込めませんでした。空き容量とアクセス権を確認してください。",
+            "SOURCE": "ソースがこのファイルを拒否しました。",
+            "GENERIC": "ダウンロードを完了できませんでした。再試行するか、削除してください。"
         },
         "ACTIVE_COUNT": "{{count}} 件が進行中",
         "TRACKED_DOWNLOADS": "管理中のダウンロード",

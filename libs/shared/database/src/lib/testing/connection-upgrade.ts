@@ -2,11 +2,11 @@ import { verifyFavoriteMigrationRollback } from './favorites-migration-rollback'
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
-import * as currentSchema from '../schema';
+import { assertEpgAliasUpgradePreservesRows } from './epg-alias-upgrade-assertions';
+import { verifyCurrentSchema } from './current-schema-verification';
 
 const tables = [
     'playlists',
@@ -169,38 +169,6 @@ function foreignKeyViolations(sqlite: Database.Database) {
     ).map(({ table, rowid, parent }) => ({ table, rowid, parent }));
 }
 
-function verifyCurrentSchema(sqlite: Database.Database) {
-    for (const table of Object.values(currentSchema)) {
-        const { name, columns, indexes } = getTableConfig(table);
-        const actualColumns = sqlite.pragma(`table_info(${name})`) as {
-            name: string;
-            type: string;
-        }[];
-        assert(actualColumns.length > 0, `Missing current table: ${name}`);
-        for (const column of columns) {
-            const actual = actualColumns.find(
-                (item) => item.name === column.name
-            );
-            assert(actual, `Missing current column: ${name}.${column.name}`);
-            assert.equal(
-                actual.type.toLowerCase(),
-                column.getSQLType().toLowerCase()
-            );
-        }
-        const actualIndexes = sqlite.pragma(`index_list(${name})`) as {
-            name: string;
-            unique: number;
-        }[];
-        for (const { config } of indexes) {
-            const actual = actualIndexes.find(
-                (item) => item.name === config.name
-            );
-            assert(actual, `Missing current index: ${config.name}`);
-            assert.equal(actual.unique, Number(config.unique), config.name);
-        }
-    }
-}
-
 async function main() {
     const fixture = process.argv[2];
     if (fixture === 'rollback') {
@@ -233,6 +201,40 @@ async function main() {
             VALUES (43, 1, 'deleted-playlist', '2024-01-01')`);
         legacy.pragma('foreign_keys = ON');
     }
+    if (process.argv[3] === 'epg-alias-preserve') {
+        legacy.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url)
+            VALUES ('legacy.epg', 'Legacy primary name', 'legacy-source');
+            INSERT INTO epg_channel_sources
+                (channel_id, source_url, display_name)
+            VALUES ('legacy.epg', 'legacy-source', 'Legacy primary name');
+            INSERT INTO epg_programs
+                (channel_id, start, stop, title, source_url)
+            VALUES (
+                'legacy.epg',
+                '2026-01-01T10:00:00.000Z',
+                '2026-01-01T11:00:00.000Z',
+                'Legacy guide programme',
+                'legacy-source'
+            );
+        `);
+    }
+    const existingEpgRows =
+        process.argv[3] === 'epg-alias-preserve'
+            ? {
+                  channels: legacy
+                      .prepare('SELECT * FROM epg_channels ORDER BY id')
+                      .all(),
+                  sources: legacy
+                      .prepare(
+                          'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
+                      )
+                      .all(),
+                  programmes: legacy
+                      .prepare('SELECT * FROM epg_programs ORDER BY id')
+                      .all(),
+              }
+            : null;
     const before = snapshot(legacy);
     const originalViolations = foreignKeyViolations(legacy);
     if (process.argv[3] === 'deduplicate') {
@@ -253,33 +255,49 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
+                if (existingEpgRows) {
+                    assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
+                }
+                const expectedProgrammes = [
+                    {
+                        title: 'Saved compact programme',
+                        start: '202606211230 UTC',
+                    },
+                    {
+                        title: 'Saved UTC programme',
+                        start: '2026-06-21T13:00:00Z',
+                    },
+                ];
+                if (existingEpgRows) {
+                    expectedProgrammes.push({
+                        title: 'Legacy guide programme',
+                        start: '2026-01-01T10:00:00.000Z',
+                    });
+                }
                 assert.deepEqual(
                     sqlite
                         .prepare(
                             `SELECT title, start FROM epg_programs ORDER BY id`
                         )
                         .all(),
-                    [
-                        {
-                            title: 'Saved compact programme',
-                            start: '202606211230 UTC',
-                        },
-                        {
-                            title: 'Saved UTC programme',
-                            start: '2026-06-21T13:00:00Z',
-                        },
-                    ]
+                    expectedProgrammes
                 );
+                const expectedGuideEpochs = [
+                    { epoch: Date.parse('2026-06-21T13:00:00Z') / 1000 },
+                    { epoch: Date.parse('2026-06-21T12:30:00Z') / 1000 },
+                ];
+                if (existingEpgRows) {
+                    expectedGuideEpochs.push({
+                        epoch: Date.parse('2026-01-01T10:00:00Z') / 1000,
+                    });
+                }
                 assert.deepEqual(
                     sqlite
                         .prepare(
                             `SELECT ${epgStartInstant('start')} AS epoch FROM epg_programs INDEXED BY ${EPG_START_INSTANT_INDEX} ORDER BY ${epgStartInstant('start')} DESC`
                         )
                         .all(),
-                    [
-                        { epoch: Date.parse('2026-06-21T13:00:00Z') / 1000 },
-                        { epoch: Date.parse('2026-06-21T12:30:00Z') / 1000 },
-                    ]
+                    expectedGuideEpochs
                 );
                 const policy = sqlite
                     .prepare(

@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Videoweergave",
+        "ORIGINAL": "Origineel",
+        "CROP": "Bijsnijden",
+        "STRETCH": "Uitrekken"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Meerdere vensters",
         "ADD_STREAM": "Stream toevoegen",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Kleine weergave",
         "MOVE": "Verplaats de kleine weergave door te slepen of met de pijltjestoetsen.",
         "RESIZE_LEFT": "Pas het formaat aan linksonder of gebruik de pijltjestoetsen.",
+        "RESIZE_SPLIT": "Sleep de scheidingslijn of gebruik de pijltjestoetsen om de twee vensters te verbreden of te versmallen.",
         "RESIZE_RIGHT": "Pas het formaat aan rechtsonder of gebruik de pijltjestoetsen."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} bekeken",
         "BACK_TO_PLAYING_EPISODE": "Terug naar lopende aflevering",
         "GRID_VIEW": "Rasterweergave",
+        "PLAY_RANDOM_EPISODE": "Willekeurige aflevering afspelen",
         "LIST_VIEW": "Lijstweergave",
         "NO_EPISODES_AVAILABLE": "Geen afleveringen beschikbaar",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Deze serie staat in de lijst van je provider, maar er zijn geen seizoenen of afleveringen beschikbaar om af te spelen.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "Bestand ontbreekt",
             "RECORDING": "Opnemen",
             "INTERRUPTED": "Onderbroken"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "De verbinding is onderbroken. Probeer opnieuw om door te gaan.",
+            "RESTART": "Gestopt toen IPTVnator werd gesloten. Probeer opnieuw om door te gaan.",
+            "STORAGE": "Kan niet naar de downloadmap schrijven. Controleer de vrije ruimte en de rechten.",
+            "SOURCE": "De bron heeft dit bestand geweigerd.",
+            "GENERIC": "De download kon niet worden voltooid. Probeer opnieuw of verwijder hem."
         },
         "ACTIVE_COUNT": "{{count}} actief",
         "TRACKED_DOWNLOADS": "Bijgehouden downloads",

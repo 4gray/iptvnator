@@ -13,6 +13,7 @@ import type {
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
+import { WebVideoFitController } from './web-video-fit-controller';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {
@@ -66,6 +67,7 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
 }
 
 interface WebVideoControlsContext {
+    fitOwner?: Signal<HTMLElement | null>;
     seriesNavigation: Signal<SeriesPlaybackNavigation | null>;
 }
 
@@ -75,6 +77,8 @@ interface WebVideoControlsContext {
  */
 @Injectable()
 export class WebVideoControlsAdapter implements PlayerController {
+    readonly videoFit = new WebVideoFitController();
+    private fitOwner: Signal<HTMLElement | null> | null = null;
     private video: HTMLVideoElement | null = null;
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
@@ -143,6 +147,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
             aspectRatio: false,
+            videoFit: true,
             recording: false,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
@@ -190,6 +195,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
+            videoFit: this.videoFit.mode(),
             aspectRatio: 'no',
             aspectPresets: DEFAULT_ASPECT_PRESETS,
             recording: { active: false, elapsedSeconds: 0, message: null },
@@ -244,6 +250,10 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
+        setVideoFit: (mode) => {
+            this.videoFit.setOwner(this.fitOwner?.() ?? null);
+            this.videoFit.select(mode);
+        },
         setAspectRatio: () => undefined,
         toggleRecording: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
@@ -255,6 +265,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detach();
         const generation = this.bindingGeneration;
         this.video = video;
+        this.videoFit.setOwner(this.fitOwner?.() ?? null);
+        this.videoFit.attach(video);
         this.opts = opts;
         this.streamStats.reset();
 
@@ -281,12 +293,14 @@ export class WebVideoControlsAdapter implements PlayerController {
      * corrected duration, or live/VOD classification).
      */
     refresh(): void {
+        this.videoFit.setOwner(this.fitOwner?.() ?? null);
         this.tick.update((value) => value + 1);
     }
 
     /** Removes listeners and clears the bound element. Idempotent. */
     detach(): void {
         const previousVideo = this.video;
+        this.videoFit.detach();
         this.bindingGeneration += 1;
         this.detachFn?.();
         this.detachFn = null;
@@ -300,5 +314,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** Pushes reactive context (series navigation) used for capability gating. */
     setContext(context: WebVideoControlsContext): void {
         this.seriesNavigationSource.set(context.seriesNavigation);
+        this.fitOwner = context.fitOwner ?? null;
     }
 }

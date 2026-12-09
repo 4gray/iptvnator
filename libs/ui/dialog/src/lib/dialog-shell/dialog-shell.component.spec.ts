@@ -71,6 +71,21 @@ class BareHostComponent {}
 })
 class ColumnHostComponent {}
 
+@Component({
+    imports: [DialogShellComponent],
+    template: `
+        <app-dialog-shell
+            heading="Choose a stream"
+            subtitle="The new stream starts muted"
+            icon="picture_in_picture_alt"
+            variant="browse"
+        >
+            <div>Toolbar and list</div>
+        </app-dialog-shell>
+    `,
+})
+class BrowseHostComponent {}
+
 describe('DialogShellComponent', () => {
     const close = jest.fn();
 
@@ -176,6 +191,21 @@ describe('DialogShellComponent', () => {
                 .querySelector('.app-dialog__body')
                 ?.classList.contains('app-dialog__body--column')
         ).toBe(true);
+    });
+
+    it('draws a browse dialog with the heading alone and the subtitle as the footer hint', async () => {
+        const root = await render(BrowseHostComponent);
+        const shell = root.querySelector('app-dialog-shell');
+
+        expect(shell?.classList.contains('app-dialog--browse')).toBe(true);
+        expect(shell?.classList.contains('app-dialog--footerless')).toBe(false);
+        expect(root.querySelector('.app-dialog__icon')).toBeNull();
+        expect(root.querySelector('.app-dialog__subtitle')).toBeNull();
+        expect(
+            root
+                .querySelector('.app-dialog__footer .app-dialog__hint')
+                ?.textContent?.trim()
+        ).toBe('The new stream starts muted');
     });
 
     it('hides the close button on request', async () => {

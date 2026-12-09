@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Ajustement vidéo",
+        "ORIGINAL": "Format d’origine",
+        "CROP": "Recadrer",
+        "STRETCH": "Étirer"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vue multiple",
         "ADD_STREAM": "Ajouter un flux",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Petite vue",
         "MOVE": "Déplacez la petite vue en la faisant glisser ou avec les flèches.",
         "RESIZE_LEFT": "Redimensionnez depuis le coin inférieur gauche ou avec les flèches.",
+        "RESIZE_SPLIT": "Faites glisser le séparateur ou utilisez les flèches pour redimensionner les deux fenêtres.",
         "RESIZE_RIGHT": "Redimensionnez depuis le coin inférieur droit ou avec les flèches."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} vus",
         "BACK_TO_PLAYING_EPISODE": "Retour à l'épisode en cours",
         "GRID_VIEW": "Vue en grille",
+        "PLAY_RANDOM_EPISODE": "Lire un épisode au hasard",
         "LIST_VIEW": "Vue en liste",
         "NO_EPISODES_AVAILABLE": "Aucun épisode disponible",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Cette série est répertoriée par votre fournisseur, mais aucune saison ni épisode n'est disponible à la lecture.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "Fichier manquant",
             "RECORDING": "Enregistrement",
             "INTERRUPTED": "Interrompu"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "La connexion a été interrompue. Réessayez pour continuer.",
+            "RESTART": "Arrêté à la fermeture d’IPTVnator. Réessayez pour continuer.",
+            "STORAGE": "Impossible d’écrire dans le dossier de téléchargement. Vérifiez l’espace libre et les autorisations.",
+            "SOURCE": "La source a refusé ce fichier.",
+            "GENERIC": "Le téléchargement n’a pas pu aboutir. Réessayez ou supprimez-le."
         },
         "ACTIVE_COUNT": "{{count}} actifs",
         "TRACKED_DOWNLOADS": "Téléchargements suivis",

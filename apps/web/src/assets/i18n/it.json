@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Adattamento video",
+        "ORIGINAL": "Originale",
+        "CROP": "Ritaglia",
+        "STRETCH": "Allunga"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vista multipla",
         "ADD_STREAM": "Aggiungi flusso",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Vista piccola",
         "MOVE": "Sposta la vista piccola trascinandola o usando le frecce.",
         "RESIZE_LEFT": "Ridimensiona dall’angolo in basso a sinistra o con le frecce.",
+        "RESIZE_SPLIT": "Trascina il divisore o usa le frecce per ridimensionare le due finestre.",
         "RESIZE_RIGHT": "Ridimensiona dall’angolo in basso a destra o con le frecce."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} visti",
         "BACK_TO_PLAYING_EPISODE": "Torna all'episodio in riproduzione",
         "GRID_VIEW": "Vista griglia",
+        "PLAY_RANDOM_EPISODE": "Riproduci un episodio casuale",
         "LIST_VIEW": "Vista elenco",
         "NO_EPISODES_AVAILABLE": "Nessun episodio disponibile",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Questa serie è elencata dal tuo fornitore, ma non sono disponibili stagioni o episodi da riprodurre.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "File mancante",
             "RECORDING": "In registrazione",
             "INTERRUPTED": "Interrotto"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "La connessione si è interrotta. Riprova per continuare.",
+            "RESTART": "Interrotto alla chiusura di IPTVnator. Riprova per continuare.",
+            "STORAGE": "Impossibile scrivere nella cartella dei download. Controlla lo spazio libero e i permessi.",
+            "SOURCE": "La sorgente ha rifiutato questo file.",
+            "GENERIC": "Il download non è stato completato. Riprova o rimuovilo."
         },
         "ACTIVE_COUNT": "{{count}} attivi",
         "TRACKED_DOWNLOADS": "Download tracciati",

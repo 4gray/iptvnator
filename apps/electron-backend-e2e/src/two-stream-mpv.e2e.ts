@@ -691,25 +691,19 @@ test('@playback @electron @embedded-mpv two frame-copy views keep sessions throu
         const selectedViewport = selectedHost.locator(
             '.embedded-mpv-player__viewport'
         );
+        // A pointer selection moves the dock without framing the tile; the
+        // outline is reserved for keyboard navigation of the stage.
         expect(
             await selectedViewport.evaluate(
                 (node) => getComputedStyle(node, '::after').borderTopWidth
             )
-        ).toBe('2px');
+        ).toBe('0px');
+        // Choosing a window makes it the active one: controls and sound move
+        // together.
         await expect(originalControls).toHaveAttribute('aria-pressed', 'true');
-        await expect(companionSound).toHaveAttribute('aria-pressed', 'true');
-        await expect.poll(readSessions).toMatchObject([
-            {
-                status: 'paused',
-                positionSeconds: pausedPosition,
-                volume: 0,
-            },
-            { status: 'playing' },
-        ]);
-        await originalSound.click();
         await expect(originalSound).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(readSessions).toMatchObject([
-            { status: 'paused', volume: expect.any(Number) },
+            { status: 'paused', positionSeconds: pausedPosition },
             { status: 'playing', volume: 0 },
         ]);
         await expect
@@ -717,8 +711,13 @@ test('@playback @electron @embedded-mpv two frame-copy views keep sessions throu
             .toBeGreaterThan(0);
         await companionSound.click();
         await expect(companionSound).toHaveAttribute('aria-pressed', 'true');
-        await expect(originalControls).toHaveAttribute('aria-pressed', 'true');
-        await canvases.first().hover();
+        await expect(originalControls).toHaveAttribute('aria-pressed', 'false');
+        await expect(
+            strip.getByRole('button', {
+                name: 'Control Synthetic live · Window 2',
+            })
+        ).toHaveAttribute('aria-pressed', 'true');
+        await canvases.nth(1).hover();
         const readVolumes = async () =>
             (await readSessions()).map((session) => session?.volume);
         await pair.getByRole('button', { name: 'Mute', exact: true }).click();

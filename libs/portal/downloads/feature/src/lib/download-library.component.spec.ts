@@ -568,6 +568,44 @@ describe('DownloadLibraryComponent', () => {
         }
     });
 
+    it('shows cached offline posters for movies and grouped series', async () => {
+        const cachedMovie = `iptvnator-artwork://image/${'a'.repeat(64)}`;
+        const cachedSeries = `iptvnator-artwork://image/${'b'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            {
+                ...ENTITIES[0],
+                item: {
+                    ...MOVIE,
+                    offlineArtwork: { [MOVIE.posterUrl ?? '']: cachedMovie },
+                },
+            },
+            {
+                ...SERIES,
+                members: [
+                    SERIES_MEMBERS[0],
+                    {
+                        ...SERIES_MEMBERS[1],
+                        offlineArtwork: {
+                            [SERIES.posterUrl ?? '']: cachedSeries,
+                        },
+                    },
+                ],
+            },
+            ENTITIES[2],
+        ]);
+        await fixture.whenStable();
+
+        const source = (testId: string) =>
+            (byTestId(testId).querySelector('img') as HTMLImageElement).src;
+        expect(source('download-library-movie-9')).toBe(cachedMovie);
+        expect(source('download-library-series-playlist-a-77')).toBe(
+            cachedSeries
+        );
+        expect(source('download-library-episode-21')).toBe(
+            FALLBACK_EPISODE.posterUrl
+        );
+    });
+
     it('replaces broken artwork with one semantic placeholder', async () => {
         const card = byTestId('download-library-episode-21');
         const image = card.querySelector('img') as HTMLImageElement;
@@ -580,6 +618,71 @@ describe('DownloadLibraryComponent', () => {
             '[role="img"][aria-label="Artwork unavailable: Legacy episode"]'
         );
         expect(placeholders).toHaveLength(1);
+    });
+
+    it('shows the cached poster after the remote poster failed', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        const cached = `iptvnator-artwork://image/${'f'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            ENTITIES[0],
+            ENTITIES[1],
+            {
+                ...ENTITIES[2],
+                item: {
+                    ...FALLBACK_EPISODE,
+                    offlineArtwork: {
+                        [FALLBACK_EPISODE.posterUrl ?? '']: cached,
+                    },
+                },
+            },
+        ]);
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
+    });
+
+    it('shows a repaired cached poster again at the same URL', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        const cached = `iptvnator-artwork://image/${'9'.repeat(64)}`;
+        const withEpisode = (episode: DownloadItem) => [
+            ENTITIES[0],
+            ENTITIES[1],
+            { ...ENTITIES[2], item: episode },
+        ];
+        const cachedEpisode: DownloadItem = {
+            ...FALLBACK_EPISODE,
+            offlineArtwork: { [FALLBACK_EPISODE.posterUrl ?? '']: cached },
+        };
+
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        // The deleted file is dropped from the cache: the remote URL returns.
+        fixture.componentRef.setInput(
+            'entities',
+            withEpisode(FALLBACK_EPISODE)
+        );
+        await fixture.whenStable();
+        // The refetched file is reported again under the same local URL.
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
     });
 
     it('uses the shared cover-grid sizing contract', () => {
@@ -603,8 +706,9 @@ describe('DownloadLibraryComponent', () => {
         const disabledRule =
             styles.match(/button:disabled\s*\{([^}]*)\}/)?.[1] ?? '';
 
-        expect(styles).toContain('&:hover:not(:disabled) img');
-        expect(styles).toContain('&:focus-visible:not(:disabled) img');
+        // Dashboard rail card language: the card lifts, the artwork never
+        // zooms.
+        expect(styles).not.toContain('scale(');
         expect(styles).not.toContain("[aria-disabled='true']");
         expect(styles).not.toContain('&--disabled');
         expect(disabledRule).toContain('cursor: default');

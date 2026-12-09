@@ -738,6 +738,10 @@ const electronApi: ElectronBridgeApi = {
         speed: number
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SPEED', sessionId, speed),
+    setEmbeddedMpvVideoFit: (
+        sessionId: string,
+        mode: 'original' | 'crop' | 'stretch'
+    ) => ipcRenderer.invoke('EMBEDDED_MPV_SET_VIDEO_FIT', sessionId, mode),
     setEmbeddedMpvAspect: (
         sessionId: string,
         aspect: string
@@ -982,7 +986,7 @@ const electronApi: ElectronBridgeApi = {
             type,
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
-            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
+            ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
         ),
     dbGetAllCategories: (playlistId: string, type: string) =>
         ipcRenderer.invoke('DB_GET_ALL_CATEGORIES', playlistId, type),

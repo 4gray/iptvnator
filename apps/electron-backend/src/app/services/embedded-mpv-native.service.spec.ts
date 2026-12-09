@@ -100,6 +100,7 @@ interface MockSnapshot {
 }
 
 interface MockAddon {
+    setVideoFit?: jest.Mock<void, [string, string]>;
     isSupported: jest.Mock<boolean, []>;
     createSession: jest.Mock<
         string,
@@ -275,6 +276,30 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         } finally {
             delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
         }
+    });
+
+    it('gates fit on the loaded addon and forwards only valid choices', () => {
+        expect(service.getSupport().capabilities?.videoFit).toBe(false);
+        addon.setVideoFit = jest.fn();
+        expect(service.getSupport().capabilities?.videoFit).toBe(true);
+        startSession('fit-session', snapshot('paused'));
+        for (const mode of ['original', 'crop', 'stretch'] as const) {
+            service.setVideoFit('fit-session', mode);
+            expect(addon.setVideoFit).toHaveBeenLastCalledWith(
+                'fit-session',
+                mode
+            );
+        }
+        expect(() =>
+            service.setVideoFit('fit-session', 'invalid' as never)
+        ).toThrow('Invalid video fit mode');
+        expect(addon.setVideoFit).toHaveBeenCalledTimes(3);
+    });
+
+    it('rejects fit on an older native addon', () => {
+        expect(() => service.setVideoFit('fit-session', 'crop')).toThrow(
+            'does not support video fit'
+        );
     });
 
     it('requires the base embedded-MPV opt-in for unpackaged runs', () => {

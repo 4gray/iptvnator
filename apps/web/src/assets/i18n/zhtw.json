@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "畫面適配",
+        "ORIGINAL": "原始",
+        "CROP": "裁切",
+        "STRETCH": "拉伸"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "多畫面",
         "ADD_STREAM": "新增串流",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "小畫面",
         "MOVE": "拖曳小畫面，或使用方向鍵移動。",
         "RESIZE_LEFT": "拖曳左下角或使用方向鍵調整大小。",
+        "RESIZE_SPLIT": "拖曳分隔線或使用方向鍵調整兩個視窗的寬度。",
         "RESIZE_RIGHT": "拖曳右下角或使用方向鍵調整大小。"
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "已看 {{count}} 集",
         "BACK_TO_PLAYING_EPISODE": "返回正在播放的集數",
         "GRID_VIEW": "格狀檢視",
+        "PLAY_RANDOM_EPISODE": "播放隨機集數",
         "LIST_VIEW": "清單檢視",
         "NO_EPISODES_AVAILABLE": "沒有可用的集數",
         "NO_EPISODES_AVAILABLE_MESSAGE": "此供應商列出了這部影集，但目前沒有可播放的季數或集數。",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "檔案遺失",
             "RECORDING": "錄製中",
             "INTERRUPTED": "已中斷"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "連線已中斷。重試以繼續。",
+            "RESTART": "IPTVnator 關閉時已停止。重試以繼續。",
+            "STORAGE": "無法寫入下載資料夾。請檢查可用空間與權限。",
+            "SOURCE": "來源拒絕了此檔案。",
+            "GENERIC": "下載未能完成。請重試或將其移除。"
         },
         "ACTIVE_COUNT": "{{count}} 個進行中",
         "TRACKED_DOWNLOADS": "追蹤的下載",

@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Dopasowanie obrazu",
+        "ORIGINAL": "Oryginalny",
+        "CROP": "Przytnij",
+        "STRETCH": "Rozciągnij"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Widok wielookienkowy",
         "ADD_STREAM": "Dodaj strumień",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Mały widok",
         "MOVE": "Przeciągnij mały widok lub przesuń go klawiszami strzałek.",
         "RESIZE_LEFT": "Zmień rozmiar lewym dolnym rogiem lub klawiszami strzałek.",
+        "RESIZE_SPLIT": "Przeciągnij separator lub użyj strzałek, aby zmienić szerokość obu okien.",
         "RESIZE_RIGHT": "Zmień rozmiar prawym dolnym rogiem lub klawiszami strzałek."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} obejrzanych",
         "BACK_TO_PLAYING_EPISODE": "Wróć do odtwarzanego odcinka",
         "GRID_VIEW": "Widok siatki",
+        "PLAY_RANDOM_EPISODE": "Odtwórz losowy odcinek",
         "LIST_VIEW": "Widok listy",
         "NO_EPISODES_AVAILABLE": "Brak dostępnych odcinków",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Ten serial jest dostępny u Twojego dostawcy, ale nie ma sezonów ani odcinków do odtworzenia.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "Brak pliku",
             "RECORDING": "Nagrywanie",
             "INTERRUPTED": "Przerwane"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "Połączenie zostało przerwane. Ponów, aby kontynuować.",
+            "RESTART": "Zatrzymano przy zamykaniu IPTVnator. Ponów, aby kontynuować.",
+            "STORAGE": "Nie można zapisać w folderze pobierania. Sprawdź wolne miejsce i uprawnienia.",
+            "SOURCE": "Źródło odrzuciło ten plik.",
+            "GENERIC": "Nie udało się dokończyć pobierania. Ponów lub usuń."
         },
         "ACTIVE_COUNT": "{{count}} aktywnych",
         "TRACKED_DOWNLOADS": "Śledzone pobrania",

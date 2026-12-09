@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "영상 맞춤",
+        "ORIGINAL": "원본",
+        "CROP": "자르기",
+        "STRETCH": "늘이기"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "멀티뷰",
         "ADD_STREAM": "스트림 추가",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "작은 화면",
         "MOVE": "작은 화면을 끌거나 화살표 키로 이동하세요.",
         "RESIZE_LEFT": "왼쪽 아래 모서리나 화살표 키로 크기를 조절하세요.",
+        "RESIZE_SPLIT": "구분선을 끌거나 화살표 키로 두 창의 너비를 조절하세요.",
         "RESIZE_RIGHT": "오른쪽 아래 모서리나 화살표 키로 크기를 조절하세요."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}}개 시청함",
         "BACK_TO_PLAYING_EPISODE": "재생 중인 에피소드로 돌아가기",
         "GRID_VIEW": "그리드 보기",
+        "PLAY_RANDOM_EPISODE": "무작위 에피소드 재생",
         "LIST_VIEW": "목록 보기",
         "NO_EPISODES_AVAILABLE": "사용 가능한 에피소드가 없습니다",
         "NO_EPISODES_AVAILABLE_MESSAGE": "이 시리즈는 공급자 목록에 있지만 재생 가능한 시즌이나 에피소드가 없습니다.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "파일이 없습니다",
             "RECORDING": "녹화 중",
             "INTERRUPTED": "중단됨"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "연결이 끊겼습니다. 계속하려면 다시 시도하세요.",
+            "RESTART": "IPTVnator를 닫을 때 중지되었습니다. 계속하려면 다시 시도하세요.",
+            "STORAGE": "다운로드 폴더에 쓸 수 없습니다. 여유 공간과 권한을 확인하세요.",
+            "SOURCE": "소스가 이 파일을 거부했습니다.",
+            "GENERIC": "다운로드를 완료하지 못했습니다. 다시 시도하거나 제거하세요."
         },
         "ACTIVE_COUNT": "{{count}}개 진행 중",
         "TRACKED_DOWNLOADS": "관리 중인 다운로드",

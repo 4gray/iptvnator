@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Image",
+        "ORIGINAL": "Fit",
+        "CROP": "Fill (crop)",
+        "STRETCH": "Stretch"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Multiview",
         "ADD_STREAM": "Add stream",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Small view",
         "MOVE": "Move small video. Arrow keys move it too.",
         "RESIZE_LEFT": "Resize from the lower-left corner. Arrow keys adjust size.",
+        "RESIZE_SPLIT": "Drag the divider or use the arrow keys to resize the two windows.",
         "RESIZE_RIGHT": "Resize from the lower-right corner. Arrow keys adjust size."
     },
     "TMDB_MATCH": {
@@ -1708,6 +1715,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} watched",
         "BACK_TO_PLAYING_EPISODE": "Back to playing episode",
         "GRID_VIEW": "Grid view",
+        "PLAY_RANDOM_EPISODE": "Play random episode",
         "LIST_VIEW": "List view",
         "NO_EPISODES_AVAILABLE": "No episodes available",
         "NO_EPISODES_AVAILABLE_MESSAGE": "This series is listed by your provider, but no seasons or episodes are available to play.",
@@ -1882,6 +1890,13 @@
             "FILE_MISSING": "File missing",
             "RECORDING": "Recording",
             "INTERRUPTED": "Interrupted"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "The connection was interrupted. Retry to continue.",
+            "RESTART": "Stopped when IPTVnator closed. Retry to continue.",
+            "STORAGE": "Could not write to the download folder. Check free space and permissions.",
+            "SOURCE": "The source refused this file.",
+            "GENERIC": "The download could not finish. Retry, or remove it."
         },
         "ACTIVE_COUNT": "{{count}} active",
         "TRACKED_DOWNLOADS": "Tracked downloads",

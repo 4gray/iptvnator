@@ -1,5 +1,7 @@
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/scales';
+@use '../../../../../../ui/styles/episode-layout';
 
 :host {
     display: block;
@@ -46,9 +48,20 @@ button,
     padding: var(--app-space-6) 0 var(--app-space-10);
 }
 
+// Season tabs at the start, the shared list/grid switch at the far edge,
+// like the portal series header.
+.offline-detail__episodes-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+    margin-block-end: var(--app-space-4);
+}
+
 .offline-detail__season-tabs {
     @include controls.segmented-track;
-    margin-block-end: var(--app-space-4);
+    min-width: 0;
 }
 
 .offline-detail__season-tab {
@@ -74,60 +87,47 @@ button,
     font-size: var(--app-text-xs);
 }
 
+// The portal season's layouts: app-episode-item rows and cards.
 .offline-detail__episode-list {
-    display: grid;
-    gap: var(--app-space-2);
+    &:not(.offline-detail__episode-list--grid) {
+        @include episode-layout.list;
+    }
+
+    &--bare {
+        @include episode-layout.list-bare;
+    }
+
+    &--grid {
+        @include episode-layout.grid;
+    }
+
+    // The play-offline action is projected into the item's slot, so the
+    // item's encapsulated action styles do not reach it.
+    .episode-item__action {
+        @include episode-layout.action;
+    }
+
+    app-episode-item.episode-card .episode-item__action {
+        @include episode-layout.action-on-artwork;
+    }
 }
 
-.offline-detail__episode {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--app-space-4);
-    min-height: 72px;
-    padding: var(--app-space-3) var(--app-space-3) var(--app-space-3)
-        var(--app-space-4);
-    border: 1px solid var(--app-separator);
-    border-radius: var(--mat-sys-corner-medium, 10px);
-    background: var(--app-widget-bg);
-}
-
-.offline-detail__episode-copy {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: var(--app-space-1) var(--app-space-3);
-    min-width: 0;
-}
-
-.offline-detail__coordinate {
-    color: var(--mat-sys-primary, var(--text-primary));
-    font-size: var(--app-text-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-}
-
-.offline-detail__episode-title {
-    overflow: hidden;
-    color: var(--app-heading-color);
-    font-size: var(--app-text-lg);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
+// "Available offline · 1.2 GB" after the episode's meta.
 .offline-detail__episode-facts {
-    grid-column: 2;
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--app-space-1-5) 14px;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-2);
     color: var(--app-body-color);
     font-size: var(--app-text-xs);
+
+    .offline-detail__episode-available mat-icon {
+        color: var(--app-status-success);
+    }
 }
 
-.offline-detail__episode-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-1);
+.offline-detail__episode-size {
+    @include scales.mono;
 }
 
 .offline-detail__not-found-actions {
@@ -141,17 +141,6 @@ button,
     }
 }
 
-@media (max-width: 700px) {
-    .offline-detail__episode {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--app-space-2-5);
-    }
-
-    .offline-detail__episode-actions {
-        justify-content: flex-end;
-    }
-}
-
 button[mat-flat-button] {
     @include controls.secondary-button;
 }
@@ -162,8 +151,4 @@ button.offline-detail__primary-action {
 
 button[mat-icon-button] {
     @include controls.ghost-icon-button;
-}
-
-.offline-detail__episode-actions button[mat-flat-button] {
-    @include controls.secondary-button(sm);
 }

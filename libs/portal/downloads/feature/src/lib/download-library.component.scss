@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../shared/ui/src/lib/styles/content-grid' as grid;
 @use '../../../../../ui/styles/focus-ring';
+@use '../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -33,31 +34,28 @@
     );
 }
 
-// Gallery card, borrowed from the dashboard-rail card language: bordered
-// poster, text on the page surface below, actions behind the poster overflow
-// trigger. All row/toolbar chrome lives in the focused offline detail.
+// Gallery card in the dashboard rail card language (`.rail__card`):
+// bordered poster, text on the page surface below, actions behind the
+// poster overflow trigger. Row/toolbar chrome lives in the offline detail.
 .download-library__card {
     min-width: 0;
     color: var(--app-body-color);
-    transition: transform 160ms ease;
+    transition: transform 0.2s ease;
 
     &:hover,
     &:focus-within {
         transform: translateY(-2px);
 
-        .download-library__artwork {
-            border-color: color-mix(
-                in srgb,
-                var(--app-focus-ring) 38%,
-                var(--app-separator)
-            );
-            box-shadow: 0 12px 28px
-                color-mix(in srgb, var(--mat-sys-shadow) 14%, transparent);
-        }
-
         .download-library__title-button:not(:disabled) {
-            color: var(--mat-sys-primary);
+            color: var(--app-selection-color);
         }
+    }
+
+    // Keyboard focus keeps the shared focus ring as its only outline.
+    &:hover .download-library__artwork {
+        box-shadow:
+            var(--app-elev-2),
+            0 0 0 1px var(--app-selection-border);
     }
 }
 
@@ -65,12 +63,10 @@
     position: relative;
     aspect-ratio: 2 / 3;
     overflow: hidden;
-    border: 1px solid var(--app-separator);
-    border-radius: 14px;
+    border: 1px solid var(--app-widget-header-border);
+    border-radius: var(--app-radius-xl);
     background: var(--app-widget-header-bg);
-    transition:
-        border-color 160ms ease,
-        box-shadow 160ms ease;
+    transition: box-shadow 0.2s ease;
 }
 
 .download-library__artwork-button,
@@ -99,47 +95,35 @@
 
     img {
         object-fit: cover;
-        transition: transform 180ms ease;
-    }
-
-    &:hover:not(:disabled) img,
-    &:focus-visible:not(:disabled) img {
-        transform: scale(1.025);
     }
 }
 
 .download-library__placeholder {
     align-items: center;
     justify-content: center;
-    background: linear-gradient(
-        145deg,
-        color-mix(
-            in srgb,
-            var(--mat-sys-primary) 13%,
-            var(--app-widget-header-bg)
-        ),
-        var(--app-widget-header-bg)
-    );
+    background: var(--app-neutral-tag-surface);
     color: var(--app-muted-color);
 
     mat-icon {
-        width: 42px;
-        height: 42px;
-        font-size: 42px;
+        width: 36px;
+        height: 36px;
+        font-size: 36px;
+        opacity: 0.6;
     }
 }
 
 .download-library__type {
     position: absolute;
-    top: 8px;
-    left: 8px;
-    padding: 3px 7px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--mat-sys-scrim, #000) 74%, transparent);
-    color: #e8ecf4;
+    top: var(--app-space-1-5);
+    left: var(--app-space-1-5);
+    padding: 3px var(--app-space-1-5);
+    border-radius: var(--app-radius-xs);
+    // Artwork overlays stay theme-independent, like `grid.type-badge`.
+    background: rgb(0 0 0 / 80%);
+    color: #fff;
     font-size: var(--app-text-2xs);
     font-weight: 700;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
     line-height: 1.2;
     text-transform: uppercase;
     pointer-events: none;
@@ -165,11 +149,7 @@
         position: absolute;
         inset: 3px;
         border-radius: 50%;
-        background: color-mix(
-            in srgb,
-            var(--mat-sys-scrim, #000) 55%,
-            transparent
-        );
+        background: rgb(0 0 0 / 55%);
         content: '';
     }
 
@@ -185,8 +165,8 @@
 .download-library__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
-    padding: 9px var(--app-space-1) 0;
+    gap: var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-0-5) 0;
 }
 
 .download-library__title-button {
@@ -196,11 +176,10 @@
     overflow: hidden;
     background: transparent;
     color: var(--app-heading-color);
-    font-size: var(--app-text-lg);
-    font-weight: 600;
-    line-height: 1.3;
-    text-align: left;
-    transition: color 140ms ease;
+    @include scales.title(1.3);
+    letter-spacing: -0.005em;
+    text-align: start;
+    transition: color 0.15s ease;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
@@ -209,7 +188,7 @@
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 5px;
+    gap: var(--app-space-1-5);
     color: var(--app-muted-color);
     font-size: var(--app-text-xs);
     line-height: 1.3;
@@ -222,27 +201,29 @@
     margin: -8px -4px;
     padding: var(--app-space-2) var(--app-space-1);
     background: transparent;
-    color: var(--mat-sys-primary);
+    color: var(--app-selection-text-color);
     font-weight: 600;
 }
 
+// The dashboard rail's episode chip.
 .download-library__episode-label {
     width: fit-content;
-    padding: 3px var(--app-space-1-5);
-    border-radius: 5px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
+    border-radius: var(--app-radius-xs);
     background: color-mix(
         in srgb,
-        var(--mat-sys-primary) 11%,
-        var(--app-widget-header-bg)
+        var(--app-selection-color) 14%,
+        transparent
     );
-    color: var(--mat-sys-primary);
-    font-family: var(--mat-sys-label-small-font);
+    color: var(--app-selection-color);
     font-size: var(--app-text-2xs);
     font-weight: 700;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
 }
 
 button:focus-visible {
-    border-radius: 6px;
+    border-radius: var(--app-radius-sm);
     @include focus-ring.focus-ring-declarations;
 }
 
@@ -253,8 +234,7 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
     .download-library__card,
-    .download-library__artwork,
-    .download-library__artwork-button img {
+    .download-library__artwork {
         transition: none;
     }
 

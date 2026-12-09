@@ -62,6 +62,9 @@ Many contracts exceed 100 KB: list a document's headings first
   [release-note format](.changes/README.md) and the repository release-notes skill.
   Docs, tests, CI and behavior-preserving refactors do not need a note. Apply
   `no-release-note` on exempt PRs touching runtime code.
+- A PR with a visible UI change attaches at least one screenshot: English UI
+  and only synthetic data from the local mock servers, never real sources. See
+  [screenshots in pull requests](docs/development/agent-workflow.md#screenshots-in-pull-requests).
 - Validate notes with `pnpm run release:notes:validate`. Release publication has
   separate ordered gates; follow the release-cut skill and release contract.
 - PR review and repair stay within the requested behavior. Findings must show
