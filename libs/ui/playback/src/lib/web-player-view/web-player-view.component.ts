@@ -210,7 +210,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly vjsOptions = signal<VideoPlayerOptions | undefined>(undefined);
 
     private readonly savedEngine = new WebPlayerSavedEngine({
-        preference: () =>
+        preference: (): VideoPlayer =>
             // Read lazily: the move is created after the engine it steers.
             this.embeddedMpvMove.selected() ??
             this.playerOverride() ??
@@ -265,15 +265,16 @@ export class WebPlayerViewComponent implements OnDestroy {
     });
     readonly resolvedPlayback = this.applicationState.playback;
     readonly resolvedIsLive = this.applicationState.isLive;
-    readonly embeddedMpvMove = new WebPlayerEmbeddedMpvMove({
-        playback: this.resolvedPlayback,
-        isLive: this.resolvedIsLive,
-        player: this.selectedPlayer,
-        playerOverride: this.playerOverride,
-        sessionKey: this.playbackSessionKey,
-        recovery: this.recoverySession,
-        settings: this.settingsStore,
-    });
+    readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove =
+        new WebPlayerEmbeddedMpvMove({
+            playback: this.resolvedPlayback,
+            isLive: this.resolvedIsLive,
+            player: this.selectedPlayer,
+            playerOverride: this.playerOverride,
+            sessionKey: this.playbackSessionKey,
+            recovery: this.recoverySession,
+            settings: this.settingsStore,
+        });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,
