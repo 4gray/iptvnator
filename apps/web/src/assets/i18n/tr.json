@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Program indirmelere eklendi",
             "ARCHIVE_DOWNLOAD_FAILED": "Program indirilemedi. Artık mevcut olmayabilir.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Arşiv indirmeleri şu anda yalnızca TS akışlarını destekler.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Bu program zaten indirmelerde."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Bu program zaten indirmelerde.",
+            "RECORD_PROGRAMME": "Programı kaydet",
+            "SCHEDULE_RECORDING": "Kaydı planla",
+            "CANCEL_SCHEDULED_RECORDING": "Planlanan kaydı iptal et",
+            "STOP_RECORDING": "Kaydı durdur",
+            "SCHEDULED_SUCCESS": "Kayıt planlandı",
+            "SCHEDULED_ALREADY_EXISTS": "Bu program için zaten bir kayıt planlandı",
+            "SCHEDULE_FAILED": "Kayıt planlanamadı"
         },
         "FETCH_SUCCESS": "EPG verileri başarıyla alındı",
         "IMPORT_PROGRESS": "EPG içe aktarımı",
@@ -1853,7 +1860,8 @@
             "PAUSED": "Duraklatıldı",
             "FILE_MISSING": "Dosya eksik",
             "RECORDING": "Kaydediliyor",
-            "INTERRUPTED": "Kesildi"
+            "INTERRUPTED": "Kesildi",
+            "SCHEDULED": "Planlandı"
         },
         "ACTIVE_COUNT": "{{count}} etkin",
         "TRACKED_DOWNLOADS": "İzlenen indirmeler",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Kaydedilen programlar",
             "RECORDED_FROM": "{{playlist}} kaynağından kaydedildi",
             "MISSING_BODY": "Kayıt dosyası artık diskte mevcut değil. Canlı yayın yeniden kaydedilemez, ancak kaydı yöneticiden kaldırabilirsiniz.",
-            "FAILED_BODY": "Bu kayıt başarısız oldu ve oynatılabilir bir dosya oluşmadı."
+            "FAILED_BODY": "Bu kayıt başarısız oldu ve oynatılabilir bir dosya oluşmadı.",
+            "SCHEDULED_FOR": "{{time}} için planlandı"
         },
         "REMOVE_FROM_MANAGER": "İndirme yöneticisinden kaldır",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Yeniden indir",
         "CATCHUP": "TV programı",
-        "ARCHIVE_RESTART_NOTE": "Kesintiden sonra arşiv indirmesi baştan başlar."
+        "ARCHIVE_RESTART_NOTE": "Kesintiden sonra arşiv indirmesi baştan başlar.",
+        "SCHEDULED_RECORDINGS": "Planlanan kayıtlar",
+        "SCHEDULED_CHIP": "Planlandı",
+        "CANCEL_SCHEDULE": "Planlamayı iptal et"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Uzaktan kontrol",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Varsayılan profille devam edebilirsiniz.",
             "LEAVE_KIDS_TITLE": "Çocuk profilinden çık",
             "LEAVE_KIDS_DESCRIPTION": "Başka bir profile geçmek için ebeveyn PIN'ini girin."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Etkin veya planlanan kayıtlar",
+            "MESSAGE_ACTIVE": "{{active}} etkin kayıt durdurulacak ve kesintiye uğramış olarak kaydedilecek.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} planlanan kayıt siz uygulamayı yeniden açana kadar bekleyecek.",
+            "MESSAGE_BOTH": "{{active}} etkin kayıt durdurulacak ve {{scheduled}} planlanan kayıt siz uygulamayı yeniden açana kadar duraklatılacak.",
+            "CONFIRM": "Durdur ve Kapat",
+            "STAY": "Kayda Devam Et"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Yapılandırılan kayıt klasörü geçersiz veya yazılabilir değil.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Bu yayın biçimi DVR kaydı için desteklenmiyor.",
+            "DVR_MISSED_SCHEDULE": "Planlanan yayın penceresi yakalama başlamadan önce sona erdi.",
+            "DVR_PLAYLIST_NOT_FOUND": "Bu planlanan kayıt için oynatma listesi artık kullanılabilir değil.",
+            "DVR_STREAM_UNREACHABLE": "Canlı yayına bağlanılamadı.",
+            "DVR_WRITE_FAILED": "Kayıt dosyası diske yazılamadı.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Seçilen kayıt zaman aralığı geçersiz veya zaten sona ermiş."
         }
     }
 }

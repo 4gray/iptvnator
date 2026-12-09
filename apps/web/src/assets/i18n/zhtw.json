@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "節目已加入下載清單",
             "ARCHIVE_DOWNLOAD_FAILED": "無法下載此節目，它可能已無法使用。",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "回看下載目前僅支援 TS 串流。",
-            "ARCHIVE_DOWNLOAD_EXISTS": "此節目已在下載清單中。"
+            "ARCHIVE_DOWNLOAD_EXISTS": "此節目已在下載清單中。",
+            "RECORD_PROGRAMME": "錄製節目",
+            "SCHEDULE_RECORDING": "預約錄製",
+            "CANCEL_SCHEDULED_RECORDING": "取消預約錄製",
+            "STOP_RECORDING": "停止錄製",
+            "SCHEDULED_SUCCESS": "已預約錄製",
+            "SCHEDULED_ALREADY_EXISTS": "此節目已預約錄製",
+            "SCHEDULE_FAILED": "無法預約錄製"
         },
         "FETCH_SUCCESS": "EPG 已成功擷取",
         "IMPORT_PROGRESS": "EPG 匯入",
@@ -1853,7 +1860,8 @@
             "PAUSED": "已暫停",
             "FILE_MISSING": "檔案遺失",
             "RECORDING": "錄製中",
-            "INTERRUPTED": "已中斷"
+            "INTERRUPTED": "已中斷",
+            "SCHEDULED": "已預約"
         },
         "ACTIVE_COUNT": "{{count}} 個進行中",
         "TRACKED_DOWNLOADS": "追蹤的下載",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "已錄製的節目",
             "RECORDED_FROM": "錄製自 {{playlist}}",
             "MISSING_BODY": "錄製檔已不在磁碟上。直播節目無法重新錄製，但您可以從管理員中移除此項目。",
-            "FAILED_BODY": "此次錄製失敗，未產生可播放的檔案。"
+            "FAILED_BODY": "此次錄製失敗，未產生可播放的檔案。",
+            "SCHEDULED_FOR": "預約時間：{{time}}"
         },
         "REMOVE_FROM_MANAGER": "從管理器移除",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "再次下載",
         "CATCHUP": "電視節目",
-        "ARCHIVE_RESTART_NOTE": "中斷後，回看節目的下載將從頭開始。"
+        "ARCHIVE_RESTART_NOTE": "中斷後，回看節目的下載將從頭開始。",
+        "SCHEDULED_RECORDINGS": "預約錄製",
+        "SCHEDULED_CHIP": "已預約",
+        "CANCEL_SCHEDULE": "取消預約"
     },
     "REMOTE_CONTROL": {
         "TITLE": "遠端控制",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "你可以繼續使用預設個人檔案。",
             "LEAVE_KIDS_TITLE": "退出兒童個人檔案",
             "LEAVE_KIDS_DESCRIPTION": "輸入家長 PIN 碼以切換至其他個人檔案。"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "正在進行或已預約的錄製",
+            "MESSAGE_ACTIVE": "{{active}} 個正在進行的錄製將會停止並儲存為已中斷。",
+            "MESSAGE_SCHEDULED": "{{scheduled}} 個預約錄製將會等待您重新開啟應用程式後再繼續。",
+            "MESSAGE_BOTH": "{{active}} 個正在進行的錄製將會停止，且 {{scheduled}} 個預約錄製將會暫停直到您重新開啟應用程式。",
+            "CONFIRM": "停止並關閉",
+            "STAY": "繼續錄製"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "設定的錄製資料夾無效或無法寫入。",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "此串流格式不支援 DVR 錄製。",
+            "DVR_MISSED_SCHEDULE": "在開始擷取前，預約的播出時段已經結束。",
+            "DVR_PLAYLIST_NOT_FOUND": "此預約錄製的播放清單已不再可用。",
+            "DVR_STREAM_UNREACHABLE": "無法連線到直播串流。",
+            "DVR_WRITE_FAILED": "無法將錄製檔案寫入磁碟。",
+            "DVR_SCHEDULE_INVALID_RANGE": "選取的錄製時間範圍無效或已經結束。"
         }
     }
 }

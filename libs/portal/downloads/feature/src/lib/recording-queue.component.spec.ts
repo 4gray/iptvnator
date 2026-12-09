@@ -11,6 +11,9 @@ const TEST_TRANSLATIONS = {
     DOWNLOADS: {
         RECORDING_NOW: 'Recording now',
         RECORDING_CHIP: 'REC',
+        SCHEDULED_RECORDINGS: 'Scheduled recordings',
+        SCHEDULED_CHIP: 'Scheduled',
+        CANCEL_SCHEDULE: 'Cancel schedule',
         NEEDS_ATTENTION: 'Needs attention',
         STOP_RECORDING: 'Stop recording',
         REMOVE_FROM_MANAGER: 'Remove from manager',
@@ -19,6 +22,7 @@ const TEST_TRANSLATIONS = {
         STATUS: {
             FILE_MISSING: 'File missing',
             FAILED: 'Failed',
+            SCHEDULED: 'Scheduled',
         },
         ARIA: {
             OPEN: 'Open {{title}}',
@@ -69,9 +73,11 @@ describe('RecordingQueueComponent', () => {
     function render(
         activeItems: readonly RecordingRowViewModel[] = [],
         attentionItems: readonly RecordingRowViewModel[] = [],
-        pendingIds: ReadonlySet<number> = new Set()
+        pendingIds: ReadonlySet<number> = new Set(),
+        scheduledItems: readonly RecordingRowViewModel[] = []
     ): void {
         fixture.componentRef.setInput('activeItems', activeItems);
+        fixture.componentRef.setInput('scheduledItems', scheduledItems);
         fixture.componentRef.setInput('attentionItems', attentionItems);
         fixture.componentRef.setInput('pendingIds', pendingIds);
         fixture.detectChanges();
@@ -305,5 +311,72 @@ describe('RecordingQueueComponent', () => {
         fixture.componentInstance.requestOpen(item);
         expect(emitted).not.toHaveBeenCalled();
         expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('renders scheduled recordings with schedule chip, time window, cancel action, and overflow remove only', async () => {
+        const item = createItem(7, 'scheduled', {
+            filePath: '',
+            programTitle: 'Late Documentary',
+            channelName: 'Doc Channel',
+            playlistName: 'Alpha Source',
+            scheduledStart: '2026-08-16T19:00:00',
+            scheduledStop: '2026-08-16T20:30:00',
+            startedAt: '2026-08-16T19:00:00',
+        });
+        const emitted: RecordingItemAction[] = [];
+        fixture.componentInstance.itemAction.subscribe((action) =>
+            emitted.push(action)
+        );
+        render([], [], new Set(), [createRow(item)]);
+
+        const section: HTMLElement = fixture.nativeElement.querySelector(
+            '[data-test-id="recordings-scheduled-section"]'
+        );
+        expect(section).not.toBeNull();
+        expect(
+            section
+                .querySelector('.recording-queue__heading-label')
+                ?.textContent?.trim()
+        ).toBe('Scheduled recordings');
+        expect(
+            section.querySelector('.app-count-badge')?.textContent?.trim()
+        ).toBe('1');
+
+        const host = row(7);
+        const scheduledChip = host.querySelector<HTMLElement>(
+            '.recording-queue__scheduled-chip'
+        );
+        expect(scheduledChip?.textContent).toContain('Scheduled');
+        expect(scheduledChip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+            'schedule'
+        );
+        expect(host.querySelector('.recording-queue__rec-chip')).toBeNull();
+        expect(
+            host.querySelector('.recording-queue__schedule')?.textContent
+        ).toContain('19:00');
+        expect(
+            host.querySelector('.recording-queue__schedule')?.textContent
+        ).toContain('20:30');
+
+        const cancelBtn = actionButton(host, 'cancel-schedule');
+        expect(cancelBtn.querySelector('mat-icon')?.textContent?.trim()).toBe(
+            'close'
+        );
+        cancelBtn.click();
+        expect(emitted).toEqual([{ type: 'stop', item }]);
+
+        actionButton(host, 'more').click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const menu = overlayContainer.getContainerElement();
+        expect(
+            menu.querySelector('[data-test-action="reveal-recording"]')
+        ).toBeNull();
+        actionButton(menu, 'menu-remove-recording').click();
+        expect(emitted).toEqual([
+            { type: 'stop', item },
+            { type: 'remove', item },
+        ]);
     });
 });

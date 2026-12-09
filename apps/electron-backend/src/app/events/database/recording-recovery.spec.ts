@@ -1,6 +1,7 @@
 const mockGetDatabase = jest.fn();
 const mockStatSync = jest.fn();
 const mockActiveRowIds = jest.fn();
+const mockDvrActiveRowIds = jest.fn();
 const mockExecFileSync = jest.fn();
 const mockBroadcast = jest.fn();
 
@@ -20,6 +21,11 @@ jest.mock('child_process', () => ({
 jest.mock('../../services/embedded-mpv-recording-tracker', () => ({
     embeddedMpvRecordingTracker: {
         activeRowIds: (...args: unknown[]) => mockActiveRowIds(...args),
+    },
+}));
+jest.mock('../../services/dvr.service', () => ({
+    dvrService: {
+        activeRowIds: (...args: unknown[]) => mockDvrActiveRowIds(...args),
     },
 }));
 jest.mock('./recording-broadcast', () => ({
@@ -63,6 +69,7 @@ describe('reconcileStaleRecordings', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockActiveRowIds.mockResolvedValue(new Set<number>());
+        mockDvrActiveRowIds.mockResolvedValue(new Set<number>());
         // A live peer pid resolves to an IPTVnator-looking process name
         // unless a test says otherwise.
         mockExecFileSync.mockReturnValue('iptvnator');
@@ -360,6 +367,30 @@ describe('reconcileStaleRecordings', () => {
 
         await reconcileStaleRecordings();
 
+        expect(updateSet.mock.calls[0][0].status).toBe('interrupted');
+    });
+
+    it('skips rows actively owned by dvrService while repairing crashed dvr leftovers', async () => {
+        const { updateSet } = mockDb([
+            {
+                id: 11,
+                filePath: '/rec/dvr-live.ts',
+                endedAt: null,
+                ownerPid: process.pid,
+            },
+            {
+                id: 12,
+                filePath: '/rec/dvr-crashed.ts',
+                endedAt: null,
+                ownerPid: process.pid,
+            },
+        ]);
+        mockDvrActiveRowIds.mockResolvedValue(new Set([11]));
+        mockStatSync.mockResolvedValue({ isFile: () => true, size: 4096 });
+
+        await reconcileStaleRecordings();
+
+        expect(updateSet).toHaveBeenCalledTimes(1);
         expect(updateSet.mock.calls[0][0].status).toBe('interrupted');
     });
 

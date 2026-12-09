@@ -1,79 +1,155 @@
 /**
- * Main-process side of the unsaved-changes close protection.
- *
- * The settings page arms the guard while its form is dirty
- * (`WINDOW:SET_CLOSE_GUARD`). While armed, closing the window — title-bar
- * button, custom window controls, Cmd+W, or an app quit — is intercepted
- * here and handed back to the renderer as a `WINDOW:CLOSE_REQUESTED` push,
- * where the same save/discard/stay dialog the router guard uses decides the
- * outcome. `WINDOW:CONFIRM_CLOSE` then replays the original intent (window
- * close vs. app quit) with the guard bypassed; staying simply never confirms.
- *
- * The BrowserWindow `close` event fires before the DOM `beforeunload`
- * (Electron contract), so an armed guard is always consulted first and the
- * renderer's own `beforeunload` handler only ever sees reloads.
+ * Main-process side of unsaved-changes and active/scheduled DVR close protection.
  */
 
-import { app, ipcMain } from 'electron';
+import { app, dialog, ipcMain } from 'electron';
 import {
+    DVR_CLOSE_CONFIRM_REQUESTED,
+    DVR_CLOSE_CONFIRM_RESPONSE,
     WINDOW_CANCEL_CLOSE,
     WINDOW_CLOSE_REQUESTED,
     WINDOW_CONFIRM_CLOSE,
     WINDOW_SET_CLOSE_GUARD,
+    type DvrCloseConfirmRequest,
+    type DvrCloseConfirmResponse,
 } from '@iptvnator/shared/interfaces';
 
 type CloseIntent = 'close' | 'quit';
 
-/** The slice of `Electron.App` the guard needs — injectable for tests. */
+export interface DvrCloseGuardCounts {
+    activeCount: number;
+    scheduledCount: number;
+}
+
+export interface DvrCloseGuardProvider {
+    getCounts(): DvrCloseGuardCounts;
+}
+
+export type WindowlessQuitDialog = (
+    counts: DvrCloseGuardCounts
+) => Promise<boolean>;
+
 export interface CloseGuardApp {
-    on(event: 'before-quit', listener: () => void): unknown;
+    on(
+        event: 'before-quit',
+        listener: (event?: { preventDefault(): void }) => void
+    ): unknown;
     quit(): void;
 }
 
-/** The slice of `Electron.BrowserWindow` the guard needs. */
 export interface CloseGuardWindow {
     isDestroyed(): boolean;
     close(): void;
     on(event: string, listener: (...args: unknown[]) => void): unknown;
     webContents: {
         isDestroyed(): boolean;
-        send(channel: string, requestId?: number): void;
+        send(channel: string, payload?: unknown): void;
         on(event: string, listener: (...args: unknown[]) => void): unknown;
     };
 }
 
+export interface WindowCloseGuardOptions {
+    platform?: NodeJS.Platform;
+    confirmWindowlessQuit?: WindowlessQuitDialog;
+}
+
+async function defaultWindowlessQuitDialog(
+    counts: DvrCloseGuardCounts
+): Promise<boolean> {
+    const parts: string[] = [];
+    if (counts.activeCount > 0) {
+        parts.push(`${counts.activeCount} active recording(s) will be stopped and saved as interrupted.`);
+    }
+    if (counts.scheduledCount > 0) {
+        parts.push(`${counts.scheduledCount} scheduled recording(s) will wait until you reopen the app.`);
+    }
+    const { response } = await dialog.showMessageBox({
+        type: 'warning',
+        title: 'Active or scheduled recordings',
+        message: 'Active or scheduled recordings',
+        detail: parts.join(' '),
+        buttons: ['Stop & Close', 'Keep Recording'],
+        defaultId: 1,
+        cancelId: 1,
+    });
+    return response === 0;
+}
+
 export class WindowCloseGuard {
     private guardActive = false;
-    private bypassClose = false;
+    private bypassSettings = false;
+    private bypassDvr = false;
+    private allowWindowlessQuitOnce = false;
     private quitInProgress = false;
     private pendingIntent: CloseIntent | null = null;
-    /** Increments per interception; cancellations must cite the current one. */
     private requestSeq = 0;
+    private dvrRequestSeq = 0;
+    private dvrPromptOpen = false;
+    private nativeQuitPromptOpen = false;
+    private rendererUnavailable = false;
     private window: CloseGuardWindow | null = null;
+    private dvrProvider: DvrCloseGuardProvider | null = null;
+    private readonly platform: NodeJS.Platform;
+    private readonly confirmWindowlessQuit: WindowlessQuitDialog;
 
-    constructor(private readonly electronApp: CloseGuardApp) {}
+    constructor(
+        private readonly electronApp: CloseGuardApp,
+        options: WindowCloseGuardOptions = {}
+    ) {
+        this.platform = options.platform ?? process.platform;
+        this.confirmWindowlessQuit =
+            options.confirmWindowlessQuit ?? defaultWindowlessQuitDialog;
+    }
 
-    /**
-     * Distinguishes "close this window" from "quit the app": `before-quit`
-     * fires before the quit closes the windows, so a close intercepted with
-     * this flag set must resume as a quit — on macOS a plain `win.close()`
-     * would leave the app running when the user asked it to exit.
-     */
+    setDvrGuardProvider(provider: DvrCloseGuardProvider | null): void {
+        this.dvrProvider = provider;
+    }
+
     trackQuitLifecycle(): void {
-        this.electronApp.on('before-quit', () => {
+        this.electronApp.on('before-quit', (event) => {
+            if (
+                this.platform === 'darwin' &&
+                (!this.window || this.window.isDestroyed())
+            ) {
+                if (this.allowWindowlessQuitOnce || this.bypassDvr) {
+                    this.allowWindowlessQuitOnce = false;
+                    this.bypassDvr = false;
+                    this.quitInProgress = true;
+                    return;
+                }
+                const counts = this.getDvrCounts();
+                if (counts.activeCount + counts.scheduledCount > 0) {
+                    event?.preventDefault?.();
+                    this.quitInProgress = false;
+                    if (!this.nativeQuitPromptOpen) {
+                        this.nativeQuitPromptOpen = true;
+                        void this.confirmWindowlessQuit(counts)
+                            .then((confirmed) => {
+                                if (confirmed) {
+                                    this.bypassDvr = true;
+                                    this.bypassSettings = true;
+                                    this.electronApp.quit();
+                                }
+                            })
+                            .finally(() => {
+                                this.nativeQuitPromptOpen = false;
+                            });
+                    }
+                    return;
+                }
+            }
             this.quitInProgress = true;
         });
     }
 
-    /**
-     * Called for every main window (macOS can rebuild it while the process
-     * lives on); per-window guard state starts over with each new window.
-     */
     attachToWindow(win: CloseGuardWindow): void {
         this.window = win;
         this.guardActive = false;
-        this.bypassClose = false;
+        this.bypassSettings = false;
+        this.bypassDvr = false;
         this.pendingIntent = null;
+        this.dvrPromptOpen = false;
+        this.rendererUnavailable = false;
 
         win.on('close', (event) =>
             this.handleClose(event as { preventDefault(): void }, win)
@@ -82,77 +158,64 @@ export class WindowCloseGuard {
             if (this.window === win) {
                 this.window = null;
                 this.guardActive = false;
-                this.bypassClose = false;
+                this.bypassSettings = false;
+                this.bypassDvr = false;
                 this.pendingIntent = null;
+                this.dvrPromptOpen = false;
+                this.rendererUnavailable = false;
             }
         });
-        // A full navigation (reload included) discards the renderer state the
-        // guard was protecting; a gone renderer can no longer answer the
-        // close request. Either way an armed guard would make the window
-        // unclosable, and a pending intent from an unanswered request would
-        // leak into the next interception cycle.
         win.webContents.on('did-navigate', () => {
-            this.guardActive = false;
-            this.pendingIntent = null;
+            this.resetRendererPromptState(false);
         });
         win.webContents.on('render-process-gone', () => {
-            this.guardActive = false;
-            this.pendingIntent = null;
+            this.resetRendererPromptState(true);
         });
     }
 
     setGuardActive(active: boolean): void {
         this.guardActive = active;
 
-        // A disarm with an unanswered intercepted close is the teardown
-        // race: the renderer left settings between the interception and
-        // this disarm reaching us, so nobody remains to confirm and the
-        // user's close would be silently swallowed. The guard is mount-long
-        // in the renderer, so a disarm only ever means "settings is gone" —
-        // its form was already settled by the router guard, nothing is left
-        // to protect, and the intercepted intent can complete.
-        if (!active && this.pendingIntent !== null) {
+        if (!active && this.pendingIntent !== null && !this.dvrPromptOpen) {
             this.confirmClose();
         }
     }
 
-    /**
-     * Atomically replaces pending closes with one close bypass. Used for
-     * the self-updater's `quitAndInstall()`: on macOS it closes the windows
-     * *before* `before-quit` fires, so an intercepted close would downgrade
-     * the install into a plain window close and abandon the update. The user
-     * explicitly asked to install, so that close must win. Called inside
-     * install IPC immediately before quitAndInstall, never by the renderer.
-     */
     allowNextClose(): void {
         this.pendingIntent = null;
-        this.bypassClose = true;
+        this.bypassSettings = true;
+        this.bypassDvr = true;
+        this.allowWindowlessQuitOnce = true;
+        this.dvrPromptOpen = false;
     }
 
-    /**
-     * Revokes an unused {@link allowNextClose} when the quit it prepared
-     * never started (`quitAndInstall()` failed synchronously). Left armed,
-     * the stale bypass would let the next genuine close skip the guard.
-     */
     revokeAllowedClose(): void {
-        this.bypassClose = false;
+        this.bypassSettings = false;
+        this.bypassDvr = false;
+        this.allowWindowlessQuitOnce = false;
     }
 
-    /**
-     * Renderer verdict: safe to leave (settings saved or discarded). Replays
-     * the intercepted intent with the guard bypassed for exactly one close.
-     */
     confirmClose(): void {
         const win = this.window;
-
         if (!win || win.isDestroyed()) {
             return;
         }
 
         const intent = this.pendingIntent ?? 'close';
-        this.pendingIntent = null;
-        this.bypassClose = true;
+        this.bypassSettings = true;
 
+        if (
+            !this.bypassDvr &&
+            this.shouldPromptDvrClose(intent) &&
+            !win.webContents.isDestroyed() &&
+            !this.rendererUnavailable
+        ) {
+            this.pendingIntent = intent;
+            this.requestDvrConfirmation(win, intent);
+            return;
+        }
+
+        this.pendingIntent = null;
         if (intent === 'quit') {
             this.electronApp.quit();
         } else {
@@ -160,67 +223,131 @@ export class WindowCloseGuard {
         }
     }
 
-    /**
-     * Renderer verdict: the user stays. Clears the pending intent so a later
-     * close attempt starts fresh — without this, choosing Stay on a quit and
-     * clicking the window's close button minutes later would quit the app.
-     *
-     * A cancellation citing an older request than the current interception
-     * is stale and ignored: a quit intercepted while the cancel was in
-     * flight must keep its intent, or Save on the follow-up dialog would
-     * downgrade the user's quit to a plain window close.
-     */
     cancelClose(requestId?: number): void {
         if (requestId !== undefined && requestId !== this.requestSeq) {
             return;
         }
-
         this.pendingIntent = null;
+    }
+
+    respondDvrCloseConfirm(response: DvrCloseConfirmResponse): void {
+        if (
+            !this.dvrPromptOpen ||
+            response.requestId !== this.dvrRequestSeq
+        ) {
+            return;
+        }
+        this.dvrPromptOpen = false;
+        if (!response.confirmed) {
+            this.pendingIntent = null;
+            this.bypassSettings = false;
+            this.bypassDvr = false;
+            return;
+        }
+
+        const win = this.window;
+        const intent = this.pendingIntent ?? 'close';
+        this.pendingIntent = null;
+        this.bypassSettings = true;
+        this.bypassDvr = true;
+
+        if (intent === 'quit') {
+            this.electronApp.quit();
+        } else if (win && !win.isDestroyed()) {
+            win.close();
+        }
+    }
+
+    shouldPromptDvrClose(intent: CloseIntent): boolean {
+        const counts = this.getDvrCounts();
+        return (
+            counts.activeCount + counts.scheduledCount > 0 &&
+            (intent === 'quit' || this.platform !== 'darwin')
+        );
+    }
+
+    private getDvrCounts(): DvrCloseGuardCounts {
+        return (
+            this.dvrProvider?.getCounts() ?? {
+                activeCount: 0,
+                scheduledCount: 0,
+            }
+        );
+    }
+
+    private resetRendererPromptState(unavailable: boolean): void {
+        this.guardActive = false;
+        this.pendingIntent = null;
+        this.bypassSettings = false;
+        this.bypassDvr = false;
+        this.dvrPromptOpen = false;
+        this.dvrRequestSeq += 1;
+        this.rendererUnavailable = unavailable;
+    }
+
+    private requestDvrConfirmation(
+        win: CloseGuardWindow,
+        intent: CloseIntent
+    ): void {
+        const counts = this.getDvrCounts();
+        this.dvrRequestSeq += 1;
+        this.dvrPromptOpen = true;
+        const payload: DvrCloseConfirmRequest = {
+            requestId: this.dvrRequestSeq,
+            activeCount: counts.activeCount,
+            scheduledCount: counts.scheduledCount,
+            intent,
+        };
+        win.webContents.send(DVR_CLOSE_CONFIRM_REQUESTED, payload);
     }
 
     private handleClose(
         event: { preventDefault(): void },
         win: CloseGuardWindow
     ): void {
-        // Consumed per close attempt: if this close is allowed through, the
-        // quit continues on its own; if it is intercepted, the quit is
-        // aborted and only `pendingIntent` remembers it.
         const wasQuit = this.quitInProgress;
         this.quitInProgress = false;
 
-        if (this.bypassClose) {
-            this.bypassClose = false;
+        if (this.bypassSettings && this.bypassDvr) {
+            this.bypassSettings = false;
+            this.bypassDvr = false;
             return;
         }
 
-        if (!this.guardActive) {
+        const intent: CloseIntent = wasQuit
+            ? 'quit'
+            : (this.pendingIntent ?? 'close');
+
+        if (!this.bypassSettings && this.guardActive) {
+            if (win.webContents.isDestroyed() || this.rendererUnavailable) {
+                return;
+            }
+            event.preventDefault();
+            this.pendingIntent = intent;
+            this.requestSeq += 1;
+            win.webContents.send(WINDOW_CLOSE_REQUESTED, this.requestSeq);
             return;
         }
 
-        if (win.webContents.isDestroyed()) {
+        if (
+            !this.bypassDvr &&
+            this.shouldPromptDvrClose(intent) &&
+            !win.webContents.isDestroyed() &&
+            !this.rendererUnavailable
+        ) {
+            event.preventDefault();
+            this.pendingIntent = intent;
+            if (!this.dvrPromptOpen) {
+                this.requestDvrConfirmation(win, intent);
+            }
             return;
         }
 
-        event.preventDefault();
-        // A quit is never downgraded while a decision is pending: the
-        // renderer drops repeated requests while its dialog is open, so a
-        // second close click must not overwrite an intercepted Cmd+Q —
-        // saving would then close only the window and leave the app running.
-        if (wasQuit) {
-            this.pendingIntent = 'quit';
-        } else {
-            this.pendingIntent = this.pendingIntent ?? 'close';
-        }
-        this.requestSeq += 1;
-        win.webContents.send(WINDOW_CLOSE_REQUESTED, this.requestSeq);
+        this.bypassSettings = false;
+        this.bypassDvr = false;
     }
 }
 
-/**
- * Creates the app-wide guard and registers its IPC handlers. The main-window
- * hook is passed in (instead of importing `App`) to keep this module free of
- * bootstrap-order side effects.
- */
 export function bootstrapWindowCloseGuard(
     onMainWindowCreated: (
         listener: (win: Electron.BrowserWindow) => void
@@ -229,8 +356,6 @@ export function bootstrapWindowCloseGuard(
     const guard = new WindowCloseGuard(app);
 
     guard.trackQuitLifecycle();
-    // BrowserWindow satisfies CloseGuardWindow at runtime; the cast only
-    // bridges Electron's per-event `on` overloads to the structural type.
     onMainWindowCreated((win) =>
         guard.attachToWindow(win as unknown as CloseGuardWindow)
     );
@@ -246,6 +371,18 @@ export function bootstrapWindowCloseGuard(
             typeof requestId === 'number' ? requestId : undefined
         );
     });
+    ipcMain.handle(
+        DVR_CLOSE_CONFIRM_RESPONSE,
+        (_event, response: DvrCloseConfirmResponse) => {
+            if (
+                response &&
+                typeof response.requestId === 'number' &&
+                typeof response.confirmed === 'boolean'
+            ) {
+                guard.respondDvrCloseConfirm(response);
+            }
+        }
+    );
 
     return guard;
 }

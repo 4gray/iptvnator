@@ -214,6 +214,7 @@
                             <app-epg-list-view-row
                                 [row]="row"
                                 [selected]="row.key === selectedKey()"
+                                [dvrScheduled]="dvrScheduledKeys().has(row.key)"
                                 [currentLocale]="currentLocale()"
                                 [nowMs]="nowMs()"
                                 (activate)="onRowActivate(row)"

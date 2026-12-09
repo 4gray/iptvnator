@@ -7,6 +7,10 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
+import type {
+    EpgDvrContext,
+    EpgProgramActivationEvent,
+} from '@iptvnator/ui/epg';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 
 /**
@@ -37,10 +41,9 @@ export class StubEpgTimelineComponent {
     readonly summary = input<LiveEpgPanelSummary | null>(null);
     readonly summaryLabelKey = input('');
     readonly guideAvailable = input(false);
-    readonly programActivated = output<{
-        program?: EpgProgram;
-        type: 'timeshift' | 'live';
-    }>();
+    readonly dvrAvailable = input(false);
+    readonly dvrContext = input<EpgDvrContext | null>(null);
+    readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
     readonly selectedDateChange = output<string>();
     readonly openEpgSettings = output<void>();

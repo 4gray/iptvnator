@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
-import { SOURCE_SYNC_RESUME } from '@iptvnator/shared/interfaces/ipc-commands';
+import {
+    DVR_CLOSE_CONFIRM_REQUESTED,
+    SOURCE_SYNC_RESUME,
+} from '@iptvnator/shared/interfaces/ipc-commands';
 
 const subscriptions: Array<{
     name: string;
@@ -67,6 +70,12 @@ const subscriptions: Array<{
         channel: SOURCE_SYNC_RESUME,
         subscribe: (api, cb) => api.onSourceSyncResume!(cb),
         forwardsPayload: false,
+    },
+    {
+        name: 'dvr close confirm',
+        channel: DVR_CLOSE_CONFIRM_REQUESTED,
+        subscribe: (api, cb) => api.onDvrCloseConfirmRequested!(cb),
+        forwardsPayload: true,
     },
 ];
 

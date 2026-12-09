@@ -29,6 +29,11 @@
 </div>
 
 <div class="aux">
+    @if (dvrScheduled()) {
+        <mat-icon class="dvr-badge" aria-hidden="true"
+            >fiber_manual_record</mat-icon
+        >
+    }
     @if (r.when === 'now') {
         @if (minutesLeft() !== null) {
             <span class="nowtag"

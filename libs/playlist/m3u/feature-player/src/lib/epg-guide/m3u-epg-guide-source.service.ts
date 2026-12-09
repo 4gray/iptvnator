@@ -7,7 +7,11 @@ import {
     EpgActions,
     resolveChannelEpgLookupKey,
 } from '@iptvnator/m3u-state';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import {
+    RecordingsService,
+    SettingsStore,
+    injectTranslationTick,
+} from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
     applyChannelNameStrip,
@@ -15,11 +19,12 @@ import {
     isM3uCatchupPlaybackSupported,
     resolveM3uCatchupUrl,
 } from '@iptvnator/shared/m3u-utils';
-import { Channel } from '@iptvnator/shared/interfaces';
+import { Channel, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     EpgGuideCatchUp,
     EpgGuideChannel,
+    EpgGuideDvr,
     EpgGuideScope,
     EpgGuideSearchHit,
     EpgGuideSource,
@@ -28,6 +33,7 @@ import {
     isWithinArchiveWindow,
 } from '@iptvnator/ui/epg';
 import { createM3uChannelPlaybackRequest } from '../video-player/m3u-channel-playback-actions';
+import { createM3uGuideDvr } from '../video-player/m3u-dvr-actions.util';
 import { isSameChannelEntry } from './channel-entry-identity.util';
 
 export interface M3uEpgGuideInputs {
@@ -48,6 +54,8 @@ export interface M3uEpgGuideInputs {
      * playing channel's group — they may have browsed away from it.
      */
     selectedGroup: Signal<string | null>;
+    playlistId?: Signal<string | null>;
+    playlistMeta?: Signal<PlaylistMeta | null | undefined>;
 }
 
 const SCOPE_ALL = 'all';
@@ -67,6 +75,9 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly recordingsService = inject(RecordingsService, {
+        optional: true,
+    });
     private readonly translate = inject(TranslateService);
 
     private readonly inputs = signal<M3uEpgGuideInputs | null>(null);
@@ -223,6 +234,19 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         },
     };
 
+    readonly dvr: EpgGuideDvr = createM3uGuideDvr({
+        resolveChannel: (guideChannel) => this.resolveCurrentChannel(guideChannel),
+        getPlaylistId: () => this.inputs()?.playlistId?.() ?? null,
+        getPlaylistMeta: () => this.inputs()?.playlistMeta?.() ?? null,
+        getOffsetMinutes: () =>
+            this.settingsStore.resolvedEpgOffsetMinutes?.() ?? 0,
+        getRecordingFolder: () =>
+            this.settingsStore.getRecordingFolder?.() ??
+            this.settingsStore.recordingFolder?.(),
+        recordingsService: this.recordingsService,
+        notifications: this.notifications,
+    });
+
     bind(inputs: M3uEpgGuideInputs): void {
         this.inputs.set(inputs);
     }
@@ -353,12 +377,18 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     // Scope-local ids can be reused after refresh; require a current row object.
     private readonly currentRows = computed(() => new Set(this.channels()));
 
+    private resolveCurrentChannel(
+        guideChannel: EpgGuideChannel
+    ): Channel | undefined {
+        if (!this.currentRows().has(guideChannel)) return undefined;
+        return this.channelsByRowId().get(guideChannel.id);
+    }
+
     private resolveCatchUpChannel(
         guideChannel: EpgGuideChannel,
         program: EpgProgram
     ): Channel | undefined {
-        if (!this.currentRows().has(guideChannel)) return undefined;
-        const channel = this.channelsByRowId().get(guideChannel.id);
+        const channel = this.resolveCurrentChannel(guideChannel);
         if (!channel || !isM3uCatchupPlaybackSupported(channel)) {
             return undefined;
         }

@@ -1,7 +1,8 @@
-import { DatePipe, Location } from '@angular/common';
+import { DatePipe, Location, formatDate } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    LOCALE_ID,
     computed,
     effect,
     inject,
@@ -65,6 +66,7 @@ export class RecordingDetailComponent {
     private readonly recordings = inject(RecordingsService);
     private readonly actions = inject(RecordingManagerActionsService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly locale = inject(LOCALE_ID);
 
     private readonly returnUrl: string | null =
         (this.router.getCurrentNavigation()?.extras.state?.[
@@ -84,11 +86,17 @@ export class RecordingDetailComponent {
                 .recordings()
                 .find((row) => row.id === this.recordingId()) ?? null
     );
-    readonly isMissing = computed(
-        () => this.item()?.fileAvailability === 'missing'
-    );
+    readonly isMissing = computed(() => {
+        const item = this.item();
+        return (
+            item !== null &&
+            item.status !== 'scheduled' &&
+            item.fileAvailability === 'missing'
+        );
+    });
     readonly isFailed = computed(() => this.item()?.status === 'failed');
     readonly isActive = computed(() => this.item()?.status === 'recording');
+    readonly isScheduled = computed(() => this.item()?.status === 'scheduled');
     readonly title = computed(() => {
         const item = this.item();
         return item ? item.programTitle?.trim() || item.channelName : '';
@@ -103,6 +111,37 @@ export class RecordingDetailComponent {
     readonly durationLabel = computed(() =>
         recordingDurationLabel(this.durationSeconds())
     );
+    readonly scheduledDurationLabel = computed(() => {
+        const item = this.item();
+        if (!item || item.status !== 'scheduled' || !item.scheduledStop) {
+            return '';
+        }
+        const start = Date.parse(item.scheduledStart ?? item.startedAt);
+        const stop = Date.parse(item.scheduledStop);
+        if (!Number.isFinite(start) || !Number.isFinite(stop) || stop <= start) {
+            return '';
+        }
+        return recordingDurationLabel(Math.floor((stop - start) / 1000));
+    });
+    readonly scheduledTimeLabel = computed(() => {
+        const item = this.item();
+        if (!item || item.status !== 'scheduled') {
+            return '';
+        }
+        const startMs = Date.parse(item.scheduledStart ?? item.startedAt);
+        if (!Number.isFinite(startMs)) {
+            return '';
+        }
+        const datePart = formatDate(startMs, 'longDate', this.locale);
+        const startPart = formatDate(startMs, 'HH:mm', this.locale);
+        const stopMs = item.scheduledStop
+            ? Date.parse(item.scheduledStop)
+            : Number.NaN;
+        const range = Number.isFinite(stopMs)
+            ? `${startPart} – ${formatDate(stopMs, 'HH:mm', this.locale)}`
+            : startPart;
+        return `${datePart} · ${range}`;
+    });
     readonly sizeLabel = computed(() => {
         const bytes = this.item()?.fileSizeBytes;
         return bytes ? formatDownloadBytes(bytes) : '';

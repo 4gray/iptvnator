@@ -12,7 +12,11 @@ import { normalizeDateLocale } from '@iptvnator/pipes';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { differenceInMinutes } from 'date-fns';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import {
+    RecordingsService,
+    SettingsStore,
+    injectTranslationTick,
+} from '@iptvnator/services';
 import {
     DialogFooterDirective,
     DialogShellComponent,
@@ -20,7 +24,12 @@ import {
 import { getProgramTimeMs } from '../epg-program.utils';
 
 export type EpgItemDialogAction =
-    'live' | 'timeshift' | 'copy-catchup-url' | 'download-catchup';
+    | 'live'
+    | 'timeshift'
+    | 'copy-catchup-url'
+    | 'download-catchup'
+    | 'schedule-dvr'
+    | 'cancel-dvr';
 
 export type EpgItemDialogData = EpgProgram & {
     /** Host can resolve an archive URL without starting playback. */
@@ -35,6 +44,12 @@ export type EpgItemDialogData = EpgProgram & {
     primaryAction?: EpgItemDialogAction | null;
     /** Show a "catch-up unavailable" note instead of an action button. */
     archiveUnavailableNote?: boolean;
+    /** Host supports DVR scheduling for this programme. */
+    dvrScheduleAvailable?: boolean;
+    /** Existing scheduled or active-scheduled DVR row id, if any. */
+    dvrScheduledRecordingId?: number | null;
+    /** Explicit active-capture indicator when known by the opener. */
+    dvrIsRecording?: boolean;
 };
 
 @Component({
@@ -56,6 +71,9 @@ export class EpgItemDescriptionComponent {
     dialogData = inject<EpgItemDialogData>(MAT_DIALOG_DATA);
     private readonly translate = inject(TranslateService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly recordings = inject(RecordingsService, {
+        optional: true,
+    });
     private readonly languageTick = injectTranslationTick();
 
     epgProgram: EpgProgram;
@@ -111,6 +129,53 @@ export class EpgItemDescriptionComponent {
             this.epgProgram.stopTimestamp,
             offsetMinutes
         );
+    }
+
+    get dvrScheduleAvailable(): boolean {
+        return Boolean(this.dialogData.dvrScheduleAvailable);
+    }
+
+    get dvrScheduledRecordingId(): number | null {
+        return this.dialogData.dvrScheduledRecordingId ?? null;
+    }
+
+    dvrTemporalState(): 'past' | 'now' | 'future' {
+        const nowMs = Date.now();
+        if (
+            !Number.isFinite(this.startMs) ||
+            !Number.isFinite(this.stopMs) ||
+            this.stopMs <= nowMs
+        ) {
+            return 'past';
+        }
+        return this.startMs <= nowMs ? 'now' : 'future';
+    }
+
+    isDvrRecordingActive(): boolean {
+        const recordingId = this.dvrScheduledRecordingId;
+        if (recordingId == null) {
+            return false;
+        }
+        if (typeof this.dialogData.dvrIsRecording === 'boolean') {
+            return this.dialogData.dvrIsRecording;
+        }
+        if (this.recordings) {
+            if (
+                this.recordings
+                    .activeRecordings?.()
+                    .some((item) => item.id === recordingId)
+            ) {
+                return true;
+            }
+            if (
+                this.recordings
+                    .scheduledRecordings?.()
+                    .some((item) => item.id === recordingId)
+            ) {
+                return false;
+            }
+        }
+        return this.dvrTemporalState() === 'now';
     }
 
     private calculateDuration(): string | null {

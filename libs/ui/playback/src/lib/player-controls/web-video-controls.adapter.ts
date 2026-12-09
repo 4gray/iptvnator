@@ -1,4 +1,17 @@
-import { Injectable, type Signal, computed, signal } from '@angular/core';
+import {
+    DestroyRef,
+    Injectable,
+    Injector,
+    type ProviderToken,
+    type Signal,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+} from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { RecordingsService } from '@iptvnator/services';
 import {
     createEmptyControlsState,
     DEFAULT_ASPECT_PRESETS,
@@ -32,10 +45,20 @@ import {
     WEB_VIDEO_EVENTS,
 } from './web-video-controls.media-helpers';
 import { WebVideoPictureInPictureController } from './web-video-picture-in-picture.controller';
+import { WEB_VIDEO_DVR_CONTEXT } from './web-video-controls-dvr.context';
+import { WebVideoControlsRecording } from './web-video-controls-recording';
 import {
     type WebVideoEngineStats,
     WebVideoStreamStatsSampler,
 } from './web-video-stream-stats';
+
+function tryInject<T>(token: ProviderToken<T>): T | null {
+    try {
+        return inject(token, { optional: true });
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Engine-agnostic accessors a web engine injects so the adapter can read/select
@@ -82,6 +105,21 @@ export class WebVideoControlsAdapter implements PlayerController {
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
+    private readonly injector = tryInject(Injector);
+    private readonly destroyRef = this.injector ? tryInject(DestroyRef) : null;
+    private readonly recording = new WebVideoControlsRecording(
+        this.injector ? tryInject(WEB_VIDEO_DVR_CONTEXT) : null,
+        this.injector ? tryInject(RecordingsService) : null,
+        this.injector ? tryInject(TranslateService) : null
+    );
+    private readonly isAttached = computed(() => {
+        this.tick();
+        return this.video !== null;
+    });
+    private readonly isCurrentLive = computed(() => {
+        this.tick();
+        return this.video ? readVideoIsLive(this.video, this.opts) : false;
+    });
     /**
      * Pull-based and sampled only while the info popover is open, so the frame
      * counters are read exactly when someone is looking at them.
@@ -143,7 +181,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
             aspectRatio: false,
-            recording: false,
+            recording: isLive && this.recording.isSupported(),
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
             // The element always knows its own size and frame counters.
@@ -192,7 +230,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             speedPresets: DEFAULT_SPEED_PRESETS,
             aspectRatio: 'no',
             aspectPresets: DEFAULT_ASPECT_PRESETS,
-            recording: { active: false, elapsedSeconds: 0, message: null },
+            recording: this.recording.snapshot(isLive, true),
             pictureInPictureActive: pictureInPicture.active,
             canPictureInPicture: pictureInPicture.canToggle,
             canPreviousEpisode:
@@ -245,10 +283,47 @@ export class WebVideoControlsAdapter implements PlayerController {
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
         setAspectRatio: () => undefined,
-        toggleRecording: () => undefined,
+        toggleRecording: () =>
+            void this.recording.toggle(
+                this.isCurrentLive(),
+                this.video !== null && mapVideoStatus(this.video) === 'error',
+                () => this.video !== null
+            ),
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         jumpToLiveEdge: () => undefined,
     };
+
+    constructor() {
+        if (this.injector) {
+            effect(
+                (onCleanup) => {
+                    if (
+                        !this.recording.isActive(
+                            this.isCurrentLive(),
+                            this.isAttached()
+                        )
+                    ) {
+                        return;
+                    }
+                    untracked(() => this.recording.syncTick());
+                    const intervalId = window.setInterval(
+                        () => this.recording.syncTick(),
+                        1000
+                    );
+                    onCleanup(() => window.clearInterval(intervalId));
+                },
+                { injector: this.injector }
+            );
+            effect(
+                () => {
+                    const ownerKey = this.recording.ownerKey();
+                    untracked(() => this.recording.syncOwner(ownerKey));
+                },
+                { injector: this.injector }
+            );
+            this.destroyRef?.onDestroy(() => this.recording.destroy());
+        }
+    }
 
     /** Binds to a `<video>` element and starts maintaining the state signal. */
     attach(video: HTMLVideoElement, opts: WebVideoControlsOptions = {}): void {
@@ -294,6 +369,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.opts = {};
         this.streamStats.reset();
         this.pictureInPicture.release(previousVideo);
+        this.recording.reset();
         this.refresh();
     }
 

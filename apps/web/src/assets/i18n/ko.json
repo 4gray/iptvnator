@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "프로그램을 다운로드에 추가했습니다",
             "ARCHIVE_DOWNLOAD_FAILED": "프로그램을 다운로드할 수 없습니다. 더 이상 제공되지 않을 수 있습니다.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "보관 프로그램 다운로드는 현재 TS 스트림만 지원합니다.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "이 프로그램은 이미 다운로드 목록에 있습니다."
+            "ARCHIVE_DOWNLOAD_EXISTS": "이 프로그램은 이미 다운로드 목록에 있습니다.",
+            "RECORD_PROGRAMME": "프로그램 녹화",
+            "SCHEDULE_RECORDING": "녹화 예약",
+            "CANCEL_SCHEDULED_RECORDING": "예약된 녹화 취소",
+            "STOP_RECORDING": "녹화 중지",
+            "SCHEDULED_SUCCESS": "녹화가 예약되었습니다",
+            "SCHEDULED_ALREADY_EXISTS": "이 프로그램은 이미 녹화가 예약되어 있습니다",
+            "SCHEDULE_FAILED": "녹화를 예약할 수 없습니다"
         },
         "FETCH_SUCCESS": "EPG를 성공적으로 가져왔습니다",
         "IMPORT_PROGRESS": "EPG 가져오기",
@@ -1853,7 +1860,8 @@
             "PAUSED": "일시정지됨",
             "FILE_MISSING": "파일이 없습니다",
             "RECORDING": "녹화 중",
-            "INTERRUPTED": "중단됨"
+            "INTERRUPTED": "중단됨",
+            "SCHEDULED": "예약됨"
         },
         "ACTIVE_COUNT": "{{count}}개 진행 중",
         "TRACKED_DOWNLOADS": "관리 중인 다운로드",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "녹화된 프로그램",
             "RECORDED_FROM": "{{playlist}}에서 녹화됨",
             "MISSING_BODY": "녹화 파일이 더 이상 디스크에 없습니다. 라이브 방송은 다시 녹화할 수 없지만, 관리 목록에서 항목을 제거할 수 있습니다.",
-            "FAILED_BODY": "이 녹화는 실패하여 재생 가능한 파일이 생성되지 않았습니다."
+            "FAILED_BODY": "이 녹화는 실패하여 재생 가능한 파일이 생성되지 않았습니다.",
+            "SCHEDULED_FOR": "{{time}} 예약"
         },
         "REMOVE_FROM_MANAGER": "다운로드 관리자에서 제거",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "다시 다운로드",
         "CATCHUP": "TV 프로그램",
-        "ARCHIVE_RESTART_NOTE": "중단 후에는 보관 프로그램 다운로드를 처음부터 다시 시작합니다."
+        "ARCHIVE_RESTART_NOTE": "중단 후에는 보관 프로그램 다운로드를 처음부터 다시 시작합니다.",
+        "SCHEDULED_RECORDINGS": "예약된 녹화",
+        "SCHEDULED_CHIP": "예약됨",
+        "CANCEL_SCHEDULE": "예약 취소"
     },
     "REMOTE_CONTROL": {
         "TITLE": "원격 제어",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "기본 프로필로 계속할 수 있습니다.",
             "LEAVE_KIDS_TITLE": "어린이 프로필 나가기",
             "LEAVE_KIDS_DESCRIPTION": "다른 프로필로 전환하려면 보호자 PIN을 입력하세요."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "진행 중이거나 예약된 녹화",
+            "MESSAGE_ACTIVE": "진행 중인 녹화 {{active}}건이 중지되고 중단됨으로 저장됩니다.",
+            "MESSAGE_SCHEDULED": "예약된 녹화 {{scheduled}}건은 앱을 다시 열 때까지 대기합니다.",
+            "MESSAGE_BOTH": "진행 중인 녹화 {{active}}건이 중지되고 예약된 녹화 {{scheduled}}건은 앱을 다시 열 때까지 일시 중지됩니다.",
+            "CONFIRM": "중지 후 닫기",
+            "STAY": "녹화 유지"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "구성된 녹화 폴더가 잘못되었거나 쓸 수 없습니다.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "이 스트림 형식은 DVR 녹화를 지원하지 않습니다.",
+            "DVR_MISSED_SCHEDULE": "녹화가 시작되기 전에 예약된 방송 시간이 종료되었습니다.",
+            "DVR_PLAYLIST_NOT_FOUND": "이 예약 녹화의 재생 목록을 더 이상 사용할 수 없습니다.",
+            "DVR_STREAM_UNREACHABLE": "라이브 스트림에 연결할 수 없습니다.",
+            "DVR_WRITE_FAILED": "디스크에 녹화 파일을 쓸 수 없습니다.",
+            "DVR_SCHEDULE_INVALID_RANGE": "선택한 녹화 시간 범위가 잘못되었거나 이미 종료되었습니다."
         }
     }
 }

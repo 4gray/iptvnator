@@ -149,6 +149,7 @@ export class EpgGuideComponent implements OnDestroy {
     readonly searchStatus = this.search.status;
     readonly searchPanelVisible = this.search.panelVisible;
     readonly catchUp = this.source.catchUp;
+    readonly dvr = this.source.dvr;
     readonly channelColumnPx = EPG_GUIDE_CHANNEL_COLUMN_PX;
 
     readonly totalCount = computed(() => this.source.channels().length);
@@ -225,6 +226,7 @@ export class EpgGuideComponent implements OnDestroy {
             focusRow: (rowIndex) => this.revealRow(rowIndex),
             activate: (channel) => this.activateRow(channel, true),
             catchUp: () => this.catchUp,
+            dvr: () => this.dvr,
             isChannelVisible: this.source.isChannelVisible?.bind(this.source),
         }
     );

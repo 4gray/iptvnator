@@ -363,7 +363,11 @@ describe('DownloadsComponent', () => {
                     MOVIES: 'Movies',
                     SERIES: 'Series',
                     IN_PROGRESS: 'In progress',
+                    RECORDINGS: 'Recordings',
                 },
+                SCHEDULED_RECORDINGS: 'Scheduled recordings',
+                SCHEDULED_CHIP: 'Scheduled',
+                CANCEL_SCHEDULE: 'Cancel schedule',
                 REMOVE_COMPLETED_DIALOG: {
                     TITLE: 'Remove from manager?',
                     MESSAGE: 'The downloaded media file remains on disk.',
@@ -522,6 +526,49 @@ describe('DownloadsComponent', () => {
         expect(inProgress?.count).toBe(1);
         expect(recordingsChip?.count).toBe(2);
         expect(component.activeCount()).toBe(1);
+    });
+
+    it('includes scheduled recordings in All/Recordings counts and queue without inflating activeCount', () => {
+        recordingsService.isAvailable.set(true);
+        recordings.set([
+            recording(3, {
+                status: 'scheduled',
+                filePath: '',
+                endedAt: undefined,
+                programTitle: 'Future Match',
+                scheduledStart: '2026-08-20T18:00:00Z',
+                scheduledStop: '2026-08-20T20:00:00Z',
+                startedAt: '2026-08-20T18:00:00Z',
+            }),
+        ]);
+        fixture.detectChanges();
+
+        const all = component
+            .categories()
+            .find(({ category_id }) => category_id === 'all');
+        const inProgress = component
+            .categories()
+            .find(({ category_id }) => category_id === 'in-progress');
+        const recordingsChip = component
+            .categories()
+            .find(({ category_id }) => category_id === 'recording');
+
+        expect(all?.count).toBe(1);
+        expect(inProgress?.count).toBe(0);
+        expect(recordingsChip?.count).toBe(1);
+        expect(component.activeCount()).toBe(0);
+
+        const scheduledSection = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector('[data-test-id="recordings-scheduled-section"]');
+        expect(scheduledSection).not.toBeNull();
+        expect(scheduledSection?.textContent).toContain('Future Match');
+
+        const cancelBtn = scheduledSection?.querySelector<HTMLButtonElement>(
+            '[data-test-action="cancel-schedule"]'
+        );
+        cancelBtn?.click();
+        expect(recordingsService.stopRecording).toHaveBeenCalledWith(3);
     });
 
     it('keeps retained offline downloads visible after the last source is removed', () => {

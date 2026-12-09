@@ -108,6 +108,14 @@
     align-items: center;
     gap: var(--app-space-1-5);
 }
+.dvr-badge {
+    width: 10px;
+    height: 10px;
+    font-size: 10px;
+    line-height: 10px;
+    color: $accent-live;
+    flex-shrink: 0;
+}
 .nowtag {
     font-size: var(--app-text-xs);
     color: $text-tertiary;

@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Émission ajoutée aux téléchargements",
             "ARCHIVE_DOWNLOAD_FAILED": "Impossible de télécharger cette émission. Elle n’est peut-être plus disponible.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Seuls les flux TS sont pris en charge pour le téléchargement des archives.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
+            "RECORD_PROGRAMME": "Enregistrer le programme",
+            "SCHEDULE_RECORDING": "Programmer l’enregistrement",
+            "CANCEL_SCHEDULED_RECORDING": "Annuler l’enregistrement programmé",
+            "STOP_RECORDING": "Arrêter l’enregistrement",
+            "SCHEDULED_SUCCESS": "Enregistrement programmé",
+            "SCHEDULED_ALREADY_EXISTS": "Un enregistrement est déjà programmé pour ce programme",
+            "SCHEDULE_FAILED": "Impossible de programmer l’enregistrement"
         },
         "FETCH_SUCCESS": "L'EPG a été récupéré avec succès",
         "IMPORT_PROGRESS": "Importation EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "En pause",
             "FILE_MISSING": "Fichier manquant",
             "RECORDING": "Enregistrement",
-            "INTERRUPTED": "Interrompu"
+            "INTERRUPTED": "Interrompu",
+            "SCHEDULED": "Programmé"
         },
         "ACTIVE_COUNT": "{{count}} actifs",
         "TRACKED_DOWNLOADS": "Téléchargements suivis",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Programmes enregistrés",
             "RECORDED_FROM": "Enregistré depuis {{playlist}}",
             "MISSING_BODY": "Le fichier d'enregistrement n'est plus sur le disque. Une diffusion en direct ne peut pas être réenregistrée, mais vous pouvez retirer l'entrée du gestionnaire.",
-            "FAILED_BODY": "Cet enregistrement a échoué et n'a produit aucun fichier lisible."
+            "FAILED_BODY": "Cet enregistrement a échoué et n'a produit aucun fichier lisible.",
+            "SCHEDULED_FOR": "Programmé pour {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Retirer du gestionnaire de téléchargements",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Télécharger à nouveau",
         "CATCHUP": "Émission TV",
-        "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début."
+        "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
+        "SCHEDULED_RECORDINGS": "Enregistrements programmés",
+        "SCHEDULED_CHIP": "Programmé",
+        "CANCEL_SCHEDULE": "Annuler la programmation"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Télécommande",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Vous pouvez continuer avec le profil par défaut.",
             "LEAVE_KIDS_TITLE": "Quitter le profil enfant",
             "LEAVE_KIDS_DESCRIPTION": "Saisissez le code PIN parental pour passer à un autre profil."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Enregistrements actifs ou programmés",
+            "MESSAGE_ACTIVE": "{{active}} enregistrement(s) actif(s) seront arrêtés et enregistrés comme interrompus.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} enregistrement(s) programmé(s) attendront que vous rouvriez l’application.",
+            "MESSAGE_BOTH": "{{active}} enregistrement(s) actif(s) seront arrêtés et {{scheduled}} enregistrement(s) programmé(s) seront mis en pause jusqu’à la réouverture de l’application.",
+            "CONFIRM": "Arrêter et fermer",
+            "STAY": "Continuer l’enregistrement"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Le dossier d’enregistrement configuré est invalide ou non accessible en écriture.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Ce format de flux n’est pas pris en charge pour l’enregistrement DVR.",
+            "DVR_MISSED_SCHEDULE": "La plage de diffusion programmée s’est terminée avant le début de la capture.",
+            "DVR_PLAYLIST_NOT_FOUND": "La liste de lecture de cet enregistrement programmé n’est plus disponible.",
+            "DVR_STREAM_UNREACHABLE": "Impossible de se connecter au flux en direct.",
+            "DVR_WRITE_FAILED": "Impossible d’écrire le fichier d’enregistrement sur le disque.",
+            "DVR_SCHEDULE_INVALID_RANGE": "La plage horaire sélectionnée est invalide ou déjà terminée."
         }
     }
 }

@@ -73,6 +73,7 @@ export interface RecordingStoppedEvent {
 }
 
 export const RECORDING_STATUSES = [
+    'scheduled',
     'recording',
     'completed',
     'interrupted',

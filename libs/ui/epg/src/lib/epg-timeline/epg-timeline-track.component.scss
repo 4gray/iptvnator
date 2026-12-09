@@ -348,6 +348,15 @@
     }
 }
 
+.epg-timeline__dvr-badge {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    font-size: 10px;
+    line-height: 10px;
+    color: $accent-live;
+}
+
 .epg-timeline__watch {
     display: none;
     align-items: center;

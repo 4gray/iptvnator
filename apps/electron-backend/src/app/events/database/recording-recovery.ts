@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { basename } from 'path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
+import { dvrService } from '../../services/dvr.service';
 import { embeddedMpvRecordingTracker } from '../../services/embedded-mpv-recording-tracker';
 import { broadcastRecordingsUpdate } from './recording-broadcast';
 
@@ -224,7 +225,11 @@ export async function reconcileStaleRecordings(): Promise<void> {
         // Resolved after the SELECT: any row the query saw was enqueued by a
         // tracker entry that already exists, so awaiting the tracked row ids
         // here cannot miss it.
-        const liveRowIds = await embeddedMpvRecordingTracker.activeRowIds();
+        const [mpvRowIds, dvrRowIds] = await Promise.all([
+            embeddedMpvRecordingTracker.activeRowIds(),
+            dvrService.activeRowIds(),
+        ]);
+        const liveRowIds = new Set([...mpvRowIds, ...dvrRowIds]);
 
         // Rows from one crashed instance share a pid: memoize the (bounded,
         // synchronous) process probes so each unique pid costs at most one

@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programma aggiunto ai download",
             "ARCHIVE_DOWNLOAD_FAILED": "Impossibile scaricare il programma. Potrebbe non essere più disponibile.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "I download dall’archivio supportano solo flussi TS.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Questo programma è già nei download."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Questo programma è già nei download.",
+            "RECORD_PROGRAMME": "Registra programma",
+            "SCHEDULE_RECORDING": "Programma registrazione",
+            "CANCEL_SCHEDULED_RECORDING": "Annulla registrazione programmata",
+            "STOP_RECORDING": "Interrompi registrazione",
+            "SCHEDULED_SUCCESS": "Registrazione programmata",
+            "SCHEDULED_ALREADY_EXISTS": "Una registrazione è già programmata per questo programma",
+            "SCHEDULE_FAILED": "Impossibile programmare la registrazione"
         },
         "FETCH_SUCCESS": "EPG scaricato correttamente",
         "IMPORT_PROGRESS": "Importazione EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "In pausa",
             "FILE_MISSING": "File mancante",
             "RECORDING": "In registrazione",
-            "INTERRUPTED": "Interrotto"
+            "INTERRUPTED": "Interrotto",
+            "SCHEDULED": "Programmata"
         },
         "ACTIVE_COUNT": "{{count}} attivi",
         "TRACKED_DOWNLOADS": "Download tracciati",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Programmi registrati",
             "RECORDED_FROM": "Registrato da {{playlist}}",
             "MISSING_BODY": "Il file della registrazione non è più disponibile su disco. Una trasmissione in diretta non può essere registrata di nuovo, ma è possibile rimuovere l'elemento dal gestore.",
-            "FAILED_BODY": "Questa registrazione non è riuscita e non ha prodotto alcun file riproducibile."
+            "FAILED_BODY": "Questa registrazione non è riuscita e non ha prodotto alcun file riproducibile.",
+            "SCHEDULED_FOR": "Programmata per {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Rimuovi dal gestore download",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Scarica di nuovo",
         "CATCHUP": "Programma TV",
-        "ARCHIVE_RESTART_NOTE": "Dopo un’interruzione, il download dall’archivio ricomincia dall’inizio."
+        "ARCHIVE_RESTART_NOTE": "Dopo un’interruzione, il download dall’archivio ricomincia dall’inizio.",
+        "SCHEDULED_RECORDINGS": "Registrazioni programmate",
+        "SCHEDULED_CHIP": "Programmata",
+        "CANCEL_SCHEDULE": "Annulla programmazione"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Telecomando",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Puoi continuare con il profilo predefinito.",
             "LEAVE_KIDS_TITLE": "Esci dal profilo bambini",
             "LEAVE_KIDS_DESCRIPTION": "Inserisci il PIN parentale per passare a un altro profilo."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Registrazioni attive o programmate",
+            "MESSAGE_ACTIVE": "{{active}} registrazione/i attiva/e verrà interrotta e salvata come interrotta.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} registrazione/i programmata/e attenderà finché non riaprirai l’app.",
+            "MESSAGE_BOTH": "{{active}} registrazione/i attiva/e verrà interrotta e {{scheduled}} registrazione/i programmata/e resterà in pausa fino alla riapertura dell’app.",
+            "CONFIRM": "Interrompi e chiudi",
+            "STAY": "Continua a registrare"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "La cartella di registrazione configurata non è valida o non è scrivibile.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Questo formato di flusso non è supportato per la registrazione DVR.",
+            "DVR_MISSED_SCHEDULE": "La finestra di trasmissione programmata è terminata prima dell’inizio dell’acquisizione.",
+            "DVR_PLAYLIST_NOT_FOUND": "La playlist per questa registrazione programmata non è più disponibile.",
+            "DVR_STREAM_UNREACHABLE": "Impossibile connettersi allo streaming live.",
+            "DVR_WRITE_FAILED": "Impossibile scrivere il file di registrazione su disco.",
+            "DVR_SCHEDULE_INVALID_RANGE": "L’intervallo di registrazione selezionato non è valido o è già terminato."
         }
     }
 }

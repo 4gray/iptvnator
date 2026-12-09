@@ -76,6 +76,18 @@
                                         'DOWNLOADS.RECORDING_CHIP' | translate
                                     }}&nbsp;{{ elapsedLabel(row.item) }}
                                 </span>
+                            } @else if (row.item.status === 'scheduled') {
+                                <span
+                                    class="recording-queue__scheduled-chip"
+                                    role="status"
+                                >
+                                    <mat-icon aria-hidden="true">
+                                        schedule
+                                    </mat-icon>
+                                    {{
+                                        'DOWNLOADS.SCHEDULED_CHIP' | translate
+                                    }}
+                                </span>
                             }
                             <button
                                 type="button"
@@ -88,7 +100,8 @@
                                     row.programTitle ||
                                         row.channelName +
                                             ' — ' +
-                                            (row.item.startedAt
+                                            ((row.item.scheduledStart ??
+                                                row.item.startedAt)
                                                 | date: 'd MMM, HH:mm')
                                 }}
                             </button>
@@ -111,7 +124,24 @@
                             <span class="recording-queue__channel">
                                 {{ row.channelName }}
                             </span>
-                            @if (row.item.status === 'recording') {
+                            @if (row.item.status === 'scheduled') {
+                                @if (
+                                    row.item.scheduledStart ??
+                                        row.item.startedAt;
+                                    as startIso
+                                ) {
+                                    <span class="recording-queue__schedule">
+                                        {{ startIso | date: 'd MMM, HH:mm' }}
+                                        @if (row.item.scheduledStop) {
+                                            –
+                                            {{
+                                                row.item.scheduledStop
+                                                    | date: 'HH:mm'
+                                            }}
+                                        }
+                                    </span>
+                                }
+                            } @else if (row.item.status === 'recording') {
                                 <span class="recording-queue__bytes">
                                     {{ formatBytes(row.item.fileSizeBytes) }}
                                 </span>
@@ -153,6 +183,23 @@
                             >
                                 <mat-icon>stop</mat-icon>
                             </button>
+                        } @else if (row.item.status === 'scheduled') {
+                            <button
+                                type="button"
+                                mat-icon-button
+                                class="recording-queue__cancel"
+                                data-test-action="cancel-schedule"
+                                [matTooltip]="
+                                    'DOWNLOADS.CANCEL_SCHEDULE' | translate
+                                "
+                                [attr.aria-label]="
+                                    'DOWNLOADS.CANCEL_SCHEDULE' | translate
+                                "
+                                [disabled]="isPending(row.item.id)"
+                                (click)="emitAction('stop', row.item)"
+                            >
+                                <mat-icon>close</mat-icon>
+                            </button>
                         } @else {
                             <button
                                 type="button"
@@ -184,7 +231,10 @@
                             <app-download-source-menu-header
                                 [sourceName]="row.item.playlistName ?? ''"
                             />
-                            @if (row.attentionReason === null) {
+                            @if (
+                                row.attentionReason === null &&
+                                row.item.status !== 'scheduled'
+                            ) {
                                 <button
                                     mat-menu-item
                                     data-test-action="reveal-recording"
@@ -197,7 +247,10 @@
                                 </button>
                             }
                             @if (row.item.status !== 'recording') {
-                                @if (row.attentionReason === null) {
+                                @if (
+                                    row.attentionReason === null &&
+                                    row.item.status !== 'scheduled'
+                                ) {
                                     <mat-divider />
                                 }
                                 <button

@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programa añadido a Descargas",
             "ARCHIVE_DOWNLOAD_FAILED": "No se pudo descargar el programa. Puede que ya no esté disponible.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Las descargas del archivo solo admiten flujos TS por ahora.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa ya está en Descargas."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa ya está en Descargas.",
+            "RECORD_PROGRAMME": "Grabar programa",
+            "SCHEDULE_RECORDING": "Programar grabación",
+            "CANCEL_SCHEDULED_RECORDING": "Cancelar grabación programada",
+            "STOP_RECORDING": "Detener grabación",
+            "SCHEDULED_SUCCESS": "Grabación programada",
+            "SCHEDULED_ALREADY_EXISTS": "Ya hay una grabación programada para este programa",
+            "SCHEDULE_FAILED": "No se pudo programar la grabación"
         },
         "FETCH_SUCCESS": "EPG obtenida correctamente",
         "IMPORT_PROGRESS": "Importación de EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "En pausa",
             "FILE_MISSING": "Falta el archivo",
             "RECORDING": "Grabando",
-            "INTERRUPTED": "Interrumpido"
+            "INTERRUPTED": "Interrumpido",
+            "SCHEDULED": "Programada"
         },
         "ACTIVE_COUNT": "{{count}} activas",
         "TRACKED_DOWNLOADS": "Descargas registradas",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Programas grabados",
             "RECORDED_FROM": "Grabado desde {{playlist}}",
             "MISSING_BODY": "El archivo de la grabación ya no está en el disco. Una emisión en vivo no se puede volver a grabar, pero puedes quitar la entrada del gestor.",
-            "FAILED_BODY": "Esta grabación ha fallado y no ha generado ningún archivo reproducible."
+            "FAILED_BODY": "Esta grabación ha fallado y no ha generado ningún archivo reproducible.",
+            "SCHEDULED_FOR": "Programada para {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Quitar del administrador de descargas",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Volver a descargar",
         "CATCHUP": "Programa de TV",
-        "ARCHIVE_RESTART_NOTE": "Tras una interrupción, la descarga del archivo empieza desde el principio."
+        "ARCHIVE_RESTART_NOTE": "Tras una interrupción, la descarga del archivo empieza desde el principio.",
+        "SCHEDULED_RECORDINGS": "Grabaciones programadas",
+        "SCHEDULED_CHIP": "Programada",
+        "CANCEL_SCHEDULE": "Cancelar programación"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Control remoto",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Puedes continuar con el perfil predeterminado.",
             "LEAVE_KIDS_TITLE": "Salir del perfil infantil",
             "LEAVE_KIDS_DESCRIPTION": "Introduce el PIN parental para cambiar a otro perfil."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Grabaciones activas o programadas",
+            "MESSAGE_ACTIVE": "Se detendrá(n) {{active}} grabación(es) activa(s) y se guardará(n) como interrumpida(s).",
+            "MESSAGE_SCHEDULED": "{{scheduled}} grabación(es) programada(s) esperará(n) hasta que vuelvas a abrir la aplicación.",
+            "MESSAGE_BOTH": "Se detendrá(n) {{active}} grabación(es) activa(s) y se pausará(n) {{scheduled}} grabación(es) programada(s) hasta que vuelvas a abrir la aplicación.",
+            "CONFIRM": "Detener y cerrar",
+            "STAY": "Seguir grabando"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "La carpeta de grabación configurada no es válida o no tiene permisos de escritura.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Este formato de transmisión no es compatible con la grabación DVR.",
+            "DVR_MISSED_SCHEDULE": "La ventana de emisión programada terminó antes de iniciar la captura.",
+            "DVR_PLAYLIST_NOT_FOUND": "La lista de reproducción de esta grabación programada ya no está disponible.",
+            "DVR_STREAM_UNREACHABLE": "No se pudo conectar con la transmisión en vivo.",
+            "DVR_WRITE_FAILED": "No se pudo escribir el archivo de grabación en el disco.",
+            "DVR_SCHEDULE_INVALID_RANGE": "El intervalo de tiempo seleccionado no es válido o ya ha finalizado."
         }
     }
 }

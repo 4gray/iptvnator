@@ -8,6 +8,10 @@ import {
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
+    type EpgDvrContext,
+    type EpgProgramActivationEvent,
+} from '@iptvnator/ui/epg';
+import {
     EpgProgram,
     RecordingStartMetadata,
     RecordingStoppedEvent,
@@ -102,7 +106,10 @@ export class StubEpgTimelineComponent {
     readonly channelLogo = input('');
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    readonly archiveContextKey = input<string | null>(null);
     readonly archiveDays = input(0);
+    readonly dvrAvailable = input(false);
+    readonly dvrContext = input<EpgDvrContext | null>(null);
     readonly activeProgram = input<EpgProgram | null>(null);
     readonly isLivePlayback = input(false);
     readonly loading = input(false);
@@ -113,7 +120,7 @@ export class StubEpgTimelineComponent {
     readonly summaryLabelKey = input('');
     readonly offsetMinutes = input(0);
     readonly selectedDateChange = output<string>();
-    readonly programActivated = output<EpgProgram>();
+    readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
     readonly openEpgSettings = output<void>();
     readonly retry = output<void>();

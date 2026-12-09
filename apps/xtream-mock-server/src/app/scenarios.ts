@@ -13,6 +13,8 @@ export interface ScenarioConfig {
     expiryDate: string;
     /** Optional deterministic EPG fixture profile for scenario-specific tests. */
     epgFixture?: 'timezone-focus';
+    /** Optional deterministic live DVR channels, streams, and EPG schedule. */
+    dvrFixture?: true;
     /**
      * With `epgFixture`, the past programme carries
      * {@link LONG_PROGRAMME_TITLE} instead of its short title, for the
@@ -199,6 +201,19 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         epgFixture: 'timezone-focus',
+    },
+    'dvr:dvr': {
+        name: 'dvr-fixture',
+        description:
+            'Deterministic Xtream DVR fixture — continuous live MPEG-TS/HLS streams and now/future EPG slots',
+        seed: 6500,
+        categoryCount: { live: 1, vod: 1, series: 1 },
+        itemsPerCategory: 2,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 1,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        dvrFixture: true,
     },
     'epglong:epglong': {
         name: 'epg-fixture-long-title',

@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Program dodany do pobierania",
             "ARCHIVE_DOWNLOAD_FAILED": "Nie udało się pobrać programu. Może już być niedostępny.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Pobieranie z archiwum obsługuje obecnie tylko strumienie TS.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Ten program jest już na liście pobierania."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Ten program jest już na liście pobierania.",
+            "RECORD_PROGRAMME": "Nagraj program",
+            "SCHEDULE_RECORDING": "Zaplanuj nagrywanie",
+            "CANCEL_SCHEDULED_RECORDING": "Anuluj zaplanowane nagrywanie",
+            "STOP_RECORDING": "Zatrzymaj nagrywanie",
+            "SCHEDULED_SUCCESS": "Nagrywanie zaplanowane",
+            "SCHEDULED_ALREADY_EXISTS": "Nagrywanie tego programu jest już zaplanowane",
+            "SCHEDULE_FAILED": "Nie udało się zaplanować nagrywania"
         },
         "FETCH_SUCCESS": "EPG zostało pomyślnie pobrane",
         "IMPORT_PROGRESS": "Import EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "Wstrzymane",
             "FILE_MISSING": "Brak pliku",
             "RECORDING": "Nagrywanie",
-            "INTERRUPTED": "Przerwane"
+            "INTERRUPTED": "Przerwane",
+            "SCHEDULED": "Zaplanowane"
         },
         "ACTIVE_COUNT": "{{count}} aktywnych",
         "TRACKED_DOWNLOADS": "Śledzone pobrania",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Nagrane programy",
             "RECORDED_FROM": "Nagrano z {{playlist}}",
             "MISSING_BODY": "Plik nagrania nie znajduje się już na dysku. Transmisji na żywo nie można nagrać ponownie, ale wpis można usunąć z menedżera.",
-            "FAILED_BODY": "To nagrywanie nie powiodło się i nie powstał plik możliwy do odtworzenia."
+            "FAILED_BODY": "To nagrywanie nie powiodło się i nie powstał plik możliwy do odtworzenia.",
+            "SCHEDULED_FOR": "Zaplanowano na {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Usuń z menedżera pobierania",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Pobierz ponownie",
         "CATCHUP": "Program TV",
-        "ARCHIVE_RESTART_NOTE": "Po przerwaniu pobieranie z archiwum zaczyna się od początku."
+        "ARCHIVE_RESTART_NOTE": "Po przerwaniu pobieranie z archiwum zaczyna się od początku.",
+        "SCHEDULED_RECORDINGS": "Zaplanowane nagrania",
+        "SCHEDULED_CHIP": "Zaplanowane",
+        "CANCEL_SCHEDULE": "Anuluj planowanie"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Zdalne sterowanie",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Możesz kontynuować z profilem domyślnym.",
             "LEAVE_KIDS_TITLE": "Wyjdź z profilu dziecka",
             "LEAVE_KIDS_DESCRIPTION": "Wpisz rodzicielski kod PIN, aby przełączyć się na inny profil."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Aktywne lub zaplanowane nagrania",
+            "MESSAGE_ACTIVE": "Aktywne nagrania ({{active}}) zostaną zatrzymane i zapisane jako przerwane.",
+            "MESSAGE_SCHEDULED": "Zaplanowane nagrania ({{scheduled}}) poczekają do ponownego otwarcia aplikacji.",
+            "MESSAGE_BOTH": "Aktywne nagrania ({{active}}) zostaną zatrzymane, a zaplanowane nagrania ({{scheduled}}) wstrzymane do ponownego otwarcia aplikacji.",
+            "CONFIRM": "Zatrzymaj i zamknij",
+            "STAY": "Kontynuuj nagrywanie"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Skonfigurowany folder nagrań jest nieprawidłowy lub nie można w nim zapisywać.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Ten format strumienia nie jest obsługiwany przez nagrywanie DVR.",
+            "DVR_MISSED_SCHEDULE": "Zaplanowane okno emisji zakończyło się przed rozpoczęciem przechwytywania.",
+            "DVR_PLAYLIST_NOT_FOUND": "Lista odtwarzania dla tego zaplanowanego nagrania nie jest już dostępna.",
+            "DVR_STREAM_UNREACHABLE": "Nie można połączyć się ze strumieniem na żywo.",
+            "DVR_WRITE_FAILED": "Nie można zapisać pliku nagrania na dysku.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Wybrany zakres czasu nagrania jest nieprawidłowy lub już się zakończył."
         }
     }
 }

@@ -42,6 +42,7 @@ import {
     buildPerformanceSeriesInfo,
     buildPerformanceVodDetails,
 } from './generators/performance.generator.js';
+import { buildDvrFixture } from './dvr-fixture.js';
 import {
     getScenario,
     LONG_PROGRAMME_TITLE,
@@ -119,6 +120,13 @@ function generatePortalData(username: string, password: string): PortalData {
         liveCategories = timezoneFixture.liveCategories;
         liveStreams = timezoneFixture.liveStreams;
         timezoneFixture.epgListingsByStreamId.forEach((listings, streamId) => {
+            epgListingsByStreamId.set(streamId, listings);
+        });
+    } else if (scenario.dvrFixture) {
+        const dvrFixture = buildDvrFixture();
+        liveCategories = dvrFixture.liveCategories;
+        liveStreams = dvrFixture.liveStreams;
+        dvrFixture.epgListingsByStreamId.forEach((listings, streamId) => {
             epgListingsByStreamId.set(streamId, listings);
         });
     }

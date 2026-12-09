@@ -20,6 +20,16 @@
     }
 }
 
+.recording-detail__scheduled-badge {
+    font-weight: 600;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+    }
+}
+
 .recording-detail__path {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: var(--app-text-xs);

@@ -333,6 +333,13 @@ export class RuntimeCapabilitiesService {
         ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
+    get supportsDvrRecording(): boolean {
+        return (
+            this.hasElectronMethod('recordingsStartDvr') &&
+            this.hasElectronMethod('recordingsScheduleDvr')
+        );
+    }
+
     get supportsPortalActivityStorage(): boolean {
         return [
             'dbGetPlaylist',

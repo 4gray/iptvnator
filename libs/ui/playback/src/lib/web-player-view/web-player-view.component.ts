@@ -76,6 +76,7 @@ import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { WebPlayerSavedEngine } from './web-player-saved-engine';
 import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
+import { provideWebVideoDvrContext } from './web-player-view-dvr';
 
 @Component({
     selector: 'app-web-player-view',
@@ -113,6 +114,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
             provide: WEB_PLAYER_SHARED_CONTROLS,
             useFactory: resolveWebPlayerSharedControls,
         },
+        provideWebVideoDvrContext(WebPlayerViewComponent),
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -242,8 +244,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         temporary: this.recoverySession.temporaryPlayerOverride,
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
-        needsFreshLink: (playback) =>
-            this.androidPlayback.needsFreshLink(playback),
+        needsFreshLink: (p) => this.androidPlayback.needsFreshLink(p),
         readyToResolve: () =>
             !this.androidPlayback.refreshingWeb() &&
             !this.androidPlayback.linkFailed() &&
@@ -262,22 +263,19 @@ export class WebPlayerViewComponent implements OnDestroy {
     });
     readonly recoveryActions: WebPlayerRecoveryActions =
         new WebPlayerRecoveryActions({
-            liveAutoFormat: this.liveAutoFormat,
-            currentPlayback: () => this.resolvedPlayback(),
-            sessionKey: this.playbackSessionKey,
-            surface: this.fullscreenSurface,
-            android: () => this.androidPlayback,
-            recovery: () => this.recovery,
-            session: this.recoverySession,
-            requestedSavedEngine: this.savedEngine.requested,
-            applySavedEngine: this.savedEngine.applyRequested,
-            ownsBinding: (binding) =>
-                this.applicationHandoff.owns(
-                    binding,
-                    this.playbackApplicationToken()
-                ),
-            reload: () => this.reloadToken.update((value) => value + 1),
-        });
+        liveAutoFormat: this.liveAutoFormat,
+        currentPlayback: () => this.resolvedPlayback(),
+        sessionKey: this.playbackSessionKey,
+        surface: this.fullscreenSurface,
+        android: () => this.androidPlayback,
+        recovery: () => this.recovery,
+        session: this.recoverySession,
+        requestedSavedEngine: this.savedEngine.requested,
+        applySavedEngine: this.savedEngine.applyRequested,
+        ownsBinding: (b) =>
+            this.applicationHandoff.owns(b, this.playbackApplicationToken()),
+        reload: () => this.reloadToken.update((v) => v + 1),
+    });
     private readonly applicationState = createWebPlayerApplicationState({
         playback: this.recoveryActions.webPlayback,
         streamUrl: this.streamUrl,
@@ -292,13 +290,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackSessionKey,
         this.applicationState.token,
         this.volume,
-        (seconds, confirm) =>
-            this.playbackEvents.androidStarted(seconds, confirm),
-        (update, replayTime) =>
-            this.playbackEvents.androidPosition(update, replayTime),
+        (s, c) => this.playbackEvents.androidStarted(s, c),
+        (u, r) => this.playbackEvents.androidPosition(u, r),
         () => this.playbackEvents.end(this.resolvedIsLive()),
-        () => this.reloadToken.update((value) => value + 1),
-        (sessionId) => this.activity.waitForBegin(sessionId),
+        () => this.reloadToken.update((v) => v + 1),
+        (id) => this.activity.waitForBegin(id),
         {
             resolver: this.resolveFreshLivePlayback,
             returnToWeb: this.recoveryActions.returnToWeb,
@@ -306,15 +302,14 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
-    private readonly historyTarget = () => ({
-        sessionKey: this.playbackSessionKey(),
-        streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
-    });
 
     /** Commits deferred "recently viewed" writes once this stream plays. */
     private readonly historyConfirmation = new PlaybackHistoryConfirmation({
         gate: this.historyGate,
-        target: this.historyTarget,
+        target: () => ({
+            sessionKey: this.playbackSessionKey(),
+            streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
+        }),
         sourceRevision: () => this.playbackSourceRevisionToken(),
     });
     readonly playbackExternallyTransferable = computed(() =>
@@ -339,9 +334,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         managedExternalPlayersAvailable: () =>
             this.runtime.supportsManagedExternalPlayers,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
-        emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
-        emitExternalFallbackRequested: (request) =>
-            this.externalFallbackRequested.emit(request),
+        emitPlaybackFailed: (c) => this.playbackFailed.emit(c),
+        emitExternalFallbackRequested: (r) =>
+            this.externalFallbackRequested.emit(r),
     });
     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;

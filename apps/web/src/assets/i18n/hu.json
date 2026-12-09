@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Műsor hozzáadva a letöltésekhez",
             "ARCHIVE_DOWNLOAD_FAILED": "A műsor nem tölthető le. Lehet, hogy már nem érhető el.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archív műsorok letöltése jelenleg csak TS-formátumú adatfolyamok esetén lehetséges.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Ez a műsor már szerepel a letöltések között."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Ez a műsor már szerepel a letöltések között.",
+            "RECORD_PROGRAMME": "Műsor felvétele",
+            "SCHEDULE_RECORDING": "Felvétel ütemezése",
+            "CANCEL_SCHEDULED_RECORDING": "Ütemezett felvétel törlése",
+            "STOP_RECORDING": "Felvétel leállítása",
+            "SCHEDULED_SUCCESS": "Felvétel ütemezve",
+            "SCHEDULED_ALREADY_EXISTS": "Ehhez a műsorhoz már van ütemezett felvétel",
+            "SCHEDULE_FAILED": "Nem sikerült ütemezni a felvételt"
         },
         "FETCH_SUCCESS": "Az EPG lekérése sikerült",
         "IMPORT_PROGRESS": "EPG importálása",
@@ -1853,7 +1860,8 @@
             "PAUSED": "Szüneteltetve",
             "FILE_MISSING": "Hiányzik a fájl",
             "RECORDING": "Felvétel folyamatban",
-            "INTERRUPTED": "Megszakadt"
+            "INTERRUPTED": "Megszakadt",
+            "SCHEDULED": "Ütemezett"
         },
         "ACTIVE_COUNT": "{{count}} aktív letöltés",
         "TRACKED_DOWNLOADS": "Nyilvántartott letöltések",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Felvett műsorok",
             "RECORDED_FROM": "Felvétel forrása: {{playlist}}",
             "MISSING_BODY": "A felvétel fájlja már nem található a lemezen. A korábban sugárzott élő adás nem vehető fel újra, de a bejegyzést eltávolíthatja a letöltéskezelőből.",
-            "FAILED_BODY": "Ez a felvétel meghiúsult, és nem jött létre lejátszható fájl."
+            "FAILED_BODY": "Ez a felvétel meghiúsult, és nem jött létre lejátszható fájl.",
+            "SCHEDULED_FOR": "Ütemezve: {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Eltávolítás a letöltéskezelőből",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Letöltés újra",
         "CATCHUP": "Visszanézhető tévéműsor",
-        "ARCHIVE_RESTART_NOTE": "Megszakítás után az archív műsor letöltése elölről indul."
+        "ARCHIVE_RESTART_NOTE": "Megszakítás után az archív műsor letöltése elölről indul.",
+        "SCHEDULED_RECORDINGS": "Ütemezett felvételek",
+        "SCHEDULED_CHIP": "Ütemezett",
+        "CANCEL_SCHEDULE": "Ütemezés törlése"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Távvezérlés",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Folytathatja az alapértelmezett profillal.",
             "LEAVE_KIDS_TITLE": "Kilépés a gyermekprofilból",
             "LEAVE_KIDS_DESCRIPTION": "A profilváltáshoz adja meg a szülői PIN-kódot."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Aktív vagy ütemezett felvételek",
+            "MESSAGE_ACTIVE": "{{active}} aktív felvétel leáll, és megszakítottként lesz mentve.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} ütemezett felvétel várakozik, amíg újra meg nem nyitja az alkalmazást.",
+            "MESSAGE_BOTH": "{{active}} aktív felvétel leáll, és {{scheduled}} ütemezett felvétel szünetel az alkalmazás újranyitásáig.",
+            "CONFIRM": "Leállítás és bezárás",
+            "STAY": "Felvétel folytatása"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "A beállított felvételi mappa érvénytelen vagy nem írható.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Ez a streamformátum nem támogatott DVR-felvételhez.",
+            "DVR_MISSED_SCHEDULE": "Az ütemezett adási ablak a rögzítés megkezdése előtt véget ért.",
+            "DVR_PLAYLIST_NOT_FOUND": "Az ütemezett felvételhez tartozó lejátszási lista már nem érhető el.",
+            "DVR_STREAM_UNREACHABLE": "Nem sikerült csatlakozni az élő streamhez.",
+            "DVR_WRITE_FAILED": "Nem sikerült a felvételi fájlt lemezre írni.",
+            "DVR_SCHEDULE_INVALID_RANGE": "A kiválasztott felvételi időtartam érvénytelen vagy már véget ért."
         }
     }
 }

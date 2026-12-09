@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "节目已加入下载列表",
             "ARCHIVE_DOWNLOAD_FAILED": "无法下载此节目，它可能已不可用。",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "回看下载目前仅支持 TS 流。",
-            "ARCHIVE_DOWNLOAD_EXISTS": "此节目已在下载列表中。"
+            "ARCHIVE_DOWNLOAD_EXISTS": "此节目已在下载列表中。",
+            "RECORD_PROGRAMME": "录制节目",
+            "SCHEDULE_RECORDING": "预约录制",
+            "CANCEL_SCHEDULED_RECORDING": "取消预约录制",
+            "STOP_RECORDING": "停止录制",
+            "SCHEDULED_SUCCESS": "已预约录制",
+            "SCHEDULED_ALREADY_EXISTS": "该节目已预约录制",
+            "SCHEDULE_FAILED": "无法预约录制"
         },
         "FETCH_SUCCESS": "EPG 获取成功",
         "IMPORT_PROGRESS": "EPG 导入",
@@ -1853,7 +1860,8 @@
             "PAUSED": "已暂停",
             "FILE_MISSING": "文件缺失",
             "RECORDING": "录制中",
-            "INTERRUPTED": "已中断"
+            "INTERRUPTED": "已中断",
+            "SCHEDULED": "已预约"
         },
         "ACTIVE_COUNT": "{{count}} 个进行中",
         "TRACKED_DOWNLOADS": "下载任务",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "已录制的节目",
             "RECORDED_FROM": "录制自 {{playlist}}",
             "MISSING_BODY": "录制文件已不在磁盘上。直播无法重新录制，但您可以从管理器中移除该条目。",
-            "FAILED_BODY": "此次录制失败，未生成可播放的文件。"
+            "FAILED_BODY": "此次录制失败，未生成可播放的文件。",
+            "SCHEDULED_FOR": "预约时间：{{time}}"
         },
         "REMOVE_FROM_MANAGER": "从管理器中移除",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "再次下载",
         "CATCHUP": "电视节目",
-        "ARCHIVE_RESTART_NOTE": "中断后，回看节目的下载将从头开始。"
+        "ARCHIVE_RESTART_NOTE": "中断后，回看节目的下载将从头开始。",
+        "SCHEDULED_RECORDINGS": "预约录制",
+        "SCHEDULED_CHIP": "已预约",
+        "CANCEL_SCHEDULE": "取消预约"
     },
     "REMOTE_CONTROL": {
         "TITLE": "远程控制",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "你可以继续使用默认个人资料。",
             "LEAVE_KIDS_TITLE": "退出儿童个人资料",
             "LEAVE_KIDS_DESCRIPTION": "输入家长 PIN 码以切换到其他个人资料。"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "正在进行或已预约的录制",
+            "MESSAGE_ACTIVE": "{{active}} 个正在进行的录制将被停止并保存为已中断。",
+            "MESSAGE_SCHEDULED": "{{scheduled}} 个预约录制将等待您重新打开应用后继续。",
+            "MESSAGE_BOTH": "{{active}} 个正在进行的录制将停止，{{scheduled}} 个预约录制将暂停直至您重新打开应用。",
+            "CONFIRM": "停止并关闭",
+            "STAY": "继续录制"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "配置的录制文件夹无效或不可写入。",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "此流格式不支持 DVR 录制。",
+            "DVR_MISSED_SCHEDULE": "在开始捕获前，预约的播出时段已结束。",
+            "DVR_PLAYLIST_NOT_FOUND": "此预约录制对应的播放列表已不再可用。",
+            "DVR_STREAM_UNREACHABLE": "无法连接到直播流。",
+            "DVR_WRITE_FAILED": "无法将录制文件写入磁盘。",
+            "DVR_SCHEDULE_INVALID_RANGE": "所选录制时间范围无效或已结束。"
         }
     }
 }

@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programa adicionado às transferências.",
             "ARCHIVE_DOWNLOAD_FAILED": "Não foi possível transferir este programa. Pode já não estar disponível.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "A transferência de programas anteriores só suporta transmissões TS.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa já está nas transferências."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa já está nas transferências.",
+            "RECORD_PROGRAMME": "Gravar programa",
+            "SCHEDULE_RECORDING": "Agendar gravação",
+            "CANCEL_SCHEDULED_RECORDING": "Cancelar gravação agendada",
+            "STOP_RECORDING": "Parar gravação",
+            "SCHEDULED_SUCCESS": "Gravação agendada",
+            "SCHEDULED_ALREADY_EXISTS": "Já existe uma gravação agendada para este programa",
+            "SCHEDULE_FAILED": "Não foi possível agendar a gravação"
         },
         "FETCH_SUCCESS": "O EPG foi obtido com sucesso.",
         "IMPORT_PROGRESS": "Importação de EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "Em pausa",
             "FILE_MISSING": "Ficheiro ausente",
             "RECORDING": "A gravar",
-            "INTERRUPTED": "Interrompida"
+            "INTERRUPTED": "Interrompida",
+            "SCHEDULED": "Agendada"
         },
         "ACTIVE_COUNT": "Em curso: {{count}}",
         "TRACKED_DOWNLOADS": "Transferências acompanhadas",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Programas gravados",
             "RECORDED_FROM": "Gravado a partir de {{playlist}}",
             "MISSING_BODY": "O ficheiro da gravação já não está no disco. Uma transmissão em direto não pode ser gravada novamente, mas podes remover a entrada do gestor.",
-            "FAILED_BODY": "Esta gravação falhou e não gerou nenhum ficheiro reproduzível."
+            "FAILED_BODY": "Esta gravação falhou e não gerou nenhum ficheiro reproduzível.",
+            "SCHEDULED_FOR": "Agendada para {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Remover do gestor",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Transferir novamente",
         "CATCHUP": "Programa de TV",
-        "ARCHIVE_RESTART_NOTE": "Após uma interrupção, as transferências de programas anteriores recomeçam do início."
+        "ARCHIVE_RESTART_NOTE": "Após uma interrupção, as transferências de programas anteriores recomeçam do início.",
+        "SCHEDULED_RECORDINGS": "Gravações agendadas",
+        "SCHEDULED_CHIP": "Agendada",
+        "CANCEL_SCHEDULE": "Cancelar agendamento"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Comando remoto",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "Podes continuar com o perfil Predefinido.",
             "LEAVE_KIDS_TITLE": "Sair do perfil infantil",
             "LEAVE_KIDS_DESCRIPTION": "Introduz o PIN parental para mudar para outro perfil."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Gravações ativas ou agendadas",
+            "MESSAGE_ACTIVE": "{{active}} gravação(ões) ativa(s) será(ão) parada(s) e guardada(s) como interrompida(s).",
+            "MESSAGE_SCHEDULED": "{{scheduled}} gravação(ões) agendada(s) ficará(ão) em espera até reabrir a aplicação.",
+            "MESSAGE_BOTH": "{{active}} gravação(ões) ativa(s) será(ão) parada(s) e {{scheduled}} gravação(ões) agendada(s) ficará(ão) em pausa até reabrir a aplicação.",
+            "CONFIRM": "Parar e fechar",
+            "STAY": "Continuar a gravar"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "A pasta de gravação configurada é inválida ou não tem permissão de escrita.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Este formato de transmissão não é suportado para gravação DVR.",
+            "DVR_MISSED_SCHEDULE": "A janela de emissão agendada terminou antes de a captura começar.",
+            "DVR_PLAYLIST_NOT_FOUND": "A lista de reprodução desta gravação agendada já não está disponível.",
+            "DVR_STREAM_UNREACHABLE": "Não foi possível ligar à transmissão em direto.",
+            "DVR_WRITE_FAILED": "Não foi possível escrever o ficheiro de gravação no disco.",
+            "DVR_SCHEDULE_INVALID_RANGE": "O intervalo de tempo selecionado para a gravação é inválido ou já terminou."
         }
     }
 }

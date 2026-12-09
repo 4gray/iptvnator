@@ -1,4 +1,5 @@
 import {
+    buildXtreamLiveUrls,
     extractXtreamCredentialsFromUrl,
     normalizeXtreamServerUrl,
     resolveXtreamPortalExpiration,
@@ -138,6 +139,75 @@ describe('xtream portal utilities', () => {
                     user_info: { exp_date: 'never' },
                 })
             ).toBeNull();
+        });
+    });
+
+    describe('buildXtreamLiveUrls', () => {
+        it('builds a ts stream url without fallback when streamFormat is ts', () => {
+            expect(
+                buildXtreamLiveUrls({
+                    serverUrl: 'https://demo.example/base/player_api.php',
+                    username: 'demo',
+                    password: 'secret',
+                    xtreamId: 101,
+                    streamFormat: 'ts',
+                })
+            ).toEqual({
+                streamUrl: 'https://demo.example/base/live/demo/secret/101.ts',
+            });
+        });
+
+        it('builds an m3u8 stream url without fallback when streamFormat is m3u8', () => {
+            expect(
+                buildXtreamLiveUrls({
+                    serverUrl: 'http://demo.example/',
+                    username: 'demo',
+                    password: 'secret',
+                    xtreamId: 202,
+                    streamFormat: 'm3u8',
+                })
+            ).toEqual({
+                streamUrl: 'http://demo.example/live/demo/secret/202.m3u8',
+            });
+        });
+
+        it('returns primary m3u8 and fallback ts urls when streamFormat is auto', () => {
+            expect(
+                buildXtreamLiveUrls({
+                    serverUrl: 'https://demo.example/panel',
+                    username: ' a/b ',
+                    password: ' x?y#z ',
+                    xtreamId: 303,
+                    streamFormat: 'auto',
+                })
+            ).toEqual({
+                streamUrl:
+                    'https://demo.example/panel/live/a%2Fb/x%3Fy%23z/303.m3u8',
+                fallbackStreamUrl:
+                    'https://demo.example/panel/live/a%2Fb/x%3Fy%23z/303.ts',
+            });
+        });
+
+        it('rejects missing credentials or invalid stream ids', () => {
+            expect(() =>
+                buildXtreamLiveUrls({
+                    serverUrl: 'https://demo.example',
+                    username: '   ',
+                    password: 'secret',
+                    xtreamId: 101,
+                    streamFormat: 'ts',
+                })
+            ).toThrow('Xtream username and password are required');
+
+            expect(() =>
+                buildXtreamLiveUrls({
+                    serverUrl: 'https://demo.example',
+                    username: 'demo',
+                    password: 'secret',
+                    xtreamId: 0,
+                    streamFormat: 'auto',
+                })
+            ).toThrow('Valid Xtream stream id is required');
         });
     });
 });

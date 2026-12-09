@@ -114,4 +114,90 @@ describe('EpgItemDescriptionComponent', () => {
         expect(component.startMs).toBe(start + offsetMinutes * 60_000);
         expect(component.stopMs).toBe(stop + offsetMinutes * 60_000);
     });
+
+    it('keeps past/unavailable dialogs unchanged without DVR actions', () => {
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="schedule-dvr"]')
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="cancel-dvr"]')
+        ).toBeNull();
+
+        const componentView =
+            fixture.debugElement.injector.get(ChangeDetectorRef);
+        Object.assign(component.dialogData, { dvrScheduleAvailable: true });
+        componentView.markForCheck();
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="schedule-dvr"]')
+        ).toBeNull();
+    });
+
+    it('renders Schedule/Record and Cancel/Stop DVR buttons based on temporal and scheduled state', () => {
+        const componentView =
+            fixture.debugElement.injector.get(ChangeDetectorRef);
+        const now = Date.now();
+
+        // Future unscheduled -> Schedule recording
+        component.startMs = now + 30 * 60_000;
+        component.stopMs = now + 90 * 60_000;
+        Object.assign(component.dialogData, {
+            dvrScheduleAvailable: true,
+            dvrScheduledRecordingId: null,
+        });
+        componentView.markForCheck();
+        fixture.detectChanges();
+
+        const scheduleBtn = fixture.nativeElement.querySelector(
+            '[data-testid="schedule-dvr"]'
+        ) as HTMLElement;
+        expect(scheduleBtn).toBeTruthy();
+        expect(scheduleBtn.textContent).toContain('fiber_manual_record');
+        expect(scheduleBtn.textContent).toContain(
+            'EPG.PROGRAM_DIALOG.SCHEDULE_RECORDING'
+        );
+
+        // Now unscheduled -> Record programme
+        component.startMs = now - 10 * 60_000;
+        component.stopMs = now + 50 * 60_000;
+        componentView.markForCheck();
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="schedule-dvr"]')
+                .textContent
+        ).toContain('EPG.PROGRAM_DIALOG.RECORD_PROGRAMME');
+
+        // Future scheduled -> Cancel scheduled recording
+        component.startMs = now + 30 * 60_000;
+        component.stopMs = now + 90 * 60_000;
+        Object.assign(component.dialogData, {
+            dvrScheduledRecordingId: 42,
+            dvrIsRecording: false,
+        });
+        componentView.markForCheck();
+        fixture.detectChanges();
+        const cancelBtn = fixture.nativeElement.querySelector(
+            '[data-testid="cancel-dvr"]'
+        ) as HTMLElement;
+        expect(cancelBtn).toBeTruthy();
+        expect(cancelBtn.textContent).toContain('close');
+        expect(cancelBtn.textContent).toContain(
+            'EPG.PROGRAM_DIALOG.CANCEL_SCHEDULED_RECORDING'
+        );
+
+        // Active recording -> Stop recording
+        Object.assign(component.dialogData, {
+            dvrIsRecording: true,
+        });
+        componentView.markForCheck();
+        fixture.detectChanges();
+        const stopBtn = fixture.nativeElement.querySelector(
+            '[data-testid="cancel-dvr"]'
+        ) as HTMLElement;
+        expect(stopBtn.textContent).toContain('stop_circle');
+        expect(stopBtn.textContent).toContain(
+            'EPG.PROGRAM_DIALOG.STOP_RECORDING'
+        );
+    });
 });

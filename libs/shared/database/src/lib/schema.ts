@@ -393,10 +393,21 @@ export const recordings = sqliteTable(
         // (IPTVNATOR_ALLOW_MULTIPLE_INSTANCES).
         ownerPid: integer('owner_pid'),
         status: text('status', {
-            enum: ['recording', 'completed', 'interrupted', 'failed'],
+            enum: [
+                'scheduled',
+                'recording',
+                'completed',
+                'interrupted',
+                'failed',
+            ],
         })
             .notNull()
             .default('recording'),
+        recorderKind: text('recorder_kind', {
+            enum: ['mpv', 'dvr-manual', 'dvr-scheduled'],
+        })
+            .notNull()
+            .default('mpv'),
         filePath: text('file_path').notNull(),
         fileSizeBytes: integer('file_size_bytes'),
         // Metadata snapshot captured at recording start (EPG is
@@ -419,6 +430,15 @@ export const recordings = sqliteTable(
         errorMessage: text('error_message'),
         startedAt: text('started_at').notNull(),
         endedAt: text('ended_at'),
+        // M3U only; NULL for Xtream/Stalker & MPV.
+        streamUrl: text('stream_url'),
+        // JSON filtered by STORED_HEADER_ALLOWLIST.
+        requestHeaders: text('request_headers'),
+        dvrSourceJson: text('dvr_source_json'),
+        scheduledStart: text('scheduled_start'),
+        scheduledStop: text('scheduled_stop'),
+        recordingDirectory: text('recording_directory'),
+        sourceItemKey: text('source_item_key'),
         createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
         updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
     },
@@ -426,6 +446,10 @@ export const recordings = sqliteTable(
         statusIdx: index('recordings_status_idx').on(table.status),
         filePathIdx: index('recordings_file_path_idx').on(table.filePath),
         playlistIdx: index('recordings_playlist_idx').on(table.playlistId),
+        scheduledStartIdx: index('recordings_scheduled_start_idx').on(
+            table.status,
+            table.scheduledStart
+        ),
     })
 );
 

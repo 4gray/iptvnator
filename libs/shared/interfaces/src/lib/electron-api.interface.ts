@@ -41,6 +41,15 @@ import {
     RecordingSourceType,
     RecordingStatus,
 } from './recording-metadata.interface';
+import {
+    DvrCloseConfirmRequest,
+    DvrCloseConfirmResponse,
+    DvrRecorderKind,
+    DvrScheduleRecordingPayload,
+    DvrScheduleRecordingResult,
+    DvrStartRecordingPayload,
+    DvrStartRecordingResult,
+} from './dvr-recording.interface';
 import { PlaybackPositionData } from './playback-position.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
@@ -749,6 +758,7 @@ export interface ElectronRecordingItem {
     id: number;
     sessionId?: string;
     status: RecordingStatus;
+    recorderKind?: DvrRecorderKind;
     filePath: string;
     fileSizeBytes?: number;
     channelName: string;
@@ -757,10 +767,13 @@ export interface ElectronRecordingItem {
     playlistName?: string;
     sourceType?: RecordingSourceType;
     epgChannelId?: string;
+    sourceItemKey?: string;
     programTitle?: string;
     programDescription?: string;
     programStart?: string;
     programStop?: string;
+    scheduledStart?: string;
+    scheduledStop?: string;
     programs?: RecordingProgramSnapshot[];
     errorMessage?: string;
     startedAt: string;
@@ -1590,5 +1603,17 @@ export interface ElectronBridgeApi {
     recordingsPlayFile?: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;
+    recordingsStartDvr?: (
+        payload: DvrStartRecordingPayload
+    ) => Promise<DvrStartRecordingResult>;
+    recordingsScheduleDvr?: (
+        payload: DvrScheduleRecordingPayload
+    ) => Promise<DvrScheduleRecordingResult>;
+    onDvrCloseConfirmRequested?: (
+        callback: (request: DvrCloseConfirmRequest) => void
+    ) => () => void;
+    respondDvrCloseConfirm?: (
+        response: DvrCloseConfirmResponse
+    ) => Promise<void>;
     onRecordingsUpdate?: (callback: () => void) => () => void;
 }

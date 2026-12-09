@@ -4,6 +4,7 @@ import {
     initDatabase,
 } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import { dvrSchedulerService } from '../services/dvr-scheduler.service';
 import { resetStaleDownloads } from '../events/database/downloads.events';
 import { reconcileStaleRecordings } from '../events/database/recording-recovery';
 import { traceStartupPhase } from '../services/debug-trace';
@@ -30,6 +31,7 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
             },
             async () => {
                 await reconcileStaleRecordings();
+                dvrSchedulerService.start();
                 traceStartupPhase('reconcile-stale-recordings:done');
             },
             // Off the main thread: a large catalog's title index rebuild

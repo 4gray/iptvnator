@@ -5,7 +5,6 @@ import {
     Component,
     computed,
     DestroyRef,
-    effect,
     forwardRef,
     inject,
     input,
@@ -23,12 +22,12 @@ import {
     DEFAULT_FAVORITES_CHANNEL_SORT_MODE,
     FavoritesChannelSortMode,
     getLiveCollectionPlaylistNavigation,
-    matchesOpenLiveCollectionItem,
     OpenLiveCollectionItemState,
     PORTAL_PLAYER,
     UnifiedCollectionItem,
     UnifiedFavoriteChannel,
 } from '@iptvnator/portal/shared/util';
+import { setupUnifiedLiveTabEffects } from './unified-live-tab-effects';
 import { setupUnifiedLiveTabRemoteControl } from './unified-live-tab-remote-control';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import {
@@ -65,6 +64,7 @@ import {
     createUnifiedLiveEpgMap,
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
+import { createUnifiedLiveDvr } from './unified-live-dvr';
 import { createUnifiedLiveEpgView } from './unified-live-epg-view';
 import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 import { createUnifiedLiveSelection } from './unified-live-selection';
@@ -230,6 +230,13 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         progressTick: this.progressTick,
     });
     readonly recordingMetadata = this.recording.metadata;
+    readonly dvr = createUnifiedLiveDvr({
+        activeItem: this.activeItem,
+        activeDetail: this.activeDetail,
+        recordingMetadata: this.recordingMetadata,
+        isRadioSelection: this.isRadioSelection,
+        epgOffsetMinutes: this.epgOffsetMinutes,
+    });
 
     private readonly epgPrograms = createUnifiedLiveEpgMap({
         supportsEpg:
@@ -266,56 +273,17 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
 
     constructor() {
-        effect(() => {
-            const items = this.items();
-            if (this.epgVisibility.any) {
-                this.epgPrograms.load(items);
-            } else {
-                this.epgPrograms.clear();
-            }
-
-            const activeUid = this.activeUid();
-            const selected = items.find((item) => item.uid === activeUid);
-            // During a switch the highlight belongs to the pending selection,
-            // while the mounted detail still belongs to the previous item.
-            const retainedUid = this.activeItem()?.uid;
-            const retained = items.find((item) => item.uid === retainedUid);
-            if (
-                (activeUid && (!selected || isCatalogUnavailable(selected))) ||
-                (retainedUid && (!retained || isCatalogUnavailable(retained)))
-            ) {
-                this.onClose();
-            }
-        });
-
-        effect(() => {
-            const target = this.autoOpenItem();
-            const items = this.items();
-            if (!target || items.length === 0) {
-                return;
-            }
-
-            const matchedItem = items.find((item) =>
-                matchesOpenLiveCollectionItem(item, target)
-            );
-            if (!matchedItem) {
-                return;
-            }
-
-            // Handled only once the row is on screen: while it is merely the
-            // pending highlight, `activeDetail` still belongs to the retained
-            // stream, and `activate` folds this intent into the request in
-            // flight instead of restarting it.
-            if (
-                this.activeUid() === matchedItem.uid &&
-                this.activeItem()?.uid === matchedItem.uid &&
-                this.activeDetail()
-            ) {
-                this.autoOpenHandled.emit();
-                return;
-            }
-
-            void this.selection.activate(matchedItem, true);
+        setupUnifiedLiveTabEffects({
+            items: this.items,
+            autoOpenItem: this.autoOpenItem,
+            activeUid: this.activeUid,
+            activeItem: this.activeItem,
+            activeDetail: this.activeDetail,
+            epgVisibilityAny: this.epgVisibility.any,
+            epgPrograms: this.epgPrograms,
+            selection: this.selection,
+            onClose: () => this.onClose(),
+            onAutoOpenHandled: () => this.autoOpenHandled.emit(),
         });
 
         setupUnifiedLiveTabRemoteControl({
@@ -412,6 +380,10 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     }
 
     onTimelineProgramActivated(event: EpgProgramActivationEvent): void {
+        if (event.type === 'schedule-dvr' || event.type === 'cancel-dvr') {
+            void this.dvr.handleProgramActivation(event);
+            return;
+        }
         this.catchup.handleProgramActivation(event);
     }
 

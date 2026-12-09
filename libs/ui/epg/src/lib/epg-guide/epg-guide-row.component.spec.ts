@@ -6,7 +6,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
 import { EpgGuideRowStatus } from './epg-guide-programs.service';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
-import { EpgGuideChannel } from './epg-guide-source';
+import { EpgGuideChannel, EpgGuideDvr } from './epg-guide-source';
 
 const MINUTE_MS = 60_000;
 
@@ -53,6 +53,7 @@ describe('EpgGuideRowComponent', () => {
         overrides: {
             status?: EpgGuideRowStatus;
             catchUpAvailable?: boolean;
+            dvr?: EpgGuideDvr;
             rowFocused?: boolean;
             focusedBlock?: number | null;
             tabbable?: boolean;
@@ -70,6 +71,7 @@ describe('EpgGuideRowComponent', () => {
                 ? { canWatch: () => true, watch: jest.fn() }
                 : undefined
         );
+        fixture.componentRef.setInput('dvr', overrides.dvr);
         fixture.componentRef.setInput(
             'rowFocused',
             overrides.rowFocused ?? false
@@ -294,5 +296,37 @@ describe('EpgGuideRowComponent', () => {
         // Past blocks with the catch-up button reserve room for it.
         expect(past?.classList.contains('has-watch')).toBe(true);
         expect(now?.classList.contains('has-watch')).toBe(false);
+    });
+
+    it('renders a subtle DVR indicator only on matching non-past guide blocks', () => {
+        const dvr: EpgGuideDvr = {
+            canSchedule: () => true,
+            schedule: jest.fn(),
+            cancel: jest.fn(),
+            findRecordingId: (_channel, prog) =>
+                prog.title === 'Scheduled Future' || prog.title === 'Earlier'
+                    ? 12
+                    : null,
+        };
+        render(
+            [
+                program('Earlier', -60, -30),
+                program('Scheduled Future', 60, 120),
+                program('Normal Future', 120, 180),
+            ],
+            { dvr }
+        );
+        const blocks = fixture.debugElement
+            .queryAll(By.css('.epg-guide-row__block'))
+            .map((el) => el.nativeElement as HTMLElement);
+
+        expect(blocks[0].classList.contains('has-dvr')).toBe(false);
+        expect(blocks[0].querySelector('.epg-guide-row__dvr')).toBeNull();
+        expect(blocks[1].classList.contains('has-dvr')).toBe(true);
+        expect(
+            blocks[1].querySelector('.epg-guide-row__dvr')?.textContent?.trim()
+        ).toBe('fiber_manual_record');
+        expect(blocks[2].classList.contains('has-dvr')).toBe(false);
+        expect(blocks[2].querySelector('.epg-guide-row__dvr')).toBeNull();
     });
 });

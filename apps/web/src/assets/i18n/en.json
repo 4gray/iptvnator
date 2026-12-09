@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programme added to Downloads",
             "ARCHIVE_DOWNLOAD_FAILED": "Could not download this programme. It may no longer be available.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archive downloads currently support TS streams only.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads."
+            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads.",
+            "RECORD_PROGRAMME": "Record programme",
+            "SCHEDULE_RECORDING": "Schedule recording",
+            "CANCEL_SCHEDULED_RECORDING": "Cancel scheduled recording",
+            "STOP_RECORDING": "Stop recording",
+            "SCHEDULED_SUCCESS": "Recording scheduled",
+            "SCHEDULED_ALREADY_EXISTS": "Recording is already scheduled for this programme",
+            "SCHEDULE_FAILED": "Could not schedule recording"
         },
         "FETCH_SUCCESS": "EPG was fetched successfully",
         "IMPORT_PROGRESS": "EPG import",
@@ -1853,7 +1860,8 @@
             "PAUSED": "Paused",
             "FILE_MISSING": "File missing",
             "RECORDING": "Recording",
-            "INTERRUPTED": "Interrupted"
+            "INTERRUPTED": "Interrupted",
+            "SCHEDULED": "Scheduled"
         },
         "ACTIVE_COUNT": "{{count}} active",
         "TRACKED_DOWNLOADS": "Tracked downloads",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "Recorded programs",
             "RECORDED_FROM": "Recorded from {{playlist}}",
             "MISSING_BODY": "The recording file is no longer on disk. A live broadcast cannot be re-recorded, but you can remove the entry from the manager.",
-            "FAILED_BODY": "This recording failed and produced no playable file."
+            "FAILED_BODY": "This recording failed and produced no playable file.",
+            "SCHEDULED_FOR": "Scheduled for {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Remove from manager",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "Download again",
         "CATCHUP": "TV programme",
-        "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption."
+        "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
+        "SCHEDULED_RECORDINGS": "Scheduled recordings",
+        "SCHEDULED_CHIP": "Scheduled",
+        "CANCEL_SCHEDULE": "Cancel schedule"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Remote control",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "You can continue with the Default profile.",
             "LEAVE_KIDS_TITLE": "Leave the kids profile",
             "LEAVE_KIDS_DESCRIPTION": "Enter the parental PIN to switch to another profile."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Active or scheduled recordings",
+            "MESSAGE_ACTIVE": "{{active}} active recording(s) will be stopped and saved as interrupted.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} scheduled recording(s) will wait until you reopen the app.",
+            "MESSAGE_BOTH": "{{active}} active recording(s) will stop and {{scheduled}} scheduled recording(s) will pause until you reopen the app.",
+            "CONFIRM": "Stop & Close",
+            "STAY": "Keep Recording"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "The configured recording folder is invalid or not writable.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "This stream format is not supported for DVR recording.",
+            "DVR_MISSED_SCHEDULE": "Scheduled broadcast window ended before capture started.",
+            "DVR_PLAYLIST_NOT_FOUND": "The playlist for this scheduled recording is no longer available.",
+            "DVR_STREAM_UNREACHABLE": "Could not connect to the live stream.",
+            "DVR_WRITE_FAILED": "Could not write the recording file to disk.",
+            "DVR_SCHEDULE_INVALID_RANGE": "The selected recording time range is invalid or has already ended."
         }
     }
 }

@@ -19,11 +19,13 @@ import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type {
     EpgGuideChannel,
+    EpgGuideDvr,
     EpgGuideScope,
     EpgGuideSearchHit,
     EpgGuideSearchUpdate,
     EpgGuideSource,
 } from '@iptvnator/ui/epg';
+import { injectXtreamGuideDvr } from './live-dvr-actions.util';
 import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
@@ -44,13 +46,10 @@ const ALL = 'all';
 const FAVORITES = 'favorites';
 const SEARCH_LIMIT = 20;
 
-function channelName(item: XtreamLiveChannelItem): string {
-    return item.title || item.name || '';
-}
-
-function channelEpgKey(item: XtreamLiveChannelItem): string {
-    return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
-}
+const channelName = (item: XtreamLiveChannelItem) =>
+    item.title || item.name || '';
+const channelEpgKey = (item: XtreamLiveChannelItem) =>
+    `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
 
 @Injectable()
 export class XtreamEpgGuideSourceService implements EpgGuideSource {
@@ -81,12 +80,14 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 'xtream_id' in category
                     ? category['xtream_id']
                     : (category.category_id ?? category.id);
-            if (!Number.isSafeInteger(Number(id)) && this.parentalLock.active())
-                return false;
-            return !this.parentalLock.isXtreamCategoryLocked(
-                playlistId,
-                'live',
-                Number(id)
+            const num = Number(id);
+            return (
+                (Number.isSafeInteger(num) || !this.parentalLock.active()) &&
+                !this.parentalLock.isXtreamCategoryLocked(
+                    playlistId,
+                    'live',
+                    num
+                )
             );
         });
     });
@@ -173,15 +174,13 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly scopedRows = computed(() => {
         const scope = this.scopeId();
         const items = this.items();
-        if (scope === ALL) return xtreamRowsByStreamId(items);
-        if (scope === FAVORITES) {
-            const favorites = this.favorites();
-            return xtreamRowsByStreamId(
-                items.filter((item) => favorites.get(item.xtream_id) === item)
-            );
-        }
+        const favorites = scope === FAVORITES ? this.favorites() : null;
         return xtreamRowsByStreamId(
-            items.filter((item) => categoryKey(item.category_id) === scope)
+            scope === ALL
+                ? items
+                : favorites
+                  ? items.filter((item) => favorites.get(item.xtream_id) === item)
+                  : items.filter((item) => categoryKey(item.category_id) === scope)
         );
     });
 
@@ -205,10 +204,9 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     });
     readonly activeChannelId = computed(() => {
         const item = this.playback().item;
-        if (!item) return null;
-        const id = String(item.xtream_id);
-        const row = this.scopedRows().get(id);
-        return row && sameXtreamChannelCopy(row, item) ? id : null;
+        const id = item ? String(item.xtream_id) : null;
+        const row = id ? this.scopedRows().get(id) : undefined;
+        return row && item && sameXtreamChannelCopy(row, item) ? id : null;
     });
     isChannelVisible = (epgKey: string) =>
         this.items().some((item) => channelEpgKey(item) === epgKey);
@@ -264,6 +262,10 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         scope: readonly XtreamLiveChannelItem[]
     ) => void;
 
+    readonly dvr: EpgGuideDvr = injectXtreamGuideDvr(this.playlist, (channel) =>
+        this.scopedItem(channel)
+    );
+
     readonly catchUp = this.runtime.supportsProviderCatchUp
         ? createXtreamGuideCatchUp(
               this.settings.resolvedEpgOffsetMinutes,
@@ -284,12 +286,11 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             : undefined;
     }
 
-    private displayChannelName(item: XtreamLiveChannelItem): string {
-        return applyChannelNameStrip(
+    private displayChannelName = (item: XtreamLiveChannelItem): string =>
+        applyChannelNameStrip(
             channelName(item),
             this.settings.stripCountryPrefix?.()
         );
-    }
 
     bind(
         play: NonNullable<XtreamEpgGuideSourceService['play']>,
@@ -387,11 +388,9 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         const { read, checkCurrent } = this.schedules.reader(signal);
         const term = foldSearchText(query);
         const catalog = new Map<string, XtreamLiveChannelItem>();
-        for (const rows of [this.scopedItems(), this.items()]) {
-            for (const item of rows) {
-                const key = scheduleKey(item);
-                if (!catalog.has(key)) catalog.set(key, item);
-            }
+        for (const item of [...this.scopedItems(), ...this.items()]) {
+            const key = scheduleKey(item);
+            if (!catalog.has(key)) catalog.set(key, item);
         }
         const hits: EpgGuideSearchHit[] = [];
         let checked = 0;

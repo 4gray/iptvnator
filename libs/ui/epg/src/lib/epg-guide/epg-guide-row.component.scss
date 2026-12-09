@@ -340,6 +340,15 @@
     }
 }
 
+.epg-guide-row__dvr {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    font-size: 10px;
+    line-height: 10px;
+    color: $accent-live;
+}
+
 .epg-guide-row__watch {
     position: absolute;
     right: 6px;

@@ -45,10 +45,17 @@ describe('buildRecordingManagerViewModel', () => {
         nextId = 1;
     });
 
-    it('partitions active, attention, and library rows', () => {
+    it('partitions active, scheduled, attention, and library rows', () => {
         const model = buildRecordingManagerViewModel({
             recordings: [
                 recording({ status: 'recording', endedAt: undefined }),
+                recording({
+                    status: 'scheduled',
+                    filePath: '',
+                    endedAt: undefined,
+                    scheduledStart: '2026-08-16T21:00:00Z',
+                    scheduledStop: '2026-08-16T22:00:00Z',
+                }),
                 recording({ status: 'completed' }),
                 recording({ status: 'interrupted' }),
                 recording({ status: 'failed' }),
@@ -57,6 +64,7 @@ describe('buildRecordingManagerViewModel', () => {
             filter: 'all',
         });
         expect(model.active).toHaveLength(1);
+        expect(model.scheduled).toHaveLength(1);
         expect(model.library.map(({ item }) => item.status)).toEqual(
             expect.arrayContaining(['completed', 'interrupted'])
         );
@@ -64,7 +72,39 @@ describe('buildRecordingManagerViewModel', () => {
         expect(
             model.attention.map(({ attentionReason }) => attentionReason)
         ).toEqual(expect.arrayContaining(['failed', 'file-missing']));
-        expect(model.count).toBe(5);
+        expect(model.count).toBe(6);
+    });
+
+    it('sorts scheduled recordings ascending by scheduledStart (soonest first)', () => {
+        const model = buildRecordingManagerViewModel({
+            recordings: [
+                recording({
+                    id: 10,
+                    status: 'scheduled',
+                    filePath: '',
+                    endedAt: undefined,
+                    scheduledStart: '2026-08-18T20:00:00Z',
+                }),
+                recording({
+                    id: 11,
+                    status: 'scheduled',
+                    filePath: '',
+                    endedAt: undefined,
+                    scheduledStart: '2026-08-16T18:00:00Z',
+                }),
+                recording({
+                    id: 12,
+                    status: 'scheduled',
+                    filePath: '',
+                    endedAt: undefined,
+                    scheduledStart: '2026-08-17T19:00:00Z',
+                }),
+            ],
+            filter: 'recording',
+        });
+        expect(model.scheduled.map(({ item }) => item.id)).toEqual([
+            11, 12, 10,
+        ]);
     });
 
     it('marks interrupted rows and keeps them playable', () => {
@@ -75,31 +115,48 @@ describe('buildRecordingManagerViewModel', () => {
         expect(model.library[0].interrupted).toBe(true);
     });
 
-    it('keeps active recordings under the in-progress filter', () => {
+    it('keeps active recordings under the in-progress filter and excludes scheduled rows', () => {
         // The chip counts them, so the page must list them.
         const model = buildRecordingManagerViewModel({
             recordings: [
                 recording({ status: 'recording', endedAt: undefined }),
+                recording({
+                    status: 'scheduled',
+                    filePath: '',
+                    endedAt: undefined,
+                    scheduledStart: '2026-08-20T21:00:00Z',
+                }),
                 recording({ status: 'completed' }),
                 recording({ status: 'failed' }),
             ],
             filter: 'in-progress',
         });
         expect(model.active).toHaveLength(1);
+        expect(model.scheduled).toEqual([]);
         expect(model.library).toEqual([]);
         expect(model.attention).toEqual([]);
+        expect(model.count).toBe(4);
     });
 
     it('hides recordings under download-type filters but keeps the count', () => {
         for (const filter of ['movie', 'series']) {
             const model = buildRecordingManagerViewModel({
-                recordings: [recording()],
+                recordings: [
+                    recording(),
+                    recording({
+                        status: 'scheduled',
+                        filePath: '',
+                        endedAt: undefined,
+                        scheduledStart: '2026-08-20T21:00:00Z',
+                    }),
+                ],
                 filter,
             });
             expect(model.active).toEqual([]);
+            expect(model.scheduled).toEqual([]);
             expect(model.attention).toEqual([]);
             expect(model.library).toEqual([]);
-            expect(model.count).toBe(1);
+            expect(model.count).toBe(2);
         }
     });
 

@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { RecordingsService } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
@@ -398,6 +399,147 @@ describe('EpgTimelineComponent', () => {
         expect(button).not.toBeNull();
         button.click();
         expect(openGuide).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits schedule-dvr / cancel-dvr and guards against channel switches', () => {
+        const nowProg = programAt(-10, 60, 'On Air');
+        const futureProg = programAt(60, 60, 'Next Up');
+        const result = new Subject<string | undefined>();
+        const openSpy = jest
+            .spyOn(TestBed.inject(MatDialog), 'open')
+            .mockReturnValue({ afterClosed: () => result } as never);
+        setInputs({
+            programs: [nowProg, futureProg],
+            dvrAvailable: true,
+            archiveContextKey: 'xtream:pl-1:10',
+        });
+        const events: Array<{ type: string; recordingId?: number }> = [];
+        component.programActivated.subscribe((event) =>
+            events.push({ type: event.type, recordingId: event.recordingId })
+        );
+
+        const futureBlock = component
+            .blocks()
+            .find((b) => b.when === 'future') as TimelineBlock;
+        component.openDetails(futureBlock);
+
+        expect(openSpy).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    dvrScheduleAvailable: true,
+                    dvrScheduledRecordingId: null,
+                }),
+            })
+        );
+        result.next('schedule-dvr');
+        expect(events).toEqual([{ type: 'schedule-dvr', recordingId: undefined }]);
+
+        // Stale dialog after channel switch must not emit DVR actions
+        const secondResult = new Subject<string | undefined>();
+        openSpy.mockReturnValueOnce({ afterClosed: () => secondResult } as never);
+        component.openDetails(futureBlock);
+        setInputs({ archiveContextKey: 'xtream:pl-1:20' });
+        secondResult.next('schedule-dvr');
+        expect(events).toHaveLength(1);
+    });
+});
+
+describe('EpgTimelineComponent DVR matching with offset', () => {
+    it('matches scheduled recordings when offsetMinutes !== 0 and emits cancel-dvr', () => {
+        const future = programAt(60, 60, 'Offset Show');
+        const shiftedStartIso = new Date(
+            Date.parse(future.start) + 60 * 60_000
+        ).toISOString();
+        const recordings = signal([
+            {
+                id: 77,
+                status: 'scheduled' as const,
+                filePath: '',
+                channelName: 'News HD',
+                playlistId: 'pl-1',
+                epgChannelId: 'news.hd',
+                scheduledStart: shiftedStartIso,
+                programStart: future.start,
+                startedAt: shiftedStartIso,
+                fileAvailability: 'missing' as const,
+            },
+        ]);
+        const open = jest.fn(() => ({ afterClosed: () => of('cancel-dvr') }));
+        TestBed.configureTestingModule({
+            imports: [EpgTimelineComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open } },
+                {
+                    provide: RecordingsService,
+                    useValue: {
+                        recordings,
+                        scheduledRecordings: () => recordings(),
+                        activeRecordings: () => [],
+                    },
+                },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+
+        const fixture = TestBed.createComponent(EpgTimelineComponent);
+        const component = fixture.componentInstance;
+        fixture.componentRef.setInput('programs', [
+            future,
+            programAt(120, 60, 'Later Show'),
+        ]);
+        fixture.componentRef.setInput(
+            'selectedDate',
+            localDateKey(shiftedStartIso)
+        );
+        fixture.componentRef.setInput('offsetMinutes', 60);
+        fixture.componentRef.setInput('channelName', 'News HD');
+        fixture.componentRef.setInput('dvrAvailable', true);
+        fixture.componentRef.setInput('dvrContext', {
+            playlistId: 'pl-1',
+            epgChannelId: 'news.hd',
+            channelName: 'News HD',
+        });
+        fixture.detectChanges();
+
+        const badges = fixture.nativeElement.querySelectorAll(
+            '.epg-timeline__dvr-badge'
+        );
+        expect(badges).toHaveLength(1);
+
+        const events: unknown[] = [];
+        component.programActivated.subscribe((e) => events.push(e));
+        const matchedBlock = component
+            .blocks()
+            .find((b) => b.program.title === 'Offset Show') as TimelineBlock;
+        component.openDetails(matchedBlock);
+
+        expect(open).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    dvrScheduleAvailable: true,
+                    dvrScheduledRecordingId: 77,
+                }),
+            })
+        );
+        expect(events).toEqual([
+            {
+                program: future,
+                type: 'cancel-dvr',
+                recordingId: 77,
+            },
+        ]);
     });
 });
 

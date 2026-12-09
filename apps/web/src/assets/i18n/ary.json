@@ -1265,7 +1265,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "تزاد البرنامج للتنزيلات",
             "ARCHIVE_DOWNLOAD_FAILED": "ما قدرناش نحمّلو البرنامج. يمكن ما بقاش متوفر.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "تنزيلات الأرشيف كتدعم دابا غير تدفقات TS.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "هاد البرنامج راه كاين فالتنزيلات."
+            "ARCHIVE_DOWNLOAD_EXISTS": "هاد البرنامج راه كاين فالتنزيلات.",
+            "RECORD_PROGRAMME": "سجّل البرنامج",
+            "SCHEDULE_RECORDING": "برمج التسجيل",
+            "CANCEL_SCHEDULED_RECORDING": "لغي التسجيل المبرمج",
+            "STOP_RECORDING": "وقّف التسجيل",
+            "SCHEDULED_SUCCESS": "تبرمج التسجيل",
+            "SCHEDULED_ALREADY_EXISTS": "التسجيل ديجا مبرمج لهاد البرنامج",
+            "SCHEDULE_FAILED": "ما قدرناش نبرمجو التسجيل"
         },
         "FETCH_SUCCESS": "EPG تجلب بنجاح",
         "IMPORT_PROGRESS": "استيراد EPG",
@@ -1853,7 +1860,8 @@
             "PAUSED": "موقوف مؤقتاً",
             "FILE_MISSING": "الملف ناقص",
             "RECORDING": "جاري التسجيل",
-            "INTERRUPTED": "تقطع"
+            "INTERRUPTED": "تقطع",
+            "SCHEDULED": "مبرمج"
         },
         "ACTIVE_COUNT": "{{count}} نشيط",
         "TRACKED_DOWNLOADS": "التحميلات المتتبعة",
@@ -1884,7 +1892,8 @@
             "PROGRAMS": "البرامج المسجلة",
             "RECORDED_FROM": "تسجل من {{playlist}}",
             "MISSING_BODY": "ملف التسجيل ما بقاش على القرص. البث المباشر ما يمكنش يتعاود تسجيلو، ولكن تقدر تحيد هاد العنصر من مدير التحميلات.",
-            "FAILED_BODY": "هاد التسجيل فشل وما عطى حتى ملف يقدر يتشغل."
+            "FAILED_BODY": "هاد التسجيل فشل وما عطى حتى ملف يقدر يتشغل.",
+            "SCHEDULED_FOR": "مبرمج نهار {{time}}"
         },
         "REMOVE_FROM_MANAGER": "حيد من مسير التحميلات",
         "REMOVE_COMPLETED_DIALOG": {
@@ -1938,7 +1947,10 @@
         },
         "DOWNLOAD_AGAIN": "عاود حمّل",
         "CATCHUP": "برنامج تلفزيوني",
-        "ARCHIVE_RESTART_NOTE": "من بعد الانقطاع، تنزيل الأرشيف كيبدا من الأول."
+        "ARCHIVE_RESTART_NOTE": "من بعد الانقطاع، تنزيل الأرشيف كيبدا من الأول.",
+        "SCHEDULED_RECORDINGS": "التسجيلات المبرمجة",
+        "SCHEDULED_CHIP": "مبرمج",
+        "CANCEL_SCHEDULE": "لغي البرمجة"
     },
     "REMOTE_CONTROL": {
         "TITLE": "التحكم عن بعد",
@@ -2898,6 +2910,25 @@
             "OFFLINE_DESCRIPTION": "تقدر تكمّل بالبروفيل الافتراضي.",
             "LEAVE_KIDS_TITLE": "اخرج من بروفيل الصغار",
             "LEAVE_KIDS_DESCRIPTION": "دخّل رمز PIN ديال الرقابة الأبوية باش تبدّل لبروفيل آخر."
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "كاين تسجيلات خدامة ولا مبرمجة",
+            "MESSAGE_ACTIVE": "غادي يتوقّف {{active}} تسجيل(ات) خدامة ويتحفظ كمتقطّع.",
+            "MESSAGE_SCHEDULED": "غادي يتسنّى {{scheduled}} تسجيل(ات) مبرمجة حتى تعاود تحل التطبيق.",
+            "MESSAGE_BOTH": "غادي يتوقّف {{active}} تسجيل(ات) خدامة وغادي يتأجّل {{scheduled}} تسجيل(ات) مبرمجة حتى تعاود تحل التطبيق.",
+            "CONFIRM": "وقّف وسد",
+            "STAY": "كمّل التسجيل"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "مجلد التسجيل المختار ما صالحش ولا ما يمكنش تكتب فيه.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "هاد صيغة البث ما مدعوماًش لتسجيل DVR.",
+            "DVR_MISSED_SCHEDULE": "سالات وقت البث المبرمجة قبل ما يبدا التسجيل.",
+            "DVR_PLAYLIST_NOT_FOUND": "قائمة التشغيل ديال هاد التسجيل المبرمج ما بقاتش موجودة.",
+            "DVR_STREAM_UNREACHABLE": "ما قدرناش نتّاصْلو بالبث المباشر.",
+            "DVR_WRITE_FAILED": "ما قدرناش نكتبو ملف التسجيل فالقرص.",
+            "DVR_SCHEDULE_INVALID_RANGE": "المجال الزمني ديال التسجيل ما صالحش ولا ديجا سالا."
         }
     }
 }

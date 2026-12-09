@@ -2,6 +2,7 @@ const mockShowMessageBox = jest.fn(() => Promise.resolve({ response: 0 }));
 const mockInitDatabase = jest.fn();
 const mockResetStaleDownloads = jest.fn();
 const mockReconcileStaleRecordings = jest.fn();
+const mockDvrSchedulerStart = jest.fn();
 const mockTraceStartupPhase = jest.fn();
 const mockHasPendingContentTitleFtsBuild = jest.fn(() => false);
 const mockStartContentTitleFtsBuild = jest.fn(() => Promise.resolve());
@@ -23,6 +24,11 @@ jest.mock('../events/database/downloads.events', () => ({
 }));
 jest.mock('../events/database/recording-recovery', () => ({
     reconcileStaleRecordings: mockReconcileStaleRecordings,
+}));
+jest.mock('../services/dvr-scheduler.service', () => ({
+    dvrSchedulerService: {
+        start: mockDvrSchedulerStart,
+    },
 }));
 jest.mock('../services/debug-trace', () => ({
     traceStartupPhase: mockTraceStartupPhase,
@@ -61,6 +67,10 @@ describe('finishStartupAfterFirstLoad', () => {
         ]);
         expect(mockResetStaleDownloads).toHaveBeenCalledTimes(1);
         expect(mockReconcileStaleRecordings).toHaveBeenCalledTimes(1);
+        expect(mockDvrSchedulerStart).toHaveBeenCalledTimes(1);
+        expect(
+            mockReconcileStaleRecordings.mock.invocationCallOrder[0]
+        ).toBeLessThan(mockDvrSchedulerStart.mock.invocationCallOrder[0]);
         expect(mockShowMessageBox).not.toHaveBeenCalled();
         // Nothing deferred: the worker is not started for it.
         expect(mockStartContentTitleFtsBuild).not.toHaveBeenCalled();
@@ -98,6 +108,7 @@ describe('finishStartupAfterFirstLoad', () => {
         expect(mockInitDatabase).toHaveBeenCalledTimes(4);
         expect(mockResetStaleDownloads).not.toHaveBeenCalled();
         expect(mockReconcileStaleRecordings).not.toHaveBeenCalled();
+        expect(mockDvrSchedulerStart).not.toHaveBeenCalled();
         expect(mockShowMessageBox).toHaveBeenCalledWith(
             expect.objectContaining({ type: 'error' })
         );
