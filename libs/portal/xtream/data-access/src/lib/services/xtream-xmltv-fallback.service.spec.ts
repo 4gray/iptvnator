@@ -172,6 +172,57 @@ describe('XtreamXmltvFallbackService', () => {
         }
     );
 
+    it.each([
+        [true, 'error', 'error', 'xmltv'],
+        [true, null, 'error', 'provider'],
+        [true, 'error', 'abort', 'abort'],
+        [true, 'abort', null, 'abort'],
+        [false, null, 'abort', 'abort'],
+        [false, null, 'error', 'provider'],
+        [false, null, null, null],
+    ] as const)(
+        'preserves errors and cancellation with no name recovery (uploaded: %s, XMLTV: %s, provider: %s)',
+        async (preferUploaded, xmltvFailure, providerFailure, expected) => {
+            const service = makeService();
+            const errors = {
+                xmltv: new Error('Synthetic guide read failed'),
+                provider: new Error('Synthetic provider read failed'),
+                abort: new DOMException('Synthetic request cancelled', 'AbortError'),
+            };
+            bridge.getEpgChannels.mockResolvedValue({ channels: [] });
+            bridge.getChannelPrograms.mockImplementation(async () => {
+                if (xmltvFailure) {
+                    throw errors[xmltvFailure === 'abort' ? 'abort' : 'xmltv'];
+                }
+                return [];
+            });
+            const fetchProvider = jest.fn(async () => {
+                if (providerFailure) {
+                    throw errors[providerFailure === 'abort' ? 'abort' : 'provider'];
+                }
+                return [];
+            });
+            const result = service.resolveCurrentEpg({
+                epgChannelId: 'synthetic.unmatched',
+                channelName: 'Synthetic Unmatched',
+                preferUploaded,
+                fetchProvider,
+                signal: new AbortController().signal,
+            });
+
+            if (expected) await expect(result).rejects.toBe(errors[expected]);
+            else await expect(result).resolves.toEqual([]);
+            if (preferUploaded && xmltvFailure === 'abort') {
+                expect(fetchProvider).not.toHaveBeenCalled();
+            } else {
+                expect(fetchProvider).toHaveBeenCalledTimes(1);
+            }
+            if (!preferUploaded && providerFailure === 'abort') {
+                expect(bridge.getChannelPrograms).not.toHaveBeenCalled();
+            }
+        }
+    );
+
     it('queries the XMLTV schedule in the provider clock with a display offset', async () => {
         const now = Date.parse('2026-05-07T20:00:00Z');
         const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
@@ -751,6 +802,48 @@ describe('XtreamXmltvFallbackService', () => {
         await expect(service.findChannelIdsByName(names)).resolves.toEqual({
             'samplesport2hd': 'field.unique',
         });
+    });
+
+    it('skips blank and quality-only provider names without reading the guide', async () => {
+        const service = makeService();
+        await expect(
+            service.findChannelIdsByName([null, undefined, '', ' ', 'HD', '---'])
+        ).resolves.toEqual({});
+        expect(bridge.getEpgChannels).not.toHaveBeenCalled();
+    });
+
+    it('retries the name index after a failed guide read', async () => {
+        const service = makeService();
+        bridge.getEpgChannels
+            .mockRejectedValueOnce(new Error('Synthetic index unavailable'))
+            .mockResolvedValueOnce({
+                channels: [{ id: 'synthetic.guide', displayName: 'Synthetic Guide' }],
+            });
+        await expect(service.findChannelIdsByName(['Synthetic Guide'])).resolves.toEqual({});
+        await expect(service.findChannelIdsByName(['Synthetic Guide'])).resolves.toEqual({
+            'synthetic guide': 'synthetic.guide',
+        });
+        expect(bridge.getEpgChannels).toHaveBeenCalledTimes(2);
+    });
+
+    it('discards programme availability from before a completed XMLTV import', async () => {
+        const service = makeService();
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: ['synthetic.a', 'synthetic.b'].map((id) => ({
+                id,
+                displayName: 'Synthetic Shared',
+            })),
+        });
+        let finish!: (value: Record<string, EpgProgram | null>) => void;
+        bridge.getCurrentProgramsBatch.mockReturnValue(new Promise((resolve) => {
+            finish = resolve;
+        }));
+        const result = service.findChannelIdsByName(['Synthetic Shared']);
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+        reportProgress?.({ status: 'complete' });
+        finish({});
+        await expect(result).resolves.toEqual({});
     });
 
     it('shares the pending name-index read and caches the normalized index for a source revision', async () => {
