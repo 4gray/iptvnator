@@ -3,6 +3,8 @@ import {
     Component,
     computed,
     effect,
+    ElementRef,
+    inject,
     input,
     output,
     signal,
@@ -34,10 +36,8 @@ import { WebVideoFitController } from './web-video-fit-controller';
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-video-fit"
-                [style.color]="
-                    mode() === 'original'
-                        ? null
-                        : 'var(--pc-accent-violet, #b599ff)'
+                [class.player-controls__button--modified]="
+                    mode() !== 'original'
                 "
                 [matMenuTriggerFor]="menu"
                 [attr.aria-label]="
@@ -92,6 +92,9 @@ import { WebVideoFitController } from './web-video-fit-controller';
             color: var(--pc-text, #e7ecf3);
             app-region: no-drag;
         }
+        button[mat-icon-button].player-controls__button--modified {
+            color: var(--pc-accent-violet, #b599ff);
+        }
         button:focus-visible {
             outline: 2px solid var(--pc-text, #e7ecf3);
             outline-offset: -2px;
@@ -99,6 +102,8 @@ import { WebVideoFitController } from './web-video-fit-controller';
     `,
 })
 export class PlayerVideoFitComponent {
+    private readonly host =
+        inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     readonly surface = input<HTMLElement | null>(null);
     readonly owner = input<HTMLElement | null>(null);
     readonly floating = input(false);
@@ -112,6 +117,17 @@ export class PlayerVideoFitComponent {
     );
 
     constructor() {
+        effect(() => {
+            // Vendor fullscreen owns the tech video's parent, not the Angular shell.
+            const parent = this.video()?.parentElement;
+            if (
+                this.floating() &&
+                parent &&
+                this.host.parentElement !== parent
+            ) {
+                parent.append(this.host);
+            }
+        });
         effect(() => {
             const owner = this.owner() ?? this.surface();
             untracked(() => this.fit.setOwner(owner));

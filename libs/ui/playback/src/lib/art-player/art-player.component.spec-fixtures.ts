@@ -10,7 +10,9 @@ export class MockArtplayer {
     readonly setting = { add: jest.fn() };
     readonly on = jest.fn();
     readonly off = jest.fn();
-    readonly destroy = jest.fn();
+    readonly destroy = jest.fn(() => {
+        (this.options['container'] as HTMLElement).replaceChildren();
+    });
     readonly toggle = jest.fn();
     readonly currentTime = 0;
     readonly duration = 0;

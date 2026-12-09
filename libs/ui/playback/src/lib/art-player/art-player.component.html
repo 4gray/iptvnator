@@ -20,7 +20,9 @@
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
         />
     } @else {
+        <!-- Vendor layers occupy z-index 10 through 120 inside the engine root. -->
         <app-player-video-fit
+            style="z-index: 130"
             [surface]="legacyFitSurface()"
             [owner]="fullscreenTarget() ?? playerRoot"
             [floating]="true"

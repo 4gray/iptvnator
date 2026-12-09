@@ -100,6 +100,37 @@ describe('ArtPlayerComponent', () => {
         }
     );
 
+    it('moves the legacy fit control with the engine root and reuses it after replacement', async () => {
+        createComponent({
+            url: 'https://example.test/one.mp4',
+            name: 'Example one',
+        });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const control = fixture.nativeElement.querySelector(
+            'app-player-video-fit'
+        ) as HTMLElement;
+        const first = artPlayerInstances[0];
+        expect(control.parentElement).toBe(first.template.$player);
+        try {
+            document.body.append(first.template.$player);
+            expect(control.isConnected).toBe(true);
+            fixture.componentRef.setInput('channel', {
+                url: 'https://example.test/two.mp4',
+                name: 'Example two',
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(control.parentElement).toBe(
+                artPlayerInstances[1].template.$player
+            );
+            fixture.destroy();
+            expect(control.isConnected).toBe(false);
+        } finally {
+            first.template.$player.remove();
+        }
+    });
+
     it.each(['channel', 'destroy', 'late entry'])(
         'closes legacy PiP on %s',
         (transition) => {

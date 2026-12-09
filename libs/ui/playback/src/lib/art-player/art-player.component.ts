@@ -191,8 +191,15 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             customType: sourceSession.customType,
         });
         this.player = player;
-        if (!this.sharedControls)
-            this.legacyFitSurface.set(player.template.$player);
+        if (!this.sharedControls) {
+            const surface = player.template.$player;
+            // Web fullscreen stays above app chrome and below CDK menus.
+            surface.style.setProperty(
+                '--art-fullscreen-web-index',
+                'calc(var(--app-z-overlay, 1000) - 1)'
+            );
+            this.legacyFitSurface.set(surface);
+        }
         sourceSession.attach(player);
 
         const videoSession = new ArtPlayerVideoSession({

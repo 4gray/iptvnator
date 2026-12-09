@@ -56,6 +56,35 @@ describe('PlayerVideoFitComponent', () => {
         expect(document.body.textContent).toContain('PLAYER_VIDEO_FIT.STRETCH');
     });
 
+    it('keeps floating controls inside the current vendor fullscreen root', async () => {
+        const first = document.createElement('div');
+        const replacement = document.createElement('div');
+        const video = document.createElement('video');
+        first.append(video);
+        owner.append(first, replacement);
+        document.body.append(owner);
+        fixture.componentRef.setInput('floating', true);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const control = fixture.nativeElement as HTMLElement;
+        expect(control.parentElement).toBe(first);
+        fixture.componentInstance.fit.select('crop');
+        try {
+            const nextVideo = document.createElement('video');
+            video.remove();
+            replacement.append(nextVideo);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(control.parentElement).toBe(replacement);
+            expect(nextVideo.style.objectFit).toBe('cover');
+            fixture.destroy();
+            expect(nextVideo.style.objectFit).toBe('');
+        } finally {
+            owner.remove();
+        }
+    });
+
     it('persists selected mode on fullscreen owner across component remount', () => {
         videoFitModes.set(owner, 'crop');
         fixture.componentRef.setInput(

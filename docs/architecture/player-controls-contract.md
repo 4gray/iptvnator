@@ -731,8 +731,14 @@ restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
 engine remounts in the session. No default choice is written on mount.
 Vendor-control opt-out retains a floating fit menu because it has no shared
 settings panel. ArtPlayer binds that menu to its engine-owned root, which stays
-attached to the video when vendor web fullscreen reparents it into the body;
-the Angular shell remains the remembered fit owner across engine replacement.
+attached to the video when vendor web fullscreen reparents it into the body.
+Floating controls stay in the current video's parent so both ArtPlayer and
+Video.js include them in vendor fullscreen. ArtPlayer places the control above
+vendor layers and uses the app overlay scale for web fullscreen, keeping the
+Material menu clickable. The Angular shell remains the remembered fit owner
+across engine replacement. Native HTML5 browser fullscreen exposes only browser
+controls; select image fit before entering, or use unified controls to change
+it within fullscreen.
 Native-view MPV retains compositor-safe in-dock chips.
 
 MPV captures `keepaspect` and `panscan` before the first explicit override,
