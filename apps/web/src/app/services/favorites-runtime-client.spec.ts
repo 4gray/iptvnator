@@ -1,3 +1,10 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+import type {
+    FavoriteEntry,
+    FavoriteLocalStore,
+} from '@iptvnator/shared/interfaces/favorites-sync';
+import { favoritesConsentKey } from './favorites-consent';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import type {
@@ -7,6 +14,7 @@ import type {
 import type { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
+    IndexedDbFavoriteLocalStore,
     FavoriteSupersededError,
     retireFavoriteSourceContext,
     observeFavoriteSourceRetirement,
@@ -14,7 +22,15 @@ import {
 import { createFavoritesRuntimeClient } from './favorites-runtime-client';
 import { FavoritesSyncRuntime } from './favorites-sync-runtime';
 
+beforeEach(() => {
+    jest.spyOn(
+        IndexedDbFavoriteLocalStore.prototype,
+        'serialize'
+    ).mockImplementation(async (change) => change());
+});
+
 afterEach(async () => {
+    setActivePersonalScope('shared');
     jest.restoreAllMocks();
     localStorage.clear();
     await prepareSourceConnection();
@@ -190,4 +206,164 @@ it('rejects context responses started before retirement and renews the runtime b
             playlist._id,
         ])
     ).toBe(false);
+});
+
+it('rejects a retired disabled-sync Xtream edit after an A-Default-A round trip', async () => {
+    const instanceId = 'synthetic-aba-instance';
+    const sourceId = 'synthetic-aba-source';
+    localStorage.setItem(
+        'iptvnator:source-server',
+        JSON.stringify({ apiUrl: 'https://synthetic.test/api', instanceId })
+    );
+    await prepareSourceConnection();
+    setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+    localStorage.setItem(
+        favoritesConsentKey()!,
+        JSON.stringify({
+            enabled: false,
+            generation: 'synthetic-generation',
+            deviceId: 'synthetic-device',
+        })
+    );
+    localStorage.setItem(
+        `iptvnator-server:${instanceId}:favorites-contexts-v1`,
+        JSON.stringify([
+            { sourceId, sourceIncarnation: 'first', provider: 'xtream' },
+        ])
+    );
+    const capabilities = {
+        isElectron: true,
+        supportsFavoritesStorage: true,
+        supportsXtreamSqliteDataSource: true,
+    } as RuntimeCapabilitiesService;
+    const locks = {
+        active: () => false,
+        withholdsEverything: () => false,
+        version: () => 0,
+    };
+    let saved: FavoriteEntry | undefined;
+    const writes = jest.fn();
+    const store: FavoriteLocalStore = {
+        pending: async () => [],
+        read: async () => saved?.record ?? null,
+        entries: async () => (saved ? [saved] : []),
+        mutate: async (address, update) => {
+            const record = update(saved?.record ?? null);
+            saved = { address, record };
+            writes(record);
+            return record;
+        },
+    };
+    const create = () => {
+        const value = createFavoritesRuntimeClient(
+            capabilities,
+            async () => ({ _id: sourceId }) as Playlist,
+            jest.fn(),
+            locks
+        );
+        Object.assign(value.client, { store });
+        return value;
+    };
+    const old = create();
+    let finish!: (value: unknown) => void;
+    let started!: () => void;
+    const resolving = new Promise<void>((resolve) => (started = resolve));
+    const raw = {
+        getContentByXtreamId: jest.fn(() => {
+            started();
+            return new Promise((resolve) => (finish = resolve));
+        }),
+    } as unknown as IXtreamDataSource;
+    const pending = old.xtreamAdapter.invoke(raw, 'addFavorite', [
+        { id: 42, providerId: 42, type: 'movie' },
+        sourceId,
+    ]);
+    await resolving;
+    setActivePersonalScope('shared');
+    setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+    const incoming = create();
+    await incoming.client.setLocal(
+        sourceId,
+        { provider: 'xtream', kind: 'movie', id: '42' },
+        false
+    );
+    finish({ id: 42, xtream_id: 42, type: 'movie', title: 'Synthetic movie' });
+    await expect(pending).rejects.toBeInstanceOf(FavoriteSupersededError);
+    expect(old.client.options.profileActive?.()).toBe(false);
+    expect(incoming.client.options.profileActive?.()).toBe(true);
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(saved?.record.local?.member).toBe(false);
+});
+
+it('persists and shares an unverified namespace, binds it on recovery and retires it before source reuse', async () => {
+    const instanceId = 'synthetic-offline-instance';
+    const sourceId = 'synthetic-offline-source';
+    localStorage.setItem(
+        'iptvnator:source-server',
+        JSON.stringify({
+            apiUrl: 'https://synthetic.test/api',
+            instanceId,
+        })
+    );
+    await prepareSourceConnection();
+    localStorage.setItem(
+        `iptvnator-server:${instanceId}:favorites-consent-v1`,
+        JSON.stringify({
+            enabled: true,
+            generation: 'synthetic-consent',
+            deviceId: 'synthetic-device',
+        })
+    );
+    const create = () =>
+        createFavoritesRuntimeClient(
+            {
+                isElectron: true,
+                supportsFavoritesStorage: true,
+                supportsXtreamSqliteDataSource: true,
+            } as RuntimeCapabilitiesService,
+            async () => ({ _id: sourceId }) as Playlist,
+            jest.fn(),
+            {
+                active: () => false,
+                withholdsEverything: () => false,
+                version: () => 0,
+            }
+        ).client;
+    const first = create();
+    const sibling = create();
+    for (const client of [first, sibling])
+        jest.spyOn(client.options, 'request').mockRejectedValue(
+            new Error(
+                "Error invoking remote method 'SOURCE_SYNC:REQUEST': Error: SOURCE_SYNC.OFFLINE"
+            )
+        );
+    const [a, b] = await Promise.all([
+        first.prepareSource(sourceId, 'xtream'),
+        sibling.prepareSource(sourceId, 'xtream'),
+    ]);
+    expect(a).toEqual(b);
+    expect(a.unverified).toBe(true);
+    const restarted = create();
+    expect(restarted.contexts.get(sourceId)).toEqual(a);
+    jest.spyOn(restarted.options, 'request').mockResolvedValue({
+        status: 200,
+        body: {
+            sourceId,
+            sourceIncarnation: 'synthetic-server-incarnation',
+            provider: 'xtream',
+        },
+    });
+    const bound = await restarted.context(sourceId);
+    expect(bound).toEqual({
+        sourceId,
+        sourceIncarnation: a.sourceIncarnation,
+        provider: 'xtream',
+        serverIncarnation: 'synthetic-server-incarnation',
+    });
+    expect(create().contexts.get(sourceId)).toEqual(bound);
+    retireFavoriteSourceContext(instanceId, sourceId);
+    expect(create().contexts.has(sourceId)).toBe(false);
+    await expect(restarted.context(sourceId)).rejects.toThrow(
+        FavoriteSupersededError
+    );
 });

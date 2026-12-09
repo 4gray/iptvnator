@@ -13,6 +13,7 @@ import {
     normalizeXtreamContentTypes,
     XtreamContentType,
     ContentMetadataPatch,
+    type ElectronBridgeXtreamDeferredLiveHistory,
     PlaybackPositionData,
     PlaylistMeta,
     XtreamPendingRestoreState,
@@ -30,6 +31,7 @@ import {
 import {
     DbCategoryType,
     IXtreamDataSource,
+    XtreamPlayedContent,
     XtreamCollectionRef,
     xtreamCollectionId,
     mapCategoryTypeToDbType,
@@ -490,9 +492,13 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     // =========================================================================
 
     async getFavorites(
-        playlistId: string
+        playlistId: string,
+        _hydrate?: boolean,
+        strict = false
     ): Promise<import('./xtream-data-source.interface').XtreamFavoriteItem[]> {
-        return this.dbService.getFavorites(playlistId);
+        return strict
+            ? this.dbService.getFavoritesOrThrow(playlistId)
+            : this.dbService.getFavorites(playlistId);
     }
 
     async addFavorite(
@@ -511,10 +517,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         contentId: XtreamCollectionRef,
         playlistId: string
     ): Promise<void> {
-        await this.dbService.removeFromFavorites(
+        const removed = await this.dbService.removeFromFavorites(
             xtreamCollectionId(contentId),
             playlistId
         );
+        if (!removed) throw new Error('Favorite could not be removed');
     }
 
     async isFavorite(
@@ -543,13 +550,23 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     async addRecentItem(
         contentId: XtreamCollectionRef,
         playlistId: string,
-        backdropUrl?: string
+        backdropUrl?: string,
+        _playedContent?: XtreamPlayedContent,
+        viewedAt?: string
     ): Promise<void> {
         await this.dbService.addRecentItem(
             xtreamCollectionId(contentId),
             playlistId,
-            backdropUrl
+            backdropUrl,
+            ...(viewedAt === undefined ? [] : [viewedAt])
         );
+    }
+
+    deferLiveHistory(
+        playlistId: string,
+        item: ElectronBridgeXtreamDeferredLiveHistory
+    ): Promise<boolean> {
+        return this.dbService.deferLiveHistory(playlistId, item);
     }
 
     async removeRecentItem(
@@ -576,16 +593,25 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         contentType?: 'live' | 'movie' | 'series',
         identity?: ContentMetadataPatch,
         categoryId?: number,
-        excludeLocked?: boolean
+        excludeLocked?: boolean,
+        fallbackToUniqueCategory?: boolean
     ): Promise<XtreamContentItem | null> {
-        if (categoryId !== undefined || excludeLocked) {
+        if (
+            categoryId !== undefined ||
+            excludeLocked ||
+            fallbackToUniqueCategory
+        ) {
             return this.dbService.getContentByXtreamId(
                 xtreamId,
                 playlistId,
                 contentType,
                 identity,
                 categoryId,
-                ...(excludeLocked ? [true] : [])
+                ...(fallbackToUniqueCategory
+                    ? ([excludeLocked, true] as const)
+                    : excludeLocked
+                      ? [true]
+                      : [])
             );
         }
         return this.dbService.getContentByXtreamId(

@@ -257,8 +257,9 @@ handler as the header Back.
   the previous portal's list must never match), then locates the channel in
   the full ITV channel list cache — `get_ordered_list` is server-paged, so
   the row may sit on any page of its genre — selects that genre (`'*'` for a
-  channel without one), expands the rail and plays it. While the list loads it
-  waits (the cache turning ready re-runs the effect); a portal that cannot
+  channel without one), expands the rail and plays it. A saved channel in a
+  hidden genre plays over the visible All list. The exact lookup checks parental
+  locks again before deferred playback starts. While the list loads it waits (the cache turning ready re-runs the effect); a portal that cannot
   serve a full list (`itvFullListUnsupported`, the cache's reactive
   unsupported set), a load that fails transiently (the cache only arms a
   retry cooldown and changes no signal, so the flow awaits the preload
@@ -308,7 +309,10 @@ handler as the header Back.
   toolbar through the panels' `[epgToolbarAction]` content slot beside the
   channel name (the "where is this from" answer sits on the now-playing
   surface and survives the collapsed state; it is absent for radio, which
-  has no EPG panel, and without EPG support), and an "Open in <playlist>"
+  has no EPG panel, and without EPG support). The toolbar uses the kit's
+  compact secondary button. Its visible label can end in an ellipsis while
+  its accessible label and tooltip retain the full display label. The other
+  surface is an "Open in <playlist>"
   entry in `app-global-favorites-list`'s row context menu
   (`openInPlaylistRequested`), which also covers radio rows and rows that
   are not playing. Both label with `playlistDisplayLabel` (a stored playlist
@@ -534,3 +538,58 @@ provider kind/ID and known content identity define that
 lifetime; display-name and category hints do not reset it. A real source edit or
 identity change still creates a fresh detail context. Pending source loads keep
 the existing request-owner fence before applying any store changes.
+
+
+## Global favorite channel folders
+
+Folder metadata and assignments live in a versioned document owned by
+`FavoriteChannelFoldersService`. Electron persists it through the existing
+SQLite app-state bridge when available. Browser/PWA uses `USER_DATA_STORAGE`.
+The connected profile has its own document, and folder organization is local to
+the device. The existing provider membership stores, favorite ordering, and
+optional favorite synchronization still own their respective data.
+Browser writes serialize across tabs. On HTTP origins without Web Locks, a
+dedicated IndexedDB connection holds exclusive ownership through the write.
+
+The assignment key contains the source kind, playlist ID and channel identity.
+For M3U, it stores a SHA-256 digest of the URL used to identify the favorite.
+Xtream uses the provider stream ID. Stalker uses the provider ID and distinguishes
+live and radio. Typed Stalker rows keep the same identity when another favorite
+with the same provider ID is added or removed. An old standalone order entry for
+the shared ID retains their group position and within-source order until the user
+reorders the rows. Legacy Stalker favorites without provider IDs can be cleared by
+matching their stored snapshots. A missing folder document is the existing flat
+list. Creating a folder, moving saved channels, and deleting a folder write only
+the folder document.
+Deleting a folder clears all its assignments in the same write.
+
+Adding directly to a folder writes a pending marker before asking the provider
+to save membership. The view publishes the folder change after both writes
+succeed. A failed or interrupted final write leaves the favorite unfiled and a
+retry checks membership before saving. A failed membership read stops the
+operation before saving and leaves the dialog open for another attempt.
+Folder choice and multi-select are independent of the playing channel. Reordering
+a filtered folder places the reordered channels back into their slots in the
+source scope’s full list. The collection header stays mounted above its content
+when switching between Live TV, Movies and Series, so the content-type toggle
+keeps its keyboard focus. On phones the channel list is capped to leave room
+for the player.
+Desktop drops highlight the destination and confirm the move with a brief CSS
+effect that becomes a static highlight with reduced motion.
+
+## Global favorite movie and series lists
+
+`FavoriteVodListsService` keeps lists of favorite movies and series in its own
+versioned document (`global-favorite-vod-lists-v1`, suffixed per household
+profile), stored and locked like the folder document. Memberships map a title
+key to list ids, because a title can be in several lists. The key is the source
+kind, playlist ID, movie or series kind and the provider's own id (Stalker uses
+`stalkerFavoriteReference` and adds the series mode when it is embedded or
+lazy, since one id can serve several modes), with no credentials; M3U favorites are channels
+and have no list key. Lists are a label over favorites: removing or clearing
+favorites on the collection page forgets the removed titles' memberships, and
+the Xtream and Stalker favorite stores report detail-page adds and removals
+through `FavoriteChannelMembershipEvents` (title changes carry `contentType`;
+the folder service ignores them), which forget them too. Deleting a list
+clears it from every
+membership in the same write. Empty memberships are not stored.

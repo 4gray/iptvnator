@@ -1,4 +1,10 @@
 import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from '@iptvnator/services/profiles/active-scope';
+import { captureHistoryOwner } from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
     favoriteReferenceKey,
     stalkerFavoriteReference,
 } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -13,8 +19,10 @@ import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { firstValueFrom, map } from 'rxjs';
 import {
     DatabaseService,
+    missingXtreamLiveFavoriteId,
     PlaylistsService,
     RuntimeCapabilitiesService,
+    SourceActivityService,
     USER_DATA_STORAGE,
 } from '@iptvnator/services';
 import {
@@ -42,8 +50,16 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamFavoriteItem,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    matchStalkerFavoriteRows,
+    stalkerFavoriteRowIdentity,
+} from './stalker-favorite-identity';
 
-const GLOBAL_FAVORITES_ORDER_KEY = 'global-favorites-channel-order-v1';
+function favoritesOrderKey(): string {
+    const key = 'global-favorites-channel-order-v1';
+    const scope = activePersonalScope();
+    return scope === 'shared' ? key : `${key}:${scope}`;
+}
 
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -63,6 +79,7 @@ export class UnifiedFavoritesDataService {
     private readonly playlistsService = inject(PlaylistsService);
     private readonly translate = inject(TranslateService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly activity = inject(SourceActivityService);
     private readonly xtreamDataSource = inject(XTREAM_DATA_SOURCE);
     private readonly userDataStorage = inject(USER_DATA_STORAGE);
 
@@ -77,18 +94,28 @@ export class UnifiedFavoritesDataService {
         return this.getAllFavorites();
     }
 
-    async addFavorite(item: UnifiedCollectionItem): Promise<void> {
+    /** A failed read cannot establish that it is safe to add membership. */
+    getPlaylistFavoritesForMembership(
+        playlistId: string,
+        sourceType: UnifiedCollectionItem['sourceType']
+    ): Promise<UnifiedCollectionItem[]> {
+        return this.getPlaylistFavorites(playlistId, sourceType, true);
+    }
+
+    async addFavorite(item: UnifiedCollectionItem): Promise<boolean> {
         switch (item.sourceType) {
             case 'm3u':
                 await this.addM3uFavorite(item);
                 break;
             case 'xtream':
-                await this.addXtreamFavorite(item);
-                break;
+                return this.writeXtreamFavorite(item, (current) =>
+                    this.addXtreamFavorite(item, current)
+                );
             case 'stalker':
                 await this.addStalkerFavorite(item);
                 break;
         }
+        return true;
     }
 
     /** A reused provider ID alone cannot determine a recent row's favorite status. */
@@ -112,7 +139,7 @@ export class UnifiedFavoritesDataService {
         );
     }
 
-    async removeFavorite(item: UnifiedCollectionItem): Promise<void> {
+    async removeFavorite(item: UnifiedCollectionItem): Promise<boolean> {
         switch (item.sourceType) {
             case 'm3u': {
                 await this.transformM3uFavorites(item.playlistId, (current) =>
@@ -124,36 +151,10 @@ export class UnifiedFavoritesDataService {
                 );
                 break;
             }
-            case 'xtream': {
-                const electron = await this.xtreamFavoritesBridge(
-                    item.playlistId
+            case 'xtream':
+                return this.writeXtreamFavorite(item, (current) =>
+                    this.removeXtreamFavorite(item, current)
                 );
-                if (electron) {
-                    const target =
-                        item.favoriteId != null
-                            ? { favoriteId: item.favoriteId }
-                            : item.contentId;
-                    if (target != null)
-                        await electron.dbRemoveFavorite(
-                            target,
-                            item.playlistId
-                        );
-                    return;
-                }
-                if (item.contentId == null && item.xtreamId == null) return;
-                await this.xtreamDataSource.removeFavorite(
-                    {
-                        id: item.contentId ?? item.xtreamId!,
-                        providerId: item.xtreamId,
-                        type: item.contentType,
-                        ...(item.xtreamIdentity
-                            ? { identity: item.xtreamIdentity }
-                            : {}),
-                    },
-                    item.playlistId
-                );
-                break;
-            }
             case 'stalker': {
                 const sourceItemId = item.stalkerId ?? item.uid.split('::')[2];
                 await firstValueFrom(
@@ -166,6 +167,7 @@ export class UnifiedFavoritesDataService {
                 break;
             }
         }
+        return true;
     }
 
     private async addM3uFavorite(item: UnifiedCollectionItem): Promise<void> {
@@ -179,20 +181,97 @@ export class UnifiedFavoritesDataService {
         );
     }
 
-    private async addXtreamFavorite(
-        item: UnifiedCollectionItem
-    ): Promise<void> {
-        const contentId =
-            item.contentId ??
-            (item.xtreamId != null
-                ? await this.resolveXtreamContentId(item)
-                : null);
+    private isSqliteLive(item: UnifiedCollectionItem): boolean {
+        return (
+            item.contentType === 'live' &&
+            this.runtime.supportsXtreamSqliteDataSource
+        );
+    }
 
+    private writeXtreamFavorite(
+        item: UnifiedCollectionItem,
+        write: (current: () => boolean) => Promise<boolean | void>
+    ): Promise<boolean> {
+        const current = captureHistoryOwner(
+            sourceConnection()?.instanceId,
+            item.playlistId,
+            () => sourceConnection()?.instanceId,
+            'favorites'
+        );
+        const run = async () => {
+            if (!current()) return false;
+            const saved = await write(current);
+            return saved !== false && current();
+        };
+        return this.isSqliteLive(item)
+            ? this.activity.runWhenIdle(item.playlistId, run)
+            : run();
+    }
+
+    private async removeXtreamFavorite(
+        item: UnifiedCollectionItem,
+        current: () => boolean
+    ): Promise<boolean | void> {
+        const electron = await this.xtreamFavoritesBridge(item.playlistId);
+        if (electron) {
+            const target = await this.xtreamFavoriteRemovalTarget(item);
+            if (target == null || !current()) return false;
+            const result = await electron.dbRemoveFavorite(
+                target,
+                item.playlistId
+            );
+            if (result?.success === false)
+                throw new Error('Favorite could not be removed');
+            return;
+        }
+        if (!current() || (item.contentId == null && item.xtreamId == null))
+            return;
+        await this.xtreamDataSource.removeFavorite(
+            {
+                id: item.contentId ?? item.xtreamId!,
+                providerId: item.xtreamId,
+                type: item.contentType,
+                ...(item.xtreamIdentity
+                    ? { identity: item.xtreamIdentity }
+                    : {}),
+            },
+            item.playlistId
+        );
+    }
+
+    private async xtreamFavoriteRemovalTarget(item: UnifiedCollectionItem) {
+        if (item.favoriteId != null) return { favoriteId: item.favoriteId };
+        const contentId = await this.xtreamFavoriteContentId(item);
+        if (contentId != null || !this.isSqliteLive(item)) return contentId;
+        // A startup replacement can drop the recent item's Live TV row while
+        // retaining its favorite. Use the same filtered source read as Favorites.
+        const favorites = await this.dbService.getFavorites(item.playlistId);
+        const favoriteId = missingXtreamLiveFavoriteId(
+            favorites,
+            item.xtreamId
+        );
+        return favoriteId == null ? null : { favoriteId };
+    }
+
+    private async xtreamFavoriteContentId(item: UnifiedCollectionItem) {
+        // Collection rows can still contain their pre-refresh SQLite ID.
+        if (this.isSqliteLive(item) && item.xtreamId != null)
+            return this.resolveXtreamContentId(item);
+        return item.contentId ?? this.resolveXtreamContentId(item);
+    }
+
+    private async addXtreamFavorite(
+        item: UnifiedCollectionItem,
+        current: () => boolean
+    ): Promise<void> {
+        const contentId = await this.xtreamFavoriteContentId(item);
+        if (!current()) return;
         if (contentId == null) {
             throw new Error('Favorite could not be saved');
         }
 
         const electron = await this.xtreamFavoritesBridge(item.playlistId);
+        if (!current()) return;
         if (!electron) {
             await this.xtreamDataSource.addFavorite(
                 {
@@ -261,17 +340,26 @@ export class UnifiedFavoritesDataService {
             added_at: new Date().toISOString(),
         };
 
-        await firstValueFrom(
+        const updated = await firstValueFrom(
             this.playlistsService.addPortalFavorite(item.playlistId, favorite)
         );
+        if (updated?.favorites) {
+            this.store.dispatch(
+                PlaylistActions.updatePlaylistMeta({
+                    persist: false,
+                    playlist: {
+                        _id: item.playlistId,
+                        favorites: updated.favorites,
+                    } as PlaylistMeta,
+                })
+            );
+        }
     }
 
-    async clearFavorites(items: UnifiedCollectionItem[]): Promise<void> {
-        if (items.length === 0) {
-            return;
-        }
+    async clearFavorites(items: UnifiedCollectionItem[]): Promise<boolean> {
+        if (items.length === 0) return true;
 
-        await Promise.all([
+        const [, clearedXtream] = await Promise.all([
             this.clearM3uFavorites(
                 items.filter((item) => item.sourceType === 'm3u')
             ),
@@ -282,6 +370,7 @@ export class UnifiedFavoritesDataService {
                 items.filter((item) => item.sourceType === 'stalker')
             ),
         ]);
+        return clearedXtream;
     }
 
     async reorder(
@@ -313,40 +402,27 @@ export class UnifiedFavoritesDataService {
             options.playlistId &&
             options.portalType === 'stalker'
         ) {
+            const rows = items.filter(
+                (item) =>
+                    item.sourceType === 'stalker' &&
+                    item.playlistId === options.playlistId
+            );
+            const shared = this.favoriteSync.active();
             await firstValueFrom(
                 this.playlistsService.transformPlaylistFavorites(
                     options.playlistId,
                     (current) => {
                         const currentFavorites = current.filter(isStalkerItem);
-                        const favoritesById = new Map(
-                            currentFavorites.map((favorite) => [
-                                this.getStalkerFavoriteId(favorite),
-                                favorite,
-                            ])
+                        const reorderedFavorites = matchStalkerFavoriteRows(
+                            currentFavorites,
+                            rows,
+                            shared
                         );
-                        const reorderedFavorites = items
-                            .map(
-                                (item) =>
-                                    favoritesById.get(
-                                        this.getStalkerFavoriteId(item)
-                                    ) ?? null
-                            )
-                            .filter(
-                                (favorite): favorite is StalkerPortalItem =>
-                                    favorite !== null
-                            );
-                        const reorderedIds = new Set(
-                            reorderedFavorites.map((favorite) =>
-                                this.getStalkerFavoriteId(favorite)
-                            )
-                        );
+                        if (!reorderedFavorites.size) return current;
                         return [
                             ...reorderedFavorites,
                             ...currentFavorites.filter(
-                                (favorite) =>
-                                    !reorderedIds.has(
-                                        this.getStalkerFavoriteId(favorite)
-                                    )
+                                (favorite) => !reorderedFavorites.has(favorite)
                             ),
                             ...current.filter(
                                 (favorite) => !isStalkerItem(favorite)
@@ -358,6 +434,7 @@ export class UnifiedFavoritesDataService {
             return;
         }
 
+        const requireProfile = capturePersonalScopeGuard();
         const updates = this.buildXtreamPositionUpdates(items);
         const nativeSources = new Set<string>();
         let electron: Window['electron'] | undefined;
@@ -368,6 +445,7 @@ export class UnifiedFavoritesDataService {
                 electron = bridge;
             }
         }
+        requireProfile();
         const xtreamUpdates = updates.filter((update) =>
             nativeSources.has(update.playlist_id)
         );
@@ -386,6 +464,7 @@ export class UnifiedFavoritesDataService {
                 const merged = (await this.getSavedOrder()).map((uid) =>
                     subset.has(uid) ? reordered[index++] : uid
                 );
+                requireProfile();
                 await this.saveOrder([...merged, ...reordered.slice(index)]);
             }
             return;
@@ -439,35 +518,37 @@ export class UnifiedFavoritesDataService {
 
     private async clearXtreamFavorites(
         items: UnifiedCollectionItem[]
-    ): Promise<void> {
-        await Promise.all(items.map((item) => this.removeFavorite(item)));
+    ): Promise<boolean> {
+        const results = await Promise.all(
+            items.map((item) => this.removeFavorite(item))
+        );
+        return results.every((removed) => removed);
     }
 
     private async clearStalkerFavorites(
         items: UnifiedCollectionItem[]
     ): Promise<void> {
         const groupedItems = this.groupItemsByPlaylist(items);
+        const shared = this.favoriteSync.active();
 
         await Promise.all(
             Array.from(groupedItems.entries()).map(
                 async ([playlistId, playlistItems]) => {
-                    const targetIds = new Set(
-                        playlistItems.map((item) =>
-                            this.getStalkerFavoriteId(item)
-                        )
-                    );
-
                     await firstValueFrom(
                         this.playlistsService.transformPlaylistFavorites(
                             playlistId,
-                            (current) =>
-                                current.filter(
+                            (current) => {
+                                const selected = matchStalkerFavoriteRows(
+                                    current.filter(isStalkerItem),
+                                    playlistItems,
+                                    shared
+                                );
+                                return current.filter(
                                     (favorite) =>
                                         !isStalkerItem(favorite) ||
-                                        !targetIds.has(
-                                            this.getStalkerFavoriteId(favorite)
-                                        )
-                                )
+                                        !selected.has(favorite)
+                                );
+                            }
                         )
                     );
                 }
@@ -477,13 +558,14 @@ export class UnifiedFavoritesDataService {
 
     private async getPlaylistFavorites(
         playlistId: string,
-        portalType?: string
+        portalType?: string,
+        strict = false
     ): Promise<UnifiedCollectionItem[]> {
         if (portalType === 'xtream')
-            return this.getXtreamPlaylistFavorites(playlistId);
+            return this.getXtreamPlaylistFavorites(playlistId, strict);
         if (portalType === 'stalker')
-            return this.getStalkerPlaylistFavorites(playlistId);
-        return this.getM3uPlaylistFavorites(playlistId);
+            return this.getStalkerPlaylistFavorites(playlistId, strict);
+        return this.getM3uPlaylistFavorites(playlistId, strict);
     }
 
     private async getM3uFavorites(): Promise<UnifiedCollectionItem[]> {
@@ -498,25 +580,30 @@ export class UnifiedFavoritesDataService {
     }
 
     private async getM3uPlaylistFavorites(
-        id: string
+        id: string,
+        strict: boolean
     ): Promise<UnifiedCollectionItem[]> {
-        const meta = await this.getPlaylistMeta(id);
-        return meta ? this.extractM3uFavorites(meta) : [];
+        const meta = await this.getPlaylistMeta(id, strict);
+        return meta ? this.extractM3uFavorites(meta, strict) : [];
     }
 
     private async extractM3uFavorites(
-        meta: PlaylistMeta
+        meta: PlaylistMeta,
+        strict = false
     ): Promise<UnifiedCollectionItem[]> {
-        if (!meta.favorites?.length) return [];
+        if (!strict && !meta.favorites?.length) return [];
 
         let playlist: PlaylistWithChannels | undefined;
         try {
             playlist = (await firstValueFrom(
                 this.playlistsService.getPlaylistById(meta._id)
             )) as PlaylistWithChannels | undefined;
-        } catch {
+        } catch (error) {
+            if (strict) throw error;
             return [];
         }
+        if (strict && !playlist)
+            throw new Error('Favorite source is unavailable');
         if (playlist) playlist = await this.favoriteSync.project(playlist);
         const favoriteIds = ((playlist?.favorites ?? []) as string[]).map(
             String
@@ -597,13 +684,19 @@ export class UnifiedFavoritesDataService {
     }
 
     private async getXtreamPlaylistFavorites(
-        playlistId: string
+        playlistId: string,
+        strict = false
     ): Promise<UnifiedCollectionItem[]> {
         try {
-            const meta = await this.getPlaylistMeta(playlistId);
+            const meta = await this.getPlaylistMeta(playlistId, strict);
             if (!(await this.xtreamFavoritesBridge(playlistId))) {
-                const rows =
-                    await this.xtreamDataSource.getFavorites(playlistId);
+                const rows = strict
+                    ? await this.xtreamDataSource.getFavorites(
+                          playlistId,
+                          false,
+                          true
+                      )
+                    : await this.xtreamDataSource.getFavorites(playlistId);
                 return this.applyOrder(
                     rows.map((row) => ({
                         ...this.mapXtreamContentItem(
@@ -621,7 +714,9 @@ export class UnifiedFavoritesDataService {
                 );
             }
 
-            const rows = await this.dbService.getFavorites(playlistId);
+            const rows = strict
+                ? await this.dbService.getFavoritesOrThrow(playlistId)
+                : await this.dbService.getFavorites(playlistId);
             return (rows as unknown as XtreamFavoriteRow[]).map((r) => ({
                 ...this.mapXtreamRow(r),
                 playlistId,
@@ -630,7 +725,8 @@ export class UnifiedFavoritesDataService {
                     meta?.xtreamContentTypes
                 ).includes(xtreamContentType(r.type)),
             }));
-        } catch {
+        } catch (error) {
+            if (strict) throw error;
             return [];
         }
     }
@@ -642,25 +738,37 @@ export class UnifiedFavoritesDataService {
             return null;
         }
 
-        if (!(await this.xtreamFavoritesBridge(item.playlistId))) {
-            const content = await this.xtreamDataSource.getContentByXtreamId(
-                item.xtreamId,
-                item.playlistId,
-                item.contentType
-            );
-            return content?.id ?? item.xtreamId;
-        }
-
-        const content = await this.dbService.getContentByXtreamId(
+        const args: Parameters<DatabaseService['getContentByXtreamId']> = [
             item.xtreamId,
             item.playlistId,
             item.contentType,
-            ...(item.xtreamIdentity?.tmdbId != null ||
-            item.xtreamIdentity?.releaseYear != null
-                ? [item.xtreamIdentity]
-                : [])
-        );
+        ];
+        const categoryRowId = item.xtreamCategoryRowId ?? item.categoryId;
+        if (this.isSqliteLive(item) && typeof categoryRowId === 'number') {
+            args[4] = categoryRowId;
+            args[6] = true;
+        }
+        if (!(await this.xtreamFavoritesBridge(item.playlistId))) {
+            const content = await this.xtreamDataSource.getContentByXtreamId(
+                ...args
+            );
+            if (content) return content.id;
+            if (
+                args[6] &&
+                !(await this.xtreamDataSource.supportsPortableFavorites?.(
+                    item.playlistId
+                ))
+            )
+                return null;
+            return item.xtreamId;
+        }
 
+        if (
+            item.xtreamIdentity?.tmdbId != null ||
+            item.xtreamIdentity?.releaseYear != null
+        )
+            args[3] = item.xtreamIdentity;
+        const content = await this.dbService.getContentByXtreamId(...args);
         return content?.id ?? null;
     }
 
@@ -735,41 +843,55 @@ export class UnifiedFavoritesDataService {
     }
 
     private async getStalkerPlaylistFavorites(
-        id: string
+        id: string,
+        strict: boolean
     ): Promise<UnifiedCollectionItem[]> {
-        const meta = await this.getPlaylistMeta(id);
-        return meta ? this.extractStalkerFavorites(meta) : [];
+        const meta = await this.getPlaylistMeta(id, strict);
+        return meta ? this.extractStalkerFavorites(meta, strict) : [];
     }
 
     private async extractStalkerFavorites(
-        meta: PlaylistMeta
+        meta: PlaylistMeta,
+        strict = false
     ): Promise<UnifiedCollectionItem[]> {
-        if (!meta.favorites?.length) return [];
+        if (!strict && !meta.favorites?.length) return [];
         let playlist: Playlist | undefined;
         try {
             await this.playlistsService.preparePortalFavoriteActions();
             playlist = (await firstValueFrom(
                 this.playlistsService.getPlaylistById(meta._id)
             )) as Playlist | undefined;
-        } catch {
+        } catch (error) {
+            if (strict) throw error;
             return [];
         }
+        if (strict && !playlist)
+            throw new Error('Favorite source is unavailable');
         if (playlist) playlist = await this.favoriteSync.project(playlist);
         if (playlist) playlist = this.stalkerMetadata.project(playlist);
         const favs = Array.isArray(playlist?.favorites)
             ? playlist.favorites.filter(isStalkerItem)
             : [];
+        const shared = this.favoriteSync.active();
 
         return favs.map((fav, index) => {
-            const ct = extractStalkerItemType(fav);
-            const isRadio = isStalkerRadioItem(fav);
-            const stalkerId = extractStalkerItemId(fav, meta._id, index);
+            const { kind, providerId, rowId } = stalkerFavoriteRowIdentity(
+                fav,
+                shared
+            );
+            const isRadio = kind === 'radio' || isStalkerRadioItem(fav);
+            const ct =
+                kind === 'live' || isRadio
+                    ? 'live'
+                    : extractStalkerItemType(fav);
+            const stalkerId =
+                providerId ?? extractStalkerItemId(fav, meta._id, index);
             const poster = extractStalkerItemPoster(fav) || null;
             return {
                 uid: buildCollectionUid(
                     'stalker',
                     meta._id,
-                    this.getStalkerFavoriteId(fav) || stalkerId
+                    rowId ?? extractStalkerItemId(fav)
                 ),
                 name:
                     extractStalkerItemTitle(fav) ||
@@ -783,7 +905,7 @@ export class UnifiedFavoritesDataService {
                     meta.title ||
                     meta.filename ||
                     this.translate.instant(
-                        'WORKSPACE.DASHBOARD.STALKER_PORTAL'
+                        'WORKSPACE.SHELL.STALKER_PORTAL'
                     ),
                 logo: ct === 'live' ? poster : null,
                 posterUrl: ct !== 'live' ? poster : null,
@@ -812,9 +934,13 @@ export class UnifiedFavoritesDataService {
     }
 
     private async getPlaylistMeta(
-        id: string
+        id: string,
+        required = false
     ): Promise<PlaylistMeta | undefined> {
-        return (await this.getAllMeta()).find((p) => p._id === id);
+        const meta = (await this.getAllMeta()).find((p) => p._id === id);
+        if (required && !meta)
+            throw new Error('Favorite source is unavailable');
+        return meta;
     }
 
     private async getSavedOrder(): Promise<string[]> {
@@ -822,8 +948,8 @@ export class UnifiedFavoritesDataService {
         try {
             const raw =
                 this.runtime.supportsAppStateStorage && electron
-                    ? await electron.dbGetAppState(GLOBAL_FAVORITES_ORDER_KEY)
-                    : this.userDataStorage.getItem(GLOBAL_FAVORITES_ORDER_KEY);
+                    ? await electron.dbGetAppState(favoritesOrderKey())
+                    : this.userDataStorage.getItem(favoritesOrderKey());
             return raw ? (JSON.parse(raw) as string[]) : [];
         } catch {
             return [];
@@ -835,12 +961,12 @@ export class UnifiedFavoritesDataService {
         try {
             if (this.runtime.supportsAppStateStorage && electron)
                 await electron.dbSetAppState(
-                    GLOBAL_FAVORITES_ORDER_KEY,
+                    favoritesOrderKey(),
                     JSON.stringify(uidOrder)
                 );
             else
                 this.userDataStorage.setItem(
-                    GLOBAL_FAVORITES_ORDER_KEY,
+                    favoritesOrderKey(),
                     JSON.stringify(uidOrder)
                 );
         } catch {
@@ -891,23 +1017,41 @@ export class UnifiedFavoritesDataService {
             });
         }
         const orderMap = new Map(savedOrder.map((uid, i) => [uid, i]));
+        const shared = this.favoriteSync.active();
         const historicalUid = (item: UnifiedCollectionItem) =>
             item.sourceType === 'stalker' && item.stalkerId
-                ? buildCollectionUid('stalker', item.playlistId, item.stalkerId)
+                ? buildCollectionUid(
+                      'stalker',
+                      item.playlistId,
+                      item.stalkerItem
+                          ? extractStalkerItemId(
+                                item.stalkerItem as StalkerPortalItem
+                            )
+                          : item.stalkerId
+                  )
                 : undefined;
+        const entries = items.map((item) => ({
+            item,
+            historical: historicalUid(item),
+        }));
         const historicalCounts = new Map<string, number>();
-        for (const item of items) {
-            const uid = historicalUid(item);
-            if (uid)
-                historicalCounts.set(uid, (historicalCounts.get(uid) ?? 0) + 1);
+        if (shared) {
+            for (const { historical } of entries) {
+                if (historical)
+                    historicalCounts.set(
+                        historical,
+                        (historicalCounts.get(historical) ?? 0) + 1
+                    );
+            }
         }
         const ordered: UnifiedCollectionItem[] = [];
         const unordered: UnifiedCollectionItem[] = [];
-        for (const item of items) {
-            const historical = historicalUid(item);
+        for (const { item, historical } of entries) {
             const pos =
                 orderMap.get(item.uid) ??
-                (historical && historicalCounts.get(historical) === 1
+                // A standalone legacy UID represented the whole same-ID group.
+                (historical &&
+                (!shared || historicalCounts.get(historical) === 1)
                     ? orderMap.get(historical)
                     : undefined);
             if (pos != null) {
@@ -966,29 +1110,9 @@ export class UnifiedFavoritesDataService {
         return Boolean(playlist.serverUrl) && !playlist.macAddress;
     }
 
-    private getStalkerFavoriteId(
-        favorite:
-            | Pick<UnifiedCollectionItem, 'stalkerId' | 'uid' | 'stalkerItem'>
-            | StalkerPortalItem
-    ): string {
-        const item = ('uid' in favorite ? favorite.stalkerItem : favorite) as
-            StalkerPortalItem | undefined;
-        const reference =
-            item &&
-            this.favoriteSync.active() &&
-            stalkerFavoriteReference(item);
-        if (reference) return favoriteReferenceKey(reference);
-        if ('uid' in favorite) {
-            return String(
-                favorite.stalkerId ?? favorite.uid.split('::')[2] ?? ''
-            ).trim();
-        }
-
-        return extractStalkerItemId(favorite);
-    }
-
     private get electronActivityBridge(): Window['electron'] | undefined {
-        return !this.favoriteSync.active() &&
+        return activePersonalScope() === 'shared' &&
+            !this.favoriteSync.active() &&
             this.runtime.supportsPortalActivityStorage
             ? window.electron
             : undefined;
@@ -997,10 +1121,14 @@ export class UnifiedFavoritesDataService {
     private async xtreamFavoritesBridge(
         playlistId: string
     ): Promise<Window['electron'] | undefined> {
-        return this.runtime.supportsPortalActivityStorage &&
-            !(await this.xtreamDataSource.supportsPortableFavorites?.(
-                playlistId
-            ))
+        if (
+            activePersonalScope() !== 'shared' ||
+            !this.runtime.supportsPortalActivityStorage
+        )
+            return;
+        const portable =
+            await this.xtreamDataSource.supportsPortableFavorites?.(playlistId);
+        return !portable && activePersonalScope() === 'shared'
             ? window.electron
             : undefined;
     }

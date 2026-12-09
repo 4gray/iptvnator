@@ -458,6 +458,23 @@ describe('playlist.operations', () => {
         );
     });
 
+    it('exposes only the Stalker visibility map in metadata without loading catalog payloads', () => {
+        const result = runPlaylistUpdateScenario(`
+            const hidden = { itv: ['reused'], series: ['reused'] };
+            await upsertAppPlaylist(db, { _id: 'synthetic-portal', macAddress: '00:00:00:00:00:00', hiddenStalkerCategories: hidden, stalkerToken: 'synthetic-session' });
+            await upsertAppPlaylist(db, { _id: 'synthetic-text', hiddenStalkerCategories: hidden });
+            const metas = await getAppPlaylistMetas(db);
+            process.stdout.write(JSON.stringify(metas.map(row => ({ id: row._id, hidden: row.hiddenStalkerCategories, token: row.stalkerToken }))));
+        `);
+        expect(result).toEqual([
+            {
+                id: 'synthetic-portal',
+                hidden: { itv: ['reused'], series: ['reused'] },
+            },
+            { id: 'synthetic-text' },
+        ]);
+    });
+
     it('resolves M3U favorite channels in the worker without returning the full playlist payload', async () => {
         const firstChannel = {
             id: 'channel-1',
@@ -505,6 +522,57 @@ describe('playlist.operations', () => {
                 favoriteId: 'channel-1',
                 favoriteIndex: 1,
                 channel: firstChannel,
+            },
+        ]);
+    });
+
+    it('resolves all distinct favorites even when earlier entries share a favorited URL', async () => {
+        const firstCopy = {
+            id: 'ch-a-1',
+            name: 'Channel A Primary',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondCopy = {
+            id: 'ch-a-2',
+            name: 'Channel A Backup',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondFavorite = {
+            id: 'ch-b',
+            name: 'Channel B',
+            url: 'https://example.com/stream-b.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'b', name: 'Channel B', logo: '' },
+        };
+        const { db } = createPlaylistFavoriteChannelsDbMock({
+            id: 'playlist-dup',
+            favorites: JSON.stringify([
+                'https://example.com/stream-a.m3u8',
+                'https://example.com/stream-b.m3u8',
+            ]),
+            payload: JSON.stringify({
+                playlist: {
+                    items: [firstCopy, secondCopy, secondFavorite],
+                },
+            }),
+        });
+
+        await expect(
+            getAppPlaylistFavoriteChannels(db, 'playlist-dup')
+        ).resolves.toEqual([
+            {
+                favoriteId: 'https://example.com/stream-a.m3u8',
+                favoriteIndex: 0,
+                channel: firstCopy,
+            },
+            {
+                favoriteId: 'https://example.com/stream-b.m3u8',
+                favoriteIndex: 1,
+                channel: secondFavorite,
             },
         ]);
     });

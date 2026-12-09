@@ -29,13 +29,15 @@ describe('XtreamFullEpgService', () => {
         password: 'sample',
         userAgent: 'Synthetic Client',
     };
+    const settings = { preferUploadedEpgOverXtream: jest.fn(() => true) };
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        jest.resetAllMocks();
         getEpgMapping.mockResolvedValue(null);
         getFullEpg.mockResolvedValue([]);
         getProgramsForChannel.mockResolvedValue([]);
         findChannelIdsByName.mockResolvedValue({});
+        settings.preferUploadedEpgOverXtream.mockReturnValue(true);
         runtimeCapabilities.supportsEpgMapping = true;
         Object.defineProperty(window, 'electron', {
             configurable: true,
@@ -49,7 +51,7 @@ describe('XtreamFullEpgService', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { preferUploadedEpgOverXtream: () => true },
+                    useValue: settings,
                 },
                 { provide: XtreamApiService, useValue: { getFullEpg } },
                 {
@@ -142,7 +144,10 @@ describe('XtreamFullEpgService', () => {
         );
 
         expect(result).toBe(schedule);
-        expect(findChannelIdsByName).toHaveBeenCalledWith(['Alias Channel']);
+        expect(findChannelIdsByName).toHaveBeenCalledWith(['Alias Channel'], {
+            scheduleWindow: true,
+            archiveDays: 5,
+        });
         expect(getProgramsForChannel).toHaveBeenCalledWith(
             'xmltv.alias',
             5
@@ -285,6 +290,8 @@ describe('XtreamFullEpgService', () => {
     });
 
     it('does not return a late provider schedule after the channel request was aborted', async () => {
+        settings.preferUploadedEpgOverXtream.mockReturnValue(false);
+        runtimeCapabilities.supportsEpgMapping = false;
         let finish!: (items: never[]) => void;
         getFullEpg.mockImplementationOnce(
             () => new Promise((resolve) => (finish = resolve))
@@ -293,10 +300,9 @@ describe('XtreamFullEpgService', () => {
         const request = TestBed.inject(XtreamFullEpgService).load(
             credentials,
             108,
-            null,
+            'sample.guide',
             { channelName: 'Previous Channel', signal: controller.signal }
         );
-        await Promise.resolve();
         controller.abort();
         finish([]);
 

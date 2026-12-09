@@ -1,5 +1,6 @@
 import {
     ActivitySyncClient,
+    ActivitySupersededError,
     ElectronActivityLocalStore,
     IndexedDbActivityLocalStore,
     type ActivityClientOptions,
@@ -11,6 +12,10 @@ import type {
 import type { ActivitySourceContext } from '@iptvnator/shared/interfaces/activity-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    activePersonalScope,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles';
 import { readActivityConsent } from './activity-consent-state';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import { ActivityLocalOnlyPositions } from './activity-local-only-positions';
@@ -20,9 +25,15 @@ export function createActivityRuntimeClient(
     capabilities: RuntimeCapabilitiesService,
     positionsBridge: PlaybackPositionRuntimeBridgeService,
     events: Pick<ActivityClientOptions, 'changed' | 'status'>,
-    paused: () => boolean = () => false
+    paused: () => boolean = () => false,
+    scope = activePersonalScope()
 ) {
     const instanceId = sourceConnection()?.instanceId;
+    const scopeGeneration = personalScopeGeneration();
+    const current = () =>
+        sourceConnection()?.instanceId === instanceId &&
+        personalScopeGeneration() === scopeGeneration &&
+        activePersonalScope() === scope;
     const consent = readActivityConsent();
     if (!instanceId || !consent || !capabilities.supportsActivityStorage)
         throw new Error('Activity profile unavailable');
@@ -52,12 +63,14 @@ export function createActivityRuntimeClient(
         instanceId,
         localStorage,
         (sourceId) => client?.contexts.get(sourceId)?.sourceIncarnation,
-        contexts
+        contexts,
+        scope
     );
     const client = new ActivitySyncClient(store, {
         committed: (sourceId, position, kind) =>
-            localOnly.committed(sourceId, position, kind),
+            current() && localOnly.committed(sourceId, position, kind),
         failedLaunch: (sourceId, position, incarnation, preserveLocal) => {
+            if (!current()) return;
             if (
                 incarnation &&
                 client.contexts.get(sourceId)?.sourceIncarnation !== incarnation
@@ -67,21 +80,30 @@ export function createActivityRuntimeClient(
                 localOnly.mark(sourceId, position);
         },
         instanceId,
-        profileActive: () => sourceConnection()?.instanceId === instanceId,
+        profileActive: () =>
+            sourceConnection()?.instanceId === instanceId && current(),
+        scope,
         deviceId: consent.deviceId,
         contexts,
         consent: () => {
             const value = readActivityConsent();
-            return value?.enabled && !value.disabling && !paused()
+            return current() && value?.enabled && !value.disabling && !paused()
                 ? value.generation
                 : null;
         },
         request: requestSourceServer,
         remember: (value) => {
+            if (!current())
+                throw new ActivitySupersededError('Activity profile changed');
             localOnly.rememberSources(value);
             localStorage.setItem(contextKey, JSON.stringify(value));
         },
-        ...events,
+        changed: () => {
+            if (current()) events.changed();
+        },
+        status: (value) => {
+            if (current()) events.status?.(value);
+        },
     });
     const adapter = new ActivityPositionAdapter(
         client,

@@ -11,6 +11,7 @@
 @use '../../../../../../ui/styles/detail-view-actions' as detail-actions;
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 // The host renders nothing when there is no slide and no skeleton; with
 // `display: contents` it then adds no flex gap to the rails page either.
@@ -174,7 +175,7 @@
                 40% 90% at 100% 100%,
                 color-mix(
                     in srgb,
-                    var(--app-live-color, #ff8f8f) 28%,
+                    var(--app-status-live, #ff8f8f) 28%,
                     transparent
                 ),
                 transparent 70%
@@ -252,7 +253,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: var(--app-space-3);
     max-width: var(--hero-text-width);
     animation: hero-content-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -291,9 +292,9 @@
 .hero__eyebrow {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     line-height: 1;
     letter-spacing: 1.4px;
@@ -304,8 +305,8 @@
 .hero__type--live {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: var(--app-live-color, #ff8f8f);
+    gap: var(--app-space-1-5);
+    color: var(--app-status-live, #ff8f8f);
 
     &::before {
         content: '';
@@ -338,9 +339,9 @@
 .hero__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     margin: 0;
-    font-size: 12px;
+    font-size: var(--app-text-xs);
     line-height: 1.4;
 }
 
@@ -358,7 +359,7 @@
 .hero__programme {
     margin: 0;
     max-width: 100%;
-    font-size: 15px;
+    font-size: var(--app-text-lg);
     font-weight: 600;
     line-height: 1.35;
     color: var(--hero-heading);
@@ -369,7 +370,7 @@
 
 .hero__description {
     margin: 0;
-    font-size: 13.5px;
+    font-size: var(--app-text-md);
     line-height: 1.5;
     color: var(--hero-body);
     overflow: hidden;
@@ -405,21 +406,21 @@
     }
 
     &--live i {
-        background: var(--app-live-color, #ff8f8f);
+        background: var(--app-status-live, #ff8f8f);
     }
 }
 
 .hero__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 4px;
+    gap: var(--app-space-2-5);
+    margin-top: var(--app-space-1);
 }
 
 .hero__button {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     height: 38px;
     padding: 0 18px 0 14px;
     box-sizing: border-box;
@@ -428,7 +429,7 @@
     // the button past a narrow slide; the icon keeps its size.
     max-width: 100%;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -466,7 +467,7 @@
 
         height: 38px;
         padding: 0 18px 0 14px;
-        font-size: 13px;
+        font-size: var(--app-text-sm);
     }
 
     &--secondary {
@@ -504,8 +505,8 @@
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding: 2px 4px;
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-0-5) var(--app-space-1);
     border-radius: 999px;
     // Keeps the dots legible over bright key art in both themes.
     background: color-mix(in srgb, var(--hero-scrim) 55%, transparent);
@@ -548,7 +549,7 @@
 .hero__dots {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 // 6px dots in 26 × 24px hit areas (WCAG 2.5.8 target size), 2px apart; the
@@ -682,7 +683,7 @@
         width: 190px;
         height: 38px;
         border-radius: 10px;
-        margin-top: 4px;
+        margin-top: var(--app-space-1);
     }
 }
 
@@ -750,7 +751,7 @@
 // heading, as on wide screens. The art's clear area is a fixed share of the
 // viewport, never of the slide, so it is the same for every slide; the
 // tallest slide still sets the banner's total height.
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .hero {
         // Container units exclude the dashboard gutters; the art bleeds
         // across both. Close to square on a portrait phone; the viewport cap

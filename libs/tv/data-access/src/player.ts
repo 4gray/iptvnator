@@ -1,4 +1,18 @@
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
+import { tvLog } from './tv-log';
+
+/** The stream's file type from its path, never the address itself. */
+function mediaType(url: string) {
+    try {
+        return (
+            /\.([a-z0-9]{2,5})$/i
+                .exec(new URL(url).pathname)?.[1]
+                .toLowerCase() ?? 'no file type'
+        );
+    } catch {
+        return 'unreadable address';
+    }
+}
 /** Owns the only native video element. History begins at `playing`, never at intent. */
 export class NativePlayer {
     item?: Media;
@@ -14,6 +28,8 @@ export class NativePlayer {
     }
     private confirmed = false;
     private completed = false;
+    /** When the current item was opened, until it plays. */
+    private opened = 0;
     private revision = 0;
     private timer?: ReturnType<typeof setInterval>;
     private restore?: {
@@ -33,7 +49,8 @@ export class NativePlayer {
         private changed: () => void,
         private saveFailure: (
             message: string,
-            retry: () => Promise<void>
+            retry: () => Promise<void>,
+            progress: Progress
         ) => void = failure,
         private onPlaying: (item: Media) => void = () => undefined
     ) {
@@ -52,6 +69,13 @@ export class NativePlayer {
                 )
                     return;
                 this.confirmed = true;
+                if (this.opened) {
+                    tvLog().info(
+                        'player',
+                        `Playing after ${((Date.now() - this.opened) / 1000).toFixed(1)} s`
+                    );
+                    this.opened = 0;
+                }
                 this.onPlaying(this.item);
                 this.tryRestore(true);
                 this.persist();
@@ -79,10 +103,17 @@ export class NativePlayer {
                 this.changed();
             },
             error: () => {
-                if (this.item)
-                    this.failure(
-                        'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
-                    );
+                if (!this.item) return;
+                const media = this.video.error;
+                tvLog().error(
+                    'player',
+                    `Playback error${media ? ` ${media.code}` : ''}${
+                        media?.message ? `: ${media.message}` : ''
+                    }`
+                );
+                this.failure(
+                    'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
+                );
             },
             timeupdate: () => {
                 this.tryRestore(true);
@@ -107,6 +138,11 @@ export class NativePlayer {
         this.completed = false;
         this.revision = revision;
         this.lastPlayback = { sourceId: item.sourceId, url: playback.url };
+        this.opened = Date.now();
+        tvLog().info(
+            'player',
+            `Opening ${item.kind} (${mediaType(playback.url)})`
+        );
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.startRestore(resume);
         this.confirmed = false;
@@ -117,10 +153,12 @@ export class NativePlayer {
         } catch (error) {
             const reason =
                 error instanceof DOMException ? error.name : 'MediaError';
-            if (this.generation === generation)
+            if (this.generation === generation) {
+                tvLog().warn('player', `Playback did not start (${reason})`);
                 this.failure(
                     `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
                 );
+            }
         }
         this.changed();
     }
@@ -167,7 +205,8 @@ export class NativePlayer {
         this.save(progress).catch(() =>
             this.saveFailure(
                 'Viewing progress could not be saved. Free TV storage and retry.',
-                () => this.save(progress)
+                () => this.save(progress),
+                progress
             )
         );
     }

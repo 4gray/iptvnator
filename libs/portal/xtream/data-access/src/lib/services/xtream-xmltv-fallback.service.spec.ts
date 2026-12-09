@@ -5,6 +5,8 @@ import { signal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { normalizeEpgName } from './epg-name-normalization';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
+import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import { Subject } from 'rxjs';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
@@ -28,11 +30,15 @@ describe('XtreamXmltvFallbackService', () => {
     let bridge: Bridge;
     let epgOffsetMinutes = 0;
     let sourceRevision: ReturnType<typeof signal<number>>;
+    let sourceChanged: Subject<void>;
+    let reportProgress: ((progress: { status: string }) => void) | null;
     const originalElectron = (window as { electron?: unknown }).electron;
 
     beforeEach(() => {
         epgOffsetMinutes = 0;
         sourceRevision = signal(0);
+        sourceChanged = new Subject<void>();
+        reportProgress = null;
         bridge = {
             getChannelPrograms: jest.fn(),
             getCurrentProgramsBatch: jest.fn(),
@@ -55,6 +61,14 @@ describe('XtreamXmltvFallbackService', () => {
             providers: [
                 XtreamXmltvFallbackService,
                 {
+                    provide: EpgRuntimeBridgeService,
+                    useValue: {
+                        onProgress: (callback: (progress: { status: string }) => void) => {
+                            reportProgress = callback;
+                        },
+                    },
+                },
+                {
                     provide: SettingsStore,
                     useValue: {
                         resolvedEpgOffsetMinutes: () => epgOffsetMinutes,
@@ -63,7 +77,7 @@ describe('XtreamXmltvFallbackService', () => {
                 { provide: EpgPreferencesService, useValue: { enabled: () => true } },
                 {
                     provide: EpgSourceSettingsService,
-                    useValue: { revision: sourceRevision },
+                    useValue: { revision: sourceRevision, changed$: sourceChanged },
                 },
             ],
         });
@@ -101,6 +115,36 @@ describe('XtreamXmltvFallbackService', () => {
         await expect(service.resolveCurrentEpg(args)).rejects.toBe(
             providerError
         );
+    });
+
+    it('tries name-resolved XMLTV before a nonempty provider guide when uploaded is preferred', async () => {
+        const service = makeService();
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [{ id: 'fresh.guide', displayName: 'Sample Channel HD' }],
+        });
+        bridge.getChannelPrograms
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([{
+                channel: 'fresh.guide',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Uploaded Programme',
+                desc: null,
+                category: null,
+            }]);
+        const provider = jest.fn().mockResolvedValue([
+            { title: 'Provider Programme' },
+        ]);
+
+        await expect(service.resolveCurrentEpg({
+            epgChannelId: 'stale.guide',
+            channelName: 'Sample Channel',
+            preferUploaded: true,
+            fetchProvider: provider,
+        })).resolves.toEqual([
+            expect.objectContaining({ title: 'Uploaded Programme' }),
+        ]);
+        expect(provider).not.toHaveBeenCalled();
     });
 
     it.each([true, false])(
@@ -153,11 +197,11 @@ describe('XtreamXmltvFallbackService', () => {
         delete (window as { electron?: unknown }).electron;
         const service = makeService();
 
-        await expect(service.getProgramsForChannel('rtl.de')).resolves.toEqual(
+        await expect(service.getProgramsForChannel('sample.guide')).resolves.toEqual(
             []
         );
         await expect(
-            service.getCurrentProgramsBatch(['rtl.de'])
+            service.getCurrentProgramsBatch(['sample.guide'])
         ).resolves.toEqual({});
         expect(bridge.getChannelPrograms).not.toHaveBeenCalled();
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
@@ -166,23 +210,23 @@ describe('XtreamXmltvFallbackService', () => {
     it('maps EpgProgram rows to EpgItem with timestamp pairs preserved', async () => {
         const service = makeService();
         const program: EpgProgram = {
-            channel: 'rtl.de',
+            channel: 'sample.guide',
             start: '2026-05-07T08:00:00Z',
             stop: '2026-05-07T09:00:00Z',
             startTimestamp: 1778155200,
             stopTimestamp: 1778158800,
-            title: 'Tagesschau',
+            title: 'Sample Evening News',
             desc: 'News',
             category: null,
         };
         bridge.getChannelPrograms.mockResolvedValue([program]);
 
-        const items = await service.getProgramsForChannel('rtl.de');
+        const items = await service.getProgramsForChannel('sample.guide');
 
         expect(items).toHaveLength(1);
         expect(items[0]).toMatchObject({
-            channel_id: 'rtl.de',
-            title: 'Tagesschau',
+            channel_id: 'sample.guide',
+            title: 'Sample Evening News',
             description: 'News',
             start: '2026-05-07T08:00:00Z',
             stop: '2026-05-07T09:00:00Z',
@@ -196,7 +240,7 @@ describe('XtreamXmltvFallbackService', () => {
         const service = makeService();
         bridge.getChannelPrograms.mockResolvedValue([
             {
-                channel: 'rtl.de',
+                channel: 'sample.guide',
                 start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z',
                 title: 'X',
@@ -205,7 +249,7 @@ describe('XtreamXmltvFallbackService', () => {
             },
         ]);
 
-        const items = await service.getProgramsForChannel('rtl.de');
+        const items = await service.getProgramsForChannel('sample.guide');
 
         expect(Number(items[0].start_timestamp)).toBe(
             Math.floor(Date.parse('2026-05-07T08:00:00Z') / 1000)
@@ -218,8 +262,8 @@ describe('XtreamXmltvFallbackService', () => {
     it('skips empty / nullish channel IDs in batch lookup', async () => {
         const service = makeService();
         bridge.getCurrentProgramsBatch.mockResolvedValue({
-            'rtl.de': {
-                channel: 'rtl.de',
+            'sample.guide': {
+                channel: 'sample.guide',
                 start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z',
                 title: 'Show',
@@ -229,7 +273,7 @@ describe('XtreamXmltvFallbackService', () => {
         });
 
         const result = await service.getCurrentProgramsBatch([
-            'rtl.de',
+            'sample.guide',
             '',
             null,
             undefined,
@@ -237,12 +281,12 @@ describe('XtreamXmltvFallbackService', () => {
         ]);
 
         expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
-            ['rtl.de'],
+            ['sample.guide'],
             {
                 nowMs: expect.any(Number),
             }
         );
-        expect(Object.keys(result)).toEqual(['rtl.de']);
+        expect(Object.keys(result)).toEqual(['sample.guide']);
     });
 
     it('asks the bridge for programmes airing at the provider clock under a display offset', async () => {
@@ -253,10 +297,10 @@ describe('XtreamXmltvFallbackService', () => {
             const service = makeService();
             bridge.getCurrentProgramsBatch.mockResolvedValue({});
 
-            await service.getCurrentProgramsBatch(['rtl.de']);
+            await service.getCurrentProgramsBatch(['sample.guide']);
 
             expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
-                ['rtl.de'],
+                ['sample.guide'],
                 { nowMs: Date.parse('2026-05-23T09:30:00.000Z') }
             );
         } finally {
@@ -271,17 +315,17 @@ describe('XtreamXmltvFallbackService', () => {
         const service = makeService();
         bridge.getChannelPrograms.mockResolvedValue([
             {
-                channel: 'rtl.de',
+                channel: 'sample.guide',
                 start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z',
-                title: 'Tagesschau',
+                title: 'Sample Evening News',
                 desc: null,
                 category: null,
             },
         ]);
 
-        const items = await service.getProgramsForChannel('rtl.de');
-        const batch = await service.getCurrentProgramsBatch(['rtl.de']);
+        const items = await service.getProgramsForChannel('sample.guide');
+        const batch = await service.getCurrentProgramsBatch(['sample.guide']);
 
         expect(items).toHaveLength(1);
         expect(batch).toEqual({});
@@ -293,8 +337,8 @@ describe('XtreamXmltvFallbackService', () => {
         };
         const service = makeService();
         bridge.getCurrentProgramsBatch.mockResolvedValue({
-            'rtl.de': {
-                channel: 'rtl.de',
+            'sample.guide': {
+                channel: 'sample.guide',
                 start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z',
                 title: 'Now',
@@ -303,11 +347,11 @@ describe('XtreamXmltvFallbackService', () => {
             },
         });
 
-        const items = await service.getProgramsForChannel('rtl.de');
-        const batch = await service.getCurrentProgramsBatch(['rtl.de']);
+        const items = await service.getProgramsForChannel('sample.guide');
+        const batch = await service.getCurrentProgramsBatch(['sample.guide']);
 
         expect(items).toEqual([]);
-        expect(Object.keys(batch)).toEqual(['rtl.de']);
+        expect(Object.keys(batch)).toEqual(['sample.guide']);
     });
 
     it('matches normalized channel names and rejects duplicate normalized names', async () => {
@@ -316,17 +360,17 @@ describe('XtreamXmltvFallbackService', () => {
             { id: 'xml.one', displayName: 'Bétá News HD' },
             { id: 'xml.two', displayName: 'Ambiguous Channel' },
             { id: 'xml.three', displayName: 'Ambiguous-Channel FHD' },
-            { id: 'xml.four', displayName: 'DAZN LaLiga 1' },
-            { id: 'xml.five', displayName: 'DAZN LaLiga 2' },
+            { id: 'xml.four', displayName: 'Orbit League 1' },
+            { id: 'xml.five', displayName: 'Orbit League 2' },
         ] });
 
         await expect(service.findChannelIdsByName([
-            'Beta-News 4K', 'Ambiguous Channel', 'DAZN LaLiga 1 UHD', 'DAZN LaLiga 2 HD',
+            'Beta-News 4K', 'Ambiguous Channel', 'Orbit League 1 UHD', 'Orbit League 2 HD',
         ])).resolves.toEqual({
             'beta news': 'xml.one',
             'ambiguous channel': null,
-            'dazn laliga 1': 'xml.four',
-            'dazn laliga 2': 'xml.five',
+            'orbit league 1': 'xml.four',
+            'orbit league 2': 'xml.five',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
     });
@@ -334,20 +378,48 @@ describe('XtreamXmltvFallbackService', () => {
     it('matches XMLTV display-name aliases for compact Xtream channel names', async () => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'chap1', displayName: 'M+ Liga de Campeones 2' },
-            { id: 'chap1', displayName: 'M+ LCAMPEONES 2 HD' },
-            { id: 'chap1', displayName: 'M+ LCAMPEONES 2 FULL HD' },
-            { id: 'MovistarPlus.chap9', displayName: 'M+ Liga de Campeones 10' },
-            { id: 'MovistarPlus.chap9', displayName: 'M+LCAMPEON10' },
+            { id: 'guide.synthetic1', displayName: 'Metro+ Champions League 2' },
+            { id: 'guide.synthetic1', displayName: 'Metro+ Champions 2 HD' },
+            { id: 'guide.synthetic1', displayName: 'Metro+ Champions 2 FULL HD' },
+            { id: 'MetroPlus.guide.synthetic9', displayName: 'Metro+ Champions League 10' },
+            { id: 'MetroPlus.guide.synthetic9', displayName: 'Metro+Champion10' },
         ] });
 
         await expect(service.findChannelIdsByName([
-            'M+ LCAMPEONES 2 HD',
-            'M+LCAMPEON10',
+            'Metro+ Champions 2 HD',
+            'Metro+Champion10',
         ])).resolves.toEqual({
-            'm lcampeones 2': 'chap1',
-            'm lcampeon10': 'MovistarPlus.chap9',
+            'metro champions 2': 'guide.synthetic1',
+            'metro champion10': 'MetroPlus.guide.synthetic9',
         });
+        expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
+    });
+
+    it('uses schedule availability for ambiguous full-guide name recovery', async () => {
+        const service = makeService();
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'archive.empty', displayName: 'Sample Event Channel' },
+                { id: 'archive.future', displayName: 'Sample Event Channel' },
+            ],
+        });
+        bridge.getChannelPrograms.mockImplementation(async (id: string) =>
+            id === 'archive.future'
+                ? [{
+                      channel: id,
+                      start: '2099-01-02T08:00:00Z',
+                      stop: '2099-01-02T09:00:00Z',
+                      title: 'Future Programme',
+                      desc: null,
+                      category: null,
+                  }]
+                : []
+        );
+
+        await expect(service.findChannelIdsByName(['Sample Event Channel'], {
+            scheduleWindow: true,
+            archiveDays: 2,
+        })).resolves.toEqual({ 'sample event channel': 'archive.future' });
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
     });
 
@@ -356,26 +428,26 @@ describe('XtreamXmltvFallbackService', () => {
         async (reverse) => {
             const service = makeService();
             const candidates = [
-                { id: 'chap.z', displayName: 'Shared Alternate Name' },
-                { id: 'chap.a', displayName: 'Shared Alternate Name' },
+                { id: 'guide.synthetic.z', displayName: 'Shared Alternate Name' },
+                { id: 'guide.synthetic.a', displayName: 'Shared Alternate Name' },
             ];
             bridge.getEpgChannels.mockResolvedValue({
                 channels: reverse ? candidates.reverse() : candidates,
             });
             bridge.getCurrentProgramsBatch.mockResolvedValue({
-                'chap.z': {
-                    channel: 'chap.z', start: '2026-05-07T08:00:00Z',
+                'guide.synthetic.z': {
+                    channel: 'guide.synthetic.z', start: '2026-05-07T08:00:00Z',
                     stop: '2026-05-07T09:00:00Z', title: 'Programme Z', desc: null, category: null,
                 },
-                'chap.a': {
-                    channel: 'chap.a', start: '2026-05-07T08:00:00Z',
+                'guide.synthetic.a': {
+                    channel: 'guide.synthetic.a', start: '2026-05-07T08:00:00Z',
                     stop: '2026-05-07T09:00:00Z', title: 'Programme A', desc: null, category: null,
                 },
             });
 
             await expect(
                 service.findChannelIdsByName(['Shared Alternate Name'])
-            ).resolves.toEqual({ 'shared alternate name': 'chap.a' });
+            ).resolves.toEqual({ 'shared alternate name': 'guide.synthetic.a' });
             expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
         }
     );
@@ -383,22 +455,22 @@ describe('XtreamXmltvFallbackService', () => {
     it('matches attached separators and terminal quality suffixes flexibly', async () => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'euro.unique', displayName: 'Eurosport 2' },
-            { id: 'dazn.basket', displayName: 'DAZN Baloncesto 2' },
-            { id: 'dazn.motogp', displayName: 'DAZN MotoGP' },
-            { id: 'movistar.plus', displayName: 'Movistar Plus+' },
+            { id: 'field.unique', displayName: 'FieldSport 2' },
+            { id: 'orbit.basket', displayName: 'Orbit Baloncesto 2' },
+            { id: 'orbit.motogp', displayName: 'Orbit MotoGP' },
+            { id: 'metro.plus', displayName: 'Metro Plus+' },
         ] });
 
         await expect(service.findChannelIdsByName([
-            'DAZNBaloncesto2',
-            'DAZN MOTO GP FULL HD',
-            'Movistar Plus+ FULL HD',
-            'EUROSPORT2HD',
+            'OrbitBaloncesto2',
+            'Orbit MOTO GP FULL HD',
+            'Metro Plus+ FULL HD',
+            'FIELDSPORT2HD',
         ])).resolves.toEqual({
-            'daznbaloncesto2': 'dazn.basket',
-            'dazn moto gp full': 'dazn.motogp',
-            'movistar plus full': 'movistar.plus',
-            'eurosport2hd': 'euro.unique',
+            'orbitbaloncesto2': 'orbit.basket',
+            'orbit moto gp full': 'orbit.motogp',
+            'metro plus full': 'metro.plus',
+            'fieldsport2hd': 'field.unique',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
     });
@@ -407,10 +479,10 @@ describe('XtreamXmltvFallbackService', () => {
         const service = makeService();
         const xmltv = Array.from({ length: 12 }, (_, index) => {
             const number = index + 2;
-            const id = number <= 5 ? `chap${number - 1}` : `MovistarPlus.chap${number - 1}`;
+            const id = number <= 5 ? `guide.synthetic${number - 1}` : `MetroPlus.guide.synthetic${number - 1}`;
             return {
                 id,
-                displayName: `M+ Liga de Campeones ${number}`,
+                displayName: `Metro+ Champions League ${number}`,
             };
         });
         bridge.getEpgChannels.mockResolvedValue({ channels: xmltv });
@@ -434,14 +506,14 @@ describe('XtreamXmltvFallbackService', () => {
         const requests = [
             ...Array.from({ length: 12 }, (_, index) => {
                 const number = index + 2;
-                return `M+ LCAMPEONES ${number} ${suffixes[index % suffixes.length]}`;
+                return `Metro+ Champions ${number} ${suffixes[index % suffixes.length]}`;
             }),
-            ...Array.from({ length: 12 }, (_, index) => `M+LCAMPEON${index + 2}`),
+            ...Array.from({ length: 12 }, (_, index) => `Metro+Champion${index + 2}`),
         ];
         const expected = Object.fromEntries(
             requests.map((request, index) => {
                 const number = (index % 12) + 2;
-                const id = number <= 5 ? `chap${number - 1}` : `MovistarPlus.chap${number - 1}`;
+                const id = number <= 5 ? `guide.synthetic${number - 1}` : `MetroPlus.guide.synthetic${number - 1}`;
                 return [normalizeEpgName(request), id];
             })
         );
@@ -454,7 +526,7 @@ describe('XtreamXmltvFallbackService', () => {
     it('rejects fuzzy matches with a different channel number or weak similarity', async () => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'guide.two', displayName: 'M+ Liga de Campeones 2' },
+            { id: 'guide.two', displayName: 'Metro+ Champions League 2' },
             { id: 'guide.abacus', displayName: 'Abacus Network' },
         ] });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
@@ -469,10 +541,10 @@ describe('XtreamXmltvFallbackService', () => {
         });
 
         await expect(service.findChannelIdsByName([
-            'M+ LCAMPEONES 3 HD', 'ABC',
+            'Metro+ Champions 3 HD', 'RST',
         ])).resolves.toEqual({
-            'm lcampeones 3': null,
-            abc: null,
+            'metro champions 3': null,
+            rst: null,
         });
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
     });
@@ -502,36 +574,36 @@ describe('XtreamXmltvFallbackService', () => {
     it('ranks multiple flexible matches by the original name and requires current programmes', async () => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'euro.one', displayName: 'Eurosport 2' },
-            { id: 'euro.two', displayName: 'Eurosport 2 HD' },
-            { id: 'laliga.one', displayName: 'M+ LALIGA TV' },
-            { id: 'laliga.two', displayName: 'M+ LaLiga TV HD' },
-            { id: 'dazn.two', displayName: 'DAZN 2' },
+            { id: 'field.one', displayName: 'FieldSport 2' },
+            { id: 'field.two', displayName: 'FieldSport 2 HD' },
+            { id: 'league.one', displayName: 'Metro+ Sample League TV' },
+            { id: 'league.two', displayName: 'Metro+ Sample League TV HD' },
+            { id: 'orbit.two', displayName: 'Orbit 2' },
         ] });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
-            'euro.one': null,
-            'euro.two': {
-                channel: 'euro.two', start: '2026-05-07T08:00:00Z',
+            'field.one': null,
+            'field.two': {
+                channel: 'field.two', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Sports', desc: null, category: null,
             },
-            'laliga.one': {
-                channel: 'laliga.one', start: '2026-05-07T08:00:00Z',
+            'league.one': {
+                channel: 'league.one', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
             },
-            'laliga.two': {
-                channel: 'laliga.two', start: '2026-05-07T08:00:00Z',
+            'league.two': {
+                channel: 'league.two', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football HD', desc: null, category: null,
             },
         });
 
         await expect(service.findChannelIdsByName([
-            'EUROSPORT2HD',
-            'M+ LaLigaTVHD+',
-            'DAZN1HD',
+            'FIELDSPORT2HD',
+            'Metro+ SampleLeagueTVHD+',
+            'Orbit1HD',
         ])).resolves.toEqual({
-            'eurosport2hd': 'euro.two',
-            'm laligatvhd': 'laliga.two',
-            'dazn1hd': null,
+            'fieldsport2hd': 'field.two',
+            [normalizeEpgName('Metro+ SampleLeagueTVHD+')]: 'league.two',
+            'orbit1hd': null,
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
         expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
@@ -591,20 +663,20 @@ describe('XtreamXmltvFallbackService', () => {
     it.each([
         ['xml.z', 'xml.a'],
         ['xml.a', 'xml.z'],
-    ])('selects the closest programmed M+ LaLiga candidate with stable ties (%s first)', async (firstId, secondId) => {
+    ])('selects the closest programmed Metro+ League candidate with stable ties (%s first)', async (firstId, secondId) => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: firstId, displayName: 'M+ LALIGA TV' },
-            { id: 'mliguh', displayName: 'M+ LALIGA TV UHD' },
-            { id: secondId, displayName: 'M+ LALIGA TV' },
+            { id: firstId, displayName: 'Metro+ Sample League TV' },
+            { id: 'sampleleague.hd', displayName: 'Metro+ Sample League TV UHD' },
+            { id: secondId, displayName: 'Metro+ Sample League TV' },
         ] });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
             [firstId]: {
                 channel: firstId, start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
             },
-            mliguh: {
-                channel: 'mliguh', start: '2026-05-07T08:00:00Z',
+            'sampleleague.hd': {
+                channel: 'sampleleague.hd', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football UHD', desc: null, category: null,
             },
             [secondId]: {
@@ -613,43 +685,45 @@ describe('XtreamXmltvFallbackService', () => {
             },
         });
 
-        await expect(service.findChannelIdsByName(['M+ LaLigaTVHD+'])).resolves.toEqual({
-            'm laligatvhd': 'mliguh',
+        await expect(service.findChannelIdsByName(['Metro+ SampleLeagueTVHD+'])).resolves.toEqual({
+            [normalizeEpgName('Metro+ SampleLeagueTVHD+')]: 'sampleleague.hd',
         });
 
         const serviceWithNoProgramForClosest = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'mliga', displayName: 'M+ LALIGA TV' },
-            { id: 'mliguh', displayName: 'M+ LALIGA TV UHD' },
-            { id: 'mlaliga.es', displayName: 'M+ LALIGA TV' },
+            { id: 'sampleleague.base', displayName: 'Metro+ Sample League TV' },
+            { id: 'sampleleague.hd', displayName: 'Metro+ Sample League TV UHD' },
+            { id: 'metro.league', displayName: 'Metro+ Sample League TV' },
         ] });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
-            mliga: {
-                channel: 'mliga', start: '2026-05-07T08:00:00Z',
+            'sampleleague.base': {
+                channel: 'sampleleague.base', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
             },
-            mliguh: null,
-            'mlaliga.es': {
-                channel: 'mlaliga.es', start: '2026-05-07T08:00:00Z',
+            'sampleleague.hd': null,
+            'metro.league': {
+                channel: 'metro.league', start: '2026-05-07T08:00:00Z',
                 stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
             },
         });
         await expect(serviceWithNoProgramForClosest.findChannelIdsByName([
-            'M+ LaLigaTVHD+',
-        ])).resolves.toEqual({ 'm laligatvhd': 'mlaliga.es' });
+            'Metro+ SampleLeagueTVHD+',
+        ])).resolves.toEqual({
+            [normalizeEpgName('Metro+ SampleLeagueTVHD+')]: 'metro.league',
+        });
     });
 
     it.each([
-        ['EUROSPORT2HD', 'EUROSPORT2HD+'],
-        ['EUROSPORT2HD+', 'EUROSPORT2HD'],
-    ])('keeps the EUROSPORT2HD collision order-independent (%s first)', async (...names) => {
+        ['FIELDSPORT2HD', 'FIELDSPORT2HD+'],
+        ['FIELDSPORT2HD+', 'FIELDSPORT2HD'],
+    ])('keeps the FIELDSPORT2HD collision order-independent (%s first)', async (...names) => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'euro.unique', displayName: 'Eurosport 2' },
+            { id: 'field.unique', displayName: 'FieldSport 2' },
         ] });
 
         await expect(service.findChannelIdsByName(names)).resolves.toEqual({
-            'eurosport2hd': 'euro.unique',
+            'fieldsport2hd': 'field.unique',
         });
     });
 
@@ -674,6 +748,26 @@ describe('XtreamXmltvFallbackService', () => {
             'channel one': 'guide.one',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
+    });
+
+    it('invalidates after a completed import and discards a pending pre-import index', async () => {
+        const service = makeService();
+        let finish!: (value: { channels: Array<{ id: string; displayName: string }> }) => void;
+        bridge.getEpgChannels.mockImplementationOnce(
+            () => new Promise((resolve) => { finish = resolve; })
+        );
+        const staleRead = service.findChannelIdsByName(['Channel One']);
+        reportProgress?.({ status: 'complete' });
+        bridge.getEpgChannels.mockResolvedValueOnce({
+            channels: [{ id: 'fresh.guide', displayName: 'Channel One' }],
+        });
+        finish({ channels: [{ id: 'old.guide', displayName: 'Channel One' }] });
+
+        await expect(staleRead).resolves.toEqual({});
+        await expect(service.findChannelIdsByName(['Channel One'])).resolves.toEqual({
+            'channel one': 'fresh.guide',
+        });
+        expect(bridge.getEpgChannels).toHaveBeenCalledTimes(2);
     });
 
     it('reloads the name index after the EPG source revision changes', async () => {

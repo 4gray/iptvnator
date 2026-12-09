@@ -187,6 +187,7 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         expect(cacheGet.mock.calls.map((call) => call[2])).toEqual([
             'uk-UA',
             'ru-RU',
+            'any',
         ]);
         expect(searchMovie).not.toHaveBeenCalled();
         expect(cacheSet).not.toHaveBeenCalled();
@@ -297,6 +298,8 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         expect(cacheGet.mock.calls.map(([, key]) => key)).toEqual([
             'title:леика|year:2026|v5',
             'title:лейка|year:2026|v5',
+            'badProviderId:101101',
+            'badProviderId:101102',
         ]);
     });
 

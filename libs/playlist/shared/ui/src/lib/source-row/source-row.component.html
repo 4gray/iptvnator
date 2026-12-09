@@ -145,7 +145,7 @@
                     aria-keyshortcuts="R"
                 >
                     @if (refreshing()) {
-                        <mat-spinner diameter="14" strokeWidth="2" />
+                        <mat-spinner diameter="16" strokeWidth="2" />
                     } @else {
                         <mat-icon>sync</mat-icon>
                     }
@@ -204,7 +204,9 @@
                 (click)="playlistInfoRequested.emit()"
             >
                 <mat-icon>info</mat-icon>
-                <span>{{ 'WORKSPACE.SHELL.PLAYLIST_INFO' | translate }}</span>
+                <span>{{
+                    'HOME.PLAYLISTS.INFO_DIALOG.PLAYLIST_DETAILS' | translate
+                }}</span>
             </button>
             @if (hasAccountInfo()) {
                 <button

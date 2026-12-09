@@ -1,3 +1,5 @@
+import { computed } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import {
     TmdbMatchService,
     tmdbMatchKey,
@@ -88,4 +90,23 @@ it.each([
 ])('ignores malformed stored choices: %s', (raw) => {
     localStorage.setItem(tmdbMatchKey(identity), raw);
     expect(new TmdbMatchService().read(identity)).toBeNull();
+});
+
+it('updates reactive readers after local and cross-tab changes to saved matches', async () => {
+    const matches = TestBed.inject(TmdbMatchService);
+    const selected = computed(() => matches.read(identity));
+    expect(selected()).toBeNull();
+    await matches.save(identity, { mode: 'provider' });
+    expect(selected()).toEqual({ mode: 'provider' });
+
+    const key = tmdbMatchKey(identity);
+    localStorage.setItem(key, JSON.stringify(choice));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other' }));
+    expect(selected()).toEqual({ mode: 'provider' });
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+    expect(selected()).toEqual(choice);
+
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    expect(selected()).toBeNull();
 });

@@ -44,6 +44,34 @@ function episode(
 }
 
 describe('createXtreamSeriesDownloadAdapter', () => {
+    it('encodes the credentials and normalizes the server like playback', async () => {
+        // A `#` would end the path, so the provider would see "pa" as the
+        // password; `/` would add a path segment.
+        const candidate = createXtreamSeriesDownloadAdapter({
+            ...OPTIONS,
+            serverUrl: ' http://host.example/panel/ ',
+            username: ' user name ',
+            password: 'pa#ss/1%',
+        }).createCandidate(episode(), '1');
+        if (!candidate) throw new Error('expected a candidate');
+
+        expect((await candidate.prepare()).url).toBe(
+            'http://host.example/panel/series/user%20name/pa%23ss%2F1%25/55.mkv'
+        );
+    });
+
+    it('fails the submission instead of downloading from an unusable server URL', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter({
+            ...OPTIONS,
+            serverUrl: 'not a url',
+        }).createCandidate(episode(), '1');
+        if (!candidate) throw new Error('expected a candidate');
+
+        await expect(candidate.prepare()).rejects.toThrow(
+            'Invalid Xtream server URL'
+        );
+    });
+
     it('creates a canonical candidate and prepares the complete Xtream request', async () => {
         const adapter = createXtreamSeriesDownloadAdapter(OPTIONS);
 
@@ -94,6 +122,53 @@ describe('createXtreamSeriesDownloadAdapter', () => {
             },
             enrichedAt: expect.any(String),
         });
+    });
+
+    it('coerces numeric provider episode metadata into a valid request', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter(
+            OPTIONS
+        ).createCandidate(
+            episode({
+                title: 1600 as unknown as string,
+                container_extension: 1600 as unknown as string,
+                info: {
+                    plot: 1600 as unknown as string,
+                    movie_image: POSTER_URL,
+                },
+            }),
+            '1'
+        );
+        if (!candidate) throw new Error('expected a candidate');
+
+        const request = await candidate.prepare();
+
+        expect(request.title).toBe('Signal House - S02E03 - 1600');
+        expect(request.url).toBe('http://host/series/user/pass/55.1600');
+        expect(request.metadataSnapshot?.episode).toEqual({
+            seasonNumber: 2,
+            episodeNumber: 3,
+            title: '1600',
+            plot: '1600',
+            stillUrl: POSTER_URL,
+        });
+    });
+
+    it('omits unusable episode titles and falls back for empty series titles', async () => {
+        const candidate = createXtreamSeriesDownloadAdapter({
+            ...OPTIONS,
+            title: '',
+        }).createCandidate(
+            episode({
+                title: { value: 'object title' } as unknown as string,
+            }),
+            '1'
+        );
+        if (!candidate) throw new Error('expected a candidate');
+
+        const request = await candidate.prepare();
+
+        expect(request.title).toBe('Series - S02E03');
+        expect(request.metadataSnapshot?.episode).not.toHaveProperty('title');
     });
 
     it('keeps the Xtream client user-agent fallback for episode downloads', async () => {
@@ -169,7 +244,7 @@ describe('createXtreamSeriesDownloadAdapter', () => {
         }
     );
 
-    it('preserves raw Xtream path concatenation and the mp4 extension fallback', async () => {
+    it('builds the episode path like playback and falls back to mp4', async () => {
         const adapter = createXtreamSeriesDownloadAdapter({
             ...OPTIONS,
             serverUrl: 'http://host/base//',
@@ -183,7 +258,7 @@ describe('createXtreamSeriesDownloadAdapter', () => {
 
         await expect(candidate?.prepare()).resolves.toEqual(
             expect.objectContaining({
-                url: 'http://host/base//series/u@ser/p/a/55.mp4',
+                url: 'http://host/base/series/u%40ser/p%2Fa/55.mp4',
             })
         );
     });

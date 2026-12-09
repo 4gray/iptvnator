@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
 import { TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
@@ -72,6 +74,7 @@ class MockWorkspaceShellHeaderComponent {
     readonly isSettingsRoute = input(false);
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+    readonly isFavoriteFolderDrawer = input(false);
     readonly contextDrawerToggleAriaKey = input('');
     readonly contextDrawerTooltipKey = input('');
     readonly headerSidebarToggle = input<unknown>(null);
@@ -148,6 +151,11 @@ class MockWorkspaceShellImportOverlayComponent {}
 class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
 }
+
+const mockSettingsStore = {
+    provide: SettingsStore,
+    useValue: { player: signal(VideoPlayer.VideoJs) },
+};
 
 class MockWorkspaceShellFacade {
     readonly backTarget = signal(null);
@@ -240,6 +248,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -338,6 +347,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -411,6 +421,77 @@ describe('WorkspaceShellComponent', () => {
         ).not.toBeNull();
     });
 
+    it('restores the legacy skeleton shimmer behind its kill switch', async () => {
+        const facade = new MockWorkspaceShellFacade();
+
+        await TestBed.configureTestingModule({
+            imports: [WorkspaceShellComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string) => key,
+                        get: (key: string) => of(key),
+                        stream: (key: string) => of(key),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                    },
+                },
+            ],
+        })
+            .overrideComponent(WorkspaceShellComponent, {
+                set: {
+                    imports: [
+                        CdkTrapFocus,
+                        RouterOutlet,
+                        TranslatePipe,
+                        MockExternalPlaybackDockComponent,
+                        MockPlaylistDropOverlayComponent,
+                        MockPlaylistDropZoneDirective,
+                        MockWorkspaceShellContextSidebarComponent,
+                        MockWorkspaceShellHeaderComponent,
+                        MockWorkspaceShellImportOverlayComponent,
+                        MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellServerBannerComponent,
+                        TrafficLightsClearanceDirective,
+                        LayoutSlideDirective,
+                    ],
+                    providers: [
+                        {
+                            provide: WorkspaceShellFacade,
+                            useValue: facade,
+                        },
+                        {
+                            provide: WorkspaceKeyboardShortcutsService,
+                            useClass: MockWorkspaceKeyboardShortcutsService,
+                        },
+                        {
+                            provide: EmbeddedMpvOverlayVisibilityService,
+                            useValue: {
+                                acquireExternalModalSurface: () => () =>
+                                    undefined,
+                            },
+                        },
+                        WorkspaceShellContextDrawerService,
+                    ],
+                },
+            })
+            .compileComponents();
+
+        localStorage.setItem('ui:skeleton-shimmer', 'legacy');
+        try {
+            TestBed.createComponent(WorkspaceShellComponent);
+            expect(document.documentElement.dataset['legacyShimmer']).toBe('');
+        } finally {
+            localStorage.removeItem('ui:skeleton-shimmer');
+            delete document.documentElement.dataset['legacyShimmer'];
+        }
+    });
+
     it('opens the routed global search and focuses header search on Ctrl/Cmd+F', async () => {
         jest.useFakeTimers();
         const facade = new MockWorkspaceShellFacade();
@@ -419,6 +500,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -521,6 +603,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -682,6 +765,13 @@ describe('WorkspaceShellComponent', () => {
         );
         jest.runOnlyPendingTimers();
         expect(facade.openGlobalSearch).not.toHaveBeenCalled();
+
+        // A Favorites tab can hide the panel without emitting NavigationEnd.
+        facade.showContextPanel.set(false);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.contextDrawer.isOpen()).toBe(false);
+        expect(header.isContextDrawerOpen()).toBe(false);
+        expect(backdrop()).toBeNull();
 
         jest.runOnlyPendingTimers();
         jest.useRealTimers();

@@ -5,12 +5,15 @@
 :host {
     --diagnostic-utility-text: #c0c8d4;
     --diagnostic-utility-hover: #e7ecf3;
-    --app-focus-ring: var(--diagnostic-utility-hover);
 
     position: absolute;
     inset: 0;
     z-index: 5;
     container: playback-diagnostic / size;
+}
+
+.web-player-diagnostic:not(.web-player-diagnostic--android) {
+    --app-focus-ring: var(--diagnostic-utility-hover);
 }
 
 .web-player-diagnostic {
@@ -54,7 +57,7 @@
     border-radius: 6px;
     background: rgb(255 148 35 / 15%);
     color: #ffb24c;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 700;
     letter-spacing: 0;
     line-height: 1.1;
@@ -97,7 +100,7 @@
     margin-top: 9px;
     color: rgb(255 255 255 / 48%);
     font-family: var(--app-font-mono, monospace);
-    font-size: 0.82rem;
+    font-size: var(--app-text-sm);
     line-height: 1.35;
     overflow-wrap: anywhere;
 }
@@ -111,7 +114,7 @@
     border-radius: 6px;
     background: rgb(255 255 255 / 5%);
     color: rgb(255 255 255 / 68%);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
@@ -140,11 +143,17 @@
     --playback-diagnostic-source-hover: #252d3b;
     --playback-diagnostic-source-selected: #243b5c;
     --playback-diagnostic-source-border: #657086;
-    --playback-diagnostic-source-ok-foreground: #4ade80;
+    /* The dark status hues whatever the app theme: `status-dark` in
+     * libs/ui/styles/_scales.scss, written out because the spec loads this
+     * stylesheet as raw CSS, where a Sass module cannot be used. */
+    --app-status-success: #4ade80;
+    --app-status-warning: #fbbf24;
+    --app-status-danger: #ff8d9b;
+    --playback-diagnostic-source-ok-foreground: var(--app-status-success);
     --playback-diagnostic-source-ok-surface: #173928;
-    --playback-diagnostic-source-warn-foreground: #ffcf99;
+    --playback-diagnostic-source-warn-foreground: var(--app-status-warning);
     --playback-diagnostic-source-warn-surface: #422e1d;
-    --playback-diagnostic-source-bad-foreground: #ff9aa6;
+    --playback-diagnostic-source-bad-foreground: var(--app-status-danger);
     --playback-diagnostic-source-bad-surface: #451f27;
     --app-on-surface: var(--playback-diagnostic-source-foreground);
     --app-eyebrow-color: var(--playback-diagnostic-source-muted);
@@ -191,14 +200,14 @@
     margin: 0;
     padding: 6px 12px 8px;
     color: var(--diagnostic-utility-text);
-    font-size: 0.75rem;
+    font-size: var(--app-text-xs);
 }
 
 .web-player-diagnostic__alternatives-title {
     margin: 0;
     padding: 8px 12px 4px;
     color: rgb(255 255 255 / 55%);
-    font-size: 0.594rem;
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     letter-spacing: 0.12em;
     overflow-wrap: anywhere;
@@ -287,7 +296,7 @@
  * card column, so the label wraps instead of ellipsizing the action. */
 .web-player-diagnostic__player-label {
     min-width: 0;
-    font-size: 0.95rem;
+    font-size: var(--app-text-lg);
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -299,7 +308,7 @@
     overflow: visible;
     overflow-wrap: anywhere;
     color: currentColor;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     line-height: 1.35;
     opacity: 0.62;
     text-overflow: clip;
@@ -309,7 +318,7 @@
 .web-player-diagnostic__player-status {
     min-width: 0;
     color: currentColor;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-weight: 600;
     line-height: 1.3;
     opacity: 0.82;
@@ -345,7 +354,7 @@
     color: inherit;
     cursor: pointer;
     font: inherit;
-    font-size: 0.86rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
     line-height: 1.2;
 }
@@ -397,7 +406,7 @@
     border-radius: 8px;
     background: rgb(255 255 255 / 5%);
     color: rgb(255 255 255 / 68%);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     line-height: 1.3;
 }
 
@@ -467,13 +476,13 @@
 
     .web-player-diagnostic__headline {
         margin-top: 14px;
-        font-size: 1.35rem;
+        font-size: var(--app-text-2xl);
         line-height: 1.08;
     }
 
     .web-player-diagnostic__description {
         margin-top: 8px;
-        font-size: 0.9rem;
+        font-size: var(--app-text-md);
         line-height: 1.38;
     }
 
@@ -512,7 +521,7 @@
     .web-player-diagnostic__badge {
         gap: 6px;
         padding: 4px 8px;
-        font-size: 0.7rem;
+        font-size: var(--app-text-2xs);
         white-space: normal;
     }
 
@@ -522,24 +531,24 @@
 
     .web-player-diagnostic__headline {
         margin-top: 14px;
-        font-size: 1.35rem;
+        font-size: var(--app-text-2xl);
         line-height: 1.08;
     }
 
     .web-player-diagnostic__description {
         margin-top: 10px;
-        font-size: 0.9rem;
+        font-size: var(--app-text-md);
         line-height: 1.38;
     }
 
     .web-player-diagnostic__meta {
         margin-top: 8px;
-        font-size: 0.74rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__codec-hint {
         margin-top: 10px;
-        font-size: 0.72rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__recommendations {
@@ -571,7 +580,7 @@
     .web-player-diagnostic__details summary {
         width: fit-content;
         min-height: 22px;
-        font-size: 0.82rem;
+        font-size: var(--app-text-sm);
     }
 
     .web-player-diagnostic__details[open] {
@@ -585,7 +594,7 @@
         gap: 6px;
         margin-top: 8px;
         padding: 10px;
-        font-size: 0.72rem;
+        font-size: var(--app-text-xs);
     }
 
     .web-player-diagnostic__detail-row {
@@ -608,10 +617,150 @@
     }
 
     .web-player-diagnostic__description {
-        font-size: 0.84rem;
+        font-size: var(--app-text-sm);
     }
 
     .web-player-diagnostic__player-label {
-        font-size: 0.88rem;
+        font-size: var(--app-text-md);
+    }
+}
+
+.web-player-diagnostic--android {
+    --diagnostic-utility-text: var(--app-eyebrow-color);
+    --diagnostic-utility-hover: var(--app-on-surface);
+
+    padding: 16px;
+    padding: clamp(12px, 4cqi, 36px);
+    background: rgb(0 0 0 / 96%);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__content {
+    box-sizing: border-box;
+    width: min(100%, 36rem);
+    margin: auto;
+    padding: 20px;
+    padding: clamp(14px, 4cqi, 28px);
+    border-radius: 14px;
+    background: var(--app-widget-bg);
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic__android-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.web-player-diagnostic__android-header mat-icon {
+    flex: 0 0 24px;
+    color: var(--mat-sys-error);
+}
+
+.web-player-diagnostic__android-header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__recommendations--android {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.web-player-diagnostic__android-action {
+    min-height: 48px;
+}
+
+.web-player-diagnostic__android-action .web-player-diagnostic__player-label {
+    font-size: 1rem;
+    line-height: 1.25;
+    text-wrap: wrap;
+}
+
+.web-player-diagnostic__android-action:not(.web-player-diagnostic__player-card--primary) {
+    border-color: var(--app-separator);
+    background: transparent;
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic__android-action:not(.web-player-diagnostic__player-card--primary):hover {
+    background: var(--app-card-hover-bg);
+}
+
+.web-player-diagnostic__android-action--wide {
+    grid-column: 1 / -1;
+}
+
+.web-player-diagnostic__android-action.web-player-diagnostic__player-card--primary {
+    min-height: 54px;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utilities {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--app-separator);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__copy-status {
+    order: 1;
+    flex-basis: 100%;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__copy-status:empty {
+    position: absolute;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utility-button,
+.web-player-diagnostic--android .web-player-diagnostic__details summary {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__utility-button mat-icon,
+.web-player-diagnostic--android .web-player-diagnostic__details summary mat-icon {
+    flex: 0 0 16px;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__details[open] {
+    flex-basis: 100%;
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__details[open] summary mat-icon {
+    transform: rotate(180deg);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__details dl {
+    max-height: none;
+    overflow: visible;
+    border-color: var(--app-separator);
+    background: var(--app-card-hover-bg);
+    color: var(--app-on-surface);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__detail-row dt {
+    color: var(--app-eyebrow-color);
+}
+
+.web-player-diagnostic--android .web-player-diagnostic__player-card:focus-visible,
+.web-player-diagnostic--android .web-player-diagnostic__utility-button:focus-visible,
+.web-player-diagnostic--android .web-player-diagnostic__details summary:focus-visible {
+    outline-color: var(--app-focus-ring);
+}
+
+@container playback-diagnostic (max-width: 35rem) {
+    .web-player-diagnostic__android-header h2 {
+        font-size: var(--app-text-xl);
+    }
+
+    .web-player-diagnostic__recommendations--android {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 14px;
     }
 }

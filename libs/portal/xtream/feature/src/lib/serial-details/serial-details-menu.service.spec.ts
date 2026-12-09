@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
+import { XtreamHistoryOrder } from '@iptvnator/services/history-events';
+import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import type { SeriesQuickStartAction } from '@iptvnator/portal/shared/util';
@@ -22,6 +23,11 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
+
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
 
 function quickStart(
     overrides: Partial<SeriesQuickStartAction> = {}
@@ -73,7 +79,7 @@ describe('SerialDetailsMenuService', () => {
     );
     const startPending = signal(false);
     const openEpisodeExternally = jest.fn().mockResolvedValue(undefined);
-    const openSnackBar = jest.fn();
+    const openSnackBar = jest.fn().mockResolvedValue(null);
     let pageToken: string;
     let service: SerialDetailsMenuService;
 
@@ -115,14 +121,17 @@ describe('SerialDetailsMenuService', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsManagedExternalPlayers: true },
+                    useValue: {
+                        supportsManagedExternalPlayers: true,
+                        supportsXtreamSqliteDataSource: false,
+                    },
                 },
                 {
                     provide: SettingsStore,
                     useValue: { player: signal(VideoPlayer.MPV) },
                 },
                 { provide: Router, useValue: { navigate: jest.fn() } },
-                { provide: MatSnackBar, useValue: { open: openSnackBar } },
+                { provide: LazySnackBar, useValue: { open: openSnackBar } },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -224,8 +233,8 @@ describe('SerialDetailsMenuService', () => {
             );
             expect(openSnackBar).toHaveBeenCalledWith(
                 'PORTALS.PLAYBACK_ERROR',
-                undefined,
-                { duration: 3000 }
+                'CLOSE',
+                ERROR_TOAST
             );
         });
 
@@ -284,6 +293,32 @@ describe('SerialDetailsMenuService', () => {
                 TestBed.inject(XTREAM_DATA_SOURCE).removeRecentItem
             ).toHaveBeenCalledWith(
                 { id: 9001, type: 'series', providerId: 103 },
+                'xtream-1'
+            );
+        });
+
+        it('hides a SQLite series after its already-confirmed history write', async () => {
+            Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
+                supportsXtreamSqliteDataSource: true,
+            });
+            const data = TestBed.inject(XTREAM_DATA_SOURCE);
+            const order = TestBed.inject(XtreamHistoryOrder);
+            let finishWrite: () => void = () => undefined;
+            const pending = new Promise<void>((resolve) => {
+                finishWrite = resolve;
+            });
+            const playback = order.run('xtream-1', () => pending);
+            const hide = service.run(
+                SERIES_MENU_ACTION.HideFromContinueWatching
+            );
+            const lookedUpWhilePending = jest.mocked(data.getContentByXtreamId)
+                .mock.calls.length;
+            finishWrite();
+            await Promise.all([playback, hide]);
+
+            expect(lookedUpWhilePending).toBe(0);
+            expect(data.removeRecentItem).toHaveBeenCalledWith(
+                { id: 9001, providerId: 103, type: 'series' },
                 'xtream-1'
             );
         });

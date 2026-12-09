@@ -1,6 +1,7 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
     Component,
+    DestroyRef,
     effect,
     ElementRef,
     HostListener,
@@ -9,11 +10,14 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { map } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
 import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
-// File-level entry: the @iptvnator/ui/playback barrel would put the web players on the first route.
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
+import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -92,9 +96,38 @@ export class WorkspaceShellComponent {
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
 
     constructor() {
-        // The web players are not on the first route: load them once it has
-        // rendered, so the first list or portal opens without waiting for them.
-        warmPlayerChunk(inject(Router));
+        const settingsStore = inject(SettingsStore);
+        warmPlayerChunk(
+            inject(Router),
+            toObservable(this.facade.hasNoPlaylists).pipe(
+                map((empty) => !empty)
+            ),
+            inject(DestroyRef),
+            () =>
+                Promise.all([
+                    import('@iptvnator/playlist/m3u/feature-player'),
+                    loadWebPlaybackEngine(settingsStore.player()),
+                ])
+        );
+
+        // Kill switch for the compositor skeleton shimmer, removal within two
+        // releases (see libs/ui/styles/_skeleton-shimmer.scss).
+        try {
+            if (localStorage.getItem('ui:skeleton-shimmer') === 'legacy')
+                document.documentElement.dataset['legacyShimmer'] = '';
+        } catch {
+            // Storage unavailable: keep the default shimmer.
+        }
+
+        // A tab can remove its context panel without navigating.
+        effect(() => {
+            if (
+                !this.facade.showContextPanel() &&
+                this.contextDrawer.isOpen()
+            ) {
+                this.contextDrawer.close();
+            }
+        });
 
         // Focus restoration is the closing half of the drawer's focus
         // contract: CdkTrapFocus captures focus into the drawer on open, but

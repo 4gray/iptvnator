@@ -2,7 +2,7 @@
 
 :host {
     display: block;
-    margin: 4px 0 12px;
+    margin: var(--app-space-1) 0 var(--app-space-3);
 }
 
 // ─── Dashed drop zone ────────────────────────────────────────────────────────
@@ -15,8 +15,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 36px 24px 28px;
+    gap: var(--app-space-2);
+    padding: 36px var(--app-space-6) 28px;
     border-radius: 16px;
     border: 1.5px dashed
         color-mix(in srgb, var(--app-body-color) 30%, transparent);
@@ -61,7 +61,7 @@
         align-items: center;
         justify-content: center;
         color: var(--app-body-color);
-        margin-bottom: 6px;
+        margin-bottom: var(--app-space-1-5);
 
         mat-icon {
             font-size: 30px;
@@ -72,35 +72,41 @@
     }
 
     &__title {
-        font-size: 15px;
+        font-size: var(--app-text-lg);
         font-weight: 600;
         color: var(--app-heading-color);
         letter-spacing: -0.005em;
     }
 
     &__subtitle {
-        font-size: 12.5px;
+        font-size: var(--app-text-sm);
         color: var(--app-muted-color);
-        margin-bottom: 6px;
+        margin-bottom: var(--app-space-1-5);
     }
 
     &__browse {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 8px 18px;
+        padding: var(--app-space-2) 18px;
         border-radius: 9px;
-        font-size: 13px;
+        font-size: var(--app-text-sm);
         font-weight: 600;
         color: var(--app-heading-color);
         background: transparent;
         box-shadow: inset 0 0 0 1px
             color-mix(in srgb, var(--app-body-color) 35%, transparent);
-        transition: background-color 160ms ease, box-shadow 160ms ease;
+        transition:
+            background-color 160ms ease,
+            box-shadow 160ms ease;
     }
 
     &:hover &__browse {
-        background: color-mix(in srgb, var(--app-hover-overlay) 100%, transparent);
+        background: color-mix(
+            in srgb,
+            var(--app-hover-overlay) 100%,
+            transparent
+        );
         box-shadow: inset 0 0 0 1px
             color-mix(in srgb, var(--app-body-color) 55%, transparent);
     }
@@ -110,8 +116,8 @@
 .file-selected {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 14px 14px 16px;
+    gap: var(--app-space-3);
+    padding: 14px 14px 14px var(--app-space-4);
     border-radius: 12px;
     background: color-mix(in srgb, var(--app-shell-bg) 85%, transparent);
     box-shadow: inset 0 0 0 1px var(--app-widget-header-border);
@@ -144,11 +150,11 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: var(--app-space-0-5);
     }
 
     &__name {
-        font-size: 14px;
+        font-size: var(--app-text-md);
         font-weight: 600;
         color: var(--app-heading-color);
         white-space: nowrap;
@@ -157,7 +163,7 @@
     }
 
     &__size {
-        font-size: 12px;
+        font-size: var(--app-text-xs);
         color: var(--app-muted-color);
     }
 
@@ -173,7 +179,9 @@
         justify-content: center;
         color: var(--app-muted-color);
         cursor: pointer;
-        transition: background-color 120ms ease, color 120ms ease;
+        transition:
+            background-color 120ms ease,
+            color 120ms ease;
 
         mat-icon {
             font-size: 18px;

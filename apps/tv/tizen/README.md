@@ -35,22 +35,25 @@ TIZEN_SIGNING_PROFILE='<your-profile>' corepack pnpm nx run tv:package-tizen
 ```
 
 On PowerShell, set `$env:TIZEN_SIGNING_PROFILE = '<your-profile>'` first. The
-signed app is in `dist/tv-tizen-package`.
+signed app is `dist/tv-tizen-package/IPTVnatorT.TV_<version>.wgt`.
 
 ## 5. Install (computer → TV)
 
 ```sh
 sdb connect <tv-ip>:26101
-tizen install -s <tv-ip>:26101 -n "<file>.wgt" -- dist/tv-tizen-package
+tizen install -s <tv-ip>:26101 -n IPTVnatorT.TV_<version>.wgt -- dist/tv-tizen-package
 ```
 
 **IPTVnator TV** then appears under Apps. Repeat steps 4–5 to update; your
 sources and settings stay on the TV.
 
-## 6. Backend
+## 6. Backend (optional)
 
-The TV app reaches your providers through an IPTVnator backend on your home
-network (a computer or NAS that stays on). See
-[TV development](../../../docs/development/tv-development.md) and
+Xtream accounts and M3U playlists connect directly from the TV; leave the
+backend URL empty when you add them. Stalker portals, phone setup and the shared
+server library need an IPTVnator backend on your home network (a computer or NAS
+that stays on): the Samsung web runtime cannot send the MAG cookie and
+User-Agent that Stalker portals expect, and it cannot apply a playlist's custom
+User-Agent. See [TV development](../../../docs/development/tv-development.md) and
 [TV companion backend](../../../docker/tv/README.md), then enter its address in
 the app's Settings.

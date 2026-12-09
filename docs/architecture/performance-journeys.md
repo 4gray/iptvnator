@@ -1448,6 +1448,11 @@ replace with
 `performance-build-config.spec.ts` keeps it that way. Removing the static
 import lowered the counter by 12,565 bytes.
 
+The Video.js vendor skin travels in the lazy player JavaScript. Angular's
+text loader inlines the vendor CSS, and the first Video.js instance installs
+it synchronously before player initialization. The app does not fetch a
+separate stylesheet when a stream starts.
+
 Browser-only Xtream proxy handling lives in
 `apps/web/src/app/services/pwa-xtream-request.ts`, loaded on demand by
 `PwaService`. Its HTTP cancellation, error normalization, response handling and
@@ -1520,6 +1525,11 @@ it, failed chunk loads can retry, and source-revision guards retire requests
 before they can use a late module. The public Observable APIs and source
 priority rules stay the same. This loading boundary needs no feature flag or
 baseline increase.
+
+The app shell keeps the EPG progress listener on the startup path through a
+dedicated entry point. The XMLTV fetch and lookup service loads on demand from
+startup imports and M3U effects. M3U imports carry the source revision across
+that load so removed XMLTV sources stay retired.
 
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another

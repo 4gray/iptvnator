@@ -5,6 +5,7 @@ import {
 } from './xtream-history-recovery';
 import { eq, sql } from 'drizzle-orm';
 import {
+    isHiddenStalkerCategories,
     normalizeXtreamContentTypes,
     parseXtreamHistoryRecovery,
     XTREAM_HISTORY_RECOVERY_PREFIX,
@@ -23,8 +24,12 @@ import type { AppDatabase } from '../database.types';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
+    XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
-import { setConditionalCatalogState } from './xtream-catalog-state';
+import {
+    setConditionalCatalogState,
+    completeXtreamStartupRefresh,
+} from './xtream-catalog-state';
 import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
     checkpointOperation,
@@ -264,22 +269,34 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             favorites: schema.playlists.favorites,
             recentlyViewed: schema.playlists.recentlyViewed,
             lastUsage: schema.playlists.lastUsage,
+            hiddenStalkerCategories: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.hiddenStalkerCategories') = 'object' THEN json_extract(${schema.playlists.payload}, '$.hiddenStalkerCategories') END END END`,
             xtreamContentTypes: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'xtream' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.xtreamContentTypes') = 'array' THEN json_extract(${schema.playlists.payload}, '$.xtreamContentTypes') END END END`,
         })
         .from(schema.playlists);
 
-    return rows.map((row) => ({
-        ...parseAppPlaylist({ ...row, payload: null } as schema.Playlist),
-        ...(row.xtreamContentTypes == null
-            ? {}
-            : {
-                  xtreamContentTypes: normalizeXtreamContentTypes(
-                      JSON.parse(row.xtreamContentTypes)
-                  ),
-              }),
-    }));
+    return rows.map((row) => {
+        const hidden = parseJsonValue<unknown>(
+            row.hiddenStalkerCategories,
+            null
+        );
+        return {
+            ...parseAppPlaylist({ ...row, payload: null } as schema.Playlist),
+            ...(isHiddenStalkerCategories(hidden)
+                ? { hiddenStalkerCategories: hidden }
+                : {}),
+            ...(row.xtreamContentTypes == null
+                ? {}
+                : {
+                      xtreamContentTypes: normalizeXtreamContentTypes(
+                          JSON.parse(row.xtreamContentTypes)
+                      ),
+                  }),
+        };
+    });
 }
 
 export async function getAppPlaylist(
@@ -357,19 +374,21 @@ export async function getAppPlaylistFavoriteChannels(
     });
 
     const resolved: M3uFavoriteChannel[] = [];
+    const resolvedFavoriteIds = new Set<string>();
     for (const channel of channels) {
         const match = getFavoriteChannelMatch(channel, favoritePositions);
-        if (!match) {
+        if (!match || resolvedFavoriteIds.has(match.favoriteId)) {
             continue;
         }
 
+        resolvedFavoriteIds.add(match.favoriteId);
         resolved.push({
             favoriteId: match.favoriteId,
             favoriteIndex: match.favoriteIndex,
             channel,
         });
 
-        if (resolved.length === favoritePositions.size) {
+        if (resolvedFavoriteIds.size === favoritePositions.size) {
             break;
         }
     }
@@ -421,9 +440,20 @@ export async function updatePlaylist(
         userAgent?: string;
         serverUrl?: string;
         lastUpdated?: string;
+        autoRefresh?: boolean;
         xtreamContentTypes?: XtreamContentType[];
-    }
+        updateDate?: number;
+    },
+    condition?: XtreamStartupRefreshCondition
 ): Promise<{ success: boolean }> {
+    if (condition !== undefined) {
+        if (
+            condition?.playlistId !== playlistId ||
+            typeof updates.updateDate !== 'number'
+        )
+            return { success: false };
+        return completeXtreamStartupRefresh(db, updates.updateDate, condition);
+    }
     const { xtreamContentTypes, ...columns } = updates;
     const payload =
         columns.serverUrl === undefined

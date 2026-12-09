@@ -1,5 +1,6 @@
 @use '../../../../../../ui/styles/portal-layout' as portal;
 @use '../../../../../../ui/styles/epg-guide-dock' as guide;
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 @include portal.live-layout;
 
@@ -78,7 +79,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 1000;
+    z-index: var(--app-z-overlay);
     pointer-events: none;
 }
 
@@ -113,7 +114,7 @@
 // Matches the phone breakpoint in portal-layout's live-layout mixin, which
 // this component includes; a narrower one here would leave a band of widths
 // where only the mixin's generic stacking applied.
-@media only screen and (max-width: 640px) {
+@include bp.width-below(phone) {
     :host {
         flex-direction: column-reverse;
     }

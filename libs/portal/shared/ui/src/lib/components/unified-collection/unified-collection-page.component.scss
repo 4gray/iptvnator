@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../../../../ui/styles/app-controls' as controls;
 @use '../../styles/skeleton';
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -26,8 +27,8 @@
         auto-fill,
         minmax(var(--cover-grid-min-width, 148px), 1fr)
     );
-    gap: var(--cover-gap, 16px);
-    padding: 16px;
+    gap: var(--cover-gap, var(--app-space-4));
+    padding: var(--app-space-4);
     align-content: start;
 }
 
@@ -37,8 +38,8 @@
     grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
     grid-template-areas: 'title actions filters';
     align-items: center;
-    gap: 8px 12px;
-    padding: 10px 16px;
+    gap: var(--app-space-2) var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-4);
     flex-shrink: 0;
     border-bottom: 1px solid var(--app-separator);
 }
@@ -66,6 +67,18 @@
     flex-direction: column;
 }
 
+.collection-scope-empty {
+    overflow-y: auto;
+    overscroll-behavior-y: var(--app-overscroll-y, auto);
+    justify-content: safe center;
+
+    @include bp.height-below(short) {
+        --app-state-view-icon-display: none;
+        --app-state-view-padding: var(--app-space-3);
+        --app-state-view-gap: var(--app-space-2);
+    }
+}
+
 // The grid dims as a whole; the live tab dims only its channel rail
 // (see unified-live-tab.component.scss), so a playing channel stays bright.
 .collection-content--reloading app-unified-grid-tab {
@@ -80,25 +93,49 @@
 
 .collection-title {
     grid-area: title;
+    margin: 0;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 0.94rem;
+    font-size: var(--app-text-lg);
     font-weight: 600;
     letter-spacing: -0.01em;
-    color: var(--mat-sys-on-surface);
+    line-height: 1.3;
+    color: var(--app-heading-color);
+}
+
+.collection-heading {
+    grid-area: title;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.collection-show-folders {
+    @include controls.ghost-icon-button(32px, 18px);
+    flex: none;
+    margin-inline-start: calc(-1 * var(--app-space-1-5));
+
+    @include bp.width-below(phone) {
+        display: none;
+    }
 }
 
 .collection-header-actions {
     grid-area: actions;
     display: flex;
     align-items: center;
-    gap: 4px;
-    min-height: 40px;
+    gap: var(--app-space-1);
+    // As tall as the segmented toggles beside it.
+    min-height: 32px;
 
-    button {
+    // The kit's header actions (sort, hide list, clear all): square ghost
+    // icon buttons, as in the channel lists' headers.
+    .mat-mdc-icon-button {
         flex-shrink: 0;
+        @include controls.ghost-icon-button(32px, 18px);
     }
 }
 
@@ -108,7 +145,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
 }
 
@@ -140,16 +177,42 @@
     }
 }
 
+@mixin compact-collection-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        'title actions'
+        'filters filters';
+}
+
 @container collection-page (max-width: 800px) {
     .collection-header {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'title actions'
-            'filters filters';
+        @include compact-collection-header;
     }
 
     .collection-header-toggles {
         justify-content: flex-start;
+    }
+}
+
+// Choose compact mode before the folders rail can narrow the pane to 800px.
+// Only Favorites needs this width, so it stays out of the shared scale
+// (and out of the startup bundle's matchMedia table).
+$favorites-compact-width: 1200px;
+
+@media (max-width: $favorites-compact-width) {
+    .collection-header--favorites {
+        @include compact-collection-header;
+    }
+}
+
+@include bp.width-above(phone) {
+    .collection-header--favorites .collection-header-toggles {
+        justify-content: flex-end;
+
+        @include bp.width-below(desktop) {
+            flex-direction: column;
+            align-items: flex-end;
+        }
     }
 }
 
@@ -163,30 +226,4 @@ app-unified-grid-tab {
 app-unified-grid-tab {
     flex-direction: column;
     transition: opacity var(--collection-reload-dim-duration, 160ms) ease;
-}
-
-.empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px 24px;
-    flex: 1;
-    text-align: center;
-    color: var(--mat-sys-on-surface-variant);
-
-    .empty-icon {
-        font-size: 56px;
-        height: 56px;
-        width: 56px;
-        margin-bottom: 16px;
-        opacity: 0.4;
-    }
-
-    .empty-title {
-        font-size: 1.05rem;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-        margin: 0;
-    }
 }

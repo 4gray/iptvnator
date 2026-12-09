@@ -1,19 +1,15 @@
+import {
+    collectionPlaylistBridge,
+    invokeCollection,
+} from './collection-playlist-bridge';
 import { EnvironmentInjector, inject } from '@angular/core';
 import type { HistoryPlaylistBridge } from '@iptvnator/services/history-events';
 import { historyProfileUsed } from './history-consent';
 export function historyPlaylistBridgeFactory(): HistoryPlaylistBridge {
     const injector = inject(EnvironmentInjector);
-    return {
-        active: historyProfileUsed,
-        project: async (playlist) =>
-            historyProfileUsed()
-                ? (await loadHistoryRuntime(injector)).project(playlist)
-                : playlist,
-        mutate: async (playlist, action) =>
-            historyProfileUsed()
-                ? (await loadHistoryRuntime(injector)).mutate(playlist, action)
-                : null,
-    };
+    return collectionPlaylistBridge('recentlyViewed', historyProfileUsed, () =>
+        loadHistoryRuntime(injector)
+    );
 }
 export async function loadHistoryRuntime(injector: EnvironmentInjector) {
     const { HistorySyncRuntime } = await import('./history-sync-runtime');
@@ -25,5 +21,18 @@ export async function invokeHistory(
     method: string,
     args: unknown[]
 ) {
-    return (await loadHistoryRuntime(injector)).invoke(raw, method, args);
+    const source =
+        method === 'clearRecentItems'
+            ? args[0]
+            : method === 'addRecentItem' || method === 'removeRecentItem'
+              ? args[1]
+              : undefined;
+    return invokeCollection(
+        'history',
+        source,
+        () => loadHistoryRuntime(injector),
+        raw,
+        method,
+        args
+    );
 }

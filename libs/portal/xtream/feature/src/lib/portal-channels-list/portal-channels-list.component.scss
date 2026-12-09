@@ -17,7 +17,7 @@
 .scroll-viewport-portals {
     height: 100%;
     width: 100%;
-    padding: 4px 8px 12px;
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
 
     ::ng-deep .cdk-virtual-scroll-content-wrapper {
@@ -28,7 +28,7 @@
 }
 
 .search-panel {
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     flex-shrink: 0;
     height: 56px;
     box-sizing: border-box;
@@ -57,8 +57,8 @@
         rgba(127, 127, 127, 0.08);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 12px;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-3);
     box-sizing: border-box;
     cursor: text;
     transition:
@@ -87,7 +87,7 @@
         background: transparent;
         color: inherit;
         font: inherit;
-        font-size: 0.875rem;
+        font-size: var(--app-text-md);
 
         &:disabled {
             cursor: not-allowed;
@@ -100,57 +100,19 @@
     }
 }
 
-.empty-search-state {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 24px;
-    text-align: center;
-    color: var(--app-muted-color);
-    animation: fade-in 0.3s ease-out;
-
-    .empty-state-icon {
-        width: 48px;
-        height: 48px;
-        font-size: 48px;
-        opacity: 0.5;
-        margin-bottom: 16px;
-    }
-
-    .empty-state-title {
-        font-size: 1.05rem;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-        margin: 0 0 8px;
-        text-wrap: balance;
-    }
-
-    .empty-state-hint {
-        font-size: 0.85rem;
-        margin: 0;
-        opacity: 0.65;
-        line-height: 1.4;
-        max-width: 240px;
-        text-wrap: pretty;
-    }
-}
-
 .channels-loading-state {
     display: grid;
     gap: 14px;
     height: 100%;
-    padding: 16px 12px 18px;
+    padding: var(--app-space-4) var(--app-space-3) 18px;
 }
 
 .channels-loading-state__copy {
-    padding: 0 4px;
+    padding: 0 var(--app-space-1);
 }
 
 .channels-loading-state__title {
-    font-size: 0.86rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--mat-sys-on-surface);
@@ -163,7 +125,7 @@
 
 @container (max-width: 350px) {
     .scroll-viewport-portals {
-        padding-inline: 6px;
+        padding-inline: var(--app-space-1-5);
     }
 }
 

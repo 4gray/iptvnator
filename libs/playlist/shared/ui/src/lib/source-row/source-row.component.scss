@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 // `--source-row-base` is the surface the list sits on (the page or the
 // popover). Row fills are solid mixes of it, so the status dot's ring, which
@@ -20,7 +21,7 @@
     align-items: center;
     gap: 14px;
     min-height: 56px;
-    padding: 8px 12px;
+    padding: var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
     border-radius: 10px;
     background: var(--source-row-fill);
@@ -28,8 +29,8 @@
 
     &:has(> .source-row__handle) {
         grid-template-columns: 18px 36px minmax(0, 1fr) auto;
-        gap: 10px 14px;
-        padding-inline-start: 4px;
+        gap: var(--app-space-2-5) 14px;
+        padding-inline-start: var(--app-space-1);
     }
 
     &:hover,
@@ -50,9 +51,9 @@
 // ── Compact (playlist switcher) ──────────────────────────────────────────
 .source-row--compact {
     grid-template-columns: 32px minmax(0, 1fr) auto;
-    gap: 12px;
+    gap: var(--app-space-3);
     min-height: 52px;
-    padding: 0 8px;
+    padding: 0 var(--app-space-2);
     border-radius: 9px;
 
     &.source-row--highlighted {
@@ -109,7 +110,7 @@ app-source-tile {
     outline: none;
 
     .source-row--compact & {
-        gap: 2px;
+        gap: var(--app-space-0-5);
     }
 }
 
@@ -122,7 +123,7 @@ app-source-tile {
 .source-row__title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
 }
 
@@ -131,13 +132,13 @@ app-source-tile {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 14px;
+    font-size: var(--app-text-md);
     font-weight: 500;
     line-height: 1.3;
     color: var(--app-heading-color);
 
     .source-row--compact & {
-        font-size: 13.5px;
+        font-size: var(--app-text-md);
     }
 
     .source-row--failing & {
@@ -147,11 +148,11 @@ app-source-tile {
 
 .source-row__tag {
     flex: none;
-    padding: 2px 7px;
+    padding: var(--app-space-0-5) 7px;
     border-radius: 999px;
     background: var(--app-danger-surface);
     color: var(--app-danger-text);
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     line-height: 1.3;
     white-space: nowrap;
@@ -165,11 +166,11 @@ app-source-tile {
 .source-row__meta {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 12.5px;
+    font-size: var(--app-text-sm);
     line-height: 1.35;
     // A step toward the heading colour: body colour alone fell under 4.5:1
     // on the tinted current and hovered rows.
@@ -180,7 +181,7 @@ app-source-tile {
     );
 
     .source-row--compact & {
-        font-size: 12px;
+        font-size: var(--app-text-xs);
     }
 }
 
@@ -202,7 +203,7 @@ app-source-tile {
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--app-font-mono);
-    font-size: 12px;
+    font-size: var(--app-text-xs);
     font-weight: 400;
     color: var(--app-muted-color);
 }
@@ -210,8 +211,8 @@ app-source-tile {
 .source-row__busy {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    font-size: 12px;
+    gap: var(--app-space-3);
+    font-size: var(--app-text-xs);
     color: var(--app-body-color);
 }
 
@@ -226,14 +227,14 @@ app-source-tile {
 }
 
 .source-row__busy-bar {
-    margin-top: 2px;
+    margin-top: var(--app-space-0-5);
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
 .source-row__actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .source-row__action {
@@ -346,10 +347,10 @@ app-source-tile {
 }
 
 // Phones keep the ⋯ menu, which holds every action, and drop the rest.
-@media (max-width: 480px) {
+@include bp.width-below(phone-sm) {
     .source-row {
-        gap: 10px;
-        padding-inline: 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2);
     }
 
     .source-row__action:not(.source-row__more):not(

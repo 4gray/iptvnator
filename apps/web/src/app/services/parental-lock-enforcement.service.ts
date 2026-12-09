@@ -8,12 +8,16 @@ import {
 import { NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { ChannelActions, selectActive } from '@iptvnator/m3u-state';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
-import { ParentalLockService } from '@iptvnator/services';
-import { toParentalLockXtreamCategoryType } from '@iptvnator/shared/interfaces';
+    ParentalLockLockStore,
+    ParentalLockService,
+} from '@iptvnator/services';
+import {
+    parentalLockSetKey,
+    toParentalLockXtreamCategoryType,
+} from '@iptvnator/shared/interfaces';
+import { DeferredExternalSessions } from './parental-lock-external-sessions.deferred';
 import { PlaybackKeepAwakeService } from './playback-keep-awake.service';
 
 const XTREAM_ROUTE =
@@ -31,12 +35,13 @@ export const STALKER_ROUTE =
 @Injectable({ providedIn: 'root' })
 export class ParentalLockEnforcementService {
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly lockStore = inject(ParentalLockLockStore);
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly xtreamDataSource = inject(XTREAM_DATA_SOURCE);
     private readonly injector = inject(EnvironmentInjector);
     private readonly router = inject(Router);
     private readonly store = inject(Store);
     private readonly keepAwake = inject(PlaybackKeepAwakeService);
+    private externalSessions: DeferredExternalSessions | null = null;
     private readonly activeChannel = this.store.selectSignal(selectActive);
     private started = false;
     private lastVersion = -1;
@@ -50,10 +55,22 @@ export class ParentalLockEnforcementService {
         }
         this.started = true;
         // Playback counts as activity: video through the keep-awake
-        // tracker, and audio (the radio player) read directly, since the
-        // keep-awake service deliberately ignores <audio>.
+        // tracker, audio (the radio player) read directly, since the
+        // keep-awake service deliberately ignores <audio>, and the players
+        // that render outside the page (Embedded MPV, MPV/VLC films).
+        const externalSessions = new DeferredExternalSessions({
+            injector: this.injector,
+            isLocked: () => this.parentalLock.active(),
+            lockSetKey: (sourceId) =>
+                parentalLockSetKey(this.lockStore.lockSet(), sourceId),
+            routeUrl: () => this.router.url,
+        });
+        this.externalSessions = externalSessions;
         this.parentalLock.registerBusyProbe(
-            () => this.keepAwake.hasPlayingVideo() || hasPlayingAudio()
+            () =>
+                this.keepAwake.hasPlayingVideo() ||
+                hasPlayingAudio() ||
+                externalSessions.isBusy()
         );
         // The Stalker step is loaded as soon as a Stalker route opens, so a
         // relock there can run it synchronously instead of awaiting a chunk.
@@ -94,6 +111,7 @@ export class ParentalLockEnforcementService {
                 if (this.parentalLock.active()) {
                     this.failClosedNow();
                 }
+                this.externalSessions?.onLockChange();
                 this.scheduleApply();
             });
         });
@@ -152,94 +170,15 @@ export class ParentalLockEnforcementService {
 
     private async applyXtream(version: number): Promise<void> {
         const playlistId = this.xtreamStore.playlistId?.();
-        if (!playlistId) {
-            return;
-        }
-        // A playlist switch retires the apply as a newer lock version
-        // does: the store now holds another portal, whose own load reads
-        // under the current lock state.
-        const shouldPublish = (): boolean =>
-            this.parentalLock.version() === version &&
-            this.xtreamStore.playlistId?.() === playlistId;
-        await this.xtreamStore.reloadCategories(shouldPublish);
-        await this.xtreamStore.reloadCachedContent(shouldPublish);
-        if (!shouldPublish()) {
-            return;
-        }
-        // Stored in-portal search results are a separate array the search
-        // page renders directly; re-run the search so it reads filtered.
-        await this.xtreamStore.refreshSearchResults?.();
-        if (!shouldPublish() || !this.parentalLock.active()) {
-            return;
-        }
-        await this.stepOffWithheldXtreamSelection(playlistId, shouldPublish);
-    }
-
-    /**
-     * Post-reload check of the selected Xtream category and item, judged by
-     * the LOCK STORE through the unfiltered category rows (hidden and locked
-     * ones included): the reloaded list also omits categories the user
-     * merely hid, which are not parental-locked. The item is judged on its
-     * own category — opened from "All", recently added or search it has no
-     * selected category to vanish with. Rows that cannot be read fail
-     * closed.
-     */
-    private async stepOffWithheldXtreamSelection(
-        playlistId: string,
-        shouldPublish: () => boolean
-    ): Promise<void> {
-        const match = XTREAM_ROUTE.exec(this.router.url);
-        const categoryType = toParentalLockXtreamCategoryType(match?.[2]);
-        if (!categoryType) {
-            return;
-        }
-        const rows = await this.xtreamDataSource
-            .getAllCategories(playlistId, categoryType)
-            .catch(() => null);
-        if (!shouldPublish()) {
-            return;
-        }
-        const isWithheld = (categoryId: unknown): boolean => {
-            const id = Number(categoryId);
-            if (
-                categoryId === null ||
-                categoryId === undefined ||
-                !Number.isFinite(id)
-            ) {
-                return false;
-            }
-            const row = rows?.find((candidate) => candidate.id === id);
-            return (
-                !row ||
-                this.parentalLock.isXtreamCategoryLocked(
-                    playlistId,
-                    categoryType,
-                    row.xtream_id
-                )
-            );
-        };
-        const selectedItem = this.xtreamStore.selectedItem?.() as {
-            category_id?: string | number;
-        } | null;
-        const itemWithheld = isWithheld(selectedItem?.category_id);
-        const categoryWithheld = isWithheld(
-            this.xtreamStore.selectedCategoryId()
+        if (!playlistId) return;
+        const { reloadXtreamCatalogAfterLock } =
+            await import('./parental-lock-xtream-reload');
+        await reloadXtreamCatalogAfterLock(
+            this.injector,
+            playlistId,
+            version,
+            (url) => XTREAM_ROUTE.exec(url)
         );
-        if (!itemWithheld && !categoryWithheld) {
-            return;
-        }
-        this.xtreamStore.setSelectedItem(null);
-        if (categoryWithheld) {
-            this.xtreamStore.setSelectedCategory(null);
-        }
-        if (match && match[1] === playlistId) {
-            void this.router.navigate([
-                '/workspace',
-                'xtreams',
-                match[1],
-                match[2],
-            ]);
-        }
     }
 
     /**

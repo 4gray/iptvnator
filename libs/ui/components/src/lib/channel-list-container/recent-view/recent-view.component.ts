@@ -1,3 +1,5 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import {
     ChangeDetectionStrategy,
@@ -22,14 +24,17 @@ import {
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import {
     calculateEpgProgress,
+    isM3uChannelListFastPathEnabled,
     resolveChannelEpgProgram,
 } from '../epg-enrichment.util';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
 
 export interface RecentViewItem {
     channel: Channel;
@@ -42,10 +47,13 @@ export interface RecentViewItem {
     styleUrls: ['./recent-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        StateViewComponent,
         ChannelContextMenuComponent,
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatIconModule,
+        NgTemplateOutlet,
+        ScrollingModule,
         TranslatePipe,
     ],
 })
@@ -63,6 +71,7 @@ export class RecentViewComponent {
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
 
     readonly recentItems = input.required<RecentViewItem[]>();
     readonly searchTerm = input('');
@@ -70,6 +79,10 @@ export class RecentViewComponent {
     readonly channelIconMap = input.required<Map<string, string>>();
     readonly progressTick = input.required<number>();
     readonly shouldShowEpg = input.required<boolean>();
+    /** Row height for the virtual viewport; rows are uniform per list. */
+    readonly itemSize = input(68);
+    /** The fast-path kill switch also restores the non-virtual list. */
+    readonly virtualScroll = isM3uChannelListFastPathEnabled();
     readonly openOnDoubleClick = input(false);
     readonly activeChannelUrl = input<string | undefined>();
 

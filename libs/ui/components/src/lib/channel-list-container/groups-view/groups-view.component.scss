@@ -4,6 +4,7 @@
 @use '../../../../../styles/nav-list';
 @use '../../../../../styles/focus-ring';
 @use '../../styles/channel-list-layout' as layout;
+@use '../../../../../styles/app-controls' as controls;
 
 :host {
     display: flex;
@@ -33,7 +34,8 @@
     display: flex;
     overflow: hidden;
     background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
-    padding: 12px 10px 10px 12px;
+    padding: var(--app-space-3) var(--app-space-2-5) var(--app-space-2-5)
+        var(--app-space-3);
     box-sizing: border-box;
     container-type: inline-size;
 }
@@ -45,7 +47,7 @@
 .groups-nav-panel--compact {
     min-width: 148px;
     max-width: 148px;
-    padding-inline: 8px;
+    padding-inline: var(--app-space-2);
 }
 
 .groups-nav-panel--compact ::ng-deep .resize-handle {
@@ -71,38 +73,41 @@
 .groups-nav-title {
     @include layout.groups-nav-title-type;
     color: var(--mat-sys-on-surface);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .groups-nav-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
+    flex-shrink: 0;
 }
 
-.groups-nav-action,
 .groups-nav-search {
     @include mat.form-field-density(-5);
 }
 
 .groups-nav-action {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    padding: 0;
-    line-height: 28px;
+    @include layout.list-header-action(layout.$groups-nav-action-size);
 
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
+    &--active {
+        background: var(--app-list-selected-bg);
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--app-list-selected-fg),
+            )
+        );
     }
 }
 
 .groups-nav-search {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 10px;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-2-5);
     min-height: 36px;
     border-radius: 10px;
     border: 1px solid var(--app-search-border, var(--mat-sys-outline-variant));
@@ -136,7 +141,7 @@
     background: transparent;
     color: var(--mat-sys-on-surface);
     font: inherit;
-    font-size: 0.84rem;
+    font-size: var(--app-text-sm);
 
     &::placeholder {
         color: var(--mat-sys-on-surface-variant);
@@ -149,22 +154,12 @@
 }
 
 .groups-nav-search__close {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    line-height: 24px;
     flex-shrink: 0;
-    padding: 0;
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
+    @include controls.ghost-icon-button(24px, 16px);
 }
 
-.groups-content-header button {
-    @include mat.form-field-density(-5);
+.groups-content-header__action {
+    @include layout.list-header-action;
 }
 
 .category-meta {
@@ -176,7 +171,7 @@
 }
 
 .category-title {
-    @include panel.standard-panel-title(0.94rem);
+    @include panel.standard-panel-title(var(--app-text-lg));
 }
 
 .category-subtitle {
@@ -186,39 +181,7 @@
 .groups-nav-list {
     height: 100%;
     min-height: 0;
-    padding-inline: 0 2px;
-}
-
-.groups-nav-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 24px 12px;
-    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
-
-    &__icon {
-        width: 28px;
-        height: 28px;
-        font-size: 28px;
-        opacity: 0.5;
-        margin-bottom: 10px;
-    }
-
-    &__title {
-        font-size: 0.85rem;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-        margin-bottom: 4px;
-        text-wrap: balance;
-    }
-
-    &__hint {
-        font-size: 0.78rem;
-        line-height: 1.4;
-        opacity: 0.65;
-        text-wrap: pretty;
-    }
+    padding-inline: 0 var(--app-space-0-5);
 }
 
 .group-nav-item {
@@ -251,57 +214,13 @@
     flex: 1;
     min-height: 0;
     width: 100%;
-    padding: 4px 8px 12px;
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
 
     ::ng-deep .cdk-virtual-scroll-content-wrapper {
         width: 100% !important;
         max-width: 100% !important;
     }
-}
-
-.groups-content-empty-state {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 24px;
-    text-align: center;
-}
-
-.groups-view-empty-state {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 24px;
-    text-align: center;
-}
-
-.empty-state-icon {
-    width: 48px;
-    height: 48px;
-    font-size: 48px;
-    opacity: 0.5;
-    margin-bottom: 16px;
-}
-
-.empty-state-title {
-    font-size: 1.05rem;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    margin-bottom: 8px;
-}
-
-.empty-state-hint {
-    opacity: 0.65;
-    font-size: 0.85rem;
-    max-width: 240px;
-    line-height: 1.4;
 }
 
 @container (max-width: 220px) {
@@ -315,16 +234,16 @@
 .groups-locked-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     width: 100%;
-    margin-top: 4px;
-    padding: 8px 12px;
+    margin-top: var(--app-space-1);
+    padding: var(--app-space-2) var(--app-space-3);
     border: 1px dashed var(--app-separator);
     border-radius: 10px;
     background: transparent;
     color: var(--app-body-color);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--app-text-sm);
     text-align: left;
     cursor: pointer;
 
@@ -356,7 +275,7 @@
     }
 
     &__hint {
-        font-size: 0.6875rem;
+        font-size: var(--app-text-2xs);
         opacity: 0.8;
         white-space: nowrap;
     }

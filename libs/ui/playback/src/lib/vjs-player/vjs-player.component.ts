@@ -13,9 +13,8 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import '@yangkghjh/videojs-aspect-ratio-panel';
 import { createDevLogger } from '@iptvnator/shared/interfaces';
-import videoJs from 'video.js';
+import { injectStyledVideoJs } from './vjs-player-styles';
 import 'videojs-contrib-quality-levels';
 import 'videojs-quality-selector-hls';
 import { type PlaybackDiagnostic } from '@iptvnator/playback/util';
@@ -40,7 +39,7 @@ import { VjsPlayerControlsBridge } from './vjs-player-controls.bridge';
 import {
     createVjsPlayerOptions,
     exitOwnedVjsFullscreen,
-    initializeVjsPlugins,
+    initializeVjsQualitySelector,
     queueVjsTask,
     shouldChangeVjsSource,
 } from './vjs-player-setup';
@@ -104,6 +103,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    private readonly createVideoJsPlayer = injectStyledVideoJs();
     player!: VideoJsPlayer;
 
     private readonly seriesNavigationSignal =
@@ -151,13 +151,13 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.mpegTsSession.isSupportedSource(this.desiredSource?.src),
             this.sharedControls
         );
-        this.player = videoJs(
+        this.player = this.createVideoJsPlayer(
             this.target().nativeElement,
             vjsOptions,
             this.handlePlayerReady
         ) as unknown as VideoJsPlayer;
         this.bindPlayerEvents(true);
-        initializeVjsPlugins(this.player);
+        initializeVjsQualitySelector(this.player);
         if (!this.sharedControls) {
             this.legacyShortcuts = attachVjsLegacyShortcuts({
                 player: () => this.player ?? null,

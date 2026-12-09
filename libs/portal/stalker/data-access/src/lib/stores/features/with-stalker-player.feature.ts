@@ -1,9 +1,10 @@
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { StalkerFavoritePlaybackResolver } from '../../stalker-favorite-playback.service';
 import { inject, Injector } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -65,7 +66,7 @@ export function withStalkerPlayer() {
                 playerService = inject(PORTAL_PLAYER),
                 stalkerSession = inject(StalkerSessionService),
                 portalRepair = inject(StalkerPortalRepairService),
-                snackBar = inject(MatSnackBar),
+                notifications = inject(NotificationService),
                 translate = inject(TranslateService),
                 ngrxStore = inject(Store),
                 historyGate = inject(PlaybackHistoryGate)
@@ -102,16 +103,30 @@ export function withStalkerPlayer() {
                 ): void => {
                     playlistService
                         .addPortalRecentlyViewed(playlistId, recentItem)
-                        .subscribe((updatedPlaylist) => {
-                            dispatchStalkerPlaylistMetaUpdate(
-                                ngrxStore,
-                                playlistId,
-                                {
-                                    recentlyViewed:
-                                        updatedPlaylist?.recentlyViewed,
-                                },
-                                false
-                            );
+                        .subscribe({
+                            next: (updatedPlaylist) => {
+                                dispatchStalkerPlaylistMetaUpdate(
+                                    ngrxStore,
+                                    playlistId,
+                                    {
+                                        recentlyViewed:
+                                            updatedPlaylist?.recentlyViewed,
+                                    },
+                                    false
+                                );
+                            },
+                            error: (error) => {
+                                if (
+                                    !(
+                                        error instanceof
+                                        ProfileStateUnavailableError
+                                    )
+                                )
+                                    logger.error(
+                                        'Failed to record playback history',
+                                        error
+                                    );
+                            },
                         });
                 };
 
@@ -275,10 +290,13 @@ export function withStalkerPlayer() {
                 };
 
                 const resolveItvPlaybackInternal = async (
-                    item: StalkerPlayableItem
+                    item: StalkerPlayableItem,
+                    freshLink = false
                 ): Promise<ResolvedPortalPlayback> => {
                     const playlist = storeState.currentPlaylist();
-                    const recordRecent = captureRecentlyViewed();
+                    const recordRecent = freshLink
+                        ? null
+                        : captureRecentlyViewed();
                     if (!item.cmd && playlist) {
                         item = (await injector
                             .get(StalkerFavoritePlaybackResolver)
@@ -312,21 +330,26 @@ export function withStalkerPlayer() {
                             cmd: item.cmd,
                             forcedContentType: 'itv',
                             linkFlags: item,
+                            freshLink,
                         });
 
+                    const playbackPlaylist = freshLink
+                        ? portalRepair.applyOverride(playlist)
+                        : playlist;
                     const token = stalkerSession.getCachedToken(playlist._id);
                     const headers = buildStalkerExternalPlaybackHeaders(
-                        playlist,
+                        playbackPlaylist,
                         token,
                         streamUrl
                     );
                     const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
+                        playbackPlaylist,
                         streamUrl
                     );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
+                    const portalOrigin =
+                        getStalkerPortalOrigin(playbackPlaylist);
 
-                    recordRecent(
+                    recordRecent?.(
                         streamUrl,
                         item,
                         item.cmd,
@@ -350,14 +373,14 @@ export function withStalkerPlayer() {
                         headers,
                         userAgent:
                             headers['User-Agent'] ||
-                            playlist.userAgent ||
+                            playbackPlaylist.userAgent ||
                             STALKER_MAG_USER_AGENT,
                         referer: crossOriginStream
                             ? undefined
-                            : playlist.referrer || portalOrigin,
+                            : playbackPlaylist.referrer || portalOrigin,
                         origin: crossOriginStream
                             ? undefined
-                            : playlist.origin || portalOrigin,
+                            : playbackPlaylist.origin || portalOrigin,
                     };
                 };
 
@@ -527,9 +550,10 @@ export function withStalkerPlayer() {
                         );
                     },
                     async resolveItvPlayback(
-                        item: StalkerPlayableItem
+                        item: StalkerPlayableItem,
+                        { freshLink = false }: { freshLink?: boolean } = {}
                     ): Promise<ResolvedPortalPlayback> {
-                        return resolveItvPlaybackInternal(item);
+                        return resolveItvPlaybackInternal(item, freshLink);
                     },
                     async resolveRadioPlayback(
                         item: StalkerPlayableItem
@@ -560,19 +584,12 @@ export function withStalkerPlayer() {
                             );
                         } catch (error) {
                             logger.error('Failed to get playback URL', error);
-                            const errorMessage =
+                            notifications.error(
                                 error instanceof Error &&
-                                error.message === 'nothing_to_play'
-                                    ? translate.instant(
-                                          'PORTALS.CONTENT_NOT_AVAILABLE'
-                                      )
-                                    : translate.instant(
-                                          'PORTALS.PLAYBACK_ERROR'
-                                      );
-
-                            snackBar.open(errorMessage, undefined, {
-                                duration: 3000,
-                            });
+                                    error.message === 'nothing_to_play'
+                                    ? 'PORTALS.CONTENT_NOT_AVAILABLE'
+                                    : 'PORTALS.PLAYBACK_ERROR'
+                            );
                         }
                     },
                 };

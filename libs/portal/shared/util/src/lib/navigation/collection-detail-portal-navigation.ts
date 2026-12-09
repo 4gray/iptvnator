@@ -9,8 +9,8 @@ import {
     WorkspaceNavigationTarget,
 } from './workspace-portal-navigation';
 import {
-    isStalkerSeriesFlag,
     StalkerPortalItem,
+    stalkerVodCatalog,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -65,12 +65,8 @@ export function normalizeStalkerHandoffIdentity(value: unknown): string {
 }
 
 /**
- * Identity of a Stalker item for marker comparison, restricted to the fields
- * that survive `buildStalkerSelectedVodItem()` — it derives `id` from
- * `id ?? stream_id` and drops `series_id`/`movie_id`. Comparing against the
- * wider `extractStalkerItemId()` set would read an identity the opened detail
- * can no longer produce, so the marker would never match and the back
- * affordance would silently do nothing.
+ * The history marker binds to the ID placed on the detail state. Raw rows
+ * with alternate IDs get that ID pinned when their navigation is built.
  */
 export function stalkerHandoffIdentityOf(item: unknown): string {
     const raw = (item ?? {}) as Record<string, unknown>;
@@ -187,13 +183,8 @@ export function getUnifiedCollectionDetailNavigation(
             poster_url: item.posterUrl ?? item.logo ?? undefined,
         });
 
-        // `buildStalkerStateItem()` keeps the raw row as-is, and
-        // `buildStalkerSelectedVodItem()` later derives `id` from
-        // `id ?? stream_id` only. A row carrying just `movie_id`/`series_id`
-        // would therefore open with an empty identity — nothing the marker
-        // could bind to. Pin the resolved id so those rows get the same
-        // history return as every other one instead of degrading to a
-        // re-navigation that resets the collection's tab.
+        // Pin the resolved ID on alternate-ID rows so the history marker
+        // can bind to the same identity as the detail view.
         if (!stalkerHandoffIdentityOf(stateItem)) {
             const resolvedId = normalizeStalkerHandoffIdentity(stalkerId);
             if (resolvedId) {
@@ -239,17 +230,11 @@ function resolveStalkerDetailType(
     item: UnifiedCollectionItem,
     stalkerItem: StalkerPortalItem | undefined
 ): 'movie' | 'series' {
-    const embeddedSeries = (stalkerItem as { series?: unknown[] } | undefined)
-        ?.series;
-    const hasEmbeddedSeries =
-        Array.isArray(embeddedSeries) && embeddedSeries.length > 0;
-    const isVodSeries = isStalkerSeriesFlag(
-        (stalkerItem as { is_series?: unknown } | undefined)?.is_series
+    const catalog = stalkerVodCatalog(
+        stalkerItem ?? {},
+        item.contentType === 'series' ? 'series' : 'vod'
     );
-
-    return item.contentType === 'series' && !hasEmbeddedSeries && !isVodSeries
-        ? 'series'
-        : 'movie';
+    return catalog === 'series' ? 'series' : 'movie';
 }
 
 /**

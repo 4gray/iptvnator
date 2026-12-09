@@ -1,19 +1,31 @@
-<div
-    appChannelScrollFocus
-    [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
-    class="channel-list app-scrollbar"
-    cdkDropList
-    [cdkDropListDisabled]="hasSearchTerm()"
-    (cdkDropListDropped)="onDrop($event)"
-    id="favorites-list"
->
-    @if (filteredFavorites().length > 0) {
-        @for (
-            channel of filteredFavorites();
-            track trackByFn($index, channel);
-            let i = $index
-        ) {
+@if (filteredFavorites().length > 0) {
+    @if (virtualScroll()) {
+        <!-- Long lists render only the visible window. Rows still reorder
+             by drag inside that window; autoscroll is off and the viewport
+             stops scrolling during a drag, so the window cannot change under
+             it and shift the drop indices. -->
+        <cdk-virtual-scroll-viewport
+            appChannelScrollFocus
+            [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
+            [itemSize]="itemSize()"
+            class="scroll-viewport app-scrollbar"
+            [class.scroll-viewport--locked]="dragging()"
+            cdkDropList
+            cdkDropListAutoScrollDisabled
+            [cdkDropListDisabled]="!canFavorite() || hasSearchTerm()"
+            (cdkDropListDropped)="onDrop($event)"
+            id="favorites-list"
+        >
+            <!-- Rows sit inline (not in a shared ng-template) so cdkDrag
+                 resolves this drop list. No view cache, as in history: a
+                 recycled row would keep the focus of a removed one. -->
             <app-channel-list-item
+                *cdkVirtualFor="
+                    let channel of filteredFavorites();
+                    index as i;
+                    trackBy: trackByFn;
+                    templateCacheSize: 0
+                "
                 [name]="
                     i +
                     1 +
@@ -21,6 +33,8 @@
                     (channel?.name || 'CHANNELS.UNNAMED_CHANNEL' | translate)
                 "
                 [isDraggable]="!hasSearchTerm()"
+                (dragStarted)="onDragStarted()"
+                (dragEnded)="onDragEnded()"
                 [logo]="getLogoForChannel(channel)"
                 [showEpg]="shouldShowEpg()"
                 [isRadio]="channel?.radio === 'true'"
@@ -35,37 +49,99 @@
                         ?.progressPercentage ?? 0
                 "
                 [showDetailsContextMenu]="true"
+                [showContextMenuButton]="folderMenu?.available() ?? false"
                 (clicked)="onChannelClick(channel)"
                 (activated)="onChannelActivate(channel)"
                 (keyboardActivated)="channelPlaybackRequested.emit(channel)"
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"
                 [showFavoriteButton]="true"
+                [canFavorite]="canFavorite()"
                 [isFavorite]="true"
                 (favoriteToggled)="onFavoriteToggle(channel, $event)"
             />
-        }
+        </cdk-virtual-scroll-viewport>
     } @else {
-        <div class="empty-favorites">
-            <strong>
-                @if (hasSearchTerm()) {
-                    {{ 'CHANNELS.NO_SEARCH_RESULTS' | translate }}
-                } @else {
-                    {{ 'CHANNELS.NO_FAVORITES' | translate }}
-                }
-            </strong>
-        </div>
-        <div class="empty-favorites-hint">
-            @if (hasSearchTerm()) {
-                {{ 'CHANNELS.TRY_DIFFERENT_SEARCH' | translate }}
-            } @else {
-                {{ 'CHANNELS.USE_STAR_TO_FAVORITE' | translate }}
+        <div
+            appChannelScrollFocus
+            [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
+            class="channel-list app-scrollbar"
+            cdkDropList
+            [cdkDropListDisabled]="!canFavorite() || hasSearchTerm()"
+            (cdkDropListDropped)="onDrop($event)"
+            id="favorites-list"
+        >
+            @for (
+                channel of filteredFavorites();
+                track trackByFn($index, channel);
+                let i = $index
+            ) {
+                <app-channel-list-item
+                    [name]="
+                        i +
+                        1 +
+                        '. ' +
+                        (channel?.name || 'CHANNELS.UNNAMED_CHANNEL'
+                            | translate)
+                    "
+                    [isDraggable]="!hasSearchTerm()"
+                    (dragStarted)="onDragStarted()"
+                    (dragEnded)="onDragEnded()"
+                    [logo]="getLogoForChannel(channel)"
+                    [showEpg]="shouldShowEpg()"
+                    [isRadio]="channel?.radio === 'true'"
+                    [epgProgram]="
+                        $safeNavigationMigration(
+                            epgMetadataMap().get(getChannelEpgKey(channel))
+                                ?.epgProgram
+                        )
+                    "
+                    [progressPercentage]="
+                        epgMetadataMap().get(getChannelEpgKey(channel))
+                            ?.progressPercentage ?? 0
+                    "
+                    [showDetailsContextMenu]="true"
+                    [showContextMenuButton]="folderMenu?.available() ?? false"
+                    (clicked)="onChannelClick(channel)"
+                    (activated)="onChannelActivate(channel)"
+                    (keyboardActivated)="channelPlaybackRequested.emit(channel)"
+                    (contextMenuRequested)="
+                        onChannelContextMenu(channel, $event)
+                    "
+                    [selected]="activeChannelUrl() === channel?.url"
+                    [showFavoriteButton]="true"
+                    [canFavorite]="canFavorite()"
+                    [isFavorite]="true"
+                    (favoriteToggled)="onFavoriteToggle(channel, $event)"
+                />
             }
         </div>
     }
-</div>
+} @else {
+    <div id="favorites-list" class="channel-list">
+        <app-state-view
+            size="panel"
+            [variant]="hasSearchTerm() ? 'no-results' : 'empty'"
+            [icon]="hasSearchTerm() ? null : appIcons.favoriteOutline"
+            [heading]="
+                (hasSearchTerm()
+                    ? 'CHANNELS.NO_SEARCH_RESULTS'
+                    : 'CHANNELS.NO_FAVORITES'
+                ) | translate
+            "
+            [description]="
+                (hasSearchTerm()
+                    ? 'CHANNELS.TRY_DIFFERENT_SEARCH'
+                    : 'CHANNELS.USE_STAR_TO_FAVORITE'
+                ) | translate
+            "
+        />
+    </div>
+}
 
 <app-channel-context-menu
+    [favoriteFolderAction]="folderMenu?.action(contextMenuChannel()) ?? null"
+    (favoriteFolderRequested)="folderMenu?.open(contextMenuChannel(), $event)"
     [showMapEpg]="supportsEpgMapping"
     [showDetails]="true"
     (mapEpg)="openEpgMapping()"

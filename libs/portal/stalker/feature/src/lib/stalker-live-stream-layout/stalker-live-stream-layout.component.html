@@ -184,6 +184,7 @@
                         [streamUrl]="streamUrl()"
                         [title]="activePlayback()?.title ?? ''"
                         [playback]="activePlayback()"
+                        [resolveFreshLivePlayback]="resolveFreshLivePlayback"
                         [recordingMetadata]="recordingMetadata()"
                         (externalFallbackRequested)="
                             handleExternalFallbackRequest($event)
@@ -268,7 +269,12 @@
     </div>
 </ng-template>
 
-<app-channel-context-menu [showMapEpg]="true" (mapEpg)="openEpgMapping()" />
+<app-channel-context-menu
+    [showMapEpg]="supportsEpgMapping && !isRadioMode()"
+    [favoriteFolderAction]="favoriteFolderMenuAction()"
+    (mapEpg)="openEpgMapping()"
+    (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
+/>
 
 <!-- The channel list, stamped into the sidebar and — with its own search
      term — into the player's fullscreen channel panel. Every instance carries
@@ -276,7 +282,7 @@
 <ng-template #stalkerChannelList let-panelSearchTerm="searchTerm">
     @if (isFullListLoading()) {
         <div class="full-list-progress" role="status">
-            <mat-spinner diameter="14" />
+            <mat-spinner diameter="16" />
             <span class="full-list-progress__label">
                 {{ 'PORTALS.LOADING_ALL_CHANNELS' | translate }}
             </span>
@@ -308,19 +314,19 @@
             hasSearchTerm(panelSearchTerm) &&
             channelsForList(panelSearchTerm).length === 0
         ) {
-            <div class="empty-search-state">
-                <app-portal-empty-state
-                    icon="search_off"
-                    [message]="'CHANNELS.NO_SEARCH_RESULTS' | translate"
-                />
-            </div>
+            <app-portal-empty-state
+                size="panel"
+                variant="no-results"
+                icon="search_off"
+                [message]="'CHANNELS.NO_SEARCH_RESULTS' | translate"
+                [hint]="'CHANNELS.TRY_DIFFERENT_SEARCH' | translate"
+            />
         } @else if (isCategoryEmpty()) {
-            <div class="empty-search-state">
-                <app-portal-empty-state
-                    icon="tv_off"
-                    [message]="'PORTALS.NO_CHANNELS_IN_CATEGORY' | translate"
-                />
-            </div>
+            <app-portal-empty-state
+                size="panel"
+                icon="tv_off"
+                [message]="'PORTALS.NO_CHANNELS_IN_CATEGORY' | translate"
+            />
         } @else {
             @for (
                 item of channelsForList(panelSearchTerm);
@@ -348,14 +354,13 @@
                     [showEpg]="supportsProviderEpg && !isRadioMode()"
                     [isRadio]="isRadioMode()"
                     [showFavoriteButton]="true"
+                    [canFavorite]="favoritesReady"
                     [showProgramInfoButton]="true"
                     [showDetailsContextMenu]="
                         supportsEpgMapping && !isRadioMode()
                     "
-                    [isFavorite]="
-                        favorites.get(normalizeStalkerEntityId(item.id)) ??
-                        false
-                    "
+                    [showContextMenuButton]="showFavoriteFolderMenu()"
+                    [isFavorite]="isLiveFavorite(item)"
                     (clicked)="playChannel(item, undefined, panelSearchTerm)"
                     (activated)="playChannel(item, true, panelSearchTerm)"
                     (keyboardActivated)="

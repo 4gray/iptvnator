@@ -17,7 +17,7 @@ TV, browse movies and series, and pick up where you left off.
 [![CI](https://img.shields.io/github/actions/workflow/status/4gray/iptvnator/ci.yml?branch=master&label=CI)](https://github.com/4gray/iptvnator/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/4gray/iptvnator/total)](https://github.com/4gray/iptvnator/releases)
 
-![IPTVnator dashboard with continue watching and live favorites in light and dark themes](./apps/website/public/screenshots/dashboard-themes.webp)
+![IPTVnator live channels with the inline player and program timeline](./apps/website/public/screenshots/screenshot-player.webp)
 
 > [!IMPORTANT]
 > IPTVnator is a **player**: it does not provide or sell subscriptions, channels,
@@ -83,8 +83,10 @@ reverse proxies, playback troubleshooting and platform limits.
 ### LG webOS and Samsung Tizen
 
 LG webOS and Samsung Tizen share a dedicated, experimental TV client for M3U,
-Xtream Codes and Stalker / Ministra sources. It requires a compatible IPTVnator
-web backend. Build and install the package for your TV in Developer Mode.
+Xtream Codes and Stalker / Ministra sources. It connects to your sources without
+a separate server; Stalker portals on Samsung TVs, phone setup and the shared
+source library use a compatible IPTVnator web backend. Build and install the
+package for your TV in Developer Mode.
 
 - [LG webOS installation](apps/tv/README.md#installation)
 - [Samsung Tizen installation and signing](apps/tv/tizen/README.md)

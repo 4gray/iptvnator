@@ -8,6 +8,7 @@ import {
     SettingsStore,
     EpgSourceSettingsService,
 } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import {
     EpgImportProgress,
     EpgRuntimeBridgeService,
@@ -19,10 +20,20 @@ export class EpgProgressService {
     private readonly settingsStore = inject(SettingsStore);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly sources = inject(EpgSourceSettingsService);
+    private readonly notifications = inject(NotificationService, {
+        optional: true,
+    });
     private readonly importsMap = signal<Map<string, EpgImportProgress>>(
         new Map()
     );
+    private readonly cancellingKeys = signal<ReadonlyMap<string, string>>(
+        new Map()
+    );
     private initialized = false;
+
+    get canCancel(): boolean {
+        return this.epgBridge.supportsCancel;
+    }
 
     readonly imports = computed(() => Array.from(this.importsMap().values()));
     readonly hasActiveImports = computed(() =>
@@ -45,12 +56,66 @@ export class EpgProgressService {
         this.initializeListener();
     }
 
+    isCancelling(url: string): boolean {
+        const progress = this.importsMap().get(url);
+        if (!progress) return false;
+        return (
+            this.cancellingKeys().get(url) === this.getProgressKey(progress)
+        );
+    }
+
+    async cancel(
+        url: string,
+        target?: { generation?: number; importId?: number }
+    ): Promise<void> {
+        const progress = this.importsMap().get(url);
+        if (
+            !this.canCancel ||
+            !progress ||
+            (progress.status !== 'loading' && progress.status !== 'queued')
+        ) {
+            return;
+        }
+        if (
+            target &&
+            ((target.generation ?? 0) !== (progress.generation ?? 0) ||
+                target.importId !== progress.importId)
+        ) {
+            return;
+        }
+        const cancelKey = this.getProgressKey(progress);
+        if (this.cancellingKeys().get(url) === cancelKey) {
+            return;
+        }
+        this.cancellingKeys.update((current) => {
+            const next = new Map(current);
+            next.set(url, cancelKey);
+            return next;
+        });
+        try {
+            await (progress.importId === undefined
+                ? this.epgBridge.cancelFetch(url)
+                : this.epgBridge.cancelFetch(url, progress.importId));
+        } catch (error) {
+            console.error('Failed to cancel EPG import:', error);
+            this.notifications?.error('EPG.ERROR');
+        } finally {
+            this.cancellingKeys.update((current) => {
+                if (current.get(url) !== cancelKey) return current;
+                const next = new Map(current);
+                next.delete(url);
+                return next;
+            });
+        }
+    }
+
     dismiss(url: string): void {
         this.removeImport(url);
     }
 
     dismissAll(): void {
         this.importsMap.set(new Map());
+        this.cancellingKeys.set(new Map());
     }
 
     async retry(url: string): Promise<void> {
@@ -126,7 +191,17 @@ export class EpgProgressService {
 
     private updateProgress(progress: EpgImportProgress): void {
         const current = this.importsMap().get(progress.url);
-        if ((progress.generation ?? 0) < (current?.generation ?? 0)) return;
+        const incomingGen = progress.generation ?? 0;
+        const currentGen = current?.generation ?? 0;
+        if (incomingGen < currentGen) return;
+        if (
+            incomingGen === currentGen &&
+            progress.importId !== undefined &&
+            current?.importId !== undefined &&
+            progress.importId < current.importId
+        ) {
+            return;
+        }
         if (progress.status === 'cancelled') {
             this.removeImport(progress.url);
             return;
@@ -165,11 +240,21 @@ export class EpgProgressService {
         }
     }
 
+    private getProgressKey(progress: EpgImportProgress): string {
+        return `${progress.generation ?? 0}:${progress.importId ?? 0}`;
+    }
+
     private removeImport(url: string): void {
         this.importsMap.update((current) => {
             const updated = new Map(current);
             updated.delete(url);
             return updated;
+        });
+        this.cancellingKeys.update((current) => {
+            if (!current.has(url)) return current;
+            const next = new Map(current);
+            next.delete(url);
+            return next;
         });
     }
 }

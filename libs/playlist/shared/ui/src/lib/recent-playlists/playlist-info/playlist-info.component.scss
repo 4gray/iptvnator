@@ -1,3 +1,4 @@
+@use '../../../../../../../ui/styles/breakpoints' as bp;
 .playlist-info-fields {
     min-width: 0;
     margin: 0;
@@ -14,29 +15,30 @@
 
 // Room for the first field's floating label under the header.
 .playlist-info-body > mat-form-field:first-child {
-    margin-top: 6px;
+    margin-top: var(--app-space-1-5);
 }
 
 .playlist-info-body mat-checkbox {
-    margin-top: 4px;
+    margin-top: var(--app-space-1);
 }
 
 .playlist-info-body p {
     margin: 0;
     color: var(--mat-sys-on-surface-variant);
-    font-size: 12.5px;
+    font-size: var(--app-text-sm);
     line-height: 1.45;
 }
 
-.playlist-info-body p.stalker-device-id-warning {
+.playlist-info-body p.stalker-device-id-warning,
+.playlist-info-body p.playlist-info-source-load-failed {
     color: var(--mat-sys-error);
 }
 
 .playlist-epg-sources {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 12px;
+    gap: var(--app-space-2-5);
+    padding: var(--app-space-3);
     border: 1px solid
         var(--app-widget-header-border, var(--mat-sys-outline-variant));
     border-radius: 8px;
@@ -45,7 +47,7 @@
 
 .playlist-epg-sources__header {
     display: flex;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     align-items: flex-start;
 }
 
@@ -58,8 +60,8 @@
 }
 
 .playlist-epg-sources__title {
-    margin: 0 0 2px;
-    font-size: 14px;
+    margin: 0 0 var(--app-space-0-5);
+    font-size: var(--app-text-md);
     font-weight: 600;
     line-height: 1.25;
 }
@@ -67,7 +69,7 @@
 .playlist-epg-source-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     align-items: center;
 
     > mat-form-field {
@@ -79,15 +81,15 @@
     display: flex;
     align-self: start;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Material's 48px touch targets extend 4px past the 40px icon buttons.
-    padding: 4px;
+    padding: var(--app-space-1);
 }
 
 .playlist-epg-source-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 
     span:empty {
         display: none;
@@ -108,17 +110,17 @@
 .playlist-epg-source-form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .playlist-epg-source-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
     justify-content: flex-end;
 }
 
-@media (max-width: 640px) {
+@include bp.width-below(phone) {
     .playlist-epg-source-row {
         grid-template-columns: minmax(0, 1fr);
     }

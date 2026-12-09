@@ -1,4 +1,6 @@
+import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
+import type { FreshLivePlaybackResolver } from './android-native-playback-request';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -14,7 +16,6 @@ import {
     effect,
     inject,
     input,
-    linkedSignal,
     output,
     signal,
     untracked,
@@ -22,13 +23,18 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import {
-    type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
     type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    getAndroidShellControls,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
+import { ANDROID_EXTERNAL_ACTION } from '../player-controls/android-external-action';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -56,25 +62,19 @@ import { VjsPlayerComponent } from '../vjs-player/vjs-player.component';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
-import {
-    type PlaybackBinding,
-    PlaybackRecoverySession,
-} from './playback-recovery-session';
+import { PlaybackRecoverySession } from './playback-recovery-session';
 import { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
-import {
-    createWebPlayerApplicationOwnership,
-    type PlaybackApplicationOwnership as PlaybackOwnership,
-} from './web-player-application-ownership';
+import { bindWebPlayerApplication } from './web-player-application-effect';
+import { createWebPlayerApplicationOwnership } from './web-player-application-ownership';
 import { createWebPlayerApplicationState } from './web-player-application-state';
+import { WebPlayerPlaybackEvents } from './web-player-playback-events';
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
 import { createChannelPanelAvailability } from './web-player-channel-panel-state';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
-import {
-    isPlaybackExternallyTransferable,
-    resolveRenderableWebPlayer,
-    toVideoPlayer,
-} from './web-player-recovery-policy';
+import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
+import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
+import { WebPlayerSavedEngine } from './web-player-saved-engine';
 import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 
 @Component({
@@ -83,7 +83,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
     styleUrls: ['./web-player-view.component.scss'],
     host: {
         class: 'web-player-view',
-        '[attr.data-tv-playback-attempt]': 'androidPlayback.attempt()',
+        '[attr.data-tv-inline-recovery]': 'androidPlayback.isShell || null',
     },
     imports: [
         SecondStreamComponent,
@@ -94,10 +94,21 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         FullscreenChannelPanelComponent,
         HtmlVideoPlayerComponent,
         MatButtonModule,
+        MatMenuModule,
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
     providers: [
+        {
+            provide: ANDROID_EXTERNAL_ACTION,
+            useFactory: () => {
+                const host = inject(WebPlayerViewComponent);
+                return {
+                    available: host.androidExternalAvailable,
+                    open: () => host.openAndroidExternal(),
+                };
+            },
+        },
         {
             provide: WEB_PLAYER_SHARED_CONTROLS,
             useFactory: resolveWebPlayerSharedControls,
@@ -127,6 +138,20 @@ export class WebPlayerViewComponent implements OnDestroy {
         () => this.renderedApplications().some((app) => app.embeddedMpv),
         () => this.embeddedMpvPlayer()?.support() ?? null
     );
+    private readonly androidShell = getAndroidShellControls();
+    readonly sharedControls = this.androidShell
+        ? inject(WEB_PLAYER_SHARED_CONTROLS)
+        : false;
+    readonly androidExternalAvailable = computed(
+        () =>
+            !!this.androidShell &&
+            !!this.resolvedPlayback().streamUrl?.trim() &&
+            this.playbackExternallyTransferable()
+    );
+    openAndroidExternal(): void {
+        if (this.androidExternalAvailable()) this.androidShell?.openExternal();
+    }
+
     protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
@@ -154,6 +179,9 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackSessionKey = input.required<string>();
     readonly title = input('');
     readonly playback = input<ResolvedPortalPlayback | null>(null);
+    readonly resolveFreshLivePlayback = input<FreshLivePlaybackResolver | null>(
+        null
+    );
     readonly startTime = input(0);
     readonly volume = input(1);
     readonly playerOverride = input<VideoPlayer | null>(null);
@@ -206,22 +234,23 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly channel = signal<Channel | undefined>(undefined);
     readonly vjsOptions = signal<VideoPlayerOptions | undefined>(undefined);
 
-    // Resolved from the live SettingsStore signal, not a mount-time storage
-    // snapshot: a saved player change (settings page, command palette) must
-    // reach an already-mounted player without a remount. A saved managed
-    // MPV/VLC retains the mounted engine (resolveRenderableWebPlayer),
-    // because this view can neither render nor launch external players.
-    private readonly renderablePlayer = linkedSignal({
-        source: () =>
+    private readonly savedEngine = new WebPlayerSavedEngine({
+        preference: () =>
             this.playerOverride() ??
             this.settingsStore.player?.() ??
             VideoPlayer.VideoJs,
-        computation: resolveRenderableWebPlayer,
+        temporary: this.recoverySession.temporaryPlayerOverride,
+        playback: this.playback,
+        sessionKey: this.playbackSessionKey,
+        needsFreshLink: (playback) =>
+            this.androidPlayback.needsFreshLink(playback),
+        readyToResolve: () =>
+            !this.androidPlayback.refreshingWeb() &&
+            !this.androidPlayback.linkFailed() &&
+            this.resolveFreshLivePlayback()?.available() === true,
+        renew: () => this.recoveryActions.refreshWebLink(),
     });
-    readonly selectedPlayer = computed<VideoPlayer>(() => {
-        const temporary = this.recoverySession.temporaryPlayerOverride();
-        return temporary ? toVideoPlayer(temporary) : this.renderablePlayer();
-    });
+    readonly selectedPlayer = this.savedEngine.selected;
     private readonly liveAutoFormat = new WebPlayerLiveAutoFormat({
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
@@ -231,8 +260,26 @@ export class WebPlayerViewComponent implements OnDestroy {
             (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
         injector: inject(Injector),
     });
+    readonly recoveryActions: WebPlayerRecoveryActions =
+        new WebPlayerRecoveryActions({
+            liveAutoFormat: this.liveAutoFormat,
+            currentPlayback: () => this.resolvedPlayback(),
+            sessionKey: this.playbackSessionKey,
+            surface: this.fullscreenSurface,
+            android: () => this.androidPlayback,
+            recovery: () => this.recovery,
+            session: this.recoverySession,
+            requestedSavedEngine: this.savedEngine.requested,
+            applySavedEngine: this.savedEngine.applyRequested,
+            ownsBinding: (binding) =>
+                this.applicationHandoff.owns(
+                    binding,
+                    this.playbackApplicationToken()
+                ),
+            reload: () => this.reloadToken.update((value) => value + 1),
+        });
     private readonly applicationState = createWebPlayerApplicationState({
-        playback: this.liveAutoFormat.playback,
+        playback: this.recoveryActions.webPlayback,
         streamUrl: this.streamUrl,
         title: this.title,
         startTime: this.startTime,
@@ -245,22 +292,17 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackSessionKey,
         this.applicationState.token,
         this.volume,
-        (seconds, confirm) => {
-            this.historyConfirmation.recordPlayedTime(seconds);
-            if (confirm && this.recovery.confirmAndroidStart())
-                this.emitPlaybackStarted();
-        },
-        (update, replayTime) => {
-            this.activity.record(this.playback(), update);
-            this.recoverySession.recordTimeUpdate(
-                { ...update, currentTime: replayTime },
-                this.resolvedIsLive()
-            );
-            this.timeUpdate.emit(update);
-        },
-        () => this.emitPlaybackEnded(this.resolvedIsLive()),
+        (seconds, confirm) =>
+            this.playbackEvents.androidStarted(seconds, confirm),
+        (update, replayTime) =>
+            this.playbackEvents.androidPosition(update, replayTime),
+        () => this.playbackEvents.end(this.resolvedIsLive()),
         () => this.reloadToken.update((value) => value + 1),
-        (sessionId) => this.activity.waitForBegin(sessionId)
+        (sessionId) => this.activity.waitForBegin(sessionId),
+        {
+            resolver: this.resolveFreshLivePlayback,
+            returnToWeb: this.recoveryActions.returnToWeb,
+        }
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
@@ -283,7 +325,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         externalRecovery: this.externalRecovery,
         applicationHandoff: this.applicationHandoff,
         playbackSessionKey: this.playbackSessionKey,
-        playback: this.liveAutoFormat.playback,
+        playback: this.recoveryActions.webPlayback,
         streamUrl: this.streamUrl,
         startTime: this.startTime,
         selectedPlayer: this.selectedPlayer,
@@ -305,6 +347,10 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
     readonly visiblePlaybackDiagnostic =
         this.recovery.visiblePlaybackDiagnostic;
+    readonly androidExternal = new AndroidTvExternalPlayback(
+        this.resolvedPlayback,
+        this.visiblePlaybackDiagnostic
+    );
     readonly recommendations = this.recovery.recommendations;
     readonly effectiveStartTime = computed(() =>
         this.recoverySession.resumeStartTime(
@@ -337,38 +383,40 @@ export class WebPlayerViewComponent implements OnDestroy {
         inject(PLAYBACK_ACTIVITY_EVENTS, { optional: true })
     );
 
+    private readonly playbackEvents = new WebPlayerPlaybackEvents({
+        recovery: this.recovery,
+        recoverySession: this.recoverySession,
+        activity: this.activity,
+        history: this.historyConfirmation,
+        owns: this.ownership.owns,
+        playback: this.playback,
+        resolvedPlayback: this.resolvedPlayback,
+        isLive: this.resolvedIsLive,
+        startTime: this.startTime,
+        token: this.playbackApplicationToken,
+        timeUpdate: this.timeUpdate,
+        started: this.playbackStarted,
+        ended: this.playbackEnded,
+    });
+    readonly handleTimeUpdate = this.playbackEvents.webPosition;
+    readonly handleActivityEnded = this.playbackEvents.webEnded;
+
     constructor() {
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
             untracked(() => this.externalRecovery.observe(session));
         });
-        effect(() => {
-            // Session sync may clear a temporary player override. Run it before
-            // tracking intent so that reset is folded into this application.
-            this.recovery.syncSession();
-            if (this.liveAutoFormat.pending()) return;
-            void this.recovery.diagnosticIntentToken();
-            const sourceRevision = this.playbackSourceRevisionToken();
-            untracked(() =>
-                this.recoverySession.syncSourceRevision(sourceRevision)
-            );
-            const token = this.playbackApplicationToken();
-            this.channel.set(undefined);
-            this.vjsOptions.set(undefined);
-            this.recovery.clearDiagnostic();
-            this.applicationHandoff.apply(
-                untracked(this.resolvedPlayback),
-                untracked(this.resolvedIsLive),
-                untracked(this.reloadToken),
-                untracked(this.selectedPlayer),
-                token,
-                () => this.playbackApplicationToken(),
-                (handoff) => {
-                    this.channel.set(handoff.channel);
-                    this.vjsOptions.set(handoff.vjsOptions);
-                }
-            );
+        bindWebPlayerApplication({
+            recovery: this.recovery,
+            session: this.recoverySession,
+            handoff: this.applicationHandoff,
+            pending: this.liveAutoFormat.pending,
+            application: this.applicationState,
+            player: this.selectedPlayer,
+            reloadToken: this.reloadToken,
+            channel: this.channel,
+            vjsOptions: this.vjsOptions,
         });
     }
 
@@ -379,73 +427,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.applicationHandoff.destroy();
     }
 
-    handlePlaybackIssue(
-        issue: PlaybackDiagnostic | null,
-        binding: PlaybackBinding
-    ): void {
-        if (!this.androidPlayback.suspended())
-            this.recovery.handlePlaybackIssue(issue, binding);
-    }
-
-    handlePlaybackStarted(binding: PlaybackBinding): void {
-        if (this.androidPlayback.suspended()) return;
-        this.recovery.syncSession();
-        if (this.ownsBinding(binding) && !this.liveAutoFormat.pending())
-            this.liveAutoFormat.started();
-    }
-
-    handleTimeUpdate(
-        event: PlayerTimeUpdate,
-        ownership: PlaybackOwnership
-    ): void {
-        if (!this.ownership.owns(ownership)) return;
-        const { isLive, token } = ownership;
-        if (this.recovery.recordTimeUpdate(token, event.playing))
-            this.emitPlaybackStarted();
-        this.historyConfirmation.record(event.currentTime, event.playing);
-        if (!this.recoverySession.recordTimeUpdate(event, isLive, this.startTime()))
-            return;
-        if (!isLive && !this.activity.record(this.playback(), event)) return;
-        this.timeUpdate.emit(event);
-    }
-
-    handleActivityEnded(ownership: PlaybackOwnership, notify = true): void {
-        if (this.ownership.owns(ownership))
-            this.emitPlaybackEnded(ownership.isLive, notify);
-    }
-
-    private emitPlaybackStarted(): void {
-        this.playbackStarted.emit(this.playback() ?? this.resolvedPlayback());
-    }
-
-    private emitPlaybackEnded(isLive: boolean, notify = true): void {
-        if (!isLive) this.activity.finish();
-        this.recovery.recordEnd(this.playbackApplicationToken());
-        if (notify) this.playbackEnded.emit();
-    }
-
+    readonly handlePlaybackIssue = this.recoveryActions.handlePlaybackIssue;
+    readonly handlePlaybackStarted = this.recoveryActions.handlePlaybackStarted;
     readonly requestRecommendedPlayer =
-        this.recovery.requestRecommendedPlayer.bind(this.recovery);
-
-    retryPlayback(binding?: PlaybackBinding): void {
-        if (!binding && this.androidPlayback.suspended()) {
-            this.androidPlayback.returnToWeb();
-            return;
-        }
-        this.recovery.syncSession();
-        if (binding && !this.ownsBinding(binding)) return;
-        // A current engine can remain buffering after an earlier manual retry.
-        // Its wait notice is a fresh user action, not a duplicate old callback.
-        if (binding) this.recoverySession.settle(binding);
-        this.recovery.retryPlayback();
-    }
-
-    private ownsBinding(binding: PlaybackBinding): boolean {
-        return this.applicationHandoff.owns(
-            binding,
-            this.playbackApplicationToken()
-        );
-    }
+        this.recoveryActions.requestRecommendedPlayer;
+    readonly retryPlayback = this.recoveryActions.retryPlayback;
 
     readonly retryFailedPlayback = () =>
         this.recovery.retryFailedPlayback(this.embeddedMpvPlayer(), () =>

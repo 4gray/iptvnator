@@ -10,6 +10,7 @@ import {
     backend,
     nav,
     start,
+    xtream,
 } from './helpers';
 
 test('categories retain drafts and save only their own field across relaunch', async ({
@@ -295,6 +296,43 @@ test('dynamic backend results keep control focus keys unique and stable across r
     await nav(page, 'Home');
     await nav(page, 'Settings');
     await expect(probe).toBeFocused();
+});
+
+test('direct access check keeps remote focus on its button while it runs', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Settings');
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let catalogRequests = 0;
+    await page.route(`${xtream}/player_api.php?**`, async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') ===
+            'get_live_categories'
+        ) {
+            catalogRequests++;
+            await held;
+        }
+        await route.continue();
+    });
+    const probe = page.locator('[data-focus="settings:direct-probe"]');
+    await probe.focus();
+    await page.keyboard.press('Enter');
+    await expect(probe).toHaveText('Checking…');
+    await expect(probe).toBeFocused();
+    await expect(probe).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    release();
+    await expect(page.locator('.probe [role=status]')).toContainText(
+        'directly readable'
+    );
+    await expect(probe).toHaveText('Test direct access');
+    await expect(probe).toBeFocused();
+    expect(catalogRequests).toBe(1);
 });
 
 test('phone modal blocks pointer and programmatic focus behind the QR', async ({

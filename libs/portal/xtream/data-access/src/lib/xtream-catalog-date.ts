@@ -4,7 +4,9 @@ export function xtreamCatalogTimestamp(
     raw: Record<string, unknown>,
     series: boolean
 ): number {
-    const candidates = series ? [raw.added, raw.last_modified] : [raw.added];
+    const candidates = series
+        ? [raw['added'], raw['last_modified']]
+        : [raw['added']];
     for (const value of candidates) {
         let date = value;
         if (

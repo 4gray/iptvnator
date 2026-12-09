@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android, expect } from '@playwright/test';
+import { checkNativeControls, createNativeControlFixtures } from './native-controls-checks.mjs';
 
 const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME,
@@ -44,6 +45,7 @@ try {
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4, '-i', subtitles,
         '-c:v', 'copy', '-c:a', 'ac3', '-ac', '6', '-metadata:s:s:0', 'language=eng',
         '-disposition:s:0', '0', mkv]);
+    createNativeControlFixtures(fixtures, mp4, subtitles);
     const unsupported = join(fixtures, 'synthetic-unsupported-video.mkv');
     // Theora has no Android video decoder. Leave an ordinary AAC track to
     // distinguish unsupported video from a source that is meant to be audio-only.
@@ -127,6 +129,10 @@ try {
             respond(req, res, Buffer.from('Synthetic unsupported media'), 'video/mp4');
         } else if (req.url === '/synthetic-ac3.mkv') {
             respond(req, res, ac3Clip, 'video/x-matroska');
+        } else if (/^\/synthetic-controls(?:-high\d*|-low\d*)?\.(m3u8|ts|mkv)$/.test(req.url)) {
+            const mime = req.url.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl'
+                : req.url.endsWith('.ts') ? 'video/mp2t' : 'video/x-matroska';
+            respond(req, res, readFileSync(join(fixtures, req.url.slice(1))), mime);
         } else if (/^\/synthetic\d+\.ts$/.test(req.url)) {
             seen.segments++;
             const segment = readFileSync(join(fixtures, req.url.slice(1)));
@@ -156,10 +162,17 @@ try {
     let page = await (await device.webView({ pkg: app })).page();
     page.setDefaultTimeout(20000);
     await page.waitForFunction(() => window.__tvShell && !document.getElementById('initial-splash'));
-    async function setExperiment(enabled) {
-        await page.evaluate(() => window.TvShell.postMessage('["openSettings"]'));
+    async function openPlaybackSettings() {
+        await page.evaluate(() => {
+            if (!window.__tvShell.openSettingsSection('playback')) {
+                window.TvShell.postMessage('["openSettings"]');
+            }
+        });
         settingsOpen = true;
         await expect.poll(topActivity).toContain('.ui.SettingsActivity');
+    }
+    async function setExperiment(enabled) {
+        await openPlaybackSettings();
         let checkbox;
         await expect.poll(() => {
             checkbox = dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0];
@@ -199,24 +212,36 @@ try {
         origin + '/synthetic-unplayable.mp4',
     ].join('\n');
     await page.goto(new URL('/', page.url()).href);
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
     await dialog.getByLabel('Insert m3u(8) playlist as text').fill(playlist);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog.getByRole('button', { name: 'Add playlist', exact: true }).click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
     const entry = (name) => page.locator('[data-test-id="channel-item"]').filter({ hasText: name });
     await expect(entry('Synthetic Feature')).toBeVisible({ timeout: 60000 });
     await entry('Synthetic Feature').click();
     const stage = page.locator('app-web-player-view');
-    const action = stage.getByRole('button', { name: 'Try built-in player' });
+    const playerMenu = stage.getByRole('button', { name: 'Playback options' });
+    const recovery = stage.locator('app-playback-diagnostic-panel');
+    const action = page.locator('[data-tv-native-playback]');
+    const openMedia3 = async () => {
+        await expect.poll(async () => {
+            if (await action.isVisible()) return true;
+            await playerMenu.evaluateAll(([trigger]) => {
+                if (trigger?.getAttribute('aria-expanded') === 'false') trigger.click();
+            });
+            return false;
+        }).toBe(true);
+        await action.click();
+    };
     const video = stage.locator('video');
     await expect(video).toBeAttached();
-    await expect(action).toHaveCount(0);
+    await expect(playerMenu).toHaveCount(0);
     await setExperiment(true);
-    await expect(action).toBeVisible();
+    await expect(playerMenu).toBeVisible();
     for (const request of [
         { url: origin + '/synthetic.ism/Manifest' },
         { url: origin + '/synthetic.mpd', hls: true },
@@ -255,6 +280,71 @@ try {
         adb('shell', 'input', 'keyevent', '4');
         await expect.poll(topActivity).toContain('.ui.MainActivity');
     }
+    await expect(entry('Synthetic Unplayable')).toBeVisible({ timeout: 60000 });
+    await entry('Synthetic Unplayable').click();
+    await expect(recovery).toBeVisible();
+    await expect(recovery.locator('[data-tv-recovery-primary]')).toBeFocused();
+    await expect(recovery.locator('details')).not.toHaveAttribute('open', '');
+    const summary = recovery.locator('summary');
+    await summary.click();
+    await expect(recovery.locator('details')).toHaveJSProperty('open', true);
+    await summary.focus();
+    await back();
+    await expect(recovery.locator('details')).toHaveJSProperty('open', false);
+    await expect(summary).toBeFocused();
+    await openMedia3();
+    await waitNative();
+    await expect.poll(() => dumpLayout().includes('The built-in player could not play this stream')).toBe(true);
+    const failedStreamRequests = seen.failedStreamRequests;
+    adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PLAY');
+    await delay(1000);
+    assert.equal(seen.failedStreamRequests, failedStreamRequests,
+        'Remote Play must not restart a failed native session.');
+    assert.ok(!adb('shell', 'cmd', 'media_session', 'list-sessions').includes(app),
+        'A failed native session must also release its system transport controls.');
+    await back();
+    await expect(recovery).toBeVisible();
+    await expect(action).toHaveCount(0);
+    const external = recovery.locator('[data-tv-recovery-action="external"]');
+    const preferredPackage = process.env.TVSHELL_TEST_PREFERRED_PLAYER;
+    if (preferredPackage) {
+        await expect(external).toBeVisible();
+        await openPlaybackSettings();
+        const phonePicker = () => dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/phone_player_picker"[^>]*>/)?.[0];
+        if (phonePicker()) {
+            const label = process.env.TVSHELL_TEST_PREFERRED_PLAYER_LABEL;
+            assert.ok(label, 'Set TVSHELL_TEST_PREFERRED_PLAYER_LABEL to the handler label in phone settings.');
+            tapNode(phonePicker());
+            const choice = () => dumpLayout().match(/<node [^>]*class="android.widget.CheckedTextView"[^>]*>/g)
+                ?.find((node) => node.includes(`text="${label}"`));
+            await expect.poll(choice).toBeDefined();
+            tapNode(choice());
+            await expect.poll(phonePicker).toContain(label);
+        } else {
+            const preferred = () => dumpLayout().match(/<node [^>]*class="android.widget.RadioButton"[^>]*>/g)
+                ?.find((node) => node.includes(`(${preferredPackage})`));
+            await expect.poll(preferred).toBeDefined();
+            tapNode(preferred());
+            await expect.poll(preferred).toContain('checked="true"');
+        }
+        await back();
+        settingsOpen = false;
+    }
+    if (await external.isVisible()) {
+        await expect(external).toHaveAttribute('data-tv-recovery-primary', '');
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_RIGHT');
+        await external.focus();
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
+        await expect.poll(topActivity).toMatch(/ChooserActivity|ResolverActivity/);
+        await back();
+        await expect(external).toBeFocused();
+    } else {
+        await expect(recovery.locator('[data-tv-recovery-primary]'))
+            .toHaveAttribute('data-tv-recovery-action', 'return');
+    }
+    console.log('PASS inline recovery, technical details Back and installed-player handling');
+    await entry('Synthetic Feature').click();
+    await expect(playerMenu).toBeVisible();
     const redirectedBefore = seen.target.length;
     await video.evaluate((element) => {
         element.volume = 0.25;
@@ -262,7 +352,9 @@ try {
     });
     // Leave touch mode before assigning focus for the remote activation.
     adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_RIGHT');
-    await action.focus();
+    await playerMenu.focus();
+    await expect(playerMenu).toBeFocused();
+    adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
     await expect(action).toBeFocused();
     adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
     await waitNative();
@@ -304,6 +396,8 @@ try {
     await delay(3000);
     adb('shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH');
     await expect.poll(topActivity).not.toContain(app);
+    // Leave Overview before relaunching: its scaled task card has different touch coordinates.
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN',
         '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/.ui.MainActivity`);
     await expect.poll(topActivity).toContain('.ui.MainActivity');
@@ -330,20 +424,23 @@ try {
     assert.ok(seen.target.slice(redirectedBefore).every((headers) => headers['user-agent'] !== 'Synthetic-Playback'),
         'A cross-origin redirect must not receive the provider user agent.');
     for (let attempt = 0; attempt < 3; attempt++) {
-        await expect(action).toBeEnabled();
-        await action.click();
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_RIGHT');
+        await playerMenu.focus();
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
+        await expect(action).toBeFocused();
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
         await waitNative();
         await back();
+        await expect(playerMenu).toBeFocused();
     }
-    await expect(action).toBeEnabled();
+    await expect(playerMenu).toBeEnabled();
     await stage.getByRole('button', { name: 'Return to web player' }).click();
     await expect.poll(() => video.evaluate((media) => media.currentTime)).toBeGreaterThanOrEqual(result.positionMs / 1000 - 1);
     await expect.poll(() => video.evaluate((media) => media.muted ? 0 : media.volume)).toBe(0);
 
     await page.evaluate(() => { delete window.__nativeResult; });
     await entry('Synthetic Manifest HLS').click();
-    await expect(action).toBeVisible();
-    await action.click();
+    await openMedia3();
     await waitNative();
     await waitAudio();
     await back();
@@ -352,8 +449,7 @@ try {
     await page.evaluate(() => { delete window.__nativeResult; });
     const segmentsBeforeLive = seen.segments;
     await entry('Synthetic Live').click();
-    await expect(action).toBeVisible();
-    await action.click();
+    await openMedia3();
     await waitNative();
     await expect.poll(() => seen.segments).toBeGreaterThan(segmentsBeforeLive);
     await waitAudio();
@@ -367,21 +463,20 @@ try {
         'The exited player must release media controls before the next stream opens.');
     await page.evaluate(() => { delete window.__nativeResult; });
     await entry('Synthetic AC-3').click();
-    await expect(action).toBeVisible();
-    await action.click();
+    await openMedia3();
     await waitNative();
     await expect(video).toHaveCount(0);
     await waitAudio();
-    const subtitleButton = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/exo_subtitle"[^>]*>/;
+    adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PAUSE');
+    await expect.poll(audioTrack).toBe('');
+    const subtitleButton = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_subtitles"[^>]*>/;
     const captionsState = () => {
         const button = dumpLayout().match(subtitleButton)?.[0];
         // Direct bridge launches have no focused control for a remote click.
-        if (!button) adb('shell', 'input', 'tap', '120', '120');
+        if (!button) adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
         return button?.match(/content-desc="([^"]*)"/)?.[1] ?? '';
     };
-    await expect.poll(captionsState, { timeout: 8000 }).toBe('Disable subtitles');
-    adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PAUSE');
-    await expect.poll(audioTrack).toBe('');
+    await expect.poll(captionsState, { timeout: 8000 }).toBe('Subtitles: on');
     function tapNode(node) {
         const [, left, top, right, bottom] = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
         adb('shell', 'input', 'tap', String((+left + +right) / 2), String((+top + +bottom) / 2));
@@ -395,10 +490,13 @@ try {
         }
         const button = layout.match(subtitleButton)?.[0];
         if (button) tapNode(button);
-        else adb('shell', 'input', 'tap', '120', '120');
+        else adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
         return false;
     }, { message: 'The Android subtitle menu opens while paused', timeout: 15000 }).toBe(true);
-    await expect.poll(captionsState).toBe('Enable subtitles');
+    const subtitleOk = dumpLayout().match(/<node [^>]*text="OK"[^>]*>/)?.[0];
+    assert.ok(subtitleOk);
+    tapNode(subtitleOk);
+    await expect.poll(captionsState).toBe('Subtitles: off');
     adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PLAY');
     await waitAudio();
     await page.waitForFunction(() => window.__nativeResult?.ended === true, undefined, { timeout: 30000 });
@@ -406,7 +504,7 @@ try {
         'Natural completion must reach autoplay after the foreground guard clears.');
     await expect.poll(topActivity).toContain('.ui.MainActivity');
     await setExperiment(false);
-    await expect(action).toHaveCount(0);
+    await expect(playerMenu).toHaveCount(0);
     await setExperiment(true);
     const systemCaptionSettings = ['accessibility_captioning_enabled', 'accessibility_captioning_locale'];
     const previousCaptionSettings = systemCaptionSettings.map((key) =>
@@ -420,7 +518,7 @@ try {
         }, origin + '/synthetic-ac3.mkv');
         await waitNative();
         await waitAudio();
-        await expect.poll(captionsState, { timeout: 8000 }).toBe('Enable subtitles');
+        await expect.poll(captionsState, { timeout: 8000 }).toBe('Subtitles: off');
         await back();
     } finally {
         for (const [index, key] of systemCaptionSettings.entries()) {
@@ -520,10 +618,14 @@ try {
         await waitNative();
         if (failed) {
             await expect.poll(() => dumpLayout().includes('The built-in player could not play this stream')).toBe(true);
+            const errorBack = dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_back"[^>]*>/)?.[0];
+            assert.ok(errorBack, 'Touch Back stays visible after a playback error.');
+            tapNode(errorBack);
+            await expect.poll(topActivity).toContain('.ui.MainActivity');
         } else {
             await waitAudio();
+            await back();
         }
-        await back();
         await page.waitForFunction(() => window.__nativeResult !== undefined);
         assert.equal(await page.evaluate(() => window.__nativeResult.failed), failed);
     }
@@ -538,18 +640,58 @@ try {
     const timeBar = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/exo_progress"[^>]*>/;
     await expect.poll(() => {
         const bar = dumpLayout().match(timeBar)?.[0];
-        if (!bar) adb('shell', 'input', 'tap', '120', '120');
+        if (!bar) adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
         return Boolean(bar && bar.includes('enabled="false"'));
     }).toBe(true);
     await back();
 
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidScopedCheckpoints), true);
+    // A profile switch closes Media3 without revoking the outgoing checkpoint.
+    // Default must leave the other profile's checkpoint pending for recovery.
+    const scopedLaunch = await page.evaluate((url) => {
+        const id = crypto.randomUUID();
+        window.__scopedCheckpoint = null;
+        window.addEventListener('iptvnator:android-playback-checkpoint', event => {
+            if (event.detail.id === id) window.__scopedCheckpoint = event.detail;
+        });
+        window.TvShell.postMessage(JSON.stringify(['playNative', id, {
+            url, startTime: 8, checkpoint: {
+                profile: 'iptvnator',
+                personalScope: 'profile:11111111-1111-4111-8111-111111111111',
+                playlistId: 'synthetic-profile-source',
+                contentType: 'episode', contentXtreamId: 17, seriesXtreamId: 3,
+            },
+        }]));
+        return id;
+    }, origin + '/synthetic-ac3.mkv');
+    await waitNative();
+    await waitAudio();
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['finishNative', id])
+    ), scopedLaunch);
+    await page.waitForFunction(() => window.__scopedCheckpoint !== null);
+    const scopedCheckpoint = await page.evaluate(() => window.__scopedCheckpoint);
+    const launchContent = JSON.parse(scopedCheckpoint.content);
+    assert.equal(launchContent.personalScope, 'profile:11111111-1111-4111-8111-111111111111');
+    assert.equal(launchContent.playlistId, 'synthetic-profile-source');
+    assert.ok(scopedCheckpoint.positionMs >= 8000, 'The outgoing position survives the stop.');
+    assert.ok(adb('shell', 'run-as', app, 'cat', 'shared_prefs/native_playback_checkpoints.xml')
+        .includes(scopedLaunch), "Default cannot acknowledge another profile's checkpoint.");
+    // Remove only this synthetic fixture after checking durable retention.
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['acknowledgeNativePlaybackCheckpoint', id])
+    ), scopedLaunch);
+
     const playlistId = 'synthetic-reload-' + randomUUID();
+    const beforeRotation = await page.evaluate(() => ({
+        width: window.innerWidth,
+        viewport: document.querySelector('meta[name=viewport]').content,
+    }));
     const launchRotationFixture = (sourceId, startTime) => page.evaluate(({ url, playlistId, startTime }) => {
         const id = crypto.randomUUID();
-        const viewport = document.querySelector('meta[name=viewport]').content;
         window.addEventListener('iptvnator:android-playback-result', (event) => {
             if (event.detail.id === id && event.detail.result?.started) {
-                window.__rotationResult = document.querySelector('meta[name=viewport]').content !== viewport;
+                window.__rotationResult = true;
             }
         });
         window.TvShell.postMessage(JSON.stringify(['playNative', id, {
@@ -583,9 +725,12 @@ try {
         }).toBe(true);
         await waitNative();
         await waitAudio();
-        await expect.poll(captionsState).toBe('Disable subtitles');
+        await expect.poll(captionsState).toBe('Subtitles: on');
         await back();
-        await page.waitForFunction(() => window.__rotationResult === true);
+        await page.waitForFunction(({ width, viewport }) => window.__rotationResult === true &&
+            (window.__tvShell.handheld
+                ? window.innerWidth !== width
+                : document.querySelector('meta[name=viewport]').content !== viewport), beforeRotation);
     } finally {
         adb('shell', 'settings', 'put', 'system', 'user_rotation', oldRotation);
         adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', oldAutoRotation);
@@ -657,23 +802,6 @@ try {
     ).__iptvnator_native_playback_resets__)).toBeUndefined();
     assert.equal(await page.evaluate(() => window.__nativeResults), 1,
         'Checkpoint retry must not replay the original playback result.');
-    await expect(entry('Synthetic Unplayable')).toBeVisible({ timeout: 60000 });
-    await entry('Synthetic Unplayable').click();
-    await expect(stage.locator('app-playback-diagnostic-panel')).toBeVisible();
-    await expect(action).toBeVisible();
-    await action.click();
-    await waitNative();
-    await expect.poll(() => dumpLayout().includes('The built-in player could not play this stream')).toBe(true);
-    const failedStreamRequests = seen.failedStreamRequests;
-    adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PLAY');
-    await delay(1000);
-    assert.equal(seen.failedStreamRequests, failedStreamRequests,
-        'Remote Play must not restart a failed native session.');
-    assert.ok(!adb('shell', 'cmd', 'media_session', 'list-sessions').includes(app),
-        'A failed native session must also release its system transport controls.');
-    await back();
-    await expect.poll(() => dumpLayout().includes('This stream cannot be played here')).toBe(true);
-    adb('shell', 'input', 'keyevent', '4');
     const persistedId = 'synthetic-relaunch-' + randomUUID();
     await page.evaluate(({ url, playlistId }) => {
         window.__allowPositionWrite = false;
@@ -702,6 +830,7 @@ try {
     }, persistedId), { timeout: 15000 }).toBeGreaterThanOrEqual(8);
     page = restoredPage;
     page.setDefaultTimeout(20000);
+    await checkNativeControls({ adb, dumpLayout, page, origin, topActivity });
     await setExperiment(false);
     console.log('PASS Android Media3 opt-in, mute handoff, VOD resume after Home, WebView reload and failed writes, redirect header scope, extensionless HLS Back, AC-3 audio, captions natural VOD completion and external fallback');
 } finally {

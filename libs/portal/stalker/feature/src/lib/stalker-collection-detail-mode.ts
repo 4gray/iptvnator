@@ -5,7 +5,11 @@ import {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { isStalkerSeriesFlag } from '@iptvnator/portal/stalker/data-access';
-import { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
+import {
+    Playlist,
+    StalkerPortalItem,
+    stalkerVodCatalog,
+} from '@iptvnator/shared/interfaces';
 
 /** Catalog section a collection item is rendered as. */
 export type StalkerDetailCategory = 'vod' | 'series';
@@ -50,23 +54,23 @@ export function resolveStalkerCollectionDetailMode(
     item: UnifiedCollectionItem,
     stalkerItem: StalkerPortalItem
 ): StalkerCollectionDetailMode {
-    const series = (stalkerItem as { series?: unknown[] }).series;
-    const hasEmbeddedSeries = Array.isArray(series) && series.length > 0;
-    const isVodSeries = isStalkerSeriesFlag(
-        (stalkerItem as { is_series?: unknown }).is_series
+    const selectedContentType = stalkerVodCatalog(
+        stalkerItem,
+        item.contentType === 'series' ? 'series' : 'vod'
     );
-    const isRegularSeries =
-        item.contentType === 'series' && !hasEmbeddedSeries && !isVodSeries;
-    const selectedContentType: StalkerDetailCategory = isRegularSeries
-        ? 'series'
-        : 'vod';
+    const hasEmbeddedSeries =
+        selectedContentType === 'vod' &&
+        Array.isArray(stalkerItem.series) &&
+        stalkerItem.series.length > 0;
 
     return {
         category: selectedContentType,
         selectedContentType,
         hasEmbeddedSeries,
         needsSeriesFetch:
-            selectedContentType === 'vod' && !hasEmbeddedSeries && isVodSeries,
+            selectedContentType === 'vod' &&
+            !hasEmbeddedSeries &&
+            isStalkerSeriesFlag(stalkerItem.is_series),
     };
 }
 

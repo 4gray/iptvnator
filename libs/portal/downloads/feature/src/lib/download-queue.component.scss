@@ -8,7 +8,7 @@
 
 .download-queue {
     & + & {
-        margin-top: 20px;
+        margin-top: var(--app-space-5);
     }
 
     // Section heading mirrors the dashboard rail title contract
@@ -17,11 +17,11 @@
     &__heading {
         display: inline-flex;
         align-items: baseline;
-        gap: 8px;
-        margin: 0 0 10px;
-        padding: 0 2px;
+        gap: var(--app-space-2);
+        margin: 0 0 var(--app-space-2-5);
+        padding: 0 var(--app-space-0-5);
         color: var(--app-heading-color, var(--mat-sys-on-surface));
-        font-size: 1.125rem;
+        font-size: var(--app-text-xl);
         font-weight: 600;
         letter-spacing: -0.012em;
         line-height: 1.2;
@@ -46,7 +46,7 @@
         align-items: center;
         gap: 14px;
         min-width: 0;
-        padding: 12px 14px;
+        padding: var(--app-space-3) 14px;
 
         & + & {
             border-top: 1px solid
@@ -130,7 +130,7 @@
 
     &__content {
         display: grid;
-        gap: 8px;
+        gap: var(--app-space-2);
         min-width: 0;
     }
 
@@ -142,7 +142,7 @@
     }
 
     &__title-line {
-        gap: 8px;
+        gap: var(--app-space-2);
         min-width: 0;
     }
 
@@ -150,12 +150,12 @@
         min-width: 0;
         max-width: 100%;
         overflow: hidden;
-        padding: 2px 0;
+        padding: var(--app-space-0-5) 0;
         border: 0;
         background: transparent;
         color: var(--app-heading-color);
         font: inherit;
-        font-size: 0.875rem;
+        font-size: var(--app-text-md);
         font-weight: 600;
         text-align: start;
         text-overflow: ellipsis;
@@ -169,7 +169,7 @@
 
     &__episode {
         flex: none;
-        padding: 2px 7px;
+        padding: var(--app-space-0-5) 7px;
         border-radius: 999px;
         background: var(--mat-sys-primary-container);
         color: var(--mat-sys-on-primary-container);
@@ -178,18 +178,18 @@
 
     &__metadata {
         flex-wrap: wrap;
-        gap: 6px 12px;
+        gap: var(--app-space-1-5) var(--app-space-3);
         min-width: 0;
         color: var(--app-body-color);
         font: inherit;
-        font-size: 0.78rem;
+        font-size: var(--app-text-xs);
     }
 
     &__status {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 3px 8px;
+        padding: 3px var(--app-space-2);
         border-radius: 999px;
         font: var(--mat-sys-label-medium);
 
@@ -249,7 +249,7 @@
     &__actions {
         justify-content: flex-end;
         flex-wrap: wrap;
-        gap: 4px;
+        gap: var(--app-space-1);
         min-width: 0;
 
         button[mat-icon-button] {
@@ -278,7 +278,7 @@
         &__item {
             grid-template-columns: 52px minmax(0, 1fr);
             align-items: start;
-            gap: 10px 12px;
+            gap: var(--app-space-2-5) var(--app-space-3);
         }
 
         &__artwork {
@@ -301,13 +301,13 @@
 @container (max-width: 430px) {
     .download-queue {
         &__item {
-            padding-inline: 10px;
+            padding-inline: var(--app-space-2-5);
         }
 
         &__title-line {
             align-items: flex-start;
             flex-direction: column;
-            gap: 4px;
+            gap: var(--app-space-1);
         }
 
         &__metadata {

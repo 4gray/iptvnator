@@ -9,7 +9,7 @@
 }
 
 .search-panel {
-    margin-top: 10px;
+    margin-top: var(--app-space-2-5);
     display: flex;
     justify-content: center;
     margin-bottom: -10px;
@@ -34,39 +34,8 @@
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 8px 8px 12px;
+    padding: var(--app-space-2) var(--app-space-2) var(--app-space-3);
     display: flex;
     flex-direction: column;
-    gap: 2px;
-}
-
-.empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 48px 24px;
-    text-align: center;
-    color: var(--mat-sys-on-surface-variant);
-
-    .empty-icon {
-        font-size: 48px;
-        height: 48px;
-        width: 48px;
-        margin-bottom: 16px;
-        opacity: 0.5;
-    }
-
-    .empty-title {
-        font-size: 14px;
-        font-weight: 500;
-        margin: 0 0 8px;
-    }
-
-    .empty-hint {
-        font-size: 12px;
-        opacity: 0.7;
-        margin: 0;
-        max-width: 260px;
-    }
+    gap: var(--app-space-0-5);
 }

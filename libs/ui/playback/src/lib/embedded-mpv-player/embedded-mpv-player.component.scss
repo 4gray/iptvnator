@@ -1,4 +1,7 @@
+@use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -106,9 +109,9 @@
     grid-auto-rows: max-content;
     place-content: center;
     justify-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     color: var(--embedded-mpv-text);
-    font-size: 0.85rem;
+    font-size: var(--app-text-md);
     pointer-events: none;
     z-index: 1;
 }
@@ -125,14 +128,14 @@
     place-content: center;
     justify-items: center;
     gap: 14px;
-    padding: 24px;
+    padding: var(--app-space-6);
     text-align: center;
     color: var(--embedded-mpv-text);
     z-index: 1;
 }
 
 .embedded-mpv-player__stalled > mat-icon {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
     font-size: 36px;
     width: 36px;
     height: 36px;
@@ -144,6 +147,22 @@
     color: var(--embedded-mpv-text-muted);
 }
 
+// The kit's secondary button, in the scrim's fixed white pair: the overlay
+// is black in both themes.
+.embedded-mpv-player__retry {
+    $fill: rgba(255, 255, 255, 0.14);
+    @include controls.secondary-button(md);
+    @include mat.button-overrides(
+        (
+            filled-container-color: $fill,
+            filled-disabled-container-color: $fill,
+            filled-label-text-color: #fff,
+            filled-disabled-label-text-color: #fff,
+            filled-state-layer-color: #fff,
+        )
+    );
+}
+
 .embedded-mpv-player__feedback {
     position: absolute;
     top: 50%;
@@ -151,12 +170,12 @@
     transform: translate(-50%, -50%);
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 18px;
+    gap: var(--app-space-2-5);
+    padding: var(--app-space-2-5) 18px;
     color: var(--embedded-mpv-text);
     background: color-mix(in srgb, #000 65%, transparent);
     border-radius: 999px;
-    font-size: 0.95rem;
+    font-size: var(--app-text-lg);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
     z-index: 2;
@@ -193,13 +212,13 @@
     position: absolute;
     inset: 16px 16px auto auto;
     max-width: min(60%, 360px);
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     color: var(--embedded-mpv-text);
     background: var(--embedded-mpv-glass);
     border: 1px solid var(--embedded-mpv-border);
     border-radius: 12px;
     backdrop-filter: blur(14px);
-    font-size: 0.85rem;
+    font-size: var(--app-text-md);
     line-height: 1.4;
     pointer-events: none;
     z-index: 1;
@@ -213,11 +232,11 @@
     z-index: 2;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 16px;
+    gap: var(--app-space-4);
     align-items: center;
     align-content: center;
     min-height: var(--embedded-mpv-controls-height);
-    padding: 8px 16px 10px;
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-2-5);
     opacity: 0;
     pointer-events: none;
     transform: translateY(8px);
@@ -238,13 +257,13 @@
 .embedded-mpv-player__transport {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .embedded-mpv-player__timeline {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
 }
 
@@ -252,19 +271,19 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
 .embedded-mpv-player__recording-status {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.72rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
@@ -284,23 +303,23 @@
 }
 
 .embedded-mpv-player__recording-status--active {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
     font-weight: 700;
 }
 
 .embedded-mpv-player__recording-status--active mat-icon {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
 }
 
 .embedded-mpv-player__live-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
+    gap: var(--app-space-1-5);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 4px;
     color: var(--app-widget-bg);
-    background: var(--app-live-color);
-    font-size: 0.66rem;
+    background: var(--app-status-live);
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
 }
@@ -310,19 +329,12 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: embedded-mpv-live-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes embedded-mpv-live-pulse {
-    50% {
-        opacity: 0.35;
-    }
 }
 
 .embedded-mpv-player__actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Let the actions cell shrink below its content so the inline volume
     // (a scroll container) clips its own slider instead of pushing the
     // fullscreen button past the overflow:hidden player edge on narrow
@@ -347,7 +359,7 @@
 }
 
 .embedded-mpv-player__record-button--active {
-    color: var(--app-live-color);
+    color: var(--app-status-live);
 }
 
 .embedded-mpv-player__slider {
@@ -443,7 +455,7 @@
 .embedded-mpv-player__volume-inline {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     overflow: hidden;
     animation: embedded-mpv-volume-in 160ms ease-out;
 }
@@ -465,7 +477,7 @@
 
 .embedded-mpv-player__volume-value {
     color: var(--embedded-mpv-text-muted);
-    font-size: 0.74rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
     min-width: 34px;
     text-align: end;
@@ -496,23 +508,18 @@
     background: rgba(0, 0, 0, 0.82);
 }
 
-.embedded-mpv-player__stalled button {
-    --mat-button-outlined-label-text-color: #fff;
-    --mat-button-outlined-outline-color: rgba(255, 255, 255, 0.6);
-}
-
 .embedded-mpv-player__feedback {
     color: #fff;
 }
 
-@media (max-width: 720px) {
+@include bp.width-below(compact) {
     .embedded-mpv-player {
         --embedded-mpv-controls-height: 88px;
     }
 
     .embedded-mpv-player__controls {
         grid-template-columns: 1fr;
-        gap: 8px;
+        gap: var(--app-space-2);
     }
 
     .embedded-mpv-player__actions {

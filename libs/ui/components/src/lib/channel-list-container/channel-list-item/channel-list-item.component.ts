@@ -1,5 +1,9 @@
-import { DragDropModule } from '@angular/cdk/drag-drop';
-import { DatePipe, NgStyle } from '@angular/common';
+import {
+    CdkDragMove,
+    CdkDragRelease,
+    DragDropModule,
+} from '@angular/cdk/drag-drop';
+import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -11,6 +15,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
+import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -19,6 +24,7 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
+import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
 
 @Component({
     selector: 'app-channel-list-item',
@@ -29,19 +35,27 @@ import { favoriteIcon } from '../../app-icons/app-icons';
         DatePipe,
         DragDropModule,
         MatIcon,
+        MatCheckbox,
         MatIconButton,
         MatTooltip,
-        NgStyle,
         TranslatePipe,
     ],
 })
 export class ChannelListItemComponent {
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
-    private readonly logoFailed = signal(false);
+    // Bound in the template, not set on the element: a recycled virtual row
+    // must show the next channel's logo again.
+    protected readonly logoFailed = signal(false);
     private readonly settingsStore = inject(SettingsStore);
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
 
     readonly isDraggable = input(false);
+    readonly selectionChecked = input<boolean | null>(null);
+    readonly selectionChanged = output<void>();
+    readonly dragStarted = output<void>();
+    readonly dragMoved = output<CdkDragMove>();
+    readonly dragReleased = output<CdkDragRelease>();
+    readonly dragEnded = output<void>();
     readonly logo = input<string | null | undefined>('');
     readonly name = input('');
     readonly disabled = input(false);
@@ -54,9 +68,11 @@ export class ChannelListItemComponent {
         )
     );
     readonly showFavoriteButton = input(false);
+    readonly canFavorite = input(true);
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);
+    readonly showContextMenuButton = input(false);
     readonly isFavorite = input(false);
     readonly favoriteToggleIcon = computed(() =>
         favoriteIcon(this.isFavorite())
@@ -76,6 +92,17 @@ export class ChannelListItemComponent {
     readonly epgProgram = input<EpgProgram | null | undefined>();
     /** Progress percentage pre-computed by parent for performance */
     readonly progressPercentage = input(0);
+
+    /**
+     * The fill scales on the compositor instead of animating `width` (a
+     * layout per frame on every row). The M3U fast-path kill switch restores
+     * the old width animation; it goes with that switch.
+     */
+    readonly legacyProgressWidth = !isM3uChannelListFastPathEnabled();
+    readonly progressTransform = computed(
+        () =>
+            `scaleX(${Math.min(Math.max(this.progressPercentage(), 0), 100) / 100})`
+    );
     readonly auxActionIcon = input('delete');
     readonly auxActionTooltip = input('');
 
@@ -150,7 +177,7 @@ export class ChannelListItemComponent {
     }
 
     onContextMenu(event: MouseEvent): void {
-        if (!this.showDetailsContextMenu()) {
+        if (!this.showDetailsContextMenu() && !this.showContextMenuButton()) {
             return;
         }
 
@@ -163,11 +190,7 @@ export class ChannelListItemComponent {
         return !this.logo() || this.logoFailed();
     }
 
-    onLogoError(event: Event): void {
+    onLogoError(): void {
         this.logoFailed.set(true);
-        (event.target as HTMLImageElement | null)?.style.setProperty(
-            'display',
-            'none'
-        );
     }
 }

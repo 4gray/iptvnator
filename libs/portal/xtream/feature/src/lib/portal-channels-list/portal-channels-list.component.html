@@ -50,7 +50,12 @@
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
                 [showDetailsContextMenu]="supportsEpgMapping"
+                [showContextMenuButton]="
+                    showFavoriteFolderMenu() &&
+                    getContentTypeForItem(item) === 'live'
+                "
                 [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
+                [canFavorite]="favoritesReady"
                 (clicked)="playClicked.emit(item)"
                 (activated)="playbackRequested.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
@@ -60,20 +65,22 @@
         </cdk-virtual-scroll-viewport>
 
         <app-channel-context-menu
-            [showMapEpg]="true"
+            [showMapEpg]="supportsEpgMapping"
+            [favoriteFolderAction]="favoriteFolderMenuAction()"
             (mapEpg)="openEpgMapping()"
+            (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
     } @else {
-        <div class="empty-search-state">
-            <mat-icon class="empty-state-icon">search_off</mat-icon>
-            <h3 class="empty-state-title">
-                {{ 'CHANNELS.NO_CHANNELS_FOUND' | translate }}
-            </h3>
-            @if (searchTermInput()) {
-                <p class="empty-state-hint">
-                    {{ 'CHANNELS.TRY_DIFFERENT_SEARCH' | translate }}
-                </p>
-            }
-        </div>
+        <app-state-view
+            size="panel"
+            [variant]="searchTermInput() ? 'no-results' : 'empty'"
+            [icon]="searchTermInput() ? null : 'tv_off'"
+            [heading]="'CHANNELS.NO_CHANNELS_FOUND' | translate"
+            [description]="
+                searchTermInput()
+                    ? ('CHANNELS.TRY_DIFFERENT_SEARCH' | translate)
+                    : null
+            "
+        />
     }
 </div>

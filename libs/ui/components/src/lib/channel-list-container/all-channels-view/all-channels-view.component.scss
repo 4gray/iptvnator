@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../styles/channel-list-layout' as layout;
+@use '../../../../../styles/breakpoints' as bp;
 
 :host {
     display: flex;
@@ -20,7 +21,7 @@
 }
 
 .search-panel {
-    padding: 10px 0 0 0;
+    padding: var(--app-space-2-5) 0 0 0;
     display: flex;
     justify-content: center;
 }
@@ -52,13 +53,10 @@
     }
 }
 
-.all-channels-sort-button {
-    flex: 0 0 auto;
-}
-
+.all-channels-reveal-button,
+.all-channels-sort-button,
 .all-channels-sidebar-toggle {
-    flex: 0 0 auto;
-    margin-right: -4px;
+    @include layout.list-header-action;
 }
 
 .all-channels-divider {
@@ -95,36 +93,6 @@
     color: #fff;
 }
 
-.no-results {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 48px 24px;
-    text-align: center;
-    height: calc(100vh - 220px);
-}
-
-.no-results-icon {
-    font-size: 48px;
-    width: 48px;
-    height: 48px;
-    opacity: 0.5;
-    margin-bottom: 16px;
-}
-
-.no-results-title {
-    font-size: 1.05rem;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    margin-bottom: 8px;
-}
-
-.no-results-hint {
-    opacity: 0.65;
-    font-size: 0.85rem;
-}
-
-@media only screen and (max-width: 599px) {
+@include bp.width-below(phone) {
     /* Mobile responsive tweaks if needed */
 }

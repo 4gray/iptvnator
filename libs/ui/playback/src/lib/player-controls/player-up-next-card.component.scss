@@ -39,9 +39,9 @@
 .player-up-next__button {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     max-width: 320px;
-    padding: 8px 14px 8px 8px;
+    padding: var(--app-space-2) 14px var(--app-space-2) var(--app-space-2);
     color: var(--pc-text, #e7ecf3);
     background: var(--pc-glass-bg, rgba(12, 16, 23, 0.72));
     border: 1px solid var(--pc-glass-border, rgba(255, 255, 255, 0.09));
@@ -89,7 +89,7 @@
 // looks designed without artwork.
 .player-up-next__placeholder {
     color: var(--pc-text-secondary, #9aa3b2);
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     font-weight: 700;
     letter-spacing: 0.04em;
 }
@@ -118,7 +118,7 @@
 
 .player-up-next__eyebrow {
     color: var(--pc-text-secondary, #9aa3b2);
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -129,7 +129,7 @@
     display: inline-block;
     width: 1.3em;
     height: 1.3em;
-    margin-left: 4px;
+    margin-left: var(--app-space-1);
     vertical-align: -0.3em;
     transform: rotate(-90deg);
 }
@@ -159,7 +159,7 @@
 
 .player-up-next__title {
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--app-text-md);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -174,9 +174,9 @@
 }
 
 :host(.player-up-next--compact) .player-up-next__button {
-    gap: 10px;
+    gap: var(--app-space-2-5);
     max-width: 240px;
-    padding: 5px 10px 5px 5px;
+    padding: 5px var(--app-space-2-5) 5px 5px;
     border-radius: 10px;
 }
 
@@ -187,18 +187,18 @@
 }
 
 :host(.player-up-next--compact) .player-up-next__eyebrow {
-    font-size: 9px;
+    font-size: var(--app-text-2xs);
 }
 
 :host(.player-up-next--compact) .player-up-next__title {
-    font-size: 11.5px;
+    font-size: var(--app-text-xs);
 }
 
 // Collapsed: a single-line pill with the label and countdown; the thumbnail
 // and title are gone, so it no longer covers the picture.
 :host(.player-up-next--collapsed) .player-up-next__button {
-    gap: 8px;
-    padding: 7px 12px;
+    gap: var(--app-space-2);
+    padding: 7px var(--app-space-3);
     border-radius: 999px;
 }
 

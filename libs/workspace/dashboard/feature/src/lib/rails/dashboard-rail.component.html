@@ -41,6 +41,7 @@
         <button
             type="button"
             class="rail__chev rail__chev--left"
+            [class.rail__chev--legacy-blur]="legacyChevronBlur"
             [class.rail__chev--visible]="canScrollLeft()"
             (click)="scrollBy(-1)"
             [attr.aria-label]="'PORTALS.SCROLL_LEFT' | translate"
@@ -85,19 +86,21 @@
                                     class="rail__channel-logo"
                                     [class.rail__channel-logo--fallback]="
                                         !card.imageUrl ||
-                                        failedImages()[card.id]
+                                        failedImages()[card.id] ===
+                                            card.imageUrl
                                     "
                                 >
                                     @if (
                                         card.imageUrl &&
-                                        !failedImages()[card.id]
+                                        failedImages()[card.id] !==
+                                            card.imageUrl
                                     ) {
                                         <img
                                             [src]="card.imageUrl"
                                             [alt]="cardTitle(card)"
                                             loading="lazy"
                                             decoding="async"
-                                            (error)="markFailed(card.id)"
+                                            (error)="markFailed(card)"
                                         />
                                     } @else {
                                         <mat-icon>{{ card.icon }}</mat-icon>
@@ -177,7 +180,8 @@
                                 [style.aspect-ratio]="aspectRatio()"
                             >
                                 @if (
-                                    card.imageUrl && !failedImages()[card.id]
+                                    card.imageUrl &&
+                                    failedImages()[card.id] !== card.imageUrl
                                 ) {
                                     @if (card.contentType === 'live') {
                                         <span
@@ -193,7 +197,7 @@
                                         [alt]="cardTitle(card)"
                                         loading="lazy"
                                         decoding="async"
-                                        (error)="markFailed(card.id)"
+                                        (error)="markFailed(card)"
                                     />
                                 } @else {
                                     <div class="rail__art-fallback">
@@ -315,6 +319,7 @@
         <button
             type="button"
             class="rail__chev rail__chev--right"
+            [class.rail__chev--legacy-blur]="legacyChevronBlur"
             [class.rail__chev--visible]="canScrollRight()"
             (click)="scrollBy(1)"
             [attr.aria-label]="'PORTALS.SCROLL_RIGHT' | translate"

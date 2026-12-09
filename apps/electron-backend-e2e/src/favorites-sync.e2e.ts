@@ -23,6 +23,7 @@ import {
     contentCardByTitle,
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
+import { applyTheme } from './theme-contrast';
 const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4317'}`;
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -72,6 +73,13 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
     ).toBeVisible();
     return title;
 }
+async function selectSavedMovies(page: Page) {
+    await expect(page.locator('.content-toggle')).toBeVisible({
+        timeout: 30000,
+    });
+    await switchUnifiedCollectionContent(page, 'Movies');
+}
+
 async function verifyReceiverCategoryLock(page: Page, title: string) {
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -91,7 +99,12 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await expect(dialog).toBeHidden();
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
-    await expect(page.locator('app-empty-state')).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'No live TV favorites yet' })
+    ).toBeVisible();
+    await expect(
+        page.locator('.content-toggle').getByText('Movies', { exact: true })
+    ).toHaveCount(0);
     await expect(contentCardByTitle(page, title)).toHaveCount(0);
     await openSettings(page);
     await openSettingsSection(page, 'parental');
@@ -100,6 +113,7 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await page.getByTestId('parental-lock-pin-submit').click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await openGlobalFavorites(page);
+    await selectSavedMovies(page);
     await expect(contentCardByTitle(page, title)).toBeVisible();
 }
 for (const provider of ['xtream', 'stalker'] as const)
@@ -196,7 +210,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             await openGlobalFavorites(desktop.mainWindow);
             await expect(
                 desktop.mainWindow.getByRole('heading', {
-                    name: 'No favorites yet',
+                    name: 'No live TV favorites yet',
                     exact: true,
                 })
             ).toBeVisible();
@@ -212,6 +226,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                             .length
                 )
                 .toBe(1);
+            await selectSavedMovies(desktop.mainWindow);
             await expect(
                 desktop.mainWindow.getByText(title!, { exact: true }).first()
             ).toBeVisible({ timeout: 30000 });
@@ -231,6 +246,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     await routePlayableStreams(receiver);
                     await settings(receiver, true);
                     await openGlobalFavorites(receiver);
+                    await selectSavedMovies(receiver);
                     await expect(
                         contentCardByTitle(receiver, title!)
                     ).toBeVisible();
@@ -255,6 +271,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     await routePlayableStreams(client);
                     await detail(client, provider);
                     await openGlobalFavorites(client);
+                    await selectSavedMovies(client);
                     // Keep the original media element through a full poll,
                     // including a loop of the short deterministic fixture.
                     await startAndConfirmPlayback(
@@ -720,9 +737,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             })
         );
         await page.goto(`${frontendUrl}/workspace/sources`);
-        await page
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click();
+        await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
         await dialog.getByRole('radio', { name: /file/i }).click();
         await dialog.locator('input[type="file"]').setInputFiles({
@@ -730,7 +745,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             mimeType: 'audio/x-mpegurl',
             buffer: Buffer.from(rawM3u),
         });
-        await dialog.getByRole('button', { name: /add playlist/i }).click();
+        await dialog.getByRole('button', { name: /add source/i }).click();
         await expect(dialog).toHaveCount(0);
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
@@ -932,10 +947,10 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         if (await backdrop.isVisible()) await backdrop.click();
         const surfaces: string[] = [];
         for (const dark of [false, true]) {
-            await page.evaluate(
-                (dark) => document.body.classList.toggle('dark-theme', dark),
-                dark
-            );
+            // Same boundary SettingsService applies: the preset id plus both mode
+            // classes. Toggling only `dark-theme` leaves `light-theme` on the
+            // body, and its palette wins.
+            await applyTheme(page, dark ? 'dark' : 'light');
             await page
                 .getByTestId('favorites-sync-settings')
                 .scrollIntoViewIfNeeded();
@@ -960,7 +975,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                         (
                             await page
                                 .getByTestId('favorites-sync-settings')
-                                .locator('h2')
+                                .locator('h3')
                                 .boundingBox()
                         )?.x ?? -1
                 )

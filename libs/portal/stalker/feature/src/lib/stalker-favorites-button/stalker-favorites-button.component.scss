@@ -1,9 +1,9 @@
 .favorite-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-height: 64px;
-    padding: 0 24px;
+    padding: 0 var(--app-space-6);
     font-size: 1rem;
     font-weight: 600;
     background: rgba(109, 109, 110, 0.7);

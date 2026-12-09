@@ -1,3 +1,4 @@
+export * from './lib/components/category-editor/category-editor.component';
 export * from './lib/components/category-view/category-view.component';
 export * from './lib/directives/infinite-scroll.directive';
 export * from './lib/components/content-card/content-card.component';
@@ -14,4 +15,6 @@ export { WatchedBadgeComponent } from '@iptvnator/ui/components';
 export * from './lib/components/unified-collection/unified-collection-page.component';
 export * from './lib/components/unified-collection/unified-collection-detail.directive';
 export * from './lib/components/unified-collection/unified-live-tab.component';
+export * from './lib/components/unified-collection/watched-history.component';
 export * from './lib/navigation/portal-rail-links.component';
+export { FavoriteFolderDialogs } from './lib/components/favorite-channel-folders/favorite-folder-dialogs.service';

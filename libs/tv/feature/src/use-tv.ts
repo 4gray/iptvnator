@@ -45,16 +45,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         video,
         (message) => setError(message, retryPlayback, 'Retry playback'),
         () => tick((t) => t + 1),
-        (message, retrySave) =>
-            setError(
-                message,
-                () => {
-                    void retrySave()
-                        .then(() => clearError('Retry saving progress'))
-                        .catch(() => undefined);
-                },
-                'Retry saving progress'
-            ),
         { setError, clearError }
     );
     const { data, storageReady, repo, player, update } = user;
@@ -65,11 +55,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     });
     const library = useLibrary(data, storageReady, !!playing, update);
     const backend = useBackend(data, storageReady, update);
-    const { provider, ready, busy, connectionKey, enabled } = useProvider(
-        data,
-        storageReady,
-        retry,
-        {
+    const { provider, ready, providerFailed, busy, connectionKey, enabled } =
+        useProvider(data, storageReady, retry, {
             update,
             report: reportConnection,
             reset: () => {
@@ -77,8 +64,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                 setSelected(undefined);
                 player.current?.clearDiagnostic();
             },
-        }
-    );
+        });
     const content = useContent(
         route,
         provider,
@@ -108,6 +94,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         enabled,
         failed: connectionFailed,
         busy,
+        loading: content.busy,
         playing: !!playing,
         ready,
         retry: () => setRetry((n) => n + 1),
@@ -334,7 +321,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     });
     async function saveSource(source: Source, address: string) {
         try {
-            if (!(await backend.connect(address))) return;
+            // An empty server address saves the source for this TV's own connection.
+            if (
+                !(await (address ? backend.connect(address) : backend.forget()))
+            )
+                return;
             await update((d) => ({
                 ...d,
                 sources: [
@@ -374,8 +365,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         setError,
         clearError,
         ready,
+        providerFailed,
         ...content,
         busy: busy || content.busy,
+        connecting: busy,
+        connectionEnabled: enabled,
         selected,
         setSelected,
         playing,

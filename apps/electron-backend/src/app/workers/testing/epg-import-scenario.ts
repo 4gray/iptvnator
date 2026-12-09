@@ -12,6 +12,7 @@ import { EpgDatabase } from '../epg-database';
 
 export type EpgImportScenario =
     | 'valid'
+    | 'start-only'
     | 'malformed'
     | 'truncated'
     | 'gzip-error'
@@ -102,6 +103,71 @@ export async function runEpgImportScenario(
         [channel('Other source', 'Other-source alias')],
         'other-source'
     );
+    if (scenario === 'start-only') {
+        seed.insertPrograms(
+            [
+                programme('Listed Archive', expiredDay.toISOString()),
+                {
+                    ...programme('Obsolete Point', '2099-01-02T02:00:00Z'),
+                    stop: '',
+                },
+                {
+                    ...programme('Point in a Gap', '2099-01-03T02:00:00Z'),
+                    stop: '',
+                },
+                {
+                    ...programme('Conflicting Span', '2099-01-02T04:00:00Z'),
+                    stop: '2099-01-02T06:00:00Z',
+                },
+                {
+                    ...programme('Offsetless Archive'),
+                    start: '2099-01-04T10:00:00',
+                    stop: '2099-01-04T11:00:00',
+                },
+                {
+                    ...programme('Compact Offset Archive'),
+                    start: '2099-01-04T13:00:00+0100',
+                    stop: '2099-01-04T14:00:00+0100',
+                },
+                {
+                    ...programme('Compact Offset Archive'),
+                    start: '2099-01-04T12:00:00.000Z',
+                    stop: '2099-01-04T15:00:00.003Z',
+                },
+                {
+                    ...programme('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00Z',
+                    stop: '2099-01-05T11:30:00Z',
+                },
+                {
+                    ...programme('Uncovered Alternate'),
+                    start: '2099-01-05T10:00:00.000Z',
+                    stop: '2099-01-05T11:00:00.000Z',
+                },
+                {
+                    ...programme('Malformed Cached End'),
+                    start: '2099-01-04T16:00:00Z',
+                    stop: 'invalid',
+                },
+                {
+                    ...programme('Reversed End in a Gap'),
+                    start: '2099-01-04T15:00:00Z',
+                    stop: '2099-01-04T14:00:00Z',
+                },
+                {
+                    ...programme('Point Just Before Window'),
+                    start: '2099-01-04T15:00:00.0019Z',
+                    stop: '',
+                },
+                {
+                    ...programme('Point at Window End'),
+                    start: '2099-01-04T17:00:00Z',
+                    stop: '',
+                },
+            ],
+            source
+        );
+    }
     seed.insertPrograms([programme('Other programme')], 'other-source');
     sqlite.exec(`
         UPDATE epg_channels SET updated_at = '2000-01-01T00:00:00Z';
@@ -144,11 +210,15 @@ export async function runEpgImportScenario(
                   (_, index) =>
                       `<channel id="${index === 0 ? 'shared' : `new-${index}`}"><display-name>Updated ${index}</display-name></channel>`
               ).join('');
-    const programmes = Array.from(
-        { length: programmeCount },
-        (_, index) =>
-            `<programme channel="shared" start="20990101000000 +0000" stop="20990101010000 +0000"><title>New ${index}</title></programme>`
-    ).join('');
+    const programmes = Array.from({ length: programmeCount }, (_, index) => {
+        const hours = programmeCount > 1001 ? index * 48 : 0;
+        const timestamp = (offset: number) =>
+            new Date(Date.UTC(2099, 0, 1, hours + offset))
+                .toISOString()
+                .slice(0, 19)
+                .replace(/[-T:]/g, '') + ' +0000';
+        return `<programme channel="shared" start="${timestamp(0)}" stop="${timestamp(1)}"><title>New ${index}</title></programme>`;
+    }).join('');
     const ending =
         scenario === 'malformed'
             ? '<broken></tv>'
@@ -158,7 +228,24 @@ export async function runEpgImportScenario(
     const xml =
         scenario === 'empty'
             ? '<tv></tv>'
-            : `<tv>${channels}${programmes}${ending}`;
+            : scenario === 'start-only'
+              ? `<tv>${channels}
+              <programme channel="shared" start="20990101000000 +0000"><title>Previous programme</title><desc>Updated Description</desc></programme>
+              <programme channel="shared" start="209901020000 +0000" stop=" "><title>New Searchable</title></programme>
+              <programme channel="shared" start="2099-01-02T02:00:00Z" stop="invalid"><title>Invalid Stop</title></programme>
+              <programme channel="shared" start="2099-01-02T02:00:00Z" stop="2099-01-02T03:00:00Z"><title>Corrected Point</title></programme>
+              <programme channel="shared" start="2099-01-02T04:00:00Z"><title>Conflicting Span</title></programme>
+              <programme channel="shared" start="2099-01-02T04:30:00Z" stop="2099-01-02T06:00:00Z"><title>Timed Replacement</title></programme>
+              <programme channel="shared" start="20990102044500 UTC"><title>Search Marker During Broadcast</title></programme>
+              <programme channel="shared" start="2099-01-04 10:00:00 +00:00" stop="2099-01-04 11:00:00 +00:00"><title>Offsetless Archive</title></programme>
+              <programme channel="shared" start="2099-01-04 10:00:00 +00:00"><title>Offsetless Archive</title><desc>Latest Description</desc></programme>
+              <programme channel="shared" start="2099-01-04T12:00:00Z"><title>Compact Offset Archive</title><desc>Updated Legacy Description</desc></programme>
+              <programme channel="shared" start="2099-01-05T10:00:00Z"><title>Uncovered Alternate</title></programme>
+              <programme channel="shared" start="${expiredDay.toISOString()}"><title>Listed Archive</title></programme>
+              <programme channel="shared" start="2099-01-04T16:00:00Z" stop="2099-01-04T17:00:00Z"><title>Replacement of Malformed End</title></programme>
+              <programme channel="shared" start="2099-01-04T15:00:00.002Z" stop="2099-01-04T15:01:00Z"><title>After Fractional Point</title></programme>
+              </tv>`
+              : `<tv>${channels}${programmes}${ending}`;
     const gzip = gzipSync(xml);
     if (scenario === 'gzip-corrupt') gzip[gzip.length - 8] ^= 0xff;
     pausedFeed = xml;
@@ -200,6 +287,14 @@ export async function runEpgImportScenario(
             Awaited<ReturnType<typeof runScenarioWorker>> | undefined;
         if (scenario === 'retry') {
             sqlite.exec('DROP TRIGGER fail_fixture');
+            retryResult = await runScenarioWorker(
+                bundle,
+                source,
+                sqlite,
+                undefined
+            );
+        }
+        if (scenario === 'start-only') {
             retryResult = await runScenarioWorker(
                 bundle,
                 source,

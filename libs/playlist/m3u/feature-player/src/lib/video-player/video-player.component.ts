@@ -112,7 +112,11 @@ import {
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
-import { ChannelListLoadingStateComponent } from '@iptvnator/ui/components';
+import {
+    ChannelListLoadingStateComponent,
+    M3U_FAVORITE_FOLDER_MENU,
+} from '@iptvnator/ui/components';
+import { M3uFavoriteFolderMenuService } from './m3u-favorite-folder-menu.service';
 import {
     EpgPreferencesService,
     DataService,
@@ -229,6 +233,10 @@ function isInsideScrollableRegion(
         },
         M3uEpgGuideSourceService,
         { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
+        {
+            provide: M3U_FAVORITE_FOLDER_MENU,
+            useClass: M3uFavoriteFolderMenuService,
+        },
     ],
     templateUrl: './video-player.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -331,13 +339,28 @@ export class VideoPlayerComponent
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
-    /** Rows the guide may show: everything that keeps the live host mounted. */
-    readonly guideChannels = computed(() =>
-        this.channels().filter(
-            (channel) =>
-                channel.radio !== 'true' && !this.opensMovieDetail(channel)
-        )
+    private readonly hiddenGroupTitleSet = computed(
+        () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
+    private readonly visibilityRevision$ = toObservable(
+        computed(() => [
+            this.parentalLock.version?.() ?? 0,
+            this.parentalLock.withholdsEverything?.() ?? false,
+            this.hiddenGroupTitleSet(),
+        ] as const)
+    );
+
+    /** Rows the guide may show: live channels outside locked or hidden groups. */
+    readonly guideChannels = computed(() => {
+        this.parentalLock.version?.();
+        return this.channels().filter(
+            (channel) =>
+                channel.radio !== 'true' &&
+                !this.opensMovieDetail(channel) &&
+                !this.isGroupLocked(channel) &&
+                !this.isGroupHidden(channel)
+        );
+    });
     /**
      * Group the sidebar's groups view is showing, mirrored from its
      * `selectedGroupChange` output. The guide opens on the group the user was
@@ -1029,6 +1052,7 @@ export class VideoPlayerComponent
             this.channels$,
             this.store.select(selectActive),
             this.store.select(selectCurrentEpgProgram).pipe(startWith(null)),
+            this.visibilityRevision$.pipe(startWith(null)),
         ]).subscribe(([channels, activeChannel, epgProgram]) => {
             const remoteControl = this.remoteControlBridge;
             if (!remoteControl?.updateRemoteControlStatus) {
@@ -1048,7 +1072,7 @@ export class VideoPlayerComponent
             const currentEpgProgram = this.epgPreferences.enabled()
                 ? (epgProgram as EpgProgram | null | undefined)
                 : null;
-            const currentIndex = channels.findIndex(
+            const currentIndex = this.filterVisibleChannels(channels).findIndex(
                 (channel) => channel.url === activeChannel.url
             );
 
@@ -1089,20 +1113,27 @@ export class VideoPlayerComponent
             )
             .subscribe({
                 next: ({ channels, activeChannel }) => {
-                    const nextChannel = getAdjacentChannelItem(
-                        this.isLivePlayerFullscreen()
-                            ? channels.filter((channel) =>
-                                  this.keepsInlinePlayer(channel)
-                              )
-                            : channels,
-                        activeChannel.url,
-                        direction,
-                        (channel) => channel.url
-                    );
-
-                    if (!nextChannel) {
+                    const inFullscreen = this.isLivePlayerFullscreen();
+                    const visible = this.filterVisibleChannels(channels);
+                    const zappable = inFullscreen
+                        ? visible.filter((channel) =>
+                              this.keepsInlinePlayer(channel)
+                          )
+                        : visible;
+                    if (zappable.length === 0) {
                         return;
                     }
+
+                    const nextChannel =
+                        getAdjacentChannelItem(
+                            zappable,
+                            activeChannel.url,
+                            direction,
+                            (channel) => channel.url
+                        ) ??
+                        (direction === 'up'
+                            ? zappable[zappable.length - 1]
+                            : zappable[0]);
 
                     this.store.dispatch(
                         createM3uChannelPlaybackRequest(nextChannel)
@@ -1299,7 +1330,9 @@ export class VideoPlayerComponent
                 playlistId,
                 recentlyViewedItem
             )
-        );
+        ).catch(() => undefined);
+        // A refused/offline confirmation must not escape this fire-and-forget callback.
+        if (!updatedPlaylist) return;
 
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({
@@ -1508,30 +1541,22 @@ export class VideoPlayerComponent
     }
 
     /**
-     * Switch to channel by number (1-based index)
+     * Switch to channel by number (1-based index of visible channels)
      */
     switchToChannelByNumber(channelNumber: number): void {
         this.channels$
             .pipe(
                 take(1),
                 map((channels) =>
-                    getChannelItemByNumber(channels, channelNumber)
+                    getChannelItemByNumber(
+                        this.filterVisibleChannels(channels),
+                        channelNumber
+                    )
                 )
             )
             .subscribe((channel) => {
-                // The number indexes the full list; a channel of a locked
-                // group is not zapped to (the enforcement service would
-                // reset it anyway, after playback had started).
-                const playlistId = this.activePlaylistMeta()?._id;
                 if (
                     channel &&
-                    !(
-                        playlistId &&
-                        this.parentalLock.isM3uGroupLocked(
-                            playlistId,
-                            channel.group?.title ?? ''
-                        )
-                    ) &&
                     (!this.isLivePlayerFullscreen() ||
                         this.keepsInlinePlayer(channel))
                 ) {
@@ -1540,6 +1565,33 @@ export class VideoPlayerComponent
                     );
                 }
             });
+    }
+
+    private filterVisibleChannels(channels: readonly Channel[]): Channel[] {
+        return channels.filter(
+            (channel) =>
+                !this.isGroupLocked(channel) && !this.isGroupHidden(channel)
+        );
+    }
+
+    private isGroupLocked(channel: Channel): boolean {
+        this.parentalLock.version?.();
+        if (this.parentalLock.withholdsEverything?.()) {
+            return true;
+        }
+        const playlistId =
+            this.activePlaylistMeta()?._id ?? this.activePlaylistId();
+        return (
+            !!playlistId &&
+            this.parentalLock.isM3uGroupLocked(
+                playlistId,
+                channel.group?.title ?? ''
+            )
+        );
+    }
+
+    private isGroupHidden(channel: Channel): boolean {
+        return this.hiddenGroupTitleSet().has(channel.group?.title ?? '');
     }
 
     private keepsInlinePlayer(channel: Channel): boolean {

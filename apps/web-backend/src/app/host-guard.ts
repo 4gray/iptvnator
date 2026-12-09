@@ -33,24 +33,11 @@ import { ProviderRequestError } from './provider-request-error';
 import type { NormalizedProviderError } from './provider-error';
 
 /**
- * Per-route request timeouts, matching the Electron handlers so both runtimes
- * give up at the same point:
- *
- * - `xtream` — `xtream.events.ts` (30 s for the Xtream API)
- * - `stalker` / `stalkerCreateLink` — `stalker.events.ts`; `create_link` gets
- *   longer because the portal mints a stream URL before answering
- * - `playlist` — `PLAYLIST_FETCH_TIMEOUT_MS` in `playlist-source.ts`
- * - `epg` — the EPG worker streams its download with no explicit timeout, so
- *   there is no number to copy; it takes the playlist budget, which bounds a
- *   silent host without capping a healthy long transfer (see the note above).
+ * Per-route request timeouts, matching the Electron handlers. They live in the
+ * shared provider gateway so every transport of these routes gives up at the
+ * same point.
  */
-export const PROVIDER_REQUEST_TIMEOUT_MS = {
-    epg: 30_000,
-    playlist: 30_000,
-    stalker: 15_000,
-    stalkerCreateLink: 30_000,
-    xtream: 30_000,
-} as const;
+export { PROVIDER_REQUEST_TIMEOUT_MS } from '@iptvnator/shared/interfaces/provider-gateway';
 
 /** Status used for a fast-fail, matching `normalizeProviderError`'s upstream-unreachable answer. */
 const HOST_UNREACHABLE_STATUS = 502;

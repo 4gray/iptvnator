@@ -11,7 +11,7 @@
     flex: 0 0 auto;
     color: var(--pc-text);
     font-family: var(--pc-font-mono);
-    font-size: 14px;
+    font-size: var(--app-text-md);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -19,6 +19,7 @@
 
 .player-controls__time--end {
     color: var(--pc-text-secondary);
+    text-align: end;
 }
 
 .player-controls__timeline-spacer {
@@ -135,11 +136,11 @@
     width: max-content;
     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
     max-width: calc(100cqw - 16px);
-    padding: 5px 8px;
+    padding: 5px var(--app-space-2);
     color: var(--pc-text);
     background: var(--pc-glass-bg-dense);
     border-radius: 6px;
-    font-size: 11.5px;
+    font-size: var(--app-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -166,10 +167,10 @@
 .player-controls__recording-status {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     color: var(--pc-text-dim);
-    font-size: 0.72rem;
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
@@ -200,12 +201,12 @@
 .player-controls__live-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
+    gap: var(--app-space-1-5);
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: 4px;
     color: #ffffff;
     background: var(--pc-live);
-    font-size: 0.66rem;
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
 }
@@ -215,13 +216,6 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes player-controls-live-pulse {
-    50% {
-        opacity: 0.35;
-    }
 }
 
 // The range input is the interaction and accessibility layer over the drawn
@@ -238,6 +232,24 @@
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
+}
+
+// A zero-size thumb maps pointer clicks across the entire drawn track.
+// Touch dragging in WebKit needs the native thumb's hit area, including
+// on devices with both fine and coarse pointers.
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+    .player-controls__slider--timeline::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 0;
+        height: 0;
+    }
+
+    .player-controls__slider--timeline::-moz-range-thumb {
+        width: 0;
+        height: 0;
+        border: 0;
+    }
 }
 
 .player-controls__slider--timeline:disabled {
@@ -261,11 +273,11 @@
 // Keep in sync with `COMPACT_LAYOUT_MAX_WIDTH` in controls-layout.ts.
 @container player-controls (max-width: 719px) {
     :host {
-        gap: 10px;
+        gap: var(--app-space-2-5);
     }
 
     .player-controls__time {
-        font-size: 13px;
+        font-size: var(--app-text-sm);
     }
 
     .player-controls__timeline-track {

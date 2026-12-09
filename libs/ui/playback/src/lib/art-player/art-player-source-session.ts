@@ -6,14 +6,16 @@ import type { ChannelDrm } from '@iptvnator/shared/interfaces';
 import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,
-    createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
 } from '@iptvnator/playback/util';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { WebVideoControlsAdapter } from '../player-controls';

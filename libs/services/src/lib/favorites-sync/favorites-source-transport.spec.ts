@@ -4,6 +4,7 @@ import { requestSourceServer } from '../source-sync/source-api';
 import { prepareSourceConnection } from '../source-sync/source-connection';
 import {
     sourceAuthorization,
+    sourceVerificationRefusal,
     verifySourceInstance,
 } from '../source-sync/source-authorization';
 import { saveBrowserSourceConnection } from '../source-sync/source-browser-settings';
@@ -27,7 +28,7 @@ const instance = {
 };
 const originalFetch = globalThis.fetch;
 const originalElectron = window.electron;
-function fixture() {
+function fixture(contexts = [source]) {
     let record: FavoriteLocalRecord | null = null;
     const store: FavoriteLocalStore = {
         read: async () => record,
@@ -41,8 +42,9 @@ function fixture() {
             instanceId: 'nas',
             deviceId: 'synthetic-device',
             consent: () => 'generation',
-            contexts: [source],
+            contexts,
             request: requestSourceServer,
+            contextRefusal: sourceVerificationRefusal,
             remember: () => undefined,
             changed: () => undefined,
         }),
@@ -69,6 +71,86 @@ afterEach(async () => {
     globalThis.fetch = originalFetch;
 });
 describe('favorites through the real browser source transport', () => {
+    it.each([401, 403, 409])(
+        'rejects new edits after an unverified namespace receives a retained refusal (%s)',
+        async (status) => {
+            const f = fixture([]);
+            globalThis.fetch = jest
+                .fn()
+                .mockRejectedValue(new TypeError('Synthetic outage'));
+            await f.client.set('source', ref, true);
+            verifySourceInstance(instance);
+            globalThis.fetch = jest.fn().mockResolvedValue({
+                status,
+                headers: new Headers(),
+                json: async () => ({ code: 'instance_changed' }),
+            });
+            await expect(f.client.context('source')).rejects.toThrow();
+            await expect(f.client.set('source', ref, false)).rejects.toThrow();
+            expect(await f.store.pending()).toHaveLength(1);
+            expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+        }
+    );
+    it.each([200, 404])(
+        'does not classify malformed context JSON as an outage (%s)',
+        async (status) => {
+            const f = fixture([]);
+            globalThis.fetch = jest.fn().mockResolvedValue({
+                status,
+                headers: new Headers(),
+                json: async () => {
+                    throw new SyntaxError('Synthetic invalid JSON');
+                },
+            });
+            await expect(f.client.set('source', ref, true)).rejects.toThrow();
+            expect(await f.store.pending()).toHaveLength(0);
+            expect(f.client.contexts.size).toBe(0);
+        }
+    );
+    it.each([
+        new TypeError('Synthetic interrupted body'),
+        new DOMException('Synthetic body timeout', 'AbortError'),
+    ])(
+        'queues an uncached edit when reading an HTTP 200 body loses transport (%s)',
+        async (error) => {
+            const f = fixture([]);
+            globalThis.fetch = jest.fn().mockResolvedValue({
+                status: 200,
+                headers: new Headers(),
+                json: async () => {
+                    throw error;
+                },
+            });
+            await f.client.set('source', ref, true);
+            expect(await f.store.pending()).toHaveLength(1);
+            expect(f.client.contexts.get('source')?.unverified).toBe(true);
+        }
+    );
+    it('retains a known context 404 even when its body transport fails', async () => {
+        const f = fixture([]);
+        globalThis.fetch = jest.fn().mockResolvedValue({
+            status: 404,
+            headers: new Headers(),
+            json: async () => {
+                throw new TypeError('Synthetic interrupted body');
+            },
+        });
+        await expect(f.client.set('source', ref, true)).rejects.toThrow();
+        expect(await f.store.pending()).toHaveLength(0);
+    });
+    it('saves an uncached favorite after an outage invalidates server verification without making another request', async () => {
+        const f = fixture([]);
+        globalThis.fetch = jest
+            .fn()
+            .mockRejectedValue(new TypeError('Synthetic network outage'));
+        await expect(
+            requestSourceServer({ operation: 'instance' })
+        ).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+        await f.client.set('source', ref, true);
+        expect(await f.store.pending()).toHaveLength(1);
+        expect(f.client.contexts.get('source')?.unverified).toBe(true);
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    });
     it.each([
         { status: 200, invalidBody: true },
         { status: 204, invalidBody: true },

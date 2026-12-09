@@ -2,6 +2,7 @@ export * from './lib/xtream-content-selection/xtream-content-selection.component
 export * from './lib/import-progress/import-progress.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
+export * from './lib/channel-list-container/channel-context-menu/m3u-favorite-folder-menu';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
 export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
 export * from './lib/channel-list-container/channel-list-item/channel-list-item.component';
@@ -61,9 +62,10 @@ export * from './lib/detail-ui/vod-more-menu.component';
 export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/series-hero.state';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
-export * from './lib/dialog-shell/dialog-shell.component';
-export * from './lib/dialog-shell/dialog-shell.directives';
-export * from './lib/dialog-shell/dialog-size';
+// The dialog shell lives in @iptvnator/ui/dialog so lower UI libraries
+// (the EPG dialogs) can use it; re-exported here for existing consumers.
+export * from '@iptvnator/ui/dialog';
 export * from './lib/app-icons/app-icons';
 
 export * from './lib/detail-ui/age-rating-chip.component';
+export * from './lib/rail-chevron/rail-chevron-blur';

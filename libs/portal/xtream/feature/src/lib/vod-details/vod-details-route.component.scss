@@ -9,18 +9,18 @@
     ::ng-deep .source-caption {
         flex: 0 0 100%;
         margin: 0;
-        font-size: 0.75rem;
+        font-size: var(--app-text-xs);
         line-height: 1.4;
         color: var(--text-muted);
 
         .source-caption__source {
-            margin-left: 6px;
+            margin-left: var(--app-space-1-5);
             font-weight: 600;
             color: var(--text-secondary);
         }
 
         .source-caption__extra {
-            margin-left: 6px;
+            margin-left: var(--app-space-1-5);
         }
     }
 
@@ -67,8 +67,8 @@
 
     ::ng-deep .details__fallback-note {
         flex: 1 0 100%;
-        margin-bottom: 4px;
-        padding: 14px 16px;
+        margin-bottom: var(--app-space-1);
+        padding: 14px var(--app-space-4);
         border: 1px solid color-mix(in srgb, var(--tag-border) 85%, transparent);
         border-radius: 14px;
         background: linear-gradient(
@@ -88,7 +88,7 @@
             font-family:
                 ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas,
                 monospace;
-            font-size: 0.8125rem;
+            font-size: var(--app-text-sm);
             letter-spacing: 0.03em;
         }
     }

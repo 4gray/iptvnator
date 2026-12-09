@@ -288,7 +288,10 @@ proper owner instead of weakening a constraint.
 
 The independent TV application and its `tv-setup` phone companion use
 `scope:tv` and `domain:tv`. The companion has `type:app`; it is a build asset
-dependency of `web-backend`, not an imported application module. Its domain
+dependency of `web-backend`, not an imported application module. The
+`tv-webos-service` app (`scope:tv`, `domain:tv`, `type:app`) is the webOS JS
+service packed into the LG package; it runs on Node 8 and may use Node built-ins,
+so the TV runtime import restrictions do not apply to it. Its domain
 constraint permits TV, TMDB, provider, M3U and shared-contract libraries, while the
 same type constraints still apply. TV runtime imports additionally reject
 Angular, Electron and Node. The framework-free provider sub-entrypoints are
@@ -366,6 +369,15 @@ and its scanners with the lazy auto-import form. The eager interfaces barrel
 re-exports only their types; re-exporting the functions shares their code with
 the initial bundle.
 
+`@iptvnator/shared/interfaces/provider-gateway` is the framework-free core of
+the `/xtream` and `/stalker` gateway routes, shared by every transport of those
+routes. It is a separate entry so a transport loads only that code, not the
+eager interfaces barrel. `@iptvnator/shared/m3u-utils/url-playlist` likewise
+keeps the `/parse` playlist builder, and with it `iptv-playlist-parser`, out of
+the eager utility barrel. The library manifest lists that parser as `*`: the
+root `package.json` pins the GitHub fork, and `@nx/dependency-checks` cannot
+match the installed tarball against any version range.
+
 `@iptvnator/services/pwa-xtream-backup-storage` exposes the framework-free browser
 backup persistence implementation without re-exporting it from the eager services
 barrel. The injected backup service wraps it; deferred restore loads it through a
@@ -423,13 +435,19 @@ not the library alias, is the dynamic-import target because
 `@nx/enforce-module-boundaries` forbids static imports of a library the same
 project also loads dynamically.
 
+The eager EPG progress panel imports `@iptvnator/epg/data-access/progress`
+to subscribe before imports start. The full XMLTV service stays behind the
+local dynamic imports for startup refresh and playlist effects.
+
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from
-`@iptvnator/ui/playback/embedded-mpv-player` and re-exports the global
+`@iptvnator/ui/playback/embedded-mpv-player`, warms the configured player
+through `@iptvnator/ui/playback/web-engines` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web players (video.js, hls.js, mpegts.js, ArtPlayer,
-about 2.7 MB) on the first route; a `no-restricted-imports` block in
-`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
+The engine loaders use dynamic imports of individual players so Angular can
+keep each engine behind its defer block. A `no-restricted-imports` block in
+`eslint.config.mjs` keeps the wider playback and portal UI barrels out of
+`libs/workspace/shell/feature`.
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point

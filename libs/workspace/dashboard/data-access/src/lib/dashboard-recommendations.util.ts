@@ -212,7 +212,7 @@ export function buildLoadKey(
         ...serializeYears(excluded.baseYears),
     ].join('|');
     return `${catalogKey}@@${seeds
-        .map(dashboardTmdbLookupKey)
+        .map((item) => dashboardTmdbLookupKey(item))
         .join('||')}##${exclusionKey}`;
 }
 

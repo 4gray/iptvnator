@@ -73,8 +73,8 @@ button,
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 8px;
+    gap: var(--app-space-1-5);
+    padding: var(--app-space-2);
     border: 1px solid var(--app-widget-header-border);
     background: var(--app-widget-bg);
     color: var(--app-body-color);
@@ -88,8 +88,8 @@ button,
         position: absolute;
         inset-block-start: 8px;
         inset-inline-start: 8px;
-        padding: 2px 4px;
-        font-size: 12px;
+        padding: var(--app-space-0-5) var(--app-space-1);
+        font-size: var(--app-text-xs);
     }
 
     mat-icon {
@@ -127,8 +127,8 @@ button,
     align-items: center;
     height: 40px;
     box-sizing: border-box;
-    padding: 0 8px;
-    gap: 4px;
+    padding: 0 var(--app-space-2);
+    gap: var(--app-space-1);
     background: transparent;
     color: #fff;
     opacity: 0;
@@ -191,11 +191,11 @@ button,
 }
 .second-stream__bottom {
     bottom: 4px;
-    padding-inline: 24px;
+    padding-inline: var(--app-space-6);
 }
 .second-stream__chrome > span {
     flex: 0 1 auto;
-    padding: 4px 7px;
+    padding: var(--app-space-1) 7px;
     border-radius: 4px;
     background: rgb(0 0 0 / 76%);
     color: #fff;
@@ -203,7 +203,7 @@ button,
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--app-text-xs);
 }
 .second-stream__top > span {
     font-weight: 500;
@@ -214,7 +214,7 @@ button,
     right: 12px;
     z-index: 6;
     max-width: min(320px, 80%);
-    padding: 12px;
+    padding: var(--app-space-3);
     background: var(--app-widget-bg);
     color: var(--app-danger-text);
 }
@@ -255,10 +255,10 @@ button,
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     box-sizing: border-box;
     height: var(--second-stream-strip-height);
-    padding: 4px 8px;
+    padding: var(--app-space-1) var(--app-space-2);
     background: var(--app-content-bg);
     border-block-start: 1px solid var(--app-widget-header-border);
 }
@@ -267,7 +267,7 @@ button,
     display: flex;
     align-items: center;
     flex: 1;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -278,16 +278,16 @@ button,
     li {
         display: flex;
         align-items: center;
-        gap: 2px;
+        gap: var(--app-space-0-5);
         flex: 0 1 auto;
         min-width: 48px;
         max-width: 214px;
-        padding: 2px;
+        padding: var(--app-space-0-5);
         border: 1px solid var(--app-widget-header-border);
         border-radius: 7px;
         background: var(--app-widget-bg);
         color: var(--app-body-color);
-        font-size: 12px;
+        font-size: var(--app-text-xs);
     }
 
     .second-stream__stream--has-actions {
@@ -323,7 +323,7 @@ button,
 
 .second-stream__select {
     min-width: 0;
-    gap: 4px;
+    gap: var(--app-space-1);
     padding: 0 3px;
     text-align: start;
 }
@@ -402,8 +402,8 @@ button,
     flex: none;
     gap: 5px;
     min-width: 28px;
-    padding-inline: 4px;
-    font-size: 12px;
+    padding-inline: var(--app-space-1);
+    font-size: var(--app-text-xs);
     white-space: nowrap;
 }
 

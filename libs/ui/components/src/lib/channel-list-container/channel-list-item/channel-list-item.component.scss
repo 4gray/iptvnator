@@ -1,3 +1,4 @@
+@use '../../../../../styles/app-controls' as controls;
 @use '../../../../../styles/focus-ring';
 
 :host {
@@ -11,8 +12,9 @@
     min-height: 68px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 10px 8px 12px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
@@ -48,7 +50,7 @@
     &.compact {
         height: 52px;
         min-height: 52px;
-        padding-block: 6px;
+        padding-block: var(--app-space-1-5);
     }
 }
 
@@ -81,7 +83,7 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .channel-logo-shell {
@@ -96,12 +98,13 @@
     background:
         linear-gradient(
             180deg,
-            rgba(255, 255, 255, 0.12),
-            rgba(255, 255, 255, 0)
+            color-mix(in srgb, var(--app-on-surface) 12%, transparent),
+            transparent
         ),
         rgba(127, 127, 127, 0.12);
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 0 0 1px
+            color-mix(in srgb, var(--app-on-surface) 8%, transparent),
         inset 0 1px 1px rgba(0, 0, 0, 0.15);
 
     .compact & {
@@ -126,7 +129,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 6px;
+    padding: var(--app-space-1-5);
     box-sizing: border-box;
 }
 
@@ -143,7 +146,7 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .channel-name {
@@ -151,7 +154,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.96rem;
+    font-size: var(--app-text-lg);
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.2;
@@ -183,7 +186,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.82rem;
+    font-size: var(--app-text-sm);
     line-height: 1.2;
     opacity: 0.84;
 }
@@ -198,7 +201,7 @@
     height: 14px;
     font-size: 14px;
     vertical-align: middle;
-    margin-inline-end: 2px;
+    margin-inline-end: var(--app-space-0-5);
 }
 
 .epg-timeline {
@@ -206,11 +209,11 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .epg-time {
-    font-size: 0.75rem;
+    font-size: var(--app-text-xs);
     line-height: 1;
     opacity: 0.72;
     font-variant-numeric: tabular-nums;
@@ -226,11 +229,12 @@
     background-color: rgba(127, 127, 127, 0.28);
     background-image: linear-gradient(
         180deg,
-        rgba(255, 255, 255, 0.12),
-        rgba(255, 255, 255, 0)
+        color-mix(in srgb, var(--app-on-surface) 12%, transparent),
+        transparent
     );
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        inset 0 0 0 1px
+            color-mix(in srgb, var(--app-on-surface) 12%, transparent),
         inset 0 1px 1px rgba(0, 0, 0, 0.18);
 }
 
@@ -238,7 +242,9 @@
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
+    width: 100%;
     border-radius: inherit;
+    transform-origin: left center;
     background-color: var(--app-selection-color);
     background-image: linear-gradient(
         90deg,
@@ -249,7 +255,16 @@
         0 0 0 1px
             color-mix(in srgb, var(--app-selection-border) 82%, transparent),
         0 0 10px -2px var(--app-selection-glow);
-    transition: width 0.35s ease;
+    transition: transform 0.35s ease;
+
+    :host-context([dir='rtl']) & {
+        transform-origin: right center;
+    }
+
+    // Kill switch (m3u-channel-list:epg-fast-path=off): the old width bar.
+    &--legacy {
+        transition: width 0.35s ease;
+    }
 }
 
 .epg-placeholder {
@@ -257,7 +272,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     line-height: 1.2;
     // A muted colour, not opacity: dimming the row text dropped it under
     // 4.5:1 on the light list.
@@ -275,32 +290,29 @@
 
     .channel-list-item.compact & {
         flex-direction: row;
-        gap: 2px;
+        gap: var(--app-space-0-5);
     }
 
-    button {
-        width: 28px;
-        height: 28px;
-        /* border-radius: 10px; */
-        color: inherit;
-        opacity: 0.76;
-        transition:
-            opacity 0.15s ease,
-            background-color 0.15s ease,
-            transform 0.15s ease;
+    .channel-list-item:not(.compact) &.action-buttons--with-menu {
+        display: grid;
+        grid-template-columns: repeat(2, auto);
 
-        &:hover {
-            opacity: 1;
-            background: color-mix(in srgb, currentColor 10%, transparent);
-            /* transform: translateY(-1px); */
+        .context-menu-button {
+            grid-area: 1 / 2;
         }
     }
 
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-        line-height: 18px;
+    // The kit's 28px square ghost icon buttons, in the row's own colour so
+    // they follow a selected row's tint.
+    button {
+        color: inherit;
+        opacity: 0.76;
+        transition: opacity 0.15s ease;
+        @include controls.ghost-icon-button(28px, 18px);
+
+        &:hover {
+            opacity: 1;
+        }
     }
 
     /* Material keeps a 48px touch target on icon buttons; stacked 28px
@@ -332,10 +344,40 @@
     }
 }
 
+:host(.stack-actions) .channel-list-item {
+    padding-block: var(--app-space-1);
+
+    &.compact {
+        height: 66px;
+    }
+
+    .action-buttons--with-menu {
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 0;
+
+        .favorite-button {
+            grid-area: 1 / 2;
+        }
+
+        .context-menu-button {
+            grid-area: 2 / 2;
+        }
+
+        .program-info-button {
+            grid-area: 1 / 1 / span 2;
+
+            &.slot-empty {
+                display: none;
+            }
+        }
+    }
+}
+
 @container (max-width: 360px) {
     .channel-list-item {
-        gap: 10px;
-        padding-inline: 10px 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2-5) var(--app-space-2);
     }
 
     .channel-logo-shell {
@@ -344,7 +386,7 @@
     }
 
     .epg-timeline {
-        gap: 8px;
+        gap: var(--app-space-2);
     }
 
     .action-buttons {
@@ -365,8 +407,8 @@
 
 @container (max-width: 270px) {
     .channel-list-item {
-        gap: 8px;
-        padding-inline: 8px 6px;
+        gap: var(--app-space-2);
+        padding-inline: var(--app-space-2) var(--app-space-1-5);
     }
 
     .channel-list-item:not(.compact) {
@@ -397,18 +439,13 @@
     }
 
     .channel-list-item.compact .channel-logo-shell,
-    .channel-list-item.compact .action-buttons {
+    .channel-list-item.compact .action-buttons:not(.action-buttons--with-menu) {
         display: none;
     }
 
     .channel-list-item.compact .channel-content {
         gap: 0;
     }
-}
-
-.favorite-button,
-.program-info-button {
-    padding: 0;
 }
 
 /* Reserved slot: keeps the column geometry stable while the row has no

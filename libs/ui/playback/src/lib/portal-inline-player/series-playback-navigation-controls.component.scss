@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
 :host {
     position: absolute;
     right: 50%;
@@ -12,7 +13,7 @@
 .series-playback-navigation-controls {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     padding: 5px;
     border: 1px solid var(--mat-sys-outline-variant, rgba(255, 255, 255, 0.16));
     border-radius: 999px;
@@ -27,7 +28,11 @@
 }
 
 .series-playback-navigation-controls__button {
-    @include mat.icon-button-overrides((state-layer-size: 40px));
+    @include mat.icon-button-overrides(
+        (
+            state-layer-size: 40px,
+        )
+    );
 
     width: 40px;
     height: 40px;
@@ -48,13 +53,13 @@
     font-size: 22px;
 }
 
-@media (max-width: 599px) {
+@include bp.width-below(phone) {
     :host {
         bottom: 64px;
     }
 
     .series-playback-navigation-controls {
-        gap: 4px;
-        padding: 4px;
+        gap: var(--app-space-1);
+        padding: var(--app-space-1);
     }
 }

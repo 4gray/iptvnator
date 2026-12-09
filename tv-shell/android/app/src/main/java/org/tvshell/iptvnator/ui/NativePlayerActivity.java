@@ -33,9 +33,9 @@ import androidx.media3.exoplayer.analytics.PlaybackStats;
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.SessionCommands;
-import androidx.media3.ui.PlayerView;
 
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -43,24 +43,29 @@ import com.google.common.util.concurrent.ListenableFuture;
 import org.tvshell.iptvnator.R;
 
 import java.util.UUID;
+import java.lang.ref.WeakReference;
 
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class NativePlayerActivity extends Activity {
+    private static WeakReference<NativePlayerActivity> current = new WeakReference<>(null);
     private static String checkpointId;
     private static Intent pausedCheckpoint;
     private ExoPlayer player;
     private MediaSession mediaSession;
-    private PlayerView view;
+    private NativePlayerView view;
+    private NativePlayerControls controls;
     private ImageButton muteButton;
     private float nativeVolume;
     private float audibleVolume;
     private PlaybackStatsListener stats;
     private HttpUrl stream;
+    private volatile boolean retryNeedsFreshLink;
     private OkHttpClient httpClient;
     private boolean live;
+    private NativePlaybackRequest.TemporaryEntry temporaryEntry;
     private boolean hls;
     private boolean autoplay = true;
     private boolean failed;
@@ -90,6 +95,7 @@ public final class NativePlayerActivity extends Activity {
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         requestId = getIntent().getStringExtra("requestId");
+        current = new WeakReference<>(this);
         if (requestId == null || !requestId.equals(checkpointId)) pausedCheckpoint = null;
         checkpointId = requestId;
         String url = getIntent().getStringExtra("url");
@@ -100,6 +106,8 @@ public final class NativePlayerActivity extends Activity {
         }
         setContentView(R.layout.activity_native_player);
         view = findViewById(R.id.native_player);
+        if (savedState != null) view.setPictureMode(savedState.getInt("pictureMode"));
+        controls = new NativePlayerControls(this, view);
         muteButton = findViewById(R.id.native_mute);
         nativeVolume = getIntent().getFloatExtra("volume", 1f);
         audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
@@ -121,6 +129,11 @@ public final class NativePlayerActivity extends Activity {
             seedCaptions = savedState.getBoolean("seedCaptions", seedCaptions);
             Bundle tracks = savedState.getBundle("trackPreferences");
             if (tracks != null) trackPreferences = TrackSelectionParameters.fromBundle(tracks);
+            if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+                // A recreated activity cannot reuse the portal lease from its intent.
+                finish();
+                return;
+            }
         }
         muteButton.setOnClickListener(button -> {
             if (player == null) return;
@@ -130,8 +143,6 @@ public final class NativePlayerActivity extends Activity {
             view.showController();
         });
         updateMuteButton();
-        view.setControllerVisibilityListener(
-            (PlayerView.ControllerVisibilityListener) muteButton::setVisibility);
         view.setShowRewindButton(!live);
         view.setShowFastForwardButton(!live);
         view.requestFocus();
@@ -150,14 +161,35 @@ public final class NativePlayerActivity extends Activity {
         if (httpClient == null) {
             httpClient = (OkHttpClient) getLastNonConfigurationInstance();
             if (httpClient == null) {
-                httpClient = NativePlaybackRequest.client(stream, getIntent().getBundleExtra("headers"));
+                if (live && getIntent().getBooleanExtra("requiresFreshStreamUrl", false)) {
+                    temporaryEntry = new NativePlaybackRequest.TemporaryEntry(stream, !hls);
+                }
+                httpClient = NativePlaybackRequest.client(stream,
+                    getIntent().getBundleExtra("headers"), temporaryEntry);
             }
         }
         OkHttpDataSource.Factory dataSource = new OkHttpDataSource.Factory(httpClient);
+        DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(dataSource);
+        NativePlaybackRequest.TemporaryEntry entry = temporaryEntry;
+        if (entry != null) {
+            mediaSources.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                @Override
+                public long getRetryDelayMsFor(LoadErrorInfo error) {
+                    long retryDelay = super.getRetryDelayMsFor(error);
+                    if (entry.reopenRejected()
+                        || (retryDelay != C.TIME_UNSET && entry.wouldReopen(error.loadEventInfo.dataSpec.uri))) {
+                        // Retrying this request would reopen the same portal lease.
+                        retryNeedsFreshLink = true;
+                        return C.TIME_UNSET;
+                    }
+                    return retryDelay;
+                }
+            });
+        }
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         player = new ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSource))
+            .setMediaSourceFactory(mediaSources)
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
@@ -184,6 +216,7 @@ public final class NativePlayerActivity extends Activity {
 
             @Override
             public void onTracksChanged(Tracks tracks) {
+                controls.updateTracks(tracks);
                 if (hasUnsupportedTrack(tracks, C.TRACK_TYPE_VIDEO)
                     || hasUnsupportedTrack(tracks, C.TRACK_TYPE_AUDIO)) {
                     failed = true;
@@ -213,11 +246,19 @@ public final class NativePlayerActivity extends Activity {
             public void onPlayerError(PlaybackException error) {
                 if (!hls && !isFinishing() && error.getCause() instanceof UnrecognizedInputFormatException) {
                     // A manifest may be served behind an extensionless URL or a redirect.
-                    hls = true;
-                    prepareStream();
-                    return;
+                    HttpUrl manifest = entry == null ? stream : entry.prepareHlsManifest();
+                    if (manifest != null) {
+                        hls = true;
+                        prepareStream(manifest);
+                        return;
+                    }
+                    retryNeedsFreshLink = true;
                 }
                 failed = true;
+                if (retryNeedsFreshLink) {
+                    finish();
+                    return;
+                }
                 showError();
             }
         });
@@ -237,7 +278,7 @@ public final class NativePlayerActivity extends Activity {
                 return getAvailableCommands().contains(command);
             }
         } : player);
-        prepareStream();
+        prepareStream(stream);
     }
 
     @Override
@@ -295,10 +336,10 @@ public final class NativePlayerActivity extends Activity {
         return httpClient;
     }
 
-    private void prepareStream() {
+    private void prepareStream(HttpUrl url) {
         canSnapshotCurrentPlayer = false;
         preserveSavedPosition = false;
-        MediaItem.Builder media = new MediaItem.Builder().setUri(stream.toString());
+        MediaItem.Builder media = new MediaItem.Builder().setUri(url.toString());
         if (hls) media.setMimeType(MimeTypes.APPLICATION_M3U8);
         initialSeek = live ? 0 : position;
         player.setMediaItem(media.build());
@@ -356,6 +397,7 @@ public final class NativePlayerActivity extends Activity {
     private void showError() {
         view.setCustomErrorMessage(getString(R.string.native_playback_failed));
         view.setUseController(false);
+        controls.showError();
         releaseMediaSession();
     }
 
@@ -386,6 +428,7 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     protected void onStop() {
+        if (controls != null) controls.dismiss();
         if (player != null) {
             snapshot();
             played = playedMs();
@@ -394,6 +437,7 @@ public final class NativePlayerActivity extends Activity {
             player.release();
             player = null;
         }
+        if (temporaryEntry != null && httpClient != null) httpClient.connectionPool().evictAll();
         super.onStop();
         // Other ways of leaving the player may stop it without a user leave hint.
         if (!isFinishing() && !isChangingConfigurations()) finish();
@@ -402,6 +446,7 @@ public final class NativePlayerActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         snapshot();
+        if (view != null) outState.putInt("pictureMode", view.getPictureMode());
         outState.putFloat("volume", nativeVolume);
         outState.putLong("position", position);
         outState.putLong("duration", duration);
@@ -419,6 +464,8 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
+        if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
     }
 
@@ -445,6 +492,20 @@ public final class NativePlayerActivity extends Activity {
         // Android can route media buttons to this session until onStop runs.
         releaseMediaSession();
         super.finish();
+    }
+
+    /** Run the child's final snapshot path before the framework marks it finishing. */
+    static boolean finishRequest(String id) {
+        NativePlayerActivity activity = current.get();
+        if (activity == null || !id.equals(activity.requestId)) return false;
+        if (!activity.isFinishing()) activity.finish();
+        return true;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (current.get() == this) current.clear();
+        super.onDestroy();
     }
 
     static Intent takeCheckpoint(String id) {

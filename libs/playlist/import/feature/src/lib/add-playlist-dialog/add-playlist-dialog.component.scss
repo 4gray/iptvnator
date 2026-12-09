@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/breakpoints' as bp;
 
 .apd {
     --apd-border: var(--app-widget-header-border);
@@ -12,18 +13,18 @@
 .apd-method-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    margin: 4px 0 8px;
+    gap: var(--app-space-1-5);
+    margin: var(--app-space-1) 0 var(--app-space-2);
 }
 
 .apd-method {
     appearance: none;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     min-width: 0;
     min-height: 44px;
-    padding: 8px 10px;
+    padding: var(--app-space-2) var(--app-space-2-5);
     border: 1px solid var(--apd-border);
     border-radius: 8px;
     background: transparent;
@@ -60,19 +61,19 @@
     }
 }
 .apd-method__title {
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     font-weight: 500;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
 .apd-method-help {
-    margin: 0 0 16px;
-    font-size: 13px;
+    margin: 0 0 var(--app-space-4);
+    font-size: var(--app-text-sm);
     line-height: 1.4;
     color: var(--apd-body);
 }
 
-@media (max-width: 600px) {
+@include bp.width-below(phone) {
     .apd-method-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -95,13 +96,13 @@
     }
 
     .apd-import-recovery {
-        margin-block-end: 12px;
+        margin-block-end: var(--app-space-3);
     }
 
     form {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: var(--app-space-1);
     }
 
     .w-full,
@@ -112,7 +113,7 @@
     // Textarea overrides the compact density so multi-line input has room.
     textarea.mat-mdc-input-element {
         min-height: 140px;
-        padding-top: 8px;
+        padding-top: var(--app-space-2);
     }
 
     app-text-import .mat-mdc-form-field-infix {
@@ -128,17 +129,17 @@
     width: 100%;
     margin: 0;
     color: var(--apd-muted);
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     line-height: 1.5;
     text-align: left;
 }
 
 .apd-epg-option {
-    margin-top: 12px;
+    margin-top: var(--app-space-3);
     p {
-        margin: 4px 0 0;
+        margin: var(--app-space-1) 0 0;
         color: var(--apd-muted);
-        font-size: 12.5px;
+        font-size: var(--app-text-sm);
         line-height: 1.45;
     }
 }

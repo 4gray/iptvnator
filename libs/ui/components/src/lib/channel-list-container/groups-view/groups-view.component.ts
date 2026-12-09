@@ -1,10 +1,11 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { KeyValue, TitleCasePipe } from '@angular/common';
+import { TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
     OutputEmitterRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -13,7 +14,10 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -34,6 +38,7 @@ import {
     epgProviderClockMs,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import {
     PlaylistChannelSortMode,
@@ -42,6 +47,7 @@ import {
     restorePlaylistChannelSortMode,
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
+import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
@@ -56,12 +62,21 @@ import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
-import { dialogSize } from '../../dialog-shell/dialog-size';
+import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
+import { StateViewComponent } from '@iptvnator/ui/state';
 
+const GROUP_SORT_STORAGE_KEY = 'm3u-groups-sort-mode';
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
+
+/** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
+function groupedChannelEntries(
+    grouped: ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+): Iterable<[string, Channel[]]> {
+    return grouped instanceof Map ? grouped.entries() : Object.entries(grouped);
+}
 
 interface GroupView {
     readonly channels: Channel[];
@@ -82,6 +97,7 @@ interface FilteredGroupView {
     styleUrls: ['./groups-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        StateViewComponent,
         ChannelContextMenuComponent,
         CategoryLockMenuComponent,
         ChannelScrollFocusDirective,
@@ -111,14 +127,18 @@ export class GroupsViewComponent {
     }
     private readonly hostEl = inject(ElementRef<HTMLElement>);
 
+    readonly canFavorite = input(true);
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
     readonly groupSearchInput =
         viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
 
-    /** Grouped channels object */
-    readonly groupedChannels = input.required<{ [key: string]: Channel[] }>();
+    /** Grouped channels map or object */
+    readonly groupedChannels = input.required<
+        ReadonlyMap<string, Channel[]> | Record<string, Channel[]>
+    >();
     readonly searchTerm = input('');
     /**
      * The selected group's title / sort / collapse header over the channel
@@ -211,6 +231,24 @@ export class GroupsViewComponent {
 
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
+    /** Emits when revealing the playing channel requires clearing an active search filter */
+    readonly clearSearchRequested = output<void>();
+
+    private readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly revealRequest = signal<{
+        url: string;
+        groupKey: string;
+        sequence: number;
+    } | null>(null);
+    private revealSequence = 0;
+
+    readonly canRevealPlayingChannel = computed(() => {
+        const groupKey = this.activeChannelGroupKey();
+        return (
+            groupKey !== null &&
+            this.visibleGroups().some((group) => group.key === groupKey)
+        );
+    });
 
     /**
      * The group currently shown in the channel pane, by title. Emitted for
@@ -227,6 +265,12 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
+    readonly groupSortMode = signal<PlaylistChannelSortMode>(
+        restorePlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY)
+    );
+    readonly groupSortLabelKey = computed(() =>
+        getPlaylistChannelSortModeLabelKey(this.groupSortMode())
+    );
     readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
         restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
     );
@@ -255,6 +299,7 @@ export class GroupsViewComponent {
             const currentSelection = this.selectedGroupKey();
             const activeGroupKey = this.activeChannelGroupKey();
             const activeChannelUrl = this.activeChannelUrl();
+            const pendingReveal = this.revealRequest();
             const activeChannelChanged =
                 activeChannelUrl !== this.previousActiveChannelUrl;
 
@@ -263,6 +308,12 @@ export class GroupsViewComponent {
             let nextSelection: string | null = null;
 
             if (
+                pendingReveal &&
+                pendingReveal.url === activeChannelUrl &&
+                visibleGroupKeys.has(pendingReveal.groupKey)
+            ) {
+                nextSelection = pendingReveal.groupKey;
+            } else if (
                 activeChannelChanged &&
                 activeGroupKey &&
                 visibleGroupKeys.has(activeGroupKey)
@@ -308,17 +359,67 @@ export class GroupsViewComponent {
                 this.groupSearchInput()?.nativeElement.focus();
             });
         });
+
+        let appliedReveal = -1;
+        afterRenderEffect((onCleanup) => {
+            const request = this.revealRequest();
+            const viewport = this.viewport();
+            const channels = this.selectedGroupChannels();
+            const selectedKey = this.selectedGroupKey();
+            const activeUrl = this.activeChannelUrl();
+            if (
+                !request ||
+                !viewport ||
+                appliedReveal === request.sequence ||
+                request.url !== activeUrl ||
+                selectedKey !== request.groupKey
+            ) {
+                return;
+            }
+            const index = channels.findIndex(
+                (channel) => channel.url === request.url
+            );
+            if (index < 0) {
+                return;
+            }
+            const frame = requestAnimationFrame(() => {
+                if (
+                    this.revealRequest()?.sequence !== request.sequence ||
+                    this.viewport() !== viewport ||
+                    this.activeChannelUrl() !== request.url ||
+                    this.selectedGroupKey() !== request.groupKey
+                ) {
+                    return;
+                }
+                appliedReveal = request.sequence;
+                scrollChannelViewportToIndex(
+                    viewport,
+                    index,
+                    this.itemSize()
+                );
+                this.revealRequest.set(null);
+            });
+            onCleanup(() => cancelAnimationFrame(frame));
+        });
     }
 
     readonly allGroups = computed<GroupView[]>(() => {
-        const grouped = this.groupedChannels();
-        const groups = Object.entries(grouped).map(([key, channels]) => ({
-            channels,
-            count: channels.length,
-            key,
-        }));
+        const groups = Array.from(
+            groupedChannelEntries(this.groupedChannels()),
+            ([key, channels]) => ({
+                channels,
+                count: channels.length,
+                key,
+            })
+        );
 
-        return groups.sort(this.groupsComparator);
+        return [
+            ...sortPlaylistChannelItems(
+                groups,
+                this.groupSortMode(),
+                (group) => group.key
+            ),
+        ];
     });
 
     readonly visibleGroups = computed(() => {
@@ -442,7 +543,7 @@ export class GroupsViewComponent {
     private readonly groupKeyByChannelUrl = computed(() => {
         const groupKeys = new Map<string, string>();
 
-        for (const [groupKey, channels] of Object.entries(
+        for (const [groupKey, channels] of groupedChannelEntries(
             this.groupedChannels()
         )) {
             for (const channel of channels) {
@@ -467,6 +568,30 @@ export class GroupsViewComponent {
 
     selectGroup(groupKey: string): void {
         this.selectedGroupKey.set(groupKey);
+    }
+
+    revealPlayingChannel(): void {
+        const url = this.activeChannelUrl();
+        const groupKey = this.activeChannelGroupKey();
+        if (!url || groupKey === null || !this.canRevealPlayingChannel()) {
+            return;
+        }
+        this.closeGroupSearch();
+        const targetGroup = this.workspaceFilteredGroups().find(
+            (group) => group.key === groupKey
+        );
+        if (
+            this.searchTerm().trim() &&
+            !targetGroup?.channels.some((channel) => channel.url === url)
+        ) {
+            this.clearSearchRequested.emit();
+        }
+        this.selectGroup(groupKey);
+        this.revealRequest.set({
+            url,
+            groupKey,
+            sequence: ++this.revealSequence,
+        });
     }
 
     closeGroupSearch(): void {
@@ -530,7 +655,7 @@ export class GroupsViewComponent {
         ) {
             return;
         }
-        const groups =
+        const rawGroups =
             this.managementGroups() ??
             this.allGroups().map<GroupManagementDialogGroup>(
                 ({ key, count }) => ({
@@ -538,6 +663,13 @@ export class GroupsViewComponent {
                     count,
                 })
             );
+        const groups = [
+            ...sortPlaylistChannelItems(
+                rawGroups,
+                this.groupSortMode(),
+                (group) => group.key
+            ),
+        ];
         // Lock toggles only from a lock store that was read: a draft built
         // from the empty fail-closed snapshot would, if storage recovered by
         // Save, replace the real locks with nothing. Hidden groups stay
@@ -573,6 +705,11 @@ export class GroupsViewComponent {
                 this.lockedGroupTitlesChanged.emit(result.lockedGroupTitles);
             }
         });
+    }
+
+    setGroupSortMode(mode: PlaylistChannelSortMode): void {
+        this.groupSortMode.set(mode);
+        persistPlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY, mode);
     }
 
     setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
@@ -668,31 +805,6 @@ export class GroupsViewComponent {
         this.channelContextMenu().close();
         ChannelDetailsDialogComponent.open(this.dialog, channel);
     }
-
-    /**
-     * Comparator for sorting groups - numeric groups first, then alphabetical
-     */
-    readonly groupsComparator = (
-        a: KeyValue<string, Channel[]> | { key: string },
-        b: KeyValue<string, Channel[]> | { key: string }
-    ): number => {
-        const numA = parseInt(a.key.replace(/\D/g, ''), 10);
-        const numB = parseInt(b.key.replace(/\D/g, ''), 10);
-
-        if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
-            return numA - numB;
-        }
-
-        if (!Number.isNaN(numA) && Number.isNaN(numB)) {
-            return -1;
-        }
-
-        if (Number.isNaN(numA) && !Number.isNaN(numB)) {
-            return 1;
-        }
-
-        return a.key.localeCompare(b.key);
-    };
 
     private emitSidebarWidthRequest(
         navWidth: number,

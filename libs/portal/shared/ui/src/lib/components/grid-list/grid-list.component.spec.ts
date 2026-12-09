@@ -180,6 +180,24 @@ describe('GridListComponent', () => {
         );
     });
 
+    it('tries the next artwork field when provider values are not strings', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Synthetic Movie',
+                poster_url: 0,
+                cover: false,
+                stream_icon: '  /synthetic-poster.png  ',
+            },
+        ]);
+
+        fixture.detectChanges();
+
+        const image = fixture.debugElement.query(By.css('.stream-icon'));
+        expect(image.nativeElement.getAttribute('src')).toBe(
+            '/synthetic-poster.png'
+        );
+    });
+
     it.each(['live', 'vod', 'series'] as const)(
         'does not render a redundant %s type badge in homogeneous grids',
         (type) => {
@@ -633,7 +651,9 @@ describe('GridListComponent keyboard access', () => {
             'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
         );
         fixture.nativeElement.querySelector('.grid-list__tail button').click();
-        fixture.nativeElement.querySelector('.grid-filter-clear').click();
+        fixture.nativeElement
+            .querySelector('.grid-filter-clear button')
+            .click();
         expect(resume).toHaveBeenCalledTimes(1);
         expect(clear).toHaveBeenCalledTimes(1);
         fixture.componentRef.setInput('sourceHasMore', false);

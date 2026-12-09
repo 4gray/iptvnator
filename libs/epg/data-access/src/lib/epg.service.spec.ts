@@ -11,6 +11,11 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
 import { EpgService } from './epg.service';
 
+const ERROR_TOAST = expect.objectContaining({
+    politeness: 'assertive',
+    panelClass: expect.arrayContaining(['app-notification--error']),
+});
+
 /** Spec-only double: capability flags are read-only getters on the real class. */
 type WritablePartial<T> = { -readonly [K in keyof T]?: T[K] };
 
@@ -236,6 +241,26 @@ describe('EpgService', () => {
         expect(snackBar.open).not.toHaveBeenCalled();
     });
 
+    it('leaves EPG availability untouched and shows no toast when a fetch batch is cancelled', async () => {
+        epgBridge.supportsImport = true;
+        epgBridge.supportsProgress = false;
+        (epgBridge.fetchEpg as jest.Mock).mockResolvedValue({
+            success: false,
+            cancelled: true,
+            skipped: [],
+        });
+        const availability: boolean[] = [];
+        service.epgAvailable$.pipe(skip(1)).subscribe((available) => {
+            availability.push(available);
+        });
+
+        await service.fetchEpg(['https://example.com/epg.xml']);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(availability).toEqual([]);
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
     it('leaves a failed batch to the import panel instead of repeating its message in a toast', async () => {
         epgBridge.supportsImport = true;
         (epgBridge.fetchEpg as jest.Mock).mockResolvedValue({
@@ -268,9 +293,11 @@ describe('EpgService', () => {
         // No panel row can carry the failure, and the backend's text is
         // still not what the user sees.
         expect(snackBar.open).toHaveBeenCalledTimes(1);
-        expect(snackBar.open).toHaveBeenCalledWith('EPG.ERROR', 'CLOSE', {
-            duration: 3000,
-        });
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'EPG.ERROR',
+            'CLOSE',
+            ERROR_TOAST
+        );
     });
 
     it('shows the generic toast at the default position when the bridge call itself fails', async () => {
@@ -284,9 +311,11 @@ describe('EpgService', () => {
         await new Promise((resolve) => setTimeout(resolve));
 
         expect(snackBar.open).toHaveBeenCalledTimes(1);
-        expect(snackBar.open).toHaveBeenCalledWith('EPG.ERROR', 'CLOSE', {
-            duration: 3000,
-        });
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'EPG.ERROR',
+            'CLOSE',
+            ERROR_TOAST
+        );
     });
 
     it('returns an empty batch result when the desktop bridge is unavailable', async () => {
@@ -929,6 +958,10 @@ describe('EpgService', () => {
     });
 
     it('caches scoped batch current programs by EPG source URL scope', async () => {
+        // Cached answers last until their programme ends; keep it airing.
+        const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse('2026-05-23T10:30:00.000Z'));
         epgBridge.supportsProgramLookup = true;
         epgBridge.supportsCurrentProgramBatch = true;
         epgBridge.getCurrentProgramsBatch = jest
@@ -961,6 +994,7 @@ describe('EpgService', () => {
             'Playlist Guide Bulletin'
         );
         expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+        now.mockRestore();
     });
 
     it('clears cached null current programs after a successful EPG import', async () => {
@@ -1223,5 +1257,18 @@ describe('EpgService', () => {
             ['guide-sports'],
             { sourceUrls: ['https://global.example.com/guide.xml'] }
         );
+    });
+
+    it('emits epgDataRefreshed$ when refreshEpgData invalidates cached EPG data', () => {
+        let notifications = 0;
+        const sub = service.epgDataRefreshed$.subscribe(() => {
+            notifications += 1;
+        });
+        try {
+            service.refreshEpgData();
+            expect(notifications).toBe(1);
+        } finally {
+            sub.unsubscribe();
+        }
     });
 });

@@ -1,3 +1,5 @@
+/** @jest-environment-options {"url":"http://127.0.0.1:43330"} */
+
 import {
     sourceAuthorization,
     verifySourceInstance,
@@ -222,16 +224,141 @@ describe('PwaService', () => {
             ).flush({ targetId: 'target-default' });
             await new Promise((resolve) => setTimeout(resolve));
             const parse = http.expectOne((req) => req.url.endsWith('/parse'));
-            expect(parse.request.params.keys()).toEqual(['targetId']);
+            expect(parse.request.params.keys()).toEqual([
+                'targetId',
+                'keepAlive',
+            ]);
+            expect(parse.request.params.get('keepAlive')).toBe('1');
             expect(parse.request.headers.has('User-Agent')).toBe(false);
             parse.flush({});
         }
     );
 
     it('translates the too-large upload message', () => {
-        expect(service.getErrorMessageByStatusCode(413)).toBe(
+        expect(service.getErrorKeyByStatusCode(413)).toBe(
             'HOME.URL_UPLOAD.ERROR_413'
         );
+    });
+
+    it('flags background playlist downloads in the proxy request', async () => {
+        const pending = service.fetchPlaylistDefinition(
+            'https://provider.test/synthetic.m3u',
+            undefined,
+            { background: true }
+        );
+        http.expectOne((req) => req.url.endsWith('/provider-targets')).flush({
+            targetId: 'synthetic-target',
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        const parse = http.expectOne((req) => req.url.endsWith('/parse'));
+        expect(parse.request.params.get('background')).toBe('1');
+        parse.flush({});
+        await pending;
+    });
+
+    it('cancels the HTTP download when the playlist import is abandoned', async () => {
+        const url = 'https://provider.test/synthetic.m3u';
+        const controller = new AbortController();
+        Object.defineProperties(controller.signal, {
+            throwIfAborted: { value: undefined },
+            reason: { value: undefined },
+        });
+        const pending = service.fetchPlaylistDefinition(url, undefined, {
+            signal: controller.signal,
+        });
+        const outcome = pending.catch((error: unknown) => error);
+        http.expectOne((req) => req.url.endsWith('/provider-targets')).flush({
+            targetId: 'synthetic-target',
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        const request = http.expectOne((req) => req.url.endsWith('/parse'));
+        controller.abort();
+        const cancelled = request.cancelled;
+        if (!cancelled) request.flush({});
+        await expect(outcome).resolves.toMatchObject({ name: 'AbortError' });
+        expect(cancelled).toBe(true);
+
+        const retry = service.fetchPlaylistDefinition(url, undefined, {
+            signal: new AbortController().signal,
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        const playlist = { title: 'Synthetic playlist' };
+        http.expectOne((req) => req.url.endsWith('/parse')).flush(playlist);
+        await expect(retry).resolves.toEqual(playlist);
+    });
+
+    it('does not register a target for an already cancelled playlist import', async () => {
+        const pending = service.fetchPlaylistDefinition(
+            'https://provider.test/synthetic.m3u',
+            undefined,
+            { signal: AbortSignal.abort() }
+        );
+        const outcome = pending.catch((error: unknown) => error);
+        http.expectNone((req) => req.url.endsWith('/provider-targets'));
+        await expect(outcome).resolves.toMatchObject({ name: 'AbortError' });
+    });
+
+    it('forwards an embedded Android cancellation and handles a failed notification', async () => {
+        const originalFetch = window.fetch;
+        const cancel = jest
+            .fn()
+            .mockRejectedValue(new Error('Synthetic notification failure'));
+        Object.assign(window, { TvShell: {}, fetch: cancel });
+        service.corsProxyUrl = '/api';
+        try {
+            const controller = new AbortController();
+            const result = service.fetchPlaylistDefinition(
+                'https://provider.test/synthetic.m3u',
+                undefined,
+                {
+                    signal: controller.signal,
+                }
+            );
+            const rejected = expect(result).rejects.toMatchObject({
+                name: 'AbortError',
+            });
+            http.expectOne('/api/provider-targets').flush({
+                targetId: 'synthetic-target',
+            });
+            await new Promise((resolve) => setTimeout(resolve));
+            const parse = http.expectOne((req) => req.url === '/api/parse');
+            const id = parse.request.params.get('requestId');
+            expect(id).toMatch(/^[a-f0-9-]{36}$/);
+            controller.abort();
+            await rejected;
+            expect(parse.cancelled).toBe(true);
+            expect(cancel).toHaveBeenCalledWith(
+                `/api/parse/cancel?requestId=${id}`,
+                {
+                    method: 'POST',
+                    keepalive: true,
+                }
+            );
+        } finally {
+            Reflect.deleteProperty(window, 'TvShell');
+            window.fetch = originalFetch;
+        }
+    });
+
+    it('rejects a provider failure received after the tunnel starts its JSON response', async () => {
+        const pending = service.fetchPlaylistDefinition(
+            'https://provider.test/synthetic.m3u'
+        );
+        const failure = {
+            status: 413,
+            message: 'Synthetic response exceeds the limit',
+            code: 'PROVIDER_RESPONSE_TOO_LARGE',
+        };
+        const rejected = expect(pending).rejects.toMatchObject({
+            status: 413,
+            error: failure,
+        });
+        http.expectOne((req) => req.url.endsWith('/provider-targets')).flush({
+            targetId: 'synthetic-target',
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        http.expectOne((req) => req.url.endsWith('/parse')).flush(failure);
+        await rejected;
     });
 
     it('appends the proxy network code to the URL-import failure toast', async () => {
@@ -268,7 +395,7 @@ describe('PwaService', () => {
             expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
                 'HOME.URL_UPLOAD.ERROR_FETCH_FAILED (ETIMEDOUT)',
                 'CLOSE',
-                { duration: 5000 }
+                expect.objectContaining({ politeness: 'assertive' })
             );
         } finally {
             rxjsConfig.onUnhandledError = previousHandler;
@@ -279,12 +406,14 @@ describe('PwaService', () => {
         const write = new Subject<Playlist>();
         updatePlaylist.mockReturnValueOnce(write);
         let settled = false;
+        let loaded: unknown;
         const pending = Promise.resolve(
             service.sendIpcEvent(PLAYLIST_UPDATE, {
                 id: 'playlist-1',
                 url: 'https://provider.example/list.m3u',
             })
-        ).then(() => {
+        ).then((result) => {
+            loaded = result;
             settled = true;
         });
 
@@ -307,6 +436,7 @@ describe('PwaService', () => {
         write.next({ _id: 'playlist-1' } as Playlist);
         await pending;
         expect(settled).toBe(true);
+        expect(loaded).toBe(true);
         expect(TestBed.inject(Store).dispatch).toHaveBeenCalledWith(
             expect.objectContaining({
                 playlistId: 'playlist-1',
@@ -316,7 +446,7 @@ describe('PwaService', () => {
         expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
             'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS',
             undefined,
-            { duration: 2000 }
+            expect.objectContaining({ politeness: 'polite' })
         );
     });
 
@@ -336,13 +466,14 @@ describe('PwaService', () => {
         await firstValueFrom(saveStarted);
         expect(updatePlaylist).toHaveBeenCalled();
         write.error(new Error('Synthetic transaction abort'));
-        await pending;
+        // The caller learns the source was not loaded (#1677).
+        await expect(pending).resolves.toBe(false);
 
         expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
         expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
             'HOME.PLAYLISTS.PLAYLIST_UPDATE_FAILED',
             'CLOSE',
-            { duration: 5000 }
+            expect.objectContaining({ politeness: 'assertive' })
         );
     });
 
@@ -362,11 +493,11 @@ describe('PwaService', () => {
             { status: 500, statusText: 'Internal Server Error' }
         );
 
-        await expect(pending).resolves.toBeUndefined();
+        await expect(pending).resolves.toBe(false);
         expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
             expect.any(String),
             'CLOSE',
-            { duration: 5000 }
+            expect.objectContaining({ politeness: 'assertive' })
         );
     });
 
@@ -400,7 +531,7 @@ describe('PwaService', () => {
             expect(TestBed.inject(LazySnackBar).open).toHaveBeenCalledWith(
                 'HOME.URL_UPLOAD.ERROR_FETCH_FAILED (ENETUNREACH)',
                 'CLOSE',
-                { duration: 5000 }
+                expect.objectContaining({ politeness: 'assertive' })
             );
         } finally {
             rxjsConfig.onUnhandledError = previousHandler;

@@ -1,8 +1,15 @@
+import { observeSyncRefresh } from './observe-sync-refresh';
 import {
     readFavoriteSummary,
     favoriteFailureState,
 } from './favorites-runtime-summary';
 import { createRandomId } from '@iptvnator/shared/interfaces';
+import {
+    activePersonalScope,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles';
+import { profileRawFallback } from './favorites-profile-fallback';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { refreshFavoriteViews } from './favorites-view-refresh';
 import { projectFavoriteBackup } from './favorites-backup-projection';
 import { createFavoriteBackupRestorer } from './favorites-backup-restore';
@@ -69,10 +76,10 @@ export class FavoritesSyncRuntime {
     private readonly raw = this.capabilities.supportsXtreamSqliteDataSource
         ? inject(ElectronXtreamDataSource)
         : inject(PwaXtreamDataSource);
-    private client?: FavoritesSyncClient;
+    /** Read by the profile switch to drain the scope it leaves. */
+    client?: FavoritesSyncClient;
     private playlistAdapter?: FavoritesPlaylistAdapter;
     private xtreamAdapter?: FavoritesXtreamAdapter;
-    private timer?: ReturnType<typeof setInterval>;
     private refreshing?: Promise<void>;
     private changing?: Promise<void>;
     readonly enabled = signal(favoritesEnabled());
@@ -80,10 +87,10 @@ export class FavoritesSyncRuntime {
     readonly error = signal(false);
     readonly state = signal('disabled');
     readonly stateKey = computed(() => `FAVORITES_SYNC.STATE_${this.state()}`);
-    readonly pending = signal(0);
-    readonly parkedCount = signal(0);
-    readonly conflicts = signal<FavoriteEntry[]>([]);
-    readonly lastSync = signal<Date | null>(null);
+    readonly pending = profileSummarySignal(0);
+    readonly parkedCount = profileSummarySignal(0);
+    readonly conflicts = profileSummarySignal<FavoriteEntry[]>([]);
+    readonly lastSync = profileSummarySignal<Date | null>(null);
     constructor() {
         const stopRetiring = observeFavoriteSourceRetirement(() => this.client);
         const refresh = () => {
@@ -91,17 +98,10 @@ export class FavoritesSyncRuntime {
             if (this.enabled()) void this.refresh();
             else this.state.set('disabled');
         };
-        for (const event of ['online', 'focus', 'storage'])
-            window.addEventListener(event, refresh);
-        this.timer = setInterval(() => {
-            if (!document.hidden && favoritesEnabled()) void this.refresh();
-        }, 5000);
-        inject(DestroyRef).onDestroy(() => {
-            stopRetiring();
-            clearInterval(this.timer);
-            for (const event of ['online', 'focus', 'storage'])
-                window.removeEventListener(event, refresh);
+        observeSyncRefresh(refresh, () => {
+            if (favoritesEnabled()) void this.refresh();
         });
+        inject(DestroyRef).onDestroy(stopRetiring);
         if (this.enabled()) queueMicrotask(() => void this.refresh());
     }
     private ensureClient(): FavoritesSyncClient {
@@ -225,13 +225,14 @@ export class FavoritesSyncRuntime {
         try {
             const client = this.ensureClient();
             await this.sources.refresh();
+            this.assertInventoryReady();
             const sources = await this.sourceRows();
             await refreshFavoriteSources(
                 client,
                 sources.map((source) => source._id)
             );
             const summary = await this.summary();
-            if (!summary) return;
+            if (!summary || client.options.profileActive?.() === false) return;
             this.lastSync.set(new Date());
             this.state.set(summary.state);
             await this.publish();
@@ -242,6 +243,11 @@ export class FavoritesSyncRuntime {
             )
                 this.reportFailure(error);
         }
+    }
+    private assertInventoryReady(): void {
+        // Refresh catches transport failures; only a reconciled inventory is safe to bind.
+        if (this.sources.state() !== 'connected')
+            throw new Error('SOURCE_SYNC.OFFLINE');
     }
     private reportFailure(error: unknown): void {
         if (error instanceof FavoriteSupersededError) return;
@@ -289,7 +295,9 @@ export class FavoritesSyncRuntime {
             return favoritesEnabled() || client.contexts.has(String(args[0]));
         const sourceId = String(args[method === 'getFavorites' ? 0 : 1]);
         if (!favoritesEnabled() && !client.contexts.has(sourceId))
-            return Reflect.apply(Reflect.get(raw, method), raw, args);
+            return activePersonalScope() === DEFAULT_PERSONAL_SCOPE
+                ? Reflect.apply(Reflect.get(raw, method), raw, args)
+                : profileRawFallback(method);
         try {
             const result = await this.xtreamAdapter!.invoke(raw, method, args);
             await this.summary();
@@ -322,6 +330,7 @@ export class FavoritesSyncRuntime {
         const client = this.ensureClient();
         const generation = client.options.consent();
         if (!generation) throw new Error('Favorite consent disabled');
+        this.assertInventoryReady();
         return previewLocalFavorites(
             client,
             this.raw,
@@ -332,6 +341,7 @@ export class FavoritesSyncRuntime {
         );
     }
     async importFavorites(preview: FavoritesImportPreview): Promise<number> {
+        this.assertInventoryReady();
         const unresolved = await importFavoritePreview(
             this.ensureClient(),
             preview
@@ -368,6 +378,7 @@ export class FavoritesSyncRuntime {
         const summary = await readFavoriteSummary(client, generation);
         if (
             this.client !== client ||
+            client.scope !== activePersonalScope() ||
             sourceConnection()?.instanceId !== client.options.instanceId ||
             readFavoritesConsent()?.generation !== generation
         )
@@ -385,11 +396,6 @@ export class FavoritesSyncRuntime {
         return summary;
     }
     private publish() {
-        return refreshFavoriteViews(
-            this.playlists,
-            (playlist) => this.project(playlist),
-            this.router,
-            this.store
-        );
+        return refreshFavoriteViews(this.playlists, this.router, this.store);
     }
 }

@@ -44,7 +44,10 @@ import {
     onAppUpdateChannelChange,
     readStoredAppUpdateChannel,
 } from '../services/app-update-channel';
-import { databaseWorkerClient } from '../services/database-worker-client';
+import {
+    databaseWorkerClient,
+    epgSearchWorkerClient,
+} from '../services/database-worker-client';
 import type { bootstrapWindowCloseGuard } from '../services/window-close-guard.service';
 import { finishStartupAfterFirstLoad } from './finish-startup';
 import { scheduleDeferredFixPath } from './login-shell-path';
@@ -96,7 +99,7 @@ export function bootstrapDeferredEvents(
     registerConnectivityGuardHandlers();
     registerSourceSyncEvents(async () => {
         await stopHostedServerForRestart();
-        shutdownDeferredServices();
+        await shutdownDeferredServices();
     });
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
@@ -113,13 +116,19 @@ export function bootstrapDeferredEvents(
 
 export { finishStartupAfterFirstLoad };
 
-/** Tears down sessions and the DB worker; safe when nothing was started. */
-export function shutdownDeferredServices(): void {
+/**
+ * Tears down sessions and the DB worker; safe when nothing was started.
+ * Resolves once the worker drained the writes it accepted and closed SQLite,
+ * within the worker client's bounded budgets; never rejects.
+ */
+export function shutdownDeferredServices(): Promise<void> {
     shutdownEmbeddedMpv();
     shutdownMpvSession();
     shutdownVlcSession();
     disposePrivatePlayerIpcEndpoints();
-    void databaseWorkerClient.shutdown();
+    // Reads can be abandoned on exit so they never delay the writer's drain.
+    void epgSearchWorkerClient.shutdown(true).catch(() => undefined);
+    return databaseWorkerClient.drainAndShutdown();
 }
 
 /** The module shape main.ts receives from its dynamic import. */

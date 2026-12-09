@@ -23,6 +23,7 @@ const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
 const mockGetDatabase = jest.fn();
+const epgDatabasePath = '/synthetic/profile/iptvnator.db';
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -33,6 +34,9 @@ jest.mock('electron', () => ({
 }));
 
 jest.mock('../../services/database-worker-client', () => ({
+    epgSearchWorkerClient: {
+        request: (...args: unknown[]) => mockWorkerRequest(...args),
+    },
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
         cancel: (...args: unknown[]) => mockWorkerCancel(...args),
@@ -50,6 +54,7 @@ jest.mock('../../database/connection', () => ({
 async function importDatabaseEventModules(): Promise<void> {
     await import('./category.events');
     await import('./content.events');
+    await import('./epg-db.events');
     await import('./favorites.events');
     await import('./playback-position.events');
     await import('./playlist.events');
@@ -157,6 +162,17 @@ describe('database worker IPC contract', () => {
         }
     );
 
+    it('flushes deferred live history removals before writing the native batch', async () => {
+        const event = createIpcEvent();
+        await getHandler('DB_REMOVE_RECENT_ITEMS_BATCH')(event, [
+            { playlistId, liveXtreamId: 42 },
+        ]);
+        expect(event.sender.session.flushStorageData).toHaveBeenCalledTimes(1);
+        expect(
+            event.sender.session.flushStorageData.mock.invocationCallOrder[0]
+        ).toBeLessThan(mockWorkerRequest.mock.invocationCallOrder[0]);
+    });
+
     it.each(['DB_CLEAR_RECENTLY_VIEWED', 'DB_CLEAR_PLAYLIST_RECENT_ITEMS'])(
         '%s does not acknowledge a clear when dormant state cannot be persisted',
         async (channel) => {
@@ -176,7 +192,9 @@ describe('database worker IPC contract', () => {
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
-        mockGetDatabase.mockReset().mockResolvedValue({});
+        mockGetDatabase.mockReset().mockResolvedValue({
+            $client: { name: epgDatabasePath },
+        });
 
         await importDatabaseEventModules();
     });
@@ -207,7 +225,13 @@ describe('database worker IPC contract', () => {
 
             await handler(ipcEvent, ...args);
 
-            if (forwardsEvents) {
+            if (operation === 'DB_SEARCH_EPG_PROGRAMS') {
+                expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+                    operation,
+                    payload,
+                    { epgDatabasePath }
+                );
+            } else if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,

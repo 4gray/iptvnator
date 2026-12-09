@@ -80,14 +80,12 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
     }
     await page.goto(`${frontendUrl}/workspace/sources`);
     await expect(
-        page.getByRole('button', { name: 'Add playlist', exact: true })
+        page.locator('[data-test-id="header-add-source"]')
     ).toBeVisible();
 }
 
 async function addTextSource(page: Page, title: string) {
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await dialog.getByRole('radio', { name: /file/i }).click();
     await dialog.locator('input[type="file"]').setInputFiles({
@@ -98,7 +96,7 @@ async function addTextSource(page: Page, title: string) {
         ),
     });
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await expect(dialog).toBeHidden();
 }
@@ -300,7 +298,9 @@ for (const failReceipt of [false, true]) {
                 await expect(
                     notice.getByRole('button', { name: /hide server notice/i })
                 ).toHaveCount(0);
-                await notice.getByRole('link', { name: 'Server' }).click();
+                await notice
+                    .getByRole('link', { name: 'Connectivity' })
+                    .click();
                 await expect(
                     page.getByTestId('source-server-connect')
                 ).toBeVisible();
@@ -658,7 +658,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(status).toHaveCount(0);
         await openSources(page);
         await expect(
-            page.getByRole('button', { name: 'Add playlist', exact: true })
+            page.locator('[data-test-id="header-add-source"]')
         ).toBeVisible();
         await addTextSource(page, 'Authenticated NAS source');
         await openSources(page);
@@ -991,7 +991,10 @@ test('keeps standalone pending favorites out of a server profile with the same s
         ).toBe(archive);
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
-            page.getByRole('heading', { name: 'No favorites yet', exact: true })
+            page.getByRole('heading', {
+                name: 'No live TV favorites yet',
+                exact: true,
+            })
         ).toBeVisible();
         expect(
             await page.evaluate(() => window.electron.dbGetAllGlobalFavorites())

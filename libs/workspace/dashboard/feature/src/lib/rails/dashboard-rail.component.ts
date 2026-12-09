@@ -1,3 +1,4 @@
+import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
 import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import {
     AfterViewInit,
@@ -122,6 +123,11 @@ export interface DashboardRailActionSelection {
     card: DashboardRailCard;
 }
 
+export interface DashboardRailImageFailure {
+    id: string;
+    imageUrl: string;
+}
+
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
@@ -137,6 +143,8 @@ export interface DashboardRailActionSelection {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+    /** Rail chevron kill switch, read once per rail. */
+    readonly legacyChevronBlur = isLegacyRailChevronBlur();
     private readonly settingsStore = inject(SettingsStore);
 
     readonly label = input.required<string>();
@@ -147,13 +155,17 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly layout = input<DashboardRailLayout>('cover');
     readonly testId = input<string | null>(null);
     readonly actionSelected = output<DashboardRailActionSelection>();
+    readonly imageFailed = output<DashboardRailImageFailure>();
+    readonly manageImageFailures = input(true);
     /**
-     * The cards inside (or just beyond, see `rootMargin`) the rail's
+     * The cards inside (or just beyond) the rail's
      * viewport, in item order; emitted whenever that set changes. Lets the
      * host ask for per-card data — portal EPG — only for cards the user can
      * see. Environments without `IntersectionObserver` report every card.
      */
     readonly visibleCardsChanged = output<DashboardRailCard[]>();
+    /** Exclude cards whose rail sits outside the scrollable workspace view. */
+    readonly observeCardsInViewport = input(false);
     /**
      * True total in the underlying dataset. Shown as a count badge next to
      * the rail label. Falls back to `items().length` when not supplied.
@@ -176,7 +188,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
 
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
-    readonly failedImages = signal<Record<string, true>>({});
+    readonly failedImages = signal<Record<string, string>>({});
     private readonly viewReady = signal(false);
 
     private resizeObserver?: ResizeObserver;
@@ -226,7 +238,11 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         this.intersectionObserver?.disconnect();
+        this.intersectionObserver = undefined;
         this.cancelPendingReset();
+        if (this.observeCardsInViewport() && this.visibleCardIds.size) {
+            this.visibleCardsChanged.emit([]);
+        }
     }
 
     private observeCards(elements: readonly ElementRef<HTMLElement>[]): void {
@@ -256,13 +272,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         // exists. A margin of roughly one card lets the next card's answer
         // arrive before the user scrolls to it. Observing fires an initial
         // notification for every target, which settles the visible set.
+        const margin = '0px 160px 0px 160px';
         this.intersectionObserver ??= new IntersectionObserver(
             (entries) => this.onCardsIntersect(entries),
-            {
-                root: this.track().nativeElement,
-                rootMargin: '0px 160px 0px 160px',
-                threshold: 0,
-            }
+            this.observeCardsInViewport()
+                ? { scrollMargin: margin }
+                : { root: this.track().nativeElement, rootMargin: margin }
         );
         for (const element of elements) {
             this.intersectionObserver.observe(element.nativeElement);
@@ -270,6 +285,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     private onCardsIntersect(entries: IntersectionObserverEntry[]): void {
+        if (!this.intersectionObserver) return;
         for (const entry of entries) {
             const id = (entry.target as HTMLElement).dataset['cardId'];
             if (!id) continue;
@@ -384,10 +400,14 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         });
     }
 
-    markFailed(id: string): void {
-        this.failedImages.update((state) =>
-            state[id] ? state : { ...state, [id]: true }
-        );
+    markFailed({ id, imageUrl }: DashboardRailCard): void {
+        if (!imageUrl) return;
+        if (this.manageImageFailures()) {
+            this.failedImages.update((state) =>
+                state[id] === imageUrl ? state : { ...state, [id]: imageUrl }
+            );
+        }
+        this.imageFailed.emit({ id, imageUrl });
     }
 
     stopActionEvent(event: Event): void {

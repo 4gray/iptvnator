@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
 // ─── Radio Player — cinematic hero layout ────────────────────────────────────
 // Mirrors the content-hero/vod-details pattern: blurred backdrop, vignette,
 // floating artwork + controls centred in the available space.
@@ -38,12 +39,11 @@
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    background:
-        radial-gradient(
-            ellipse 80% 70% at 50% 40%,
-            transparent 0%,
-            var(--mat-sys-surface) 100%
-        );
+    background: radial-gradient(
+        ellipse 80% 70% at 50% 40%,
+        transparent 0%,
+        var(--mat-sys-surface) 100%
+    );
 
     &::after {
         content: '';
@@ -67,8 +67,8 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    gap: 20px;
-    padding: 32px 24px;
+    gap: var(--app-space-5);
+    padding: var(--app-space-8) var(--app-space-6);
     box-sizing: border-box;
     animation: fadeUp 0.5s ease-out both;
 }
@@ -83,11 +83,28 @@
     box-shadow:
         0 8px 40px rgba(0, 0, 0, 0.22),
         0 2px 8px rgba(0, 0, 0, 0.12);
-    transition: box-shadow 0.4s ease, transform 0.4s ease;
+    transition:
+        box-shadow 0.4s ease,
+        transform 0.4s ease;
     flex-shrink: 0;
 
+    // A steady accent glow while playing: an animated box-shadow repainted
+    // the whole card on every frame for as long as the station played.
     &.is-playing {
-        animation: artwork-pulse 3s ease-in-out infinite;
+        box-shadow:
+            0 10px 48px rgba(0, 0, 0, 0.26),
+            0 0 0 1px
+                color-mix(
+                    in srgb,
+                    var(--radio-accent, var(--app-selection-color)) 36%,
+                    transparent
+                ),
+            0 0 48px
+                color-mix(
+                    in srgb,
+                    var(--radio-accent, var(--app-selection-color)) 34%,
+                    transparent
+                );
         transform: translateY(-2px);
     }
 
@@ -124,7 +141,7 @@
 
 // ─── Station name ────────────────────────────────────────────────────────────
 .station-name {
-    margin: 4px 0 0;
+    margin: var(--app-space-1) 0 0;
     font-family: var(--app-font-family);
     font-size: clamp(1.15rem, 2.5vw, 1.5rem);
     font-weight: 700;
@@ -143,26 +160,38 @@
 .station-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     font-family: var(--app-font-family);
-    font-size: 0.65rem;
+    font-size: var(--app-text-2xs);
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--mat-sys-on-surface-variant);
-    padding: 3px 12px;
+    padding: 3px var(--app-space-3);
     border-radius: 999px;
     border: 1px solid var(--mat-sys-outline-variant);
-    background: color-mix(in srgb, var(--mat-sys-surface-container) 60%, transparent);
+    background: color-mix(
+        in srgb,
+        var(--mat-sys-surface-container) 60%,
+        transparent
+    );
     backdrop-filter: blur(6px);
 
     // LIVE stays in the app's red "broadcasting now" role across every
     // surface (channel rows, EPG now-bar, badges). The station's extracted
     // dominant color is only used as a soft aura on the artwork.
     &.live {
-        color: var(--app-live-color, #ff8f8f);
-        border-color: color-mix(in srgb, var(--app-live-color, #ff8f8f) 52%, transparent);
-        background: color-mix(in srgb, var(--app-live-color, #ff8f8f) 14%, transparent);
+        color: var(--app-status-live, #ff8f8f);
+        border-color: color-mix(
+            in srgb,
+            var(--app-status-live, #ff8f8f) 52%,
+            transparent
+        );
+        background: color-mix(
+            in srgb,
+            var(--app-status-live, #ff8f8f) 14%,
+            transparent
+        );
     }
 }
 
@@ -171,25 +200,21 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: pulse-ring 1.8s ease-in-out infinite;
-}
-
-@keyframes pulse-ring {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50%      { opacity: 0.5; transform: scale(1.6); }
 }
 
 // ─── Transport controls ──────────────────────────────────────────────────────
 .transport {
     display: flex;
     align-items: center;
-    gap: 24px;
-    margin-top: 4px;
+    gap: var(--app-space-6);
+    margin-top: var(--app-space-1);
 }
 
 .skip-btn {
     color: var(--mat-sys-on-surface-variant);
-    transition: color 0.15s ease, transform 0.15s ease;
+    transition:
+        color 0.15s ease,
+        transform 0.15s ease;
 
     &:hover {
         color: var(--mat-sys-on-surface);
@@ -240,9 +265,9 @@
 .volume-row {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     width: 200px;
-    margin-top: 4px;
+    margin-top: var(--app-space-1);
 }
 
 .vol-icon {
@@ -255,8 +280,10 @@
     flex: 1;
     @include mat.slider-overrides(
         (
-            active-track-color:
-                var(--app-selection-color, var(--mat-sys-primary)),
+            active-track-color: var(
+                    --app-selection-color,
+                    var(--mat-sys-primary)
+                ),
             handle-color: var(--app-selection-color, var(--mat-sys-primary)),
             inactive-track-color: var(--mat-sys-outline-variant),
             handle-width: 12px,
@@ -267,38 +294,40 @@
 
 // ─── Entrance ────────────────────────────────────────────────────────────────
 @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes artwork-pulse {
-    0%, 100% {
-        box-shadow:
-            0 8px 40px rgba(0, 0, 0, 0.22),
-            0 0 0 1px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 22%, transparent),
-            0 0 32px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 34%, transparent);
+    from {
+        opacity: 0;
+        transform: translateY(16px);
     }
-    50% {
-        box-shadow:
-            0 12px 56px rgba(0, 0, 0, 0.3),
-            0 0 0 1px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 52%, transparent),
-            0 0 64px color-mix(in srgb, var(--radio-accent, var(--app-selection-color)) 34%, transparent);
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }
 
 // ─── Responsive ──────────────────────────────────────────────────────────────
-@media only screen and (max-width: 599px) {
+@include bp.width-below(phone) {
     .artwork {
         max-width: 160px;
         max-height: 160px;
         border-radius: 14px;
 
-        img { max-width: 160px; max-height: 160px; }
+        img {
+            max-width: 160px;
+            max-height: 160px;
+        }
     }
 
-    .artwork-fallback { width: 160px; height: 160px; }
-    .stage { gap: 16px; padding: 24px 16px; }
-    .transport { gap: 18px; }
+    .artwork-fallback {
+        width: 160px;
+        height: 160px;
+    }
+    .stage {
+        gap: 16px;
+        padding: 24px 16px;
+    }
+    .transport {
+        gap: 18px;
+    }
 }
 
 @media only screen and (max-height: 480px) {
@@ -307,11 +336,22 @@
         max-height: 120px;
         border-radius: 12px;
 
-        img { max-width: 120px; max-height: 120px; }
+        img {
+            max-width: 120px;
+            max-height: 120px;
+        }
     }
 
-    .artwork-fallback { width: 120px; height: 120px; }
+    .artwork-fallback {
+        width: 120px;
+        height: 120px;
+    }
 
-    .stage { gap: 10px; padding: 16px 12px; }
-    .station-name { font-size: 1rem; }
+    .stage {
+        gap: 10px;
+        padding: 16px 12px;
+    }
+    .station-name {
+        font-size: 1rem;
+    }
 }

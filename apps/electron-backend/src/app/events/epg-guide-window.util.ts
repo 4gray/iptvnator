@@ -17,19 +17,21 @@ const MAX_SERIALIZABLE_MS = 8.64e15;
 /**
  * Slack applied to the index-usable plain-string bounds
  * (`fromSlackIso`/`toSlackIso`) that `guideWindowCondition` puts beside its
- * exact `datetime()` overlap test.
+ * exact overlap test on normalized instants.
  *
- * Stored `start`/`stop` are ISO-8601 strings, so a lexicographic compare
+ * Stored `start`/`stop` are usually ISO-8601 strings, so a lexicographic compare
  * orders them by their local wall-clock prefix rather than by the instant
  * they denote. A provider offset shifts the true instant by at most 14 h, and
  * a same-day `'YYYY-MM-DD HH:MM'` vs `'…THH:MM'` format difference by less
  * than 24 h (a space sorts before 'T'), so 48 h of slack keeps the
  * prefilter a strict superset of the exact result — while cutting the
  * per-channel scan from the channel's whole retained history down to about
- * four days. Rows whose strings `datetime()` cannot parse fail the exact
- * predicate anyway, so the prefilter can never change the answer.
+ * four days. Rows with unparseable timestamps fail the exact
+ * predicate anyway. A separate range admits compact XMLTV starts in the
+ * same year because they sort after that year's ISO dates.
  */
-const GUIDE_WINDOW_SLACK_MS = 48 * 60 * 60 * 1000;
+export const EPG_TIMESTAMP_SLACK_DAYS = 2;
+const GUIDE_WINDOW_SLACK_MS = EPG_TIMESTAMP_SLACK_DAYS * 24 * 60 * 60 * 1000;
 
 export interface EpgGuideWindowRequest {
     channelIds: string[];
@@ -47,7 +49,7 @@ export interface NormalizedGuideWindow {
      * The same window widened by `GUIDE_WINDOW_SLACK_MS` on both sides, for
      * the plain-string prefilter that lets SQLite bound its
      * `(channel_id, start, stop)` index scan. Never a substitute for the
-     * exact `datetime()` comparison against `fromIso`/`toIso`.
+     * exact comparison against `fromIso`/`toIso`.
      */
     fromSlackIso: string;
     toSlackIso: string;
@@ -65,7 +67,7 @@ function isUsableInstant(value: unknown): value is number {
 /**
  * Serializes a widened bound. `toISOString()` throws past
  * `MAX_SERIALIZABLE_MS`, so the slack is clamped there. A bound that lands in
- * the extended `+YYYYYY-…` year form is one `datetime()` cannot parse, so the
+ * the extended `+YYYYYY-…` year form is one SQLite cannot parse, so the
  * exact predicate already excludes every row for such a window and the
  * narrower prefilter stays harmless.
  */
@@ -75,6 +77,13 @@ function slackIso(ms: number): string {
         MAX_SERIALIZABLE_MS
     );
     return new Date(clamped).toISOString();
+}
+
+export function epgTimePrefilterBounds(fromMs: number, toMs: number) {
+    return {
+        fromSlackIso: slackIso(fromMs - GUIDE_WINDOW_SLACK_MS),
+        toSlackIso: slackIso(toMs + GUIDE_WINDOW_SLACK_MS),
+    };
 }
 
 /** Trims, drops blanks, de-duplicates (first-occurrence order) and caps. */
@@ -117,8 +126,7 @@ export function normalizeGuideWindow(
         channelIds,
         fromIso: new Date(request.fromMs).toISOString(),
         toIso: new Date(request.toMs).toISOString(),
-        fromSlackIso: slackIso(request.fromMs - GUIDE_WINDOW_SLACK_MS),
-        toSlackIso: slackIso(request.toMs + GUIDE_WINDOW_SLACK_MS),
+        ...epgTimePrefilterBounds(request.fromMs, request.toMs),
         sourceUrls,
     };
 }

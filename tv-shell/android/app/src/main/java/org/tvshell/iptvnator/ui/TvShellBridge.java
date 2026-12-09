@@ -38,13 +38,31 @@ final class TvShellBridge {
                     if (id != null && id.matches("[a-f0-9-]{36}")) activity.playNative(id, args.get(2));
                 }
                 break;
+            case "requestNativePlaybackCheckpoints":
+                activity.deliverNativePlaybackCheckpoint();
+                break;
             case "acknowledgeNativePlaybackCheckpoint":
                 String checkpointId = stringAt(args, 1);
                 if (checkpointId != null) activity.acknowledgeNativePlaybackCheckpoint(checkpointId);
                 break;
+            case "finishNative":
+                String finishingId = stringAt(args, 1);
+                if (finishingId != null) activity.finishNative(finishingId);
+                break;
             case "stopNative":
                 String playbackId = stringAt(args, 1);
                 if (playbackId != null) activity.stopNative(playbackId);
+                break;
+            case "checkExternalPlayback":
+                String checkId = stringAt(args, 1);
+                String checkUrl = stringAt(args, 2);
+                if (checkId != null && checkId.matches("[a-f0-9-]{36}") && checkUrl != null)
+                    activity.checkExternalPlayback(checkId, checkUrl);
+                break;
+            case "chooseExternalPlayback":
+                String stream = stringAt(args, 1);
+                String label = stringAt(args, 2);
+                if (stream != null && label != null) activity.chooseExternalPlayback(stream, label);
                 break;
             case "openExternal":
             case "onUrlCopied":
@@ -74,7 +92,30 @@ final class TvShellBridge {
                 activity.showKeyboard();
                 break;
             case "openSettings":
-                activity.openSettings();
+                if (args.size() == 1) activity.openSettings();
+                else if (args.size() == 2) activity.openSettingsSection(stringAt(args, 1));
+                break;
+            case "scanLibraryQr":
+                if (args.size() == 1) activity.scanLibraryQr();
+                break;
+            case "inviteAccessDevice":
+                if (args.size() == 1) activity.inviteAccessDevice();
+                break;
+            case "disconnectLibrary":
+                if (args.size() == 1) activity.disconnectLibrary();
+                break;
+            case "removeLibraryPairing":
+                if (args.size() == 1) activity.removeLibraryPairing();
+                break;
+            case "pairLibrary":
+                if (args.size() == 3) activity.pairLibrary(stringAt(args, 1), stringAt(args, 2));
+                break;
+            case "connectNasLibrary":
+                if (args.size() == 3 && args.get(2) instanceof Boolean)
+                    activity.connectNasLibrary(stringAt(args, 1), (Boolean) args.get(2));
+                break;
+            case "connectLibrary":
+                if (args.size() == 2) activity.connectLibrary(stringAt(args, 1));
                 break;
         }
     }

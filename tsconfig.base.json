@@ -26,6 +26,12 @@
             "@iptvnator/services/history-sync": [
                 "libs/services/src/history-sync.ts"
             ],
+            "@iptvnator/services/profiles": [
+                "libs/services/src/profiles.ts"
+            ],
+            "@iptvnator/services/profiles/active-scope": [
+                "libs/services/src/lib/profiles/active-scope.ts"
+            ],
             "@iptvnator/services/history-events": [
                 "libs/services/src/history-events.ts"
             ],
@@ -68,10 +74,16 @@
                 "libs/portal/shared/util/src/tokens.ts"
             ],
             "@iptvnator/epg/data-access": ["libs/epg/data-access/src/index.ts"],
+            "@iptvnator/epg/data-access/progress": [
+                "libs/epg/data-access/src/lib/epg-progress.service.ts"
+            ],
             "@iptvnator/playback/data-access": [
                 "libs/playback/data-access/src/index.ts"
             ],
             "@iptvnator/playback/util": ["libs/playback/util/src/index.ts"],
+            "@iptvnator/playback/util/hls-diagnostics": [
+                "libs/playback/util/src/lib/diagnostics/hls-playback-evidence.util.ts"
+            ],
             "@iptvnator/playlist/shared/ui": [
                 "libs/playlist/shared/ui/src/index.ts"
             ],
@@ -84,6 +96,8 @@
             "@iptvnator/playlist/shared/util/playlist-file-import": [
                 "libs/playlist/shared/util/src/lib/playlist-file-import.service.ts"
             ],
+            "@iptvnator/ui/state": ["libs/ui/state/src/index.ts"],
+            "@iptvnator/ui/breakpoints": ["libs/ui/breakpoints/src/index.ts"],
             "@iptvnator/ui/epg": ["libs/ui/epg/src/index.ts"],
             "@iptvnator/ui/epg/date": ["libs/ui/epg/src/lib/epg-date.ts"],
             "@iptvnator/ui/epg/progress-panel": [
@@ -94,6 +108,9 @@
             ],
             "@iptvnator/ui/playback/embedded-mpv-player": [
                 "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
+            ],
+            "@iptvnator/ui/playback/web-engines": [
+                "libs/ui/playback/src/lib/web-player-view/load-web-engines.ts"
             ],
             "@iptvnator/ui/playback": ["libs/ui/playback/src/index.ts"],
             "@iptvnator/playlist/import/feature": [
@@ -140,8 +157,9 @@
             "@iptvnator/ui/components/confirm-dialog": [
                 "libs/ui/components/src/lib/confirm-dialog/dialog.service.ts"
             ],
-            "@iptvnator/ui/components/dialog-size": [
-                "libs/ui/components/src/lib/dialog-shell/dialog-size.ts"
+            "@iptvnator/ui/dialog": ["libs/ui/dialog/src/index.ts"],
+            "@iptvnator/ui/dialog/dialog-size": [
+                "libs/ui/dialog/src/lib/dialog-shell/dialog-size.ts"
             ],
             "@iptvnator/ui/components/form-field-defaults": [
                 "libs/ui/components/src/lib/form-field-defaults/form-field-defaults.ts"
@@ -186,8 +204,14 @@
             "@iptvnator/services/lazy-snack-bar": [
                 "libs/services/src/lib/lazy-snack-bar/lazy-snack-bar.ts"
             ],
+            "@iptvnator/services/notifications": [
+                "libs/services/src/lib/notifications/notification.service.ts"
+            ],
             "@iptvnator/services/xtream-catalog-refresh": [
                 "libs/services/src/lib/xtream-selected-catalog-refresh.service.ts"
+            ],
+            "@iptvnator/services/xtream-startup-refresh": [
+                "libs/services/src/lib/xtream-startup-refresh.service.ts"
             ],
             "@iptvnator/services/xtream-catalog-restore": [
                 "libs/services/src/lib/xtream-deferred-catalog-restore.service.ts"
@@ -240,6 +264,9 @@
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"
             ],
+            "@iptvnator/shared/interfaces/provider-gateway": [
+                "libs/shared/interfaces/src/lib/provider-gateway/index.ts"
+            ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"
             ],
@@ -256,8 +283,14 @@
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"
             ],
+            "@iptvnator/shared/database/epg-time": [
+                "libs/shared/database/src/lib/epg-time.ts"
+            ],
             "@iptvnator/shared/database/connection-observer": [
                 "libs/shared/database/src/lib/connection-observer.ts"
+            ],
+            "@iptvnator/shared/database/content-title-fts": [
+                "libs/shared/database/src/lib/content-title-fts.ts"
             ],
             "@iptvnator/workspace/dashboard/feature": [
                 "libs/workspace/dashboard/feature/src/index.ts"
@@ -306,6 +339,9 @@
             "@iptvnator/shared/m3u-utils/favorites": [
                 "libs/shared/m3u-utils/src/favorites.ts"
             ],
+            "@iptvnator/shared/m3u-utils/url-playlist": [
+                "libs/shared/m3u-utils/src/url-playlist.ts"
+            ],
             "@iptvnator/services/favorites-events": [
                 "libs/services/src/favorites-events.ts"
             ],
@@ -314,6 +350,12 @@
             ],
             "@iptvnator/shared/interfaces/activity-sync": [
                 "libs/shared/interfaces/src/activity-sync.ts"
+            ],
+            "@iptvnator/shared/interfaces/profiles": [
+                "libs/shared/interfaces/src/profiles.ts"
+            ],
+            "@iptvnator/shared/interfaces/profile-colours": [
+                "libs/shared/interfaces/src/lib/profiles/profile-colours.ts"
             ],
             "@iptvnator/shared/interfaces/age-rating": [
                 "libs/shared/interfaces/src/age-rating.ts"

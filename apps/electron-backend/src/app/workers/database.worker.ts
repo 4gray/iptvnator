@@ -4,19 +4,24 @@ import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorite
 import { favoriteLocalOperation } from '../database/operations/favorites-local.operations';
 import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 import { activityLocalOperation } from '../database/operations/activity-local.operations';
-import { getWorkerSqlite } from './database.worker-connection';
-import type {
-    ElectronBridgeFavoriteReorderUpdate,
-    XtreamFavoriteRemovalRef,
-} from '@iptvnator/shared/interfaces';
-import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
-import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import {
     Database,
     closeWorkerDatabase,
     flushWorkerSqlStatementCount,
     getWorkerDatabase,
+    getWorkerSqlite,
+    isEpgSearchWorker,
+    optimizeWorkerDatabase,
 } from './database.worker-connection';
+import { startContentTitleFtsBuild } from './content-title-fts-build';
+import type {
+    ElectronBridgeFavoriteReorderUpdate,
+    ElectronBridgeRecentItemsBatchItem,
+    ElectronBridgeXtreamDeferredLiveHistory,
+    XtreamFavoriteRemovalRef,
+} from '@iptvnator/shared/interfaces';
+import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import { parentPort, workerData } from 'worker_threads';
 import type {
     ContentMetadataPatch,
@@ -63,6 +68,10 @@ import {
     saveContent,
     searchContent,
 } from '../database/operations/content.operations';
+import {
+    searchEpgPrograms,
+    type EpgSearchRequest,
+} from '../database/operations/epg-search.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -97,12 +106,14 @@ import { setPlaylistServerTimezone } from '../database/operations/playlist-serve
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
 import type {
     XtreamCatalogStateCondition,
+    XtreamStartupRefreshCondition,
     XtreamContentType,
 } from '@iptvnator/shared/interfaces';
 import {
     addRecentItem,
     clearPlaylistRecentItems,
     clearRecentlyViewed,
+    deferLiveHistory,
     getRecentItems,
     getRecentlyViewed,
     removeRecentItem,
@@ -436,6 +447,11 @@ async function executeRequest(
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
+    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
+    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+        throw new Error('Operation sent to the wrong SQLite worker');
+    }
+
     const db = await getWorkerDatabase();
 
     switch (message.operation) {
@@ -488,6 +504,7 @@ async function executeRequest(
                 type: 'live' | 'movies' | 'series';
                 hiddenCategoryXtreamIds?: number[];
                 lockedCategoryXtreamIds?: number[];
+                retainedCategoryIds?: [number, number][];
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -498,7 +515,8 @@ async function executeRequest(
                 payload.type,
                 payload.hiddenCategoryXtreamIds,
                 payload.lockedCategoryXtreamIds,
-                capturePhase
+                capturePhase,
+                payload.retainedCategoryIds
             );
         }
 
@@ -609,6 +627,10 @@ async function executeRequest(
                         capturePhase
                     );
 
+                    if (result.count > 0) {
+                        optimizeWorkerDatabase?.();
+                    }
+
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
                         current: result.count,
@@ -645,6 +667,7 @@ async function executeRequest(
                 identity?: ContentMetadataPatch;
                 categoryId?: number;
                 excludeLocked?: boolean;
+                fallbackToUniqueCategory?: boolean;
             };
             return getContentByXtreamId(
                 db,
@@ -653,7 +676,8 @@ async function executeRequest(
                 payload.contentType,
                 payload.identity,
                 payload.categoryId,
-                payload.excludeLocked === true
+                payload.excludeLocked === true,
+                payload.fallbackToUniqueCategory === true
             );
         }
 
@@ -668,6 +692,12 @@ async function executeRequest(
                 payload.patch
             );
         }
+
+        case 'DB_SEARCH_EPG_PROGRAMS':
+            return searchEpgPrograms(
+                getWorkerSqlite(),
+                message.payload as EpgSearchRequest
+            );
 
         case 'DB_SEARCH_CONTENT': {
             const payload = message.payload as {
@@ -837,9 +867,17 @@ async function executeRequest(
                     password?: string;
                     serverUrl?: string;
                     lastUpdated?: string;
+                    autoRefresh?: boolean;
+                    updateDate?: number;
                 };
+                condition?: XtreamStartupRefreshCondition;
             };
-            return updatePlaylist(db, payload.playlistId, payload.updates);
+            return updatePlaylist(
+                db,
+                payload.playlistId,
+                payload.updates,
+                payload.condition
+            );
         }
 
         case 'DB_DELETE_PLAYLIST': {
@@ -1031,6 +1069,7 @@ async function executeRequest(
                 playlistId: string;
                 operationId?: string;
                 contentTypes?: XtreamContentType[];
+                startupCondition?: XtreamStartupRefreshCondition;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -1053,7 +1092,8 @@ async function executeRequest(
                         payload.playlistId,
                         controller.control,
                         capturePhase,
-                        payload.contentTypes
+                        payload.contentTypes,
+                        payload.startupCondition
                     );
 
                     controller.emitCompleted({
@@ -1190,12 +1230,20 @@ async function executeRequest(
 
         case 'DB_ADD_RECENT_ITEM': {
             const payload = message.payload as {
-                contentId: number;
+                contentId: number | ElectronBridgeXtreamDeferredLiveHistory;
                 playlistId: string;
                 backdropUrl?: string;
+                viewedAt?: string;
             };
+            if (typeof payload.contentId !== 'number')
+                return deferLiveHistory(
+                    db,
+                    payload.playlistId,
+                    payload.contentId
+                );
             return addRecentItem(db, payload.contentId, payload.playlistId, {
                 backdropUrl: payload.backdropUrl,
+                viewedAt: payload.viewedAt,
             });
         }
 
@@ -1214,7 +1262,7 @@ async function executeRequest(
 
         case 'DB_REMOVE_RECENT_ITEMS_BATCH': {
             const payload = message.payload as {
-                items: { contentId: number; playlistId: string }[];
+                items: ElectronBridgeRecentItemsBatchItem[];
             };
             return removeRecentItemsBatch(db, payload.items);
         }
@@ -1370,6 +1418,21 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (message.type === 'parental-lock') {
         setParentalLockActive(message.active === true);
         return;
+    }
+
+    if (message.type === 'content-title-fts-build') {
+        void startContentTitleFtsBuild({
+            getSqlite: async () => {
+                await getWorkerDatabase();
+                return getWorkerSqlite();
+            },
+        });
+        return;
+    }
+
+    if (message.type === 'close') {
+        // The 'exit' hook below closes SQLite.
+        process.exit(0);
     }
 
     if (message.type === 'cancel') {

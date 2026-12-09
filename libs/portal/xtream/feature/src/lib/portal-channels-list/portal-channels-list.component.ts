@@ -1,6 +1,7 @@
 import {
     ChannelContextMenuComponent,
     ChannelScrollFocusDirective,
+    type FavoriteFolderMenuAction,
 } from '@iptvnator/ui/components';
 import {
     CdkVirtualScrollViewport,
@@ -28,13 +29,23 @@ import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    map,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
+import { FavoriteFolderDialogs } from '@iptvnator/portal/shared/ui';
 import {
     foldSearchText,
     buildXtreamEpgMappingKey,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
+    playlistDisplayLabel,
     XtreamCategory,
     XtreamItem,
 } from '@iptvnator/shared/interfaces';
@@ -44,6 +55,7 @@ import {
     EpgMappingDialogComponent,
 } from '@iptvnator/ui/components';
 import {
+    buildXtreamCollectionUid,
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
@@ -74,6 +86,7 @@ import {
     xtreamCredentialsOf,
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
+import { StateViewComponent } from '@iptvnator/ui/state';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -100,6 +113,7 @@ interface XtreamCategoryLike {
     styleUrls: ['./portal-channels-list.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        StateViewComponent,
         ChannelContextMenuComponent,
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
@@ -137,11 +151,17 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly folderStore = inject(FavoriteChannelFoldersService);
+    private readonly folderDialogs = inject(FavoriteFolderDialogs);
+    readonly showFavoriteFolderMenu = computed(
+        () => this.folderStore.folders().length > 0
+    );
 
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
     readonly contextMenuChannel = signal<XtreamChannelListItem | null>(null);
+    private contextMenuPlaylistId: string | undefined;
     get supportsProviderEpg(): boolean {
         return (
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
@@ -188,8 +208,14 @@ export class PortalChannelsListComponent implements OnDestroy {
     });
 
     favorites = new Map<string, boolean>();
+    favoritesReady = false;
+    private readonly favoritePlaylistId$ = toObservable(
+        computed(() => this.xtreamStore.currentPlaylist()?.id)
+    );
     epgPrograms = new Map<number, EpgProgram>();
     currentProgramsProgress = new Map<number, number>();
+    /** The playlist `epgPrograms` was filled for. */
+    private previewsPlaylistId: string | null = null;
 
     /** Leaves the shared refresh tick; called from `ngOnDestroy`. */
     private leaveEpgRefresh?: () => void;
@@ -210,6 +236,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        void this.folderStore.load().catch(() => undefined);
         this.watchVisibleRowsForEpg();
         this.subscriptions.add(
             inject(EpgSourceSettingsService).changed$.subscribe(() => {
@@ -336,67 +363,88 @@ export class PortalChannelsListComponent implements OnDestroy {
         if (categoryId && !this.channelsOverride())
             this.xtreamStore.setSelectedCategory(Number(categoryId));
 
-        const playlist = this.xtreamStore.currentPlaylist();
-        if (playlist) {
-            this.subscriptions.add(
-                merge(
-                    of(null),
-                    fromEvent(window, 'iptvnator-favorites-changed'),
-                    this.favoriteMarks.changes$.pipe(
-                        filter((change) => change.playlistId === playlist.id)
-                    )
+        this.subscriptions.add(
+            this.favoritePlaylistId$
+                .pipe(
+                    switchMap((playlistId) => {
+                        this.retireFavoriteMarks();
+                        if (!playlistId) return EMPTY;
+                        return merge(
+                            of(null),
+                            fromEvent(window, 'iptvnator-favorites-changed'),
+                            fromEvent(
+                                window,
+                                'iptvnator-profile-switched'
+                            ).pipe(tap(() => this.retireFavoriteMarks())),
+                            this.favoriteMarks.changes$.pipe(
+                                filter(
+                                    (change) => change.playlistId === playlistId
+                                )
+                            )
+                        ).pipe(
+                            switchMap((change) => {
+                                // Acknowledged marks supersede reads independently of subscriber order.
+                                if (
+                                    change &&
+                                    'isFavorite' in change &&
+                                    this.favoritesReady
+                                )
+                                    return of({ mark: change });
+                                return this.favoritesService
+                                    .getFavorites(playlistId)
+                                    .pipe(
+                                        map((favorites) => ({ favorites })),
+                                        catchError(() => EMPTY)
+                                    );
+                            })
+                        );
+                    })
                 )
-                    .pipe(
-                        switchMap(() =>
-                            this.favoritesService
-                                .getFavorites(playlist.id)
-                                .pipe(catchError(() => EMPTY))
-                        )
-                    )
-                    .subscribe((favorites) => {
+                .subscribe((result) => {
+                    if ('mark' in result) {
+                        const change = result.mark;
+                        if (change.isFavorite)
+                            this.favorites.set(change.key, true);
+                        else this.favorites.delete(change.key);
+                    } else {
+                        this.favoritesReady = true;
                         this.favorites.clear();
-                        favorites.forEach((fav) => {
+                        result.favorites.forEach((fav) =>
                             this.favorites.set(
                                 this.getFavoriteKey(fav.xtream_id, fav.type),
                                 true
-                            );
-                        });
-                        this.cdr.markForCheck();
-                    })
-            );
-            // A toggle in another list instance (the sidebar and the
-            // fullscreen channel panel render this component side by side)
-            // must reach this instance's hearts too.
-            this.subscriptions.add(
-                this.favoriteMarks.changes$.subscribe((change) => {
-                    if (change.playlistId !== playlist.id) {
-                        return;
-                    }
-                    if (change.isFavorite) {
-                        this.favorites.set(change.key, true);
-                    } else {
-                        this.favorites.delete(change.key);
+                            )
+                        );
                     }
                     this.cdr.markForCheck();
                 })
-            );
-        }
+        );
 
         if (this.runtime.supportsProviderEpg) {
             this.subscriptions.add(
-                this.epgQueueService.epgResult$.subscribe(
-                    ({ streamId, items }) => {
-                        if (!this.supportsProviderEpg) return;
-                        // The earliest-item fallback belongs to a row that has
-                        // nothing to show yet. Once a row holds a programme,
-                        // only one on air or upcoming may replace it: a refill
-                        // answered with the same finished window would
-                        // otherwise walk the row back to an older programme,
-                        // the very thing the refresh exists to prevent (#767).
-                        const program = this.pickProgramFor(streamId, items);
-                        if (program) this.applyProgram(streamId, program);
-                    }
-                )
+                this.epgQueueService.epgResult$.subscribe((result) => {
+                    if (!this.supportsProviderEpg) return;
+                    // A late answer for the playlist shown before: stream
+                    // ids repeat across accounts.
+                    const playlist = this.xtreamStore.currentPlaylist();
+                    if (
+                        playlist &&
+                        !this.epgQueueService.isResultFor(
+                            result,
+                            xtreamCredentialsOf(playlist)
+                        )
+                    )
+                        return;
+                    const { streamId, items } = result;
+                    // The earliest-item fallback belongs to a row that has
+                    // nothing to show yet. Once a row holds a programme,
+                    // only one on air or upcoming may replace it: a refill
+                    // answered with the same finished window would
+                    // otherwise walk the row back to an older programme,
+                    // the very thing the refresh exists to prevent (#767).
+                    const program = this.pickProgramFor(streamId, items);
+                    if (program) this.applyProgram(streamId, program);
+                })
             );
 
             // Nothing else re-evaluates the shown "current program" as
@@ -485,6 +533,20 @@ export class PortalChannelsListComponent implements OnDestroy {
         );
     }
 
+    /**
+     * Drop the previews on screen when the list now shows another playlist.
+     * Stream ids repeat across providers, so a kept preview would both show
+     * the other playlist's programme and keep the row from being requested.
+     */
+    private retirePreviewsOfOtherPlaylist(playlistId: string): void {
+        if (this.previewsPlaylistId === playlistId) return;
+        this.previewsPlaylistId = playlistId;
+        this.epgPrograms.clear();
+        this.currentProgramsProgress.clear();
+        // OnPush: the rows must drop it even if no replacement arrives.
+        this.cdr.markForCheck();
+    }
+
     private repickPreviewsForOffsetChange(): void {
         this.epgPrograms.clear();
         this.currentProgramsProgress.clear();
@@ -497,13 +559,20 @@ export class PortalChannelsListComponent implements OnDestroy {
             return;
         }
 
-        if (!this.xtreamStore.currentPlaylist()) return;
+        const playlist = this.xtreamStore.currentPlaylist();
+        if (!playlist) return;
+        this.retirePreviewsOfOtherPlaylist(playlist.id);
+        // The queue is shared: only this account's cached previews apply.
+        const credentials = xtreamCredentialsOf(playlist);
 
         const uncachedChannels: XtreamChannelListItem[] = [];
 
         // Apply cached results immediately
         for (const channel of channels) {
-            const cached = this.epgQueueService.getCached(channel.xtream_id);
+            const cached = this.epgQueueService.getCached(
+                channel.xtream_id,
+                credentials
+            );
             if (cached !== null) {
                 const previewProgram = pickEpgPreviewItem(
                     cached,
@@ -552,6 +621,8 @@ export class PortalChannelsListComponent implements OnDestroy {
 
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) return null;
+        this.retirePreviewsOfOtherPlaylist(playlist.id);
+        const credentials = xtreamCredentialsOf(playlist);
 
         const now = this.epgClockMs();
         const wallClockNow = Date.now();
@@ -567,7 +638,10 @@ export class PortalChannelsListComponent implements OnDestroy {
                 continue;
             }
 
-            const cached = this.epgQueueService.getCached(streamId);
+            const cached = this.epgQueueService.getCached(
+                streamId,
+                credentials
+            );
             if (cached === null) {
                 staleChannels.push(channel);
                 continue;
@@ -609,7 +683,7 @@ export class PortalChannelsListComponent implements OnDestroy {
 
         return {
             playlistId: playlist.id,
-            credentials: xtreamCredentialsOf(playlist),
+            credentials,
             // The whole slice, not just what is being fetched: the queue drops
             // anything outside the visible set it was last handed.
             visibleStreamIds: channels.map((channel) => channel.xtream_id),
@@ -663,8 +737,15 @@ export class PortalChannelsListComponent implements OnDestroy {
         return selectedCategory !== null && selectedCategory === itemId;
     }
 
+    private retireFavoriteMarks(): void {
+        this.favorites.clear();
+        this.favoritesReady = false;
+        this.cdr.markForCheck();
+    }
+
     toggleFavorite(event: Event, item: XtreamChannelListItem) {
         event.stopPropagation();
+        if (!this.favoritesReady) return;
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         if (!playlistId) {
             return;
@@ -675,13 +756,16 @@ export class PortalChannelsListComponent implements OnDestroy {
 
         this.xtreamStore
             .toggleFavorite(item.xtream_id, playlistId, contentType)
-            .then((result: boolean) => {
-                if (result) {
-                    this.favorites.set(favoriteKey, true);
-                } else {
-                    this.favorites.delete(favoriteKey);
+            .then((result) => {
+                if (result === undefined) return;
+                if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
+                    if (result) {
+                        this.favorites.set(favoriteKey, true);
+                    } else {
+                        this.favorites.delete(favoriteKey);
+                    }
+                    this.cdr.detectChanges();
                 }
-                this.cdr.detectChanges();
                 this.favoriteMarks.notify({
                     playlistId,
                     key: favoriteKey,
@@ -704,7 +788,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         return `${this.normalizeContentType(type)}:${xtreamId}`;
     }
 
-    private getContentTypeForItem(
+    protected getContentTypeForItem(
         item: XtreamChannelListItem
     ): 'live' | 'movie' | 'series' {
         return this.normalizeContentType(
@@ -751,7 +835,57 @@ export class PortalChannelsListComponent implements OnDestroy {
         event: MouseEvent
     ): void {
         this.contextMenuChannel.set(channel);
+        this.contextMenuPlaylistId = this.xtreamStore.currentPlaylist()?.id;
         this.channelContextMenu().open(event);
+    }
+
+    favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
+        const channel = this.contextMenuChannel();
+        if (
+            !this.favoritesReady ||
+            !this.showFavoriteFolderMenu() ||
+            !channel ||
+            this.getContentTypeForItem(channel) !== 'live' ||
+            !this.contextMenuPlaylistId ||
+            this.xtreamStore.currentPlaylist()?.id !==
+                this.contextMenuPlaylistId
+        )
+            return null;
+
+        return this.favorites.has(this.favoriteKeyFor(channel))
+            ? 'move'
+            : 'add';
+    }
+
+    async openFavoriteFolderMenu(
+        action: FavoriteFolderMenuAction
+    ): Promise<void> {
+        const channel = this.contextMenuChannel();
+        const playlist = this.xtreamStore.currentPlaylist();
+        if (!channel || !playlist || this.favoriteFolderMenuAction() !== action)
+            return;
+
+        const changed = await this.folderDialogs.move(
+            [
+                {
+                    uid: buildXtreamCollectionUid(
+                        playlist.id,
+                        'live',
+                        channel.xtream_id
+                    ),
+                    sourceType: 'xtream',
+                    contentType: 'live',
+                    playlistId: playlist.id,
+                    playlistName: playlistDisplayLabel(playlist.name, 'Xtream'),
+                    name: channel.title || channel.name || '',
+                    xtreamId: channel.xtream_id,
+                    logo: channel.stream_icon ?? channel.poster_url,
+                },
+            ],
+            { add: action === 'add' }
+        );
+        if (changed && action === 'add')
+            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
     }
 
     openEpgMapping(): void {

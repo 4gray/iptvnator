@@ -2,6 +2,7 @@ import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
+    type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
 } from '@iptvnator/services';
@@ -17,6 +18,7 @@ import {
 } from './dashboard-tmdb-lookup.util';
 import {
     DashboardTmdbMatchItem,
+    dashboardTmdbChoiceToken,
     dashboardTmdbMatchIdentity,
     dashboardTmdbMatchToken,
     resolveDashboardTmdbDetails,
@@ -42,6 +44,7 @@ interface RecommendationSeed {
     item: DashboardTmdbMatchItem;
     identities: (TmdbMatchIdentity | null)[];
     matchToken: string;
+    choice: TmdbMatchChoice | null | undefined;
 }
 
 interface SeedRecommendations {
@@ -333,7 +336,10 @@ export class DashboardRecommendationsService {
                     ? this.data.getPlaybackPositionForItem(item)
                     : null;
             const identity = dashboardTmdbMatchIdentity(item, position);
-            const matchToken = dashboardTmdbMatchToken(this.matches, identity);
+            const choice = identity && this.matches?.read(identity);
+            const matchToken = identity
+                ? dashboardTmdbChoiceToken(choice, identity.mediaType)
+                : '';
             if (
                 matchToken === 'provider' ||
                 (!matchToken && buildDashboardTmdbAttempts(item).length === 0)
@@ -348,7 +354,12 @@ export class DashboardRecommendationsService {
             if (seed) {
                 seed.identities.push(identity);
             } else if (seeds.size < MAX_SEEDS) {
-                seeds.set(key, { item, identities: [identity], matchToken });
+                seeds.set(key, {
+                    item,
+                    identities: [identity],
+                    matchToken,
+                    choice,
+                });
             }
         }
         return [...seeds.values()];
@@ -358,12 +369,14 @@ export class DashboardRecommendationsService {
         item,
         identities,
         matchToken,
+        choice,
     }: RecommendationSeed): Promise<SeedRecommendations> {
         const resolved = await resolveDashboardTmdbDetails(
             this.enrichment,
             item,
             this.matches,
-            identities[0]
+            identities[0],
+            choice
         );
         if (!resolved) {
             return {

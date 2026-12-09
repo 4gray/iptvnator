@@ -15,7 +15,7 @@
     flex-direction: column;
     gap: 18px;
     box-sizing: border-box;
-    padding: 18px 16px;
+    padding: 18px var(--app-space-4);
     color: var(--pc-text, #e7ecf3);
     background: var(--pc-glass-bg-dense, rgba(12, 16, 23, 0.86));
     border: 1px solid var(--pc-glass-border, rgba(255, 255, 255, 0.09));
@@ -46,7 +46,7 @@
     max-height: min(70%, calc(100cqh - 24px));
     animation-name: player-settings-sheet-in;
     gap: 9px;
-    padding: 10px 14px 12px;
+    padding: var(--app-space-2-5) 14px var(--app-space-3);
     border-bottom: 0;
     border-radius: 16px 16px 0 0;
     overflow-y: auto;
@@ -66,7 +66,7 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .player-settings__title {
@@ -81,13 +81,13 @@
 }
 
 :host(.player-settings--sheet) .player-settings__title {
-    font-size: 13px;
+    font-size: var(--app-text-sm);
 }
 
 :host :is(button[mat-icon-button]) {
     width: 32px;
     height: 32px;
-    padding: 4px;
+    padding: var(--app-space-1);
     color: var(--pc-text, #e7ecf3);
     --mat-icon-button-icon-color: var(--pc-text, #e7ecf3);
     --mat-icon-button-state-layer-size: 32px;
@@ -154,7 +154,7 @@
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 // Small caps text on glass over video: the secondary ramp step keeps it at
@@ -166,7 +166,7 @@
     margin: 0;
     color: var(--pc-text-secondary, #9aa3b2);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--app-text-2xs);
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.08em;
@@ -178,8 +178,8 @@
 .player-settings__heading {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 4px 4px;
+    gap: var(--app-space-1-5);
+    padding: 0 var(--app-space-1) var(--app-space-1);
 }
 
 .player-settings__heading .player-settings__dot {
@@ -207,23 +207,23 @@
 .player-settings__options {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .player-settings__option {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--app-space-3);
     height: 36px;
-    padding: 0 12px;
+    padding: 0 var(--app-space-3);
     color: var(--pc-text, #e7ecf3);
     background: transparent;
     border: 0;
     border-radius: 10px;
     cursor: pointer;
     font: inherit;
-    font-size: 14px;
+    font-size: var(--app-text-md);
     text-align: left;
 }
 
@@ -268,7 +268,7 @@
 .player-settings__seg {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     padding: 3px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.06);
@@ -277,14 +277,14 @@
 .player-settings__seg-item {
     flex: 1 1 auto;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 var(--app-space-2);
     color: var(--pc-text-secondary, #9aa3b2);
     background: transparent;
     border: 0;
     border-radius: 8px;
     cursor: pointer;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--app-text-sm);
     font-weight: 500;
     white-space: nowrap;
 }
@@ -318,20 +318,20 @@
 .player-settings__subsection {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 6px;
-    padding-top: 8px;
+    gap: var(--app-space-1-5);
+    margin-top: var(--app-space-1-5);
+    padding-top: var(--app-space-2);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .player-settings__subheading {
-    padding: 0 4px;
+    padding: 0 var(--app-space-1);
 }
 
 .player-settings__delay-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 .player-settings__delay-value {
@@ -345,10 +345,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Room on every side for the focus ring (2px offset + 2px): the body
     // scrolls and would clip it at its edge.
-    padding: 4px;
+    padding: var(--app-space-1);
 }
 
 .player-settings__swatch {
@@ -397,7 +397,7 @@
 :host(.player-settings--sheet) .player-settings__group {
     display: grid;
     grid-template-columns: 84px minmax(0, 1fr);
-    gap: 4px 10px;
+    gap: var(--app-space-1) var(--app-space-2-5);
     align-items: start;
 }
 
@@ -407,14 +407,14 @@
 :host(.player-settings--sheet) .player-settings__heading {
     align-items: flex-start;
     min-width: 0;
-    padding: 6px 0 0;
-    font-size: 10px;
+    padding: var(--app-space-1-5) 0 0;
+    font-size: var(--app-text-2xs);
     line-height: 1.25;
 }
 
 :host(.player-settings--sheet) .player-settings__heading .player-settings__dot {
     flex: 0 0 auto;
-    margin-top: 4px;
+    margin-top: var(--app-space-1);
 }
 
 :host(.player-settings--sheet) .player-settings__dot {
@@ -425,7 +425,7 @@
 :host(.player-settings--sheet) .player-settings__options {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     padding: 3px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.06);
@@ -435,9 +435,9 @@
     flex: 1 1 auto;
     justify-content: center;
     height: 24px;
-    padding: 0 8px;
+    padding: 0 var(--app-space-2);
     border-radius: 8px;
-    font-size: 11.5px;
+    font-size: var(--app-text-xs);
 }
 
 :host(.player-settings--sheet) .player-settings__option mat-icon {
@@ -453,13 +453,13 @@
 
 :host(.player-settings--sheet) .player-settings__seg-item {
     height: 24px;
-    font-size: 11.5px;
+    font-size: var(--app-text-xs);
 }
 
 :host(.player-settings--sheet) .player-settings__subsection {
     grid-column: 1 / -1;
-    margin-top: 2px;
-    padding-top: 6px;
+    margin-top: var(--app-space-0-5);
+    padding-top: var(--app-space-1-5);
 }
 
 @keyframes player-settings-panel-in {

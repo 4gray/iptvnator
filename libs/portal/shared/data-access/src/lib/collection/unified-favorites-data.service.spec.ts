@@ -1,8 +1,19 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, from, of } from 'rxjs';
-import { DatabaseService, PlaylistsService } from '@iptvnator/services';
+import {
+    DatabaseService,
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
+import { collectionConsentKey } from '@iptvnator/services/history-events';
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 import {
     Channel,
     Playlist,
@@ -40,6 +51,7 @@ describe('UnifiedFavoritesDataService', () => {
         getAllGlobalFavorites: jest.Mock;
         getContentByXtreamId: jest.Mock;
         getFavorites: jest.Mock;
+        getFavoritesOrThrow: jest.Mock;
     };
     let xtreamDataSource: {
         isFavorite: jest.Mock;
@@ -176,6 +188,7 @@ describe('UnifiedFavoritesDataService', () => {
             getAllGlobalFavorites: jest.fn().mockResolvedValue([]),
             getContentByXtreamId: jest.fn().mockResolvedValue(null),
             getFavorites: jest.fn().mockResolvedValue([]),
+            getFavoritesOrThrow: jest.fn().mockResolvedValue([]),
         };
         xtreamDataSource = {
             isFavorite: jest.fn().mockResolvedValue(true),
@@ -273,6 +286,10 @@ describe('UnifiedFavoritesDataService', () => {
                 position: 3,
             })
         );
+        electronApi.dbRemoveFavorite.mockResolvedValueOnce({ success: false });
+        await expect(service.removeFavorite(item)).rejects.toThrow(
+            'Favorite could not be removed'
+        );
         await service.removeFavorite(item);
         expect(electronApi.dbRemoveFavorite).toHaveBeenCalledWith(
             { favoriteId: 77 },
@@ -366,6 +383,37 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
+    it('routes a non-Default profile through the scoped source even when portable favorites are unavailable', async () => {
+        const item = {
+            sourceType: 'xtream',
+            contentType: 'movie',
+            playlistId: 'source',
+            xtreamId: 7,
+            contentId: 7,
+        } as UnifiedCollectionItem;
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            await service.getFavorites('playlist', item.playlistId, 'xtream');
+            await service.isXtreamFavorite(item);
+            await service.addFavorite(item);
+            await service.removeFavorite(item);
+            expect(xtreamDataSource.getFavorites).toHaveBeenCalledWith(
+                item.playlistId
+            );
+            expect(xtreamDataSource.isFavorite).toHaveBeenCalled();
+            expect(xtreamDataSource.addFavorite).toHaveBeenCalled();
+            expect(xtreamDataSource.removeFavorite).toHaveBeenCalled();
+            expect(databaseService.getFavorites).not.toHaveBeenCalled();
+            expect(databaseService.isFavorite).not.toHaveBeenCalled();
+            expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+            expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
     it('loads Xtream playlist favorites through the active data source in PWA', async () => {
         Object.defineProperty(window, 'electron', {
             value: undefined,
@@ -410,6 +458,22 @@ describe('UnifiedFavoritesDataService', () => {
                 posterUrl: 'movie.png',
             }),
         ]);
+        await expect(
+            service.getPlaylistFavoritesForMembership('xtream-1', 'xtream')
+        ).resolves.toEqual(items);
+        expect(xtreamDataSource.getFavorites).toHaveBeenLastCalledWith(
+            'xtream-1',
+            false,
+            true
+        );
+        const error = new Error('Synthetic portable favorites read failure');
+        xtreamDataSource.getFavorites.mockRejectedValue(error);
+        await expect(
+            service.getPlaylistFavoritesForMembership('xtream-1', 'xtream')
+        ).rejects.toBe(error);
+        await expect(
+            service.getFavorites('playlist', 'xtream-1', 'xtream')
+        ).resolves.toEqual([]);
     });
 
     it('does not load Stalker portals through the PWA Xtream global favorites path', async () => {
@@ -465,6 +529,12 @@ describe('UnifiedFavoritesDataService', () => {
         expect(items[0].radio).toBe('true');
         expect(items[0].m3uChannel).toBe(m3uChannels[1]);
         expect(items[1].m3uChannel).toBe(m3uChannels[0]);
+        store.select.mockReturnValue(
+            of([{ _id: 'm3u-1', title: 'M3U List', favorites: [] }])
+        );
+        await expect(
+            service.getPlaylistFavoritesForMembership('m3u-1', 'm3u')
+        ).resolves.toEqual(items);
     });
 
     it('keeps Stalker radio favorites in the live collection with radio metadata', async () => {
@@ -496,7 +566,7 @@ describe('UnifiedFavoritesDataService', () => {
 
         expect(items).toEqual([
             expect.objectContaining({
-                uid: 'stalker::stalker-1::40001',
+                uid: 'stalker::stalker-1::{"provider":"stalker","kind":"radio","id":"40001"}',
                 name: 'Jazz Radio',
                 contentType: 'live',
                 logo: 'jazz.png',
@@ -697,6 +767,101 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
+    it('adds a refreshed live favorite from the selected SQLite category', async () => {
+        jest.spyOn(
+            TestBed.inject(RuntimeCapabilitiesService),
+            'supportsXtreamSqliteDataSource',
+            'get'
+        ).mockReturnValue(true);
+        databaseService.getContentByXtreamId.mockImplementation(
+            async (
+                _id,
+                _source,
+                _type,
+                _identity,
+                categoryId,
+                _locked,
+                allowFallback
+            ) => (categoryId === 19 && allowFallback ? { id: 502 } : null)
+        );
+
+        await service.addFavorite({
+            uid: 'xtream::synthetic-source::live:42',
+            name: 'Synthetic live item',
+            contentType: 'live',
+            sourceType: 'xtream',
+            playlistId: 'synthetic-source',
+            playlistName: 'Synthetic source',
+            contentId: 501,
+            categoryId: 19,
+            xtreamId: 42,
+        });
+
+        expect(electronApi.dbAddFavorite).toHaveBeenCalledWith(
+            502,
+            'synthetic-source',
+            undefined
+        );
+    });
+
+    it.each(['add', 'remove', 'clear'] as const)(
+        'keeps collection membership unchanged when a deferred action loses consent (action: %s)',
+        async (action) => {
+            const favorite = action !== 'add';
+            const item: UnifiedCollectionItem = {
+                uid: 'xtream::synthetic-source::live:42',
+                name: 'Synthetic live channel',
+                sourceType: 'xtream',
+                contentType: 'live',
+                playlistId: 'synthetic-source',
+                playlistName: 'Synthetic source',
+                xtreamId: 42,
+                contentId: 12,
+            };
+            const connection = {
+                apiUrl: 'https://server.example.test/api',
+                instanceId: 'synthetic-instance',
+            };
+            const consent = collectionConsentKey(
+                connection.instanceId,
+                'favorites'
+            )!;
+            localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
+            await prepareSourceConnection();
+            localStorage.setItem(consent, 'initial');
+            const collection = TestBed.inject(UnifiedCollectionDataService);
+            const activity = TestBed.inject(SourceActivityService);
+            const release = activity.begin([item.playlistId]);
+            try {
+                collection.allItems.set([item]);
+                collection.favoriteUidSet.set(
+                    new Set(favorite ? [item.uid] : [])
+                );
+                const pending =
+                    action === 'clear'
+                        ? collection.clearFavorites([item])
+                        : favorite
+                          ? collection.removeItem('favorites', item)
+                          : collection.toggleFavorite(item);
+                localStorage.setItem(consent, 'changed');
+                release();
+                const completed = await pending;
+                if (action === 'clear') expect(completed).toBe(false);
+                expect(collection.favoriteUidSet().has(item.uid)).toBe(
+                    favorite
+                );
+                expect(collection.allItems()).toEqual([item]);
+                expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+                expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+            } finally {
+                release();
+                localStorage.removeItem(consent);
+                localStorage.removeItem(CONNECTION_KEY);
+                await prepareSourceConnection();
+            }
+        }
+    );
+
     it('keeps a recent item heart empty when SQLite rejects its saved identity', async () => {
         const item: UnifiedCollectionItem = {
             uid: 'xtream::xtream-1::movie:101',
@@ -877,6 +1042,12 @@ describe('UnifiedFavoritesDataService', () => {
     });
 
     it('adds Stalker favorites through portal favorites', async () => {
+        playlistsService.addPortalFavorite.mockReturnValue(
+            of({
+                _id: 'stalker-1',
+                favorites: stalkerFavorites,
+            })
+        );
         await service.addFavorite({
             uid: 'stalker::stalker-1::101',
             name: 'Stalker One',
@@ -900,6 +1071,12 @@ describe('UnifiedFavoritesDataService', () => {
                 category_id: 'itv',
                 cmd: 'ffmpeg http://stalker/101',
                 logo: 'one.png',
+            })
+        );
+        expect(store.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({
+                playlist: { _id: 'stalker-1', favorites: stalkerFavorites },
+                persist: false,
             })
         );
     });

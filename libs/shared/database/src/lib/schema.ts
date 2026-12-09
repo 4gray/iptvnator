@@ -8,6 +8,8 @@
  */
 
 import { sql } from 'drizzle-orm';
+import { EPG_START_INSTANT_INDEX, epgStartInstant } from './epg-start-index';
+import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import {
     foreignKey,
     index,
@@ -83,6 +85,7 @@ export const categories = sqliteTable(
         // DB_SET_CATEGORY_LOCKS. While the lock is active every content read
         // in the worker filters on it — see parental-lock-state.ts.
         locked: integer('locked', { mode: 'boolean' }).default(false),
+        providerOrder: integer('provider_order'),
     },
     (table) => ({
         playlistIdx: index('idx_categories_playlist').on(table.playlistId),
@@ -164,6 +167,12 @@ export const recentlyViewed = sqliteTable(
             table.playlistId,
             sql`${table.viewedAt} DESC`
         ),
+        chronologyIdx: index('recently_viewed_chronology_idx').on(
+            sql.raw(RECENTLY_VIEWED_CHRONOLOGY)
+        ),
+        playlistChronologyIdx: index(
+            'recently_viewed_playlist_chronology_idx'
+        ).on(table.playlistId, sql.raw(RECENTLY_VIEWED_CHRONOLOGY)),
     })
 );
 
@@ -247,6 +256,10 @@ export const epgChannelSources = sqliteTable(
     (table) => [
         primaryKey({ columns: [table.channelId, table.sourceUrl] }),
         index('idx_epg_channel_sources_source').on(table.sourceUrl),
+        index('idx_epg_channel_sources_name').on(
+            table.displayName,
+            table.sourceUrl
+        ),
     ]
 );
 
@@ -296,6 +309,9 @@ export const epgPrograms = sqliteTable(
         channelIdx: index('idx_epg_programs_channel').on(table.channelId),
         sourceIdx: index('idx_epg_programs_source').on(table.sourceUrl),
         startIdx: index('idx_epg_programs_start').on(table.start),
+        startInstantIdx: index(EPG_START_INSTANT_INDEX).on(
+            sql.raw(epgStartInstant('start'))
+        ),
         stopIdx: index('idx_epg_programs_stop').on(table.stop),
         timeRangeIdx: index('idx_epg_programs_time_range').on(
             table.channelId,

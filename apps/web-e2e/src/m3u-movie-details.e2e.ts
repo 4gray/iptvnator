@@ -129,16 +129,14 @@ async function importPlaylist(
     count = 2
 ): Promise<void> {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
     await dialog.getByLabel('Insert m3u(8) playlist as text').fill(content);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog
-            .getByRole('button', { name: 'Add playlist', exact: true })
-            .click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
     await expect(page.getByText(`${count} channels`)).toBeVisible();
 }
@@ -531,5 +529,113 @@ for (const theme of ['light', 'dark']) {
         );
         await recent.locator('.channel-name').first().click();
         await expect(recent).toBeFocused();
+    });
+}
+
+for (const theme of ['light', 'dark']) {
+    test(`@web @m3u show playing channel restores sorted rows and search (${theme})`, async ({
+        page,
+    }) => {
+        await serveSeekableClip(page);
+        await selectPlayer(page);
+        const channels = ['Sports', '10', '2'].flatMap((group, groupIndex) =>
+            Array.from(
+                { length: 40 },
+                (_, index) =>
+                    `#EXTINF:-1 group-title="${group}",Station ${groupIndex}-${index + 1}\n${FIXTURE_HOST}/reveal-${groupIndex}-${index}.webm`
+            )
+        );
+        await importPlaylist(page, ['#EXTM3U', ...channels].join('\n'), 120);
+        await page.evaluate((dark) => {
+            document.body.classList.toggle('dark-theme', dark);
+            document.body.classList.toggle('light-theme', !dark);
+        }, theme === 'dark');
+        const all = page.locator('app-all-channels-view');
+        const allViewport = all.locator('cdk-virtual-scroll-viewport');
+        await allViewport.locator('.channel-name').first().click();
+        await all
+            .getByRole('button', { name: 'Sort channels', exact: true })
+            .click();
+        await page
+            .getByRole('menuitemradio', { name: 'Name Z-A', exact: true })
+            .click();
+        await allViewport.evaluate((el) => {
+            el.scrollTop = 0;
+        });
+        const search = page.locator('#workspace-shell-search-input');
+        await search.fill('no-matching-station');
+        await expect(all.locator('app-state-view')).toBeVisible();
+        await all
+            .getByRole('button', { name: 'Show playing channel', exact: true })
+            .click();
+        await expect
+            .poll(() => new URL(page.url()).searchParams.get('q'))
+            .toBeNull();
+        await expect(
+            allViewport.locator('.channel-list-item.active')
+        ).toContainText('Station 0-1');
+        await expect(
+            allViewport.locator('.channel-list-item.active')
+        ).toBeInViewport();
+        await expect(allViewport).toBeFocused();
+
+        await page.getByRole('link', { name: 'Groups', exact: true }).click();
+        const groups = page.locator('app-groups-view');
+        const groupViewport = groups.locator('cdk-virtual-scroll-viewport');
+        await groups.locator('.groups-nav-action--sort').click();
+        await page
+            .getByRole('menuitemradio', { name: 'Name A-Z', exact: true })
+            .click();
+        await groups.locator('.group-nav-item[data-group-key="2"]').click();
+        await groups
+            .getByRole('button', { name: 'Sort channels', exact: true })
+            .click();
+        await page
+            .getByRole('menuitemradio', { name: 'Name Z-A', exact: true })
+            .click();
+        await search.fill('Station');
+        await expect
+            .poll(() => new URL(page.url()).searchParams.get('q'))
+            .toBe('Station');
+        await groups
+            .getByRole('button', { name: 'Search groups', exact: true })
+            .click();
+        await groups.locator('.groups-nav-search input').fill('2');
+        await groups
+            .getByRole('button', { name: 'Show playing channel', exact: true })
+            .click();
+        await expect
+            .poll(() => new URL(page.url()).searchParams.get('q'))
+            .toBe('Station');
+        await expect(groups.locator('.groups-nav-search input')).toHaveCount(0);
+        await expect(
+            groupViewport.locator('.channel-list-item.active')
+        ).toContainText('Station 0-1');
+        await expect(
+            groupViewport.locator('.channel-list-item.active')
+        ).toBeInViewport();
+        await expect(groupViewport).toBeFocused();
+        await groups
+            .getByRole('button', { name: 'Search groups', exact: true })
+            .click();
+        await groups
+            .getByRole('button', { name: 'Show playing channel', exact: true })
+            .click();
+        await expect(groups.locator('.groups-nav-search input')).toHaveCount(0);
+
+        await search.fill('no-matching-station');
+        await expect(
+            groups.locator('.groups-content-empty-state')
+        ).toBeVisible();
+        await groups
+            .getByRole('button', { name: 'Show playing channel', exact: true })
+            .click();
+        await expect
+            .poll(() => new URL(page.url()).searchParams.get('q'))
+            .toBeNull();
+        await expect(
+            groupViewport.locator('.channel-list-item.active')
+        ).toBeInViewport();
+        await expect(groupViewport).toBeFocused();
     });
 }

@@ -274,8 +274,8 @@ export default [
         },
     },
     {
-        // The lazy /workspace route is entered at every start: these barrels would
-        // put the web players (video.js, hls.js, mpegts.js, ArtPlayer, ~2.7 MB) on it.
+        // The lazy /workspace route is entered at every start. Keep its imports
+        // limited to the playback and portal entry points it uses directly.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],
         ignores: ['**/*.spec.ts'],
         rules: {
@@ -291,7 +291,7 @@ export default [
                         {
                             name: '@iptvnator/ui/playback',
                             message:
-                                'The workspace shell loads at every start: import @iptvnator/ui/playback/embedded-mpv-player; the barrel adds the web players.',
+                                'The workspace shell loads at every start: use a narrow playback entry point such as @iptvnator/ui/playback/embedded-mpv-player.',
                         },
                         {
                             name: '@iptvnator/portal/shared/ui',

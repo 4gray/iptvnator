@@ -30,7 +30,7 @@ import {
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
-import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
 import { createGridWindow } from './grid-window.controller';
 
 interface GridListItem {
@@ -81,8 +81,12 @@ export function resolveGridRating(
 const BLANK_ARTWORK_URL_PATTERN =
     /(^|\/)blank-icon\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$/i;
 
-function normalizeArtworkUrl(value: string | undefined): string | undefined {
-    const trimmed = value?.trim();
+function normalizeArtworkUrl(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+
+    const trimmed = value.trim();
 
     if (!trimmed || BLANK_ARTWORK_URL_PATTERN.test(trimmed)) {
         return undefined;
@@ -98,7 +102,7 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
     imports: [
         DatePipe,
         TranslatePipe,
-        PlaylistErrorViewComponent,
+        StateViewComponent,
         MatButtonModule,
         MatCardModule,
         MatIcon,

@@ -7,8 +7,13 @@
     />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (isLoading()) {
-    <div class="collection-header">
+} @else if (alternateContent(); as alternate) {
+    <ng-container [ngTemplateOutlet]="alternate" />
+} @else if (showInitialLoading()) {
+    <div
+        class="collection-header"
+        [class.collection-header--favorites]="enableFavoriteFolders()"
+    >
         <span class="collection-title">{{ title() | translate }}</span>
         <div class="collection-header-actions" aria-hidden="true">
             <span class="header-action-placeholder"></span>
@@ -75,8 +80,65 @@
         </div>
     }
 } @else {
-    <div class="collection-header">
-        <span class="collection-title">{{ title() | translate }}</span>
+    <!-- "This playlist" holds nothing while other sources may: the scoped
+         empty state replaces the tabs, or fills the live tab beside the
+         folder rail where folders are on. -->
+    @let playlistScopeEmpty =
+        showScopeToggle() &&
+        scope() === 'playlist' &&
+        !workspaceSearchTerm() &&
+        !hasLive() &&
+        !hasMovies() &&
+        !hasSeries();
+    <!-- "This playlist" can be empty while other sources hold items: say so
+         and offer the wider scope, instead of the "nothing saved yet" copy. -->
+    <ng-template #scopeEmptyState>
+        <app-state-view
+            class="collection-scope-empty"
+            data-test-id="collection-playlist-scope-empty"
+            data-scope-focus-origin
+            [icon]="emptyStateIcon()"
+            [heading]="labels.playlistEmptyTitleKey() | translate"
+            [description]="labels.playlistEmptyBodyKey() | translate"
+            [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
+            actionIcon="public"
+            (action)="onScopeChange('all')"
+            [secondaryLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+            secondaryIcon="space_dashboard"
+            (secondaryAction)="goToDashboard()"
+        />
+    </ng-template>
+    <div
+        class="collection-header"
+        [class.collection-header--favorites]="enableFavoriteFolders()"
+    >
+        <div class="collection-heading">
+            @if (
+                enableFavoriteFolders() &&
+                selectedContentType() === 'live' &&
+                folderView.folders().length &&
+                folderView.panelFolded()
+            ) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    class="collection-show-folders"
+                    data-test-id="favorite-show-folders"
+                    aria-controls="workspace-favorite-folders"
+                    aria-expanded="false"
+                    [matTooltip]="
+                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
+                    "
+                    [attr.aria-label]="
+                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
+                    "
+                    (click)="folderView.showPanel()"
+                >
+                    <mat-icon>chevron_right</mat-icon>
+                </button>
+            }
+            <h2 class="collection-title">{{ title() | translate }}</h2>
+        </div>
 
         <div class="collection-header-actions">
             @if (showFavSortButton()) {
@@ -124,7 +186,7 @@
                     "
                     [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
                     [attr.aria-pressed]="isSidebarCollapsed()"
-                    (click)="toggleSidebar()"
+                    (click)="toggleSidebar(true)"
                 >
                     <mat-icon>{{
                         isSidebarCollapsed() ? 'chevron_right' : 'chevron_left'
@@ -164,7 +226,7 @@
                     (change)="onContentTypeChange($event.value)"
                     hideSingleSelectionIndicator
                 >
-                    @if (hasLive()) {
+                    @if (hasLive() || enableFavoriteFolders()) {
                         <mat-button-toggle value="live">
                             {{ 'PORTALS.LIVE_TV' | translate }}
                         </mat-button-toggle>
@@ -210,6 +272,8 @@
         }
     </div>
 
+    <ng-container [ngTemplateOutlet]="headerContent()" />
+
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
@@ -217,9 +281,12 @@
     >
         @switch (selectedContentType()) {
             @case ('live') {
-                @if (hasLive()) {
+                @if (hasLive() || enableFavoriteFolders()) {
                     <app-unified-live-tab
                         [items]="liveItems()"
+                        [folderView]="
+                            enableFavoriteFolders() ? folderView : null
+                        "
                         [mode]="mode()"
                         [searchTerm]="workspaceSearchTerm()"
                         [autoOpenItem]="pendingAutoOpenLiveItem()"
@@ -232,8 +299,15 @@
                         (reorderItems)="onReorder($event)"
                         (itemPlayed)="onItemPlayed($event)"
                         (autoOpenHandled)="onLiveAutoOpenHandled()"
-                        (restoreSidebarRequested)="toggleSidebar()"
-                    />
+                        (restoreSidebarRequested)="toggleSidebar(true)"
+                    >
+                        <ng-container
+                            ngProjectAs="[unifiedLiveEmpty]"
+                            [ngTemplateOutlet]="
+                                playlistScopeEmpty ? scopeEmptyState : null
+                            "
+                        />
+                    </app-unified-live-tab>
                 }
             }
             @case ('movie') {
@@ -242,6 +316,7 @@
                         [items]="movieItems()"
                         [mode]="mode()"
                         [contentType]="'movie'"
+                        [enableLists]="enableFavoriteFolders()"
                         [searchTerm]="workspaceSearchTerm()"
                         (itemSelected)="onGridItemSelected($event)"
                         (removeItem)="onRemoveItem($event)"
@@ -254,6 +329,7 @@
                         [items]="seriesItems()"
                         [mode]="mode()"
                         [contentType]="'series'"
+                        [enableLists]="enableFavoriteFolders()"
                         [searchTerm]="workspaceSearchTerm()"
                         (itemSelected)="onGridItemSelected($event)"
                         (removeItem)="onRemoveItem($event)"
@@ -262,24 +338,34 @@
             }
         }
 
-        @if (!hasLive() && !hasMovies() && !hasSeries()) {
+        @if (
+            !hasLive() &&
+            !hasMovies() &&
+            !hasSeries() &&
+            (!enableFavoriteFolders() || selectedContentType() !== 'live')
+        ) {
             @if (workspaceSearchTerm()) {
-                <div class="empty-state">
-                    <mat-icon class="empty-icon">search_off</mat-icon>
-                    <p class="empty-title">
-                        {{
-                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
-                        }}
-                    </p>
-                </div>
+                <app-state-view
+                    variant="no-results"
+                    [heading]="
+                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
+                    "
+                    [description]="
+                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
+                    "
+                />
+            } @else if (playlistScopeEmpty) {
+                <ng-container [ngTemplateOutlet]="scopeEmptyState" />
             } @else {
-                <app-empty-state
-                    type="no-data"
+                <app-state-view
                     [icon]="emptyStateIcon()"
-                    [titleKey]="emptyStateTitleKey()"
-                    [descriptionKey]="emptyStateBodyKey()"
-                    secondaryActionLabelKey="WORKSPACE.SHELL.GO_TO_DASHBOARD"
-                    (secondaryActionClicked)="goToDashboard()"
+                    [heading]="emptyStateTitleKey() | translate"
+                    [description]="emptyStateBodyKey() | translate"
+                    [actionLabel]="
+                        'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
+                    "
+                    actionIcon="space_dashboard"
+                    (action)="goToDashboard()"
                 />
             }
         }

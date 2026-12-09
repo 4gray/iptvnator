@@ -12,7 +12,11 @@ export interface PlaybackPositionData {
     playlistId?: string;
     updatedAt?: string;
     sessionId?: string;
+    /** Native playback activity for the idle timer. This sample is not saved. */
+    activityOnly?: true;
     activitySessionId?: string;
+    /** Native launch owner; omitted legacy checkpoints belong to Default. Not backup state. */
+    personalScope?: import('./profiles/profile-scope').PersonalScope;
     /** Capture time used to compare positions during checkpoint recovery. */
     activityPlayedAt?: string;
     /** Original time of a delayed native checkpoint, carried through activity sync. */

@@ -22,26 +22,26 @@
 
 .recording-detail__path {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.78rem;
+    font-size: var(--app-text-xs);
     opacity: 0.75;
     word-break: break-all;
 }
 
 .recording-detail__error-actions {
     display: flex;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     flex-wrap: wrap;
     justify-content: center;
 }
 
 .recording-detail__programs {
-    padding: 18px 0 8px;
+    padding: 18px 0 var(--app-space-2);
 
     h3 {
         display: inline-flex;
         align-items: baseline;
-        gap: 8px;
-        margin: 0 0 12px;
+        gap: var(--app-space-2);
+        margin: 0 0 var(--app-space-3);
         font-size: 1rem;
         font-weight: 600;
         letter-spacing: -0.01em;
@@ -50,7 +50,7 @@
 
 .recording-detail__program-list {
     display: grid;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -61,7 +61,7 @@
     grid-template-columns: 108px minmax(0, 1fr);
     gap: 14px;
     align-items: baseline;
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     border: 1px solid
         color-mix(
             in srgb,
@@ -73,20 +73,20 @@
 
     time {
         color: var(--mat-sys-on-surface-variant);
-        font-size: 0.82rem;
+        font-size: var(--app-text-sm);
         font-variant-numeric: tabular-nums;
     }
 }
 
 .recording-detail__program-title {
-    font-size: 0.9rem;
+    font-size: var(--app-text-md);
     font-weight: 600;
 }
 
 .recording-detail__program-desc {
-    margin-top: 2px;
+    margin-top: var(--app-space-0-5);
     color: var(--mat-sys-on-surface-variant);
-    font-size: 0.8rem;
+    font-size: var(--app-text-sm);
 }
 
 button[mat-flat-button] {

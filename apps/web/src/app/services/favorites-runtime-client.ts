@@ -4,11 +4,18 @@ import {
     ElectronFavoriteLocalStore,
     favoriteSourceContextsKey,
     favoriteSourceRetirementKey,
+    type FavoriteClientContext,
 } from '@iptvnator/services/favorites-sync';
-import { requestSourceServer } from '@iptvnator/services/source-sync';
+import {
+    requestSourceServer,
+    sourceVerificationRefusal,
+} from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    activePersonalScope,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles';
 import type { RuntimeCapabilitiesService } from '@iptvnator/services';
-import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { readFavoritesConsent } from './favorites-consent-state';
 import { favoritesEnabled } from './favorites-consent';
@@ -27,43 +34,52 @@ export function createFavoritesRuntimeClient(
     if (!instanceId || !consent || !capabilities.supportsFavoritesStorage)
         throw new Error('Favorite storage unavailable');
 
+    const scope = activePersonalScope();
+    const scopeGeneration = personalScopeGeneration();
     const key = favoriteSourceContextsKey(instanceId);
     const retirementKey = favoriteSourceRetirementKey(instanceId);
     const epoch = localStorage.getItem(retirementKey);
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-    const contexts: FavoriteSourceContext[] = Array.isArray(saved)
-        ? saved.filter(
-              (item) =>
-                  item &&
-                  typeof item.sourceId === 'string' &&
-                  typeof item.sourceIncarnation === 'string' &&
-                  ['m3u', 'xtream', 'stalker'].includes(item.provider)
-          )
-        : [];
+    const readContexts = (): FavoriteClientContext[] => {
+        const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+        return Array.isArray(saved)
+            ? saved.filter(
+                  (item) =>
+                      item &&
+                      typeof item.sourceId === 'string' &&
+                      typeof item.sourceIncarnation === 'string' &&
+                      ['m3u', 'xtream', 'stalker'].includes(item.provider)
+              )
+            : [];
+    };
+    const contexts = readContexts();
+    const contextStore = new IndexedDbFavoriteLocalStore(instanceId);
     const local = capabilities.isElectron
         ? new ElectronFavoriteLocalStore(instanceId, (request) =>
               window.electron!.favoritesLocalRequest!(request)
           )
-        : new IndexedDbFavoriteLocalStore(instanceId);
+        : contextStore;
+    const profileActive = () =>
+        sourceConnection()?.instanceId === instanceId &&
+        personalScopeGeneration() === scopeGeneration &&
+        activePersonalScope() === scope &&
+        localStorage.getItem(retirementKey) === epoch;
     const client = new FavoritesSyncClient(local, {
         instanceId,
-        profileActive: () =>
-            sourceConnection()?.instanceId === instanceId &&
-            localStorage.getItem(retirementKey) === epoch,
+        scope,
+        profileActive,
         deviceId: consent.deviceId,
         contexts,
+        readContexts,
+        serializeContexts: (change) => contextStore.serialize(change),
+        contextRefusal: sourceVerificationRefusal,
         request: requestSourceServer,
         consent: () =>
-            sourceConnection()?.instanceId === instanceId && favoritesEnabled()
+            profileActive() && favoritesEnabled()
                 ? readFavoritesConsent()!.generation
                 : null,
         remember: (value) => {
             const serialized = JSON.stringify(value);
-            if (
-                sourceConnection()?.instanceId !== instanceId ||
-                localStorage.getItem(retirementKey) !== epoch
-            )
-                throw new Error('Favorite profile changed');
+            if (!profileActive()) throw new Error('Favorite profile changed');
             localStorage.setItem(key, serialized);
         },
         changed,
@@ -76,7 +92,7 @@ export function createFavoritesRuntimeClient(
         client,
         favoritesEnabled,
         (source) => catalogs.resolve(source),
-        new FavoritesLocalOrder(instanceId, localStorage)
+        new FavoritesLocalOrder(instanceId, localStorage, scope)
     );
     const xtreamAdapter = new FavoritesXtreamAdapter(
         client,

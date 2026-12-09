@@ -1,5 +1,7 @@
 import { createReducer } from '@ngrx/store';
-import { PlaylistActions } from '../actions';
+import { FavoritesActions, PlaylistActions } from '../actions';
+import { playlistReducer } from './index';
+import { selectFavoritesReady } from '../selectors';
 import { playlistsAdapter } from '../playlists.state';
 import { initialState } from '../state';
 import { playlistReducers } from './playlist.reducers';
@@ -8,6 +10,153 @@ import { Channel, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 const reducer = createReducer(initialState, ...playlistReducers);
 
 describe('playlistReducers', () => {
+    it.each([undefined, [], [{ id: 'profile-channel' }]])(
+        'preserves projected history on catalog refresh, history=%j',
+        (recentlyViewed) => {
+            const source = { _id: 'source', recentlyViewed } as Playlist;
+            const loaded = reducer(
+                initialState,
+                PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+            );
+            const raw = {
+                ...source,
+                recentlyViewed: [{ id: 'default-channel' }],
+                playlist: { items: [] },
+            } as Playlist;
+            const refreshed = reducer(
+                loaded,
+                PlaylistActions.updatePlaylist({
+                    playlistId: source._id,
+                    playlist: raw,
+                })
+            );
+            expect(
+                refreshed.playlists.entities[source._id]?.recentlyViewed
+            ).toEqual(recentlyViewed ?? []);
+            expect(raw.recentlyViewed).toEqual([{ id: 'default-channel' }]);
+            const hydrated = reducer(
+                refreshed,
+                PlaylistActions.hydrateSharedPlaylist({
+                    playlistId: source._id,
+                    playlist: raw,
+                })
+            );
+            expect(
+                hydrated.playlists.entities[source._id]?.recentlyViewed
+            ).toEqual(raw.recentlyViewed);
+        }
+    );
+
+    it('clears personal collections synchronously while keeping the shared source selected', () => {
+        const source = {
+            _id: 'source',
+            title: 'Source',
+            favorites: ['channel'],
+            recentlyViewed: [{ id: 'channel' }],
+        } as Playlist;
+        const loaded = reducer(
+            initialState,
+            PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+        );
+        const selected = reducer(
+            loaded,
+            PlaylistActions.setActivePlaylist({ playlistId: source._id })
+        );
+        const switched = reducer(
+            selected,
+            PlaylistActions.personalScopeChanged()
+        );
+        expect(switched.playlists.selectedId).toBe(source._id);
+        expect(switched.playlists.entities[source._id]).toEqual({
+            ...source,
+            favorites: [],
+            recentlyViewed: [],
+        });
+        expect(loaded.playlists.entities[source._id]).toEqual(source);
+    });
+
+    it.each([[[]], [['incoming-channel']]])(
+        'restores mounted favorites edits from the incoming projected inventory: %j',
+        (favorites) => {
+            const source = {
+                _id: 'source',
+                favorites: ['outgoing-channel'],
+            } as Playlist;
+            const channel = {
+                id: 'channel',
+                url: 'https://stream.example/live',
+            } as Channel;
+            let state = playlistReducer(
+                initialState,
+                PlaylistActions.loadPlaylistsSuccess({ playlists: [source] })
+            );
+            state = playlistReducer(
+                state,
+                PlaylistActions.setActivePlaylist({ playlistId: source._id })
+            );
+            state = { ...state, channels: [channel], active: channel };
+            const mounted = state;
+            state = playlistReducer(
+                state,
+                PlaylistActions.personalScopeChanged()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+            expect(
+                playlistReducer(
+                    state,
+                    FavoritesActions.updateFavorites({ channel })
+                )
+            ).toBe(state);
+            state = playlistReducer(
+                state,
+                PlaylistActions.loadPlaylistsFailure()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+            state = playlistReducer(
+                state,
+                PlaylistActions.loadPlaylistsSuccess({
+                    playlists: [{ ...source, favorites }],
+                    authoritative: true,
+                })
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(true);
+            expect(state.channels).toBe(mounted.channels);
+            expect(state.active).toBe(channel);
+            expect(state.channelsLoading).toBe(false);
+            state = playlistReducer(
+                state,
+                FavoritesActions.updateFavorites({ channel })
+            );
+            expect(state.playlists.entities[source._id]?.favorites).toEqual([
+                ...favorites,
+                channel.url,
+            ]);
+            state = playlistReducer(
+                state,
+                FavoritesActions.setFavorites({ channelIds: [channel.url] })
+            );
+            expect(state.playlists.entities[source._id]?.favorites).toEqual([
+                channel.url,
+            ]);
+            state = playlistReducer(
+                state,
+                PlaylistActions.personalScopeChanged()
+            );
+            expect(selectFavoritesReady.projector(state)).toBe(false);
+        }
+    );
+
+    it('keeps ordinary Default bootstrap readiness unchanged', () => {
+        const state = reducer(
+            initialState,
+            PlaylistActions.loadPlaylistsSuccess({
+                playlists: [{ _id: 'source' } as Playlist],
+                authoritative: true,
+            })
+        );
+        expect(state.favoritesReady).toBeUndefined();
+    });
+
     it.each(['url', 'userAgent'] as const)(
         'discards refresh channels captured before a %s edit',
         (field) => {
@@ -42,6 +191,38 @@ describe('playlistReducers', () => {
             ).toBe(state);
         }
     );
+    it('publishes visibility only on the edited source and keeps it through a delayed refresh', () => {
+        const source = {
+            _id: 'synthetic',
+            title: 'Synthetic',
+            playlist: { items: [] },
+        } as unknown as Playlist;
+        const other = { ...source, _id: 'other' };
+        const loaded = reducer(
+            initialState,
+            PlaylistActions.loadPlaylistsSuccess({ playlists: [source, other] })
+        );
+        const hiddenStalkerCategories = { vod: ['one'] };
+        const saved = reducer(
+            loaded,
+            PlaylistActions.stalkerCategoryVisibilitySaved({
+                playlistId: source._id,
+                hiddenStalkerCategories,
+            })
+        );
+        const next = reducer(
+            saved,
+            PlaylistActions.updateManyPlaylists({
+                playlists: [{ ...source, hiddenStalkerCategories: {} }],
+            })
+        );
+        expect(
+            next.playlists.entities[source._id]?.hiddenStalkerCategories
+        ).toEqual(hiddenStalkerCategories);
+        expect(next.playlists.entities[other._id]).toBe(
+            loaded.playlists.entities[other._id]
+        );
+    });
     it('drops removed source metadata without duplicating the active channel payload', () => {
         const before = {
             _id: 'shared',
@@ -191,7 +372,10 @@ describe('playlistReducers', () => {
         const next = reducer(
             withUrl,
             PlaylistActions.updatePlaylistMeta({
-                playlist: { _id: 'file', filePath: '/new/a.m3u' } as PlaylistMeta,
+                playlist: {
+                    _id: 'file',
+                    filePath: '/new/a.m3u',
+                } as PlaylistMeta,
             })
         );
         expect(next.playlists.entities['web']?.url).toBe(

@@ -11,14 +11,19 @@ import {
     viewChild,
     viewChildren,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { SourceActivityService } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     ChannelListItemComponent,
     DialogShellComponent,
+    MenuItemRadioCheckDirective,
+    MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
 import {
     SECOND_STREAM_HISTORY,
@@ -49,6 +54,9 @@ import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
         FormsModule,
         MatButtonModule,
         MatIconModule,
+        MatMenuModule,
+        MenuItemRadioCheckDirective,
+        MenuItemRadioDirective,
         TranslatePipe,
         ChannelListItemComponent,
         DialogShellComponent,
@@ -57,6 +65,7 @@ import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 })
 export class SecondStreamPickerComponent {
     private readonly catalog = inject(SecondStreamCatalogService);
+    private readonly activity = inject(SourceActivityService);
     private readonly dialog =
         inject<
             MatDialogRef<SecondStreamPickerComponent, SecondStreamSelection>
@@ -66,6 +75,11 @@ export class SecondStreamPickerComponent {
     readonly sources = signal<SecondStreamSource[]>([]);
     readonly source = signal(this.dialogData.initialPlaylist ?? '');
     readonly historySource = SECOND_STREAM_HISTORY;
+    readonly sourceName = computed(
+        () =>
+            this.sources().find((entry) => entry.id === this.source())?.name ??
+            ''
+    );
     readonly group = signal<string | null>(null);
     readonly search = signal('');
     readonly loading = signal(true);
@@ -150,6 +164,19 @@ export class SecondStreamPickerComponent {
         this.dialog.beforeClosed().subscribe(cancelRequests);
         inject(DestroyRef).onDestroy(cancelRequests);
         void this.loadSources();
+        this.activity.liveCatalogReplacements$
+            .pipe(takeUntilDestroyed())
+            .subscribe(([sourceId]) => {
+                const source = this.source();
+                if (
+                    !this.closed &&
+                    this.vod.type() === null &&
+                    (!source ||
+                        source === this.historySource ||
+                        source === sourceId)
+                )
+                    void this.reload();
+            });
         effect(() => {
             this.catalog.version();
             untracked(() => {
@@ -191,6 +218,8 @@ export class SecondStreamPickerComponent {
     }
 
     changeSource(id: string): void {
+        // The menu offers the checked source too; picking it keeps the view.
+        if (id === this.source()) return;
         this.vod.reset();
         this.source.set(id);
         this.group.set(null);
@@ -327,9 +356,19 @@ export class SecondStreamPickerComponent {
     }
 
     async choose(row: SecondStreamChannel): Promise<void> {
-        await this.resolve(row.item.uid, this.openSlot(row.item), async () => ({
-            item: row.item,
+        const { item, catalogRevision } = row;
+        if (
+            catalogRevision !== undefined &&
+            catalogRevision !==
+                this.activity.liveCatalogRevision(item.playlistId)
+        ) {
+            await this.reload();
+            return;
+        }
+        await this.resolve(item.uid, this.openSlot(item), async () => ({
+            item,
             playback: await this.catalog.resolve(row),
+            ...(catalogRevision === undefined ? {} : { catalogRevision }),
         }));
     }
 
@@ -347,7 +386,12 @@ export class SecondStreamPickerComponent {
         try {
             const selection = await load();
             if (generation !== this.generation) return;
-            if (!this.catalog.isAllowed(selection.item)) {
+            if (
+                !this.catalog.isAllowed(
+                    selection.item,
+                    selection.catalogRevision
+                )
+            ) {
                 this.error.set('play');
                 return;
             }

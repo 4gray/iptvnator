@@ -16,6 +16,7 @@ import {
     saveSettings,
     test,
 } from './electron-test-fixtures';
+import { chooseSecondStreamSource } from './second-stream-source-picker';
 import {
     getEmbeddedMpvSupport,
     getLatestSession,
@@ -117,7 +118,7 @@ function frameChanged(previous: Buffer, current: Buffer): boolean {
     return changed > current.length / 100;
 }
 
-test('@playback @electron four frame-copy views retain their sessions through grid layout and recovery', async ({
+test('@playback @electron @embedded-mpv four frame-copy views retain their sessions through grid layout and recovery', async ({
     dataDir,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -252,9 +253,7 @@ test('@playback @electron four frame-copy views retain their sessions through gr
         };
         const choose = async (slot: number, name = title(slot)) => {
             const dialog = picker(slot);
-            await dialog
-                .getByLabel('Playlist', { exact: true })
-                .selectOption({ label: 'synthetic-grid' });
+            await chooseSecondStreamSource(dialog, 'synthetic-grid');
             await dialog
                 .getByTestId('channel-item')
                 .filter({

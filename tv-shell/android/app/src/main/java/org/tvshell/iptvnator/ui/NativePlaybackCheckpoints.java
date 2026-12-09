@@ -41,9 +41,13 @@ final class NativePlaybackCheckpoints {
         try {
             JSONObject content = new JSONObject(checkpoint.getString("content", ""));
             String origin = checkpoint.getString("origin");
-            String key = new JSONArray()
+            JSONArray parts = new JSONArray()
                 .put(origin).put(content.getString("profile")).put(content.getString("playlistId"))
-                .put(content.getString("contentType")).put(content.getLong("contentXtreamId")).toString();
+                .put(content.getString("contentType")).put(content.getLong("contentXtreamId"));
+            // A profile's checkpoint gets its own row; the Default keeps its historic key.
+            String scope = content.optString("personalScope", null);
+            if (NativeCheckpointMetadata.ownsKey(scope)) parts.put(scope);
+            String key = parts.toString();
             JSONObject previous = read(storage.getString(key, null));
             long savedAt = checkpoint.getLong("savedAt");
             if (previous != null && previous.optLong("savedAt") >= savedAt) return;

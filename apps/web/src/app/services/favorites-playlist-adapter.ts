@@ -1,10 +1,15 @@
 import type { FavoritesLocalOrder } from './favorites-local-order';
 import type { Playlist } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import {
     favoriteReferenceKey,
     m3uFavoriteReference,
     type FavoriteEntry,
 } from '@iptvnator/shared/interfaces/favorites-sync';
+import {
+    activePersonalScope,
+    ProfileStateUnavailableError,
+} from '@iptvnator/services/profiles';
 import {
     captureFavoriteOwner,
     FavoriteSupersededError,
@@ -47,12 +52,28 @@ export class FavoritesPlaylistAdapter {
         }
         return { items, unresolved };
     }
+    /** The playlist's own favorites are the household's; a profile starts from an empty base. */
+    private base<T extends Playlist>(playlist: T): T {
+        return this.client.scope === DEFAULT_PERSONAL_SCOPE
+            ? playlist
+            : { ...playlist, favorites: [] };
+    }
     async project<T extends Playlist>(playlist: T): Promise<T> {
         if (!playlist || playlist.serverUrl) return playlist;
+        const scope = activePersonalScope();
+        const result = await this.projectFavorites(playlist);
+        if (activePersonalScope() !== scope)
+            throw new FavoriteSupersededError();
+        return result;
+    }
+    private async projectFavorites<T extends Playlist>(
+        playlist: T
+    ): Promise<T> {
+        const base = this.base(playlist);
         const entries = await this.client.entries(playlist._id);
         const localOrder = this.order?.read(playlist._id) ?? [];
-        if (!entries.length && !localOrder.length) return playlist;
-        const source = await this.catalog(playlist);
+        if (!entries.length && !localOrder.length) return base;
+        const source = await this.catalog(base);
         const local = await this.local(source);
         const mapped = new Map(
             local.items.map((item) => [
@@ -60,7 +81,7 @@ export class FavoritesPlaylistAdapter {
                 item.resolvedUrl ?? item.original,
             ])
         );
-        const unresolved = (playlist.favorites ?? []).filter(
+        const unresolved = (base.favorites ?? []).filter(
             (original) =>
                 !local.items.some((item) => item.original === original)
         );
@@ -93,7 +114,7 @@ export class FavoritesPlaylistAdapter {
                     (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity)
             )
             .map(([, item]) => item);
-        return { ...playlist, favorites: [...favorites, ...unresolved] };
+        return { ...base, favorites: [...favorites, ...unresolved] };
     }
     private m3uUrls(
         source: Playlist,
@@ -156,10 +177,14 @@ export class FavoritesPlaylistAdapter {
         ) => Promise<void>
     ): Promise<Playlist> {
         const enabled = this.enabled();
-        // Verify a new source before set() creates its context in the middle of this action.
+        // Prepare the local source namespace before capturing this action's owner.
         if (enabled && !this.client.contexts.has(playlist._id)) {
             const generation = this.client.generation();
-            const context = await this.client.context(playlist._id, generation);
+            const context = await this.client.prepareSource(
+                playlist._id,
+                playlist.portalUrl ? 'stalker' : 'm3u',
+                generation
+            );
             this.client.current(generation);
             if (
                 this.client.contexts.get(playlist._id)?.sourceIncarnation !==
@@ -213,6 +238,9 @@ export class FavoritesPlaylistAdapter {
         );
         let retained = playlist;
         if (JSON.stringify(unknownBefore) !== JSON.stringify(unknownAfter)) {
+            // Unresolved legacy entries live in the household's playlist document.
+            if (this.client.scope !== DEFAULT_PERSONAL_SCOPE)
+                throw new ProfileStateUnavailableError();
             if (!persistLocal)
                 throw new Error('Local favorite persistence unavailable');
             const favorites = [
