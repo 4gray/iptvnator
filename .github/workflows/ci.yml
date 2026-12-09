@@ -54,6 +54,9 @@ jobs:
             # payload, so applying `no-release-note` or `cross-platform-e2e`
             # and re-running works without a new push. Policy lives in
             # unit-tested scripts, not in workflow bash.
+            # `cross-platform-e2e` is the only way a PR gets the macOS and
+            # Windows E2E shards; without it PR E2E stays on Ubuntu and the
+            # full matrix runs after the merge on master.
             - name: Require a release note for user-visible changes
               if: github.event_name == 'pull_request'
               env:

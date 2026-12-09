@@ -347,9 +347,13 @@ body.dark-theme {
     );
 }
 
-// Reserve room for active bottom controls, including wrapped save buttons on
-// narrow settings panes and settings toasts that already clear the save bar.
-body:has(.unsaved-bar, .mat-mdc-snack-bar-container)
+// Reserve room for active bottom controls, including connection recovery,
+// wrapped save buttons and settings toasts that already clear the save bar.
+body:has(
+        .unsaved-bar,
+        .mat-mdc-snack-bar-container,
+        app-source-sync-status section
+    )
     app-pwa-update-notification {
     --pwa-update-bottom-clearance: 96px;
 

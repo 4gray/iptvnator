@@ -268,6 +268,32 @@ left without reviewable files (Greptile ignores Markdown-only changes) does not
 block the other one. Say which reviewer did not run; do not install a CLI, sign
 in or onboard an account on the maintainer's behalf.
 
+## Screenshots in pull requests
+
+A pull request that changes anything visible (layout, styling, copy, icons,
+dialogs, states) includes at least one screenshot of the changed screen. Show
+the before and after state when that makes the change easier to judge.
+
+- Set the app language to English (**Settings > Language**) before capturing.
+- Capture only synthetic data from the local mock servers. Never capture a real
+  provider, playlist, account, source name, channel or title, even if it is
+  your own. Check every visible field, list row, URL and toast before
+  attaching.
+- Xtream: start the [Xtream mock](../../apps/xtream-mock-server/README.md#quick-start)
+  (`pnpm run serve:marketing-demo` or `pnpm run serve:marketing-demo:web`) and
+  add host `http://localhost:3211` with the `marketing` / `marketing`
+  credentials. Other fixture accounts are listed under
+  [mock scenarios](../architecture/xtream-mock-server.md#scenarios).
+- Stalker: start the [Stalker mock](../../apps/stalker-mock-server/README.md#quick-start)
+  and add `http://localhost:3210/portal.php` with one of its scenario MACs.
+- M3U: import `http://localhost:3211/playlist.m3u` from the
+  [M3U fixture endpoint](../architecture/xtream-mock-server.md#m3u-fixture-endpoint).
+- Seeded dashboards and artwork: the [cinematic demo](cinematic-demo.md).
+  TV app screens: [synthetic TV screenshots](tv-development.md#synthetic-screenshots).
+- Attach images to the PR description; do not commit them to the repository.
+  If your tooling cannot upload images to GitHub, say so in the PR and hand the
+  files to the maintainer instead of skipping the screenshot.
+
 ## CI failure triage and cancellation
 
 When monitoring an authorized PR task, stop obsolete validation work only after
@@ -297,8 +323,8 @@ gh run cancel "$run_id" --repo "$repository"
 ```
 
 This cancels a whole workflow run, not an individual step. Allow only the CI
-validation workflow (`ci.yml`, including its reusable E2E jobs) and CodeQL
-(`codeql-analysis.yml`) under this procedure. Never cancel master/push, tag,
+validation workflow (`ci.yml`, including its reusable E2E jobs)
+under this procedure. Never cancel master/push, tag,
 release, deployment, package/image/APK publication, manual runs, or another PR.
 In particular, `build-and-make.yaml` publishes rolling drafts even on PRs and
 is outside this rule. Do not use `--force` or cancel every run on a branch.
