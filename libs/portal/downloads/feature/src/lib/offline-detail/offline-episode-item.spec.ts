@@ -31,6 +31,7 @@ describe('toOfflineEpisodeItem', () => {
                     plot: 'A beacon answers.',
                     stillUrl: 'https://images.example.test/s1e2.jpg',
                 },
+                stillUrl: 'https://images.example.test/s1e2.jpg',
             })
         );
 
@@ -62,6 +63,7 @@ describe('toOfflineEpisodeItem', () => {
                     episodeNumber: 0,
                     stillUrl: '  ',
                 },
+                stillUrl: '  ',
             } as Partial<DownloadOfflineEpisode>)
         );
 
@@ -70,6 +72,23 @@ describe('toOfflineEpisodeItem', () => {
         expect(mapped.label).toBe('S??E?? Northwind - S01E02');
         expect(mapped.numberLabel).toBe('?');
         expect(mapped.hasStill).toBe(false);
+    });
+
+    it('shows the cached still rather than the stored remote URL', () => {
+        const cached = `iptvnator-artwork://image/${'a'.repeat(64)}`;
+        const mapped = toOfflineEpisodeItem(
+            row({
+                episodeMetadata: {
+                    seasonNumber: 1,
+                    episodeNumber: 2,
+                    stillUrl: 'https://images.example.test/s1e2.jpg',
+                },
+                stillUrl: cached,
+            })
+        );
+
+        expect(mapped.episode.info.movie_image).toBe(cached);
+        expect(mapped.hasStill).toBe(true);
     });
 });
 

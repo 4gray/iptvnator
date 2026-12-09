@@ -386,8 +386,9 @@ available after restart and after the source archive expires.
   play action both open the local file; "Available offline" and the file size
   follow the meta, and the overflow menu holds Show in folder. Watched toggles,
   progress and Episode info are hidden because local playback runs in the OS
-  player and records no position. Stills are the stored remote URLs; without a
-  network they fall back to the dimmed thumbnail.
+  player and records no position. Stills use the episode's `stillUrl`: the
+  cached copy once its artwork is on disk, otherwise the stored remote URL;
+  a still that fails to load falls back to the dimmed thumbnail.
 - `View in portal` resolves an exact category/item route for Xtream. For
   Stalker it accepts a matching recently-viewed snapshot only when its raw
   movie/regular-series/VOD-series markers agree with the download type, so
