@@ -22,6 +22,10 @@ import type {
     DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
+import {
+    offlineArtworkLookup,
+    offlineArtworkUrl,
+} from './download-offline-artwork';
 
 @Component({
     selector: 'app-download-library',
@@ -103,9 +107,12 @@ export class DownloadLibraryComponent {
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
         const raw =
             entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
-        return raw?.trim() && !this.failedArtwork().has(entity.key)
-            ? raw
-            : undefined;
+        const lookup = offlineArtworkLookup(
+            entity.kind === 'series' ? entity.members : [entity.item]
+        );
+        return this.failedArtwork().has(entity.key)
+            ? undefined
+            : offlineArtworkUrl(raw, lookup);
     }
 
     protected markArtworkFailed(

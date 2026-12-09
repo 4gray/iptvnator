@@ -568,6 +568,42 @@ describe('DownloadLibraryComponent', () => {
         }
     });
 
+    it('shows cached offline posters for movies and grouped series', async () => {
+        const cachedMovie = `iptvnator-artwork://image/${'a'.repeat(64)}`;
+        const cachedSeries = `iptvnator-artwork://image/${'b'.repeat(64)}`;
+        fixture.componentRef.setInput('entities', [
+            {
+                ...ENTITIES[0],
+                item: {
+                    ...MOVIE,
+                    offlineArtwork: { [MOVIE.posterUrl ?? '']: cachedMovie },
+                },
+            },
+            {
+                ...SERIES,
+                members: [
+                    SERIES_MEMBERS[0],
+                    {
+                        ...SERIES_MEMBERS[1],
+                        offlineArtwork: {
+                            [SERIES.posterUrl ?? '']: cachedSeries,
+                        },
+                    },
+                ],
+            },
+            ENTITIES[2],
+        ]);
+        await fixture.whenStable();
+
+        const source = (testId: string) =>
+            (byTestId(testId).querySelector('img') as HTMLImageElement).src;
+        expect(source('download-library-movie-9')).toBe(cachedMovie);
+        expect(source('download-library-series-77')).toBe(cachedSeries);
+        expect(source('download-library-episode-21')).toBe(
+            FALLBACK_EPISODE.posterUrl
+        );
+    });
+
     it('replaces broken artwork with one semantic placeholder', async () => {
         const card = byTestId('download-library-episode-21');
         const image = card.querySelector('img') as HTMLImageElement;

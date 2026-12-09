@@ -15,6 +15,11 @@ import {
     getDownloadFileAvailabilityWithTimeoutAsync,
 } from './download-file-availability';
 import { updateDownloadMetadataRequest } from './download-metadata-update';
+import {
+    getDownloadArtworkCache,
+    scheduleDownloadArtworkReconcile,
+} from './download-artwork-runtime';
+import type { DownloadArtworkRow } from './download-artwork-references';
 import { isDownloadMediaFile } from './download-media-file';
 import {
     resumeDownloadRequest,
@@ -171,9 +176,20 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('DOWNLOADS_REMOVE', (_event, downloadId: number) =>
-    removeDownloadRequest(downloadId)
-);
+ipcMain.handle('DOWNLOADS_REMOVE', async (_event, downloadId: number) => {
+    const result = await removeDownloadRequest(downloadId);
+    if (result.success) scheduleDownloadArtworkReconcile();
+    return result;
+});
+
+/** Adds `offlineArtwork` (remote URL → cached local URL) to a list item. */
+async function withOfflineArtwork<T extends DownloadArtworkRow>(
+    item: T
+): Promise<T & { offlineArtwork?: Record<string, string> }> {
+    const offlineArtwork =
+        await getDownloadArtworkCache().localArtworkFor(item);
+    return offlineArtwork ? { ...item, offlineArtwork } : item;
+}
 
 ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
     try {
@@ -184,7 +200,12 @@ ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
                   .where(eq(schema.downloads.playlistId, playlistId))
                   .orderBy(schema.downloads.createdAt)
             : query.orderBy(schema.downloads.createdAt));
-        return Promise.all(rows.map((row) => decorateDownloadItemAsync(row)));
+        getDownloadArtworkCache().scheduleIfStale();
+        return Promise.all(
+            rows.map(async (row) =>
+                withOfflineArtwork(await decorateDownloadItemAsync(row))
+            )
+        );
     } catch (error) {
         console.error('[Downloads] Error getting download list:', error);
         throw error;
@@ -199,7 +220,11 @@ ipcMain.handle('DOWNLOADS_GET', async (_event, downloadId: number) => {
             .from(schema.downloads)
             .where(eq(schema.downloads.id, downloadId))
             .limit(1);
-        return result[0] ? await decorateDownloadItemAsync(result[0]) : null;
+        return result[0]
+            ? await withOfflineArtwork(
+                  await decorateDownloadItemAsync(result[0])
+              )
+            : null;
     } catch (error) {
         console.error('[Downloads] Error getting download:', error);
         throw error;
@@ -212,7 +237,14 @@ ipcMain.handle(
         _event,
         downloadId: number,
         metadataSnapshot: DownloadMetadataSnapshot
-    ) => updateDownloadMetadataRequest(downloadId, metadataSnapshot)
+    ) => {
+        const result = await updateDownloadMetadataRequest(
+            downloadId,
+            metadataSnapshot
+        );
+        if (result.success) scheduleDownloadArtworkReconcile();
+        return result;
+    }
 );
 
 ipcMain.handle('DOWNLOADS_GET_DEFAULT_FOLDER', async () => {
@@ -271,8 +303,15 @@ ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
         : { error, success: false };
 });
 
-ipcMain.handle('DOWNLOADS_CLEAR_COMPLETED', (_event, playlistId?: string) =>
-    clearCompletedDownloadsRequest(playlistId)
+ipcMain.handle(
+    'DOWNLOADS_CLEAR_COMPLETED',
+    async (_event, playlistId?: string) => {
+        try {
+            return await clearCompletedDownloadsRequest(playlistId);
+        } finally {
+            scheduleDownloadArtworkReconcile();
+        }
+    }
 );
 
-export { resetStaleDownloads, setMainWindow };
+export { resetStaleDownloads, scheduleDownloadArtworkReconcile, setMainWindow };

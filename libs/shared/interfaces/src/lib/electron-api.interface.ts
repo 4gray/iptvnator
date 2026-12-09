@@ -726,6 +726,12 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /**
+     * Derived at read time, never persisted: remote artwork URL → app-owned
+     * `iptvnator-artwork:` URL for images cached for offline display. The
+     * snapshot keeps remote URLs; renderers map them only for display.
+     */
+    offlineArtwork?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
