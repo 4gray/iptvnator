@@ -34,7 +34,6 @@ import {
     WatchedHistoryComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
-    CollectionScope,
     PortalProvider,
     queryParamSignal,
     SeriesResumeTarget,
@@ -235,7 +234,6 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 [enableFavoriteFolders]="mode() === 'favorites'"
                 [playlistId]="collectionPlaylistId()"
                 [portalType]="collectionPortalType()"
-                [defaultScope]="effectiveDefaultScope()"
                 [showWatchedTab]="isRecent()"
                 (watchedTabSelected)="selectWatchedTab($event)"
                 [alternateContent]="watchedExpanded() ? watchedFull : null"
@@ -269,6 +267,10 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                     [hasMore]="watched.hasMore()"
                     (itemSelected)="collection.onGridItemSelected($event)"
                     (loadMoreRequested)="loadMoreWatched()"
+                    [favoriteUids]="collection.favoriteUidSet()"
+                    [ensureFavorite]="collection.header.ensureFavorite"
+                    (removeItem)="collection.onRemoveItem($event)"
+                    (favoriteToggled)="collection.onFavoriteToggled($event)"
                 />
             </ng-template>
         }
@@ -285,7 +287,6 @@ export class GlobalCollectionRouteComponent {
     private readonly collection = viewChild(UnifiedCollectionPageComponent);
 
     readonly mode = input<CollectionMode>('favorites');
-    readonly defaultScope = input<CollectionScope | undefined>(undefined);
     readonly isRecent = computed(() => this.mode() === 'recent');
     private readonly view = queryParamSignal(this.route, 'view');
     private readonly scopeParam = queryParamSignal(this.route, 'scope');
@@ -327,11 +328,6 @@ export class GlobalCollectionRouteComponent {
                   )
                 : undefined;
         }
-    );
-    readonly effectiveDefaultScope = computed<CollectionScope>(() =>
-        !this.isRecent() && this.collectionPlaylistId()
-            ? 'playlist'
-            : (this.defaultScope() ?? 'all')
     );
     readonly watched = createWatchedHistory({
         active: this.watchedExpanded,

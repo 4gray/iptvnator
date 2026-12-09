@@ -186,32 +186,24 @@ test.describe('Electron segmented controls', () => {
             const contentToggle = header.locator(
                 '.content-toggle:not(.toggle-placeholder)'
             );
-            const scopeToggle = header.locator(
-                '.scope-toggle:not(.toggle-placeholder)'
-            );
-            for (const toggle of [contentToggle, scopeToggle]) {
-                await expect(toggle).toBeVisible({ timeout: 20_000 });
-                await expect
-                    .poll(() => frame(toggle))
-                    .toEqual({
-                        height: 32,
-                        radius: '10px',
-                    });
-            }
+            await expect(contentToggle).toBeVisible({ timeout: 20_000 });
+            await expect
+                .poll(() => frame(contentToggle))
+                .toEqual({
+                    height: 32,
+                    radius: '10px',
+                });
             const unchosen =
                 '.mat-button-toggle:not(.mat-button-toggle-checked)';
             const unchosenContent = contentToggle.locator(unchosen);
             await expect(unchosenContent).toHaveCount(2);
-            await expectUnchosenLegible(page, [
-                ...(await unchosenContent.all()),
-                scopeToggle.locator(unchosen),
-            ]);
+            await expectUnchosenLegible(page, await unchosenContent.all());
             // A Material group wraps its toggles the same way.
-            await scopeToggle.evaluate((element) => {
-                (element as HTMLElement).style.width = '120px';
+            await contentToggle.evaluate((element) => {
+                (element as HTMLElement).style.width = '180px';
             });
-            expect(await segmentsOutside(scopeToggle)).toEqual([]);
-            await scopeToggle.evaluate((element) => {
+            expect(await segmentsOutside(contentToggle)).toEqual([]);
+            await contentToggle.evaluate((element) => {
                 (element as HTMLElement).style.width = '';
             });
 

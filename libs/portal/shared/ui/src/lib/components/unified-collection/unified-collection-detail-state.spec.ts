@@ -1,10 +1,10 @@
+import { SettingsStore } from '@iptvnator/services';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
     getGlobalFavoriteNavigation,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
-    ScopeToggleService,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
@@ -154,8 +154,8 @@ describe('dashboard favorite detail handoff', () => {
                         },
                     },
                     {
-                        provide: ScopeToggleService,
-                        useValue: { getScope: () => signal('playlist') },
+                        provide: SettingsStore,
+                        useValue: { collectionScope: signal('switch') },
                     },
                 ],
             });
@@ -175,9 +175,7 @@ describe('dashboard favorite detail handoff', () => {
             const detail = TestBed.runInInjectionContext(() => {
                 const history = new CollectionViewStateHistory();
                 const scope = createCollectionScopeState({
-                    scopeKey: signal('favorites'),
                     playlistId: signal('active-A'),
-                    defaultScope: signal('playlist'),
                     historyScope: computed(() => history.current()?.scope),
                 });
                 return createCollectionDetailState({

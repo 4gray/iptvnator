@@ -443,6 +443,7 @@
         "COVERS": "الأغلفة",
         "CARD_STARTUP": "بدء التشغيل",
         "CARD_CHANNELS": "القنوات",
+        "CARD_COLLECTIONS": "المفضلة والتاريخ",
         "CARD_PLAYER": "المشغّل",
         "CARD_WATCHING": "المشاهدة",
         "CARD_XTREAM": "Xtream",
@@ -637,6 +638,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "خلي شريط حالة المشغل الخارجي ظاهر في الأسفل ديال مساحة العمل على سطح المكتب.",
         "STRIP_COUNTRY_PREFIX": "حيد بادئات البلد من أسماء القنوات",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "كيحيد بادئات البلد/المجموعة بحال \"US | \" ولا \"UK - \" من أسماء قنوات البث المباشر فكامل التطبيق.",
+        "COLLECTION_SCOPE": "المصادر فالمفضلة والتاريخ",
+        "COLLECTION_SCOPE_DESCRIPTION": "المفضلة واللي تشاف مؤخرا واللي تشاف يقدرو يبينو ديما كاع المصادر، ولا يحطو فالراس مفتاح «هاد المصدر / كاع المصادر» ملي يكون شي مصدر محلول.",
+        "COLLECTION_SCOPE_ALL": "ديما كاع المصادر",
+        "COLLECTION_SCOPE_SWITCH": "مفتاح فالراس",
         "VERSION_DESCRIPTION": "الإصدار الحالي ديال التطبيق",
         "ABOUT_SUBTITLE": "الإصدار، روابط المشروع، وطرق دعم IPTVnator.",
         "EMBEDDED_MPV_NOTICE_TITLE": "وقت تشغيل MPV المدمج",
@@ -2041,6 +2046,7 @@
             "HIDE_LISTS": "خبّي الليستات",
             "NEW_LIST": "ليستة جديدة",
             "NEW_LIST_ELLIPSIS": "ليستة جديدة…",
+            "ADD_TO_LIST": "زيد للائحة",
             "NEW_LIST_SUBTITLE": "الليستة الجديدة غادي تكون خاوية",
             "ALL_MOVIES": "كاع الأفلام",
             "ALL_SERIES": "كاع المسلسلات",
@@ -2057,7 +2063,7 @@
             "NAME_TOO_LONG": "سمية الليستة ماتفوتش 100 حرف.",
             "SAVE_FAILED": "ماقدرناش نسجلو التبديلات ديال الليستة. عاود جرّب.",
             "EMPTY_LIST": "مازال والو فهاد الليستة",
-            "EMPTY_LIST_HINT": "زيد العناوين بالبوطونة ديال العلامة على الأفيش."
+            "EMPTY_LIST_HINT": "زيد العناوين ب«زيد للائحة» فالقائمة ⋮ ديال الملصق."
         },
         "FAVORITES_ONLY": "المفضلة فقط",
         "SORT_CUSTOM": "ترتيب مخصص",
@@ -2416,7 +2422,8 @@
             "NO_ITEMS_BODY": "ضغط على القلب ديال أي قناة ولا فيلم ولا سلسلة باش تحفظها هنا.",
             "PLAYLIST_EMPTY_TITLE": "ما كاين حتى مفضل فهاد قائمة التشغيل",
             "PLAYLIST_EMPTY_BODY": "يمكن كاينين فقوائم التشغيل الأخرى. دوز لـ«جميع قوائم التشغيل» باش تشوفهم.",
-            "UNKNOWN_CHANNEL": "غير معروف"
+            "UNKNOWN_CHANNEL": "غير معروف",
+            "ITEM_ACTIONS": "إجراءات خرين لـ {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تفرّجتي فيه",

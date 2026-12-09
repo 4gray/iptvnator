@@ -36,6 +36,8 @@ export function reportsPlaybackFailures(
     );
 }
 
+export type CollectionScopeSetting = 'all' | 'switch';
+
 export enum StartupBehavior {
     FirstView = 'first-view',
     RestoreLastView = 'restore-last-view',
@@ -286,6 +288,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * Favorites, Recently viewed and Watched: always every source (default),
+     * or a "This source / All sources" switch in their header while a source
+     * is open. A link that names a scope, such as "See all", wins.
+     */
+    collectionScope?: CollectionScopeSetting;
     /** Live EPG panel layout: horizontal timeline (default) or vertical list */
     epgViewMode?: EpgViewMode;
     /**

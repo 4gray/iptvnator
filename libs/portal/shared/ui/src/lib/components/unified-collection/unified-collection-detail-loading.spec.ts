@@ -5,11 +5,10 @@ import { provideRouter } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import { DialogService } from '@iptvnator/ui/components';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
-    ScopeToggleService,
     UnifiedCollectionItem,
     WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
@@ -65,8 +64,8 @@ describe('collection detail handoff loading', () => {
                     useValue: { supportsEpg: false },
                 },
                 {
-                    provide: ScopeToggleService,
-                    useValue: { getScope: () => signal('all') },
+                    provide: SettingsStore,
+                    useValue: { collectionScope: signal('all') },
                 },
                 {
                     provide: WorkspaceViewCommandService,

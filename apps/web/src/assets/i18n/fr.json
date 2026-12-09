@@ -443,6 +443,7 @@
         "COVERS": "Affiches",
         "CARD_STARTUP": "Démarrage",
         "CARD_CHANNELS": "Chaînes",
+        "CARD_COLLECTIONS": "Favoris et historique",
         "CARD_PLAYER": "Lecteur",
         "CARD_WATCHING": "Visionnage",
         "CARD_XTREAM": "Xtream",
@@ -637,6 +638,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Garde la barre d'état du lecteur externe visible en bas de l'espace de travail sur ordinateur.",
         "STRIP_COUNTRY_PREFIX": "Retirer les préfixes de pays des noms de chaînes",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Supprime les préfixes de pays ou de groupe comme \"US | \" ou \"UK - \" des noms des chaînes en direct dans toute l'application.",
+        "COLLECTION_SCOPE": "Sources dans les favoris et l’historique",
+        "COLLECTION_SCOPE_DESCRIPTION": "Les favoris, Vus récemment et Vus peuvent toujours afficher toutes les sources ou proposer, quand une source est ouverte, un sélecteur « Cette source / Toutes les sources » dans leur en-tête.",
+        "COLLECTION_SCOPE_ALL": "Toujours toutes les sources",
+        "COLLECTION_SCOPE_SWITCH": "Sélecteur dans l’en-tête",
         "VERSION_DESCRIPTION": "Version actuelle de l'application",
         "ABOUT_SUBTITLE": "Version, liens du projet et façons de soutenir IPTVnator.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Runtime MPV intégré",
@@ -2041,6 +2046,7 @@
             "HIDE_LISTS": "Masquer les listes",
             "NEW_LIST": "Nouvelle liste",
             "NEW_LIST_ELLIPSIS": "Nouvelle liste…",
+            "ADD_TO_LIST": "Ajouter à une liste",
             "NEW_LIST_SUBTITLE": "La nouvelle liste sera vide",
             "ALL_MOVIES": "Tous les films",
             "ALL_SERIES": "Toutes les séries",
@@ -2057,7 +2063,7 @@
             "NAME_TOO_LONG": "Un nom de liste ne peut pas dépasser 100 caractères.",
             "SAVE_FAILED": "Impossible d'enregistrer les modifications de la liste. Réessayez.",
             "EMPTY_LIST": "Cette liste est encore vide",
-            "EMPTY_LIST_HINT": "Ajoutez des titres avec le bouton signet d'une affiche."
+            "EMPTY_LIST_HINT": "Ajoutez des titres avec « Ajouter à une liste » dans le menu ⋮ d'une affiche."
         },
         "FAVORITES_ONLY": "Favoris uniquement",
         "SORT_CUSTOM": "Ordre personnalisé",
@@ -2416,7 +2422,8 @@
             "NO_ITEMS_BODY": "Touchez l’icône cœur sur une chaîne, un film ou une série pour l’enregistrer ici.",
             "PLAYLIST_EMPTY_TITLE": "Aucun favori dans cette liste de lecture",
             "PLAYLIST_EMPTY_BODY": "Vos autres listes de lecture en contiennent peut-être. Passez à « Toutes les listes de lecture » pour les voir.",
-            "UNKNOWN_CHANNEL": "Inconnu"
+            "UNKNOWN_CHANNEL": "Inconnu",
+            "ITEM_ACTIONS": "Plus d'actions pour {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Visionnés",

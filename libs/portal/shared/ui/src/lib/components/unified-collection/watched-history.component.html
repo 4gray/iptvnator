@@ -14,7 +14,18 @@
                         [allowPostersOnly]="false"
                         [showTypeBadge]="false"
                         (cardClick)="itemSelected.emit(item)"
-                    />
+                    >
+                        <app-collection-item-actions
+                            contentCardAction
+                            mode="recent"
+                            [item]="item"
+                            [lists]="lists"
+                            [favorite]="favoriteUids().has(item.uid)"
+                            [ensureFavorite]="ensureFavorite()"
+                            (remove)="removeItem.emit(item)"
+                            (favoriteToggled)="favoriteToggled.emit(item)"
+                        />
+                    </app-content-card>
                 }
             </div>
         } @else if (!loading()) {

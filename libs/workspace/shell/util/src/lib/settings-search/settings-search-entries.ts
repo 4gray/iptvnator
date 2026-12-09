@@ -57,6 +57,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['channel name', 'country', 'prefix', 'tag'],
     },
     {
+        id: 'collection-scope',
+        section: 'general',
+        labelKey: 'SETTINGS.COLLECTION_SCOPE',
+        descriptionKey: 'SETTINGS.COLLECTION_SCOPE_DESCRIPTION',
+        keywords: ['favorites', 'recent', 'history', 'watched', 'sources'],
+    },
+    {
         id: 'portal-connectivity-guard',
         section: 'general',
         labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',

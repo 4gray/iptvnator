@@ -7,11 +7,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { DialogService } from '@iptvnator/ui/components';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import {
-    ScopeToggleService,
-    WorkspaceViewCommandService,
-} from '@iptvnator/portal/shared/util';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { WorkspaceViewCommandService } from '@iptvnator/portal/shared/util';
 import {
     FavoriteChannelFoldersService,
     UnifiedFavoritesDataService,
@@ -26,9 +23,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: `
-        <ng-content select="[unifiedLiveEmpty]" />
-    `,
+    template: ` <ng-content select="[unifiedLiveEmpty]" /> `,
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();
@@ -100,11 +95,8 @@ describe('collection playlist-scope empty state', () => {
                     },
                 },
                 {
-                    provide: ScopeToggleService,
-                    useValue: {
-                        getScope: () => signal('all'),
-                        setScope: jest.fn(),
-                    },
+                    provide: SettingsStore,
+                    useValue: { collectionScope: signal('switch') },
                 },
                 {
                     provide: FavoriteChannelFoldersService,
@@ -147,7 +139,6 @@ describe('collection playlist-scope empty state', () => {
         fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
         fixture.componentRef.setInput('mode', 'favorites');
         fixture.componentRef.setInput('portalType', 'm3u');
-        fixture.componentRef.setInput('defaultScope', 'playlist');
     });
 
     async function render(): Promise<void> {
@@ -303,9 +294,7 @@ describe('collection playlist-scope empty state', () => {
         expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
         expect(
             document.activeElement
-                ?.closest(
-                    '.collection-header .scope-toggle mat-button-toggle'
-                )
+                ?.closest('.collection-header .scope-toggle mat-button-toggle')
                 ?.getAttribute('value')
         ).toBe('all');
         fixture.nativeElement.remove();

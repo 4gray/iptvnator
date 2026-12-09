@@ -443,6 +443,7 @@
         "COVERS": "カバー",
         "CARD_STARTUP": "起動",
         "CARD_CHANNELS": "チャンネル",
+        "CARD_COLLECTIONS": "お気に入りと履歴",
         "CARD_PLAYER": "プレーヤー",
         "CARD_WATCHING": "視聴",
         "CARD_XTREAM": "Xtream",
@@ -637,6 +638,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "デスクトップでワークスペース下部に外部プレーヤーのステータスバーを表示し続けます。",
         "STRIP_COUNTRY_PREFIX": "チャンネル名から国名プレフィックスを削除",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "アプリ全体で、ライブチャンネル名から \"US | \" や \"UK - \" のような国／グループのプレフィックスを削除します。",
+        "COLLECTION_SCOPE": "お気に入りと履歴のソース",
+        "COLLECTION_SCOPE_DESCRIPTION": "お気に入り、最近視聴、視聴済みに常にすべてのソースを表示するか、ソースを開いている間はヘッダーに「このソース / すべてのソース」の切り替えを表示します。",
+        "COLLECTION_SCOPE_ALL": "常にすべてのソース",
+        "COLLECTION_SCOPE_SWITCH": "ヘッダーに切り替え",
         "VERSION_DESCRIPTION": "アプリケーションの現在のバージョン",
         "ABOUT_SUBTITLE": "バージョン、プロジェクトのリンク、IPTVnatorをサポートする方法。",
         "EMBEDDED_MPV_NOTICE_TITLE": "組み込みMPVランタイム",
@@ -2041,6 +2046,7 @@
             "HIDE_LISTS": "リストを隠す",
             "NEW_LIST": "新しいリスト",
             "NEW_LIST_ELLIPSIS": "新しいリスト…",
+            "ADD_TO_LIST": "リストに追加",
             "NEW_LIST_SUBTITLE": "新しいリストは空になります",
             "ALL_MOVIES": "すべての映画",
             "ALL_SERIES": "すべてのシリーズ",
@@ -2057,7 +2063,7 @@
             "NAME_TOO_LONG": "リスト名は100文字以内で入力してください。",
             "SAVE_FAILED": "リストの変更を保存できませんでした。もう一度お試しください。",
             "EMPTY_LIST": "このリストにはまだ何もありません",
-            "EMPTY_LIST_HINT": "ポスターのブックマークボタンでタイトルを追加します。"
+            "EMPTY_LIST_HINT": "ポスターの ⋮ メニューの「リストに追加」でタイトルを追加します。"
         },
         "FAVORITES_ONLY": "お気に入りのみ",
         "SORT_CUSTOM": "カスタム順",
@@ -2416,7 +2422,8 @@
             "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
             "PLAYLIST_EMPTY_TITLE": "このプレイリストにお気に入りはありません",
             "PLAYLIST_EMPTY_BODY": "ほかのプレイリストにあるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。",
-            "UNKNOWN_CHANNEL": "不明なチャンネル"
+            "UNKNOWN_CHANNEL": "不明なチャンネル",
+            "ITEM_ACTIONS": "{{name}} のその他の操作"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "視聴済み",

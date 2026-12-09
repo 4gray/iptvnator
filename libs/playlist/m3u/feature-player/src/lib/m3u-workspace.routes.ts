@@ -18,7 +18,6 @@ export function createM3uWorkspaceRoutes(): Route[] {
             data: {
                 mode: 'favorites',
                 portalType: 'm3u',
-                defaultScope: 'playlist',
             },
         },
         {
@@ -28,7 +27,6 @@ export function createM3uWorkspaceRoutes(): Route[] {
             data: {
                 mode: 'recent',
                 portalType: 'm3u',
-                defaultScope: 'playlist',
             },
         },
         {

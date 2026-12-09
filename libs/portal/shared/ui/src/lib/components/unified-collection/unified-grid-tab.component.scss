@@ -1,7 +1,4 @@
 @use '@angular/material' as mat;
-@use '../../../../../../../ui/styles/app-controls' as controls;
-@use '../../../../../../../ui/styles/content-grid' as grid;
-@use '../../../../../../../ui/styles/side-list';
 
 :host {
     display: flex;
@@ -47,66 +44,4 @@
     gap: var(--cover-gap, var(--app-space-4));
     padding: var(--app-space-4);
     align-content: start;
-}
-
-.lists-heading {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: var(--app-space-1);
-    min-height: 32px;
-    padding-block-start: var(--app-space-1-5);
-    padding-inline: var(--app-space-4) var(--app-space-2);
-
-    &:empty {
-        display: none;
-    }
-
-    h2 {
-        @include side-list.row-label;
-        margin: 0;
-        color: var(--app-heading-color);
-        font-size: var(--app-text-md);
-        font-weight: 600;
-    }
-}
-
-.lists-count {
-    @include side-list.row-count;
-    margin-inline-end: auto;
-}
-
-.lists-action {
-    @include controls.ghost-icon-button(32px, 18px);
-    flex: none;
-}
-
-.first-list {
-    @include controls.secondary-button(sm);
-}
-
-// Beside the card's Remove button; visible on hover or focus, and always
-// while the title is in a list so the filled icon says so.
-.lists-button {
-    @include grid.remove-button;
-    right: 36px;
-    opacity: 0;
-    transition: opacity 120ms ease-out;
-
-    &--member,
-    &[aria-expanded='true'],
-    &:focus-visible {
-        opacity: 1;
-    }
-}
-
-app-content-card:hover .lists-button,
-app-content-card:focus-within .lists-button {
-    opacity: 1;
-}
-
-@media (hover: none) {
-    .lists-button {
-        opacity: 1;
-    }
 }

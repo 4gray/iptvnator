@@ -38,6 +38,8 @@ export type FavoriteVodListsView = ReturnType<
  */
 export function createFavoriteVodListsView(options: {
     enabled: Signal<boolean>;
+    /** False keeps the lists out of the shell's rail (menus only). */
+    rail: Signal<boolean>;
     contentType: Signal<CollectionContentType>;
     items: Signal<UnifiedCollectionItem[]>;
 }) {
@@ -54,7 +56,7 @@ export function createFavoriteVodListsView(options: {
         LABELS + '.SAVE_FAILED'
     );
     inject(DestroyRef).onDestroy(() => {
-        if (options.enabled()) panel?.clear('lists');
+        if (options.enabled() && options.rail()) panel?.clear('lists');
     });
 
     const lists = computed(() => (options.enabled() ? store().lists() : []));
@@ -116,7 +118,7 @@ export function createFavoriteVodListsView(options: {
         sidebar.setState('favorite-folders', folded ? 'collapsed' : 'expanded');
         focusAfterRender(
             folded
-                ? '[data-test-id="favorite-show-lists"]'
+                ? '[data-favorite-folder-show]'
                 : '[data-favorite-folder-hide]'
         );
     }
@@ -157,7 +159,7 @@ export function createFavoriteVodListsView(options: {
     }
 
     effect(() => {
-        if (!options.enabled()) return;
+        if (!options.enabled() || !options.rail()) return;
         if (!lists().length) {
             panel?.clear('lists');
             return;
@@ -189,6 +191,8 @@ export function createFavoriteVodListsView(options: {
         ),
         filtered: computed(() => currentId() !== ALL),
         canList: (item: UnifiedCollectionItem) => store().canList(item),
+        inAnyList: (item: UnifiedCollectionItem) =>
+            (membership().get(item.uid) ?? []).length > 0,
         isMember: (item: UnifiedCollectionItem, id: string) =>
             (membership().get(item.uid) ?? []).includes(id),
         listNames: (item: UnifiedCollectionItem) => {

@@ -443,6 +443,7 @@
         "COVERS": "Cover",
         "CARD_STARTUP": "Start",
         "CARD_CHANNELS": "Sender",
+        "CARD_COLLECTIONS": "Favoriten und Verlauf",
         "CARD_PLAYER": "Player",
         "CARD_WATCHING": "Ansehen",
         "CARD_XTREAM": "Xtream",
@@ -637,6 +638,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Zeigt die Statusleiste für externe Player unten im Arbeitsbereich auf dem Desktop an.",
         "STRIP_COUNTRY_PREFIX": "Länderpräfixe aus Sendernamen entfernen",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Entfernt Länder-/Gruppenpräfixe wie \"US | \" oder \"UK - \" aus den Namen von Live-Sendern in der gesamten App.",
+        "COLLECTION_SCOPE": "Quellen in Favoriten und Verlauf",
+        "COLLECTION_SCOPE_DESCRIPTION": "Favoriten, „Zuletzt angesehen“ und „Gesehen“ können immer alle Quellen zeigen oder, solange eine Quelle geöffnet ist, im Kopfbereich einen Umschalter „Diese Quelle / Alle Quellen“ anbieten.",
+        "COLLECTION_SCOPE_ALL": "Immer alle Quellen",
+        "COLLECTION_SCOPE_SWITCH": "Umschalter im Kopfbereich",
         "VERSION_DESCRIPTION": "Aktuelle Version der Anwendung",
         "ABOUT_SUBTITLE": "Version, Projekt-Links und Möglichkeiten, IPTVnator zu unterstützen.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Eingebettete MPV-Laufzeit",
@@ -2041,6 +2046,7 @@
             "HIDE_LISTS": "Listen ausblenden",
             "NEW_LIST": "Neue Liste",
             "NEW_LIST_ELLIPSIS": "Neue Liste…",
+            "ADD_TO_LIST": "Zur Liste hinzufügen",
             "NEW_LIST_SUBTITLE": "Die neue Liste ist leer",
             "ALL_MOVIES": "Alle Filme",
             "ALL_SERIES": "Alle Serien",
@@ -2057,7 +2063,7 @@
             "NAME_TOO_LONG": "Ein Listenname darf höchstens 100 Zeichen lang sein.",
             "SAVE_FAILED": "Die Änderungen an der Liste konnten nicht gespeichert werden. Versuche es erneut.",
             "EMPTY_LIST": "Diese Liste ist noch leer",
-            "EMPTY_LIST_HINT": "Füge Titel mit der Lesezeichen-Schaltfläche auf einem Poster hinzu."
+            "EMPTY_LIST_HINT": "Füge Titel über „Zur Liste hinzufügen“ im ⋮-Menü eines Posters hinzu."
         },
         "FAVORITES_ONLY": "Nur Favoriten",
         "SORT_CUSTOM": "Eigene Reihenfolge",
@@ -2416,7 +2422,8 @@
             "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Herzsymbol, um ihn bzw. sie hier zu speichern.",
             "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Playlist",
             "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists enthalten vielleicht welche. Wechsle zu „Alle Playlists“, um sie zu sehen.",
-            "UNKNOWN_CHANNEL": "Unbekannt"
+            "UNKNOWN_CHANNEL": "Unbekannt",
+            "ITEM_ACTIONS": "Weitere Aktionen für {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Angesehen",

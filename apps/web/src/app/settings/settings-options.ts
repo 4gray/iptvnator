@@ -1,4 +1,5 @@
 import {
+    CollectionScopeSetting,
     CoverSize,
     EpgViewMode,
     StartupBehavior,
@@ -72,6 +73,14 @@ export const SETTINGS_EPG_VIEW_MODE_OPTIONS: EpgViewModeOption[] = [
         icon: 'view_list',
         labelKey: 'SETTINGS.EPG_VIEW_MODE_LIST',
     },
+];
+
+export const SETTINGS_COLLECTION_SCOPE_OPTIONS: readonly {
+    value: CollectionScopeSetting;
+    labelKey: string;
+}[] = [
+    { value: 'all', labelKey: 'SETTINGS.COLLECTION_SCOPE_ALL' },
+    { value: 'switch', labelKey: 'SETTINGS.COLLECTION_SCOPE_SWITCH' },
 ];
 
 export const SETTINGS_STARTUP_BEHAVIOR_OPTIONS: StartupBehaviorOption[] = [

@@ -43,12 +43,6 @@ export async function verifyStalkerOpenInPlaylist(
 
     // Global favorites, all playlists: the row offers the jump.
     await page.goto('/workspace/global-favorites');
-    const allPlaylists = page
-        .locator('.scope-toggle')
-        .getByRole('radio', { name: 'All sources' });
-    if (await allPlaylists.count()) {
-        await allPlaylists.click();
-    }
     const favoriteRow = page
         .locator('app-global-favorites-list [data-test-id="channel-item"]')
         .filter({ hasText: channelName })

@@ -13,36 +13,40 @@ import {
     focusIfFocusLost,
     queryParamSignal,
     routeParamSignal,
-    ScopeToggleService,
 } from '@iptvnator/portal/shared/util';
+import { SettingsStore } from '@iptvnator/services';
 
 export interface CollectionScopeState {
-    /** The toggle's value, even where the toggle itself is not offered. */
+    /** The scope in use, even where the collection is not source-bound. */
     readonly scope: WritableSignal<CollectionScope>;
-    /** Only a playlist-bound collection can narrow to one playlist. */
+    /** Only a source-bound collection can narrow to that one source. */
     readonly showToggle: Signal<boolean>;
-    /** The scope to load with: `all` wherever the toggle is absent. */
+    /** Whether the header shows "This source / All sources" (Settings). */
+    readonly switchVisible: Signal<boolean>;
+    /** The scope to load with: `all` wherever no source is open. */
     readonly effective: Signal<CollectionScope>;
-    /** The user picked a scope; remember it for the next visit. */
+    /**
+     * Widen or narrow this visit, as the empty "This source" state does.
+     * The default stays the Settings choice.
+     */
     select(value: CollectionScope): void;
 }
 
 /**
- * "This playlist" vs "All playlists" for a collection. The value is taken
- * from the first source that states one — the `scope` query param, the
- * history entry the user came back to, the route's own default — and falls
- * back to what this collection was last left on. Must run in an injection
- * context (the hosting component's field initializer or constructor).
+ * "This source" vs "All sources" for a collection. Settings (General >
+ * Favorites and history) either always shows every source, the default, or
+ * puts a "This source / All sources" switch in the header that starts on the
+ * open source. The `scope` query param wins either way; with the switch, the
+ * history entry the user came back to comes next.
+ * Must run in an injection context (the hosting component's field
+ * initializer or constructor).
  */
 export function createCollectionScopeState(options: {
-    /** Keys the persisted scope: favorites and recent are remembered apart. */
-    scopeKey: Signal<string>;
     playlistId: Signal<string | undefined>;
-    defaultScope: Signal<CollectionScope | undefined>;
     historyScope: Signal<CollectionScope | undefined>;
 }): CollectionScopeState {
     const route = inject(ActivatedRoute);
-    const scopeService = inject(ScopeToggleService);
+    const settings = inject(SettingsStore);
     const host = inject<ElementRef<HTMLElement>>(ElementRef, {
         optional: true,
     })?.nativeElement;
@@ -51,8 +55,8 @@ export function createCollectionScopeState(options: {
         'scope',
         (value) => (value === 'all' || value === 'playlist' ? value : null)
     );
-    const persistedScope = computed(() =>
-        scopeService.getScope(options.scopeKey())()
+    const switchable = computed(
+        () => settings.collectionScope?.() === 'switch'
     );
     const showToggle = computed(() => Boolean(options.playlistId()));
 
@@ -63,16 +67,13 @@ export function createCollectionScopeState(options: {
 
         return (
             queryScope() ??
-            options.historyScope() ??
-            options.defaultScope() ??
-            persistedScope()
+            (switchable() ? (options.historyScope() ?? 'playlist') : 'all')
         );
     });
 
-    // The scope's items load after the click; an empty "This playlist" then
-    // moves the header out of the live rail and drops the focused toggle, and
-    // leaving it removes the empty state whose action was focused. Until focus
-    // moves on, hand it to the selected toggle.
+    // Widening an empty "This source" removes the empty state whose action
+    // had focus. Until focus moves on, hand it to the header switch, else the
+    // selected content tab, else the page menu.
     // Watched through the DOM, not a render hook: a hook here would pull more
     // of the framework into the startup bundle.
     let origin: Element | null = null;
@@ -91,11 +92,17 @@ export function createCollectionScopeState(options: {
         }
         // Focus already went somewhere on purpose.
         if (active && active !== document.body) return stop();
-        // By value: the toggle may not have marked itself checked yet. A
-        // reload can show the loading header first; wait for the real toggle.
-        const target = root.querySelector<HTMLElement>(
-            `.scope-toggle [value="${scope()}"] button`
-        );
+        // A reload can show the loading header first; wait for the real one.
+        const target =
+            root.querySelector<HTMLElement>(
+                `.scope-toggle [value="${scope()}"] button`
+            ) ??
+            root.querySelector<HTMLElement>(
+                '.collection-header-toggles:not([inert]) .mat-button-toggle-checked button'
+            ) ??
+            root.querySelector<HTMLElement>(
+                '[data-test-id="collection-more-actions"]'
+            );
         if (!target) return;
         stop();
         focusIfFocusLost(target);
@@ -109,18 +116,17 @@ export function createCollectionScopeState(options: {
     return {
         scope,
         showToggle,
+        switchVisible: computed(() => showToggle() && switchable()),
         effective: computed(() => (showToggle() ? scope() : 'all')),
         select(value: CollectionScope): void {
             if (!showToggle()) {
                 return;
             }
 
-            // The toggle itself, or the empty state's "All playlists" action.
             const group = host?.ownerDocument.activeElement?.closest(
-                '.scope-toggle, [data-scope-focus-origin]'
+                '[data-scope-focus-origin]'
             );
             scope.set(value);
-            scopeService.setScope(options.scopeKey(), value);
             if (host && group && host.contains(group)) {
                 keepScopeFocus(group, host);
             }

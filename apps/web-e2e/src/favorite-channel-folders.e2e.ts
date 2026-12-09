@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { setCollectionScope } from './collection-page.helpers';
 
 const firstId = 'synthetic-source-a';
 const secondId = 'synthetic-source-b';
@@ -168,7 +169,8 @@ async function seedLegacyProfile(page: Page, includeStalker = false) {
                         store.add({
                             _id: stalkerId,
                             title: 'Synthetic Stalker source',
-                            portalUrl: 'https://portal.fixture.invalid/portal.php',
+                            portalUrl:
+                                'https://portal.fixture.invalid/portal.php',
                             macAddress: '02:00:00:00:00:42',
                             favorites: [
                                 {
@@ -394,9 +396,7 @@ test('@m3u @collections starts with a flat list in a new profile', async ({
     await expect(titles(page)).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
 
-    await page
-        .locator('[data-test-id="header-add-source"]')
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     await dialog(page)
         .getByRole('radio', { name: /Raw m3u text/i })
         .click();
@@ -818,7 +818,7 @@ test('@m3u @collections adds and moves from a playlist and filters by search and
     await globalFavorites(page).click();
     await folder(page, 'Synthetic folder').click();
     await expect(titles(page)).toHaveText(['Synthetic extra']);
-    await page.getByRole('radio', { name: 'All sources' }).click();
+    // Settings default: every source.
     await expect(folder(page, 'All channels')).toContainText('5');
     const search = page.getByRole('searchbox');
     await search.fill('Synthetic alpha');
@@ -827,7 +827,7 @@ test('@m3u @collections adds and moves from a playlist and filters by search and
     await expect(titles(page)).toHaveCount(0);
     await search.fill('');
     await expect(titles(page)).toHaveText(['Synthetic extra']);
-    await page.getByRole('radio', { name: 'This source' }).click();
+    await setCollectionScope(page, 'playlist');
     await expect(folder(page, 'All channels')).toContainText('3');
 
     await page.getByRole('link', { name: 'All channels', exact: true }).click();
@@ -874,7 +874,9 @@ test('@stalker @collections keeps typed historical live and radio favorites with
     await folder(page, 'All channels').click();
     const station = channel(page, 'Synthetic station');
     await station.locator('.channel-content').press('Enter');
-    const video = page.locator('app-unified-live-tab app-web-player-view video');
+    const video = page.locator(
+        'app-unified-live-tab app-web-player-view video'
+    );
     const playbackTime = () =>
         video.evaluate((media: HTMLVideoElement) => media.currentTime);
     await expect.poll(playbackTime).toBeGreaterThan(0);
@@ -932,9 +934,6 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
     );
     await page.goto(`/workspace/playlists/${firstId}/all`);
     await globalFavorites(page).click();
-    const allPlaylists = page.getByRole('radio', { name: 'All sources' });
-    await allPlaylists.click();
-    await expect(allPlaylists).toHaveAttribute('aria-checked', 'true');
 
     const selector = page.locator('.collection-header .content-toggle');
     const movies = selector.getByRole('radio', { name: 'Movies', exact: true });

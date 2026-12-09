@@ -240,9 +240,6 @@ for (const type of ['movie', 'series'] as const) {
                 title
             );
             await page.getByTestId('workspace-header-back').click();
-            await expect(
-                page.getByRole('radio', { name: /All sources/ })
-            ).toHaveAttribute('aria-checked', 'true');
             await expect(card).toContainText(title);
             expect(
                 await page.evaluate(() => history.state.collectionViewState)
@@ -256,9 +253,6 @@ for (const type of ['movie', 'series'] as const) {
             await search.fill('');
             await expect(page).not.toHaveURL(/\?q=/);
             await expect(card).toContainText(title);
-            await expect(
-                page.getByRole('radio', { name: /All sources/ })
-            ).toHaveAttribute('aria-checked', 'true');
             expect(
                 await page.evaluate(() => history.state.collectionViewState)
             ).toEqual({ selectedContentType: type, scope: 'all' });
@@ -268,9 +262,6 @@ for (const type of ['movie', 'series'] as const) {
             );
             await page.getByTestId('workspace-header-back').click();
             await expect(card).toContainText(title);
-            await expect(
-                page.getByRole('radio', { name: /All sources/ })
-            ).toHaveAttribute('aria-checked', 'true');
         } finally {
             await closeElectronApp(app);
         }
@@ -323,9 +314,9 @@ for (const mode of ['favorites', 'recent'] as const) {
                     page,
                     new RegExp(`/workspace/global-${mode}(?:\\?.*)?$`)
                 );
-                await expect(
-                    page.getByRole('radio', { name: new RegExp(scope) })
-                ).toHaveAttribute('aria-checked', 'true');
+                await expect(page).toHaveURL(
+                    new RegExp(`[?&]scope=${expected.scope}(?:&|$)`)
+                );
                 await expect
                     .poll(() =>
                         page.evaluate(() => history.state.collectionViewState)
@@ -362,7 +353,7 @@ for (const mode of ['favorites', 'recent'] as const) {
             await reloadFromMainProcess(app);
             await expectRendererReloadedOnRoute(
                 page,
-                new RegExp(`/workspace/global-${mode}$`)
+                new RegExp(`/workspace/global-${mode}(?:\\?.*)?$`)
             );
             await expect(
                 page.locator('app-content-card').first()
@@ -375,11 +366,13 @@ for (const mode of ['favorites', 'recent'] as const) {
                 await openSources(page);
                 await deleteSource(page, 'Synthetic Reload Source');
                 await page.goBack();
-                await expect(page).toHaveURL(/\/workspace\/global-favorites$/);
+                await expect(page).toHaveURL(
+                    /\/workspace\/global-favorites(?:\?.*)?$/
+                );
                 await reloadFromRenderer(app);
                 await expectRendererReloadedOnRoute(
                     page,
-                    /\/workspace\/global-favorites$/
+                    /\/workspace\/global-favorites(?:\?.*)?$/
                 );
                 await expect(page.locator('.scope-toggle')).toHaveCount(0);
                 await expect(page.locator('app-content-card')).toHaveCount(0);

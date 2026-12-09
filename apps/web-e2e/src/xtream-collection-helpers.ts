@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -310,11 +311,12 @@ export async function removeCollisionFavorite(
         await selectCollectionType(page, item);
     }
     const row = collisionCollectionItem(page, item);
+    if (item.type !== 'live') {
+        await removeCollectionCard(page, row.first());
+        return;
+    }
     await row.hover();
-    await row
-        .locator(item.type === 'live' ? '.favorite-button' : '.remove-button')
-        .first()
-        .click();
+    await row.locator('.favorite-button').first().click();
 }
 
 export async function selectCollectionType(
