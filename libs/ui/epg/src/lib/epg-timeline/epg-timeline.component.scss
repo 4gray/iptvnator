@@ -46,6 +46,12 @@
     border-bottom: none;
 }
 
+/* Lays its children out as the toolbar's own; the phone rule below turns
+   it into a row. */
+.epg-timeline__controls {
+    display: contents;
+}
+
 .epg-timeline__spacer {
     flex: 1;
     min-width: 8px;
@@ -169,7 +175,15 @@
         height: 7px;
         border-radius: 50%;
         background: $accent-live;
+        flex: 0 0 auto;
     }
+}
+
+.epg-timeline__livebtn-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Guide, Now and zoom: the kit's ghost icon actions (labels live in the
@@ -365,19 +379,39 @@
 }
 
 /* Phone-width panel: the controls would squeeze the channel and programme
-   down to a few letters, so the title takes its own row (78px). Only with
-   room for that row above the ribbon's 90px; on a shorter panel the toolbar
-   keeps one row. The collapsed bar keeps its fixed 44px (the host sizes it). */
+   down to a few letters, so the title takes its own row and the controls
+   one more (78px in all). The controls never wrap to a third row: the
+   "return to live" label shortens first, and anything still too wide
+   scrolls sideways. Only with room for both rows above the ribbon's 90px;
+   on a shorter panel the toolbar keeps one row. The collapsed bar keeps its
+   fixed 44px (the host sizes it). */
 @container (max-width: 480px) and (min-height: 168px) {
-    .epg-timeline:not(.epg-timeline--collapsed) .epg-timeline__toolbar {
-        height: auto;
-        min-height: 44px;
-        flex-wrap: wrap;
-        padding-block: var(--app-space-1);
-    }
+    .epg-timeline:not(.epg-timeline--collapsed) {
+        .epg-timeline__toolbar {
+            height: auto;
+            min-height: 44px;
+            flex-wrap: wrap;
+            padding-block: var(--app-space-1);
+        }
 
-    .epg-timeline:not(.epg-timeline--collapsed) .epg-timeline__collapse {
-        flex: 1 0 100%;
+        .epg-timeline__collapse {
+            flex: 1 0 100%;
+        }
+
+        .epg-timeline__controls {
+            display: flex;
+            flex: 1 1 100%;
+            align-items: center;
+            gap: var(--app-space-1);
+            min-width: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .epg-timeline__livebtn {
+            flex-shrink: 1;
+            min-width: 0;
+        }
     }
 }
 
