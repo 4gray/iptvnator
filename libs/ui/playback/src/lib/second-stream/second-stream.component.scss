@@ -249,8 +249,13 @@ button,
     top: 0;
     bottom: var(--second-stream-strip-height, 0px);
     width: 12px;
+    // Centred on the stage gap, in either writing direction.
     translate: -50% 0;
     cursor: col-resize;
+
+    &:dir(rtl) {
+        translate: 50% 0;
+    }
     touch-action: none;
     pointer-events: auto;
     app-region: no-drag;

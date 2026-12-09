@@ -42,11 +42,8 @@ import {
     type SecondStreamIdentity,
 } from './second-stream-identity';
 import { SecondStreamSlots } from './second-stream-slots';
-import {
-    MULTIVIEW_SPLIT_MAX,
-    MULTIVIEW_SPLIT_MIN,
-    SecondStreamSplit,
-} from './second-stream-split';
+import { SecondStreamFlash } from './second-stream-flash';
+import { SecondStreamSplit } from './second-stream-split';
 
 @Component({
     selector: 'app-second-stream',
@@ -178,10 +175,10 @@ export class SecondStreamComponent implements OnDestroy {
         () => this.fullscreenTarget() ?? this.element.nativeElement
     );
     readonly placement = new SecondStreamPosition();
+    private readonly flash = new SecondStreamFlash();
+    readonly flashSlot = this.flash.slot.asReadonly();
     readonly split = new SecondStreamSplit();
     readonly resizeCorners = ['left', 'right'] as const;
-    readonly splitMin = MULTIVIEW_SPLIT_MIN;
-    readonly splitMax = MULTIVIEW_SPLIT_MAX;
 
     constructor() {
         effect((cleanup) => {
@@ -242,9 +239,12 @@ export class SecondStreamComponent implements OnDestroy {
         this.mode.set(mode);
     }
 
+    /**
+     * One active window in tiled layouts: choosing it moves the transport and
+     * the sound together, and the tile flashes briefly so the eye finds it.
+     */
     selectControls(slot: MultiviewSlot): void {
-        if (!this.busy() && this.isSelectable(slot) && this.tiled())
-            this.focusSlot.set(slot);
+        if (this.tiled()) void this.selectSound(slot);
     }
 
     focusGridArea(slot: MultiviewSlot): string | null {
@@ -284,6 +284,10 @@ export class SecondStreamComponent implements OnDestroy {
     }
 
     selectSound(slot: MultiviewSlot): Promise<boolean> {
+        if (this.tiled() && !this.busy() && this.isSelectable(slot)) {
+            if (this.controlsSlot() !== slot) this.flash.show(slot);
+            this.focusSlot.set(slot);
+        }
         return this.canSelectSound(slot)
             ? this.audio.move(slot)
             : Promise.resolve(false);
@@ -414,5 +418,6 @@ export class SecondStreamComponent implements OnDestroy {
         this.picker.cancel();
         this.slots.destroy();
         this.split.dispose();
+        this.flash.dispose();
     }
 }

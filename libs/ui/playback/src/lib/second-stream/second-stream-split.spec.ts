@@ -4,7 +4,7 @@ function stage(): { handle: HTMLElement; stage: HTMLElement } {
     const stage = document.createElement('div');
     stage.setAttribute('data-multiview-stage', '');
     stage.getBoundingClientRect = () =>
-        ({ left: 100, width: 1000 }) as DOMRect;
+        ({ left: 100, right: 1100, width: 1000 }) as DOMRect;
     const handle = document.createElement('div');
     stage.append(handle);
     document.body.append(stage);
@@ -79,6 +79,8 @@ describe('SecondStreamSplit', () => {
         key('ArrowLeft');
         key('ArrowLeft');
         expect(split.value()).toBe(48);
+        key('End');
+        expect(split.value()).toBe(70);
         key('Home');
         expect(split.value()).toBe(50);
         expect(key('Enter').defaultPrevented).toBe(false);
@@ -86,5 +88,28 @@ describe('SecondStreamSplit', () => {
         split.value.set(66);
         split.reset();
         expect(split.value()).toBe(50);
+    });
+
+    it('measures from the inline start in right-to-left layouts', () => {
+        const split = new SecondStreamSplit();
+        const { handle, stage: host } = stage();
+        host.style.direction = 'rtl';
+        handle.style.direction = 'rtl';
+
+        split.down(pointer('pointerdown', handle, 600));
+        // 1100 is the stage's right edge: 300px from it is 30% in RTL.
+        split.move(pointer('pointermove', handle, 800));
+        flush();
+        expect(split.value()).toBe(30);
+        split.move(pointer('pointermove', handle, 451.7));
+        flush();
+        expect(split.value()).toBe(65);
+        split.up();
+
+        handle.addEventListener('keydown', (event) => split.key(event));
+        handle.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true })
+        );
+        expect(split.value()).toBe(67);
     });
 });

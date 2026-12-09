@@ -556,25 +556,25 @@ describe('SecondStreamComponent', () => {
         expect(pause).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps paired layout order and audio independent of selected controls', async () => {
+    it('keeps paired layout order and moves sound with the chosen window', async () => {
         const fourth = await choose(4);
         expect(await component.swap()).toBe(true);
-        volume.mockClear();
         component.setLayout('side-by-side');
         expect(component.controlsSlot()).toBe(4);
+        expect(component.audioController()).toBe(fourth.controller);
         expect(component.openStreams().map((stream) => stream.slot)).toEqual([
             1, 4,
         ]);
-        component.selectControls(1);
+        expect(await component.selectSound(1)).toBe(true);
         expect(component.controlsSlot()).toBe(1);
-        expect(component.audioSlot()).toBe(4);
-        expect(component.audioController()).toBe(fourth.controller);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.flashSlot()).toBe(1);
+        expect(component.audioController()).toBe(first.controller);
         component.setLayout('pip');
-        expect(component.controlsSlot()).toBe(4);
-        expect(component.openStreams()[0]?.slot).toBe(4);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.openStreams()[0]?.slot).toBe(1);
         component.setLayout('grid');
         expect(component.controlsSlot()).toBe(1);
-        expect(volume).not.toHaveBeenCalled();
     });
 
     it('returns to the original player and floating default when a pair closes', async () => {
@@ -995,12 +995,11 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.lastCall).toEqual(['session-1', 0.5]);
     });
 
-    it('serializes 2-to-3 audio handoff while keeping window four controls selected', async () => {
+    it('serializes a 2-to-3 handoff and ignores another choice meanwhile', async () => {
         const second = await choose(2);
         expect(await component.swap()).toBe(true);
         const third = await choose(3);
         await choose(4);
-        component.selectControls(4);
         volume.mockClear();
         const muted = deferredAck();
         volume.mockReturnValueOnce(muted.promise);
@@ -1012,7 +1011,7 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.calls).toEqual([['session-2', 0]]);
         muted.confirm();
         expect(await pending).toBe(true);
-        expect(component.controlsSlot()).toBe(4);
+        expect(component.controlsSlot()).toBe(3);
         expect(component.audioController()).toBe(third.controller);
         expect(second.controller.sessionId()).toBe('session-2');
         expect(volume.mock.calls).toEqual([

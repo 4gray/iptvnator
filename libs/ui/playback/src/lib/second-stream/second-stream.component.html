@@ -30,6 +30,9 @@
                     [class.embedded-mpv-player-host--muted]="
                         audibleVolume() === 0
                     "
+                    [class.embedded-mpv-player-host--flash]="
+                        flashSlot() === slot
+                    "
                     [playback]="current.playback"
                     [initialVolumeOverride]="
                         audioSlot() === slot ? audibleVolume() : 0
@@ -86,10 +89,10 @@
             tabindex="0"
             aria-orientation="vertical"
             [attr.aria-label]="'TWO_STREAMS.RESIZE_SPLIT' | translate"
-            [attr.aria-valuemin]="splitMin"
-            [attr.aria-valuemax]="splitMax"
+            [attr.aria-valuemin]="split.min"
+            [attr.aria-valuemax]="split.max"
             [attr.aria-valuenow]="split.value()"
-            [style.left.%]="split.value()"
+            [style.inset-inline-start.%]="split.value()"
             [class.second-stream__split--dragging]="split.dragging()"
             (pointerdown)="split.down($event)"
             (pointermove)="split.move($event)"

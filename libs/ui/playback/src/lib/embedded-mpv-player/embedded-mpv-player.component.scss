@@ -92,6 +92,35 @@
     content: '';
 }
 
+// Multiview: choosing a window flashes its edge once (fixed stage palette)
+// so the eye finds the active tile; it fades out instead of staying framed.
+:host(.embedded-mpv-player-host--flash) .embedded-mpv-player__viewport::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    box-sizing: border-box;
+    border: 2px solid rgb(231 236 243 / 85%);
+    pointer-events: none;
+    content: '';
+    animation: embedded-mpv-tile-flash 700ms ease-out forwards;
+}
+
+@keyframes embedded-mpv-tile-flash {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host(.embedded-mpv-player-host--flash)
+        .embedded-mpv-player__viewport::before {
+        animation: none;
+    }
+}
+
 // Multiview: a quiet speaker in the top-right corner of the tile the sound
 // comes from, shown on hover next to Stream info. Fixed stage palette (light
 // glyph on a dark scrim), never app tokens; the bottom strip stays the

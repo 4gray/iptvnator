@@ -193,6 +193,7 @@ export class StubSecondStreamComponent {
     readonly audioSlot = signal<MultiviewSlot>(1);
     readonly audioController = signal<unknown>(undefined);
     readonly audibleVolume = signal(1);
+    readonly flashSlot = signal<MultiviewSlot | null>(null);
     readonly error = signal(false);
     readonly busy = signal(false);
     readonly focus = new SecondStreamFocus(
