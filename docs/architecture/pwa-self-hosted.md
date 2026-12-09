@@ -505,6 +505,8 @@ conditional source writes and local projections. Startup loads the sync service
 only when a server is selected; the always-mounted status host defers its
 Material view until a connection or recovery notice is present. A native
 settings button remains available if that view chunk fails to load.
+The status host sits below the app viewport in both Electron and PWA, so
+connection notices use the same bottom position during startup and browsing.
 `PlaylistStorageBackend` wraps the selected local store with `SyncedPlaylistStore`; local activity writes stay
 local. Source comparisons use SQLite's trimmed/nonempty representation for
 projected string columns, so normalized empty headers cannot turn offline
