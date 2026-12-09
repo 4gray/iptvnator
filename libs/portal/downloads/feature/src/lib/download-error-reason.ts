@@ -15,8 +15,9 @@ export type DownloadErrorReason =
 const NETWORK_PATTERN =
     /DOWNLOAD_NETWORK_INTERRUPTED|E(?:CONNRESET|CONNREFUSED|CONNABORTED|TIMEDOUT|HOSTUNREACH|NETUNREACH|NOTFOUND|AI_AGAIN|PIPE)\b|ERR_HTTP2_STREAM|ERR_STREAM_PREMATURE_CLOSE|socket hang up|timeout/i;
 const RESTART_PATTERN = /application restart/i;
-const STORAGE_PATTERN =
-    /\bE(?:NOSPC|ACCES|PERM|ROFS|DQUOT)\b|free-space|disk space/i;
+// Not "free-space": the archive messages name it next to size limits and
+// interrupted streams, so it does not point at the disk.
+const STORAGE_PATTERN = /\bE(?:NOSPC|ACCES|PERM|ROFS|DQUOT)\b|disk space/i;
 const SOURCE_PATTERN = /status code \d{3}|Unsupported download media type/i;
 
 export function downloadErrorReason(

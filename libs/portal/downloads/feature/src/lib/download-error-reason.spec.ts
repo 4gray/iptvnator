@@ -16,7 +16,12 @@ describe('downloadErrorReason', () => {
             'STORAGE',
         ],
         ["EACCES: permission denied, open '/fictional/a.part'", 'STORAGE'],
-        ['Archive download exceeds the size or free-space limit', 'STORAGE'],
+        ['Archive download exceeds the size or free-space limit', 'GENERIC'],
+        [
+            'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.',
+            'GENERIC',
+        ],
+        ['Not enough disk space for this download', 'STORAGE'],
         ['Request failed with status code 403', 'SOURCE'],
         ['Unsupported download media type', 'SOURCE'],
         ['Archive partial changed before promotion', 'GENERIC'],
