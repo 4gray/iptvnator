@@ -74,6 +74,8 @@
         box-shadow 0.2s ease,
         transform 0.2s ease;
     app-region: no-drag;
+    // MatTooltip pins `touch-action: none` inline; see the rail links.
+    touch-action: manipulation !important;
 
     mat-icon {
         font-size: 20px;
