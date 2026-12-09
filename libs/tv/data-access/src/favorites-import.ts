@@ -40,9 +40,13 @@ export async function importLocalFavorites(
                 content,
             });
             await update((data) => {
+                const record = data.sharedFavorites[key]?.record;
                 if (
                     !sameFavoriteScope(data, start, source) ||
-                    data.sharedFavorites[key] ||
+                    (record &&
+                        (record.base.revision > 0 ||
+                            record.pending.length > 0 ||
+                            record.conflict)) ||
                     !data.favorites.some((favorite) => favorite.id === item.id)
                 )
                     return data;

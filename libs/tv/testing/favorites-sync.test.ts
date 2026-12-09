@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     importLocalFavorites,
+    clearFavoriteIntents,
     commitFavoriteResult,
     resolveFavoriteConflict,
     isSharedFavorite,
@@ -328,4 +329,33 @@ test('an import cannot recreate a local favorite removed during the server read'
     );
     assert.equal(count, 0);
     assert.deepEqual(data.sharedFavorites, {});
+});
+
+test('explicit re-import queues an undelivered addition after new consent', async () => {
+    let data = sharedData({ favorites: [liveItem] });
+    const upload = () =>
+        importLocalFavorites(
+            data,
+            () => data,
+            async (change) => {
+                data = change(data);
+            },
+            async () => ({ context, entries: [] })
+        );
+    assert.equal(await upload(), 1);
+    assert.equal(pendingFavorites(data).length, 1);
+    data = {
+        ...data,
+        favoritesMode: 'local',
+        favoritesConsent: '',
+        sharedFavorites: clearFavoriteIntents(data),
+    };
+    data = {
+        ...data,
+        favoritesMode: 'shared',
+        favoritesConsent: 'consent-2',
+        sharedFavorites: clearFavoriteIntents(data),
+    };
+    assert.equal(await upload(), 1);
+    assert.equal(pendingFavorites(data).length, 1);
 });
