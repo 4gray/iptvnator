@@ -161,11 +161,13 @@ describe('DownloadArtworkCache', () => {
         await cache.schedule();
         fetch.mockClear();
         const fresh = movie();
+        const freshSnapshot = fresh.metadataSnapshot;
+        if (!freshSnapshot) throw new Error('fixture snapshot missing');
         rows = [
             {
                 ...fresh,
                 metadataSnapshot: {
-                    ...fresh.metadataSnapshot!,
+                    ...freshSnapshot,
                     posterUrl: 'https://images.example.test/new.jpg',
                 },
             },
