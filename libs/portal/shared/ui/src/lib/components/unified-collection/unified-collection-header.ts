@@ -22,7 +22,13 @@ export interface CollectionHeaderHost {
     alternateContent: Signal<unknown>;
     selectedContentType: Signal<CollectionContentType>;
     folderView: FavoriteFoldersView;
-    gridTab: Signal<{ lists(): FavoriteVodListsView | null } | undefined>;
+    gridTab: Signal<
+        | {
+              lists(): FavoriteVodListsView | null;
+              filteredItems(): readonly unknown[];
+          }
+        | undefined
+    >;
     currentTypeItems: Signal<readonly unknown[]>;
     favoriteUidSet: Signal<ReadonlySet<string>>;
     onFavoriteToggled(item: UnifiedCollectionItem): Promise<void>;
@@ -71,7 +77,9 @@ export function createCollectionHeaderState(page: CollectionHeaderHost) {
         return {
             name: lists.currentList()?.name ?? null,
             key: lists.headingKey(),
-            count: lists.visibleItems().length,
+            // What the grid shows, after the header search.
+            count: (page.gridTab()?.filteredItems() ?? lists.visibleItems())
+                .length,
         };
     });
 

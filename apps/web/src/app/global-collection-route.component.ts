@@ -40,7 +40,10 @@ import {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { readWatchedPage, saveWatchedPage } from './watched-pagination';
-import { createWatchedHistory } from '@iptvnator/workspace/dashboard/data-access';
+import {
+    createWatchedHistory,
+    watchedHistoryRow,
+} from '@iptvnator/workspace/dashboard/data-access';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 
 type UnifiedPortalType = 'm3u' | 'xtream' | 'stalker';
@@ -269,7 +272,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                     (loadMoreRequested)="loadMoreWatched()"
                     [favoriteUids]="collection.favoriteUidSet()"
                     [ensureFavorite]="collection.header.ensureFavorite"
-                    (removeItem)="collection.onRemoveItem($event)"
+                    (removeItem)="collection.onRemoveItem(watchedRow($event))"
                     (favoriteToggled)="collection.onFavoriteToggled($event)"
                 />
             </ng-template>
@@ -338,6 +341,9 @@ export class GlobalCollectionRouteComponent {
         ),
         items: computed(() => this.collection()?.scopedItems() ?? EMPTY_ITEMS),
     });
+    /** Remove names the history row itself, not the series it shows as. */
+    protected readonly watchedRow = watchedHistoryRow;
+
     selectWatchedTab(watched: boolean): void {
         if (!watched && !this.watchedExpanded()) return;
         const collection = this.collection();

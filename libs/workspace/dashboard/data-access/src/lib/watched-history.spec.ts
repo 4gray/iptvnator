@@ -16,7 +16,7 @@ import {
     type DashboardSeriesEpisodes,
     type DashboardSeriesEpisodesRequest,
 } from './dashboard-series-episodes.service';
-import { createWatchedHistory } from './watched-history';
+import { createWatchedHistory, watchedHistoryRow } from './watched-history';
 
 const day = '2026-01-01T00:00:00.000Z';
 const playlist = (id: string): PlaylistMeta => ({
@@ -354,6 +354,8 @@ describe('watched history', () => {
                 expect(history.items()[0].uid).toBe(
                     'xtream::demo-a::series:99'
                 );
+            // Remove still names the row that history holds.
+            expect(watchedHistoryRow(history.items()[0])).toBe(rows()[0]);
             expect(request.mock.lastCall?.[0][0].seriesId).toBe(
                 hasOwnParent ? 42 : 99
             );
