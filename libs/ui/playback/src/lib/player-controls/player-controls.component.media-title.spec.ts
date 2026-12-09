@@ -32,6 +32,7 @@ function createFakeController() {
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
         toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
@@ -187,9 +188,7 @@ describe('PlayerControlsComponent fullscreen media title', () => {
         enterFullscreen();
 
         expect(
-            queryTitle()?.classList.contains(
-                'player-controls__title--visible'
-            )
+            queryTitle()?.classList.contains('player-controls__title--visible')
         ).toBe(true);
 
         setState({ status: 'playing' });
@@ -199,17 +198,13 @@ describe('PlayerControlsComponent fullscreen media title', () => {
 
         expect(component.controlsAreVisible()).toBe(false);
         expect(
-            queryTitle()?.classList.contains(
-                'player-controls__title--visible'
-            )
+            queryTitle()?.classList.contains('player-controls__title--visible')
         ).toBe(false);
 
         surface.dispatchEvent(new MouseEvent('pointermove'));
         fixture.detectChanges();
         expect(
-            queryTitle()?.classList.contains(
-                'player-controls__title--visible'
-            )
+            queryTitle()?.classList.contains('player-controls__title--visible')
         ).toBe(true);
     });
 });

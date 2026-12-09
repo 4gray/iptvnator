@@ -4,6 +4,7 @@ import {
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
+    EMBEDDED_MPV_SET_VIDEO_FIT,
     APP_UPDATE_CHECK,
     APP_UPDATE_DOWNLOAD,
     APP_UPDATE_GET_RELEASE_NOTES,
@@ -106,6 +107,21 @@ describe('main preload DB IPC contract', () => {
         jest.dontMock('electron');
         delete (globalThis as { document?: unknown }).document;
     });
+
+    it.each(['original', 'crop', 'stretch'] as const)(
+        'forwards %s fit through the typed preload IPC',
+        async (mode) => {
+            mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+            await expect(
+                getExposedApi().setEmbeddedMpvVideoFit('fit-session', mode)
+            ).resolves.toBeNull();
+            expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+                EMBEDDED_MPV_SET_VIDEO_FIT,
+                'fit-session',
+                mode
+            );
+        }
+    );
 
     it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
         // Through webFrame (temporary zoom) so the app's pushState routing

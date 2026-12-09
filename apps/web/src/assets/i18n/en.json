@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Image",
+        "ORIGINAL": "Fit",
+        "CROP": "Fill (crop)",
+        "STRETCH": "Stretch"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Multiview",
         "ADD_STREAM": "Add stream",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Small view",
         "MOVE": "Move small video. Arrow keys move it too.",
         "RESIZE_LEFT": "Resize from the lower-left corner. Arrow keys adjust size.",
+        "RESIZE_SPLIT": "Drag the divider or use the arrow keys to resize the two windows.",
         "RESIZE_RIGHT": "Resize from the lower-right corner. Arrow keys adjust size."
     },
     "TMDB_MATCH": {
@@ -809,7 +816,8 @@
             "ENABLED_TOAST": "Parental lock enabled",
             "DISABLED_TOAST": "Parental lock disabled",
             "PIN_CHANGED_TOAST": "PIN changed",
-            "LOCKED_TOAST": "Locked"
+            "LOCKED_TOAST": "Locked",
+            "FORCED_NOTE": "The lock is on because a kids profile is active. Leave the kids profile to change it."
         },
         "AGE_RATING_COUNTRY_LABEL": "Age rating country",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choose the country used for age classifications. Missing local ratings may use US or provider data.",
@@ -832,6 +840,10 @@
         "PROFILES": {
             "TITLE": "Profiles",
             "SUBTITLE": "Give each person in the household their own profile on this server. A profile PIN is a light lock for kids and housemates, not security: anyone with access to the server can still reach all of its data.",
+            "SHARED_NOTE_FAVORITES": "Favorites are shared by all profiles until their sync is turned on.",
+            "SHARED_NOTE_HISTORY": "Recently watched items are shared by all profiles until their sync is turned on.",
+            "SHARED_NOTE_ACTIVITY": "Playback positions are shared by all profiles until their sync is turned on.",
+            "UNSUPPORTED": "No connected server supports profiles, so Settings has no Profiles section. Connect or update a server to use them.",
             "LOADING": "Loading profiles…",
             "LOAD_ERROR_TITLE": "Profiles could not be loaded",
             "LOAD_ERROR_DESCRIPTION": "Reload the page and try again.",
@@ -875,7 +887,20 @@
             "PIN_CHANGE_TITLE": "PIN for {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Changing or removing the PIN of {{name}} needs its current PIN.",
             "PARENTAL_TITLE": "Parental PIN needed",
-            "PARENTAL_DESCRIPTION": "This kids profile is protected by the parental lock."
+            "PARENTAL_DESCRIPTION": "This kids profile is protected by the parental lock.",
+            "SEPARATION_TITLE": "Separate for each profile",
+            "CONSENT_TITLE": "Keep each profile's data separate?",
+            "CONSENT_BODY": "Favorites, recently watched and playback progress are kept per profile only while their sync is on for this device. Turn on all three now?",
+            "CONSENT_ACCEPT": "Turn on all three",
+            "CONSENT_SKIP": "Not now",
+            "CONSENT_FAILED": "A sync could not be turned on. Check the server connection and try again.",
+            "PART_FAVORITES": "Favorites",
+            "PART_HISTORY": "Recently watched",
+            "PART_ACTIVITY": "Playback progress",
+            "PART_SEPARATE": "Separate",
+            "PART_SHARED": "Shared (sync is off)",
+            "HOUSEHOLD_NOTE": "Playlists, sources and settings are shared by everyone.",
+            "KIDS_PARENTAL_NOTE": "A parental PIN is set up when you save the first kids profile, if this device has none."
         }
     },
     "SERVER_STORAGE": {
@@ -1038,6 +1063,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Playback options",
+        "ACTION_CHOOSE_PLAYER": "Open in another player",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Built-in player — enable in settings…",
+        "ACTION_OPEN_ANDROID_APP": "Another app…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Unavailable for this video",
+        "ANDROID_NO_PLAYER": "No compatible apps available",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Open in built-in player",
         "ACTION_RECONNECT": "Reconnect",
         "ACTION_RETURN_TO_WEB_PLAYER": "Return to web player",
@@ -1162,7 +1192,7 @@
         "FAVORITES": "Favorites",
         "FAVORITE": "Favorite",
         "NO_FAVORITES": "No favorites yet",
-        "USE_STAR_TO_FAVORITE": "Please use 'star' icon to add channels to your favorites.",
+        "USE_STAR_TO_FAVORITE": "Tap the heart icon on a channel to add it to your favorites.",
         "REMOVE_FAVORITE": "Remove from favorites",
         "ADD_FAVORITE": "Add to favorites",
         "SHOW_DETAILS": "Show channel details",
@@ -1680,6 +1710,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} watched",
         "BACK_TO_PLAYING_EPISODE": "Back to playing episode",
         "GRID_VIEW": "Grid view",
+        "PLAY_RANDOM_EPISODE": "Play random episode",
         "LIST_VIEW": "List view",
         "NO_EPISODES_AVAILABLE": "No episodes available",
         "NO_EPISODES_AVAILABLE_MESSAGE": "This series is listed by your provider, but no seasons or episodes are available to play.",
@@ -1854,6 +1885,13 @@
             "FILE_MISSING": "File missing",
             "RECORDING": "Recording",
             "INTERRUPTED": "Interrupted"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "The connection was interrupted. Retry to continue.",
+            "RESTART": "Stopped when IPTVnator closed. Retry to continue.",
+            "STORAGE": "Could not write to the download folder. Check free space and permissions.",
+            "SOURCE": "The source refused this file.",
+            "GENERIC": "The download could not finish. Retry, or remove it."
         },
         "ACTIVE_COUNT": "{{count}} active",
         "TRACKED_DOWNLOADS": "Tracked downloads",
@@ -2385,7 +2423,7 @@
             "NO_RESULTS": "No results",
             "NO_RESULTS_HINT": "Try a different search term",
             "EMPTY_TITLE": "No live TV favorites yet",
-            "EMPTY_HINT": "Star live channels from any source to see them here.",
+            "EMPTY_HINT": "Tap the heart on live channels from M3U, Xtream, or Stalker playlists to see them here.",
             "EMPTY_PLAYER": "Select a channel to start watching",
             "NO_PLAYLISTS_TITLE": "No favorites to show",
             "NO_PLAYLISTS_BODY": "Add a source to start collecting favorites from live channels, movies, and series.",
@@ -2887,17 +2925,30 @@
             "INVALID_PIN": "A PIN has 4 to 8 digits.",
             "UNAVAILABLE": "This server does not support profiles.",
             "OFFLINE": "The server is not answering. Try again.",
-            "GENERIC": "Something went wrong. Try again."
+            "GENERIC": "Something went wrong. Try again.",
+            "KIDS_NEEDS_PARENTAL_PIN": "A parent needs to set a parental PIN on this device first. Open Settings > Parental lock.",
+            "PARENTAL_PIN_UNREADABLE": "The parental PIN on this device could not be read. It will not be replaced. Try again or open Settings > Parental lock."
         },
         "PICKER": {
             "TITLE": "Who's watching?",
             "MANAGE": "Manage profiles",
+            "OPEN_PARENTAL_LOCK": "Open parental lock settings",
             "LOADING": "Opening profiles…",
             "CONTINUE": "Continue",
             "OFFLINE_TITLE": "The server is not answering",
             "OFFLINE_DESCRIPTION": "You can continue with the Default profile.",
             "LEAVE_KIDS_TITLE": "Leave the kids profile",
             "LEAVE_KIDS_DESCRIPTION": "Enter the parental PIN to switch to another profile."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "This profile's favorites, history and progress can only be kept separate with sync turned on.",
+            "ACTION": "Turn on sync",
+            "DONE": "Sync is on. This profile now keeps its own data.",
+            "FAILED": "Sync could not be turned on. Check Settings."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profile: {{name}}. Switch profile",
+            "MANAGE": "Manage profiles"
         }
     }
 }

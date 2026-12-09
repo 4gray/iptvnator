@@ -250,6 +250,18 @@
 }
 
 .player-settings__option:hover,
+.player-settings__group[data-group='videoFit']
+    .player-settings__option--selected {
+    color: var(--pc-accent-violet);
+    background: color-mix(in srgb, var(--pc-accent-violet) 20%, transparent);
+}
+
+.player-settings__group[data-group='videoFit']
+    .player-settings__option--default.player-settings__option--selected {
+    color: var(--pc-text);
+    background: var(--pc-hover);
+}
+
 .player-settings__option:focus-visible {
     background: var(--pc-hover, rgba(255, 255, 255, 0.1));
 }

@@ -42,6 +42,8 @@ import {
     type SecondStreamIdentity,
 } from './second-stream-identity';
 import { SecondStreamSlots } from './second-stream-slots';
+import { SecondStreamFlash } from './second-stream-flash';
+import { SecondStreamSplit } from './second-stream-split';
 
 @Component({
     selector: 'app-second-stream',
@@ -173,6 +175,9 @@ export class SecondStreamComponent implements OnDestroy {
         () => this.fullscreenTarget() ?? this.element.nativeElement
     );
     readonly placement = new SecondStreamPosition();
+    private readonly flash = new SecondStreamFlash();
+    readonly flashSlot = this.flash.slot.asReadonly();
+    readonly split = new SecondStreamSplit();
     readonly resizeCorners = ['left', 'right'] as const;
 
     constructor() {
@@ -234,9 +239,12 @@ export class SecondStreamComponent implements OnDestroy {
         this.mode.set(mode);
     }
 
+    /**
+     * One active window in tiled layouts: choosing it moves the transport and
+     * the sound together, and the tile flashes briefly so the eye finds it.
+     */
     selectControls(slot: MultiviewSlot): void {
-        if (!this.busy() && this.isSelectable(slot) && this.tiled())
-            this.focusSlot.set(slot);
+        if (this.tiled()) void this.selectSound(slot);
     }
 
     focusGridArea(slot: MultiviewSlot): string | null {
@@ -276,9 +284,22 @@ export class SecondStreamComponent implements OnDestroy {
     }
 
     selectSound(slot: MultiviewSlot): Promise<boolean> {
-        return this.canSelectSound(slot)
-            ? this.audio.move(slot)
-            : Promise.resolve(false);
+        if (this.tiled() && this.audioSlot() === slot) this.activate(slot);
+        if (!this.canSelectSound(slot)) return Promise.resolve(false);
+        // The transport follows only a confirmed handoff, so it never sits on
+        // a silent window while another one is heard.
+        return this.audio.move(slot).then((moved) => {
+            if (moved && this.tiled()) this.activate(slot, true);
+            return moved;
+        });
+    }
+
+    private activate(slot: MultiviewSlot, heard = false): void {
+        // A confirmed sound owner takes the controls even while an unrelated
+        // window is still closing.
+        if ((!heard && this.busy()) || !this.isSelectable(slot)) return;
+        if (this.controlsSlot() !== slot) this.flash.show(slot);
+        this.focusSlot.set(slot);
     }
 
     swap(): Promise<boolean> {
@@ -330,12 +351,13 @@ export class SecondStreamComponent implements OnDestroy {
                 !this.isWithheld(slot),
             findDuplicateSlot: (identity) => this.findDuplicateSlot(identity),
             accept: async (selection, allowed) => {
-                if (
-                    this.audioSlot() === slot &&
-                    !(await this.audio.move(1, allowed))
-                ) {
-                    if (allowed()) this.audio.error.set(true);
-                    return false;
+                if (this.audioSlot() === slot) {
+                    if (!(await this.audio.move(1, allowed))) {
+                        if (allowed()) this.audio.error.set(true);
+                        return false;
+                    }
+                    // Controls stay with the heard window.
+                    if (this.tiled()) this.focusSlot.set(1);
                 }
                 if (!allowed()) return false;
                 this.acceptSelection(slot, selection);
@@ -405,5 +427,7 @@ export class SecondStreamComponent implements OnDestroy {
         this.abort.abort();
         this.picker.cancel();
         this.slots.destroy();
+        this.split.dispose();
+        this.flash.dispose();
     }
 }

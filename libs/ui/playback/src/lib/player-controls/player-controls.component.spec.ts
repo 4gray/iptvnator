@@ -1,5 +1,5 @@
 import { WritableSignal, signal } from '@angular/core';
-import { ANDROID_EXTERNAL_ACTION } from './android-external-action';
+import { ANDROID_PLAYBACK_ACTIONS } from './android-playback-actions';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
@@ -31,6 +31,7 @@ function createFakeController() {
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
         toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
@@ -43,8 +44,9 @@ function createFakeController() {
 describe('PlayerControlsComponent', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let fake: ReturnType<typeof createFakeController>;
-    const androidAvailable = signal(false);
-    const openAndroid = jest.fn();
+    const androidMenuOpen = signal(false);
+    const androidEngaged = signal(false);
+    const androidControlsVisible = signal(true);
 
     const setCapabilities = (
         overrides: Partial<PlayerControlsCapabilities>
@@ -63,16 +65,19 @@ describe('PlayerControlsComponent', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     beforeEach(async () => {
-        androidAvailable.set(false);
-        openAndroid.mockClear();
+        androidMenuOpen.set(false);
+        androidEngaged.set(false);
+        androidControlsVisible.set(true);
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
             providers: [
                 {
-                    provide: ANDROID_EXTERNAL_ACTION,
+                    provide: ANDROID_PLAYBACK_ACTIONS,
                     useValue: {
-                        available: androidAvailable,
-                        open: openAndroid,
+                        visible: signal(true),
+                        menuOpen: androidMenuOpen,
+                        engaged: androidEngaged,
+                        controlsVisible: androidControlsVisible,
                     },
                 },
             ],
@@ -119,17 +124,12 @@ describe('PlayerControlsComponent', () => {
         fixture.detectChanges();
     });
 
-    it('offers the Android action in settings even without other settings groups', () => {
-        androidAvailable.set(true);
+    it('keeps controls visible while the Android player menu is open', () => {
+        setState({ status: 'playing' });
+        androidMenuOpen.set(true);
         fixture.detectChanges();
-        query('[data-test-id="player-controls-settings-button"]')?.click();
-        fixture.detectChanges();
-        const action = query('[data-test-id="android-open-external"]');
-        expect(action).not.toBeNull();
-        action?.click();
-        expect(openAndroid).toHaveBeenCalledTimes(1);
-        androidAvailable.set(false);
-        fixture.detectChanges();
+        expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
+        expect(androidControlsVisible()).toBe(true);
         expect(query('[data-test-id="android-open-external"]')).toBeNull();
     });
 

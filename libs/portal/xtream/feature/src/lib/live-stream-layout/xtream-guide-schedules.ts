@@ -22,7 +22,12 @@ type ScheduleRevision = {
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 
 export function scheduleKey(item: XtreamLiveChannelItem): string {
-    return `${item.xtream_id}:${item.epg_channel_id ?? ''}:${getXtreamCatchupDays(item)}`;
+    return JSON.stringify([
+        item.xtream_id,
+        item.epg_channel_id ?? '',
+        getXtreamCatchupDays(item),
+        item.name ?? item.title ?? null,
+    ]);
 }
 
 export function isNewGuideSearchMatch(
@@ -107,7 +112,11 @@ export function injectXtreamGuideSchedules(
                         playlist,
                         item.xtream_id,
                         item.epg_channel_id ?? null,
-                        { ...options, archiveDays: getXtreamCatchupDays(item) }
+                        {
+                            ...options,
+                            archiveDays: getXtreamCatchupDays(item),
+                            channelName: item.name ?? item.title ?? null,
+                        }
                     );
                     return { items, programs: items.map(toSharedEpgProgram) };
                 },

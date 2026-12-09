@@ -9,6 +9,11 @@ import type {
     DownloadOfflineDetail,
     DownloadOfflineSeason,
 } from './download-offline-detail.viewmodel';
+import {
+    EMPTY_OFFLINE_ARTWORK,
+    offlineArtworkUrl,
+    type OfflineArtworkLookup,
+} from '../download-offline-artwork';
 
 export type OfflineDetailItem = DeepReadonly<DownloadItem>;
 
@@ -147,12 +152,13 @@ export function boundedOfflinePeople(
 
 /** The shared cast row's shape: the role becomes the character line. */
 export function offlinePeopleAsCast(
-    people: readonly DownloadMetadataPerson[]
+    people: readonly DownloadMetadataPerson[],
+    artwork: OfflineArtworkLookup = EMPTY_OFFLINE_ARTWORK
 ): TmdbEnrichedCastMember[] {
     return people.map((person) => ({
         name: person.name,
         character: person.role,
-        profileUrl: person.profileUrl ?? null,
+        profileUrl: offlineArtworkUrl(person.profileUrl, artwork) ?? null,
         tmdbPersonId: person.tmdbPersonId,
     }));
 }

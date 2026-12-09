@@ -175,6 +175,10 @@ struct SessionSnapshot {
 struct Session {
     std::string id;
     mpv_handle* handle = nullptr;
+    bool fitBaselineCaptured = false;
+    int originalKeepaspect = 1;
+    double originalPanscan = 0;
+    std::string fitSocketPath;
     mpv_render_context* renderContext = nullptr;
     NSView* __strong parentView = nil;
     NSView* __strong hostView = nil;
@@ -2563,6 +2567,33 @@ Napi::Value SetSpeed(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+Napi::Value SetVideoFit(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
+        throw Napi::TypeError::New(env, "Expected session id and video fit mode.");
+    }
+    const auto session = getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const std::string mode = info[1].As<Napi::String>().Utf8Value();
+    if (mode != "original" && mode != "crop" && mode != "stretch") {
+        throw Napi::TypeError::New(env, "Invalid video fit mode.");
+    }
+    if (mode == "original" && !session->fitBaselineCaptured) return env.Undefined();
+    if (!session->fitBaselineCaptured) {
+        if (mpv_get_property(session->handle, "keepaspect", MPV_FORMAT_FLAG, &session->originalKeepaspect) < 0 ||
+            mpv_get_property(session->handle, "panscan", MPV_FORMAT_DOUBLE, &session->originalPanscan) < 0) {
+            throw Napi::Error::New(env, "Could not read original video fit.");
+        }
+        session->fitBaselineCaptured = true;
+    }
+    int keepaspect = mode == "original" ? session->originalKeepaspect : (mode == "stretch" ? 0 : 1);
+    double panscan = mode == "original" ? session->originalPanscan : (mode == "crop" ? 1.0 : 0.0);
+    const int aspectResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "keepaspect", MPV_FORMAT_FLAG, &keepaspect);
+    const int scanResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "panscan", MPV_FORMAT_DOUBLE, &panscan);
+    if (aspectResult < 0 || scanResult < 0) throw Napi::Error::New(env, "Could not set video fit.");
+    return env.Undefined();
+}
+
 Napi::Value SetAspect(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -3015,6 +3046,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     );
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));
+    exports.Set("setVideoFit", Napi::Function::New(env, SetVideoFit));
     exports.Set("startRecording", Napi::Function::New(env, StartRecording));
     exports.Set("stopRecording", Napi::Function::New(env, StopRecording));
     exports.Set(

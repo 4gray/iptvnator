@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "画面适配",
+        "ORIGINAL": "原始",
+        "CROP": "裁剪",
+        "STRETCH": "拉伸"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "多画面",
         "ADD_STREAM": "添加流",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "小画面",
         "MOVE": "拖动小画面，或使用方向键移动。",
         "RESIZE_LEFT": "拖动左下角或使用方向键调整大小。",
+        "RESIZE_SPLIT": "拖动分隔线或使用方向键调整两个窗口的宽度。",
         "RESIZE_RIGHT": "拖动右下角或使用方向键调整大小。"
     },
     "TMDB_MATCH": {
@@ -809,7 +816,8 @@
             "ENABLED_TOAST": "家长控制已启用",
             "DISABLED_TOAST": "家长控制已禁用",
             "PIN_CHANGED_TOAST": "PIN 码已更改",
-            "LOCKED_TOAST": "已锁定"
+            "LOCKED_TOAST": "已锁定",
+            "FORCED_NOTE": "由于儿童个人资料处于活动状态,锁定已开启。退出儿童个人资料后才能更改。"
         },
         "AGE_RATING_COUNTRY_LABEL": "年龄分级国家",
         "AGE_RATING_COUNTRY_DESCRIPTION": "选择年龄分级使用的国家。缺少本地分级时，可能使用美国或提供商的数据。",
@@ -832,6 +840,10 @@
         "PROFILES": {
             "TITLE": "个人资料",
             "SUBTITLE": "为家庭中的每个人在此服务器上创建专属个人资料。个人资料 PIN 码只是针对孩子和同住者的简易锁，并非真正的安全措施：任何能访问服务器的人仍可查看其全部数据。",
+            "SHARED_NOTE_FAVORITES": "在开启同步之前，收藏由所有个人资料共用。",
+            "SHARED_NOTE_HISTORY": "在开启同步之前，最近观看由所有个人资料共用。",
+            "SHARED_NOTE_ACTIVITY": "在开启同步之前，播放位置由所有个人资料共用。",
+            "UNSUPPORTED": "没有已连接的服务器支持个人资料，因此设置中没有“个人资料”部分。请连接或更新服务器以使用它们。",
             "LOADING": "正在加载个人资料…",
             "LOAD_ERROR_TITLE": "无法加载个人资料",
             "LOAD_ERROR_DESCRIPTION": "请刷新页面后重试。",
@@ -875,7 +887,20 @@
             "PIN_CHANGE_TITLE": "{{name}} 的 PIN 码",
             "PIN_CHANGE_DESCRIPTION": "更改或移除 {{name}} 的 PIN 码需要输入当前 PIN 码。",
             "PARENTAL_TITLE": "需要家长 PIN 码",
-            "PARENTAL_DESCRIPTION": "此儿童个人资料受家长控制保护。"
+            "PARENTAL_DESCRIPTION": "此儿童个人资料受家长控制保护。",
+            "SEPARATION_TITLE": "每个个人资料各自独立",
+            "CONSENT_TITLE": "将每个个人资料的数据分开保存?",
+            "CONSENT_BODY": "只有在此设备上开启各自的同步时,收藏、最近观看和播放进度才会按个人资料分别保存。现在全部开启吗?",
+            "CONSENT_ACCEPT": "全部开启",
+            "CONSENT_SKIP": "暂不",
+            "CONSENT_FAILED": "有一项同步无法开启。请检查服务器连接后重试。",
+            "PART_FAVORITES": "收藏",
+            "PART_HISTORY": "最近观看",
+            "PART_ACTIVITY": "播放进度",
+            "PART_SEPARATE": "独立",
+            "PART_SHARED": "共用(同步已关闭)",
+            "HOUSEHOLD_NOTE": "播放列表、来源和设置由所有人共用。",
+            "KIDS_PARENTAL_NOTE": "如果此设备还没有 PIN,将在保存第一个儿童个人资料时设置家长控制 PIN。"
         }
     },
     "SERVER_STORAGE": {
@@ -1038,6 +1063,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "播放选项",
+        "ACTION_CHOOSE_PLAYER": "用其他播放器打开",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "内置播放器 — 在设置中启用…",
+        "ACTION_OPEN_ANDROID_APP": "其他应用…",
+        "ANDROID_PLAYER_UNAVAILABLE": "此视频不支持此功能",
+        "ANDROID_NO_PLAYER": "没有可用的兼容应用",
         "ACTION_OPEN_BUILT_IN_PLAYER": "使用内置播放器打开",
         "ACTION_RECONNECT": "重新连接",
         "ACTION_RETURN_TO_WEB_PLAYER": "返回网页播放器",
@@ -1162,7 +1192,7 @@
         "FAVORITES": "收藏",
         "FAVORITE": "收藏",
         "NO_FAVORITES": "还没有收藏夹",
-        "USE_STAR_TO_FAVORITE": "使用“☆”图标将频道添加到此列表中",
+        "USE_STAR_TO_FAVORITE": "点击频道上的爱心图标即可将其添加到收藏。",
         "REMOVE_FAVORITE": "从收藏夹中删除",
         "ADD_FAVORITE": "添加到收藏",
         "SHOW_DETAILS": "显示频道详情",
@@ -1680,6 +1710,7 @@
         "EPISODES_WATCHED_COUNT": "已看 {{count}} 集",
         "BACK_TO_PLAYING_EPISODE": "返回正在播放的剧集",
         "GRID_VIEW": "网格视图",
+        "PLAY_RANDOM_EPISODE": "播放随机剧集",
         "LIST_VIEW": "列表视图",
         "NO_EPISODES_AVAILABLE": "没有可用的剧集",
         "NO_EPISODES_AVAILABLE_MESSAGE": "您的提供商列出了此剧集，但没有可播放的季或集。",
@@ -1854,6 +1885,13 @@
             "FILE_MISSING": "文件缺失",
             "RECORDING": "录制中",
             "INTERRUPTED": "已中断"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "连接已中断。重试以继续。",
+            "RESTART": "IPTVnator 关闭时已停止。重试以继续。",
+            "STORAGE": "无法写入下载文件夹。请检查可用空间和权限。",
+            "SOURCE": "来源拒绝了此文件。",
+            "GENERIC": "下载未能完成。请重试或将其移除。"
         },
         "ACTIVE_COUNT": "{{count}} 个进行中",
         "TRACKED_DOWNLOADS": "下载任务",
@@ -2385,7 +2423,7 @@
             "NO_RESULTS": "无结果",
             "NO_RESULTS_HINT": "尝试其他搜索词",
             "EMPTY_TITLE": "暂无直播电视收藏",
-            "EMPTY_HINT": "为任意源中的直播频道点星，即可在此查看。",
+            "EMPTY_HINT": "点击 M3U、Xtream 或 Stalker 播放列表中直播频道上的爱心，即可在此查看。",
             "EMPTY_PLAYER": "选择一个频道开始观看",
             "NO_PLAYLISTS_TITLE": "没有可显示的收藏",
             "NO_PLAYLISTS_BODY": "添加源后，即可开始收集直播频道、电影和剧集中的收藏。",
@@ -2887,17 +2925,30 @@
             "INVALID_PIN": "PIN 码为 4 到 8 位数字。",
             "UNAVAILABLE": "此服务器不支持个人资料。",
             "OFFLINE": "服务器无响应。请重试。",
-            "GENERIC": "出了点问题。请重试。"
+            "GENERIC": "出了点问题。请重试。",
+            "KIDS_NEEDS_PARENTAL_PIN": "需要先由家长在此设备上设置家长控制 PIN。请打开设置 > 家长控制。",
+            "PARENTAL_PIN_UNREADABLE": "无法读取此设备上的家长控制 PIN。不会替换它。请重试,或打开设置 > 家长控制。"
         },
         "PICKER": {
             "TITLE": "谁在观看？",
             "MANAGE": "管理个人资料",
+            "OPEN_PARENTAL_LOCK": "打开家长控制设置",
             "LOADING": "正在打开个人资料…",
             "CONTINUE": "继续",
             "OFFLINE_TITLE": "服务器无响应",
             "OFFLINE_DESCRIPTION": "你可以继续使用默认个人资料。",
             "LEAVE_KIDS_TITLE": "退出儿童个人资料",
             "LEAVE_KIDS_DESCRIPTION": "输入家长 PIN 码以切换到其他个人资料。"
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "只有开启同步,此个人资料的收藏、历史记录和播放进度才能单独保存。",
+            "ACTION": "开启同步",
+            "DONE": "同步已开启。此个人资料现在拥有自己的数据。",
+            "FAILED": "无法开启同步。请检查设置。"
+        },
+        "SWITCHER": {
+            "BUTTON": "个人资料:{{name}}。切换个人资料",
+            "MANAGE": "管理个人资料"
         }
     }
 }

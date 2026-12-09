@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Adattamento video",
+        "ORIGINAL": "Originale",
+        "CROP": "Ritaglia",
+        "STRETCH": "Allunga"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vista multipla",
         "ADD_STREAM": "Aggiungi flusso",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Vista piccola",
         "MOVE": "Sposta la vista piccola trascinandola o usando le frecce.",
         "RESIZE_LEFT": "Ridimensiona dall’angolo in basso a sinistra o con le frecce.",
+        "RESIZE_SPLIT": "Trascina il divisore o usa le frecce per ridimensionare le due finestre.",
         "RESIZE_RIGHT": "Ridimensiona dall’angolo in basso a destra o con le frecce."
     },
     "TMDB_MATCH": {
@@ -809,7 +816,8 @@
             "ENABLED_TOAST": "Controllo parentale attivato",
             "DISABLED_TOAST": "Controllo parentale disattivato",
             "PIN_CHANGED_TOAST": "PIN cambiato",
-            "LOCKED_TOAST": "Bloccato"
+            "LOCKED_TOAST": "Bloccato",
+            "FORCED_NOTE": "Il blocco è attivo perché è attivo un profilo bambini. Esci dal profilo bambini per modificarlo."
         },
         "AGE_RATING_COUNTRY_LABEL": "Paese della classificazione per età",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Scegli il paese della classificazione. In assenza di dati locali, possono essere usati quelli statunitensi o del fornitore.",
@@ -832,6 +840,10 @@
         "PROFILES": {
             "TITLE": "Profili",
             "SUBTITLE": "Dai a ogni persona della famiglia il suo profilo su questo server. Il PIN di un profilo è un blocco leggero per bambini e coinquilini, non una misura di sicurezza: chiunque abbia accesso al server può comunque raggiungere tutti i suoi dati.",
+            "SHARED_NOTE_FAVORITES": "I preferiti sono condivisi da tutti i profili finché la loro sincronizzazione non viene attivata.",
+            "SHARED_NOTE_HISTORY": "Gli elementi guardati di recente sono condivisi da tutti i profili finché la loro sincronizzazione non viene attivata.",
+            "SHARED_NOTE_ACTIVITY": "Le posizioni di riproduzione sono condivise da tutti i profili finché la loro sincronizzazione non viene attivata.",
+            "UNSUPPORTED": "Nessun server connesso supporta i profili, quindi le impostazioni non hanno una sezione Profili. Collega o aggiorna un server per usarli.",
             "LOADING": "Caricamento dei profili…",
             "LOAD_ERROR_TITLE": "Impossibile caricare i profili",
             "LOAD_ERROR_DESCRIPTION": "Ricarica la pagina e riprova.",
@@ -875,7 +887,20 @@
             "PIN_CHANGE_TITLE": "PIN di {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Per modificare o rimuovere il PIN di {{name}} serve il PIN attuale.",
             "PARENTAL_TITLE": "PIN parentale richiesto",
-            "PARENTAL_DESCRIPTION": "Questo profilo bambini è protetto dal controllo parentale."
+            "PARENTAL_DESCRIPTION": "Questo profilo bambini è protetto dal controllo parentale.",
+            "SEPARATION_TITLE": "Separato per ogni profilo",
+            "CONSENT_TITLE": "Tenere separati i dati di ogni profilo?",
+            "CONSENT_BODY": "Preferiti, visti di recente e avanzamento della riproduzione sono tenuti per profilo solo finché la loro sincronizzazione è attiva su questo dispositivo. Attivarle tutte e tre ora?",
+            "CONSENT_ACCEPT": "Attiva tutte e tre",
+            "CONSENT_SKIP": "Non ora",
+            "CONSENT_FAILED": "Impossibile attivare una sincronizzazione. Controlla la connessione al server e riprova.",
+            "PART_FAVORITES": "Preferiti",
+            "PART_HISTORY": "Visti di recente",
+            "PART_ACTIVITY": "Avanzamento della riproduzione",
+            "PART_SEPARATE": "Separato",
+            "PART_SHARED": "Condiviso (sincronizzazione disattivata)",
+            "HOUSEHOLD_NOTE": "Playlist, sorgenti e impostazioni sono condivise da tutti.",
+            "KIDS_PARENTAL_NOTE": "Il PIN di controllo parentale viene impostato al salvataggio del primo profilo bambini, se questo dispositivo non ne ha uno."
         }
     },
     "SERVER_STORAGE": {
@@ -1038,6 +1063,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Opzioni di riproduzione",
+        "ACTION_CHOOSE_PLAYER": "Apri in un altro lettore",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Lettore integrato — attiva nelle impostazioni…",
+        "ACTION_OPEN_ANDROID_APP": "Altra app…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Non disponibile per questo video",
+        "ANDROID_NO_PLAYER": "Nessuna app compatibile disponibile",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Apri nel lettore integrato",
         "ACTION_RECONNECT": "Riconnetti",
         "ACTION_RETURN_TO_WEB_PLAYER": "Torna al lettore web",
@@ -1162,7 +1192,7 @@
         "FAVORITES": "Preferiti",
         "FAVORITE": "Preferito",
         "NO_FAVORITES": "Ancora nessun preferito",
-        "USE_STAR_TO_FAVORITE": "Usa l'icona 'stella' per aggiungere canali ai preferiti.",
+        "USE_STAR_TO_FAVORITE": "Tocca l’icona a cuore su un canale per aggiungerlo ai preferiti.",
         "REMOVE_FAVORITE": "Rimuovi dai preferiti",
         "ADD_FAVORITE": "Aggiungi ai preferiti",
         "SHOW_DETAILS": "Mostra dettagli canale",
@@ -1680,6 +1710,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} visti",
         "BACK_TO_PLAYING_EPISODE": "Torna all'episodio in riproduzione",
         "GRID_VIEW": "Vista griglia",
+        "PLAY_RANDOM_EPISODE": "Riproduci un episodio casuale",
         "LIST_VIEW": "Vista elenco",
         "NO_EPISODES_AVAILABLE": "Nessun episodio disponibile",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Questa serie è elencata dal tuo fornitore, ma non sono disponibili stagioni o episodi da riprodurre.",
@@ -1854,6 +1885,13 @@
             "FILE_MISSING": "File mancante",
             "RECORDING": "In registrazione",
             "INTERRUPTED": "Interrotto"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "La connessione si è interrotta. Riprova per continuare.",
+            "RESTART": "Interrotto alla chiusura di IPTVnator. Riprova per continuare.",
+            "STORAGE": "Impossibile scrivere nella cartella dei download. Controlla lo spazio libero e i permessi.",
+            "SOURCE": "La sorgente ha rifiutato questo file.",
+            "GENERIC": "Il download non è stato completato. Riprova o rimuovilo."
         },
         "ACTIVE_COUNT": "{{count}} attivi",
         "TRACKED_DOWNLOADS": "Download tracciati",
@@ -2385,7 +2423,7 @@
             "NO_RESULTS": "Nessun risultato",
             "NO_RESULTS_HINT": "Prova con un altro termine di ricerca",
             "EMPTY_TITLE": "Ancora nessun preferito di TV in diretta",
-            "EMPTY_HINT": "Aggiungi una stella ai canali live di qualsiasi sorgente per vederli qui.",
+            "EMPTY_HINT": "Tocca il cuore sui canali live di playlist M3U, Xtream o Stalker per vederli qui.",
             "EMPTY_PLAYER": "Seleziona un canale per iniziare a guardare",
             "NO_PLAYLISTS_TITLE": "Nessun preferito da mostrare",
             "NO_PLAYLISTS_BODY": "Aggiungi una sorgente per iniziare a raccogliere preferiti da canali live, film e serie.",
@@ -2887,17 +2925,30 @@
             "INVALID_PIN": "Un PIN è composto da 4 a 8 cifre.",
             "UNAVAILABLE": "Questo server non supporta i profili.",
             "OFFLINE": "Il server non risponde. Riprova.",
-            "GENERIC": "Qualcosa è andato storto. Riprova."
+            "GENERIC": "Qualcosa è andato storto. Riprova.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Un genitore deve prima impostare un PIN di controllo parentale su questo dispositivo. Apri Impostazioni > Controllo parentale.",
+            "PARENTAL_PIN_UNREADABLE": "Impossibile leggere il PIN di controllo parentale di questo dispositivo. Non verrà sostituito. Riprova o apri Impostazioni > Controllo parentale."
         },
         "PICKER": {
             "TITLE": "Chi sta guardando?",
             "MANAGE": "Gestisci profili",
+            "OPEN_PARENTAL_LOCK": "Apri le impostazioni del controllo parentale",
             "LOADING": "Apertura dei profili…",
             "CONTINUE": "Continua",
             "OFFLINE_TITLE": "Il server non risponde",
             "OFFLINE_DESCRIPTION": "Puoi continuare con il profilo predefinito.",
             "LEAVE_KIDS_TITLE": "Esci dal profilo bambini",
             "LEAVE_KIDS_DESCRIPTION": "Inserisci il PIN parentale per passare a un altro profilo."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Preferiti, cronologia e avanzamento di questo profilo restano separati solo con la sincronizzazione attiva.",
+            "ACTION": "Attiva la sincronizzazione",
+            "DONE": "La sincronizzazione è attiva. Questo profilo ora ha i suoi dati.",
+            "FAILED": "Impossibile attivare la sincronizzazione. Controlla le impostazioni."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profilo: {{name}}. Cambia profilo",
+            "MANAGE": "Gestisci profili"
         }
     }
 }

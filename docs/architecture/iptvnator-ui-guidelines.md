@@ -121,6 +121,8 @@ the subsystem's document.
   `apps/web/src/app/settings/settings.component.scss`
 - Detail view shell styles:
   `libs/ui/styles/_detail-view.scss`
+- Downloads workspace (header, queue rows, ready cards, status tags):
+  `libs/portal/downloads/feature/src/lib/`, contract in the Downloads section
 
 ## Shared Tokens
 
@@ -1002,6 +1004,13 @@ remain local when the meaning is explicit.
   screen, so its own header toggle beside the content switch stays the owner.
   At the phone breakpoint (≤640px) the header toggle is hidden: the rail is a
   bottom drawer there with its own toggle and the header has no spare width.
+- The workspace rail's footer holds the household profile switcher on a
+  self-hosted server with profiles on: a 44px `nav-item` button, `app-region:
+  no-drag`, showing the active profile's avatar, named by `aria-label`, that
+  opens a `mat-menu` of the other profiles and "Manage profiles". It sits
+  after the server-storage status, not inside it, so it shows with a connected
+  server even where that status does not; a host without a connected server
+  renders no extra DOM.
 - While the rail is collapsed and nothing is playing, every live host renders
   `app-channel-list-hidden-state` (`@iptvnator/portal/shared/ui`) instead of
   the "select a channel" empty state: a title that says the list is hidden, a
@@ -1336,6 +1345,49 @@ Hero action edges use matching pixels from rendered screenshots with the border
 visible and transparent, retaining the artwork and gradient behind the button;
 flat ancestor-color compositing is only appropriate outside that layered hero.
 
+## Downloads
+
+The Downloads workspace (`libs/portal/downloads/feature`) is ordinary app
+chrome, not a feature-specific skin. Behaviour lives in the
+[download manager contract](download-manager.md); its look follows this
+document.
+
+- Header: the collection-page header (`.collection-header` in
+  `unified-collection-page.component.scss`): transparent, a `--app-separator`
+  hairline, `--app-space-2-5` / `--app-space-4` padding and a
+  `section-title` heading. The folder path is muted mono text, not a field.
+- Sections: the dashboard rail title (`.rail__title`) with an
+  `.app-count-badge`; queue rows sit in one bordered `--app-widget-bg`
+  panel with `--app-radius-xl`.
+- Ready cards follow the dashboard rail cards: `--app-radius-xl` artwork with
+  the widget-header border, a `card-title-type` title that turns
+  `--app-selection-color` on hover, and an episode chip tinted from the
+  selection color. No image zoom, no primary-tinted placeholder.
+- Status tags map one-to-one to status tokens, tinted with
+  `color-mix(in srgb, <token> 12%, transparent)` and the token as text:
+  queued and paused are neutral (`--app-neutral-tag-surface`), downloading is
+  `--app-status-info`, failed and canceled `--app-status-danger`, a missing
+  file `--app-status-warning`, and a recording in progress
+  `--app-status-live`. A row needing attention is marked by its tag, not by
+  a tinted row background.
+- Transfer progress is the house track (6px pill, `--app-progress-color`
+  fill) set through `mat.progress-bar-overrides`; recordings use
+  `--app-status-live` for the fill.
+- Byte counts and paths use `scales.mono` (`--app-font-mono`), skeletons the
+  shared `skeleton-shimmer` block, radii and spacing the `--app-radius-*`
+  and `--app-space-*` scales.
+- Download queue rows never show a raw `errorMessage` (it can hold paths,
+  URLs or system errors): the status tag and a translated reason from
+  `download-error-reason.ts` carry the failure.
+- Offline season tabs stay on the kit's segmented track rather than
+  `app-season-tabs`: they must render unknown season numbers and own their
+  tab/panel pairing.
+- Offline episodes reuse `app-episode-item` and `app-episode-view-toggle`
+  with the layouts from `libs/ui/styles/_episode-layout.scss`. A host that
+  projects an action through `[episodeItemActions]` styles it with
+  `episode-layout.action` (and `action-on-artwork` in grid cards), because the
+  item's encapsulated styles do not reach projected content.
+
 ## Settings Surfaces
 
 Settings use the same system but are flatter than content-heavy views.
@@ -1574,6 +1626,16 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ## Floating Panels And Toasts
 
+- **Connection banners.** Source-sync notices (including lazy-load recovery)
+  and the workspace server-storage banner use the shared `scales.body(20px)`
+  role: 13px/400, the app font family and normal tracking. They must not
+  inherit the page's 16px body size. Recovery actions retain the small kit
+  button's 13px/600 role; dismiss controls retain their accessible target.
+  The global source-sync notice sits below the app viewport in both Electron
+  and PWA. A cached-library outage can be dismissed until the next launch;
+  blocking recovery states keep their recovery actions without a close button.
+  PWA update cards clear connection notices with the same responsive bottom
+  spacing used for save bars and toasts, keeping recovery actions reachable.
 - **Frame.** A floating, non-modal card anchored to a viewport corner (the
   EPG import panel at the bottom left, the update notification at the bottom
   right) takes `controls.floating-panel` from `_app-controls.scss`: the
@@ -1878,8 +1940,10 @@ already stacked but the component has not.
   it has to opt into the row direction — a nested list that keeps
   `flex-direction: column` stacks its links out of the bar and over the header.
   The bar scrolls sideways once a portal contributes its sections, and the
-  settings link is `position: sticky` so it never scrolls out of reach. In
-  standalone mode, the inset for the status bar sits above the 52px scroller.
+  settings link is `position: sticky` so it never scrolls out of reach, with
+  the server status and profile switcher buttons beside it (all 44px, 375px
+  fits). In standalone mode, the inset for the status bar sits above the 52px
+  scroller.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

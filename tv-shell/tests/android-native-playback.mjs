@@ -47,10 +47,10 @@ try {
         '-disposition:s:0', '0', mkv]);
     createNativeControlFixtures(fixtures, mp4, subtitles);
     const unsupported = join(fixtures, 'synthetic-unsupported-video.mkv');
-    // Theora has no Android video decoder. Leave an ordinary AAC track to
+    // FFV1 has no Android video decoder. Leave an ordinary AAC track to
     // distinguish unsupported video from a source that is meant to be audio-only.
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
-        '-t', '4', '-c:v', 'libtheora', '-c:a', 'copy', unsupported]);
+        '-t', '4', '-c:v', 'ffv1', '-c:a', 'copy', unsupported]);
     const unsupportedAudio = join(fixtures, 'synthetic-unsupported-audio.mkv');
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
         '-t', '4', '-c:v', 'copy', '-c:a', 'dca', '-strict', 'experimental', unsupportedAudio]);
@@ -224,7 +224,7 @@ try {
     await expect(entry('Synthetic Feature')).toBeVisible({ timeout: 60000 });
     await entry('Synthetic Feature').click();
     const stage = page.locator('app-web-player-view');
-    const playerMenu = stage.getByRole('button', { name: 'Playback options' });
+    const playerMenu = stage.locator('[data-tv-player-menu]');
     const recovery = stage.locator('app-playback-diagnostic-panel');
     const action = page.locator('[data-tv-native-playback]');
     const openMedia3 = async () => {
@@ -239,7 +239,16 @@ try {
     };
     const video = stage.locator('video');
     await expect(video).toBeAttached();
-    await expect(playerMenu).toHaveCount(0);
+    await expect(playerMenu).toBeVisible();
+    await playerMenu.click();
+    await page.locator('[data-test-id="android-enable-built-in"]').click();
+    settingsOpen = true;
+    await expect.poll(topActivity).toContain('.ui.SettingsActivity');
+    await expect.poll(() => dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0]).toContain('focused="true"');
+    await back();
+    settingsOpen = false;
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidPlaybackEnabled), false,
+        'Opening playback settings does not enable Media3 or launch playback.');
     await setExperiment(true);
     await expect(playerMenu).toBeVisible();
     for (const request of [
@@ -504,7 +513,7 @@ try {
         'Natural completion must reach autoplay after the foreground guard clears.');
     await expect.poll(topActivity).toContain('.ui.MainActivity');
     await setExperiment(false);
-    await expect(playerMenu).toHaveCount(0);
+    await expect(playerMenu).toBeVisible();
     await setExperiment(true);
     const systemCaptionSettings = ['accessibility_captioning_enabled', 'accessibility_captioning_locale'];
     const previousCaptionSettings = systemCaptionSettings.map((key) =>

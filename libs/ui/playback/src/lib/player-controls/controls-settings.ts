@@ -89,6 +89,8 @@ export class ControlsSettings {
         violet:
             this.speedModified() ||
             this.aspectModified() ||
+            (this.groups().videoFit &&
+                this.deps.state().videoFit !== 'original') ||
             this.qualityModified(),
     }));
 

@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "映像の表示方法",
+        "ORIGINAL": "元の表示",
+        "CROP": "切り抜き",
+        "STRETCH": "引き伸ばし"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "マルチビュー",
         "ADD_STREAM": "ストリームを追加",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "小画面",
         "MOVE": "小画面をドラッグまたは矢印キーで移動します。",
         "RESIZE_LEFT": "左下隅または矢印キーでサイズを変更します。",
+        "RESIZE_SPLIT": "区切り線をドラッグするか矢印キーで2つのウィンドウの幅を変更します。",
         "RESIZE_RIGHT": "右下隅または矢印キーでサイズを変更します。"
     },
     "TMDB_MATCH": {
@@ -809,7 +816,8 @@
             "ENABLED_TOAST": "ペアレンタルロックを有効にしました",
             "DISABLED_TOAST": "ペアレンタルロックを無効にしました",
             "PIN_CHANGED_TOAST": "PIN を変更しました",
-            "LOCKED_TOAST": "ロックしました"
+            "LOCKED_TOAST": "ロックしました",
+            "FORCED_NOTE": "キッズプロフィールが有効なためロックがオンです。変更するにはキッズプロフィールを終了してください。"
         },
         "AGE_RATING_COUNTRY_LABEL": "年齢区分の国",
         "AGE_RATING_COUNTRY_DESCRIPTION": "年齢区分に使用する国を選択します。現地の情報がない場合は米国またはプロバイダーの情報を使用します。",
@@ -832,6 +840,10 @@
         "PROFILES": {
             "TITLE": "プロフィール",
             "SUBTITLE": "このサーバー上で、家族一人ひとりに専用のプロフィールを作成できます。プロフィールの PIN は子供や同居人向けの簡易ロックであり、セキュリティ対策ではありません。サーバーにアクセスできる人は、すべてのデータに引き続きアクセスできます。",
+            "SHARED_NOTE_FAVORITES": "お気に入りは、同期をオンにするまで、すべてのプロフィールで共有されます。",
+            "SHARED_NOTE_HISTORY": "最近見た項目は、同期をオンにするまで、すべてのプロフィールで共有されます。",
+            "SHARED_NOTE_ACTIVITY": "再生位置は、同期をオンにするまで、すべてのプロフィールで共有されます。",
+            "UNSUPPORTED": "プロフィールに対応した接続済みのサーバーがないため、設定にプロフィールのセクションはありません。利用するにはサーバーを接続または更新してください。",
             "LOADING": "プロフィールを読み込み中…",
             "LOAD_ERROR_TITLE": "プロフィールを読み込めませんでした",
             "LOAD_ERROR_DESCRIPTION": "ページを再読み込みして、もう一度お試しください。",
@@ -875,7 +887,20 @@
             "PIN_CHANGE_TITLE": "{{name}} の PIN",
             "PIN_CHANGE_DESCRIPTION": "{{name}} の PIN を変更または削除するには、現在の PIN が必要です。",
             "PARENTAL_TITLE": "ペアレンタル PIN が必要です",
-            "PARENTAL_DESCRIPTION": "このキッズプロフィールはペアレンタルロックで保護されています。"
+            "PARENTAL_DESCRIPTION": "このキッズプロフィールはペアレンタルロックで保護されています。",
+            "SEPARATION_TITLE": "プロフィールごとに分離",
+            "CONSENT_TITLE": "プロフィールごとにデータを分けますか?",
+            "CONSENT_BODY": "お気に入り、最近視聴したもの、再生の進行状況は、この端末でそれぞれの同期がオンの間だけプロフィールごとに保存されます。3つともオンにしますか?",
+            "CONSENT_ACCEPT": "3つともオンにする",
+            "CONSENT_SKIP": "今はしない",
+            "CONSENT_FAILED": "同期のひとつをオンにできませんでした。サーバーへの接続を確認して、もう一度お試しください。",
+            "PART_FAVORITES": "お気に入り",
+            "PART_HISTORY": "最近視聴したもの",
+            "PART_ACTIVITY": "再生の進行状況",
+            "PART_SEPARATE": "分離",
+            "PART_SHARED": "共有(同期オフ)",
+            "HOUSEHOLD_NOTE": "プレイリスト、ソース、設定は全員で共有されます。",
+            "KIDS_PARENTAL_NOTE": "この端末にPINがない場合、最初のキッズプロフィールを保存するときにペアレンタルロックのPINを設定します。"
         }
     },
     "SERVER_STORAGE": {
@@ -1038,6 +1063,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "再生オプション",
+        "ACTION_CHOOSE_PLAYER": "別のプレーヤーで開く",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "内蔵プレーヤー — 設定で有効にする…",
+        "ACTION_OPEN_ANDROID_APP": "別のアプリ…",
+        "ANDROID_PLAYER_UNAVAILABLE": "この動画では利用できません",
+        "ANDROID_NO_PLAYER": "対応するアプリがありません",
         "ACTION_OPEN_BUILT_IN_PLAYER": "内蔵プレーヤーで開く",
         "ACTION_RECONNECT": "再接続",
         "ACTION_RETURN_TO_WEB_PLAYER": "ウェブプレーヤーに戻る",
@@ -1162,7 +1192,7 @@
         "FAVORITES": "お気に入り",
         "FAVORITE": "お気に入り",
         "NO_FAVORITES": "まだお気に入りがありません",
-        "USE_STAR_TO_FAVORITE": "'スター'アイコンを使用してチャンネルをお気に入りに追加してください。",
+        "USE_STAR_TO_FAVORITE": "チャンネルのハートアイコンをタップしてお気に入りに追加してください。",
         "REMOVE_FAVORITE": "お気に入りから削除",
         "ADD_FAVORITE": "お気に入りに追加",
         "SHOW_DETAILS": "チャンネルの詳細を表示",
@@ -1680,6 +1710,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} 本視聴済み",
         "BACK_TO_PLAYING_EPISODE": "再生中のエピソードに戻る",
         "GRID_VIEW": "グリッド表示",
+        "PLAY_RANDOM_EPISODE": "ランダムなエピソードを再生",
         "LIST_VIEW": "リスト表示",
         "NO_EPISODES_AVAILABLE": "利用可能なエピソードはありません",
         "NO_EPISODES_AVAILABLE_MESSAGE": "このシリーズはプロバイダーに登録されていますが、再生可能なシーズンやエピソードはありません。",
@@ -1854,6 +1885,13 @@
             "FILE_MISSING": "ファイルが見つかりません",
             "RECORDING": "録画中",
             "INTERRUPTED": "中断"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "接続が中断されました。再試行して続行してください。",
+            "RESTART": "IPTVnator の終了時に停止しました。再試行して続行してください。",
+            "STORAGE": "ダウンロードフォルダーに書き込めませんでした。空き容量とアクセス権を確認してください。",
+            "SOURCE": "ソースがこのファイルを拒否しました。",
+            "GENERIC": "ダウンロードを完了できませんでした。再試行するか、削除してください。"
         },
         "ACTIVE_COUNT": "{{count}} 件が進行中",
         "TRACKED_DOWNLOADS": "管理中のダウンロード",
@@ -2385,7 +2423,7 @@
             "NO_RESULTS": "結果がありません",
             "NO_RESULTS_HINT": "別の検索キーワードをお試しください",
             "EMPTY_TITLE": "ライブTVのお気に入りはまだありません",
-            "EMPTY_HINT": "任意のソースのライブチャンネルにスターを付けると、ここに表示されます。",
+            "EMPTY_HINT": "M3U、Xtream、Stalkerプレイリストのライブチャンネルでハートをタップすると、ここに表示されます。",
             "EMPTY_PLAYER": "視聴を開始するチャンネルを選択してください",
             "NO_PLAYLISTS_TITLE": "表示できるお気に入りはありません",
             "NO_PLAYLISTS_BODY": "ソースを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
@@ -2887,17 +2925,30 @@
             "INVALID_PIN": "PIN は 4～8 桁です。",
             "UNAVAILABLE": "このサーバーはプロフィールに対応していません。",
             "OFFLINE": "サーバーが応答しません。もう一度お試しください。",
-            "GENERIC": "問題が発生しました。もう一度お試しください。"
+            "GENERIC": "問題が発生しました。もう一度お試しください。",
+            "KIDS_NEEDS_PARENTAL_PIN": "先に保護者がこの端末でペアレンタルロックのPINを設定する必要があります。設定 > ペアレンタルロックを開いてください。",
+            "PARENTAL_PIN_UNREADABLE": "この端末のペアレンタルロックのPINを読み取れませんでした。置き換えは行いません。もう一度試すか、設定 > ペアレンタルロックを開いてください。"
         },
         "PICKER": {
             "TITLE": "誰が見ていますか？",
             "MANAGE": "プロフィールを管理",
+            "OPEN_PARENTAL_LOCK": "ペアレンタルロックの設定を開く",
             "LOADING": "プロフィールを開いています…",
             "CONTINUE": "続ける",
             "OFFLINE_TITLE": "サーバーが応答しません",
             "OFFLINE_DESCRIPTION": "デフォルトのプロフィールで続行できます。",
             "LEAVE_KIDS_TITLE": "キッズプロフィールを終了",
             "LEAVE_KIDS_DESCRIPTION": "別のプロフィールに切り替えるには、ペアレンタル PIN を入力してください。"
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "このプロフィールのお気に入り、履歴、再生の進行状況は、同期をオンにした場合のみ分けて保存できます。",
+            "ACTION": "同期をオンにする",
+            "DONE": "同期をオンにしました。このプロフィールは自分のデータを持ちます。",
+            "FAILED": "同期をオンにできませんでした。設定を確認してください。"
+        },
+        "SWITCHER": {
+            "BUTTON": "プロフィール: {{name}}。プロフィールを切り替える",
+            "MANAGE": "プロフィールを管理"
         }
     }
 }
