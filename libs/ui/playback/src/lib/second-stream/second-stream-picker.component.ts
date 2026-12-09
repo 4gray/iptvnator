@@ -21,6 +21,7 @@ import { SourceActivityService } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     ChannelListItemComponent,
+    DialogFooterDirective,
     DialogShellComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -35,6 +36,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { pickerStreamIdentity } from './second-stream-identity';
 import { SecondStreamPickerEpg } from './second-stream-picker-epg';
+import * as pickerGroups from './second-stream-picker-groups';
 import { SecondStreamPickerVod } from './second-stream-picker-vod';
 import type {
     MultiviewSlot,
@@ -59,6 +61,7 @@ import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
         MenuItemRadioDirective,
         TranslatePipe,
         ChannelListItemComponent,
+        DialogFooterDirective,
         DialogShellComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,6 +110,10 @@ export class SecondStreamPickerComponent {
         this.sources().some(
             (source) => source.id === this.source() && source.stalker
         )
+    );
+    readonly groupsLabel = computed(() => pickerGroups.label(this.source()));
+    readonly groupCounts = computed(() =>
+        pickerGroups.counts(this.source(), this.data().channels)
     );
     readonly searchLabel = computed(() => {
         if (this.vod.series()) return 'PORTALS.DETAIL.EPISODES';
