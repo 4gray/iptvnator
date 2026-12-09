@@ -11,7 +11,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -67,21 +66,12 @@ import {
 } from './season-random-episode.state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
-
-const EPISODE_VIEW_MODE_KEY = 'iptvnator_episode_view_mode';
-
-export type EpisodeViewMode = 'grid' | 'list';
-
-/** The viewer's saved list/grid choice for episodes; list by default. */
-export function readSavedEpisodeViewMode(): EpisodeViewMode {
-    try {
-        return localStorage.getItem(EPISODE_VIEW_MODE_KEY) === 'grid'
-            ? 'grid'
-            : 'list';
-    } catch {
-        return 'list';
-    }
-}
+import {
+    readSavedEpisodeViewMode,
+    saveEpisodeViewMode,
+    type EpisodeViewMode,
+} from './episode-view-mode';
+import { EpisodeViewToggleComponent } from './episode-view-toggle.component';
 
 @Component({
     selector: 'app-season-container',
@@ -96,9 +86,9 @@ export function readSavedEpisodeViewMode(): EpisodeViewMode {
         EpisodeSkeletonComponent,
         ExpandableTextComponent,
         MatButtonModule,
-        MatButtonToggleModule,
         MatIcon,
         MatTooltipModule,
+        EpisodeViewToggleComponent,
         SeasonTabsComponent,
         TranslateModule,
     ],
@@ -368,7 +358,7 @@ export class SeasonContainerComponent implements OnInit {
 
     setViewMode(mode: EpisodeViewMode) {
         this.viewMode.set(mode);
-        localStorage.setItem(EPISODE_VIEW_MODE_KEY, mode);
+        saveEpisodeViewMode(mode);
     }
 
     hasSeasons(): boolean {
