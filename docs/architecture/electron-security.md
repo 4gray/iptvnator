@@ -351,3 +351,8 @@ Renderer IPC payloads are not filesystem authorization.
   endpoints without a media extension use `.mp4`.
 - Reveal and playback handlers accept only file paths recorded in IPTVnator's
   downloads database.
+- Offline download artwork is served through the `iptvnator-artwork:` scheme,
+  which accepts only `iptvnator-artwork://image/<sha256>` keys present in the
+  app-owned `userData/download-artwork` index. It never maps a renderer-supplied
+  path to the filesystem, and is allowed by the renderer CSP for `img-src` only.
+  Contract: [Offline artwork](./download-manager.md#offline-artwork).

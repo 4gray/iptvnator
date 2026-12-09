@@ -64,7 +64,10 @@ export class DownloadArtworkCache {
     }
 
     scheduleIfStale(): void {
-        if (!this.running && this.now() - this.lastRunAt >= DOWNLOAD_ARTWORK_STALE_MS) {
+        if (
+            !this.running &&
+            this.now() - this.lastRunAt >= DOWNLOAD_ARTWORK_STALE_MS
+        ) {
             void this.schedule();
         }
     }
@@ -117,7 +120,8 @@ export class DownloadArtworkCache {
             if (!referenced.has(key)) this.failures.delete(key);
         }
         const missing = [...referenced].filter(
-            ([key]) => !store.has(key) && (this.failures.get(key) ?? 0) <= this.now()
+            ([key]) =>
+                !store.has(key) && (this.failures.get(key) ?? 0) <= this.now()
         );
         const queue = [...missing];
         const worker = async (): Promise<void> => {

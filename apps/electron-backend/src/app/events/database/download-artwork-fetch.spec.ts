@@ -13,7 +13,10 @@ function requestReturning(
 ): jest.MockedFunction<DownloadArtworkRequest> {
     return jest.fn(async () => ({
         config: {},
-        data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+        data: data.buffer.slice(
+            data.byteOffset,
+            data.byteOffset + data.byteLength
+        ),
         finalUrl: 'https://images.example.test/poster.jpg',
         headers: { 'content-type': contentType },
         status: 200,

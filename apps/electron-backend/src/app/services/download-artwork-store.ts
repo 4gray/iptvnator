@@ -1,5 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { lstat, mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import {
+    lstat,
+    mkdir,
+    readdir,
+    rename,
+    unlink,
+    writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
@@ -104,12 +111,17 @@ export class DownloadArtworkStore {
     }
 
     /** Absolute path of a cached file, only for a well-formed indexed key. */
-    filePath(key: string): { path: string; entry: DownloadArtworkEntry } | undefined {
+    filePath(
+        key: string
+    ): { path: string; entry: DownloadArtworkEntry } | undefined {
         const entry = isDownloadArtworkKey(key)
             ? this.entries?.get(key)
             : undefined;
         return entry
-            ? { entry, path: join(this.directory(), `${key}.${entry.extension}`) }
+            ? {
+                  entry,
+                  path: join(this.directory(), `${key}.${entry.extension}`),
+              }
             : undefined;
     }
 
@@ -134,7 +146,9 @@ export class DownloadArtworkStore {
         const previous = this.entries?.get(key);
         this.entries?.set(key, { extension, size: bytes.byteLength });
         if (previous && previous.extension !== extension) {
-            await this.unlinkQuietly(join(directory, `${key}.${previous.extension}`));
+            await this.unlinkQuietly(
+                join(directory, `${key}.${previous.extension}`)
+            );
         }
     }
 

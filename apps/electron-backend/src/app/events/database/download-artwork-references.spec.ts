@@ -13,7 +13,11 @@ const snapshot: DownloadMetadataSnapshot = {
         name: `Actor ${index}`,
         profileUrl: `${base}/profile-${index}.jpg`,
     })),
-    episode: { episodeNumber: 1, seasonNumber: 1, stillUrl: `${base}/still.jpg` },
+    episode: {
+        episodeNumber: 1,
+        seasonNumber: 1,
+        stillUrl: `${base}/still.jpg`,
+    },
     language: 'en',
     mediaKind: 'series',
     posterUrl: `${base}/poster.jpg`,
@@ -42,7 +46,8 @@ describe('download artwork references', () => {
     it('skips unsafe or credential-bearing legacy poster URLs', () => {
         expect(
             collectDownloadArtworkUrls({
-                posterUrl: 'https://provider.example.test/poster.jpg?username=u',
+                posterUrl:
+                    'https://provider.example.test/poster.jpg?username=u',
                 status: 'completed',
                 url: 'https://media.example.test/movie.mp4',
             })
@@ -58,18 +63,29 @@ describe('download artwork references', () => {
 
     it('pins artwork only for completed rows and deduplicates shared posters', () => {
         const rows = [
-            { metadataSnapshot: snapshot, status: 'completed', url: 'https://media.example.test/1.mp4' },
+            {
+                metadataSnapshot: snapshot,
+                status: 'completed',
+                url: 'https://media.example.test/1.mp4',
+            },
             {
                 metadataSnapshot: {
                     ...snapshot,
                     cast: [],
-                    episode: { episodeNumber: 2, seasonNumber: 1, stillUrl: `${base}/still-2.jpg` },
+                    episode: {
+                        episodeNumber: 2,
+                        seasonNumber: 1,
+                        stillUrl: `${base}/still-2.jpg`,
+                    },
                 },
                 status: 'completed',
                 url: 'https://media.example.test/2.mp4',
             },
             {
-                metadataSnapshot: { ...snapshot, posterUrl: `${base}/queued.jpg` },
+                metadataSnapshot: {
+                    ...snapshot,
+                    posterUrl: `${base}/queued.jpg`,
+                },
                 status: 'queued',
                 url: 'https://media.example.test/3.mp4',
             },
@@ -77,9 +93,15 @@ describe('download artwork references', () => {
 
         const referenced = collectReferencedDownloadArtwork(rows);
 
-        expect(referenced.has(downloadArtworkKey(`${base}/poster.jpg`))).toBe(true);
-        expect(referenced.has(downloadArtworkKey(`${base}/still-2.jpg`))).toBe(true);
-        expect(referenced.has(downloadArtworkKey(`${base}/queued.jpg`))).toBe(false);
+        expect(referenced.has(downloadArtworkKey(`${base}/poster.jpg`))).toBe(
+            true
+        );
+        expect(referenced.has(downloadArtworkKey(`${base}/still-2.jpg`))).toBe(
+            true
+        );
+        expect(referenced.has(downloadArtworkKey(`${base}/queued.jpg`))).toBe(
+            false
+        );
         expect(referenced.size).toBe(4 + DOWNLOAD_ARTWORK_MAX_PROFILES);
     });
 });

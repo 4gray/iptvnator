@@ -94,7 +94,10 @@ describe('DownloadArtworkCache', () => {
     });
 
     it('keeps a shared poster while another series member references it', async () => {
-        rows = [movie(), { ...movie(), url: 'https://media.example.test/2.mp4' }];
+        rows = [
+            movie(),
+            { ...movie(), url: 'https://media.example.test/2.mp4' },
+        ];
         await cache.schedule();
         rows = [rows[1]];
         await cache.schedule();

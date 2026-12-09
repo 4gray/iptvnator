@@ -3,7 +3,10 @@ import {
     type DownloadArtworkExtension,
 } from '../../services/download-artwork-store';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import { isPrivateNetworkUrlAccessAllowed, type RemoteUrlPolicy } from '../url-safety';
+import {
+    isPrivateNetworkUrlAccessAllowed,
+    type RemoteUrlPolicy,
+} from '../url-safety';
 
 const ARTWORK_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -14,7 +17,11 @@ export interface FetchedDownloadArtwork {
 
 export type DownloadArtworkRequest = typeof requestWithValidatedRedirects;
 
-function startsWith(bytes: Uint8Array, signature: readonly number[], offset = 0): boolean {
+function startsWith(
+    bytes: Uint8Array,
+    signature: readonly number[],
+    offset = 0
+): boolean {
     return signature.every((value, index) => bytes[offset + index] === value);
 }
 
@@ -103,7 +110,10 @@ export async function fetchDownloadArtwork(
         throw new Error('Artwork response is not an image');
     }
     const bytes = Buffer.from(response.data);
-    if (bytes.byteLength === 0 || bytes.byteLength > DOWNLOAD_ARTWORK_MAX_IMAGE_BYTES) {
+    if (
+        bytes.byteLength === 0 ||
+        bytes.byteLength > DOWNLOAD_ARTWORK_MAX_IMAGE_BYTES
+    ) {
         throw new Error('Artwork response has an unsupported size');
     }
     const extension = sniffDownloadArtworkExtension(bytes);

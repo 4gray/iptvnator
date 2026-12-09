@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,7 +24,9 @@ import {
     downloadArtworkLocalUrl,
 } from './download-artwork-store';
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+const PNG = Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1,
+]);
 
 describe('download artwork store and protocol', () => {
     let directory: string;
@@ -74,7 +82,10 @@ describe('download artwork store and protocol', () => {
     it('refuses non-GET methods', async () => {
         await store.write(key, 'png', PNG);
         const response = await handler(
-            new Request(downloadArtworkLocalUrl(key), { method: 'POST', body: 'x' })
+            new Request(downloadArtworkLocalUrl(key), {
+                method: 'POST',
+                body: 'x',
+            })
         );
         expect(response.status).toBe(405);
     });

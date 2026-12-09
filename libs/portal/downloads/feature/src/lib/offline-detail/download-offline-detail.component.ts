@@ -157,8 +157,7 @@ export class DownloadOfflineDetailComponent {
     );
     readonly posterUrl = computed(() =>
         offlineArtworkUrl(
-            this.metadata()?.posterUrl?.trim() ||
-                this.currentItem()?.posterUrl,
+            this.metadata()?.posterUrl?.trim() || this.currentItem()?.posterUrl,
             this.artwork()
         )
     );
