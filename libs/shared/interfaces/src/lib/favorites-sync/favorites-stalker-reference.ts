@@ -1,5 +1,6 @@
 import {
     isStalkerInlineSeriesFlag,
+    isStalkerInlineSeriesNegativeFlag,
     isStalkerRadioItem,
 } from '../stalker-item.normalizer';
 import type { StalkerPortalItem } from '../stalker-portal-item.interface';
@@ -18,13 +19,19 @@ export function stalkerFavoriteReference(
         value === true || value === 1 || value === '1';
     const embeddedSeries =
         Array.isArray(item.series) && item.series.length > 0;
-    const lazySeries =
-        positive(item.is_series) || isStalkerInlineSeriesFlag(item.series);
-    const series =
+    const inlineSeries = isStalkerInlineSeriesFlag(item.series);
+    const explicitSeries =
         category === 'series' ||
         item.series_id != null ||
-        lazySeries ||
-        embeddedSeries;
+        positive(item.is_series);
+    const unsupportedInlineSeries =
+        item.series !== undefined &&
+        !Array.isArray(item.series) &&
+        !inlineSeries &&
+        !isStalkerInlineSeriesNegativeFlag(item.series);
+    if (unsupportedInlineSeries && !explicitSeries) return null;
+    const lazySeries = positive(item.is_series) || inlineSeries;
+    const series = explicitSeries || lazySeries || embeddedSeries;
     const kind = series
         ? 'series'
         : isStalkerRadioItem({
