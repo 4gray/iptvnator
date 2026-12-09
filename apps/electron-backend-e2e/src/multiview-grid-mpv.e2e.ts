@@ -179,6 +179,11 @@ test('@playback @electron @embedded-mpv four frame-copy views retain their sessi
                 name: `Control ${title(slot)} · Window ${slot}`,
                 exact: true,
             });
+        const soundFrom = (slot: number) =>
+            strip.getByRole('button', {
+                name: `Sound from ${title(slot)} · Window ${slot}`,
+                exact: true,
+            });
         const empty = (slot: number) =>
             stage.getByRole('button', {
                 name: `Add stream to window ${slot}`,
@@ -325,6 +330,9 @@ test('@playback @electron @embedded-mpv four frame-copy views retain their sessi
         const four = await rememberPlaying(4);
         await expect(control(4)).toBeFocused();
         await stage.press('4');
+        // Choosing a window moves the sound too; wait for the handoff so the
+        // next shortcut reaches window 4's transport.
+        await expect(soundFrom(4)).toHaveAttribute('aria-pressed', 'true');
         await stage.press('k');
         await expect
             .poll(async () => (await latest(four))?.status)
@@ -373,29 +381,29 @@ test('@playback @electron @embedded-mpv four frame-copy views retain their sessi
             .toBe(true);
         await control(1).click();
         await expect(control(1)).toHaveAttribute('aria-pressed', 'true');
-        const soundFromTwo = strip.getByRole('button', {
-            name: `Sound from ${title(2)} · Window 2`,
-            exact: true,
-        });
-        await soundFromTwo.click();
-        await expect(soundFromTwo).toHaveAttribute('aria-pressed', 'true');
+        await soundFrom(2).click();
+        await expect(soundFrom(2)).toHaveAttribute('aria-pressed', 'true');
+        await expect(control(2)).toHaveAttribute('aria-pressed', 'true');
+        // One active window: choosing window 4 moves controls and sound.
         await page.keyboard.press('4');
         await expect(control(4)).toHaveAttribute('aria-pressed', 'true');
         await expect(control(2)).toHaveAttribute('aria-pressed', 'false');
+        await expect(soundFrom(4)).toHaveAttribute('aria-pressed', 'true');
+        await expect(soundFrom(2)).toHaveAttribute('aria-pressed', 'false');
         const volumes = async () =>
             (await snapshots()).map((session) => session?.volume);
-        await expect.poll(volumes).toEqual([0, expect.any(Number), 0, 0]);
-        await expect.poll(async () => (await volumes())[1]).toBeGreaterThan(0);
-        const volume = (await volumes())[1];
+        await expect.poll(volumes).toEqual([0, 0, 0, expect.any(Number)]);
+        await expect.poll(async () => (await volumes())[3]).toBeGreaterThan(0);
+        const volume = (await volumes())[3];
         ok(volume !== undefined);
         await stage.press('ArrowDown');
         await expect
-            .poll(async () => (await volumes())[1])
+            .poll(async () => (await volumes())[3])
             .toBeLessThan(volume);
         await stage.press('m');
         await expect.poll(volumes).toEqual([0, 0, 0, 0]);
         await stage.press('m');
-        await expect.poll(async () => (await volumes())[1]).toBeGreaterThan(0);
+        await expect.poll(async () => (await volumes())[3]).toBeGreaterThan(0);
         expect((await latest(four))?.status).toBe('paused');
         await stage.press('k');
         await expect
@@ -427,7 +435,7 @@ test('@playback @electron @embedded-mpv four frame-copy views retain their sessi
                 );
             })
             .toBe(true);
-        await expect(soundFromTwo).toHaveAttribute('aria-pressed', 'true');
+        await expect(soundFrom(3)).toHaveAttribute('aria-pressed', 'true');
         for (const [slot, id] of [
             [1, one],
             [2, two],
