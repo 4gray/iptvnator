@@ -12,6 +12,17 @@
         min-width: 0;
     }
 
+    .view-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--app-space-2);
+    }
+
+    .play-random-episode {
+        @include controls.ghost-icon-button(32px, 16px);
+        flex-shrink: 0;
+    }
+
     // The list/grid switch: the kit's segmented control with 30×26
     // icon-only segments, 32px tall like the season picker in this header.
     .view-toggle mat-button-toggle-group {

@@ -161,7 +161,9 @@
                 (previousEpisodeRequested)="playPreviousEpisode()"
                 (nextEpisodeRequested)="playNextEpisode()"
                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
-                (episodePanelSeasonSelected)="onSeasonSelected($event)"
+                (episodePanelSeasonSelected)="
+                    onEpisodePanelSeasonSelected($event)
+                "
                 (externalFallbackRequested)="
                     handleExternalFallbackRequest($event)
                 "
