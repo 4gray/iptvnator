@@ -69,6 +69,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
                 recording: false,
             },
         });
+        controller.sessionId.set('session-1');
         controller.session.set({
             id: 'session-1',
             title: 'Movie',
@@ -133,6 +134,29 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     afterEach(() => {
         fixture.destroy();
         boundsProviderSpy.mockRestore();
+    });
+
+    it('does not reset configured native fit when controls first mount', () => {
+        const setVideoFit = jest
+            .spyOn(controller, 'setVideoFit')
+            .mockResolvedValue(undefined);
+        controller.support.update((support) =>
+            support?.capabilities
+                ? {
+                      ...support,
+                      capabilities: { ...support.capabilities, videoFit: true },
+                  }
+                : support
+        );
+        fixture.detectChanges();
+        expect(player.videoFitMode()).toBe('original');
+        expect(setVideoFit).not.toHaveBeenCalled();
+        player.selectVideoFit('crop');
+        fixture.detectChanges();
+        expect(setVideoFit).toHaveBeenCalledWith('crop');
+        player.selectVideoFit('original');
+        fixture.detectChanges();
+        expect(setVideoFit).toHaveBeenLastCalledWith('original');
     });
 
     it('keeps full host bounds while every control menu is open', () => {
@@ -342,13 +366,14 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         const setVideoFit = jest
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
-        controller.support.update(
-            (support) =>
-                support && support.capabilities ? {
-                    ...support,
-                    platform: 'linux',
-                    capabilities: { ...support.capabilities, videoFit: true },
-                } : support
+        controller.support.update((support) =>
+            support && support.capabilities
+                ? {
+                      ...support,
+                      platform: 'linux',
+                      capabilities: { ...support.capabilities, videoFit: true },
+                  }
+                : support
         );
         const snapshot = controller.session();
         if (!snapshot) throw new Error('Expected ready session');

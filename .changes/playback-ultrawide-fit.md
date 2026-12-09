@@ -3,4 +3,4 @@ type: feature
 area: playback
 ---
 
-Players offer Original, Crop and Stretch video fit modes. Crop fills the player without distortion; Stretch fills it without preserving proportions. Fit follows the player viewport through resizing and fullscreen.
+Player settings offer Fit, Fill (crop) and Stretch image modes. Fit keeps the current framing by default and restores it after an override. The modes follow resizing and fullscreen without changing video proportions unless Stretch is selected.

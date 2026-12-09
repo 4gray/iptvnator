@@ -131,8 +131,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
      */
     private readonly translationsTick = injectTranslationTick();
     readonly controller = inject(EmbeddedMpvSessionController);
-    private readonly videoFitSessionId = computed(
-        () => this.controller.session()?.id
+    private readonly videoFitSessionId = computed(() =>
+        this.controller.sessionId()
     );
     private readonly videoFitAvailable = computed(
         () => this.capabilities().videoFit === true
@@ -166,10 +166,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.session()?.status === 'playing' ||
             this.session()?.status === 'paused'
     );
-    readonly videoFitControls = computed(() => ({
-        command: this.videoFitCommand(),
-        owner: this.videoFitOwner(),
-    }));
     readonly sharedControls = inject(EmbeddedMpvControlsAdapter);
     private readonly shortcuts = new EmbeddedMpvShortcuts();
     readonly menus = new EmbeddedMpvMenuState();
@@ -478,6 +474,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
 
         this.sharedControls.configure({
+            videoFit: {
+                mode: this.videoFitMode,
+                available: computed(() => this.videoFitCommand() !== null),
+                select: (mode) => this.selectVideoFit(mode),
+            },
             playback: this.playback,
             volumeController: () =>
                 this.sharedVolumeController() ?? this.controller,
@@ -629,12 +630,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
 
         effect(() => {
-            // Native dock only; frame-copy forwards through app-player-controls.
-            const command = this.isFrameCopyEngine()
-                ? null
-                : this.videoFitCommand();
+            const command = this.videoFitCommand();
             const mode = this.videoFitMode();
-            if (command) untracked(() => command(mode));
+            const owner = this.videoFitOwner();
+            // No implicit reset on mount: only replay an explicit choice.
+            if (command && owner && videoFitModes.has(owner))
+                untracked(() => command(mode));
         });
 
         effect(() => {

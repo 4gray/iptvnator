@@ -116,3 +116,15 @@ export function queueVjsTask(callback: () => void): void {
         void Promise.resolve().then(callback);
     }
 }
+
+/** Bind and release the exact listeners owned by one Video.js component. */
+export function bindVjsPlayerEvents(
+    player: VideoJsPlayer,
+    bind: boolean,
+    events: Record<string, () => void>
+): void {
+    for (const [event, listener] of Object.entries(events)) {
+        if (bind) player.on(event, listener);
+        else player.off(event, listener);
+    }
+}

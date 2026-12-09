@@ -1,4 +1,5 @@
-export type VideoFitMode = 'original' | 'crop' | 'stretch';
+export const VIDEO_FIT_MODES = ['original', 'crop', 'stretch'] as const;
+export type VideoFitMode = (typeof VIDEO_FIT_MODES)[number];
 
 // Session-local: fullscreen owners survive engine remounts, not app restarts.
 export const videoFitModes = new WeakMap<HTMLElement, VideoFitMode>();
@@ -14,9 +15,15 @@ const fitProperties = {
 };
 
 /** Fill the existing video viewport; CSS recalculates on resize/fullscreen. */
-export function applyVideoFit(video: HTMLVideoElement, mode: VideoFitMode): () => void {
+export function applyVideoFit(
+    video: HTMLVideoElement,
+    mode: VideoFitMode
+): () => void {
     if (mode === 'original') return () => undefined;
-    const values = { ...fitProperties, 'object-fit': mode === 'crop' ? 'cover' : 'fill' };
+    const values = {
+        ...fitProperties,
+        'object-fit': mode === 'crop' ? 'cover' : 'fill',
+    };
     const previous = Object.keys(values).map((property) => ({
         property,
         value: video.style.getPropertyValue(property),

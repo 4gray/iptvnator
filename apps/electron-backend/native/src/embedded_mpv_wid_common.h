@@ -192,6 +192,10 @@ struct SessionSnapshot {
 struct Session {
     std::string id;
     mpv_handle* handle = nullptr;
+    bool fitBaselineCaptured = false;
+    int originalKeepaspect = 1;
+    double originalPanscan = 0;
+    std::string fitSocketPath;
     NativeVideoHost host;
     std::thread eventThread;
     std::atomic<bool> running{false};
@@ -2484,16 +2488,37 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     if (socketPath.empty()) {
         throw Napi::Error::New(env, "Could not set video fit: mpv IPC socket unavailable.");
     }
+    if (session->fitSocketPath != socketPath) session->fitBaselineCaptured = false;
+    if (mode == "original" && !session->fitBaselineCaptured) return env.Undefined();
+    if (!session->fitBaselineCaptured) {
+        const auto keepaspect = queryLinuxMpvBoolean(socketPath, "keepaspect");
+        const auto panscan = queryLinuxMpvNumber(socketPath, "panscan");
+        if (!keepaspect || !panscan) throw Napi::Error::New(env, "Could not read original video fit.");
+        session->originalKeepaspect = *keepaspect ? 1 : 0;
+        session->originalPanscan = *panscan;
+        session->fitBaselineCaptured = true;
+        session->fitSocketPath = socketPath;
+    }
+    const bool keepaspect = mode == "original" ? session->originalKeepaspect != 0 : mode != "stretch";
+    const double panscan = mode == "original" ? session->originalPanscan : (mode == "crop" ? 1.0 : 0.0);
     const bool aspectAccepted = sendLinuxMpvCommand(socketPath, std::string("{\"command\":[\"set_property\",\"keepaspect\",") +
-        (mode == "stretch" ? "false" : "true") + "]}\n");
+        (keepaspect ? "true" : "false") + "]}\n");
     const bool scanAccepted = sendLinuxMpvCommand(socketPath, std::string("{\"command\":[\"set_property\",\"panscan\",") +
-        (mode == "crop" ? "1" : "0") + "]}\n");
+        std::to_string(panscan) + "]}\n");
     if (!aspectAccepted || !scanAccepted) {
         throw Napi::Error::New(env, "Could not set video fit: mpv IPC socket rejected the command.");
     }
 #else
-    int keepaspect = mode == "stretch" ? 0 : 1;
-    double panscan = mode == "crop" ? 1.0 : 0.0;
+    if (mode == "original" && !session->fitBaselineCaptured) return env.Undefined();
+    if (!session->fitBaselineCaptured) {
+        if (mpv_get_property(session->handle, "keepaspect", MPV_FORMAT_FLAG, &session->originalKeepaspect) < 0 ||
+            mpv_get_property(session->handle, "panscan", MPV_FORMAT_DOUBLE, &session->originalPanscan) < 0) {
+            throw Napi::Error::New(env, "Could not read original video fit.");
+        }
+        session->fitBaselineCaptured = true;
+    }
+    int keepaspect = mode == "original" ? session->originalKeepaspect : (mode == "stretch" ? 0 : 1);
+    double panscan = mode == "original" ? session->originalPanscan : (mode == "crop" ? 1.0 : 0.0);
     const int aspectResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "keepaspect", MPV_FORMAT_FLAG, &keepaspect);
     const int scanResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "panscan", MPV_FORMAT_DOUBLE, &panscan);
     if (aspectResult < 0 || scanResult < 0) throw Napi::Error::New(env, "Could not set video fit.");

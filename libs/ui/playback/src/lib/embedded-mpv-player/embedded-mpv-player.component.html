@@ -43,7 +43,13 @@
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
                 <p>{{ statusLabel() }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -71,7 +77,13 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -101,7 +113,6 @@
     @if (isFrameCopyEngine() && isSupported()) {
         <app-player-controls
             [controller]="sharedControls"
-            [videoFit]="videoFitControls()"
             [playerSurface]="playerSurface()"
             [fullscreenTarget]="fullscreenTarget()"
             [mediaTitle]="mediaTitle()"
@@ -298,7 +309,9 @@
                                     class="embedded-mpv-player__live-dot"
                                     aria-hidden="true"
                                 ></span>
-                                {{ 'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate }}
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+                                }}
                             </span>
                         } @else {
                             <span
@@ -470,16 +483,15 @@
                             (click)="toggleFitMenu()"
                             [attr.aria-expanded]="menus.fitOpen()"
                             [attr.aria-label]="
-                                ('PLAYER_VIDEO_FIT.TITLE' | translate) +
+                                ('EMBEDDED_MPV.PLAYER.SETTINGS' | translate) +
                                 ': ' +
                                 ('PLAYER_VIDEO_FIT.' +
-                                    videoFitMode().toUpperCase()
-                                    | translate)
+                                    videoFitMode().toUpperCase() | translate)
                             "
-                            [matTooltip]="'PLAYER_VIDEO_FIT.TITLE' | translate"
+                            [matTooltip]="'EMBEDDED_MPV.PLAYER.SETTINGS' | translate"
                             matTooltipPosition="above"
                         >
-                            <mat-icon>aspect_ratio</mat-icon>
+                            <mat-icon>tune</mat-icon>
                         </button>
                     }
 

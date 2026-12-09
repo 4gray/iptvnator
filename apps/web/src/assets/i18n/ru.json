@@ -1,8 +1,8 @@
 {
     "PLAYER_VIDEO_FIT": {
-        "TITLE": "Масштаб видео",
-        "ORIGINAL": "Оригинал",
-        "CROP": "Обрезать",
+        "TITLE": "Изображение",
+        "ORIGINAL": "Вписать",
+        "CROP": "Заполнить с обрезкой",
         "STRETCH": "Растянуть"
     },
     "TWO_STREAMS": {

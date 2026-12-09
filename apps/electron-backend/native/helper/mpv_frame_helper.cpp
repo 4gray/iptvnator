@@ -139,6 +139,10 @@ struct SnapshotState {
 
 struct HelperState {
     mpv_handle* mpv = nullptr;
+    bool fitBaselineCaptured = false;
+    int originalKeepaspect = 1;
+    double originalPanscan = 0;
+    bool viewportVideoFit = false;
     RenderPipeline pipeline;
 
     std::mutex mutex;
@@ -335,6 +339,7 @@ void markDirtyLocked() { g_state.dirty = true; }
 std::pair<int, int> computeRenderSizeLocked() {
     const int vpW = g_state.viewportWidth;
     const int vpH = g_state.viewportHeight;
+    if (g_state.viewportVideoFit) return {vpW, vpH};
     const int64_t vw = g_state.snapshot.videoWidth;
     const int64_t vh = g_state.snapshot.videoHeight;
     if (vw < 16 || vh < 16 || vpW < 16 || vpH < 16) {
@@ -850,8 +855,21 @@ void handleCommand(const Command& command) {
     } else if (command.name == "video-fit") {
         const auto mode = command.get("value", "original");
         if (mode != "original" && mode != "crop" && mode != "stretch") return;
-        setPropertyString("keepaspect", mode == "stretch" ? "no" : "yes");
-        setPropertyString("panscan", mode == "crop" ? "1" : "0");
+        if (mode == "original" && !g_state.fitBaselineCaptured) return;
+        if (!g_state.fitBaselineCaptured) {
+            if (mpv_get_property(g_state.mpv, "keepaspect", MPV_FORMAT_FLAG, &g_state.originalKeepaspect) < 0 ||
+                mpv_get_property(g_state.mpv, "panscan", MPV_FORMAT_DOUBLE, &g_state.originalPanscan) < 0) return;
+            g_state.fitBaselineCaptured = true;
+        }
+        const bool keepaspect = mode == "original" ? g_state.originalKeepaspect != 0 : mode != "stretch";
+        const double panscan = mode == "original" ? g_state.originalPanscan : (mode == "crop" ? 1.0 : 0.0);
+        setPropertyString("keepaspect", keepaspect ? "yes" : "no");
+        setPropertyString("panscan", std::to_string(panscan));
+        {
+            std::lock_guard<std::mutex> lock(g_state.mutex);
+            g_state.viewportVideoFit = mode != "original";
+            applyRenderSizeLocked();
+        }
     } else if (command.name == "aspect") {
         setPropertyString("video-aspect-override", command.get("value", "no"));
     } else if (command.name == "record") {

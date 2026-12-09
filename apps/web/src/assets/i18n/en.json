@@ -1,8 +1,8 @@
 {
     "PLAYER_VIDEO_FIT": {
-        "TITLE": "Video fit",
-        "ORIGINAL": "Original",
-        "CROP": "Crop",
+        "TITLE": "Image",
+        "ORIGINAL": "Fit",
+        "CROP": "Fill (crop)",
         "STRETCH": "Stretch"
     },
     "TWO_STREAMS": {

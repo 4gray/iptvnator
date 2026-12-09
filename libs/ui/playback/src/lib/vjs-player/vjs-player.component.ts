@@ -42,6 +42,7 @@ import {
     exitOwnedVjsFullscreen,
     initializeVjsQualitySelector,
     queueVjsTask,
+    bindVjsPlayerEvents,
     shouldChangeVjsSource,
 } from './vjs-player-setup';
 import { VjsPlayerResetCoordinator } from './vjs-player-reset-coordinator';
@@ -65,7 +66,8 @@ const debugVjsPlayer = createDevLogger('VjsPlayer');
     styleUrls: ['./vjs-player.component.scss'],
     encapsulation: ViewEncapsulation.None,
     imports: [
-        PlayerVideoFitComponent, PlayerControlsComponent,
+        PlayerVideoFitComponent,
+        PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
         TranslatePipe,
         MatIcon,
@@ -143,6 +145,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         }
@@ -415,17 +418,13 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     private bindPlayerEvents(bind: boolean): void {
-        const events = {
+        bindVjsPlayerEvents(this.player, bind, {
             loadedmetadata: this.handleLoadedMetadata,
             error: this.handleVideoJsError,
             volumechange: this.handleVolumeChange,
             timeupdate: this.handleTimeUpdate,
             pause: this.handlePauseForReset,
             playerreset: this.handlePlayerReset,
-        };
-        for (const [event, listener] of Object.entries(events)) {
-            if (bind) this.player.on(event, listener);
-            else this.player.off(event, listener);
-        }
+        });
     }
 }

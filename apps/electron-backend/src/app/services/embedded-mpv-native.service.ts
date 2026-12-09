@@ -910,14 +910,19 @@ export class EmbeddedMpvNativeService {
         return this.refreshSession(sessionId);
     }
 
-    setVideoFit(sessionId: string, mode: 'original' | 'crop' | 'stretch'): EmbeddedMpvSession | null {
+    setVideoFit(
+        sessionId: string,
+        mode: 'original' | 'crop' | 'stretch'
+    ): EmbeddedMpvSession | null {
         this.assertEmbeddedMpvEnabled();
         if (!['original', 'crop', 'stretch'].includes(mode)) {
             throw new Error('Invalid video fit mode.');
         }
         const addon = this.getAddon();
         if (typeof addon.setVideoFit !== 'function') {
-            throw new Error('Embedded MPV addon does not support video fit. Rebuild the native addon.');
+            throw new Error(
+                'Embedded MPV addon does not support video fit. Rebuild the native addon.'
+            );
         }
         addon.setVideoFit(sessionId, mode);
         return this.refreshSession(sessionId);

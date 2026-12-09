@@ -133,6 +133,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (this.sharedControls) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({

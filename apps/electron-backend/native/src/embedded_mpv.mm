@@ -175,6 +175,10 @@ struct SessionSnapshot {
 struct Session {
     std::string id;
     mpv_handle* handle = nullptr;
+    bool fitBaselineCaptured = false;
+    int originalKeepaspect = 1;
+    double originalPanscan = 0;
+    std::string fitSocketPath;
     mpv_render_context* renderContext = nullptr;
     NSView* __strong parentView = nil;
     NSView* __strong hostView = nil;
@@ -2574,8 +2578,16 @@ Napi::Value SetVideoFit(const Napi::CallbackInfo& info)
     if (mode != "original" && mode != "crop" && mode != "stretch") {
         throw Napi::TypeError::New(env, "Invalid video fit mode.");
     }
-    int keepaspect = mode == "stretch" ? 0 : 1;
-    double panscan = mode == "crop" ? 1.0 : 0.0;
+    if (mode == "original" && !session->fitBaselineCaptured) return env.Undefined();
+    if (!session->fitBaselineCaptured) {
+        if (mpv_get_property(session->handle, "keepaspect", MPV_FORMAT_FLAG, &session->originalKeepaspect) < 0 ||
+            mpv_get_property(session->handle, "panscan", MPV_FORMAT_DOUBLE, &session->originalPanscan) < 0) {
+            throw Napi::Error::New(env, "Could not read original video fit.");
+        }
+        session->fitBaselineCaptured = true;
+    }
+    int keepaspect = mode == "original" ? session->originalKeepaspect : (mode == "stretch" ? 0 : 1);
+    double panscan = mode == "original" ? session->originalPanscan : (mode == "crop" ? 1.0 : 0.0);
     const int aspectResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "keepaspect", MPV_FORMAT_FLAG, &keepaspect);
     const int scanResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "panscan", MPV_FORMAT_DOUBLE, &panscan);
     if (aspectResult < 0 || scanResult < 0) throw Napi::Error::New(env, "Could not set video fit.");

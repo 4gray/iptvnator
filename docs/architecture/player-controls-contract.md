@@ -266,7 +266,7 @@ interface PlayerController {
 
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
-`subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`,
+`subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`, `videoFit`,
 `recording`, `pictureInPicture`, `fullscreen`, `seriesNavigation`,
 `streamStats`, and `liveEdge`.
 
@@ -309,7 +309,7 @@ owner.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio`
+- `setAspectRatio` / `setVideoFit`
 - `toggleRecording`
 - `togglePictureInPicture`
 - `jumpToLiveEdge` — skips buffered live data so playback runs close to the
@@ -718,23 +718,28 @@ while at least one group exists. If the last group disappears, settings close.
 
 ### Video fit
 
-The dock's Video fit menu offers Original, Crop and Stretch. Web engines apply
-`object-fit: cover` for Crop and `fill` for Stretch to the current video at
-100% viewport width/height, without changing its aspect-ratio metadata. Original
-restores the exact previous inline properties and priorities. Video.js Tech
-replacement is observed; the menu binds only its own engine shell. Vendor/native
-web controls opt-out gets the same menu as a floating button. Standard PiP uses
-Original while active, then restores the selected fit on return.
+The shared settings panel has an Image radio group: Fit (selected by default),
+Fill (crop), and Stretch. Selecting a mode keeps settings open for comparison;
+the settings button's violet dot marks a non-default fit. Aspect-ratio
+correction remains a separate group. Fit is a capability, state and command
+on `PlayerController`; the shared controls never discover or style engine DOM.
 
-Fit is session-local, remembered by fullscreen owner across engine remounts.
-CSS handles resize/fullscreen without monitor-ratio assumptions. Embedded MPV
-uses its own `keepaspect` and `panscan` properties through the fit IPC command:
-Crop enables keepaspect and full panscan; Stretch disables keepaspect; Original
-restores keepaspect and zero panscan. Both frame-copy and native-view expose the
-control; native-view shows it as in-dock chips, because a CDK menu backdrop
-would hide the native video. Older native addons without `setVideoFit` hide it
-until rebuilt. External
-MPV/VLC windows and Android Media3 own separate controls and are not changed.
+Web adapters apply `object-fit: cover` for Crop and `fill` for Stretch at
+100% viewport width/height. Fit restores the previous inline properties and
+priorities. Element replacement rebinds the adapter; standard PiP temporarily
+restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
+engine remounts in the session. No default choice is written on mount.
+Vendor-control opt-out retains a floating fit menu because it has no shared
+settings panel. Native-view MPV retains compositor-safe in-dock chips.
+
+MPV captures `keepaspect` and `panscan` before the first explicit override,
+then restores those values for Fit. Merely mounting controls sends no fit
+command and preserves configured extra options. Linux waits for the real
+session's IPC readiness and captures a fresh baseline for a new MPV process.
+The frame-copy helper renders Crop/Stretch at the full viewport size so the
+native crop/stretch affects actual frame geometry; Fit restores aspect-fit
+rendering. Older addons without the command hide the group. External MPV/VLC
+and Android Media3 keep their own controls.
 
 ### Multiview action
 

@@ -38,6 +38,7 @@ function createFakeController() {
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
         toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
@@ -163,6 +164,38 @@ describe('PlayerControlsComponent settings panel', () => {
 
     describe('wide dock', () => {
         beforeEach(withEverything);
+
+        it('shows image fit as a settings radio group with Fit selected by default', () => {
+            setCapabilities({ videoFit: true });
+            fixture.detectChanges();
+            query('[data-test-id="player-controls-settings-button"]')!.click();
+            fixture.detectChanges();
+            expect(
+                query('[data-test-id="player-controls-video-fit"]')
+            ).toBeNull();
+            const fit = query('[data-video-fit="original"]')!;
+            expect(fit.getAttribute('aria-checked')).toBe('true');
+            expect(fake.commands.setVideoFit).not.toHaveBeenCalled();
+            query('[data-video-fit="crop"]')!.click();
+            expect(fake.commands.setVideoFit).toHaveBeenCalledWith('crop');
+            setState({ videoFit: 'crop' });
+            fixture.detectChanges();
+            expect(
+                query('[data-video-fit="crop"]')!.getAttribute('aria-checked')
+            ).toBe('true');
+            expect(query('app-player-settings-panel')).not.toBeNull();
+            expect(component.settings.dots().violet).toBe(true);
+            fit.focus();
+            const end = new KeyboardEvent('keydown', {
+                key: 'End',
+                bubbles: true,
+            });
+            Object.defineProperty(end, 'keyCode', { value: 35 });
+            fit.dispatchEvent(end);
+            expect(fake.commands.setVideoFit).toHaveBeenLastCalledWith(
+                'stretch'
+            );
+        });
 
         it('shows changes on the settings button without separate shortcut buttons', () => {
             expect(

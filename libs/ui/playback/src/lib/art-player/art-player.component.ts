@@ -97,6 +97,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         } else {

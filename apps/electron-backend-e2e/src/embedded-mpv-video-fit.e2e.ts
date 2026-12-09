@@ -34,13 +34,12 @@ async function serve(): Promise<{ server: Server; url: string }> {
 
 test.describe('Embedded MPV fit mode runtime', () => {
     for (const engine of ['native', 'frame-copy'] as const) {
-        test(`Windows x64 ${engine}: fit commands survive 21:9/32:9 bounds changes; fullscreen and property readback unavailable`, async ({ dataDir }) => {
-            test.skip(process.platform !== 'win32' || process.arch !== 'x64', 'Windows x64 only');
+        test(`@embedded-mpv ${engine}: fit commands survive 21:9/32:9 bounds changes; fullscreen and property readback unavailable`, async ({ dataDir }) => {
             const media = await serve(); let app: LaunchedElectronApp | undefined;
             try {
                 app = await launchElectronApp(dataDir, { env: { IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT: '1', IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY: engine === 'frame-copy' ? '1' : '0' } });
                 const support = await app.mainWindow.evaluate(() => window.electron.getEmbeddedMpvSupport());
-                test.skip(!support.supported || (support.engine === 'frame-copy') !== (engine === 'frame-copy'), `Engine unavailable: ${JSON.stringify(support)}`);
+                test.skip(!support.supported || !support.capabilities?.videoFit || (support.engine === 'frame-copy') !== (engine === 'frame-copy'), `Engine unavailable: ${JSON.stringify(support)}`);
                 await installEmbeddedMpvSessionCapture(app);
                 const session = await app.mainWindow.evaluate(async () => { await window.electron.updateSettings({ embeddedMpvExtraOptions: 'ao=null' }); return window.electron.createEmbeddedMpvSession({ x: 0, y: 0, width: 1280, height: 720 }, 'Synthetic ultrawide clip', 0); });
                 await app.mainWindow.evaluate(async ({ id, url }) => { await window.electron.setEmbeddedMpvPaused(id, true); await window.electron.loadEmbeddedMpvPlayback(id, { streamUrl: url, title: 'Synthetic chart', isLive: false }); }, { id: session.id, url: media.url });

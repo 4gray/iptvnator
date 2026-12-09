@@ -661,6 +661,13 @@ The renderer learns which features the loaded addon binary supports through the 
 
 Linux audio-track discovery works differently from macOS/Windows because the hand-rolled JSON IPC reply parser only understands scalar `data` values: the poll loop reads `track-list/count` every tick and walks the scalar `track-list/N/{type,id,title,lang,default,forced}` sub-properties only when the count changes. The selected track is reconciled from the scalar `aid` property on every tick (`aid` reads back non-numeric when audio is disabled, which maps to "no selection"). Track switching still goes through `set_property aid` over the same socket.
 
+Video fit is an explicit session override. The addon/helper captures the original
+`keepaspect` and `panscan` values before Crop or Stretch and restores them on Fit;
+an untouched session receives no reset command. Linux recaptures after its IPC
+socket changes. For frame-copy, Crop/Stretch request the entire viewport as the
+render target; aspect-fit target sizing would otherwise make these commands
+visually ineffective. Fit returns to the existing aspect-fit target size.
+
 ## Stream Stats Properties
 
 The shared controls' stream-info popover (top-right `info` button, contract in
