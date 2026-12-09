@@ -34,7 +34,7 @@
         }}</mat-error>
     </mat-form-field>
     @if (connectionTest.messageKey()) {
-        <p role="status" aria-live="polite">
+        <p #testStatus role="status" aria-live="polite">
             {{
                 connectionTest.messageKey()
                     | translate: connectionTest.messageParams()
