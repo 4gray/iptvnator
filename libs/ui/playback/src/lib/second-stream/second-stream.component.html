@@ -79,6 +79,28 @@
         }
     }
 
+    @if (sideBySide()) {
+        <div
+            class="second-stream__split"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            [attr.aria-label]="'TWO_STREAMS.RESIZE_SPLIT' | translate"
+            [attr.aria-valuemin]="splitMin"
+            [attr.aria-valuemax]="splitMax"
+            [attr.aria-valuenow]="split.value()"
+            [style.left.%]="split.value()"
+            [class.second-stream__split--dragging]="split.dragging()"
+            (pointerdown)="split.down($event)"
+            (pointermove)="split.move($event)"
+            (pointerup)="split.up()"
+            (pointercancel)="split.up()"
+            (lostpointercapture)="split.up()"
+            (dblclick)="split.reset()"
+            (keydown)="split.key($event)"
+        ></div>
+    }
+
     @if (stripVisible()) {
         <div class="second-stream__strip" (click)="onStripClick($event)">
             <ul

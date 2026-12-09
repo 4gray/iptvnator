@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Kis nézet",
         "MOVE": "A kis nézetet húzással vagy a nyílbillentyűkkel mozgathatja.",
         "RESIZE_LEFT": "A kis nézet méretét a bal alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja.",
+        "RESIZE_SPLIT": "A két ablak szélességét az elválasztó húzásával vagy a nyílbillentyűkkel állíthatja.",
         "RESIZE_RIGHT": "A kis nézet méretét a jobb alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja."
     },
     "TMDB_MATCH": {

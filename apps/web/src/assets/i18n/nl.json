@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Kleine weergave",
         "MOVE": "Verplaats de kleine weergave door te slepen of met de pijltjestoetsen.",
         "RESIZE_LEFT": "Pas het formaat aan linksonder of gebruik de pijltjestoetsen.",
+        "RESIZE_SPLIT": "Sleep de scheidingslijn of gebruik de pijltjestoetsen om de twee vensters te verbreden of te versmallen.",
         "RESIZE_RIGHT": "Pas het formaat aan rechtsonder of gebruik de pijltjestoetsen."
     },
     "TMDB_MATCH": {

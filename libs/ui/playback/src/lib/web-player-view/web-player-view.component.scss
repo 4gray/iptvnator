@@ -95,12 +95,20 @@ app-html-video-player {
         min-height: 0;
     }
 }
+// Tiles sit 1px apart on a dark graphite stage, so the gaps read as thin
+// dividers between black letterboxes (fixed stage colour, not a theme token).
 .embedded-mpv-pair--side-by-side,
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--app-space-1);
-    background: #000;
+    gap: 1px;
+    background: #2a2e36;
+}
+// The side-by-side divider can be dragged (30–70%, see SecondStreamSplit).
+.embedded-mpv-pair--side-by-side {
+    grid-template-columns:
+        minmax(0, calc(var(--multiview-split, 50%) - 0.5px))
+        minmax(0, 1fr);
 }
 .embedded-mpv-pair--grid {
     --multiview-rows: 2;
@@ -111,8 +119,6 @@ app-html-video-player {
 }
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
-    row-gap: var(--app-space-1);
-
     &:focus-visible::after {
         content: '';
         position: absolute;

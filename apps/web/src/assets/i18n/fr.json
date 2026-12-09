@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Petite vue",
         "MOVE": "Déplacez la petite vue en la faisant glisser ou avec les flèches.",
         "RESIZE_LEFT": "Redimensionnez depuis le coin inférieur gauche ou avec les flèches.",
+        "RESIZE_SPLIT": "Faites glisser le séparateur ou utilisez les flèches pour redimensionner les deux fenêtres.",
         "RESIZE_RIGHT": "Redimensionnez depuis le coin inférieur droit ou avec les flèches."
     },
     "TMDB_MATCH": {

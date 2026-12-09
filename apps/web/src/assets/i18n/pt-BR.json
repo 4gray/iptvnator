@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Tela pequena",
         "MOVE": "Mova a tela pequena arrastando ou usando as teclas de seta.",
         "RESIZE_LEFT": "Redimensione pelo canto inferior esquerdo ou com as teclas de seta.",
+        "RESIZE_SPLIT": "Arraste o divisor ou use as setas para redimensionar as duas janelas.",
         "RESIZE_RIGHT": "Redimensione pelo canto inferior direito ou com as teclas de seta."
     },
     "TMDB_MATCH": {

@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Vista piccola",
         "MOVE": "Sposta la vista piccola trascinandola o usando le frecce.",
         "RESIZE_LEFT": "Ridimensiona dall’angolo in basso a sinistra o con le frecce.",
+        "RESIZE_SPLIT": "Trascina il divisore o usa le frecce per ridimensionare le due finestre.",
         "RESIZE_RIGHT": "Ridimensiona dall’angolo in basso a destra o con le frecce."
     },
     "TMDB_MATCH": {

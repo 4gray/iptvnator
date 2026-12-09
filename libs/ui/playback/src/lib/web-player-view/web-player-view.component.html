@@ -120,6 +120,7 @@
                     : null
             "
             (keydown)="companion.selectControlsFromKey($event)"
+            [style.--multiview-split.%]="companion.split.value()"
             [style.--pip-left.px]="companion.placement.geometry().left"
             [style.--pip-top.px]="companion.placement.geometry().top"
             [style.--pip-width.px]="companion.placement.geometry().width"

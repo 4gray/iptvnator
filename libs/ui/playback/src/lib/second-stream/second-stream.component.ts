@@ -42,6 +42,11 @@ import {
     type SecondStreamIdentity,
 } from './second-stream-identity';
 import { SecondStreamSlots } from './second-stream-slots';
+import {
+    MULTIVIEW_SPLIT_MAX,
+    MULTIVIEW_SPLIT_MIN,
+    SecondStreamSplit,
+} from './second-stream-split';
 
 @Component({
     selector: 'app-second-stream',
@@ -173,7 +178,10 @@ export class SecondStreamComponent implements OnDestroy {
         () => this.fullscreenTarget() ?? this.element.nativeElement
     );
     readonly placement = new SecondStreamPosition();
+    readonly split = new SecondStreamSplit();
     readonly resizeCorners = ['left', 'right'] as const;
+    readonly splitMin = MULTIVIEW_SPLIT_MIN;
+    readonly splitMax = MULTIVIEW_SPLIT_MAX;
 
     constructor() {
         effect((cleanup) => {
@@ -405,5 +413,6 @@ export class SecondStreamComponent implements OnDestroy {
         this.abort.abort();
         this.picker.cancel();
         this.slots.destroy();
+        this.split.dispose();
     }
 }

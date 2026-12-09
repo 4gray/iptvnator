@@ -1,4 +1,5 @@
 import { SecondStreamPosition } from '../second-stream/second-stream-position';
+import { SecondStreamSplit } from '../second-stream/second-stream-split';
 import {
     Component,
     computed,
@@ -165,6 +166,7 @@ export class StubSecondStreamComponent {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     readonly recordingStopped = output<RecordingStoppedEvent>();
     readonly placement = new SecondStreamPosition();
+    readonly split = new SecondStreamSplit();
     readonly active = signal(false);
     readonly primary = input<StubEmbeddedMpvPlayerComponent | null>(null);
     readonly fullscreenTarget = input<HTMLElement | null>(null);

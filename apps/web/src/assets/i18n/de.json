@@ -53,6 +53,7 @@
         "SMALL_VIEW": "Kleine Ansicht",
         "MOVE": "Kleinansicht ziehen oder mit den Pfeiltasten verschieben.",
         "RESIZE_LEFT": "Größe links unten oder mit den Pfeiltasten ändern.",
+        "RESIZE_SPLIT": "Breite der beiden Fenster durch Ziehen des Trenners oder mit den Pfeiltasten ändern.",
         "RESIZE_RIGHT": "Größe rechts unten oder mit den Pfeiltasten ändern."
     },
     "TMDB_MATCH": {
