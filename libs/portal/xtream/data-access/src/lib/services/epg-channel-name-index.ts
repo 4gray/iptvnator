@@ -1,4 +1,5 @@
 import {
+    EPG_NAME_MINIMUM_SCORE,
     getEpgNameNumberSignature,
     isPlausibleEpgNameCandidate,
     normalizeEpgName,
@@ -171,6 +172,12 @@ export function getChannelNameCandidateIdsForProgramCheck(
     const ids = new Set<string>();
     for (const [key, candidates] of groups.byKey) {
         if (candidates.size <= 1 && !groups.fuzzyKeys.has(key)) continue;
+        if (
+            groups.fuzzyKeys.has(key) &&
+            ![...candidates.values()].some(
+                ({ score }) => score >= EPG_NAME_MINIMUM_SCORE
+            )
+        ) continue;
         for (const id of candidates.keys()) ids.add(id);
     }
     return [...ids];

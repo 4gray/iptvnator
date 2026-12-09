@@ -166,10 +166,12 @@ function isQualityWord(word: string): boolean {
     return /^(?:hd|fhd|uhd|4k|sd|full)$/.test(word);
 }
 
+export const EPG_NAME_MINIMUM_SCORE = 0.72;
+
 /** Accept a fuzzy result only above threshold and clearly ahead of runner-up. */
 export function selectConfidentEpgNameCandidate(
     candidates: ReadonlyMap<string, { score: number }>,
-    minimumScore = 0.72,
+    minimumScore = EPG_NAME_MINIMUM_SCORE,
     minimumMargin = 0.08
 ): string | null {
     const ranked = [...candidates].sort(

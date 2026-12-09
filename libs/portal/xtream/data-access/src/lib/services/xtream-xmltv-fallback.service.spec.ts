@@ -549,6 +549,32 @@ describe('XtreamXmltvFallbackService', () => {
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])(
+        'skips programme probes for sub-threshold fuzzy names (full schedule: %s)',
+        async (scheduleWindow) => {
+            const service = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: Array.from({ length: 300 }, (_, index) => ({
+                    id: `synthetic.guide.${index}`,
+                    displayName: `Synthetic Guide ${String.fromCharCode(
+                        97 + Math.floor(index / 26),
+                        97 + (index % 26)
+                    )}`,
+                })),
+            });
+            bridge.getCurrentProgramsBatch.mockResolvedValue({});
+            bridge.getChannelPrograms.mockResolvedValue([]);
+
+            await expect(
+                service.findChannelIdsByName(['Synthetic Unlisted'], {
+                    scheduleWindow,
+                })
+            ).resolves.toEqual({ 'synthetic unlisted': null });
+            expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
+            expect(bridge.getChannelPrograms).not.toHaveBeenCalled();
+        }
+    );
+
     it('rejects close fuzzy candidates without a clear winner', async () => {
         const service = makeService();
         bridge.getEpgChannels.mockResolvedValue({ channels: [

@@ -22,7 +22,12 @@ type ScheduleRevision = {
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 
 export function scheduleKey(item: XtreamLiveChannelItem): string {
-    return `${item.xtream_id}:${item.epg_channel_id ?? ''}:${getXtreamCatchupDays(item)}`;
+    return JSON.stringify([
+        item.xtream_id,
+        item.epg_channel_id ?? '',
+        getXtreamCatchupDays(item),
+        item.name ?? item.title ?? null,
+    ]);
 }
 
 export function isNewGuideSearchMatch(

@@ -523,7 +523,9 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(service.channels().map((channel) => channel.id)).toEqual([
             '101',
         ]);
-        expect(service.channels()[0].epgKey).toBe('7:101:sample.a:7');
+        expect(service.channels()[0].epgKey).toBe(
+            '7:[101,"sample.a",7,"Synthetic Channel A"]'
+        );
         expect(locked).toHaveBeenCalledWith(playlist.id, 'live', 80);
         expect(service.scopes().map((scope) => scope.id)).toEqual([
             'all',
@@ -958,27 +960,83 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
     });
 
-    it('searches distinct schedules and identifies the copy that produced the hit', async () => {
-        locked.mockReturnValue(false);
-        lockRevision.update((value) => value + 1);
-        const copy = {
-            ...one,
-            id: 21,
-            category_id: 8,
-            epg_channel_id: 'synthetic.copy',
-        };
-        liveStreams.set([one, copy]);
-        service.setScope('all');
-        expect(service.channels()).toHaveLength(1);
-        load.mockImplementation(async (_playlist, _id, epgKey) =>
-            epgKey === copy.epg_channel_id ? [program(copy.xtream_id)] : []
-        );
-        const [hit] = await service.searchPrograms('programme');
-        expect(hit.channelId).toBe(service.channels()[0].id);
-        expect(hit.channelEpgKey).not.toBe(service.channels()[0].epgKey);
-        service.setScope('8');
-        expect(hit.channelEpgKey).toBe(service.channels()[0].epgKey);
-    });
+    it.each([false, true])(
+        'keeps name-resolved schedules separate for grid and playback (first empty: %s)',
+        async (firstEmpty) => {
+            locked.mockReturnValue(false);
+            lockRevision.update((value) => value + 1);
+            const original = { ...one, epg_channel_id: null };
+            const copy = {
+                ...original,
+                id: 21,
+                category_id: 8,
+                title: 'Synthetic Copy',
+            };
+            liveStreams.set([original, copy]);
+            const first = firstEmpty ? [] : [program(1)];
+            const second = [
+                { ...program(2), title: 'Synthetic Copy Programme' },
+            ];
+            load.mockImplementation(async (_playlist, _id, _epgId, options) =>
+                (options as { channelName: string }).channelName === copy.title
+                    ? second
+                    : first
+            );
+            for (const [scope, expected] of [
+                ['7', first],
+                ['8', second],
+            ] as const) {
+                service.setScope(scope);
+                const rows = await service.loadPrograms({
+                    channels: service.channels(),
+                    fromMs: 100000,
+                    toMs: 200000,
+                });
+                expect(rows.get('101')?.map(({ title }) => title)).toEqual(
+                    expected.map(({ title }) => title)
+                );
+            }
+            await expect(service.playbackSchedule(copy)).resolves.toBe(second);
+            expect(load).toHaveBeenCalledTimes(2);
+        }
+    );
+
+    it.each(['id', 'name'])(
+        'searches distinct schedules by %s and identifies the copy that produced the hit',
+        async (identity) => {
+            locked.mockReturnValue(false);
+            lockRevision.update((value) => value + 1);
+            const original = {
+                ...one,
+                epg_channel_id: identity === 'name' ? null : one.epg_channel_id,
+            };
+            const copy = {
+                ...original,
+                id: 21,
+                category_id: 8,
+                title: 'Synthetic Copy',
+                epg_channel_id: identity === 'name' ? null : 'synthetic.copy',
+            };
+            liveStreams.set([original, copy]);
+            service.setScope('all');
+            expect(service.channels()).toHaveLength(1);
+            load.mockImplementation(async (_playlist, _id, epgKey, options) =>
+                (
+                    identity === 'name'
+                        ? (options as { channelName: string }).channelName ===
+                          copy.title
+                        : epgKey === copy.epg_channel_id
+                )
+                    ? [program(copy.xtream_id)]
+                    : []
+            );
+            const [hit] = await service.searchPrograms('programme');
+            expect(hit.channelId).toBe(service.channels()[0].id);
+            expect(hit.channelEpgKey).not.toBe(service.channels()[0].epgKey);
+            service.setScope('8');
+            expect(hit.channelEpgKey).toBe(service.channels()[0].epgKey);
+        }
+    );
 
     it('counts an equivalent airing once before limiting programme matches', async () => {
         locked.mockReturnValue(false);
