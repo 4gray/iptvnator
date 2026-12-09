@@ -179,7 +179,6 @@
         "@ngrx/store-devtools": "22.0.1",
         "@ngx-pwa/local-storage": "22.0.0",
         "@noble/hashes": "2.3.0",
-        "@yangkghjh/videojs-aspect-ratio-panel": "0.0.1",
         "angularx-qrcode": "22.0.1",
         "artplayer": "5.4.0",
         "axios": "1.21.0",

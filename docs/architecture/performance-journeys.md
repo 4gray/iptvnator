@@ -1448,6 +1448,11 @@ replace with
 `performance-build-config.spec.ts` keeps it that way. Removing the static
 import lowered the counter by 12,565 bytes.
 
+The Video.js vendor skin travels in the lazy player JavaScript. Angular's
+text loader inlines the vendor CSS, and the first Video.js instance installs
+it synchronously before player initialization. The app does not fetch a
+separate stylesheet when a stream starts.
+
 Browser-only Xtream proxy handling lives in
 `apps/web/src/app/services/pwa-xtream-request.ts`, loaded on demand by
 `PwaService`. Its HTTP cancellation, error normalization, response handling and

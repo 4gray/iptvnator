@@ -181,8 +181,11 @@ asset hashing so a runtime rewrite does not break cache validation.
 
 ## Player-loading rollback
 
-Player engines normally load after the first route settles or when playback needs
-them. To restore eager loading in Electron, PWA or the Android shell, set
+The renderer warms the M3U player route and the configured web engine after the
+first route settles and a saved source is available. An empty workspace waits
+for a source. Each web engine also loads on demand when playback needs it.
+The PWA service worker can fetch the same assets independently for offline use.
+To restore eager loading in Electron, PWA or the Android shell, set
 `localStorage.setItem('iptvnator.eagerPlayerLoading', '1')` in that runtime's
 developer console and reload. Bootstrap then waits for the player route and all
 web engines before rendering Angular. Remove the key and reload to restore the

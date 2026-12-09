@@ -785,10 +785,11 @@ available only through the pre-existing playback metadata used by Retry, Copy
 URL, and explicit external-player actions; it is never copied from VHS error
 metadata.
 
-HLS.js errors cross one shared sanitizer boundary before HTML5 or ArtPlayer can
-emit a diagnostic. The boundary retains only allowlisted engine `type` and
-`details` identifiers, the final fatal/recoverable disposition, a stage derived
-from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
+HLS.js errors cross the `@iptvnator/playback/util/hls-diagnostics` entry point
+before HTML5 or ArtPlayer can emit a diagnostic. The shared playback utility
+stays independent of the hls.js runtime. The sanitizer retains only allowlisted
+engine `type` and `details` identifiers, the final fatal/recoverable disposition,
+a stage derived from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
 `unknown`), a structured failure kind, and a validated `response.code`.
 Recoverable events return no terminal diagnostic. Exact codec, decrypt/key
 system, network/timeout/HTTP, and media/mux evidence select the corresponding

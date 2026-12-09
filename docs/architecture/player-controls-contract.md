@@ -110,10 +110,10 @@ also includes a recording coordinator that correlates asynchronous snapshots
 with the active playback/session owner, serializes toggles, and cancels pending
 ownership when the session, playback, engine, or component changes.
 
-## Diagnostics And Recovery Ownership Boundary
+The first Video.js instance installs the vendor stylesheet from the lazy
+player chunk before initializing the player.
 
-The Video.js component loads its aspect-ratio plugin stylesheet with the
-engine, so opening the workspace does not fetch those styles.
+## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains
@@ -1994,6 +1994,10 @@ libs/ui/playback/src/lib/vjs-player/
 `VjsPlayerComponent` provides a component-scoped `WebVideoControlsAdapter`.
 Its bridge and track helpers own current-Tech attachment, source-lifetime track
 identity, caption preference/override projection, and exact listener cleanup.
+Video.js plugins share the Video.js instance that creates the player. The
+former aspect-ratio plugin depended on Video.js 7 and registered against its
+own copy, while this component created players with Video.js 8. Its removal
+also removes that second player implementation from the web bundle.
 `VjsMpegTsSession` owns raw MPEG-TS attachment and VOD duration correction,
 `VjsPlayerResetCoordinator` owns pause/coalesced-reset ordering and volume
 preservation, while `VjsVideoElementSession` owns native Tech-element
