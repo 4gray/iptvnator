@@ -67,9 +67,8 @@ export class CollectionItemActionsComponent {
     }
 
     async createList(): Promise<void> {
-        const lists = this.lists();
-        if (!lists || !(await this.favoriteFirst())) return;
-        await lists.create([this.item()]);
+        // Favorite on confirm, not on open: cancelling must change nothing.
+        await this.lists()?.create([this.item()], () => this.favoriteFirst());
     }
 
     private async favoriteFirst(): Promise<boolean> {

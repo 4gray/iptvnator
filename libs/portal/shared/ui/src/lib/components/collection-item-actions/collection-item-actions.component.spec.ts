@@ -66,10 +66,23 @@ describe('CollectionItemActionsComponent', () => {
         );
 
         await fixture.componentInstance.toggleList('weekend');
-        await fixture.componentInstance.createList();
 
         expect(lists.toggle).not.toHaveBeenCalled();
-        expect(lists.create).not.toHaveBeenCalled();
+    });
+
+    it("favorites a new list's first title only once the list is confirmed", async () => {
+        const ensureFavorite = jest.fn().mockResolvedValue(true);
+        fixture.componentRef.setInput('mode', 'recent');
+        fixture.componentRef.setInput('ensureFavorite', ensureFavorite);
+
+        await fixture.componentInstance.createList();
+
+        // Opening the dialog changes nothing; its confirm runs the step.
+        expect(ensureFavorite).not.toHaveBeenCalled();
+        const [items, beforeSave] = (lists.create as jest.Mock).mock.calls[0];
+        expect(items).toEqual([ITEM]);
+        await expect(beforeSave()).resolves.toBe(true);
+        expect(ensureFavorite).toHaveBeenCalledWith(ITEM);
     });
 
     it('takes a title out of a list without touching its favorite', async () => {

@@ -124,10 +124,11 @@ export function createFavoriteVodListsView(options: {
     }
 
     async function create(
-        items: readonly UnifiedCollectionItem[] = []
+        items: readonly UnifiedCollectionItem[] = [],
+        beforeSave?: () => Promise<boolean>
     ): Promise<void> {
         const firstList = !lists().length;
-        const id = await dialogs().create(items);
+        const id = await dialogs().create(items, beforeSave);
         if (!id) return;
         if (firstList && panelFolded()) sidebar.expand('favorite-folders');
         if (!items.length) selectList(id);
