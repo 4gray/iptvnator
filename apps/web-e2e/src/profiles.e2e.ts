@@ -292,6 +292,38 @@ test.describe('household profiles @self-hosted', () => {
         }
     });
 
+    test('returns to Default when the selected adult becomes kids without a local PIN', async ({
+        browser,
+        request,
+    }) => {
+        const page = await newServerPage(browser, PROFILES_BACKEND_URL);
+        try {
+            await pickAtStart(page, ids.ana);
+            await expect(switcher(page)).toHaveAccessibleName(/Synthetic Ana/);
+            // Another device edits the profile; this browser has never set a PIN.
+            const edited = await request.patch(
+                `${PROFILES_BACKEND_URL}/v1/profiles/${ids.ana}`,
+                { headers, data: { kids: true } }
+            );
+            expect(edited.ok()).toBe(true);
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await expect(switcher(page)).toHaveAccessibleName(/Default/);
+
+            // The session remains usable without a reload or an impossible PIN prompt.
+            await switchTo(page, ids.ben);
+            await expect(switcher(page)).toHaveAccessibleName(/Synthetic Ben/);
+            await openInApp(page, '/workspace/settings/parental');
+            await expect(page.getByTestId('parental-lock-forced')).toBeHidden();
+            await expect(
+                page.locator(
+                    '[data-test-id="parental-lock-enabled"] button[role="switch"]'
+                )
+            ).toBeEnabled();
+        } finally {
+            await page.context().close();
+        }
+    });
+
     for (const rememberedKids of [true, false]) {
         test(`requires the parental PIN after directly reloading the picker with the ordinary lock off (remembered kids: ${rememberedKids})`, async ({
             browser,

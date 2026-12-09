@@ -654,6 +654,50 @@ describe('ProfilesRuntime', () => {
         });
     });
 
+    it.each(['none', 'unreadable', 'set'])(
+        'rechecks the local PIN when a selected adult becomes kids: %s',
+        async (pin) => {
+            pinState.mockResolvedValue(pin);
+            const runtime = await start();
+            expect(runtime.select(ADULT)).toBe(true);
+            const adultScope: PersonalScope = `profile:${ADULT}`;
+            setActivePersonalScope(adultScope);
+            let commit!: () => void;
+            const mover = jest.fn(
+                (scope: PersonalScope, moved: () => void) =>
+                    new Promise<void>((resolve) => {
+                        commit = () => {
+                            setActivePersonalScope(scope);
+                            moved();
+                            resolve();
+                        };
+                    })
+            );
+            runtime.useMover(mover);
+            fake.server.profiles = [
+                profile(DEFAULT_PROFILE_ID, 0),
+                { ...profile(ADULT, 1), kids: true },
+            ];
+            fake.server.revision++;
+            await runtime.refresh();
+            if (pin === 'set') {
+                expect(mover).not.toHaveBeenCalled();
+                expect(runtime.activeId()).toBe(ADULT);
+                return;
+            }
+            expect(mover).toHaveBeenCalledWith('shared', expect.any(Function));
+            // Publish Default only when its personal data scope is ready.
+            expect(runtime.activeId()).toBe(ADULT);
+            commit();
+            await Promise.resolve();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(runtime.scope()).toBe('shared');
+            await runtime.refresh();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(mover).toHaveBeenCalledTimes(1);
+        }
+    );
+
     it('keeps a profile made kids once a PIN is set up on this device', async () => {
         pinState.mockResolvedValue('none');
         writeActiveProfileId(NAS, ADULT);

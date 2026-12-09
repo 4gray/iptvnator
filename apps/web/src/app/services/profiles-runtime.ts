@@ -453,11 +453,10 @@ export class ProfilesRuntime {
                 ?.hasPin
         )
             this.sessionChoice = null;
-        // A kids profile (saved on another device, or made one since) cannot
-        // be restored where no parental PIN exists to unlock it.
+        // A profile made kids requires a local parental PIN even if this
+        // session selected it while it was adult. Otherwise nobody can leave it.
         if (
             this.sessionChoice &&
-            !this.choiceUnlocked &&
             this.needsParentalPin(
                 list?.profiles.find((p) => p.id === this.sessionChoice)
             )
