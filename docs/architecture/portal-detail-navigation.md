@@ -11,17 +11,18 @@ Related:
 Xtream and Stalker share the season container's Shuffle button at the right
 of the Episodes header: a 32px kit ghost icon action, centered beside the
 grid/list control with an 8px gap. In detail panes up to 640px wide, the actions
-form a second row aligned with the left edge of the heading. It appears when
-any episode is available or a lazy
-season remains unloaded, independently of episode artwork and grid/list mode.
+form a second row aligned with the left edge of the heading when the grid/list
+control is present. It appears when any episode is available or a lazy season
+remains unloaded, independently of episode artwork and grid/list mode.
 With all seasons loaded, it samples uniformly across all episodes. Each unloaded
 Stalker season instead receives the average episode count of nonempty loaded
 seasons as its weight, or weight 1 if none is loaded. This estimates unknown
 sizes; it does not guarantee equal episode probabilities across unknown seasons.
 A selected unloaded season loads first, then one of its episodes is sampled;
 an empty response draws again from the remaining seasons. Selecting another
-season or starting newer playback cancels a waiting shuffle. This action starts
-one episode through ordinary playback; it does not randomize automatic Next.
+season, switching profiles or starting newer playback cancels a waiting shuffle.
+This action starts one episode through ordinary playback; it does not randomize
+automatic Next.
 
 ## Detail Scroll and Focus
 

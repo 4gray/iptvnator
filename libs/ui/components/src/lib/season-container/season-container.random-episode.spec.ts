@@ -155,6 +155,22 @@ describe('SeasonContainerComponent random episode', () => {
         expect(played).toEqual([]);
     });
 
+    it('ignores a season response after the host cancels a waiting shuffle', () => {
+        const played: XtreamSerieEpisode[] = [];
+        component.episodeClicked.subscribe((episode) => played.push(episode));
+        setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
+        fixture.detectChanges();
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        component.randomEpisode.play();
+        fixture.detectChanges();
+
+        component.cancelRandomEpisode();
+        setInputs({ '1': [createEpisode(1)], '2': [createEpisode(7, 2)] }, []);
+        fixture.detectChanges();
+
+        expect(played).toEqual([]);
+    });
+
     it('drops a pending shuffle when the viewer picks an episode', () => {
         const played: XtreamSerieEpisode[] = [];
         component.episodeClicked.subscribe((episode) => played.push(episode));

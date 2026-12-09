@@ -174,6 +174,17 @@ describe('StalkerSeriesViewComponent', () => {
         expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
     });
 
+    it('profile switch cancels a shuffle waiting for its season', async () => {
+        await stabilize();
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+
+        expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+    });
+
     it('keeps provider episodes playable while hiding download presentation', async () => {
         fixture.componentRef.setInput('providerOnly', true);
 

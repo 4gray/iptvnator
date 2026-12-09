@@ -160,6 +160,7 @@ test('@xtream @electron shared shuffle plays across loaded seasons', async ({
             await page.setViewportSize({ width, height: 1050 });
             for (const theme of ['dark', 'light']) {
                 await page.evaluate((theme) => {
+                    document.body.dataset['appTheme'] = theme;
                     document.body.classList.toggle(
                         'dark-theme',
                         theme === 'dark'
