@@ -3,6 +3,7 @@ import { formatTime, volumeIcon } from './controls-format.utils';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsState,
+    PlayerMediaTitle,
 } from './player-controls.model';
 
 export interface ControlsViewModelDeps {
@@ -119,4 +120,24 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         controlsAreVisible,
         hideCursor,
     };
+}
+
+/** The fullscreen title and one shared backdrop for the top chrome. */
+export function createTopChrome(deps: {
+    showControls: Signal<boolean>;
+    isFullscreen: Signal<boolean>;
+    mediaTitle: Signal<PlayerMediaTitle | null>;
+    capabilities: Signal<PlayerControlsCapabilities>;
+}) {
+    const mediaTitle = computed(() => {
+        if (!deps.showControls() || !deps.isFullscreen()) return null;
+        const title = deps.mediaTitle();
+        return title?.primary?.trim() ? title : null;
+    });
+    const showScrim = computed(
+        () =>
+            deps.showControls() &&
+            (deps.capabilities().streamStats || mediaTitle() !== null)
+    );
+    return { mediaTitle, showScrim };
 }

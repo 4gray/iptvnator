@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Opções de reprodução",
+        "ACTION_CHOOSE_PLAYER": "Abrir noutro leitor",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Leitor integrado — ativar nas definições…",
+        "ACTION_OPEN_ANDROID_APP": "Outra aplicação…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Indisponível para este vídeo",
+        "ANDROID_NO_PLAYER": "Nenhuma aplicação compatível disponível",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Abrir no leitor integrado",
         "ACTION_RECONNECT": "Voltar a ligar",
         "ACTION_RETURN_TO_WEB_PLAYER": "Voltar ao leitor web",

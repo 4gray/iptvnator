@@ -19,7 +19,6 @@ import {
     createRandomId,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     captureAndroidPlaybackVolume,
     createAndroidNativePlaybackMessage,
@@ -33,6 +32,7 @@ import {
 import {
     createAndroidPlaybackResultListener,
     ownsAndroidPlayback,
+    type AndroidPlaybackEvents,
     type AndroidPlaybackSession,
 } from './android-native-playback-result';
 import { AndroidWebPlaybackRetry } from './android-web-playback-retry';
@@ -55,6 +55,7 @@ export class AndroidTvPlayback {
     private readonly enabled = signal(
         this.window?.iptvnatorAndroidPlaybackEnabled === true
     );
+    readonly isEnabled = this.enabled.asReadonly();
     readonly isShell = typeof this.window?.TvShell?.postMessage === 'function';
     readonly failed = computed(() => this.ownedSession()?.failed === true);
     readonly unavailable = computed(
@@ -77,14 +78,8 @@ export class AndroidTvPlayback {
         private readonly currentOwner: () => string,
         private readonly currentToken: () => symbol,
         volume: () => number,
-        private readonly onStarted: (
-            playedSeconds: number,
-            confirm: boolean
-        ) => void,
-        private readonly onPosition: (
-            position: PlayerTimeUpdate,
-            replayTime: number
-        ) => void,
+        private readonly onStarted: AndroidPlaybackEvents['onStarted'],
+        private readonly onPosition: AndroidPlaybackEvents['onPosition'],
         private readonly onEnded: () => void,
         private readonly reloadWeb: () => void,
         private readonly waitForActivity?: (
@@ -171,8 +166,11 @@ export class AndroidTvPlayback {
     }
 
     canOpen(playback: ResolvedPortalPlayback): boolean {
+        return this.enabled() && this.canUse(playback);
+    }
+
+    canUse(playback: ResolvedPortalPlayback): boolean {
         return (
-            this.enabled() &&
             this.profile.canOpen() &&
             this.isShell &&
             !this.parentalLock?.enabled() &&
