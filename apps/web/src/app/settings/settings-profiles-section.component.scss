@@ -64,7 +64,7 @@
 .profiles-offer {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .profiles-error {
