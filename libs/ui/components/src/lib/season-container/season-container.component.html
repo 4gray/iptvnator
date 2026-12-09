@@ -4,8 +4,11 @@
          in the hero's menu. -->
     @let episodeCount = selectedSeasonEpisodes().length;
     @let watchedCount = watchedCounts()[selectedSeason() ?? ''] ?? 0;
+    @let showViewToggle =
+        hasSeasons() && !showSeasonEmptyState() && metaState() !== 'bare';
     <app-detail-section-header
         class="episodes-header"
+        [class.compact-actions-start]="showViewToggle"
         titleTestId="episodes-heading"
         [title]="'PORTALS.DETAIL.EPISODES' | translate"
         [count]="
@@ -36,8 +39,6 @@
                 (backToPlayingRequested)="scrollToPlayingEpisode()"
             />
         }
-        @let showViewToggle =
-            hasSeasons() && !showSeasonEmptyState() && metaState() !== 'bare';
         @if (randomEpisode.canPlay() || showViewToggle) {
             <div class="view-toggle" section-header-end>
                 @if (randomEpisode.canPlay()) {

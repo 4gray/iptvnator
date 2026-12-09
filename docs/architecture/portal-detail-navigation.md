@@ -10,7 +10,9 @@ Related:
 
 Xtream and Stalker share the season container's Shuffle button at the right
 of the Episodes header: a 32px kit ghost icon action, centered beside the
-grid/list control with an 8px gap. It appears when any episode is available or a lazy
+grid/list control with an 8px gap. In detail panes up to 640px wide, the actions
+form a second row aligned with the left edge of the heading. It appears when
+any episode is available or a lazy
 season remains unloaded, independently of episode artwork and grid/list mode.
 With all seasons loaded, it samples uniformly across all episodes. Each unloaded
 Stalker season instead receives the average episode count of nonempty loaded

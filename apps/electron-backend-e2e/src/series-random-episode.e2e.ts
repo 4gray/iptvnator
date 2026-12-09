@@ -186,6 +186,28 @@ test('@xtream @electron shared shuffle plays across loaded seasons', async ({
                     )
                 ).toBeLessThan(1);
                 expect(toggle!.x - button!.x - button!.width).toBe(8);
+                const heading = await page
+                    .getByTestId('episodes-heading')
+                    .boundingBox();
+                expect(heading).not.toBeNull();
+                if (width === 900) {
+                    expect(button!.x).toBe(heading!.x);
+                    expect(button!.y).toBeGreaterThan(
+                        heading!.y + heading!.height
+                    );
+                } else {
+                    expect(button!.x).toBeGreaterThan(
+                        heading!.x + heading!.width
+                    );
+                    expect(
+                        Math.abs(
+                            button!.y +
+                                button!.height / 2 -
+                                heading!.y -
+                                heading!.height / 2
+                        )
+                    ).toBeLessThan(1);
+                }
                 expect(
                     await shuffle.evaluate(
                         (element) => getComputedStyle(element).borderRadius
