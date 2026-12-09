@@ -14,6 +14,8 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { SourceActivityService } from '@iptvnator/services';
+import { captureHistoryOwner } from '@iptvnator/services/history-events';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import type { CompanionSlot } from './second-stream-open-stream';
 import { SecondStreamSlotProgress } from './second-stream-slot-progress';
@@ -86,6 +88,13 @@ export class SecondStreamSlots {
     }
 
     accept(slot: CompanionSlot, selection: SecondStreamSelection): void {
+        // Confirmation may arrive after a profile switch; ownership begins at launch.
+        const historyOwner = captureHistoryOwner(
+            sourceConnection()?.instanceId,
+            selection.item.playlistId,
+            () => sourceConnection()?.instanceId,
+            'history'
+        );
         const next = new Map(this.entries());
         next.get(slot)?.flush();
         next.set(
@@ -97,11 +106,13 @@ export class SecondStreamSlots {
                     void this.positions
                         ?.savePlaybackPosition(playlistId, position)
                         .catch(() => undefined),
-                (item) =>
+                (item) => {
+                    if (!historyOwner()) return;
                     void this.injector
                         .get(UnifiedRecentDataService)
                         .recordPlayback(item)
-                        .catch(() => undefined)
+                        .catch(() => undefined);
+                }
             )
         );
         this.entries.set(next);

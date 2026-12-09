@@ -48,6 +48,7 @@ interface StalkerPlaybackLinkOptions {
     cmd: string;
     series?: number;
     forcedContentType?: StalkerContentType;
+    freshLink?: boolean;
     /**
      * The catalog row this `cmd` came from. Without it every playback
      * mints a temporary link; with it, rows that set neither
@@ -71,7 +72,7 @@ export async function resolveStalkerPlaybackLink(
     // An episode is selected server-side by the `series` parameter, so a
     // series request has no static answer even when the parent row is
     // unflagged — the static `cmd` addresses the series, not the episode.
-    if (options.series === undefined) {
+    if (options.series === undefined && !options.freshLink) {
         const staticUrl = resolveStalkerStaticPlaybackUrl(
             options.linkFlags,
             options.cmd

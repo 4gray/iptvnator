@@ -2,6 +2,20 @@
     <header class="all-channels-header">
         <div class="all-channels-header__top">
             <h2>{{ 'CHANNELS.ALL_CHANNELS' | translate }}</h2>
+            @if (canRevealPlayingChannel()) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    class="all-channels-reveal-button"
+                    [attr.aria-label]="
+                        'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                    "
+                    [matTooltip]="'CHANNELS.SHOW_PLAYING_CHANNEL' | translate"
+                    (click)="revealPlayingChannel()"
+                >
+                    <mat-icon>list_alt</mat-icon>
+                </button>
+            }
             <button
                 type="button"
                 mat-icon-button
@@ -68,6 +82,13 @@
             [heading]="'CHANNELS.NO_SEARCH_RESULTS' | translate"
             [description]="'CHANNELS.TRY_DIFFERENT_SEARCH' | translate"
         />
+    } @else if (filteredChannels().length === 0) {
+        <app-state-view
+            variant="empty"
+            size="panel"
+            icon="folder_off"
+            [heading]="'CHANNELS.NO_VISIBLE_GROUPS' | translate"
+        />
     } @else {
         <cdk-virtual-scroll-viewport
             appChannelScrollFocus
@@ -108,6 +129,7 @@
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"
                 [showFavoriteButton]="true"
+                [canFavorite]="canFavorite()"
                 [isFavorite]="
                     favoriteIds().has(channel.url) ||
                     favoriteIds().has(channel.id)

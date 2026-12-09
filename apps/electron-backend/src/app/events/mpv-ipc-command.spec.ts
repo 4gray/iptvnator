@@ -21,7 +21,7 @@ import {
     MpvIpcCommandError,
     sendMpvCommand,
 } from './mpv-ipc-command';
-import { loadFreshMpvGuideMedia, markMpvOpened } from './mpv-ipc-playback';
+import { loadFreshMpvMedia, markMpvOpened } from './mpv-ipc-playback';
 
 type SocketMock = EventEmitter & {
     write: jest.Mock;
@@ -114,7 +114,7 @@ describe('sendMpvCommand', () => {
             });
             const starting = nextSocket();
             const socket = nextSocket();
-            const opening = loadFreshMpvGuideMedia(
+            const opening = loadFreshMpvMedia(
                 session.id,
                 socketPath,
                 streamUrl,
@@ -194,7 +194,7 @@ describe('sendMpvCommand', () => {
                 throw new Error('Synthetic player still stopping');
             });
         try {
-            const opening = loadFreshMpvGuideMedia(
+            const opening = loadFreshMpvMedia(
                 session.id,
                 socketPath,
                 streamUrl,

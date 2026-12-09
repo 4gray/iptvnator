@@ -44,6 +44,20 @@ describe('download media filenames', () => {
     );
 
     it.each([
+        ['https://provider.test/series/u/p/1.[mkv]', 'mkv'],
+        ['https://provider.test/series/u/p/1.[MP4]', 'mp4'],
+    ])(
+        'drops the brackets some providers put around the extension: %s',
+        (url, extension) =>
+            expect(createFileName('Episode', url)).toBe(`Episode.${extension}`)
+    );
+
+    it('still rejects a bracketed extension that is not media', () =>
+        expect(() =>
+            createFileName('Episode', 'https://provider.test/1.[exe]')
+        ).toThrow('Unsupported download media type'));
+
+    it.each([
         ['https://provider.test?extension=mkv', 'mkv'],
         ['http://127.0.0.1:8888?format=webm', 'webm'],
     ])(

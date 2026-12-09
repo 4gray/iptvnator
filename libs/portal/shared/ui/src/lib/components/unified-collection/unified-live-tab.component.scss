@@ -80,3 +80,16 @@
         min-height: 0;
     }
 }
+
+// Comments do not count for :empty, so an unused slot stays out of layout.
+.live-tab-projected-slot {
+    display: contents;
+
+    &:empty {
+        display: none;
+    }
+
+    &:not(:empty) ~ .live-tab-select-prompt {
+        display: none;
+    }
+}

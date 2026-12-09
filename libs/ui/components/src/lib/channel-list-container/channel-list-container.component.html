@@ -22,7 +22,8 @@
     @switch (activeView()) {
         @case ('all') {
             <app-all-channels-view
-                [channels]="displayedChannels()"
+                [canFavorite]="canFavorite()"
+                [channels]="allViewChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
                 [channelEpgMap]="channelEpgMap()"
@@ -37,10 +38,12 @@
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('groups') {
             <app-groups-view
+                [canFavorite]="canFavorite()"
                 [groupedChannels]="groupedChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
@@ -68,18 +71,21 @@
                 (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (selectedGroupChange)="selectedGroupChange.emit($event)"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('favorites') {
             @let favorites = favorites$ | async;
             @if (favorites) {
                 <app-favorites-view
+                    [canFavorite]="canFavorite()"
                     [favorites]="favorites"
                     [searchTerm]="workspaceSearchTerm()"
                     [channelEpgMap]="channelEpgMap()"
                     [channelIconMap]="channelIconMap()"
                     [progressTick]="progressTick()"
                     [shouldShowEpg]="shouldShowEpg()"
+                    [itemSize]="itemSize()"
                     [openOnDoubleClick]="openStreamOnDoubleClick()"
                     [activeChannelUrl]="activeChannelUrl()"
                     (channelSelected)="onChannelSelected($event)"
@@ -99,6 +105,7 @@
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
                 [shouldShowEpg]="shouldShowEpg()"
+                [itemSize]="itemSize()"
                 [openOnDoubleClick]="openStreamOnDoubleClick()"
                 [activeChannelUrl]="activeChannelUrl()"
                 (channelSelected)="onChannelSelected($event)"

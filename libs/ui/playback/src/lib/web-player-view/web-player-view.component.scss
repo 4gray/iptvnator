@@ -43,8 +43,15 @@ app-html-video-player {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--app-space-2);
     pointer-events: none;
+
+    &__status {
+        align-self: center;
+        padding: var(--app-space-2) var(--app-space-3);
+        background: var(--app-widget-bg);
+        color: var(--app-on-surface);
+    }
 
     // Kit secondary buttons on an opaque fill, so the video under them
     // cannot drop the label's contrast.
@@ -92,7 +99,7 @@ app-html-video-player {
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 4px;
+    column-gap: var(--app-space-1);
     background: #000;
 }
 .embedded-mpv-pair--grid {
@@ -104,7 +111,7 @@ app-html-video-player {
 }
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
-    row-gap: 4px;
+    row-gap: var(--app-space-1);
 
     &:focus-visible::after {
         content: '';

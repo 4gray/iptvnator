@@ -55,6 +55,18 @@ describe('EpgQueryService against a real SQLite database', () => {
             for (const i of MAPPED_CHANNELS) {
                 insertMapping.run(`stream-${i}`, `guide.${i}`);
             }
+            insertChannel.run(
+                'legacy.current',
+                'Legacy Guide Channel',
+                SOURCE_URL
+            );
+            insertProgram.run(
+                'legacy.current',
+                '2026-06-21T11:30:00',
+                '2026-06-21T12:30:00.000Z',
+                'Legacy Show',
+                SOURCE_URL
+            );
         })();
         seed.close();
     });
@@ -105,6 +117,22 @@ describe('EpgQueryService against a real SQLite database', () => {
         );
         expect(programs['guide channel 123']?.title).toBe('Show 123');
     }, 60_000);
+
+    it('returns legacy current programmes with both endpoints in UTC', async () => {
+        const result = await service.getCurrentProgramsBatch(
+            ['legacy.current', 'Legacy Guide Channel'],
+            { sourceUrls: [SOURCE_URL], nowMs }
+        );
+        const current = expect.objectContaining({
+            start: '2026-06-21T11:30:00.000Z',
+            stop: '2026-06-21T12:30:00.000Z',
+            title: 'Legacy Show',
+        });
+        expect(result).toEqual({
+            'legacy.current': current,
+            'Legacy Guide Channel': current,
+        });
+    });
 
     it('returns manual mappings from every chunk of a large key list', async () => {
         const keys = Array.from(

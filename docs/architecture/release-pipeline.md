@@ -25,6 +25,7 @@ chosen deliberately by bumping `package.json`.
 | Surface | Command | Writes |
 | --- | --- | --- |
 | `CHANGELOG.md` section | `release:notes:changelog` | the file |
+| Release index | `release:notes:changelog` (or `release:notes:index`) | `tools/release/release-index.json` |
 | Website blog scaffold | `release:notes:blog` | `apps/website/src/content/blog/<vX-Y>-release-notes.mdx` |
 | GitHub release body | (tag build) | via `extract-changelog-section.mjs --public` |
 | Telegram announcement | `release:notes:telegram` | stdout |
@@ -40,11 +41,172 @@ the saved post starts with two lines of build noise.
 ### The ordering constraint that matters
 
 `build-release-notes.mjs --consume` is the destructive boundary: it deletes the
-note files. The `CHANGELOG.md` keeps every entry's text, but **`highlight:`
-lives only in the note files** and is not recoverable afterwards. Every surface
-that reads it — both announcements and the cards — must therefore run before
-`--consume`. The cards additionally need `release:screenshots` to have already
-published its frames, since they composite them.
+note files only after verifying that the current version's index holds matching
+notes and the matching changelog section. Index-only previews cannot authorize
+consumption. The changelog keeps the text and the index keeps structured metadata,
+including `highlight:` and `screenshot:`. If deletion is interrupted, rerun
+`--consume`: it verifies the complete archived batch against the tag-build
+section and removes only remaining files whose metadata still matches.
+Regeneration refuses a locally incomplete archived batch; restore all original
+files before changing that batch. Announcements and cards still read
+the note files, so they must run before `--consume`. The cards additionally need
+`release:screenshots` to have already published its frames, since they composite them.
+
+## Release index
+
+`tools/release/release-index.json` is a compact manifest (schema version 2).
+Full records live in `tools/release/releases/<version>.json`, one per release,
+with document schema version 1. Both belong to `release-tools`. Changelog
+preparation updates the release file and manifest; stage both before tagging.
+Canonical generation refuses tagged versions and historical records. An
+untagged changelog import created during interrupted preparation can be promoted
+back to original notes only when its complete entries match the current notes.
+The same full-batch check protects a surviving section when its archive write
+was interrupted, including when the old record is absent or only a preview.
+A section newer than a prepared archive also requires the complete current batch.
+Generation saves a hidden `release-notes-digest` fingerprint of the original note
+batch in the changelog. Recovery requires that proof before allowing automatically
+resolved commit/PR links to change after committing or rebasing the notes. Authored
+type, area, prose, issues, filenames, highlights and screenshots must still match.
+Legacy sections without that proof retain strict reference comparison. Public
+extraction omits the fingerprint. Backfill retains that proof as `source.noteDigest`
+on a lossy changelog import; canonical checks and export remain incomplete until
+regeneration restores the original note-backed archive. Index-only
+previews of existing versions require a separate output directory. Unchanged
+release files are not rewritten. Generation and checks stay offline.
+
+The manifest lists `version`, `date`, `tag`, `file` (relative to the manifest),
+`entryCount`, `sourceKind` and the file's `sha256`, plus the repository and
+history limitations. Paths must be exactly `releases/<version>.json` and
+versions must be unique. Git attributes pin the manifest and release documents
+to LF, preserving byte hashes on Windows autocrlf checkouts. Consumers can fetch only the version they need.
+`pnpm --silent run release:index:export` produces aggregate schema-version-1 JSON
+on stdout when a search or external consumer needs the complete history. Canonical
+exports validate against the current changelog before writing stdout, including
+interrupted preparation and previews that now overlap a changelog section.
+A missing manifest is an error for consumers; only creation explicitly allows an
+empty starting index. Isolated previews export their own validated archive, and
+valid legacy aggregates can export without a forced migration.
+
+Each release document has `schemaVersion`, `repository`, `version`, `date`,
+`tag`, `source` and `entries`. Records from announcements also have
+`publishedAt` and `limitations`. Each entry has an ID, `type`, `area`, Markdown
+`body`, `issues`, `pullRequests`, `commits`, `highlight`, `screenshot` and
+`unavailableFields`. Empty references mean none were recovered, not that none
+exist. Missing note metadata remains null/unavailable; it is not guessed.
+
+- `source.kind: notes` retains `notePath`; links use the same note-addition
+  commit and optional PR resolution as the changelog generator. That commit is
+  not necessarily the feature's first implementation. Uncommitted notes can
+  have no Git links. The source digest fingerprints normalized note metadata.
+  New records also store `source.changelogPrepared`: false for index-only
+  previews, true after changelog generation. Previews can change their pending
+  batch before the first changelog write; prepared batches require all archived
+  files for regeneration. Legacy records without this field are treated as prepared.
+- `source.kind: changelog` retains the source path and `sectionLine` relative
+  to the version heading (line 1); the digest fingerprints that section.
+  Legacy patch headings, internal details, reverts and the storage migration
+  paragraph are retained. Historical `type` can be `revert` or null.
+  Contributor handles are omitted from copied attribution text; original
+  credits remain in the changelog and linked PRs.
+- `source.kind: external` holds curated summaries from published GitHub
+  Releases and website posts. `source.sources` records source IDs, kinds, URLs
+  and retrieval dates; website sources additionally record a repository path,
+  revision and content digest. Each entry's `evidence` points to source IDs and
+  section names. The source digest fingerprints citation metadata, not a raw
+  page snapshot. `tagged-file` citations with repository paths, revisions and
+  content digests correct known announcement ambiguities against released code.
+  Publication dates come from GitHub; blog posts can contain
+  later clarifications. Social links, contributor details, donation identifiers,
+  screenshots and provider payloads are not copied into the records.
+
+The recovered announcement history covers the twelve stable tags from
+0.13.0 through 0.22.0, including 0.15.1 and 0.17.1. Posts exist for 0.18–0.22.
+Related descriptions from both sources are combined into one entry; summaries
+are not duplicated as separate features. Coverage is the documented changes,
+not an exhaustive reconstruction of every commit. Announcements sometimes repeat
+an existing capability, so an entry is not automatically a first-introduced
+version. Platform, opt-in and experimental limits are retained in the prose.
+The unrelated missing 0.3.0 changelog section remains outside this recovery.
+
+`pnpm run release:index:backfill` imports available changelog sections and
+rebuilds the manifest from valid per-version files, preserving note-backed and
+externally curated versions. Edit a curated release file, then run backfill to
+refresh its manifest hash. Invalid records and missing previously indexed files
+fail instead of silently removing history. Note-backed records must be nonempty
+and their authored-metadata digest must match their entries before any strict
+read, rebuild or write; rebuilding a manifest cannot bless deleted metadata.
+Changelog-backed records whose
+source section disappeared also fail; neither check nor backfill retains them
+as falsely verified history. The old monolithic schema-version-1
+index is accepted and migrated to per-version files on the next write. During
+interrupted migration recovery, backfill merges additional valid split records
+with the legacy aggregate. Conflicting records for the same version stop the
+operation before either copy is overwritten. Strict reads reject additional or
+conflicting split records until recovery is complete.
+
+`pnpm run release:index:check` validates the structure, exact relative paths,
+file hashes, counts, unindexed files and historical reproducibility without
+writing. Prepared note-backed releases, including legacy records without the
+preparation flag, must still have every archived entry in the detailed changelog
+section after source notes are consumed, with a heading date matching the archive.
+Verification derives expected entries directly from structured notes so Markdown
+cannot hide the same note from both sides of the comparison. The public tag-build
+extractor must also accept the section before checks or consumption can pass.
+Internal classification requires the same private details block that public
+extraction removes; an orphaned summary cannot prove privacy. Changelog generation
+checks the proposed text against its proposed note archive before writing either.
+Public notes inside a private block fail verification as well.
+When a GitHub summary marker is present, note-batch matching uses the detailed
+entries below it; categorized editorial summary bullets do not count as notes
+or historical backfill entries. Backfill retains their original section-relative
+line numbers. A following H1 or legacy H2 version heading ends the current release;
+ordinary H2 subsections stay inside it. Extraction, replacement and backfill share
+that boundary, including non-version H1 appendices and headings indented up to
+three spaces. Category lookup trims visible titles and optional closing hashes.
+The insertion anchor must be
+one standalone root marker before the releases; inline mentions are preserved
+and never used as insertion points. Fenced and indented examples are ignored when scanning
+headings, insertion markers, summary boundaries and note fingerprints, including
+fences opened on list-item lines. List continuation fences use their container
+indentation, and nested protocol comments cannot become root markers. Empty list
+items also establish a container for following fences. Literal example text
+remains in public notes, while example bullets are not backfilled.
+Quoted examples also stay outside structural scanning. Top-level bullets may
+have up to three spaces of indentation; nested lists do not add release entries.
+Code spans may wrap within a paragraph, and thematic breaks do not open lists.
+Surrounding blank lines are removed without changing content indentation. HTML
+comments cannot supply visible notes or headings; standalone protocol comments
+are recognized only outside code and other comments.
+Consumption also requires matching dates. While original notes remain, regenerate
+with `--date YYYY-MM-DD` to synchronize a corrected release date. Index-only
+previews are exempt from this changelog check. Release-tools tests also check these invariants and citation coverage.
+Consumers and `--consume` hash and parse the same bytes on strict reads; modified or missing release files
+stop consumption before any note is deleted. A missing manifest alongside
+surviving release documents refuses normal generation; use backfill to rebuild
+the manifest while retaining those documents. Writes validate the whole batch.
+Raw bytes are hashed before decoding, invalid UTF-8 is rejected, and unchanged
+file detection compares bytes rather than decoded text.
+The changelog and JSON files are each replaced atomically; the manifest is
+published last. Unlisted JSON files also fail strict reads. An interrupted
+multi-file write is detected by the next strict read; rerun backfill to reconcile
+valid documents before continuing. If only the changelog was written, regenerate
+it from the complete original notes after backfill to restore note metadata.
+This is not a multi-file filesystem transaction.
+
+`--index <path>` on the note generator and `--changelog <path> --output <path>`
+on the backfill CLI allow isolated previews; the `releases` directory is a sibling
+of the chosen manifest. Custom `--index` paths require `--format index` and cannot
+rewrite the tracked changelog or authorize consumption. A custom backfill
+changelog also requires a separate `--output` archive for writes. Custom previews
+must use a separate directory, including
+when the parent is reached through a symlink or a case alias on macOS. Tests use synthetic data in temporary directories.
+
+Space or a future Site can consume this data to present history. A generated
+note-backed record can name an intended release before publication; verify the
+actual tag and published release when deciding what users received. Current
+platform support and feature flags still come from code and subsystem contracts.
+Issue references never prove that every requirement of an issue was completed.
 
 ## `highlight:` — what leads a release
 
@@ -223,7 +385,8 @@ For a large release, add a compact GitHub summary with a link to the full
 changelog at the top of the generated version section, followed by a blank
 line, `<!-- end-github-summary -->`, and another blank line. Public extraction
 uses that summary, leaving room for GitHub's generated PR and contributor
-list. The complete authored notes stay in the committed changelog. Without
+list. If the summary is empty or contains only comments, public extraction falls back to the detailed public
+notes and still excludes internal changes. The complete authored notes stay in the committed changelog. Without
 the marker, the tag build uses the full public section as usual.
 
 The `v*` tag build creates a **draft** GitHub release.
@@ -345,6 +508,10 @@ shared-library source, browser-backend and non-desktop app changes skip full
 packaging. Electron main/preload/native code, Electron/native library paths,
 SQLite, packaging/runtime/release tooling, dependency manifests, project and
 TypeScript configuration, and unknown paths select the complete matrix.
+Known local preflight/resource-wrapper changes are exempt, including narrowly
+validated local-command and validation-target JSON edits; the shared
+[local-tooling scope policy](validation-map.md#fast-validation-before-expensive-pr-checks) describes the
+allowed fields and conservative fallback.
 An unavailable or empty comparison also selects packaging. The scope decision
 is summarized in the workflow. Website changes, including mixed PRs, retain
 the standalone AppStream check whenever packaging is skipped.

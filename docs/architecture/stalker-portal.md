@@ -1295,7 +1295,11 @@ A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
 so the rule is to resolve immediately before playback and never persist,
 cache or replay the result. The Android handoff uses the resolver's explicit
 fresh-link flag, including when `create_link` returns the same text as the
-catalog command. What each persisting path actually stores:
+catalog command. On Android TV Shell, a live handoff stops the web engine,
+mints a fresh ITV link through the active portal session and passes that
+result with its scoped headers to Media3. Returning to the web engine also
+resolves a new link. A late result belongs to the source, channel, profile
+and playback attempt that requested it. What each persisting path actually stores:
 
 | Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -1829,8 +1833,15 @@ The VOD-series contract is cross-surface:
 - `extractStalkerItemType()` normalizes those activity records to dashboard
   type `series`.
 - The dashboard resolves episode progress by the parent `seriesXtreamId` and
-  renders the saved season/episode metadata. It does not infer episode numbers
-  from provider payloads.
+  renders saved season/episode metadata for an in-progress episode. Continue
+  Watching and [Watched history](workspace-shell.md#watched-history) use the
+  same mapped episode lists and compatible saved positions for regular,
+  embedded VOD and lazy Ministra series. After a known episode finishes,
+  Continue Watching can show the next mapped episode, or omit a series whose
+  run has no next episode. If regular and VOD series share a parent ID, an
+  unscoped recent position missing from the current list can be skipped only
+  when another loaded catalog for that parent matches it. A remaining unlisted
+  latest position keeps the series eligible for a list refresh.
 - Episode downloads from regular series, embedded VOD `series[]`, and lazy
   Ministra VOD `is_series=1` capture the rendered parent/episode metadata and
   provider category in a versioned offline snapshot. The focused Download
@@ -1879,11 +1890,19 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
   (`StalkerSeriesLaunchQueue.hold`); the latest choice per series wins. On
   release it is dropped when the series is no longer shown. Otherwise
   `replacePlayer` closes what the launch opened before the choice starts, and
-  an unconfirmed close drops the choice.
+  an unconfirmed close drops the choice. A profile switch retires this launch queue
+  immediately; its eventual launch/close completion cannot drop or release the
+  incoming profile's choice or clear its pending launch count.
+- Lazy-series Quick Start captures the profile generation and series owner before
+  season hydration, and rechecks both before starting or recursing.
 - An episode chosen while a watched or reset batch runs is held in one slot
   tagged with its series; the last choice wins. When the batch settles it
   goes through the usual gates only if that series is still shown: episode
-  identities overlap across series.
+  identities overlap across series. A profile switch retires the outgoing batch's
+  UI gate and held choice immediately. Its late completion cannot release or clear
+  a newer profile's batch or swallow an episode chosen after the switch. The
+  held choice keeps its own series key: a batch for series A may release a choice
+  for series B now shown, provided the batch generation was not retired.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):
@@ -2160,6 +2179,16 @@ statuses are not subscription statuses. Missing account dates stay unknown.
 
 ## Optional shared favorites
 
+An open Live TV or Radio catalog reads membership when its route source becomes
+available or changes. It clears its membership map at profile commit,
+invalidates outgoing reads and keeps heart buttons disabled until the incoming
+membership read succeeds. A refused read remains unavailable until a later refresh;
+an outgoing toggle acknowledgement cannot repaint the incoming profile.
+The series/movie detail heart follows the same rule: a switch clears membership
+and disables both the button and edit methods until the incoming read succeeds.
+A failed read stays unavailable until a later refresh; late outgoing reads cannot
+restore readiness.
+
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 uses independent typed membership for live, radio, movie and series. Series
 references retain regular, embedded and lazy origins; snapshots retain only safe
@@ -2234,6 +2263,10 @@ published as provider IDs.
 
 
 ## Optional shared viewing history
+
+Playback confirmation handles a refused non-Default history write locally, without
+falling back to the household archive or raising an unhandled RxJS error. Both the
+player confirmation path and the explicit recent-item recorder keep later writes usable.
 
 The [Recently Viewed opt-in](pwa-self-hosted.md#recently-viewed-synchronization)
 records only existing confirmed playback flows. Its portable references reuse

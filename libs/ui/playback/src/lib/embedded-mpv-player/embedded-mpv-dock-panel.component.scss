@@ -9,7 +9,7 @@
 .embedded-mpv-dock-panel {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
     animation: embedded-mpv-dock-panel-in 160ms ease-out;
 }
@@ -51,8 +51,8 @@
 .embedded-mpv-dock-panel__ribbon {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 2px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-0-5);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -65,7 +65,7 @@
 .embedded-mpv-dock-panel__chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     flex: 0 0 auto;
     max-width: 220px;
     height: 34px;

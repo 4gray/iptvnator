@@ -34,6 +34,51 @@ describe('ChannelListItemComponent', () => {
         fixture = TestBed.createComponent(ChannelListItemComponent);
     });
 
+    it('disables only favorite edits while membership is unknown', () => {
+        fixture.componentRef.setInput('showFavoriteButton', true);
+        fixture.componentRef.setInput('canFavorite', false);
+        fixture.detectChanges();
+        const toggled = jest.fn();
+        fixture.componentInstance.favoriteToggled.subscribe(toggled);
+        const button = fixture.nativeElement.querySelector(
+            'button.favorite-button'
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        expect(
+            fixture.nativeElement.querySelector('button.channel-content')
+                .disabled
+        ).toBe(false);
+        button.click();
+        expect(toggled).not.toHaveBeenCalled();
+        fixture.componentRef.setInput('canFavorite', true);
+        fixture.detectChanges();
+        button.click();
+        expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the next logo again after a failed one, as a recycled row', () => {
+        fixture.componentRef.setInput('name', 'Synthetic One');
+        fixture.componentRef.setInput('logo', 'https://logos.invalid/one.png');
+        fixture.detectChanges();
+        const img = (): HTMLImageElement =>
+            fixture.nativeElement.querySelector('img.channel-logo');
+        img().dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(img().style.display).toBe('none');
+        expect(
+            fixture.nativeElement.querySelector('.channel-logo-fallback')
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('name', 'Synthetic Two');
+        fixture.componentRef.setInput('logo', 'https://logos.invalid/two.png');
+        fixture.detectChanges();
+
+        expect(img().style.display).toBe('');
+        expect(
+            fixture.nativeElement.querySelector('.channel-logo-fallback')
+        ).toBeNull();
+    });
+
     it('exposes a separate keyboard activation button without nesting row actions', () => {
         fixture.componentRef.setInput('name', 'News');
         fixture.componentRef.setInput('showFavoriteButton', true);

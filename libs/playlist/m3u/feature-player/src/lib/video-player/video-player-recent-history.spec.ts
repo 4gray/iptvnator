@@ -1,11 +1,12 @@
+import { PlaylistActions, selectActivePlaylist } from '@iptvnator/m3u-state';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
+import { of, throwError } from 'rxjs';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
-import { of } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
-import { selectActivePlaylist } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
+    type Channel,
     PlaylistMeta,
     Settings,
     VideoPlayer,
@@ -167,6 +169,32 @@ describe('VideoPlayerComponent — recently viewed history', () => {
         syncStoreState(channel);
         fixture.detectChanges();
     }
+
+    it('handles a refused profile history confirmation without publishing household metadata', async () => {
+        playlistsServiceMock.addM3uRecentlyViewed.mockReturnValueOnce(
+            throwError(() => new ProfileStateUnavailableError())
+        );
+        const recording = component as unknown as {
+            persistRecentlyViewedChannel(
+                id: string,
+                channel: Channel
+            ): Promise<void>;
+        };
+        await expect(
+            recording.persistRecentlyViewedChannel('playlist-1', sampleChannel)
+        ).resolves.toBeUndefined();
+        expect(storeMock.dispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: PlaylistActions.updatePlaylistMeta.type,
+            })
+        );
+        await expect(
+            recording.persistRecentlyViewedChannel('playlist-1', sampleChannel)
+        ).resolves.toBeUndefined();
+        expect(playlistsServiceMock.addM3uRecentlyViewed).toHaveBeenCalledTimes(
+            2
+        );
+    });
 
     it('records an inline channel only once the player confirms it plays', () => {
         select();

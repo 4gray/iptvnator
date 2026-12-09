@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import {
     prepareSourceConnection,
     sourceProfileName,
@@ -213,6 +216,174 @@ describe('restoring Android playback checkpoints', () => {
         await deliver();
         expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
         expect(postMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves a profile checkpoint after a Default reset of the same episode', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        const resetKey = JSON.stringify([content.playlistId, 'episode', 17]);
+        localStorage.setItem(
+            'xtream-playback-positions',
+            JSON.stringify({
+                __iptvnator_native_playback_resets__: {
+                    [resetKey]: savedAt + 1,
+                },
+            })
+        );
+        try {
+            setActivePersonalScope(personalScope);
+            await deliver({
+                content: JSON.stringify({
+                    ...content,
+                    profile: 'iptvnator',
+                    personalScope,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('retries a profile checkpoint while a newer Default checkpoint is pending', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        savePlaybackPositionOrThrow.mockRejectedValueOnce(
+            new Error('synthetic write failure')
+        );
+        await deliver({ savedAt: savedAt + 1000 });
+        savePlaybackPositionOrThrow.mockClear();
+        try {
+            setActivePersonalScope(personalScope);
+            await deliver({
+                id: '00000000-0000-4000-8000-000000000002',
+                content: JSON.stringify({
+                    ...content,
+                    profile: 'iptvnator',
+                    personalScope,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('leaves a checkpoint from another household profile pending', async () => {
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        try {
+            setActivePersonalScope(kids);
+            await deliver();
+            expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
+            expect(postMessage).not.toHaveBeenCalled();
+
+            // A launch inside the profile carries its scope and is accepted there.
+            await deliver({
+                content: JSON.stringify({
+                    profile: 'iptvnator',
+                    ...content,
+                    personalScope: kids,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            setActivePersonalScope('shared');
+            await deliver({
+                content: JSON.stringify({
+                    profile: 'iptvnator',
+                    ...content,
+                    personalScope: kids,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('requests pending native checkpoints when their profile is selected', async () => {
+        const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+        const checkpoint = {
+            content: JSON.stringify({
+                ...content,
+                profile: 'iptvnator',
+                personalScope,
+            }),
+        };
+        await deliver(checkpoint);
+        expect(postMessage).not.toHaveBeenCalled();
+        let redelivery: Promise<void> | undefined;
+        postMessage.mockImplementation((message: string) => {
+            if (JSON.parse(message)[0] === 'requestNativePlaybackCheckpoints') {
+                redelivery = deliver(checkpoint);
+            }
+        });
+        try {
+            setActivePersonalScope(personalScope);
+            documentWindow.dispatchEvent(
+                new Event('iptvnator-profile-switched')
+            );
+            await redelivery;
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenLastCalledWith(
+                JSON.stringify(['acknowledgeNativePlaybackCheckpoint', id])
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('keeps a profile checkpoint through the Android shell metadata copy', async () => {
+        // The keys the shell keeps from the launch's checkpoint, as it saves them.
+        const java = readFileSync(
+            resolve(
+                process.cwd(),
+                'tv-shell/android/app/src/main/java/org/tvshell/iptvnator/ui/NativeCheckpointMetadata.java'
+            ),
+            'utf8'
+        );
+        const list = /KEYS = Arrays\.asList\(([^)]*)\)/.exec(java)?.[1] ?? '';
+        const keys = [...list.matchAll(/"(\w+)"/g)].map(([, key]) => key);
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        const launch: Record<string, unknown> = {
+            profile: 'iptvnator',
+            personalScope: kids,
+            ...content,
+            seasonGroup: 1,
+        };
+        expect(keys).toEqual(expect.arrayContaining(Object.keys(launch)));
+        const returned = Object.fromEntries(
+            keys.filter((key) => key in launch).map((key) => [key, launch[key]])
+        );
+        try {
+            setActivePersonalScope(kids);
+            await deliver({ content: JSON.stringify(returned) });
+            expect(savePlaybackPositionOrThrow).toHaveBeenCalledTimes(1);
+            expect(postMessage).toHaveBeenCalledTimes(1);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
+
+    it('leaves a queued checkpoint pending when the profile switches before its write runs', async () => {
+        const kids = 'profile:11111111-1111-4111-8111-111111111111';
+        try {
+            setActivePersonalScope(kids);
+            getPlaybackPosition.mockImplementationOnce(async () => {
+                setActivePersonalScope('shared');
+                return null;
+            });
+            await deliver({
+                content: JSON.stringify({
+                    profile: 'iptvnator',
+                    ...content,
+                    personalScope: kids,
+                }),
+            });
+            expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
+            expect(postMessage).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('keeps a newer position from the same episode', async () => {

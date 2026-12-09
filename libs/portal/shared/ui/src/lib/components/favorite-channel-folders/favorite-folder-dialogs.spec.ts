@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -55,6 +56,8 @@ describe('FavoriteFolderDialogs', () => {
         fixture = TestBed.createComponent(DialogTestHost);
         service = TestBed.inject(FavoriteFolderDialogs);
     });
+
+    afterEach(() => setActivePersonalScope('shared'));
 
     async function dialog() {
         await fixture.whenStable();
@@ -123,6 +126,27 @@ describe('FavoriteFolderDialogs', () => {
 
         await expect(result).resolves.toBe(false);
         expect(folders.move).not.toHaveBeenCalled();
+    });
+
+    it('discards a move while its dialog code is loading across a profile switch', async () => {
+        const result = service.move([channel], { add: true });
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await fixture.whenStable();
+        expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+        await expect(result).resolves.toBe(false);
+        expect(folders.move).not.toHaveBeenCalled();
+    });
+
+    it('closes an open confirmation when its profile switches', async () => {
+        const result = service.remove(currentFolder);
+        await dialog();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await fixture.whenStable();
+        expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+        await expect(result).resolves.toBe(false);
+        expect(folders.remove).not.toHaveBeenCalled();
     });
 
     it('prepopulates a rename and saves the name for the selected folder', async () => {

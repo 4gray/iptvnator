@@ -525,4 +525,55 @@ describe('playlist.operations', () => {
             },
         ]);
     });
+
+    it('resolves all distinct favorites even when earlier entries share a favorited URL', async () => {
+        const firstCopy = {
+            id: 'ch-a-1',
+            name: 'Channel A Primary',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondCopy = {
+            id: 'ch-a-2',
+            name: 'Channel A Backup',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondFavorite = {
+            id: 'ch-b',
+            name: 'Channel B',
+            url: 'https://example.com/stream-b.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'b', name: 'Channel B', logo: '' },
+        };
+        const { db } = createPlaylistFavoriteChannelsDbMock({
+            id: 'playlist-dup',
+            favorites: JSON.stringify([
+                'https://example.com/stream-a.m3u8',
+                'https://example.com/stream-b.m3u8',
+            ]),
+            payload: JSON.stringify({
+                playlist: {
+                    items: [firstCopy, secondCopy, secondFavorite],
+                },
+            }),
+        });
+
+        await expect(
+            getAppPlaylistFavoriteChannels(db, 'playlist-dup')
+        ).resolves.toEqual([
+            {
+                favoriteId: 'https://example.com/stream-a.m3u8',
+                favoriteIndex: 0,
+                channel: firstCopy,
+            },
+            {
+                favoriteId: 'https://example.com/stream-b.m3u8',
+                favoriteIndex: 1,
+                channel: secondFavorite,
+            },
+        ]);
+    });
 });

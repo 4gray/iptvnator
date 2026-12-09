@@ -21,6 +21,16 @@ branch commit instead of the PR merge commit. Verify each run's head SHA before
 using its result as evidence. Docker validation can use
 `gh workflow run docker.yml --ref <branch> -f push=false`.
 
+## Local execution budget
+
+Use `pnpm run check:local -- <command> [arguments...]` for heavy local checks
+across worktrees. `pr:check` already takes the slot. Repair rounds use targeted
+checks; the full gate runs on the final reviewed candidate before publication.
+See [local resource budget](../development/agent-workflow.md#local-resource-budget)
+and [review sequence](../development/agent-workflow.md#review-and-push).
+The wrapper changes local scheduling only; CI selection and required checks
+are unchanged.
+
 ## Fast validation before expensive PR checks
 
 CI runs `Fast gates` (the PR release-note gate, workflow lint, and journey/E2E
@@ -30,9 +40,7 @@ production byte-budget build, performance journeys, and PR E2E depend directly
 on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
 `tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
-unit-test-only PRs (outside `apps/*-e2e/`). It also excludes the local
-`tools/coverage/check-before-pr.mjs` script and its test. The
-`cross-platform-e2e` label still opts a PR changing that script into E2E.
+unit-test-only PRs (outside `apps/*-e2e/`), plus the known local tooling below.
 Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
 E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
 window/chrome shell, shortcut, or capability adapters (or diffs referencing
@@ -42,6 +50,18 @@ the full Ubuntu/macOS/Windows matrix and Windows hosted-server smoke. Master
 pushes and manual E2E dispatches always run the full cross-platform matrix.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
+
+For PR E2E and Electron packaging, `tools/packaging/local-tooling-scope.mjs`
+recognizes only the local preflight and resource-wrapper scripts and their tests.
+It also compares committed `HEAD^1` and `HEAD` JSON: root `package.json` changes
+may affect only `scripts.pr:check` and `scripts.check:local`; changes to
+`tools/skills/project.json` may affect only its `test` and `lint` targets.
+Every other JSON field must be unchanged. Missing/unreadable snapshots or invalid
+JSON retain the existing checks. Mixed PRs still select checks for every other
+changed path, including the old path of a rename. Other tooling is not excluded.
+The `cross-platform-e2e` label opts local tooling back into the full E2E matrix.
+Lint, typechecks and tooling tests remain enabled; master and manual runs retain
+their existing behavior. Regression fixtures run through `packaging:test`.
 
 Packaging stays independent to protect rolling draft publication from CI
 cancellation. Selected packaging PRs run affected lint and entry-point
@@ -343,6 +363,21 @@ packaged suites use their existing window behavior.
 The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
+
+PR E2E commands set Playwright `--max-failures=3` for each invocation,
+including Web/Electron shards, source-sync, hosted-server and PWA-update checks.
+Playwright counts final failures after retries; a successful retry does not
+consume the budget. The limit stops further scheduling within that invocation;
+parallel workers already running may finish. The job still fails and uploads
+its normal reports via `always()`. Matrix `fail-fast` remains disabled, preserving
+independent shard/OS diagnostics. Master pushes and manual dispatches pass `0`
+(unlimited), as do explicit diagnostic reruns using `--max-failures=0` locally.
+Local default configs and retry settings retain their existing behavior.
+This bounds failure work, not successful-run duration or runner queue time.
+The browser-free Playwright regression fixture in `packaging:test` checks retries,
+teardown and JSON reporting against the installed Playwright version.
+For confirmed failures requiring a new commit, follow
+[CI failure triage and cancellation](../development/agent-workflow.md#ci-failure-triage-and-cancellation).
 
 The Web E2E CI job runs Chromium across three Ubuntu shards (`--workers=2`,
 `--shard=<n>/3`), with `web-e2e:pwa-updates` running once on shard 1 and

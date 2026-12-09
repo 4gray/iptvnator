@@ -75,6 +75,12 @@ const vodSourcePin = {
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
     {
+        method: 'searchEpgPrograms',
+        args: ['news', 50],
+        channel: 'DB_SEARCH_EPG_PROGRAMS',
+        forwardedArgs: ['news', 50],
+    },
+    {
         method: 'historyLocalRequest',
         args: [{ instanceId: 'history-test-instance', operation: 'read' }],
         channel: 'DB_HISTORY_LOCAL',
@@ -774,11 +780,5 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         args: [epgUrls, 24],
         channel: 'EPG_CHECK_FRESHNESS',
         forwardedArgs: [{ urls: epgUrls, maxAgeHours: 24 }],
-    },
-    {
-        method: 'searchEpgPrograms',
-        args: ['news', 50],
-        channel: 'EPG_DB_SEARCH_PROGRAMS',
-        forwardedArgs: ['news', 50],
     },
 ];

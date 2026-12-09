@@ -1,4 +1,7 @@
-import { EpgPreferencesService } from '@iptvnator/services';
+import {
+    EpgPreferencesService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import {
     isCatalogUnavailable,
     XTREAM_FAVORITE_IDENTITY_CONFLICT,
@@ -10,12 +13,12 @@ import {
     Component,
     computed,
     contentChild,
-    DestroyRef,
     ElementRef,
     HostListener,
     inject,
     input,
     signal,
+    TemplateRef,
 } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconButton } from '@angular/material/button';
@@ -35,27 +38,23 @@ import {
 import {
     clearNavigationStateKeys,
     CollectionScope,
-    getOpenLiveCollectionItemState,
     isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
     queryParamSignal,
-    routeParamSignal,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import {
-    CollectionLoadRequest,
     CollectionMode,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import {
     createClearCollectionAction,
     setupClearCollectionViewCommand,
 } from './unified-collection-clear-action';
-import { injectCollectionContentTypeState } from './unified-collection-content-type';
+import { createCollectionContentTypeState } from './unified-collection-content-type';
 import {
     buildCollectionDetailNavigation,
     buildCollectionPortalNavigation,
@@ -64,12 +63,21 @@ import { createCollectionDetailState } from './unified-collection-detail-state';
 import { createFavoritesSortState } from './unified-collection-favorites-sort';
 import {
     CollectionViewStateHistory,
+    currentLiveCollectionItemState,
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
-import { setupCollectionLoad } from './unified-collection-load';
-import { createCollectionScopeState } from './unified-collection-scope';
+import {
+    setupCollectionLoad,
+    setupCollectionProfileSwitch,
+    createCollectionRequests,
+} from './unified-collection-load';
+import {
+    createCollectionScopeState,
+    injectCollectionPlaylistId,
+} from './unified-collection-scope';
+import { createCollectionScrollState } from './unified-collection-scroll';
 import { collectionSkeletonShowsEpg } from './unified-collection-skeleton';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 import { createFavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
@@ -107,10 +115,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         alias: 'playlistId',
     });
     readonly defaultScope = input<CollectionScope>();
+    readonly headerContent = input<TemplateRef<unknown> | null>(null);
+    readonly alternateContent = input<TemplateRef<unknown> | null>(null);
 
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly destroyRef = inject(DestroyRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly notifications = inject(NotificationService);
@@ -123,14 +132,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
         (value ?? '').trim()
     );
-    private readonly routePlaylistId = routeParamSignal<string | undefined>(
-        this.route,
-        'id',
-        (value) => value ?? undefined
-    );
-    readonly playlistId = computed(
-        () => this.playlistIdInput() ?? this.routePlaylistId()
-    );
+    readonly playlistId = injectCollectionPlaylistId(this.playlistIdInput);
     private readonly viewStateHistory = new CollectionViewStateHistory();
 
     readonly isLoading = this.data.isLoading;
@@ -142,11 +144,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly allItems = this.data.allItems;
     readonly favoriteUidSet = this.data.favoriteUidSet;
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
-    readonly pendingAutoOpenLiveItem = signal(
-        getOpenLiveCollectionItemState(window.history.state)
-    );
+    readonly pendingAutoOpenLiveItem = signal(currentLiveCollectionItemState());
 
-    private readonly contentType = injectCollectionContentTypeState(
+    private readonly contentType = createCollectionContentTypeState(
         this.allItems,
         this.viewStateHistory.current()?.selectedContentType ?? 'live',
         {
@@ -163,7 +163,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly hasMovies = this.contentType.hasMovies;
     readonly hasSeries = this.contentType.hasSeries;
     readonly showContentToggle = this.contentType.showToggle;
-    readonly currentTypeItems = this.contentType.currentTypeItems;
+    readonly currentTypeItems = computed(() =>
+        this.alternateContent()
+            ? EMPTY_ITEMS
+            : this.contentType.currentTypeItems()
+    );
     readonly currentTypeLabelKey = this.contentType.currentTypeLabelKey;
 
     private readonly scopeState = createCollectionScopeState({
@@ -176,6 +180,18 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly onScopeChange = this.scopeState.select;
     readonly showScopeToggle = this.scopeState.showToggle;
     readonly effectiveScope = this.scopeState.effective;
+    private readonly requests = createCollectionRequests({
+        scope: this.effectiveScope,
+        playlistId: this.playlistId,
+        portalType: this.portalType,
+        loaded: this.data.loadedRequest,
+        items: this.allItems,
+    });
+    readonly scopedItems = this.requests.scopedItems;
+    private readonly scrollState = createCollectionScrollState(
+        this.hostElement
+    );
+    readonly rememberScroll = this.scrollState.commit;
     /** Skeleton rows reserve the programme line like the rows they stand for. */
     readonly skeletonShowsEpg = computed(() =>
         collectionSkeletonShowsEpg(this.portalType(), this.effectiveScope(), {
@@ -185,23 +201,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
                 this.runtime.supportsProviderEpg,
         })
     );
-    private readonly requestedScope = computed<CollectionLoadRequest>(() => ({
-        scope: this.effectiveScope(),
-        playlistId: this.playlistId(),
-        portalType: this.portalType(),
-    }));
-    /**
-     * Scope of the rows on screen. Every action on them (Clear, drag
-     * reorder) uses this instead of `effectiveScope()`, which already names
-     * the requested scope while a reload is in flight — "This playlist"
-     * against global rows would delete other playlists' favorites or write
-     * foreign URLs into this playlist.
-     */
-    private readonly mutationRequest = computed(
-        () => this.data.loadedRequest() ?? this.requestedScope()
-    );
+    private readonly mutationRequest = this.requests.mutation;
 
-    private readonly labels = createCollectionModeLabels(this.mode);
+    protected readonly labels = createCollectionModeLabels(this.mode);
     readonly title = this.labels.title;
     readonly clearButtonTooltipKey = this.labels.clearTooltipKey;
     readonly emptyStateIcon = this.labels.emptyStateIcon;
@@ -227,12 +229,20 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             (this.hasLive() || this.enableFavoriteFolders())
     );
 
-    private readonly loadEffect = setupCollectionLoad({
+    private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
-        portalType: this.portalType,
-        playlistId: this.playlistId,
-        scope: this.effectiveScope,
-        load: (request) => void this.loadData(request),
+        request: this.requests.requested,
+        load: (params) => this.data.load(params),
+        loadFolders: () => this.folderView.load(),
+        onLoaded: (items) => {
+            this.autoSelectContentType();
+            if (
+                this.pendingAutoOpenLiveItem() &&
+                items.some((item) => item.contentType === 'live')
+            ) {
+                this.selectedContentType.set('live');
+            }
+        },
     });
     private readonly viewStateSync = setupCollectionViewStateSync({
         history: this.viewStateHistory,
@@ -278,6 +288,14 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     });
 
     constructor() {
+        setupCollectionProfileSwitch({
+            resetFolders: () => this.folderView.resetForProfile(),
+            resetView: () => {
+                this.detailState.clear();
+                this.onLiveAutoOpenHandled();
+            },
+            reload: this.loadCurrentScope,
+        });
         setupClearCollectionViewCommand({
             mode: this.mode,
             selectedContentType: this.selectedContentType,
@@ -286,22 +304,17 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             typeLabelKey: this.currentTypeLabelKey,
             run: () => this.clearAllCurrent(),
         });
-
-        if (typeof window !== 'undefined') {
-            const onPopState = () => {
-                this.viewStateSync.restore();
-                this.detailState.syncFromHistory();
-            };
-            window.addEventListener('popstate', onPopState);
-            this.destroyRef.onDestroy(() => {
-                window.removeEventListener('popstate', onPopState);
-            });
-        }
     }
 
     ngAfterContentInit(): void {
+        this.restoreFromHistory();
+    }
+
+    @HostListener('window:popstate')
+    restoreFromHistory(): void {
         this.viewStateSync.restore();
         this.detailState.syncFromHistory();
+        this.scrollState.restore();
     }
 
     @HostListener('window:iptvnator-history-changed')
@@ -330,6 +343,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
+            !this.alternateContent() &&
             this.showSidebarToggle() &&
             (event.metaKey || event.ctrlKey) &&
             event.key.toLowerCase() === 'b' &&
@@ -347,6 +361,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     onGridItemSelected(item: UnifiedCollectionItem): void {
         if (isCatalogUnavailable(item)) return;
         this.viewStateSync.commitCurrent();
+        if (this.headerContent() || this.alternateContent()) {
+            this.rememberScroll();
+        }
 
         if (this.detailState.canOpen(item)) {
             pushOpenCollectionDetailState(item);
@@ -375,9 +392,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     async onFavoriteToggled(item: UnifiedCollectionItem): Promise<void> {
-        if (this.mode() !== 'recent') {
-            return;
-        }
+        if (this.mode() !== 'recent') return;
 
         try {
             await this.data.toggleFavorite(item);
@@ -399,11 +414,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     onItemPlayed(item: UnifiedCollectionItem): void {
-        if (this.mode() !== 'recent') {
-            return;
-        }
-
-        this.data.promoteRecentItem(item);
+        if (this.mode() === 'recent') this.data.promoteRecentItem(item);
     }
 
     onLiveAutoOpenHandled(): void {
@@ -417,28 +428,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.autoSelectContentType();
     }
 
-    private loadCurrentScope(): Promise<void> {
-        return this.loadData({ mode: this.mode(), ...this.requestedScope() });
-    }
-
-    private async loadData(
-        params: CollectionLoadRequest & { mode: CollectionMode }
-    ): Promise<void> {
-        const [items] = await Promise.all([
-            this.data.load(params),
-            this.folderView.load(),
-        ]);
-        if (!items) return;
-
-        this.autoSelectContentType();
-        if (
-            this.pendingAutoOpenLiveItem() &&
-            items.some((item) => item.contentType === 'live')
-        ) {
-            this.selectedContentType.set('live');
-        }
-    }
-
     /** Never moves off the tab an open inline detail belongs to. */
     private autoSelectContentType(): void {
         if (this.selectedDetailItem()) {
@@ -448,3 +437,5 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.contentType.autoSelect();
     }
 }
+
+const EMPTY_ITEMS: UnifiedCollectionItem[] = [];

@@ -192,6 +192,17 @@
     [enabled]="channelPanelAvailable()"
 />
 
+@let androidLinkStatus = recoveryActions.androidLinkStatus();
+@if (androidPlayback.isShell) {
+    <span
+        class="visually-hidden"
+        role="status"
+        data-test-id="android-playback-link-announcement"
+    >
+        {{ androidLinkStatus ? (androidLinkStatus | translate) : '' }}
+    </span>
+}
+
 @if (visiblePlaybackDiagnostic(); as issue) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
@@ -204,6 +215,7 @@
         [alternativeSources]="alternativeSources()"
         [externalStates]="externalRecoveryState()"
         [pending]="recoveryPending()"
+        [androidLinkStatus]="androidLinkStatus"
         [androidRecovery]="
             androidPlayback.isShell
                 ? {
@@ -215,6 +227,7 @@
                       bothFailed: androidPlayback.failed(),
                       opening: androidPlayback.pending(),
                       returning: androidPlayback.suspended(),
+                      returnPending: androidPlayback.refreshingWeb(),
                   }
                 : null
         "
@@ -243,6 +256,15 @@
     (canOpenExternal || canOpenNative || androidPlayback.suspended())
 ) {
     <div class="web-player-android-actions dark-theme">
+        @if (androidLinkStatus) {
+            <span
+                class="web-player-android-actions__status"
+                aria-hidden="true"
+                data-test-id="android-playback-link-status"
+            >
+                {{ androidLinkStatus | translate }}
+            </span>
+        }
         @if (canOpenExternal) {
             <button
                 mat-flat-button
@@ -257,7 +279,8 @@
             <button
                 mat-flat-button
                 type="button"
-                (click)="androidPlayback.returnToWeb()"
+                [attr.aria-disabled]="androidPlayback.refreshingWeb() || null"
+                (click)="recoveryActions.returnToWeb()"
             >
                 {{
                     'PLAYBACK_DIAGNOSTICS.ACTION_RETURN_TO_WEB_PLAYER'

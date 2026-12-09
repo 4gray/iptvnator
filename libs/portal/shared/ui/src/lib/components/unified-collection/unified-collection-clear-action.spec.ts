@@ -22,6 +22,7 @@ const recentItem: UnifiedCollectionItem = {
 describe('createClearCollectionAction', () => {
     const openConfirmDialog = jest.fn();
     const data = {
+        captureProfile: () => () => true,
         clearFavorites: jest.fn().mockResolvedValue(undefined),
         removeRecentItemsBatch: jest.fn(),
     };

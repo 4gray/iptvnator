@@ -4,7 +4,15 @@ import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorite
 import { favoriteLocalOperation } from '../database/operations/favorites-local.operations';
 import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 import { activityLocalOperation } from '../database/operations/activity-local.operations';
-import { getWorkerSqlite } from './database.worker-connection';
+import {
+    Database,
+    closeWorkerDatabase,
+    flushWorkerSqlStatementCount,
+    getWorkerDatabase,
+    getWorkerSqlite,
+    isEpgSearchWorker,
+    optimizeWorkerDatabase,
+} from './database.worker-connection';
 import { startContentTitleFtsBuild } from './content-title-fts-build';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
@@ -14,12 +22,6 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
-import {
-    Database,
-    closeWorkerDatabase,
-    flushWorkerSqlStatementCount,
-    getWorkerDatabase,
-} from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
 import type {
     ContentMetadataPatch,
@@ -66,6 +68,10 @@ import {
     saveContent,
     searchContent,
 } from '../database/operations/content.operations';
+import {
+    searchEpgPrograms,
+    type EpgSearchRequest,
+} from '../database/operations/epg-search.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -441,6 +447,11 @@ async function executeRequest(
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
+    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
+    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+        throw new Error('Operation sent to the wrong SQLite worker');
+    }
+
     const db = await getWorkerDatabase();
 
     switch (message.operation) {
@@ -616,6 +627,10 @@ async function executeRequest(
                         capturePhase
                     );
 
+                    if (result.count > 0) {
+                        optimizeWorkerDatabase?.();
+                    }
+
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
                         current: result.count,
@@ -677,6 +692,12 @@ async function executeRequest(
                 payload.patch
             );
         }
+
+        case 'DB_SEARCH_EPG_PROGRAMS':
+            return searchEpgPrograms(
+                getWorkerSqlite(),
+                message.payload as EpgSearchRequest
+            );
 
         case 'DB_SEARCH_CONTENT': {
             const payload = message.payload as {

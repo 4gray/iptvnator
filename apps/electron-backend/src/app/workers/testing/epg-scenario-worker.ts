@@ -21,17 +21,18 @@ export async function runScenarioWorker(
         Database.prototype.transaction = function(fn) {
             const db = this;
             const run = transaction.call(db, fn);
-            return (...args) => {
-                if (args.length || db.inTransaction) return run(...args);
-                const started = performance.now();
-                const stagedBytes = db.pragma('temp.page_count', { simple: true }) *
-                    db.pragma('temp.page_size', { simple: true });
-                const result = run(...args);
-                metrics = { publicationMs: performance.now() - started, stagedBytes,
-                    tempStore: db.pragma('temp_store', { simple: true }),
-                    heapUsed: process.memoryUsage().heapUsed, rss: process.memoryUsage().rss };
-                return result;
-            };
+            return Object.assign(run.bind(null), {
+                immediate() {
+                    const started = performance.now();
+                    const stagedBytes = db.pragma('temp.page_count', { simple: true }) *
+                        db.pragma('temp.page_size', { simple: true });
+                    const result = run.immediate();
+                    metrics = { publicationMs: performance.now() - started, stagedBytes,
+                        tempStore: db.pragma('temp_store', { simple: true }),
+                        heapUsed: process.memoryUsage().heapUsed, rss: process.memoryUsage().rss };
+                    return result;
+                },
+            });
         };
         const post = parentPort.postMessage.bind(parentPort);
         parentPort.postMessage = (message) => post(
@@ -67,6 +68,9 @@ export async function runScenarioWorker(
         },
     });
     let progressEvents = 0;
+    let stagedProgrammes: number | undefined;
+    let parsedProgrammes: number | undefined;
+    let completedProgrammes: number | undefined;
     const commitProgressCounts: number[] = [];
     let workerError: string | undefined;
     let readDuringPublish: unknown;
@@ -101,6 +105,7 @@ export async function runScenarioWorker(
                     });
                 } else if (message.type === 'EPG_PROGRESS') {
                     progressEvents++;
+                    parsedProgrammes = message.stats?.totalPrograms;
                     if (
                         cancel === 'download' &&
                         message.stats.totalPrograms >= 1000
@@ -109,6 +114,8 @@ export async function runScenarioWorker(
                         sqlite.pragma('user_version = 1');
                         finish('CANCELLED');
                     }
+                } else if (message.type === 'EPG_COMMIT_START') {
+                    stagedProgrammes = message.stats?.totalPrograms;
                 } else if (
                     message.type === 'EPG_COMMIT_PROGRESS' &&
                     typeof message.committedPrograms === 'number'
@@ -128,6 +135,7 @@ export async function runScenarioWorker(
                 ) {
                     workerError = message.error;
                     metrics = message.testMetrics;
+                    completedProgrammes = message.stats?.totalPrograms;
                     finish(message.type);
                 }
             });
@@ -140,6 +148,9 @@ export async function runScenarioWorker(
         return {
             outcome,
             progressEvents,
+            stagedProgrammes,
+            parsedProgrammes,
+            completedProgrammes,
             commitProgressCounts,
             workerError,
             readDuringPublish,
