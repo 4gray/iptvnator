@@ -112,6 +112,16 @@ describe('WebPlayerEmbeddedMpvMove', () => {
         expect(move.selected()).toBeNull();
     });
 
+    it('stays ended when the user saves the earlier player again', () => {
+        const { move, settings } = setup();
+        move.move(30);
+
+        settings.player.set(VideoPlayer.Html5Player);
+        expect(move.selected()).toBeNull();
+        settings.player.set(VideoPlayer.VideoJs);
+        expect(move.selected()).toBeNull();
+    });
+
     it('hands the VOD position to Embedded MPV for this playback only', () => {
         const { move, playback } = setup();
         expect(move.playback()).toBe(MOVIE);

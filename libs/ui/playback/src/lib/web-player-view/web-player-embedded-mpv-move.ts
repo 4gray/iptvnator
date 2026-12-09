@@ -22,12 +22,6 @@ interface PositionHandoff {
     reached: boolean;
 }
 
-/** Embedded MPV chosen from the notice for one video, not saved. */
-interface VideoPlayerChoice {
-    /** The saved player at the move; changing it ends the choice. */
-    readonly savedPlayer: VideoPlayer;
-}
-
 export interface WebPlayerEmbeddedMpvMoveDeps {
     readonly playback: Signal<ResolvedPortalPlayback>;
     readonly isLive: Signal<boolean>;
@@ -56,20 +50,24 @@ export interface WebPlayerEmbeddedMpvMoveDeps {
  */
 export class WebPlayerEmbeddedMpvMove {
     private readonly handoff = signal<PositionHandoff | null>(null);
-    /** Reset by every new video, so returning to this one starts afresh. */
-    private readonly choice = linkedSignal<string, VideoPlayerChoice | null>({
-        source: () => this.deps.sessionKey(),
-        computation: () => null,
+    /**
+     * Embedded MPV chosen from the notice, not saved. Every new video and
+     * every saved-player change clear it for good, so neither returning to
+     * this video nor saving the earlier player again revives it.
+     */
+    private readonly chosen = linkedSignal<
+        readonly [string, VideoPlayer | undefined],
+        boolean
+    >({
+        // Read optionally, as the view reads its other settings.
+        source: () => [this.deps.sessionKey(), this.deps.settings.player?.()],
+        computation: () => false,
     });
 
     /** Embedded MPV while the moved video plays, otherwise `null`. */
-    readonly selected = computed<VideoPlayer | null>(() => {
-        const choice = this.choice();
-        return choice !== null &&
-            choice.savedPlayer === this.deps.settings.player()
-            ? VideoPlayer.EmbeddedMpv
-            : null;
-    });
+    readonly selected = computed<VideoPlayer | null>(() =>
+        this.chosen() ? VideoPlayer.EmbeddedMpv : null
+    );
 
     /** The playback Embedded MPV opens: the view's, with a handed-off start. */
     readonly playback = computed(() => {
@@ -119,9 +117,7 @@ export class WebPlayerEmbeddedMpvMove {
         }
         // A recovery switch's temporary web engine outranks any preference,
         // so it is dropped in the same turn to move straight to Embedded MPV.
-        this.choice.set({
-            savedPlayer: this.deps.settings.player(),
-        });
+        this.chosen.set(true);
         this.deps.recovery.clearTemporaryPlayerOverride();
     }
 }
