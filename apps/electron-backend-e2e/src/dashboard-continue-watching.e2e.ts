@@ -313,8 +313,7 @@ test.describe('Dashboard Continue Watching', () => {
             await saveMoviePosition(page, halfway, 2700, 5400);
 
             await openGlobalRecent(page);
-            await expect(watchedRail).toContainText(finished.title);
-            await expect(watchedRail).not.toContainText(halfway.title);
+            await expect(watchedRail).toHaveCount(0);
             await expect(
                 history.getByRole('button', {
                     name: halfway.title,
@@ -400,32 +399,24 @@ test.describe('Dashboard Continue Watching', () => {
             await expect(
                 scope.getByRole('radio', { name: 'All sources' })
             ).toBeChecked();
-            await expect(watchedRail).toContainText(finished.title);
-            await expect(watchedRail).toContainText(halfway.title);
-            await expect(watchedRail).toContainText(other.title);
-            await expect(
-                history.getByRole('button', {
-                    name: finished.title,
-                    exact: true,
-                })
-            ).toBeVisible();
-
+            await expect(watchedRail).toHaveCount(0);
             await switchUnifiedCollectionScope(page, 'This source');
             await switchUnifiedCollectionContent(page, 'Live TV');
-            await expect(watchedRail).toContainText(other.title);
-            await expect(watchedRail).not.toContainText(finished.title);
-            await expect(watchedRail).not.toContainText(liveTitle);
-            await watchedRail.getByRole('link', { name: 'See all' }).click();
+            await expect(page.locator('app-unified-live-tab')).toContainText(
+                liveTitle
+            );
+            await switchUnifiedCollectionContent(page, 'Watched');
             await expect(page).toHaveURL(
                 (url) =>
                     url.searchParams.get('view') === 'watched' &&
                     url.searchParams.get('scope') === 'playlist' &&
                     url.searchParams.get('playlistId') === other.playlistId
             );
-            const fullScope = watchedView.getByText('Other Watching Source', {
+            const fullScope = scope.getByRole('radio', {
+                name: 'This source',
                 exact: true,
             });
-            await expect(fullScope).toBeVisible();
+            await expect(fullScope).toBeChecked();
             await expect(watchedView).not.toContainText(finished.title);
             await watchedView
                 .getByRole('button', { name: other.title, exact: true })
@@ -435,12 +426,12 @@ test.describe('Dashboard Continue Watching', () => {
             );
             await page.getByTestId('workspace-header-back').click();
             await expect(watchedView).toContainText(other.title);
-            await expect(fullScope).toBeVisible();
+            await expect(fullScope).toBeChecked();
             await page.getByTestId('workspace-header-back').click();
             await expect(page).toHaveURL(
                 (url) => !url.searchParams.has('view')
             );
-            await expect(watchedRail).toContainText(other.title);
+            await expect(watchedRail).toHaveCount(0);
             await expect(thisPlaylist).toBeChecked();
             await expect(
                 page
@@ -465,10 +456,58 @@ test.describe('Dashboard Continue Watching', () => {
                     }))
                 );
             }, finished.playlistId);
+            const completedSeries = await page.evaluate(async (id) => {
+                const [series] = await window.electron.dbGetContent(
+                    id,
+                    'series'
+                );
+                return series;
+            }, finished.playlistId);
+            const seriesResponse = await request.get(
+                `${xtreamMockServer}/player_api.php`,
+                {
+                    params: {
+                        action: 'get_series_info',
+                        username: defaultXtreamUsername,
+                        password: defaultXtreamPassword,
+                        series_id: completedSeries.xtream_id,
+                    },
+                }
+            );
+            expect(seriesResponse.ok()).toBeTruthy();
+            const seriesInfo = (await seriesResponse.json()) as {
+                episodes: Record<string, { id: string; episode_num: number }[]>;
+            };
+            await page.evaluate(
+                async ({ id, series, episodes }) => {
+                    await window.electron.dbAddRecentItem(series.id, id);
+                    await window.electron.dbSavePlaybackPositionsBatch(
+                        id,
+                        Object.entries(episodes).flatMap(([season, rows]) =>
+                            rows.map((episode) => ({
+                                contentXtreamId: Number(episode.id),
+                                contentType: 'episode' as const,
+                                seriesXtreamId: series.xtream_id,
+                                seasonNumber: Number(season),
+                                episodeNumber: episode.episode_num,
+                                positionSeconds: 100,
+                                durationSeconds: 100,
+                            }))
+                        )
+                    );
+                },
+                {
+                    id: finished.playlistId,
+                    series: completedSeries,
+                    episodes: seriesInfo.episodes,
+                }
+            );
             await goToDashboard(page);
             await openGlobalRecent(page);
             await switchUnifiedCollectionScope(page, 'All sources');
-            await watchedRail.getByRole('link', { name: 'See all' }).click();
+            await switchUnifiedCollectionContent(page, 'Watched');
+            await expect(watchedView).toContainText(completedSeries.title);
+            await expect(watchedView).toContainText(finished.title);
             const scroller = watchedView.locator(
                 '[data-collection-scroll="watched"]'
             );

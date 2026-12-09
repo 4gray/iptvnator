@@ -17,6 +17,7 @@ import {
     HostListener,
     inject,
     input,
+    output,
     signal,
     TemplateRef,
 } from '@angular/core';
@@ -38,6 +39,7 @@ import {
 import {
     clearNavigationStateKeys,
     CollectionScope,
+    CollectionContentType,
     isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
@@ -115,7 +117,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         alias: 'playlistId',
     });
     readonly defaultScope = input<CollectionScope>();
-    readonly headerContent = input<TemplateRef<unknown> | null>(null);
+    readonly showWatchedTab = input(false);
+    readonly watchedTabSelected = output<boolean>();
     readonly alternateContent = input<TemplateRef<unknown> | null>(null);
 
     private readonly route = inject(ActivatedRoute);
@@ -155,7 +158,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         }
     );
     readonly selectedContentType = this.contentType.selected;
-    readonly onContentTypeChange = this.contentType.select;
+    onContentTypeChange(type: CollectionContentType | 'watched'): void {
+        if (type !== 'watched') this.contentType.select(type);
+        this.watchedTabSelected.emit(type === 'watched');
+    }
     readonly liveItems = this.contentType.liveItems;
     readonly movieItems = this.contentType.movieItems;
     readonly seriesItems = this.contentType.seriesItems;
@@ -225,6 +231,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         this.liveSidebarStateService.isCollapsedFor('collection');
     readonly showSidebarToggle = computed(
         () =>
+            !this.alternateContent() &&
             this.selectedContentType() === 'live' &&
             (this.hasLive() || this.enableFavoriteFolders())
     );
@@ -343,7 +350,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
-            !this.alternateContent() &&
             this.showSidebarToggle() &&
             (event.metaKey || event.ctrlKey) &&
             event.key.toLowerCase() === 'b' &&
@@ -361,9 +367,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     onGridItemSelected(item: UnifiedCollectionItem): void {
         if (isCatalogUnavailable(item)) return;
         this.viewStateSync.commitCurrent();
-        if (this.headerContent() || this.alternateContent()) {
-            this.rememberScroll();
-        }
+        if (this.alternateContent()) this.rememberScroll();
 
         if (this.detailState.canOpen(item)) {
             pushOpenCollectionDetailState(item);
@@ -374,9 +378,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         const navigation =
             buildCollectionDetailNavigation(this.mode(), item) ??
             buildCollectionPortalNavigation(item, this.router.url);
-        if (!navigation) {
-            return;
-        }
+        if (!navigation) return;
 
         void this.router.navigate(navigation.link, {
             state: navigation.state,
@@ -430,11 +432,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     /** Never moves off the tab an open inline detail belongs to. */
     private autoSelectContentType(): void {
-        if (this.selectedDetailItem()) {
-            return;
-        }
-
-        this.contentType.autoSelect();
+        if (!this.selectedDetailItem()) this.contentType.autoSelect();
     }
 }
 

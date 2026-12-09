@@ -1,7 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+    provideRouter,
+    Router,
+    withComponentInputBinding,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Store } from '@ngrx/store';
 import {
@@ -135,11 +139,90 @@ describe('Global watched history route', () => {
             GlobalCollectionRouteComponent
         );
         expect(route.effectiveDefaultScope()).toBe('playlist');
+        route.selectWatchedTab(false);
+        expect(TestBed.inject(Router).url).toBe(
+            '/workspace/global-favorites?view=watched'
+        );
         expect(
             harness.routeNativeElement?.querySelector(
                 '[data-testid="workspace-recent-watched-full"]'
             )
         ).toBeNull();
+    });
+
+    it('selects Watched in the existing tabs, preserves source scope and returns to Movies', async () => {
+        getRecentItems.mockResolvedValue([
+            {
+                uid: 'movie',
+                name: 'Fixture movie',
+                sourceType: 'xtream',
+                contentType: 'movie',
+                playlistId: otherSource._id,
+                playlistName: 'Fixture source',
+                xtreamId: 1,
+            },
+        ]);
+        getPlaybackPositions.mockResolvedValue([
+            {
+                contentXtreamId: 1,
+                contentType: 'vod',
+                positionSeconds: 100,
+                durationSeconds: 100,
+            },
+        ]);
+        const harness = await RouterTestingHarness.create(
+            '/workspace/global-recent?scope=playlist&playlistId=other-source'
+        );
+        for (let turn = 0; turn < 10; turn++) {
+            TestBed.tick();
+            await Promise.resolve();
+        }
+        harness.detectChanges();
+        const root = () => harness.routeNativeElement as HTMLElement;
+        expect(
+            root().querySelector(
+                '[data-testid="workspace-recent-watched-rail"]'
+            )
+        ).toBeNull();
+        expect(getPlaybackPositions).not.toHaveBeenCalled();
+        (
+            root().querySelector(
+                '.content-toggle mat-button-toggle[value="watched"] button'
+            ) as HTMLButtonElement
+        ).click();
+        await harness.fixture.whenStable();
+        for (let turn = 0; turn < 10; turn++) {
+            TestBed.tick();
+            await Promise.resolve();
+        }
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).toContain('view=watched');
+        expect(TestBed.inject(Router).url).toContain('playlistId=other-source');
+        expect(
+            root()
+                .querySelector('.content-toggle [value="watched"] button')
+                ?.getAttribute('aria-checked')
+        ).toBe('true');
+        expect(
+            root().querySelector(
+                '[data-testid="workspace-recent-watched-full"]'
+            )?.textContent
+        ).toContain('Fixture movie');
+        expect(root().querySelector('app-unified-live-tab')).toBeNull();
+        (
+            root().querySelector(
+                '.content-toggle mat-button-toggle[value="movie"] button'
+            ) as HTMLButtonElement
+        ).click();
+        for (let turn = 0; turn < 10; turn++) {
+            TestBed.tick();
+            await Promise.resolve();
+        }
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).not.toContain('view=watched');
+        expect(
+            root().querySelector('app-unified-grid-tab')?.textContent
+        ).toContain('Fixture movie');
     });
 
     it('pins the requested playlist in the full view and does not offer Clear', async () => {
@@ -157,6 +240,11 @@ describe('Global watched history route', () => {
             '/workspace/global-recent?view=watched&scope=playlist&playlistId=other-source'
         );
 
+        for (let turn = 0; turn < 10; turn++) {
+            TestBed.tick();
+            await Promise.resolve();
+        }
+        harness.detectChanges();
         expect(getRecentItems).toHaveBeenLastCalledWith(
             'playlist',
             'other-source',
@@ -165,10 +253,10 @@ describe('Global watched history route', () => {
         const full = harness.routeNativeElement?.querySelector(
             '[data-testid="workspace-recent-watched-full"]'
         );
-        expect(full?.textContent).toContain('Synthetic source');
+        expect(full).not.toBeNull();
         expect(
             harness.routeNativeElement?.querySelector('.collection-header')
-        ).toBeNull();
+        ).not.toBeNull();
         expect(registerCommand).not.toHaveBeenCalled();
         const page = harness.routeDebugElement?.query(
             By.directive(UnifiedCollectionPageComponent)

@@ -23,10 +23,7 @@ import { StateViewComponent } from '@iptvnator/ui/state';
 import { TranslatePipe } from '@ngx-translate/core';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
-import {
-    PlaylistContextFacade,
-    sourceDisplayName,
-} from '@iptvnator/playlist/shared/util';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     registerWorkspaceBack,
     WorkspaceBackNavigationService,
@@ -239,7 +236,8 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 [playlistId]="collectionPlaylistId()"
                 [portalType]="collectionPortalType()"
                 [defaultScope]="effectiveDefaultScope()"
-                [headerContent]="isRecent() ? watchedPreview : null"
+                [showWatchedTab]="isRecent()"
+                (watchedTabSelected)="selectWatchedTab($event)"
                 [alternateContent]="watchedExpanded() ? watchedFull : null"
             >
                 <ng-template
@@ -263,30 +261,12 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 </ng-template>
             </app-unified-collection-page>
 
-            <ng-template #watchedPreview>
-                <app-watched-history
-                    [items]="watched.items()"
-                    [loading]="watched.loading()"
-                    [hasMore]="watched.hasMore()"
-                    [seeAllQueryParams]="watchedLinkParams()"
-                    (seeAllActivated)="collection.rememberScroll()"
-                    (itemSelected)="collection.onGridItemSelected($event)"
-                />
-            </ng-template>
-
             <ng-template #watchedFull>
                 <app-watched-history
-                    [expanded]="true"
                     [items]="watched.items()"
                     [searchTerm]="collection.workspaceSearchTerm()"
                     [loading]="collection.isLoading() || watched.loading()"
                     [hasMore]="watched.hasMore()"
-                    [scopeLabel]="
-                        collection.effectiveScope() === 'playlist'
-                            ? (scopePlaylistName() ??
-                              ('PORTALS.THIS_PLAYLIST' | translate))
-                            : ('PORTALS.ALL_PLAYLISTS' | translate)
-                    "
                     (itemSelected)="collection.onGridItemSelected($event)"
                     (loadMoreRequested)="loadMoreWatched()"
                 />
@@ -338,10 +318,6 @@ export class GlobalCollectionRouteComponent {
     readonly collectionPlaylistId = computed(
         () => this.scopedPlaylistId() ?? this.scopedPlaylist()?._id
     );
-    readonly scopePlaylistName = computed(() => {
-        const playlist = this.scopedPlaylist();
-        return playlist && sourceDisplayName(playlist);
-    });
     readonly collectionPortalType = computed<UnifiedPortalType | undefined>(
         () => {
             const playlist = this.scopedPlaylist();
@@ -358,7 +334,7 @@ export class GlobalCollectionRouteComponent {
             : (this.defaultScope() ?? 'all')
     );
     readonly watched = createWatchedHistory({
-        active: this.isRecent,
+        active: this.watchedExpanded,
         expanded: this.watchedExpanded,
         page: this.watchedPage,
         searchTerm: computed(
@@ -366,15 +342,22 @@ export class GlobalCollectionRouteComponent {
         ),
         items: computed(() => this.collection()?.scopedItems() ?? EMPTY_ITEMS),
     });
-    readonly watchedLinkParams = computed(() => {
+    selectWatchedTab(watched: boolean): void {
+        if (!watched && !this.watchedExpanded()) return;
         const collection = this.collection();
+        collection?.rememberScroll();
         const scope = collection?.effectiveScope() ?? 'all';
-        return {
-            view: 'watched',
-            scope,
-            playlistId: scope === 'playlist' ? collection?.playlistId() : null,
-        };
-    });
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {
+                view: watched ? 'watched' : null,
+                scope,
+                playlistId:
+                    scope === 'playlist' ? collection?.playlistId() : null,
+            },
+            queryParamsHandling: 'merge',
+        });
+    }
 
     constructor() {
         registerWorkspaceBack({
