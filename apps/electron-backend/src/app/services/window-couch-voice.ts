@@ -1,4 +1,5 @@
 import { COUCH_VOICE_PRESSED } from '@iptvnator/shared/interfaces';
+import { onCouchPageGone } from './couch-page-gone';
 
 /**
  * A TV remote's voice button sends a HID "consumer control" usage that Windows
@@ -161,6 +162,7 @@ export function attachCouchVoiceButton(
         });
 
     win.on('closed', () => setActive(false));
+    onCouchPageGone(win.webContents, () => setActive(false));
     win.hookWindowMessage(WM_INPUT, (_wParam, lParam) =>
         guard('read the voice button', () => {
             if (

@@ -1,4 +1,5 @@
 import { COUCH_HOME_PRESSED } from '@iptvnator/shared/interfaces';
+import { onCouchPageGone } from './couch-page-gone';
 
 /**
  * The Home key of a TV remote (`VK_BROWSER_HOME`) opens the default browser on
@@ -116,8 +117,10 @@ export function attachCouchHomeKey(
         }
         win.webContents.send(COUCH_HOME_PRESSED);
     });
-    switches.set(win.webContents, (next) => {
+    const setActive = (next: boolean): void => {
         active = next;
         apply(win.isFocused());
-    });
+    };
+    switches.set(win.webContents, setActive);
+    onCouchPageGone(win.webContents, () => setActive(false));
 }

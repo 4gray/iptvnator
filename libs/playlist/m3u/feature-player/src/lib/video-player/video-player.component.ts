@@ -322,11 +322,14 @@ export class VideoPlayerComponent
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
     private readonly visibilityRevision$ = toObservable(
-        computed(() => [
-            this.parentalLock.version?.() ?? 0,
-            this.parentalLock.withholdsEverything?.() ?? false,
-            this.hiddenGroupTitleSet(),
-        ] as const)
+        computed(
+            () =>
+                [
+                    this.parentalLock.version?.() ?? 0,
+                    this.parentalLock.withholdsEverything?.() ?? false,
+                    this.hiddenGroupTitleSet(),
+                ] as const
+        )
     );
 
     /** Rows the guide may show: live channels outside locked or hidden groups. */
@@ -1008,8 +1011,8 @@ export class VideoPlayerComponent
         const remoteControl = this.remoteControlBridge;
         if (remoteControl?.onChannelChange) {
             const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
+                (data: { direction: 'up' | 'down'; steps?: number }) => {
+                    this.handleRemoteChannelChange(data.direction, data.steps);
                 }
             );
             if (typeof unsubscribe === 'function') {
@@ -1073,7 +1076,7 @@ export class VideoPlayerComponent
     /**
      * Handle remote control channel change
      */
-    handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    handleRemoteChannelChange(direction: 'up' | 'down', steps = 1): void {
         this.debugLog('Remote control channel change:', direction);
 
         // Use combineLatest to get both values and take only the first emission
@@ -1108,7 +1111,8 @@ export class VideoPlayerComponent
                             zappable,
                             activeChannel.url,
                             direction,
-                            (channel) => channel.url
+                            (channel) => channel.url,
+                            steps
                         ) ??
                         (direction === 'up'
                             ? zappable[zappable.length - 1]

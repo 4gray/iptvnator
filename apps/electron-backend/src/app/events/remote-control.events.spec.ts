@@ -149,20 +149,16 @@ describe('RemoteControlEvents bootstrap and dispatch', () => {
             ]);
         });
 
-        it('jumps several channels at once from a known number', () => {
+        it.each([
+            [3, 'down'],
+            [-9, 'up'],
+        ])('sends %i presses as one change to %s', (step, direction) => {
             playing(4);
 
-            tune({ step: 3 });
-            tune({ step: -9 });
-
-            expect(send.mock.calls).toEqual([selected(7), selected(1)]);
-        });
-
-        it('steps once when the playing number is unknown', () => {
-            tune({ step: 3 });
+            tune({ step });
 
             expect(send.mock.calls).toEqual([
-                ['CHANNEL_CHANGE', { direction: 'down' }],
+                ['CHANNEL_CHANGE', { direction, steps: Math.abs(step) }],
             ]);
         });
 

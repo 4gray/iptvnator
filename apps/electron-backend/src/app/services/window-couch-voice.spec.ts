@@ -56,7 +56,12 @@ describe('attachCouchVoiceButton', () => {
         const listeners = new Map<string, () => void>();
         let hook: ((wParam: Buffer, lParam: Buffer) => void) | undefined;
         const win = {
-            webContents: { send: jest.fn(), isDestroyed: () => false },
+            webContents: {
+                send: jest.fn(),
+                isDestroyed: () => false,
+                on: (event: string, listener: () => void) =>
+                    listeners.set(event, listener),
+            },
             isFocused: jest.fn(() => true),
             isDestroyed: () => false,
             getNativeWindowHandle: () => Buffer.alloc(8),
@@ -78,6 +83,7 @@ describe('attachCouchVoiceButton', () => {
             win,
             input: () => hook?.(Buffer.alloc(8), Buffer.alloc(8)),
             close: () => listeners.get('closed')?.(),
+            reload: () => listeners.get('did-navigate')?.(),
             setActive: (active: boolean) =>
                 setCouchVoiceButtonActive(sender, active),
             dictate: () => startCouchDictation(sender),
@@ -117,6 +123,15 @@ describe('attachCouchVoiceButton', () => {
         close();
 
         expect(buttons.stopListening).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops listening when the page goes away', () => {
+        const { setActive, reload } = attach();
+        setActive(true);
+
+        reload();
+
+        expect(buttons.stopListening).toHaveBeenCalledTimes(1);
     });
 
     it('dictates only for the window in front with the couch mode on', () => {

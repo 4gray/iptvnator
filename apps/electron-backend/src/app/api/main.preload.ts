@@ -362,11 +362,11 @@ const electronApi: ElectronBridgeApi = {
     },
     // Remote control channel change listener
     onChannelChange: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => {
         const handler = (
             _event: Electron.IpcRendererEvent,
-            data: { direction: 'up' | 'down' }
+            data: { direction: 'up' | 'down'; steps?: number }
         ) => callback(data);
         ipcRenderer.on('CHANNEL_CHANGE', handler);
         return () => ipcRenderer.off('CHANNEL_CHANGE', handler);
@@ -1003,7 +1003,7 @@ const electronApi: ElectronBridgeApi = {
             type,
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
-            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
+            ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
         ),
     dbGetAllCategories: (playlistId: string, type: string) =>
         ipcRenderer.invoke('DB_GET_ALL_CATEGORIES', playlistId, type),

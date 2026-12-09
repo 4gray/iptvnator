@@ -1383,7 +1383,7 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeResult>;
     dbClearVodSourcePin: (matchKeys: string[]) => Promise<ElectronBridgeResult>;
     onChannelChange?: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => () => void;
     onRemoteControlCommand?: (
         callback: (data: ElectronBridgeRemoteControlCommand) => void

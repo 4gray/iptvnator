@@ -13,7 +13,12 @@ function fakeWindow(focused = true) {
     const handle = Buffer.alloc(8);
     handle.writeBigUInt64LE(BigInt(1234));
     const win = {
-        webContents: { send: jest.fn(), isDestroyed: () => false },
+        webContents: {
+            send: jest.fn(),
+            isDestroyed: () => false,
+            on: (event: string, listener: Listener) =>
+                listeners.set(event, listener),
+        },
         isFocused: jest.fn(() => focused),
         isDestroyed: jest.fn(() => false),
         getNativeWindowHandle: jest.fn(() => handle),
@@ -101,6 +106,22 @@ describe('attachCouchHomeKey', () => {
 
         expect(reservation.release).toHaveBeenCalledTimes(1);
     });
+
+    it.each(['did-navigate', 'render-process-gone'])(
+        'gives the key back on %s until a page asks again',
+        (event) => {
+            const { emit, setActive } = attach();
+            setActive(true);
+
+            emit(event);
+            emit('focus');
+            expect(reservation.release).toHaveBeenCalledTimes(1);
+            expect(reservation.reserve).toHaveBeenCalledTimes(1);
+
+            setActive(true);
+            expect(reservation.reserve).toHaveBeenCalledTimes(2);
+        }
+    );
 
     it('sends its own hot key to the page', () => {
         const { win, hotKey } = attach();

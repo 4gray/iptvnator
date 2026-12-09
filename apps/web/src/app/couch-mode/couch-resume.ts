@@ -42,6 +42,9 @@ export interface LastLiveChannel {
 const nameOf = (item: Element) =>
     item.querySelector('.channel-name')?.textContent?.trim() ?? '';
 
+/** The portal source a live page address belongs to. */
+const sourceOf = (url: string) => /\/xtreams\/([^/?#]+)/.exec(url)?.[1] ?? '';
+
 export class CouchResume {
     private saver: ReturnType<typeof setInterval> | undefined;
     private cancelled = false;
@@ -91,15 +94,24 @@ export class CouchResume {
     private async restore(saved: LastLiveChannel): Promise<string | null> {
         const stopped = (step: string) =>
             this.cancelled ? 'the user took over' : step;
-        if (!this.find(LAYOUT)) {
+        const view = this.doc.defaultView ?? window;
+        const onSavedPage = () =>
+            sourceOf(view.location.href) === sourceOf(saved.url)
+                ? this.find(LAYOUT)
+                : null;
+        if (!onSavedPage()) {
             if (
                 !(await this.waitFor('.app-rail', RESUME_TIMINGS.pageMs)) ||
                 !(await this.sleep(RESUME_TIMINGS.settleMs))
             ) {
                 return stopped('the interface was not ready');
             }
-            if (!this.find(LAYOUT)) this.openLivePage(saved);
-            if (!(await this.waitFor(LAYOUT, RESUME_TIMINGS.pageMs))) {
+            if (!onSavedPage()) this.openLivePage(saved);
+            if (
+                !(await this.until(onSavedPage, RESUME_TIMINGS.pageMs)) ||
+                // Another source's categories may still be on screen.
+                !(await this.sleep(RESUME_TIMINGS.settleMs))
+            ) {
                 return stopped('the live page did not open');
             }
         }

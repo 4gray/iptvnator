@@ -407,6 +407,7 @@ export class CouchController {
         }
         if (this.selection.isPicture(this.doc.activeElement)) {
             event.preventDefault();
+            this.releasePicture();
             this.selection.returnToList();
         }
     }

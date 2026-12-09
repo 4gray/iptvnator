@@ -137,8 +137,8 @@ export class RemoteControlEvents {
 
     /**
      * The couch mode's channel keys and numbers, answered to the window that
-     * asked. Several presses become one jump to a channel number when the
-     * playing channel's number is known.
+     * asked. Several presses become one change of that many channels, which
+     * wraps around the list like a single press.
      */
     private tuneForCouch(target: WebContents, request: unknown): void {
         const { number, step } = (request ?? {}) as {
@@ -157,14 +157,10 @@ export class RemoteControlEvents {
         if (typeof step !== 'number' || !Number.isInteger(step) || !step) {
             return;
         }
-        const { isLiveView, channelNumber } = this.remoteControlStatus;
-        if (Math.abs(step) > 1 && isLiveView && channelNumber) {
-            select(Math.max(channelNumber + step, 1));
-            return;
-        }
         // As in the HTTP API, `down` is the next channel.
         target.send('CHANNEL_CHANGE', {
             direction: step > 0 ? 'down' : 'up',
+            ...(Math.abs(step) > 1 ? { steps: Math.abs(step) } : {}),
         });
     }
 

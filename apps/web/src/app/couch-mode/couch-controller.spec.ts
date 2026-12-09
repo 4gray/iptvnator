@@ -357,6 +357,7 @@ describe('CouchController', () => {
             document.dispatchEvent(
                 new Event(BACK_REQUEST_EVENT, { cancelable: true })
             );
+            jest.advanceTimersByTime(1000);
             expect(document.activeElement).toBe(channel());
         });
 

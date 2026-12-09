@@ -115,6 +115,29 @@ describe('CouchResume', () => {
         expect(played).toEqual(['Two']);
     });
 
+    it('leaves the live page of another source for the saved one', async () => {
+        const url = window.location.href;
+        const channel = { category: '7', channel: 'Two', link: '#live' };
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({ ...channel, url: '/workspace/xtreams/a/live' })
+        );
+        window.history.pushState(null, '', '/workspace/xtreams/b/live');
+        livePage();
+        document.querySelector('a')?.addEventListener('click', (event) => {
+            event.preventDefault();
+            expect(played).toEqual([]);
+            window.history.pushState(null, '', '/workspace/xtreams/a/live');
+        });
+
+        resume.start();
+        await run();
+
+        expect(window.location.pathname).toBe('/workspace/xtreams/a/live');
+        expect(played).toEqual(['Two']);
+        window.history.pushState(null, '', url);
+    });
+
     it('double-clicks when a click does not start playback', async () => {
         saved();
         livePage({ playsOnClick: false });

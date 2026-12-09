@@ -920,8 +920,8 @@ export class LiveStreamLayoutComponent
         const remoteControl = this.remoteControlBridge;
         if (remoteControl?.onChannelChange) {
             const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
+                (data: { direction: 'up' | 'down'; steps?: number }) => {
+                    this.handleRemoteChannelChange(data.direction, data.steps);
                 }
             );
             if (typeof unsubscribe === 'function') {
@@ -1100,7 +1100,8 @@ export class LiveStreamLayoutComponent
                 ? crypto.randomUUID()
                 : undefined;
         if (startPlayback && streamUrl) {
-            const providerCategoryId = this.runtime.supportsXtreamSqliteDataSource
+            const providerCategoryId = this.runtime
+                .supportsXtreamSqliteDataSource
                 ? this.readLiveProviderCategoryId(item)
                 : null;
             this.recordRecentItem(
@@ -1285,7 +1286,10 @@ export class LiveStreamLayoutComponent
     }
 
     /** False when no channel is playing or tuning, so there is nothing to step from. */
-    private handleRemoteChannelChange(direction: 'up' | 'down'): boolean {
+    private handleRemoteChannelChange(
+        direction: 'up' | 'down',
+        steps = 1
+    ): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased
             ? undefined
@@ -1301,7 +1305,8 @@ export class LiveStreamLayoutComponent
             channels,
             activeItem.xtream_id,
             direction,
-            (item) => item.xtream_id
+            (item) => item.xtream_id,
+            steps
         );
 
         const socketless = this.usesEmbeddedPlayer()

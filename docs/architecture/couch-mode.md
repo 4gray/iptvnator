@@ -68,7 +68,8 @@ when the Electron bridge exists.
   `localStorage`. Once per application window, the couch mode opens the live
   page and clicks that category and channel again; any key, click or wheel ends
   the replay, and it does not start from the settings page. It reads the Xtream
-  live view; other views save nothing.
+  live view; other views save nothing. A live page of another source is left for
+  the saved one.
 - Play / pause: web players follow the media key themselves; with the embedded
   player the controller turns it into the player's `K` shortcut.
 - Voice button (`window-couch-voice.ts`): HID consumer usage `0x00CF` has no
@@ -83,6 +84,8 @@ when the Electron bridge exists.
   focus, the main process reserves the key as a system hot key
   (`window-couch-home.ts`, `RegisterHotKey` through `koffi`) and sends it to the
   page; other applications keep the key. Elsewhere the page receives it.
+- A reload or a dead renderer gives the Home key and the voice button back
+  (`couch-page-gone.ts`) until the next page switches its couch mode on.
 - The controller listens on the window in the capture phase, ahead of `tv.js`
   and of the application's document shortcuts.
 - Platform Back: `WorkspaceBackGesturesService` raises the cancelable
@@ -94,15 +97,15 @@ when the Electron bridge exists.
   Quick presses are counted and change channel once, at least two seconds after
   the previous change. Digits are read by physical key, so layouts whose
   unshifted digits are symbols work; the channel is tuned 1.5 s after the last
-  one, after four digits, or on Enter. The typed number plus
+  one, after four digits, or on Enter. The typed number minus
   `Settings.couchChannelOffset` gives the position in the live list. Text fields
   and open dialogs keep these keys. Each digit shows as it is typed. The
   native-view embedded video paints above the page, so with it the notice sits in
   the controls dock under the video.
 - Both go through `tuneCouchChannel`: the main process answers the same window
   with the remote control's channel events, so every live view handles them as
-  it does the phone remote. Several presses become a jump to a channel number
-  when the playing channel's number is known.
+  it does the phone remote. Several presses become one change of that many
+  channels (`steps`), which wraps around the list like a single press.
 - Opening a film or series page selects its Play or Resume button as soon as
   it is available (`CouchDetailFocus`) and keeps it for four seconds while the
   page fills in. A key or a click hands the selection to the user at once, and
