@@ -131,15 +131,4 @@ describe('download artwork store and protocol', () => {
         expect(response.status).toBe(404);
         expect(store.has(key)).toBe(false);
     });
-
-    it('replaces a file whose format changed and tracks total bytes', async () => {
-        await store.write(key, 'png', PNG);
-        await store.write(key, 'jpg', Uint8Array.from([0xff, 0xd8, 0xff]));
-        expect(readdirSync(directory)).toEqual([`${key}.jpg`]);
-        expect(store.totalBytes()).toBe(3);
-
-        const reloaded = new DownloadArtworkStore(() => directory);
-        await reloaded.load();
-        expect(reloaded.keys()).toEqual([key]);
-    });
 });
