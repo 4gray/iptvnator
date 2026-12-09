@@ -82,6 +82,25 @@ describe('XtreamCodeImportComponent connection-test result', () => {
         expect(scrollIntoView.mock.contexts.at(-1)).toBe(status());
     });
 
+    it('still shows the result on an engine without scrollIntoView', async () => {
+        HTMLElement.prototype.scrollIntoView =
+            undefined as unknown as typeof original;
+        fixture.componentInstance.form.patchValue({
+            title: 'Portal',
+            serverUrl: 'https://portal.example.com',
+            username: 'user',
+            password: 'pass',
+        });
+        await settle();
+
+        await fixture.componentInstance.testConnection(true);
+        await settle();
+
+        expect(status()?.textContent).toContain(
+            'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.ACTIVE'
+        );
+    });
+
     it('does not scroll while the test is still running', async () => {
         test.mockReturnValue(new Promise(() => undefined));
         fixture.componentInstance.form.patchValue({

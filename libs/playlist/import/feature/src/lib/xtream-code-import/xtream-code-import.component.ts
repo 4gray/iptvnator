@@ -130,10 +130,9 @@ export class XtreamCodeImportComponent {
         // dialog footer, so on a short window (a TV, or with the on-screen
         // keyboard up) it lands out of view. Same as the Stalker feedback.
         afterRenderEffect(() => {
-            if (this.connectionTest.result()) {
-                this.testStatus()?.nativeElement.scrollIntoView?.({
-                    block: 'nearest',
-                });
+            const status = this.testStatus();
+            if (this.connectionTest.result() && status) {
+                status.nativeElement.scrollIntoView?.({ block: 'nearest' });
             }
         });
     }
