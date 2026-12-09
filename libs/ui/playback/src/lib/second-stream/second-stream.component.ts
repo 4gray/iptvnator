@@ -284,13 +284,20 @@ export class SecondStreamComponent implements OnDestroy {
     }
 
     selectSound(slot: MultiviewSlot): Promise<boolean> {
-        if (this.tiled() && !this.busy() && this.isSelectable(slot)) {
-            if (this.controlsSlot() !== slot) this.flash.show(slot);
-            this.focusSlot.set(slot);
-        }
-        return this.canSelectSound(slot)
-            ? this.audio.move(slot)
-            : Promise.resolve(false);
+        if (this.tiled() && this.audioSlot() === slot) this.activate(slot);
+        if (!this.canSelectSound(slot)) return Promise.resolve(false);
+        // The transport follows only a confirmed handoff, so it never sits on
+        // a silent window while another one is heard.
+        return this.audio.move(slot).then((moved) => {
+            if (moved && this.tiled()) this.activate(slot);
+            return moved;
+        });
+    }
+
+    private activate(slot: MultiviewSlot): void {
+        if (this.busy() || !this.isSelectable(slot)) return;
+        if (this.controlsSlot() !== slot) this.flash.show(slot);
+        this.focusSlot.set(slot);
     }
 
     swap(): Promise<boolean> {

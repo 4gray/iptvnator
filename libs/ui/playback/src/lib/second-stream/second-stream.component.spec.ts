@@ -295,10 +295,10 @@ describe('SecondStreamComponent', () => {
         expect(component.layout()).toBe('focus');
         const second = await choose(2);
         const fourth = await choose(4);
-        component.selectControls(4);
+        expect(await component.selectSound(4)).toBe(true);
         expect(component.layout()).toBe('focus');
         expect(component.controlsSlot()).toBe(4);
-        expect(component.audioSlot()).toBe(1);
+        expect(component.audioSlot()).toBe(4);
         expect(first.controller.sessionId()).toBe('session-1');
         expect(second.controller.sessionId()).toBe('session-2');
         expect(fourth.controller.sessionId()).toBe('session-4');
@@ -655,7 +655,7 @@ describe('SecondStreamComponent', () => {
         report(2, second, 28);
         report(3, third, 17);
         expect(recordPlayback).toHaveBeenCalledTimes(2);
-        component.selectControls(3);
+        expect(await component.selectSound(3)).toBe(true);
         savePlaybackPosition.mockClear();
         await component.close(2);
         expect(component.controlsSlot()).toBe(3);
@@ -1048,6 +1048,19 @@ describe('SecondStreamComponent', () => {
             ['session-2', 0.5],
             ['session-1', 0.5],
         ]);
+    });
+
+    it('keeps the active window when a tiled handoff fails', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(component.controlsSlot()).toBe(1);
+        volume
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('helper stopped'));
+        expect(await component.selectSound(2)).toBe(false);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.flashSlot()).toBeNull();
     });
 
     it('serializes exit with handoff, leaving the same primary mounted', async () => {
