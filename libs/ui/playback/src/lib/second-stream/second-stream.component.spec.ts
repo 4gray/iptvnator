@@ -1073,6 +1073,22 @@ describe('SecondStreamComponent', () => {
         expect(component.controlsSlot()).toBe(1);
     });
 
+    it('gives the controls to the new sound owner while another window closes', async () => {
+        await choose(2);
+        await choose(4);
+        component.setLayout('grid');
+        const muted = deferredAck();
+        volume.mockReturnValueOnce(muted.promise);
+        const moving = component.selectSound(2);
+        const closing = component.close(4);
+        muted.confirm();
+
+        expect(await moving).toBe(true);
+        await closing;
+        expect(component.audioSlot()).toBe(2);
+        expect(component.controlsSlot()).toBe(2);
+    });
+
     it('serializes exit with handoff, leaving the same primary mounted', async () => {
         await choose(2);
         const muted = deferredAck();
