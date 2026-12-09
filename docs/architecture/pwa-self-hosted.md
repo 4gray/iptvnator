@@ -243,7 +243,7 @@ explicit, warns that playback stops, and retains the browser's unsaved-settings
 beforeunload confirmation. Later check or candidate failures retain an already
 pending Refresh action. The deferred card uses the desktop notification's
 bottom-right layout and respects the bottom safe area. It moves up while an
-unsaved-settings bar or a snackbar is present, so both sets of controls remain
+unsaved-settings bar, connection notice or snackbar is present, so both sets of controls remain
 reachable. Dismiss hides a failed or ready notice until the status changes or
 the page is loaded again. Background checks continue, and About keeps the
 current status and update action. Unrecoverable cache errors keep the recovery
