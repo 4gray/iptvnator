@@ -59,6 +59,7 @@
         "SMALL_VIEW": "Small view",
         "MOVE": "Move small video. Arrow keys move it too.",
         "RESIZE_LEFT": "Resize from the lower-left corner. Arrow keys adjust size.",
+        "RESIZE_SPLIT": "Drag the divider or use the arrow keys to resize the two windows.",
         "RESIZE_RIGHT": "Resize from the lower-right corner. Arrow keys adjust size."
     },
     "TMDB_MATCH": {

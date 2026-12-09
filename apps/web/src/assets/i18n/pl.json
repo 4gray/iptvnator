@@ -59,6 +59,7 @@
         "SMALL_VIEW": "Mały widok",
         "MOVE": "Przeciągnij mały widok lub przesuń go klawiszami strzałek.",
         "RESIZE_LEFT": "Zmień rozmiar lewym dolnym rogiem lub klawiszami strzałek.",
+        "RESIZE_SPLIT": "Przeciągnij separator lub użyj strzałek, aby zmienić szerokość obu okien.",
         "RESIZE_RIGHT": "Zmień rozmiar prawym dolnym rogiem lub klawiszami strzałek."
     },
     "TMDB_MATCH": {

@@ -59,6 +59,7 @@
         "SMALL_VIEW": "Vista pequeña",
         "MOVE": "Mueve la vista pequeña arrastrándola o con las flechas.",
         "RESIZE_LEFT": "Cambia el tamaño desde la esquina inferior izquierda o con las flechas.",
+        "RESIZE_SPLIT": "Arrastra el divisor o usa las flechas para cambiar el ancho de las dos ventanas.",
         "RESIZE_RIGHT": "Cambia el tamaño desde la esquina inferior derecha o con las flechas."
     },
     "TMDB_MATCH": {

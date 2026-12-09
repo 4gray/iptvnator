@@ -59,6 +59,7 @@
         "SMALL_VIEW": "Küçük görünüm",
         "MOVE": "Küçük görünümü sürükleyin veya ok tuşlarıyla taşıyın.",
         "RESIZE_LEFT": "Sol alt köşeden veya ok tuşlarıyla boyutlandırın.",
+        "RESIZE_SPLIT": "İki pencerenin genişliğini ayırıcıyı sürükleyerek veya ok tuşlarıyla değiştirin.",
         "RESIZE_RIGHT": "Sağ alt köşeden veya ok tuşlarıyla boyutlandırın."
     },
     "TMDB_MATCH": {

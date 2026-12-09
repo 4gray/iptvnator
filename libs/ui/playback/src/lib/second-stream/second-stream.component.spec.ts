@@ -295,10 +295,10 @@ describe('SecondStreamComponent', () => {
         expect(component.layout()).toBe('focus');
         const second = await choose(2);
         const fourth = await choose(4);
-        component.selectControls(4);
+        expect(await component.selectSound(4)).toBe(true);
         expect(component.layout()).toBe('focus');
         expect(component.controlsSlot()).toBe(4);
-        expect(component.audioSlot()).toBe(1);
+        expect(component.audioSlot()).toBe(4);
         expect(first.controller.sessionId()).toBe('session-1');
         expect(second.controller.sessionId()).toBe('session-2');
         expect(fourth.controller.sessionId()).toBe('session-4');
@@ -556,25 +556,25 @@ describe('SecondStreamComponent', () => {
         expect(pause).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps paired layout order and audio independent of selected controls', async () => {
+    it('keeps paired layout order and moves sound with the chosen window', async () => {
         const fourth = await choose(4);
         expect(await component.swap()).toBe(true);
-        volume.mockClear();
         component.setLayout('side-by-side');
         expect(component.controlsSlot()).toBe(4);
+        expect(component.audioController()).toBe(fourth.controller);
         expect(component.openStreams().map((stream) => stream.slot)).toEqual([
             1, 4,
         ]);
-        component.selectControls(1);
+        expect(await component.selectSound(1)).toBe(true);
         expect(component.controlsSlot()).toBe(1);
-        expect(component.audioSlot()).toBe(4);
-        expect(component.audioController()).toBe(fourth.controller);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.flashSlot()).toBe(1);
+        expect(component.audioController()).toBe(first.controller);
         component.setLayout('pip');
-        expect(component.controlsSlot()).toBe(4);
-        expect(component.openStreams()[0]?.slot).toBe(4);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.openStreams()[0]?.slot).toBe(1);
         component.setLayout('grid');
         expect(component.controlsSlot()).toBe(1);
-        expect(volume).not.toHaveBeenCalled();
     });
 
     it('returns to the original player and floating default when a pair closes', async () => {
@@ -655,7 +655,7 @@ describe('SecondStreamComponent', () => {
         report(2, second, 28);
         report(3, third, 17);
         expect(recordPlayback).toHaveBeenCalledTimes(2);
-        component.selectControls(3);
+        expect(await component.selectSound(3)).toBe(true);
         savePlaybackPosition.mockClear();
         await component.close(2);
         expect(component.controlsSlot()).toBe(3);
@@ -995,12 +995,11 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.lastCall).toEqual(['session-1', 0.5]);
     });
 
-    it('serializes 2-to-3 audio handoff while keeping window four controls selected', async () => {
+    it('serializes a 2-to-3 handoff and ignores another choice meanwhile', async () => {
         const second = await choose(2);
         expect(await component.swap()).toBe(true);
         const third = await choose(3);
         await choose(4);
-        component.selectControls(4);
         volume.mockClear();
         const muted = deferredAck();
         volume.mockReturnValueOnce(muted.promise);
@@ -1012,7 +1011,7 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.calls).toEqual([['session-2', 0]]);
         muted.confirm();
         expect(await pending).toBe(true);
-        expect(component.controlsSlot()).toBe(4);
+        expect(component.controlsSlot()).toBe(3);
         expect(component.audioController()).toBe(third.controller);
         expect(second.controller.sessionId()).toBe('session-2');
         expect(volume.mock.calls).toEqual([
@@ -1049,6 +1048,45 @@ describe('SecondStreamComponent', () => {
             ['session-2', 0.5],
             ['session-1', 0.5],
         ]);
+    });
+
+    it('keeps the active window when a tiled handoff fails', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(component.controlsSlot()).toBe(1);
+        volume
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('helper stopped'));
+        expect(await component.selectSound(2)).toBe(false);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.flashSlot()).toBeNull();
+    });
+
+    it('moves the active window back to the heard primary when replacing the audible tile', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(await component.selectSound(2)).toBe(true);
+        expect(component.controlsSlot()).toBe(2);
+        await choose(2, distinctSelection(3), true);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+    });
+
+    it('gives the controls to the new sound owner while another window closes', async () => {
+        await choose(2);
+        await choose(4);
+        component.setLayout('grid');
+        const muted = deferredAck();
+        volume.mockReturnValueOnce(muted.promise);
+        const moving = component.selectSound(2);
+        const closing = component.close(4);
+        muted.confirm();
+
+        expect(await moving).toBe(true);
+        await closing;
+        expect(component.audioSlot()).toBe(2);
+        expect(component.controlsSlot()).toBe(2);
     });
 
     it('serializes exit with handoff, leaving the same primary mounted', async () => {
