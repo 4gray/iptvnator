@@ -1063,6 +1063,16 @@ describe('SecondStreamComponent', () => {
         expect(component.flashSlot()).toBeNull();
     });
 
+    it('moves the active window back to the heard primary when replacing the audible tile', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(await component.selectSound(2)).toBe(true);
+        expect(component.controlsSlot()).toBe(2);
+        await choose(2, distinctSelection(3), true);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+    });
+
     it('serializes exit with handoff, leaving the same primary mounted', async () => {
         await choose(2);
         const muted = deferredAck();

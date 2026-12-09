@@ -349,12 +349,13 @@ export class SecondStreamComponent implements OnDestroy {
                 !this.isWithheld(slot),
             findDuplicateSlot: (identity) => this.findDuplicateSlot(identity),
             accept: async (selection, allowed) => {
-                if (
-                    this.audioSlot() === slot &&
-                    !(await this.audio.move(1, allowed))
-                ) {
-                    if (allowed()) this.audio.error.set(true);
-                    return false;
+                if (this.audioSlot() === slot) {
+                    if (!(await this.audio.move(1, allowed))) {
+                        if (allowed()) this.audio.error.set(true);
+                        return false;
+                    }
+                    // Controls stay with the heard window.
+                    if (this.tiled()) this.focusSlot.set(1);
                 }
                 if (!allowed()) return false;
                 this.acceptSelection(slot, selection);
