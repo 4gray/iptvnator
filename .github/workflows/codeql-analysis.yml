@@ -18,29 +18,17 @@ on:
       - '.codex/**'
       - '.claude/**'
       - 'apps/web/src/assets/i18n/**'
-  pull_request:
-    # The branches below must be a subset of the branches above
-    branches: [master]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.changes/**'
-      - '.plans/**'
-      - '.agents/**'
-      - '.codex/**'
-      - '.claude/**'
-      - 'apps/web/src/assets/i18n/**'
   schedule:
     - cron: '0 20 * * 3'
 
-# A newer push to a pull request cancels that PR's still-running analysis:
-# only the latest commit's result matters, and superseded runs otherwise hold
-# runners the rest of the pipeline is queued for. Pushes to master, the weekly
-# schedule and manual dispatches get a unique group (run_id), so they are never
-# cancelled or replaced, the same pattern as ci.yml.
+# Pull requests are not analyzed: each push held a runner for up to 20 minutes
+# while the rest of the pipeline queued. Master pushes share one group without
+# cancellation, so GitHub keeps the analysis in progress plus at most the
+# newest pending push; the weekly schedule and manual dispatches get a unique
+# group (run_id). To analyze a branch before merging, dispatch the workflow.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
+  cancel-in-progress: false
 
 # Required so `codeql-action/analyze` can upload its SARIF results. Without an
 # explicit grant the default token is read-only and the upload fails with
@@ -68,9 +56,8 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
 
-    # Initializes the CodeQL tools for scanning. PR runs analyze the merge
-    # commit checked out above (the modern default); JavaScript is
-    # interpreted, so no build step is needed before analysis.
+    # Initializes the CodeQL tools for scanning. JavaScript is interpreted,
+    # so no build step is needed before analysis.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4.38.2
       with:

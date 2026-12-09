@@ -26,7 +26,7 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     activePersonalScope,
     profileSummarySignal,
-} from '@iptvnator/services/profiles';
+} from '@iptvnator/services/profiles/active-scope';
 import {
     HistorySyncClient,
     IndexedDbHistoryStore,

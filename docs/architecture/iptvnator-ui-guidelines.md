@@ -1002,6 +1002,13 @@ remain local when the meaning is explicit.
   screen, so its own header toggle beside the content switch stays the owner.
   At the phone breakpoint (≤640px) the header toggle is hidden: the rail is a
   bottom drawer there with its own toggle and the header has no spare width.
+- The workspace rail's footer holds the household profile switcher on a
+  self-hosted server with profiles on: a 44px `nav-item` button, `app-region:
+  no-drag`, showing the active profile's avatar, named by `aria-label`, that
+  opens a `mat-menu` of the other profiles and "Manage profiles". It sits
+  after the server-storage status, not inside it, so it shows with a connected
+  server even where that status does not; a host without a connected server
+  renders no extra DOM.
 - While the rail is collapsed and nothing is playing, every live host renders
   `app-channel-list-hidden-state` (`@iptvnator/portal/shared/ui`) instead of
   the "select a channel" empty state: a title that says the list is hidden, a
@@ -1574,6 +1581,16 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ## Floating Panels And Toasts
 
+- **Connection banners.** Source-sync notices (including lazy-load recovery)
+  and the workspace server-storage banner use the shared `scales.body(20px)`
+  role: 13px/400, the app font family and normal tracking. They must not
+  inherit the page's 16px body size. Recovery actions retain the small kit
+  button's 13px/600 role; dismiss controls retain their accessible target.
+  The global source-sync notice sits below the app viewport in both Electron
+  and PWA. A cached-library outage can be dismissed until the next launch;
+  blocking recovery states keep their recovery actions without a close button.
+  PWA update cards clear connection notices with the same responsive bottom
+  spacing used for save bars and toasts, keeping recovery actions reachable.
 - **Frame.** A floating, non-modal card anchored to a viewport corner (the
   EPG import panel at the bottom left, the update notification at the bottom
   right) takes `controls.floating-panel` from `_app-controls.scss`: the
@@ -1878,8 +1895,10 @@ already stacked but the component has not.
   it has to opt into the row direction — a nested list that keeps
   `flex-direction: column` stacks its links out of the bar and over the header.
   The bar scrolls sideways once a portal contributes its sections, and the
-  settings link is `position: sticky` so it never scrolls out of reach. In
-  standalone mode, the inset for the status bar sits above the 52px scroller.
+  settings link is `position: sticky` so it never scrolls out of reach, with
+  the server status and profile switcher buttons beside it (all 44px, 375px
+  fits). In standalone mode, the inset for the status bar sits above the 52px
+  scroller.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an

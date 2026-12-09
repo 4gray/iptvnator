@@ -3,13 +3,13 @@
     "journeys": {
         "launch": {
             "renderer.initialBytes": {
-                "value": 1196205,
+                "value": 1201583,
                 "unit": "bytes",
                 "slack": 4096,
-                "updatedAt": "2026-10-14",
-                "evidencePr": 1939,
+                "updatedAt": "2026-12-07",
+                "evidencePr": 2428,
                 "measuredWith": "pnpm nx build web && pnpm run perf:initial-bytes",
-                "note": "No Angular Material module is in the initial bundle since #1939: services created with the app open toasts through LazySnackBar and dialogs through LazyMatDialog, so a new eager MatSnackBar or MatDialog import brings back Material's button, ripple and the CDK a11y chunks (about 110 KB). The CDK overlay stays initial through the FullscreenOverlayContainer provider in app.config.ts. Self-hosted server storage (#1903) keeps only what must run before the first route on the startup path (the /v1/instance probe and remembered server, the connection status, the token bound to its instance, the playlist storage backend); the storage code itself loads by dynamic import in server mode only."
+                "note": "No Angular Material module is in the initial bundle since #1939: services created with the app open toasts through LazySnackBar and dialogs through LazyMatDialog, so a new eager MatSnackBar or MatDialog import brings back Material's button, ripple and the CDK a11y chunks (about 110 KB). The CDK overlay stays initial through the FullscreenOverlayContainer provider in app.config.ts. Self-hosted server storage (#1903) keeps only what must run before the first route on the startup path (the /v1/instance probe and remembered server, the connection status, the token bound to its instance, the playlist storage backend); the storage code itself loads by dynamic import in server mode only. Raised by 5,378 bytes for household profiles phase 2 (#2224), which adds 1,285 bytes of startup code to a master that measured 1,200,298: the picker guard, the kids-profile parental lock and the active personal scope must run before the first route; the rail switcher, picker and PIN prompts load on demand (see docs/architecture/performance-journeys.md)."
             },
             "renderer.ipcCallsToFirstCard": {
                 "value": 15,

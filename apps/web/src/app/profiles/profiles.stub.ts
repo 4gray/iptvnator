@@ -69,6 +69,9 @@ export function fakeRuntime(
         state,
         activeId,
         capable: signal(true),
+        held: signal(false),
+        localPin: signal<'unknown' | 'set' | 'none' | 'unreadable'>('set'),
+        readLocalPin: jest.fn(async () => undefined),
         scope: signal<PersonalScope>('shared'),
         enabled: computed(() => list()?.enabled ?? false),
         active: computed(
@@ -81,7 +84,10 @@ export function fakeRuntime(
         holdDefault: jest.fn(() => undefined),
         useMover: jest.fn(),
         recheck: jest.fn(async () => undefined),
-        select: jest.fn((_id: string) => true),
+        select: jest.fn((id: string) => {
+            activeId.set(id);
+            return true;
+        }),
         /** Publishes at `moved`, or once `move` resolves when it never calls it. */
         switchTo: jest.fn(
             async (

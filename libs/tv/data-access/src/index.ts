@@ -91,3 +91,11 @@ export { findParentSeries } from './parent-series';
 
 export * from './library';
 export * from './library-sources';
+export * from './favorites-projection';
+export * from './favorites-refs';
+export * from './favorites-sync';
+export * from './favorites-scope';
+export * from './favorites-server';
+export * from './favorites-import';
+
+export { hydrateStalkerFavorite } from './favorites-stalker';
