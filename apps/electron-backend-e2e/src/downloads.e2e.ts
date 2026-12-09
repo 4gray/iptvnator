@@ -902,10 +902,14 @@ test.describe('Electron Downloads', () => {
             );
             await expect(offlineEpisodes).toHaveCount(2);
             await expect(
-                app.mainWindow.getByTestId(`episode-play-${firstEpisodeId}`)
+                app.mainWindow.locator(
+                    `[data-testid="episode-play-${firstEpisodeId}"]`
+                )
             ).toHaveAttribute('aria-label', /S01E01/);
             await expect(
-                app.mainWindow.getByTestId(`episode-play-${thirdEpisodeId}`)
+                app.mainWindow.locator(
+                    `[data-testid="episode-play-${thirdEpisodeId}"]`
+                )
             ).toHaveAttribute('aria-label', /S01E03/);
             await expect(
                 offlineEpisodes.locator('[aria-label*="S01E02"]')

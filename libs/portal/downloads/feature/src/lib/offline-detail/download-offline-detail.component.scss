@@ -89,7 +89,9 @@ button,
 
 // The portal season's layouts: app-episode-item rows and cards.
 .offline-detail__episode-list {
-    @include episode-layout.list;
+    &:not(.offline-detail__episode-list--grid) {
+        @include episode-layout.list;
+    }
 
     &--bare {
         @include episode-layout.list-bare;
