@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -68,6 +69,7 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     templateUrl: './html-video-player.component.html',
     styleUrls: ['./html-video-player.component.scss'],
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
     ],
@@ -131,6 +133,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (this.sharedControls) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({

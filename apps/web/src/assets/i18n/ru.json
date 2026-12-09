@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Изображение",
+        "ORIGINAL": "Вписать",
+        "CROP": "Заполнить с обрезкой",
+        "STRETCH": "Растянуть"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Мультивью",
         "ADD_STREAM": "Добавить поток",

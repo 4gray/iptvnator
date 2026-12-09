@@ -1,3 +1,4 @@
+import type { VideoFitMode } from './video-fit';
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
@@ -21,6 +22,7 @@ export interface PlayerControlsCapabilities {
     qualityLevels: boolean;
     playbackSpeed: boolean;
     aspectRatio: boolean;
+    videoFit: boolean;
     recording: boolean;
     pictureInPicture: boolean;
     fullscreen: boolean;
@@ -132,6 +134,7 @@ export interface PlayerControlsState {
     qualityAutoEnabled: boolean;
     playbackSpeed: number;
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
+    videoFit: VideoFitMode;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
     recording: PlayerRecordingState;
@@ -156,6 +159,7 @@ export interface PlayerControlsCommands {
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
+    setVideoFit(mode: VideoFitMode): void;
     toggleRecording(): void;
     togglePictureInPicture(): void;
     /** Skips buffered live data so playback runs close to the broadcast. */

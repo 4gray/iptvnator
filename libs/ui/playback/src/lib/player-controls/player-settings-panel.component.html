@@ -19,6 +19,50 @@
 </div>
 
 <div class="player-settings__body">
+    @if (groups().videoFit) {
+        <section
+            class="player-settings__group"
+            data-group="videoFit"
+            data-test-id="player-settings-video-fit"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('video-fit')">
+                <span
+                    class="player-settings__dot player-settings__dot--violet"
+                    aria-hidden="true"
+                ></span>
+                {{ 'PLAYER_VIDEO_FIT.TITLE' | translate }}
+            </h3>
+            <div
+                class="player-settings__options"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('video-fit')"
+            >
+                @for (fit of videoFitModes; track fit) {
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        [appSettingsRadio]="state().videoFit === fit"
+                        [class.player-settings__option--default]="
+                            fit === 'original'
+                        "
+                        [class.player-settings__option--selected]="
+                            state().videoFit === fit
+                        "
+                        [attr.data-video-fit]="fit"
+                        (click)="selection().videoFit(fit)"
+                    >
+                        <span>{{
+                            'PLAYER_VIDEO_FIT.' + fit.toUpperCase() | translate
+                        }}</span>
+                        @if (state().videoFit === fit) {
+                            <mat-icon>check</mat-icon>
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
     @if (groups().audio) {
         <section
             class="player-settings__group"

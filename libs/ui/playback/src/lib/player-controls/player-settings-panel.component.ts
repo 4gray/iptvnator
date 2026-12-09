@@ -1,3 +1,4 @@
+import { VIDEO_FIT_MODES } from './video-fit';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -80,6 +81,7 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly groups = computed(() => this.settings().groups());
     readonly defaultAspect = computed(() => this.settings().defaultAspect());
 
+    readonly videoFitModes = VIDEO_FIT_MODES;
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;

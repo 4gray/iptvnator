@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -46,6 +47,7 @@ Artplayer.AUTO_PLAYBACK_TIMEOUT = 10000;
 @Component({
     selector: 'app-art-player',
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
     ],
@@ -86,6 +88,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
+    readonly legacyFitSurface = signal<HTMLElement | null>(null);
     private player: Artplayer | null = null;
     private sourceSession: ArtPlayerSourceSession | null = null;
     private videoSession: ArtPlayerVideoSession | null = null;
@@ -95,6 +98,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         } else {
@@ -187,6 +191,15 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             customType: sourceSession.customType,
         });
         this.player = player;
+        if (!this.sharedControls) {
+            const surface = player.template.$player;
+            // Web fullscreen stays above app chrome and below CDK menus.
+            surface.style.setProperty(
+                '--art-fullscreen-web-index',
+                'calc(var(--app-z-overlay, 1000) - 1)'
+            );
+            this.legacyFitSurface.set(surface);
+        }
         sourceSession.attach(player);
 
         const videoSession = new ArtPlayerVideoSession({
@@ -225,6 +238,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
 
         const player = this.player;
         this.player = null;
+        this.legacyFitSurface.set(null);
         player?.destroy();
     }
 

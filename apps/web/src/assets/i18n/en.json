@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Image",
+        "ORIGINAL": "Fit",
+        "CROP": "Fill (crop)",
+        "STRETCH": "Stretch"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Multiview",
         "ADD_STREAM": "Add stream",
