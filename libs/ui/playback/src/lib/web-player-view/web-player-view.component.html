@@ -249,31 +249,23 @@
     />
 }
 
-@let canOpenExternal = androidExternalAvailable() && !sharedControls;
-@let canOpenNative = androidPlayback.canOpen(resolvedPlayback());
-@if (
-    !visiblePlaybackDiagnostic() &&
-    (canOpenExternal || canOpenNative || androidPlayback.suspended())
-) {
-    <div class="web-player-android-actions dark-theme">
+@if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
+    <div
+        class="web-player-android-actions"
+        [class.web-player-android-actions--hidden]="
+            sharedControls &&
+            !androidMenu.controlsVisible() &&
+            !androidMenu.menuOpen() &&
+            !androidPlayback.suspended()
+        "
+    >
         @if (androidLinkStatus) {
             <span
                 class="web-player-android-actions__status"
                 aria-hidden="true"
                 data-test-id="android-playback-link-status"
+                >{{ androidLinkStatus | translate }}</span
             >
-                {{ androidLinkStatus | translate }}
-            </span>
-        }
-        @if (canOpenExternal) {
-            <button
-                mat-flat-button
-                type="button"
-                data-test-id="android-open-external-legacy"
-                (click)="openAndroidExternal()"
-            >
-                {{ 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER' | translate }}
-            </button>
         }
         @if (androidPlayback.suspended()) {
             <button
@@ -288,39 +280,6 @@
                 }}
             </button>
         }
-        @if (canOpenNative) {
-            <button
-                mat-flat-button
-                type="button"
-                data-tv-player-menu
-                [attr.aria-disabled]="androidPlayback.pending() || null"
-                [matMenuTriggerFor]="
-                    androidPlayback.pending() ? null : androidPlayerMenu
-                "
-            >
-                {{ 'PLAYBACK_DIAGNOSTICS.ANDROID_PLAYER_MENU' | translate }}
-            </button>
-            <mat-menu #androidPlayerMenu="matMenu">
-                <button
-                    mat-menu-item
-                    type="button"
-                    data-tv-native-playback
-                    (click)="
-                        androidPlayback.open(
-                            resolvedPlayback(),
-                            resolvedIsLive(),
-                            effectiveStartTime(),
-                            showCaptions(),
-                            fullscreenSurface
-                        )
-                    "
-                >
-                    {{
-                        'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_BUILT_IN_PLAYER'
-                            | translate
-                    }}
-                </button>
-            </mat-menu>
-        }
+        <app-android-player-menu />
     </div>
 }

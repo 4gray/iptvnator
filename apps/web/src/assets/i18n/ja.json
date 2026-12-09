@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "再生オプション",
+        "ACTION_CHOOSE_PLAYER": "別のプレーヤーで開く",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "内蔵プレーヤー — 設定で有効にする…",
+        "ACTION_OPEN_ANDROID_APP": "別のアプリ…",
+        "ANDROID_PLAYER_UNAVAILABLE": "この動画では利用できません",
+        "ANDROID_NO_PLAYER": "対応するアプリがありません",
         "ACTION_OPEN_BUILT_IN_PLAYER": "内蔵プレーヤーで開く",
         "ACTION_RECONNECT": "再接続",
         "ACTION_RETURN_TO_WEB_PLAYER": "ウェブプレーヤーに戻る",

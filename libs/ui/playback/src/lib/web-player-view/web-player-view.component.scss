@@ -143,3 +143,8 @@ app-html-video-player {
 .web-player-view:has(> app-playback-diagnostic-panel) .vjs-error-display {
     display: none;
 }
+
+.web-player-android-actions--hidden {
+    visibility: hidden;
+    pointer-events: none;
+}

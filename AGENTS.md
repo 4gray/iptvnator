@@ -3,6 +3,8 @@
 IPTVnator is an Angular/Electron IPTV player with a browser/PWA runtime.
 These are the common instructions for all coding agents. Read the relevant
 contracts below before changing a subsystem; do not load every document.
+Many contracts exceed 100 KB: list a document's headings first
+(`grep -n '^##' <file>`) and read only the sections your change touches.
 
 ## Bootstrap and commands
 
@@ -12,6 +14,8 @@ contracts below before changing a subsystem; do not load every document.
 - Repeat the install after checkout changes, pulls, resets or rebases. Compare
   `pnpm-lock.yaml` with `node_modules/.pnpm/lock.yaml`; a difference means stale
   dependencies. Do not diagnose stale modules as application failures.
+- Run Nx through local `pnpm nx`, never a global install; never guess flags.
+  Skills, MCP and generators: [working with Nx](docs/development/agent-workflow.md#general-guidelines-for-working-with-nx).
 - Verify discovery with `pnpm nx show projects`. Inspect the owning project's
   targets before choosing checks. Prefer the smallest relevant Nx target.
 - Development: `pnpm run serve:frontend` or `pnpm run serve:backend`.
@@ -144,28 +148,3 @@ Repository skills live in `.agents/skills/`. Their frontmatter owns trigger
 conditions; use the context map to locate a relevant skill. Read its linked
 contract before editing. A missing optional global skill/tool is not a blocker:
 use repository documentation and available CLI discovery.
-
-<!-- nx configuration start-->
-<!-- Leave the start & end comments to automatically receive updates. -->
-
-## General Guidelines for working with Nx
-
-- For workspace exploration, use the `nx-workspace` skill when available;
-  otherwise inspect project-local project.json files, `pnpm nx show projects` and `pnpm nx graph`.
-- Run project tasks through local `pnpm nx`, not a global Nx installation.
-- Use the Nx MCP server when available; otherwise use CLI discovery.
-- Check `node_modules/@nx/<plugin>/PLUGIN.md` for plugin guidance when present.
-- Never guess unfamiliar flags: consult `--help` or available `nx_docs`.
-
-## Scaffolding and generators
-
-- Use the `nx-generate` skill first when available. Otherwise discover the
-  generator with local Nx help and follow repository boundary rules.
-
-## When to use nx_docs
-
-- Use available `nx_docs` for migrations, unfamiliar configuration and flags.
-- Basic task syntax does not require a docs lookup; generator discovery belongs
-  to the generator skill or local CLI help.
-
-<!-- nx configuration end-->

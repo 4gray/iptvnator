@@ -226,9 +226,11 @@ test('@web @pwa @stalker @persistence moves a completed series from Continue Wat
     });
     await expect(seriesInHistory).toBeVisible();
     await expect(movieInHistory).toBeVisible();
-    await expect(watchedRail).toContainText(title);
-    await expect(watchedRail).not.toContainText(movieTitle);
-    await watchedRail.getByRole('link', { name: 'See all' }).click();
+    await expect(watchedRail).toHaveCount(0);
+    await page
+        .locator('.content-toggle')
+        .getByRole('radio', { name: 'Watched', exact: true })
+        .click();
     await expect(page).toHaveURL(
         (url) => url.searchParams.get('view') === 'watched'
     );

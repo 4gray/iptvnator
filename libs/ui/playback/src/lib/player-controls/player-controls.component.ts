@@ -16,7 +16,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ANDROID_EXTERNAL_ACTION } from './android-external-action';
+import {
+    ANDROID_PLAYBACK_ACTIONS,
+    bindAndroidPlaybackChrome,
+} from './android-playback-actions';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
@@ -32,8 +35,11 @@ import { ControlsTimelineLabel } from './controls-timeline-label';
 import { ControlsTransport } from './controls-transport';
 import { ControlsUpNext } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
-import { createControlsViewModel } from './controls-view-model';
-import { ControlsVolume } from './controls-volume';
+import {
+    createControlsViewModel,
+    createTopChrome,
+} from './controls-view-model';
+import { ControlsVolume, bindControlsVolume } from './controls-volume';
 import { ControlsVolumeInteractions } from './controls-volume-interactions';
 import { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import { formatRemainingTime } from './controls-format.utils';
@@ -66,6 +72,7 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
     host: {
         class: 'player-controls-host',
         '[class.player-controls-host--cursor-hidden]': 'hideCursor()',
+        '[class.player-controls-host--android]': 'androidPlayback?.visible()',
     },
 })
 export class PlayerControlsComponent implements OnDestroy {
@@ -102,7 +109,10 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly menus = new ControlsMenuState();
     readonly feedback = new ControlsFeedback();
     readonly anyMenuOpen = computed(
-        () => this.menus.anyOpen() || this.multiviewMenuOpen()
+        () =>
+            this.menus.anyOpen() ||
+            this.multiviewMenuOpen() ||
+            (this.androidPlayback?.menuOpen() ?? false)
     );
     private readonly shortcuts = new ControlsShortcuts();
     readonly transport = new ControlsTransport({
@@ -117,6 +127,7 @@ export class PlayerControlsComponent implements OnDestroy {
         (): boolean =>
             this.vm.isPlaying() &&
             !this.chrome.engaged &&
+            !this.androidPlayback?.engaged() &&
             !this.anyMenuOpen() &&
             !this.state().statusMessage
     );
@@ -172,11 +183,10 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
-    private readonly androidExternal = inject(ANDROID_EXTERNAL_ACTION, {
+    readonly androidPlayback = inject(ANDROID_PLAYBACK_ACTIONS, {
         optional: true,
     });
     readonly settings = new ControlsSettings({
-        extraActionAvailable: this.androidExternal?.available,
         state: this.state,
         capabilities: this.capabilities,
         showControls: this.showControls,
@@ -210,27 +220,14 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly displayVolume = this.volume.value;
     readonly isFullscreen = this.fullscreen.isFullscreen;
 
-    // The page around the player already names the content; the overlay only
-    // fills that gap in fullscreen, where no other chrome is visible.
-    readonly fullscreenMediaTitle = computed<PlayerMediaTitle | null>(() => {
-        if (!this.showControls() || !this.isFullscreen()) {
-            return null;
-        }
-        const mediaTitle = this.mediaTitle();
-        return mediaTitle?.primary?.trim() ? mediaTitle : null;
+    private readonly topChrome = createTopChrome({
+        showControls: this.showControls,
+        isFullscreen: this.isFullscreen,
+        mediaTitle: this.mediaTitle,
+        capabilities: this.capabilities,
     });
-
-    /**
-     * The top scrim is shared by every piece of top chrome (the fullscreen
-     * media title and Stream info): rendering one per consumer would
-     * stack two gradients and darken the overlap twice.
-     */
-    readonly showTopScrim = computed(
-        () =>
-            this.showControls() &&
-            (this.capabilities().streamStats ||
-                this.fullscreenMediaTitle() !== null)
-    );
+    readonly fullscreenMediaTitle = this.topChrome.mediaTitle;
+    readonly showTopScrim = this.topChrome.showScrim;
 
     protected readonly vm = createControlsViewModel({
         state: this.state,
@@ -250,6 +247,12 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly controlsAreVisible = this.vm.controlsAreVisible;
     readonly hideCursor = this.vm.hideCursor;
     constructor() {
+        bindAndroidPlaybackChrome(
+            this.androidPlayback,
+            this.controlsAreVisible,
+            () => this.reveal({ scheduleHide: false }),
+            () => this.visibility.scheduleHide()
+        );
         this.layout.attach(this.host);
         this.shortcuts.attach({
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
@@ -281,28 +284,12 @@ export class PlayerControlsComponent implements OnDestroy {
             if (this.showControls() || !this.isFullscreen()) return;
             this.fullscreen.exitNativeVideo();
         });
-        effect(() => {
-            const controller = this.controller();
-            if (
-                !this.volume.beginCapabilityEpoch(
-                    controller,
-                    this.capabilities().volume
-                )
-            ) {
-                return;
-            }
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.initializeController(controller, volume)
-            );
-        });
-        effect(() => {
-            const controller = this.controller();
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.reconcileController(controller, volume)
-            );
-        });
+        bindControlsVolume(
+            this.volume,
+            this.controller,
+            this.capabilities,
+            this.controllerVolume
+        );
         effect((onCleanup) => {
             // Every close path (toggle, Escape, capability loss, teardown)
             // runs through the signal, so the sampler can never outlive the

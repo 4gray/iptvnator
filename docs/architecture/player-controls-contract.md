@@ -133,6 +133,19 @@ promote the external action if both engines fail.
 Android native launch and recovery availability requests use `createRandomId()`
 so they also work on plain HTTP home-network hosts.
 The external launch policy also applies to recovery actions in hosted libraries.
+Android Shell also exposes a session-local **Open in another player** menu
+inside the persistent fullscreen owner during successful playback. Shared
+controls publish their visibility and keep themselves revealed while this
+menu is open or has keyboard focus; legacy controls use the same menu.
+The menu offers Media3 and Android's explicit app chooser independently of
+playback diagnostics. Disabled Media3 links to the Android playback settings
+without changing the preference or launching playback on return. Unsupported
+handoffs and missing compatible apps are shown with an unavailable reason.
+The existing format, parental-lock, temporary-link and hosted-library policies
+still apply. Switching does not change the default player. Media3 keeps the
+existing position, volume and subtitle handoff; external apps have no shared
+position-return contract. The old external action in the shared controls'
+settings panel is replaced by this menu.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.

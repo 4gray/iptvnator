@@ -1,3 +1,4 @@
+import { hydrateStalkerFavorite } from './favorites-stalker';
 import {
     resolveStalkerStaticPlaybackUrl,
     resolveStalkerPlaybackUrl,
@@ -140,7 +141,15 @@ export class StalkerProvider implements ProviderClient {
             categories,
         };
     }
-    async details(item: Media) {
+    async details(
+        item: Media,
+        signal: AbortSignal = new AbortController().signal
+    ) {
+        item = await hydrateStalkerFavorite(
+            item,
+            (params, abort) => this.session.request(params, abort),
+            signal
+        );
         return {
             ...item,
             poster:
@@ -203,6 +212,11 @@ export class StalkerProvider implements ProviderClient {
     }
 
     async resolve(item: Media, signal: AbortSignal) {
+        item = await hydrateStalkerFavorite(
+            item,
+            (params, abort) => this.session.request(params, abort),
+            signal
+        );
         let cmd =
             item.kind === 'episode'
                 ? await stalkerEpisodeCommand(
@@ -239,7 +253,9 @@ export class StalkerProvider implements ProviderClient {
                 {
                     type:
                         item.kind === 'live'
-                            ? 'itv'
+                            ? item.raw.favoriteContentType === 'radio'
+                                ? 'radio'
+                                : 'itv'
                             : item.raw.origin === 'series'
                               ? 'series'
                               : 'vod',

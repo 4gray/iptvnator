@@ -1038,6 +1038,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Oynatma seçenekleri",
+        "ACTION_CHOOSE_PLAYER": "Başka oynatıcıda aç",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Yerleşik oynatıcı — ayarlardan etkinleştir…",
+        "ACTION_OPEN_ANDROID_APP": "Başka uygulama…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Bu video için kullanılamıyor",
+        "ANDROID_NO_PLAYER": "Uyumlu uygulama bulunmuyor",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Yerleşik oynatıcıda aç",
         "ACTION_RECONNECT": "Yeniden bağlan",
         "ACTION_RETURN_TO_WEB_PLAYER": "Web oynatıcısına dön",

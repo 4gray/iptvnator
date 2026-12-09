@@ -7,8 +7,6 @@
     />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (alternateContent(); as alternate) {
-    <ng-container [ngTemplateOutlet]="alternate" />
 } @else if (showInitialLoading()) {
     <div
         class="collection-header"
@@ -33,6 +31,11 @@
                 <mat-button-toggle>{{
                     'PORTALS.SERIES' | translate
                 }}</mat-button-toggle>
+                @if (showWatchedTab()) {
+                    <mat-button-toggle>{{
+                        'WORKSPACE.GLOBAL_RECENT.WATCHED' | translate
+                    }}</mat-button-toggle>
+                }
             </mat-button-toggle-group>
             @if (showScopeToggle()) {
                 <mat-button-toggle-group
@@ -52,7 +55,7 @@
             }
         </div>
     </div>
-    @if (selectedContentType() === 'live') {
+    @if (selectedContentType() === 'live' && !alternateContent()) {
         <div class="skeleton-list">
             <app-channel-list-skeleton
                 [count]="12"
@@ -219,10 +222,12 @@
         </div>
 
         <div class="collection-header-toggles">
-            @if (showContentToggle()) {
+            @if (showContentToggle() || showWatchedTab()) {
                 <mat-button-toggle-group
                     class="content-toggle"
-                    [value]="selectedContentType()"
+                    [value]="
+                        alternateContent() ? 'watched' : selectedContentType()
+                    "
                     (change)="onContentTypeChange($event.value)"
                     hideSingleSelectionIndicator
                 >
@@ -239,6 +244,11 @@
                     @if (hasSeries()) {
                         <mat-button-toggle value="series">
                             {{ 'PORTALS.SERIES' | translate }}
+                        </mat-button-toggle>
+                    }
+                    @if (showWatchedTab()) {
+                        <mat-button-toggle value="watched">
+                            {{ 'WORKSPACE.GLOBAL_RECENT.WATCHED' | translate }}
                         </mat-button-toggle>
                     }
                 </mat-button-toggle-group>
@@ -272,101 +282,104 @@
         }
     </div>
 
-    <ng-container [ngTemplateOutlet]="headerContent()" />
-
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
         [attr.aria-busy]="isReloading() ? 'true' : null"
     >
-        @switch (selectedContentType()) {
-            @case ('live') {
-                @if (hasLive() || enableFavoriteFolders()) {
-                    <app-unified-live-tab
-                        [items]="liveItems()"
-                        [folderView]="
-                            enableFavoriteFolders() ? folderView : null
-                        "
-                        [mode]="mode()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        [autoOpenItem]="pendingAutoOpenLiveItem()"
-                        [favoriteUids]="favoriteUidSet()"
-                        [sortMode]="favSortMode()"
-                        [isSidebarCollapsed]="isSidebarCollapsed()"
-                        [reloading]="showReloadIndicator()"
-                        (removeItem)="onRemoveItem($event)"
-                        (favoriteToggled)="onFavoriteToggled($event)"
-                        (reorderItems)="onReorder($event)"
-                        (itemPlayed)="onItemPlayed($event)"
-                        (autoOpenHandled)="onLiveAutoOpenHandled()"
-                        (restoreSidebarRequested)="toggleSidebar(true)"
-                    >
-                        <ng-container
-                            ngProjectAs="[unifiedLiveEmpty]"
-                            [ngTemplateOutlet]="
-                                playlistScopeEmpty ? scopeEmptyState : null
+        @if (alternateContent(); as alternate) {
+            <ng-container [ngTemplateOutlet]="alternate" />
+        } @else {
+            @switch (selectedContentType()) {
+                @case ('live') {
+                    @if (hasLive() || enableFavoriteFolders()) {
+                        <app-unified-live-tab
+                            [items]="liveItems()"
+                            [folderView]="
+                                enableFavoriteFolders() ? folderView : null
                             "
+                            [mode]="mode()"
+                            [searchTerm]="workspaceSearchTerm()"
+                            [autoOpenItem]="pendingAutoOpenLiveItem()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [sortMode]="favSortMode()"
+                            [isSidebarCollapsed]="isSidebarCollapsed()"
+                            [reloading]="showReloadIndicator()"
+                            (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
+                            (reorderItems)="onReorder($event)"
+                            (itemPlayed)="onItemPlayed($event)"
+                            (autoOpenHandled)="onLiveAutoOpenHandled()"
+                            (restoreSidebarRequested)="toggleSidebar(true)"
+                        >
+                            <ng-container
+                                ngProjectAs="[unifiedLiveEmpty]"
+                                [ngTemplateOutlet]="
+                                    playlistScopeEmpty ? scopeEmptyState : null
+                                "
+                            />
+                        </app-unified-live-tab>
+                    }
+                }
+                @case ('movie') {
+                    @if (hasMovies()) {
+                        <app-unified-grid-tab
+                            [items]="movieItems()"
+                            [mode]="mode()"
+                            [contentType]="'movie'"
+                            [enableLists]="enableFavoriteFolders()"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
                         />
-                    </app-unified-live-tab>
+                    }
+                }
+                @case ('series') {
+                    @if (hasSeries()) {
+                        <app-unified-grid-tab
+                            [items]="seriesItems()"
+                            [mode]="mode()"
+                            [contentType]="'series'"
+                            [enableLists]="enableFavoriteFolders()"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
+                        />
+                    }
                 }
             }
-            @case ('movie') {
-                @if (hasMovies()) {
-                    <app-unified-grid-tab
-                        [items]="movieItems()"
-                        [mode]="mode()"
-                        [contentType]="'movie'"
-                        [enableLists]="enableFavoriteFolders()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        (itemSelected)="onGridItemSelected($event)"
-                        (removeItem)="onRemoveItem($event)"
-                    />
-                }
-            }
-            @case ('series') {
-                @if (hasSeries()) {
-                    <app-unified-grid-tab
-                        [items]="seriesItems()"
-                        [mode]="mode()"
-                        [contentType]="'series'"
-                        [enableLists]="enableFavoriteFolders()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        (itemSelected)="onGridItemSelected($event)"
-                        (removeItem)="onRemoveItem($event)"
-                    />
-                }
-            }
-        }
 
-        @if (
-            !hasLive() &&
-            !hasMovies() &&
-            !hasSeries() &&
-            (!enableFavoriteFolders() || selectedContentType() !== 'live')
-        ) {
-            @if (workspaceSearchTerm()) {
-                <app-state-view
-                    variant="no-results"
-                    [heading]="
-                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
-                    "
-                    [description]="
-                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
-                    "
-                />
-            } @else if (playlistScopeEmpty) {
-                <ng-container [ngTemplateOutlet]="scopeEmptyState" />
-            } @else {
-                <app-state-view
-                    [icon]="emptyStateIcon()"
-                    [heading]="emptyStateTitleKey() | translate"
-                    [description]="emptyStateBodyKey() | translate"
-                    [actionLabel]="
-                        'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
-                    "
-                    actionIcon="space_dashboard"
-                    (action)="goToDashboard()"
-                />
+            @if (
+                !hasLive() &&
+                !hasMovies() &&
+                !hasSeries() &&
+                (!enableFavoriteFolders() || selectedContentType() !== 'live')
+            ) {
+                @if (workspaceSearchTerm()) {
+                    <app-state-view
+                        variant="no-results"
+                        [heading]="
+                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
+                        "
+                        [description]="
+                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT'
+                                | translate
+                        "
+                    />
+                } @else if (playlistScopeEmpty) {
+                    <ng-container [ngTemplateOutlet]="scopeEmptyState" />
+                } @else {
+                    <app-state-view
+                        [icon]="emptyStateIcon()"
+                        [heading]="emptyStateTitleKey() | translate"
+                        [description]="emptyStateBodyKey() | translate"
+                        [actionLabel]="
+                            'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
+                        "
+                        actionIcon="space_dashboard"
+                        (action)="goToDashboard()"
+                    />
+                }
             }
         }
     </div>

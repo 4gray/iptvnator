@@ -632,7 +632,7 @@ The server controls linked source configuration. Edit/delete happen in the PWA;
 refresh applies changes and removes missing server entries, retaining local viewing
 data and restoring an original local source when one was linked. Disconnect restores
 original local configurations and keeps other downloaded sources as local copies.
-Favorites, history, progress and TV preferences are not synchronized in this phase.
+Favorites have a separate opt-in below. History, progress and TV preferences stay local.
 Source credentials are cached locally just like manually entered TV sources.
 Custom header fields are retained for copying; only the existing M3U parser's
 User-Agent option is applied here. Native video still cannot attach arbitrary
@@ -651,6 +651,37 @@ The optional [TV companion container](../../docker/tv/README.md) can provide TV 
 and a narrowly configured gateway to an existing PWA library without touching its
 service or database. The existing server remains authoritative; the gateway does not
 create a second shared database. Electron still does not activate server storage.
+
+## Optional shared favorites
+
+Library settings can opt into the existing `favorites-v1` API for the server’s
+Default profile. Connecting sources alone never enables sharing. Enabling offers
+an explicit local import; declining keeps the archive untouched. Linked Xtream,
+Stalker and M3U favorites use the shared typed references, while episodes and
+unlinked sources stay local. History and resume positions are not synchronized.
+
+The TV stores membership and its outbox together in its existing IndexedDB record.
+Current shared membership, including removals, projects over matching local rows;
+disabling restores the local view without deleting the archive. Imports preserve
+server decisions, including concurrent removals, and never replace a newer local
+removal or an existing shared decision. Conflicting ordinary edits wait
+for “Use server choice” or “Keep TV choice”; a fresh operation ID accompanies the
+latter. Later queued actions survive acknowledgements of earlier actions.
+
+Startup, foreground return, manual refresh and a 60-second foreground timer refresh
+favorites outside playback. Contexts are revalidated before delivery, are scoped by
+server instance, and verify that the linked provider account still matches. This
+accepts stored M3U playlists and either the configured or discovered Stalker URL. Async
+imports and edits retain their original consent; disconnect revokes it. Retired
+source rows remain stored but cannot project or deliver through a replacement.
+
+Received Stalker commands are resolved locally by typed ID through the existing
+session and paged catalog when opening/playing; title is only a search hint. M3U
+references resolve against the receiving TV’s parsed playlist. Unavailable playlist
+metadata does not block verified membership changes; retained local M3U URLs also
+match server removals during the first refresh. Commands, URLs and
+credentials remain outside shared snapshots. This does not alter ordinary local
+provider playback, session repair, history or resume behavior.
 
 ## Playback and local data
 
