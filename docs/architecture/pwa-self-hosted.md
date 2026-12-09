@@ -2214,6 +2214,10 @@ If another device changes the active adult profile to kids, the runtime checks t
 local parental PIN again, including after an explicit profile choice. Without a readable
 PIN it moves to Default with its personal data scope; with a PIN it keeps the kids
 profile and applies the forced lock.
+A pending choice checks the latest destination again before moving and at the
+selection commit. If it became kids without a readable local parental PIN while
+loading the switch or draining the old scope, the choice is refused and the previous
+profile, saved choice and personal data scope remain in place.
 
 **Forced lock.** `ParentalLockService.setForced(boolean)` is a signal-backed input that
 `enabled` ORs in. Going on calls `lock()` and, in Electron, reports the locked state to

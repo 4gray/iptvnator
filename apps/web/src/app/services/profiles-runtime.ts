@@ -276,10 +276,13 @@ export class ProfilesRuntime {
 
     private canSelect(id: string): boolean {
         const list = this.listState();
+        const profile = list?.profiles.find((profile) => profile.id === id);
+        // Recheck the latest destination before moving and again at commit:
+        // an adult profile may have become kids while the switch was waiting.
         return (
-            !!list &&
-            list.profiles.some((profile) => profile.id === id) &&
-            (id === DEFAULT_PROFILE_ID || list.enabled)
+            !!profile &&
+            (id === DEFAULT_PROFILE_ID || list?.enabled === true) &&
+            !this.needsParentalPin(profile)
         );
     }
 
