@@ -1382,6 +1382,11 @@ document.
 - Offline season tabs stay on the kit's segmented track rather than
   `app-season-tabs`: they must render unknown season numbers and own their
   tab/panel pairing.
+- Offline episodes reuse `app-episode-item` and `app-episode-view-toggle`
+  with the layouts from `libs/ui/styles/_episode-layout.scss`. A host that
+  projects an action through `[episodeItemActions]` styles it with
+  `episode-layout.action` (and `action-on-artwork` in grid cards), because the
+  item's encapsulated styles do not reach projected content.
 
 ## Settings Surfaces
 

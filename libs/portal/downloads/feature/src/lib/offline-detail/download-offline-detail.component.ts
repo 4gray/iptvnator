@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     inject,
+    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,9 +18,14 @@ import {
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
+    EpisodeItemComponent,
+    EpisodeViewToggleComponent,
     MetaChipComponent,
     PortalDetailShellComponent,
+    readSavedEpisodeViewMode,
+    saveEpisodeViewMode,
     scrollToCastCrewRow,
+    type EpisodeViewMode,
 } from '@iptvnator/ui/components';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
@@ -47,6 +53,10 @@ import { DownloadOfflineFileCoordinatorService } from './download-offline-file-c
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
+import {
+    offlineEpisodeItems,
+    offlineEpisodesAreBare,
+} from './offline-episode-item';
 
 @Component({
     selector: 'app-download-offline-detail',
@@ -56,6 +66,8 @@ import { DownloadOfflineSeasonSelectionService } from './download-offline-season
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
+        EpisodeItemComponent,
+        EpisodeViewToggleComponent,
         MetaChipComponent,
         MatButtonModule,
         MatIconModule,
@@ -217,6 +229,18 @@ export class DownloadOfflineDetailComponent {
         );
     });
     readonly count = computed(() => offlineEpisodeCount(this.selectedSeason()));
+    readonly episodeItems = computed(() =>
+        offlineEpisodeItems(this.selectedSeason())
+    );
+    /** No stills or plots in the season: compact rows, no grid choice. */
+    readonly episodesBare = computed(() =>
+        offlineEpisodesAreBare(this.episodeItems())
+    );
+    /** Shared with the portal series view, so one choice covers both. */
+    readonly viewMode = signal<EpisodeViewMode>(readSavedEpisodeViewMode());
+    readonly episodeLayout = computed<EpisodeViewMode>(() =>
+        this.episodesBare() ? 'list' : this.viewMode()
+    );
     readonly movieFileSize = computed(() => {
         const detail = this.detail();
         return detail?.kind === 'movie'
@@ -272,6 +296,11 @@ export class DownloadOfflineDetailComponent {
             this.routeContext(),
             this.seasons()
         );
+    }
+
+    setViewMode(mode: EpisodeViewMode): void {
+        this.viewMode.set(mode);
+        saveEpisodeViewMode(mode);
     }
 
     isPending(item: OfflineDetailItem): boolean {

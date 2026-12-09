@@ -1,4 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/episode-layout';
 
 .seasons-section {
     width: 100%;
@@ -22,12 +23,6 @@
         @include controls.ghost-icon-button(32px, 16px);
         flex-shrink: 0;
     }
-
-    // The list/grid switch: the kit's segmented control with 30×26
-    // icon-only segments, 32px tall like the season picker in this header.
-    .view-toggle mat-button-toggle-group {
-        @include controls.segmented-control(26px, 16px, 30px);
-    }
 }
 
 // The selected season's own synopsis under the header, offset past the
@@ -49,42 +44,13 @@
 // ============================================================================
 
 .episodes-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
-    gap: 20px 16px;
-    width: 100%;
+    @include episode-layout.grid;
 }
 
-// Borderless rows separated by a hairline inset past the number column. The
-// hairline gives way around a hovered, focused or highlighted row, so the
-// row's fill never sits against a line.
 .episodes-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    @include episode-layout.list;
 
-    > app-episode-item + app-episode-item::before {
-        content: '';
-        position: absolute;
-        top: -2px;
-        right: 12px;
-        left: 56px;
-        height: 1px;
-        background: color-mix(in srgb, var(--app-on-surface) 7%, transparent);
-        pointer-events: none;
-    }
-
-    // Bare rows have no thumbnail: the hairline starts past the number.
-    &--bare > app-episode-item + app-episode-item::before {
-        left: 48px;
-    }
-
-    > app-episode-item:hover::before,
-    > app-episode-item:focus-within::before,
-    > app-episode-item.episode-item--current::before,
-    > app-episode-item:hover + app-episode-item::before,
-    > app-episode-item:focus-within + app-episode-item::before,
-    > app-episode-item.episode-item--current + app-episode-item::before {
-        opacity: 0;
+    &--bare {
+        @include episode-layout.list-bare;
     }
 }
