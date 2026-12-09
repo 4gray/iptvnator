@@ -13,6 +13,7 @@ import {
     type ChangedFavoriteTitle,
     FavoriteChannelMembershipEvents,
 } from '@iptvnator/services/favorites-events';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { DestroyRef, inject } from '@angular/core';
 import {
     type ContentMetadataPatch,
@@ -250,7 +251,12 @@ export const withFavorites = function () {
                                     } as ChangedFavoriteChannel | ChangedFavoriteTitle);
                             } catch (error) {
                                 nextStatus = currentStatus;
-                                if (activeTarget === targetKey) {
+                                // A refused write already asked to turn sync on: a second
+                                // toast would replace that action.
+                                if (
+                                    activeTarget === targetKey &&
+                                    !(error instanceof ProfileStateUnavailableError)
+                                ) {
                                     const key =
                                         error instanceof Error &&
                                         error.message ===

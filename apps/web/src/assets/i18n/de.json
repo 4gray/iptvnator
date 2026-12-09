@@ -809,7 +809,8 @@
             "ENABLED_TOAST": "Kindersicherung aktiviert",
             "DISABLED_TOAST": "Kindersicherung deaktiviert",
             "PIN_CHANGED_TOAST": "PIN geändert",
-            "LOCKED_TOAST": "Gesperrt"
+            "LOCKED_TOAST": "Gesperrt",
+            "FORCED_NOTE": "Die Sperre ist an, weil ein Kinderprofil aktiv ist. Verlasse das Kinderprofil, um sie zu ändern."
         },
         "AGE_RATING_COUNTRY_LABEL": "Land der Altersfreigabe",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Wählen Sie das Land der Altersfreigabe. Fehlende lokale Angaben werden durch US- oder Anbieterdaten ergänzt.",
@@ -832,6 +833,10 @@
         "PROFILES": {
             "TITLE": "Profile",
             "SUBTITLE": "Gib jeder Person im Haushalt ein eigenes Profil auf diesem Server. Eine Profil-PIN ist eine leichte Sperre für Kinder und Mitbewohner, kein Sicherheitsmerkmal: Wer Zugriff auf den Server hat, kann weiterhin alle Daten erreichen.",
+            "SHARED_NOTE_FAVORITES": "Favoriten werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "SHARED_NOTE_HISTORY": "Zuletzt angesehene Titel werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "SHARED_NOTE_ACTIVITY": "Wiedergabepositionen werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "UNSUPPORTED": "Kein verbundener Server unterstützt Profile, deshalb gibt es in den Einstellungen keinen Bereich Profile. Verbinde oder aktualisiere einen Server, um sie zu nutzen.",
             "LOADING": "Profile werden geladen …",
             "LOAD_ERROR_TITLE": "Profile konnten nicht geladen werden",
             "LOAD_ERROR_DESCRIPTION": "Lade die Seite neu und versuche es erneut.",
@@ -875,7 +880,20 @@
             "PIN_CHANGE_TITLE": "PIN für {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Zum Ändern oder Entfernen der PIN von {{name}} wird die aktuelle PIN benötigt.",
             "PARENTAL_TITLE": "Kindersicherungs-PIN erforderlich",
-            "PARENTAL_DESCRIPTION": "Dieses Kinderprofil ist durch die Kindersicherung geschützt."
+            "PARENTAL_DESCRIPTION": "Dieses Kinderprofil ist durch die Kindersicherung geschützt.",
+            "SEPARATION_TITLE": "Getrennt für jedes Profil",
+            "CONSENT_TITLE": "Daten jedes Profils getrennt halten?",
+            "CONSENT_BODY": "Favoriten, zuletzt Gesehenes und Wiedergabefortschritt werden nur dann pro Profil geführt, wenn die jeweilige Synchronisierung auf diesem Gerät eingeschaltet ist. Alle drei jetzt einschalten?",
+            "CONSENT_ACCEPT": "Alle drei einschalten",
+            "CONSENT_SKIP": "Nicht jetzt",
+            "CONSENT_FAILED": "Eine Synchronisierung ließ sich nicht einschalten. Prüfe die Serververbindung und versuche es erneut.",
+            "PART_FAVORITES": "Favoriten",
+            "PART_HISTORY": "Zuletzt gesehen",
+            "PART_ACTIVITY": "Wiedergabefortschritt",
+            "PART_SEPARATE": "Getrennt",
+            "PART_SHARED": "Gemeinsam (Synchronisierung aus)",
+            "HOUSEHOLD_NOTE": "Playlists, Quellen und Einstellungen teilen sich alle.",
+            "KIDS_PARENTAL_NOTE": "Eine PIN für die Kindersicherung wird beim Speichern des ersten Kinderprofils festgelegt, falls dieses Gerät noch keine hat."
         }
     },
     "SERVER_STORAGE": {
@@ -2892,17 +2910,30 @@
             "INVALID_PIN": "Eine PIN hat 4 bis 8 Ziffern.",
             "UNAVAILABLE": "Dieser Server unterstützt keine Profile.",
             "OFFLINE": "Der Server antwortet nicht. Versuche es erneut.",
-            "GENERIC": "Etwas ist schiefgelaufen. Versuche es erneut."
+            "GENERIC": "Etwas ist schiefgelaufen. Versuche es erneut.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Ein Elternteil muss zuerst eine PIN für die Kindersicherung auf diesem Gerät festlegen. Öffne Einstellungen > Kindersicherung.",
+            "PARENTAL_PIN_UNREADABLE": "Die PIN der Kindersicherung auf diesem Gerät ließ sich nicht lesen. Sie wird nicht ersetzt. Versuche es erneut oder öffne Einstellungen > Kindersicherung."
         },
         "PICKER": {
             "TITLE": "Wer schaut zu?",
             "MANAGE": "Profile verwalten",
+            "OPEN_PARENTAL_LOCK": "Einstellungen der Kindersicherung öffnen",
             "LOADING": "Profile werden geöffnet …",
             "CONTINUE": "Weiter",
             "OFFLINE_TITLE": "Der Server antwortet nicht",
             "OFFLINE_DESCRIPTION": "Du kannst mit dem Standardprofil fortfahren.",
             "LEAVE_KIDS_TITLE": "Kinderprofil verlassen",
             "LEAVE_KIDS_DESCRIPTION": "Gib die Kindersicherungs-PIN ein, um zu einem anderen Profil zu wechseln."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Favoriten, Verlauf und Fortschritt dieses Profils lassen sich nur mit eingeschalteter Synchronisierung getrennt halten.",
+            "ACTION": "Synchronisierung einschalten",
+            "DONE": "Die Synchronisierung ist an. Dieses Profil hat jetzt eigene Daten.",
+            "FAILED": "Die Synchronisierung ließ sich nicht einschalten. Prüfe die Einstellungen."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profil: {{name}}. Profil wechseln",
+            "MANAGE": "Profile verwalten"
         }
     }
 }
