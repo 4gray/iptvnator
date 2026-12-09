@@ -213,6 +213,53 @@ describe('StalkerSeriesViewComponent', () => {
         }
     });
 
+    it.each([false, true])(
+        'lazy hero completion respects a newer Shuffle: %s',
+        async (shuffleWhileLoading) => {
+            await stabilize();
+            const component = fixture.componentInstance;
+            const container = fixture.debugElement.query(
+                By.directive(StubSeasonContainerComponent)
+            ).componentInstance as StubSeasonContainerComponent;
+            let release!: () => void;
+            let loaded = false;
+            jest.spyOn(component, 'loadEpisodesForSeason').mockReturnValue(
+                new Promise<boolean>((resolve) => {
+                    release = () => resolve(true);
+                })
+            );
+            const episode = Object.values(component.mappedSeasons())[0][0];
+            jest.spyOn(component, 'quickStartAction').mockImplementation(() =>
+                loaded
+                    ? ({ disabled: false, action: { episode } } as never)
+                    : ({
+                          disabled: false,
+                          lazySeason: {
+                              id: 'season-2',
+                              video_id: '50001',
+                              episodes: [],
+                          },
+                      } as never)
+            );
+            const launch = jest.spyOn(component, 'onEpisodeClicked');
+            const start = component.playQuickStartEpisode();
+            expect(component.loadEpisodesForSeason).toHaveBeenCalledTimes(1);
+            expect(container.cancelRandomEpisodeCalls).toBe(1);
+            if (shuffleWhileLoading) {
+                container.randomEpisode.requestVersion.update((v) => v + 1);
+            }
+            loaded = true;
+            release();
+            await start;
+            await settleStart();
+
+            expect(launch).toHaveBeenCalledTimes(shuffleWhileLoading ? 0 : 1);
+            expect(container.cancelRandomEpisodeCalls).toBe(
+                shuffleWhileLoading ? 1 : 2
+            );
+        }
+    );
+
     it('fullscreen season selection cancels shuffle without moving the detail list', async () => {
         serialSeasonsResource.update((seasons) => [
             ...seasons,

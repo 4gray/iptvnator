@@ -102,11 +102,17 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
         fixture.detectChanges();
 
+        const before = component.randomEpisode.requestVersion();
+        let requestedVersion = before;
+        component.seasonSelected.subscribe(() => {
+            requestedVersion = component.randomEpisode.requestVersion();
+        });
         // Total weight 2 (1 loaded episode + season 2 at the loaded average).
         jest.spyOn(Math, 'random').mockReturnValue(0.9);
-        component.randomEpisode.play();
+        shuffleButton()!.click();
         fixture.detectChanges();
 
+        expect(requestedVersion).toBeGreaterThan(before);
         expect(component.selectedSeason()).toBe('2');
         expect(played).toEqual([]);
 

@@ -1112,6 +1112,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         if (quickStart.lazySeason) {
             this.seasonContainerRef()?.cancelRandomEpisode();
             const owner = this.seriesPlaybackOwnerKey();
+            const shuffleVersion =
+                this.seasonContainerRef()?.randomEpisode.requestVersion() ?? 0;
             const profile = capturePersonalScopeGuard();
             const current = () => {
                 try {
@@ -1119,7 +1121,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 } catch {
                     return false;
                 }
-                return this.seriesPlaybackOwnerKey() === owner;
+                return (
+                    this.seriesPlaybackOwnerKey() === owner &&
+                    (this.seasonContainerRef()?.randomEpisode.requestVersion() ??
+                        0) === shuffleVersion
+                );
             };
             await this.loadAndPlayVodSeriesSeason(
                 quickStart.lazySeason,

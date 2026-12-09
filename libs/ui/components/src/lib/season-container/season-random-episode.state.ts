@@ -28,6 +28,8 @@ export interface SeasonRandomEpisodeState {
      * toggle depends on.
      */
     readonly canPlay: Signal<boolean>;
+    /** Lets the host retire an older Play still hydrating a season. */
+    readonly requestVersion: Signal<number>;
     play(): void;
     /** The host calls this when accepting a newer playback intent. */
     cancel(): void;
@@ -45,6 +47,7 @@ export function createSeasonRandomEpisodeState(
     sources: SeasonRandomEpisodeSources
 ): SeasonRandomEpisodeState {
     const pending = signal<{ seasonKey: string } | null>(null);
+    const requestVersion = signal(0);
 
     effect(() => {
         const waiting = pending();
@@ -74,6 +77,7 @@ export function createSeasonRandomEpisodeState(
     });
 
     function play(): void {
+        requestVersion.update((version) => version + 1);
         const pick = pickRandomEpisodeOrSeason(
             sources.seasons(),
             sources.unloadedSeasonKeys()
@@ -105,6 +109,7 @@ export function createSeasonRandomEpisodeState(
                     (episodes) => (episodes?.length ?? 0) > 0
                 )
         ),
+        requestVersion: requestVersion.asReadonly(),
         play,
         cancel() {
             pending.set(null);
