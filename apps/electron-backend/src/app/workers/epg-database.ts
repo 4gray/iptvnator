@@ -26,6 +26,8 @@ export class EpgDatabase {
     private readonly knownChannelIds = new Set<string>();
     private readonly insertChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
+    private readonly insertChannelNameStmt: BetterSqlite3.Statement;
+    private readonly deleteChannelNamesStmt: BetterSqlite3.Statement;
     private readonly archiveChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
@@ -71,6 +73,15 @@ export class EpgDatabase {
                 updated_at = excluded.updated_at,
                 write_order = excluded.write_order
         `);
+        this.insertChannelNameStmt = this.db.prepare(`
+            INSERT OR IGNORE INTO epg_channel_names
+                (channel_id, source_url, display_name)
+            VALUES (?, ?, ?)
+        `);
+        this.deleteChannelNamesStmt = this.db.prepare(
+            'DELETE FROM epg_channel_names WHERE source_url = ?'
+        );
+
         this.archiveChannelSourcesStmt = this.db.prepare(`
             UPDATE epg_channel_sources SET updated_at = NULL
             WHERE source_url = ? AND updated_at IS NOT NULL
@@ -124,24 +135,16 @@ export class EpgDatabase {
     ): void {
         const applyBatch = (batch: ParsedChannel[]) => {
             if (refreshSource) {
-                this.db
-                    .prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup')
-                    .run();
+                this.db.prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup').run();
                 const cutoff = new Date();
                 cutoff.setUTCHours(0, 0, 0, 0);
                 cutoff.setUTCDate(cutoff.getUTCDate() - 7);
                 const archiveCutoff = cutoff.getTime() / 1000;
                 this.archiveChannelSourcesStmt.run(sourceUrl);
-                restoreSurvivingChannelMetadata(
-                    this.db,
-                    sourceUrl,
-                    archiveCutoff
-                );
-                this.db.prepare(expireProgrammesSql).run({
-                    sourceUrl,
-                    archiveCutoff,
-                });
+                restoreSurvivingChannelMetadata(this.db, sourceUrl, archiveCutoff);
+                this.db.prepare(expireProgrammesSql).run({ sourceUrl, archiveCutoff });
                 this.deleteExpiredChannelSourcesStmt.run(sourceUrl);
+                this.deleteChannelNamesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
             }
@@ -167,6 +170,21 @@ export class EpgDatabase {
                     sourceUrl,
                     channel.id
                 );
+                const displayNames = new Set(
+                    (channel.displayName ?? [])
+                        .map(({ value }) => value.trim())
+                        .filter(Boolean)
+                );
+                if (!displayNames.size) displayNames.add(displayName.trim());
+                for (const name of displayNames) {
+                    if (name) {
+                        this.insertChannelNameStmt.run(
+                            channel.id,
+                            sourceUrl,
+                            name
+                        );
+                    }
+                }
                 this.knownChannelIds.add(channel.id);
             }
         };
@@ -337,6 +355,7 @@ export class EpgDatabaseClearOperation {
         this.db.exec('BEGIN');
         try {
             this.db.exec('DELETE FROM epg_programs');
+            this.db.exec('DELETE FROM epg_channel_names');
             this.db.exec('DELETE FROM epg_channel_sources');
             this.db.exec('DELETE FROM epg_channels');
             this.db.exec('COMMIT');
@@ -358,6 +377,7 @@ export class EpgDatabaseSourceClearOperation {
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
+        this.db.pragma('foreign_keys = ON');
         this.db.pragma('busy_timeout = 5000');
 
         this.deleteProgramsForSourceStmt = this.db.prepare(`
@@ -389,6 +409,9 @@ export class EpgDatabaseSourceClearOperation {
             // Capture affected IDs while removed-source provenance still exists.
             restoreSurvivingChannelMetadata(this.db, url);
             this.deleteProgramsForSourceStmt.run(url);
+            this.db
+                .prepare('DELETE FROM epg_channel_names WHERE source_url = ?')
+                .run(url);
             this.db
                 .prepare('DELETE FROM epg_channel_sources WHERE source_url = ?')
                 .run(url);
