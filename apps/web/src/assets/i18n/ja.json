@@ -1885,6 +1885,13 @@
             "RECORDING": "録画中",
             "INTERRUPTED": "中断"
         },
+        "ERROR_REASON": {
+            "NETWORK": "接続が中断されました。再試行して続行してください。",
+            "RESTART": "IPTVnator の終了時に停止しました。再試行して続行してください。",
+            "STORAGE": "ダウンロードフォルダーに書き込めませんでした。空き容量とアクセス権を確認してください。",
+            "SOURCE": "ソースがこのファイルを拒否しました。",
+            "GENERIC": "ダウンロードを完了できませんでした。再試行するか、削除してください。"
+        },
         "ACTIVE_COUNT": "{{count}} 件が進行中",
         "TRACKED_DOWNLOADS": "管理中のダウンロード",
         "CLEAR_FINISHED": "完了済みを消去",

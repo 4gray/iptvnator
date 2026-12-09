@@ -1,4 +1,6 @@
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/scales';
+@use 'download-status-tag' as status-tag;
 
 :host {
     display: block;
@@ -17,7 +19,7 @@
         gap: var(--app-space-2);
         margin: 0 0 var(--app-space-2-5);
         padding: 0 var(--app-space-0-5);
-        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        color: var(--app-heading-color);
         font-size: var(--app-text-xl);
         font-weight: 600;
         letter-spacing: -0.012em;
@@ -27,13 +29,8 @@
     &__list {
         display: grid;
         overflow: hidden;
-        border: 1px solid
-            color-mix(
-                in srgb,
-                var(--app-separator, var(--mat-sys-outline-variant)) 78%,
-                transparent
-            );
-        border-radius: 14px;
+        border: 1px solid var(--app-separator);
+        border-radius: var(--app-radius-xl);
         background: var(--app-widget-bg);
     }
 
@@ -41,17 +38,12 @@
         display: grid;
         grid-template-columns: 86px minmax(0, 1fr) auto;
         align-items: center;
-        gap: 14px;
+        gap: var(--app-space-3);
         min-width: 0;
-        padding: var(--app-space-3) 14px;
+        padding: var(--app-space-3);
 
         & + & {
-            border-top: 1px solid
-                color-mix(
-                    in srgb,
-                    var(--app-separator, var(--mat-sys-outline-variant)) 64%,
-                    transparent
-                );
+            border-top: 1px solid var(--app-separator);
         }
 
         &--pending {
@@ -63,13 +55,8 @@
             }
         }
 
+        // The status tag marks the row; the row itself keeps its surface.
         &--attention {
-            background: color-mix(
-                in srgb,
-                var(--mat-sys-tertiary-container) 18%,
-                var(--mat-sys-surface-container-low)
-            );
-
             .recording-queue__artwork {
                 filter: saturate(0.42);
             }
@@ -84,9 +71,9 @@
         overflow: hidden;
         padding: 0;
         border: 0;
-        border-radius: 9px;
-        background: var(--mat-sys-surface-container-highest);
-        color: var(--mat-sys-on-surface-variant);
+        border-radius: var(--app-radius-md);
+        background: var(--app-neutral-tag-surface);
+        color: var(--app-muted-color);
         cursor: pointer;
         transition:
             transform 140ms ease,
@@ -103,7 +90,7 @@
 
         &:hover:not(:disabled) {
             transform: translateY(-1px);
-            box-shadow: var(--mat-sys-level1);
+            box-shadow: var(--app-elev-2);
         }
     }
 
@@ -112,12 +99,7 @@
         width: 100%;
         height: 100%;
         place-items: center;
-        background: color-mix(
-            in srgb,
-            var(--mat-sys-primary-container) 44%,
-            var(--mat-sys-surface-container-highest)
-        );
-        color: var(--mat-sys-on-primary-container);
+        color: var(--app-muted-color);
     }
 
     &__content {
@@ -139,29 +121,23 @@
         padding: 0;
         border: 0;
         background: none;
-        color: var(--mat-sys-on-surface);
+        color: var(--app-heading-color);
         font: inherit;
-        font-weight: 600;
+        @include scales.title(1.3);
         text-align: start;
         text-overflow: ellipsis;
         white-space: nowrap;
         cursor: pointer;
 
         &:hover:not(:disabled) {
-            text-decoration: underline;
+            color: var(--app-selection-color);
         }
     }
 
     &__rec-chip {
-        display: inline-flex;
+        @include status-tag.tag(var(--app-status-live));
         flex: none;
-        align-items: center;
         gap: var(--app-space-1-5);
-        padding: var(--app-space-0-5) var(--app-space-2-5);
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--mat-sys-error) 16%, transparent);
-        color: var(--mat-sys-error);
-        font-size: var(--app-text-xs);
         font-variant-numeric: tabular-nums;
         font-weight: 700;
         letter-spacing: 0.04em;
@@ -171,22 +147,15 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--mat-sys-error);
+        background: var(--app-status-live);
         animation: recording-queue-pulse 1.4s ease-in-out infinite;
     }
 
     &__warn-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        color: var(--mat-sys-on-tertiary-container);
-        font-size: var(--app-text-sm);
-        font-weight: 600;
+        @include status-tag.tag(var(--app-status-danger));
 
-        mat-icon {
-            width: 16px;
-            height: 16px;
-            font-size: 16px;
+        &--missing {
+            @include status-tag.tag(var(--app-status-warning));
         }
     }
 
@@ -195,18 +164,19 @@
         flex-wrap: wrap;
         align-items: center;
         gap: var(--app-space-1) var(--app-space-3);
-        color: var(--mat-sys-on-surface-variant);
-        font-size: var(--app-text-sm);
+        color: var(--app-body-color);
+        font-size: var(--app-text-xs);
     }
 
     &__bytes {
+        @include scales.mono;
         font-variant-numeric: tabular-nums;
     }
 
     &__error {
         min-width: 0;
         max-width: 100%;
-        color: var(--mat-sys-error);
+        color: var(--app-status-danger);
         overflow-wrap: anywhere;
     }
 
@@ -217,16 +187,16 @@
         overflow: hidden;
         height: 3px;
         margin-top: var(--app-space-1);
-        border-radius: 2px;
-        background: color-mix(in srgb, var(--mat-sys-error) 18%, transparent);
+        border-radius: var(--app-radius-full);
+        background: color-mix(in srgb, var(--app-status-live) 18%, transparent);
 
         &::after {
             content: '';
             position: absolute;
             inset: 0;
             width: 32%;
-            border-radius: 2px;
-            background: var(--mat-sys-error);
+            border-radius: inherit;
+            background: var(--app-status-live);
             animation: recording-queue-slide 1.6s ease-in-out infinite;
         }
     }

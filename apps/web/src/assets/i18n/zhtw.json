@@ -1885,6 +1885,13 @@
             "RECORDING": "錄製中",
             "INTERRUPTED": "已中斷"
         },
+        "ERROR_REASON": {
+            "NETWORK": "連線已中斷。重試以繼續。",
+            "RESTART": "IPTVnator 關閉時已停止。重試以繼續。",
+            "STORAGE": "無法寫入下載資料夾。請檢查可用空間與權限。",
+            "SOURCE": "來源拒絕了此檔案。",
+            "GENERIC": "下載未能完成。請重試或將其移除。"
+        },
         "ACTIVE_COUNT": "{{count}} 個進行中",
         "TRACKED_DOWNLOADS": "追蹤的下載",
         "CLEAR_FINISHED": "清除已完成",

@@ -333,8 +333,12 @@ available after restart and after the source archive expires.
   focused offline detail. Both completed
   cards and their loading skeleton consume the global
   `--cover-grid-min-width` / `--cover-gap` tokens, so the Small, Medium, and
-  Large cover preference behaves like it does elsewhere in the app. All
-  surfaces use the existing `--app-*` and Material system tokens. Ready cards
+  Large cover preference behaves like it does elsewhere in the app. The
+  visual contract is the app's, not this feature's: surfaces, text, hover
+  and selection use `--app-*` tokens, statuses use `--app-status-*`, sizes
+  use the `--app-text-*`, `--app-space-*` and `--app-radius-*` scales, and
+  `--mat-sys-*` roles appear only inside Material component overrides (see
+  the UI guidelines' Downloads section). Ready cards
   do not repeat an Offline badge; source provenance is available at the top of
   their overflow menus. Header and recovery actions use the shared
   `app-controls` secondary buttons; queue and downloaded-episode actions use

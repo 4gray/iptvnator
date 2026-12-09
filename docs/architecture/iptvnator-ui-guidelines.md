@@ -121,6 +121,8 @@ the subsystem's document.
   `apps/web/src/app/settings/settings.component.scss`
 - Detail view shell styles:
   `libs/ui/styles/_detail-view.scss`
+- Downloads workspace (header, queue rows, ready cards, status tags):
+  `libs/portal/downloads/feature/src/lib/`, contract in the Downloads section
 
 ## Shared Tokens
 
@@ -1342,6 +1344,44 @@ toggle fill, in addition to capturing light/dark grid and list screenshots.
 Hero action edges use matching pixels from rendered screenshots with the border
 visible and transparent, retaining the artwork and gradient behind the button;
 flat ancestor-color compositing is only appropriate outside that layered hero.
+
+## Downloads
+
+The Downloads workspace (`libs/portal/downloads/feature`) is ordinary app
+chrome, not a feature-specific skin. Behaviour lives in the
+[download manager contract](download-manager.md); its look follows this
+document.
+
+- Header: the collection-page header (`.collection-header` in
+  `unified-collection-page.component.scss`): transparent, a `--app-separator`
+  hairline, `--app-space-2-5` / `--app-space-4` padding and a
+  `section-title` heading. The folder path is muted mono text, not a field.
+- Sections: the dashboard rail title (`.rail__title`) with an
+  `.app-count-badge`; queue rows sit in one bordered `--app-widget-bg`
+  panel with `--app-radius-xl`.
+- Ready cards follow the dashboard rail cards: `--app-radius-xl` artwork with
+  the widget-header border, a `card-title-type` title that turns
+  `--app-selection-color` on hover, and an episode chip tinted from the
+  selection color. No image zoom, no primary-tinted placeholder.
+- Status tags map one-to-one to status tokens, tinted with
+  `color-mix(in srgb, <token> 12%, transparent)` and the token as text:
+  queued and paused are neutral (`--app-neutral-tag-surface`), downloading is
+  `--app-status-info`, failed and canceled `--app-status-danger`, a missing
+  file `--app-status-warning`, and a recording in progress
+  `--app-status-live`. A row needing attention is marked by its tag, not by
+  a tinted row background.
+- Transfer progress is the house track (6px pill, `--app-progress-color`
+  fill) set through `mat.progress-bar-overrides`; recordings use
+  `--app-status-live` for the fill.
+- Byte counts and paths use `scales.mono` (`--app-font-mono`), skeletons the
+  shared `skeleton-shimmer` block, radii and spacing the `--app-radius-*`
+  and `--app-space-*` scales.
+- Download queue rows never show a raw `errorMessage` (it can hold paths,
+  URLs or system errors): the status tag and a translated reason from
+  `download-error-reason.ts` carry the failure.
+- Offline season tabs stay on the kit's segmented track rather than
+  `app-season-tabs`: they must render unknown season numbers and own their
+  tab/panel pairing.
 
 ## Settings Surfaces
 

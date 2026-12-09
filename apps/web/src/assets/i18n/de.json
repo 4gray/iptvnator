@@ -1885,6 +1885,13 @@
             "RECORDING": "Wird aufgenommen",
             "INTERRUPTED": "Unterbrochen"
         },
+        "ERROR_REASON": {
+            "NETWORK": "Die Verbindung wurde unterbrochen. Erneut versuchen, um fortzufahren.",
+            "RESTART": "Beim Beenden von IPTVnator angehalten. Erneut versuchen, um fortzufahren.",
+            "STORAGE": "Schreiben in den Download-Ordner nicht möglich. Freien Speicher und Berechtigungen prüfen.",
+            "SOURCE": "Die Quelle hat diese Datei abgelehnt.",
+            "GENERIC": "Der Download konnte nicht abgeschlossen werden. Erneut versuchen oder entfernen."
+        },
         "ACTIVE_COUNT": "{{count}} aktiv",
         "TRACKED_DOWNLOADS": "Überwachte Downloads",
         "CLEAR_FINISHED": "Abgeschlossene löschen",

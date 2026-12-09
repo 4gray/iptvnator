@@ -1885,6 +1885,13 @@
             "RECORDING": "Kaydediliyor",
             "INTERRUPTED": "Kesildi"
         },
+        "ERROR_REASON": {
+            "NETWORK": "Bağlantı kesildi. Devam etmek için yeniden deneyin.",
+            "RESTART": "IPTVnator kapatılırken durduruldu. Devam etmek için yeniden deneyin.",
+            "STORAGE": "İndirme klasörüne yazılamadı. Boş alanı ve izinleri kontrol edin.",
+            "SOURCE": "Kaynak bu dosyayı reddetti.",
+            "GENERIC": "İndirme tamamlanamadı. Yeniden deneyin veya kaldırın."
+        },
         "ACTIVE_COUNT": "{{count}} etkin",
         "TRACKED_DOWNLOADS": "İzlenen indirmeler",
         "CLEAR_FINISHED": "Tamamlananları temizle",

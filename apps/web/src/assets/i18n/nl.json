@@ -1885,6 +1885,13 @@
             "RECORDING": "Opnemen",
             "INTERRUPTED": "Onderbroken"
         },
+        "ERROR_REASON": {
+            "NETWORK": "De verbinding is onderbroken. Probeer opnieuw om door te gaan.",
+            "RESTART": "Gestopt toen IPTVnator werd gesloten. Probeer opnieuw om door te gaan.",
+            "STORAGE": "Kan niet naar de downloadmap schrijven. Controleer de vrije ruimte en de rechten.",
+            "SOURCE": "De bron heeft dit bestand geweigerd.",
+            "GENERIC": "De download kon niet worden voltooid. Probeer opnieuw of verwijder hem."
+        },
         "ACTIVE_COUNT": "{{count}} actief",
         "TRACKED_DOWNLOADS": "Bijgehouden downloads",
         "CLEAR_FINISHED": "Voltooide downloads wissen",

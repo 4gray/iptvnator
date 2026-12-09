@@ -1885,6 +1885,13 @@
             "RECORDING": "Nagrywanie",
             "INTERRUPTED": "Przerwane"
         },
+        "ERROR_REASON": {
+            "NETWORK": "Połączenie zostało przerwane. Ponów, aby kontynuować.",
+            "RESTART": "Zatrzymano przy zamykaniu IPTVnator. Ponów, aby kontynuować.",
+            "STORAGE": "Nie można zapisać w folderze pobierania. Sprawdź wolne miejsce i uprawnienia.",
+            "SOURCE": "Źródło odrzuciło ten plik.",
+            "GENERIC": "Nie udało się dokończyć pobierania. Ponów lub usuń."
+        },
         "ACTIVE_COUNT": "{{count}} aktywnych",
         "TRACKED_DOWNLOADS": "Śledzone pobrania",
         "CLEAR_FINISHED": "Wyczyść zakończone pobrania",
