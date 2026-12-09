@@ -30,6 +30,10 @@ import {
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
 import {
+    offlineArtworkLookup,
+    offlineArtworkUrl,
+} from '../download-offline-artwork';
+import {
     buildDownloadOfflineDetail,
     type DownloadOfflineSeason,
 } from './download-offline-detail.viewmodel';
@@ -159,12 +163,19 @@ export class DownloadOfflineDetailComponent {
         () => this.metadata()?.title?.trim() || this.currentItem()?.title || ''
     );
     readonly description = computed(() => this.metadata()?.plot?.trim());
-    readonly posterUrl = computed(
-        () =>
-            this.metadata()?.posterUrl?.trim() ||
-            this.currentItem()?.posterUrl?.trim()
+    /** Cached artwork across every row; snapshots keep remote URLs. */
+    private readonly artwork = computed(() =>
+        offlineArtworkLookup(this.downloadsService.downloads())
     );
-    readonly backdropUrl = computed(() => this.metadata()?.backdropUrl?.trim());
+    readonly posterUrl = computed(() =>
+        offlineArtworkUrl(
+            this.metadata()?.posterUrl?.trim() || this.currentItem()?.posterUrl,
+            this.artwork()
+        )
+    );
+    readonly backdropUrl = computed(() =>
+        offlineArtworkUrl(this.metadata()?.backdropUrl, this.artwork())
+    );
     readonly genres = computed(() =>
         (this.metadata()?.genres ?? [])
             .map((genre) => genre.trim())
@@ -175,9 +186,11 @@ export class DownloadOfflineDetailComponent {
     readonly creators = computed(() =>
         boundedOfflinePeople(this.metadata()?.creators)
     );
-    readonly castMembers = computed(() => offlinePeopleAsCast(this.cast()));
+    readonly castMembers = computed(() =>
+        offlinePeopleAsCast(this.cast(), this.artwork())
+    );
     readonly creatorMembers = computed(() =>
-        offlinePeopleAsCast(this.creators())
+        offlinePeopleAsCast(this.creators(), this.artwork())
     );
     readonly castNames = computed(() =>
         this.cast().map((person) => person.name)
