@@ -116,23 +116,25 @@ for (const size of sizes.filter(
                 const neighbor = seed.mainWindow
                     .getByTestId('channel-item')
                     .nth(1);
-                await neighbor.hover();
-                await neighbor.locator('.favorite-button').click();
-                await expect
-                    .poll(
-                        async () =>
-                            (
-                                await database(
-                                    seed.electronApp,
-                                    join(template, 'databases/iptvnator.db')
-                                )
-                            ).favorites.length,
-                        { timeout: 30000 }
-                    )
-                    .toBe(1);
                 await expect
                     .poll(() => control(seed.electronApp, 'idle'))
                     .toBe(true);
+                const seedPath = join(template, 'databases/iptvnator.db');
+                const seeded = await database(seed.electronApp, seedPath);
+                await neighbor.hover();
+                // Confirm the seed write before opening the diagnostic connection.
+                // Concurrent seed polling can race SQLite WAL/mmap work on macOS.
+                await measureMutation(
+                    seed.electronApp,
+                    seed.mainWindow,
+                    neighbor.locator('.favorite-button'),
+                    seeded.id,
+                    'add'
+                );
+                assert.equal(
+                    (await database(seed.electronApp, seedPath)).favorites.length,
+                    1
+                );
             } finally {
                 await closeElectronAppAndConfirmExit(seed);
             }
