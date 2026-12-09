@@ -15,9 +15,9 @@ pnpm nx show projects --withTarget e2e
 
 When a PR event does not start checks for the current head, dispatch CI and E2E
 with `gh workflow run ci.yml --ref <branch>` and
-`gh workflow run e2e-tests.yaml --ref <branch>`. CodeQL also supports
-`gh workflow run codeql-analysis.yml --ref <branch>`; this analyzes the selected
-branch commit instead of the PR merge commit. Verify each run's head SHA before
+`gh workflow run e2e-tests.yaml --ref <branch>`. CodeQL does not run on pull
+requests (only on `master` pushes and weekly); to analyze a branch before
+merging, run `gh workflow run codeql-analysis.yml --ref <branch>`. Verify each run's head SHA before
 using its result as evidence. Docker validation can use
 `gh workflow run docker.yml --ref <branch> -f push=false`.
 
@@ -41,13 +41,18 @@ on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
 `tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
 unit-test-only PRs (outside `apps/*-e2e/`), plus the known local tooling below.
-Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
-E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
-window/chrome shell, shortcut, or capability adapters (or diffs referencing
-OS-specific desktop branches), native/embedded-mpv, root build/lockfile
-configs, E2E workflows/fixtures, or carrying the `cross-platform-e2e` label run
-the full Ubuntu/macOS/Windows matrix and Windows hosted-server smoke. Master
-pushes and manual E2E dispatches always run the full cross-platform matrix.
+Every other PR runs Ubuntu Electron E2E and sharded Web Chromium E2E. Only the
+`cross-platform-e2e` label adds the macOS/Windows shards and the Windows
+hosted-server smoke to a PR; apply it and re-run `Fast gates`. For PRs touching
+Electron main, SQLite/database, `web-backend`, desktop window/chrome shell,
+shortcut, or capability adapters (or diffs referencing OS-specific desktop
+branches), native/embedded-mpv, root build/lockfile configs, or E2E
+workflows/fixtures, the scope step prints a notice recommending the label; it
+does not select the matrix by itself. Master pushes and manual E2E dispatches
+run the full cross-platform matrix. Master pushes share one concurrency group
+without cancellation, so during a burst of merges the run in progress finishes
+and only the newest pending commit is tested next; CI (lint, unit) still runs
+for every master commit.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
 
@@ -64,10 +69,11 @@ Lint, typechecks and tooling tests remain enabled; master and manual runs retain
 their existing behavior. Regression fixtures run through `packaging:test`.
 
 Packaging stays independent to protect rolling draft publication from CI
-cancellation. Selected packaging PRs run affected lint and entry-point
-typechecks before their matrix; selection and manual packaging are documented
-in [Release pipeline](release-pipeline.md#rolling-test-drafts). CodeQL retains
-its independent trigger (skipping docs/i18n-only paths), and Docker PR builds
+cancellation. PRs are packaged only with the `package-build` label; labeled PRs
+run affected lint and entry-point typechecks before their matrix. Selection and
+manual packaging are documented
+in [Release pipeline](release-pipeline.md#rolling-test-drafts). CodeQL runs on
+`master` pushes (skipping docs/i18n-only paths) and weekly, and Docker PR builds
 trigger on Docker, `web-backend` (including its `libs/shared/**`,
 `libs/tv/util/**`, and `apps/tv-setup/**` inputs), dependency, and build-script
 changes while `master` and tag pushes always build and publish multi-arch
@@ -443,9 +449,9 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential): three shards on Ubuntu, three
 on macOS, and four on Windows.
-On pull requests that do not touch desktop/backend/native/build inputs (and do
-not carry the `cross-platform-e2e` label), CI runs only the three Ubuntu shards
-and summarizes Ubuntu; cross-platform PRs, `master` pushes, and default manual
+On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
+the three Ubuntu shards
+and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual
 dispatches run and summarize all three operating systems.
 Windows uses the additional shard to keep slower runners within the existing
 30-minute job limit, including setup; each shard still uses one worker and

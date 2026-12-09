@@ -297,8 +297,8 @@ gh run cancel "$run_id" --repo "$repository"
 ```
 
 This cancels a whole workflow run, not an individual step. Allow only the CI
-validation workflow (`ci.yml`, including its reusable E2E jobs) and CodeQL
-(`codeql-analysis.yml`) under this procedure. Never cancel master/push, tag,
+validation workflow (`ci.yml`, including its reusable E2E jobs)
+under this procedure. Never cancel master/push, tag,
 release, deployment, package/image/APK publication, manual runs, or another PR.
 In particular, `build-and-make.yaml` publishes rolling drafts even on PRs and
 is outside this rule. Do not use `--force` or cancel every run on a branch.
