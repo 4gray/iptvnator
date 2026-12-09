@@ -134,7 +134,7 @@ export function createSettingsForm(
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
-        collectionScope: 'all' as CollectionScopeSetting,
+        collectionScope: 'switch' as CollectionScopeSetting,
         ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
@@ -296,7 +296,7 @@ export function createSettingsFromFormValue(
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
         collectionScope:
-            value.collectionScope === 'switch' ? 'switch' : 'all',
+            value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:

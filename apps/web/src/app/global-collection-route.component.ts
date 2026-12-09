@@ -34,6 +34,7 @@ import {
     WatchedHistoryComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
+    CollectionScope,
     PortalProvider,
     queryParamSignal,
     SeriesResumeTarget,
@@ -237,6 +238,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 [enableFavoriteFolders]="mode() === 'favorites'"
                 [playlistId]="collectionPlaylistId()"
                 [portalType]="collectionPortalType()"
+                [defaultScope]="effectiveDefaultScope()"
                 [showWatchedTab]="isRecent()"
                 (watchedTabSelected)="selectWatchedTab($event)"
                 [alternateContent]="watchedExpanded() ? watchedFull : null"
@@ -341,6 +343,13 @@ export class GlobalCollectionRouteComponent {
         ),
         items: computed(() => this.collection()?.scopedItems() ?? EMPTY_ITEMS),
     });
+    readonly defaultScope = input<CollectionScope | undefined>(undefined);
+    /** Favorites open on the active source; Recently viewed on every source. */
+    readonly effectiveDefaultScope = computed<CollectionScope>(() =>
+        !this.isRecent() && this.collectionPlaylistId()
+            ? 'playlist'
+            : (this.defaultScope() ?? 'all')
+    );
     /** Remove names the history row itself, not the series it shows as. */
     protected readonly watchedRow = watchedHistoryRow;
 

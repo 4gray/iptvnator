@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -34,10 +35,7 @@ import {
 } from '@iptvnator/m3u-state';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject } from 'rxjs';
-import {
-    CollectionScopeSetting,
-    PlaylistMeta,
-} from '@iptvnator/shared/interfaces';
+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
@@ -86,7 +84,11 @@ class StubUnifiedGridTabComponent {
 
 @Component({
     template: `
-        <app-unified-collection-page [mode]="mode" [portalType]="portalType">
+        <app-unified-collection-page
+            [mode]="mode"
+            [portalType]="portalType"
+            [defaultScope]="defaultScope"
+        >
             <ng-template
                 unifiedCollectionDetail
                 let-item
@@ -105,6 +107,7 @@ class StubUnifiedGridTabComponent {
 class HostUnifiedCollectionPageComponent {
     mode: 'favorites' | 'recent' = 'favorites';
     portalType?: string;
+    defaultScope: CollectionScope | undefined = 'all';
 
     @ViewChild(UnifiedCollectionPageComponent)
     pageComponent?: UnifiedCollectionPageComponent;
@@ -142,7 +145,6 @@ describe('UnifiedCollectionPageComponent', () => {
     >;
     const playlistsLoaded = signal(false);
     const playlists = signal<PlaylistMeta[]>([]);
-    const settingsScope = signal<CollectionScopeSetting>('all');
     const favoritesData = {
         isXtreamFavorite: jest.fn().mockResolvedValue(true),
         addFavorite: jest.fn().mockResolvedValue(undefined),
@@ -203,7 +205,6 @@ describe('UnifiedCollectionPageComponent', () => {
     }
 
     beforeEach(async () => {
-        settingsScope.set('all');
         playlistsLoaded.set(false);
         playlists.set([]);
         jest.clearAllMocks();
@@ -287,7 +288,7 @@ describe('UnifiedCollectionPageComponent', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { collectionScope: settingsScope },
+                    useValue: { collectionScope: signal('switch') },
                 },
                 {
                     provide: UnifiedFavoritesDataService,
@@ -329,6 +330,7 @@ describe('UnifiedCollectionPageComponent', () => {
         window.history.replaceState({}, document.title);
         fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
         fixture.componentRef.setInput('mode', 'favorites');
+        fixture.componentRef.setInput('defaultScope', 'all');
     });
 
     it.each([
@@ -405,7 +407,7 @@ describe('UnifiedCollectionPageComponent', () => {
         });
         setRouteParams({ id: 'playlist-1' });
         fixture.componentRef.setInput('portalType', 'xtream');
-        settingsScope.set('switch');
+        fixture.componentRef.setInput('defaultScope', 'playlist');
         fixture.detectChanges();
 
         expect(new Set(loadingRowsCompact())).toEqual(new Set([false]));
@@ -441,11 +443,11 @@ describe('UnifiedCollectionPageComponent', () => {
         );
     });
 
-    it('starts the header switch on the open source when Settings asks for it', async () => {
+    it('prefers the route default scope over the persisted collection scope', async () => {
         setRouteParams({ id: 'playlist-1' });
         playlistsLoaded.set(true);
         fixture.componentRef.setInput('portalType', 'm3u');
-        settingsScope.set('switch');
+        fixture.componentRef.setInput('defaultScope', 'playlist');
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -453,19 +455,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(favoritesData.getFavorites).toHaveBeenCalledTimes(1);
         expect(favoritesData.getFavorites).toHaveBeenLastCalledWith(
             'playlist',
-            'playlist-1',
-            'm3u'
-        );
-    });
-
-    it('keeps every source while one is open when Settings says all', async () => {
-        setRouteParams({ id: 'playlist-1' });
-        playlistsLoaded.set(true);
-        fixture.componentRef.setInput('portalType', 'm3u');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(favoritesData.getFavorites).toHaveBeenLastCalledWith(
-            'all',
             'playlist-1',
             'm3u'
         );
@@ -487,6 +476,7 @@ describe('UnifiedCollectionPageComponent', () => {
         ]);
 
         fixture.componentRef.setInput('portalType', 'm3u');
+        fixture.componentRef.setInput('defaultScope', undefined);
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -510,6 +500,7 @@ describe('UnifiedCollectionPageComponent', () => {
         setRouteQueryParams({ scope: 'playlist' });
         playlistsLoaded.set(true);
         fixture.componentRef.setInput('portalType', 'm3u');
+        fixture.componentRef.setInput('defaultScope', undefined);
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -539,6 +530,7 @@ describe('UnifiedCollectionPageComponent', () => {
         playlistsLoaded.set(true);
         fixture.componentRef.setInput('mode', 'recent');
         fixture.componentRef.setInput('portalType', 'm3u');
+        fixture.componentRef.setInput('defaultScope', undefined);
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -993,7 +985,7 @@ describe('UnifiedCollectionPageComponent', () => {
         );
         restoredFixture.componentRef.setInput('mode', 'recent');
         restoredFixture.componentRef.setInput('portalType', 'stalker');
-        settingsScope.set('switch');
+        restoredFixture.componentRef.setInput('defaultScope', 'playlist');
 
         restoredFixture.detectChanges();
         await restoredFixture.whenStable();
@@ -1156,8 +1148,10 @@ describe('UnifiedCollectionPageComponent', () => {
             return fixture.nativeElement.querySelector('.collection-content');
         }
 
-        function scopeValue(): CollectionScope {
-            return fixture.componentInstance.scope();
+        function scopeToggleValue(): CollectionScope {
+            return fixture.debugElement
+                .query(By.css('.scope-toggle'))
+                .injector.get(MatButtonToggleGroup).value;
         }
 
         async function mountWithLiveItems(
@@ -1168,6 +1162,7 @@ describe('UnifiedCollectionPageComponent', () => {
             setRouteQueryParams({ scope });
             playlistsLoaded.set(true);
             fixture.componentRef.setInput('portalType', 'm3u');
+            fixture.componentRef.setInput('defaultScope', undefined);
             favoritesData.getFavorites.mockResolvedValueOnce(items);
 
             fixture.detectChanges();
@@ -1177,7 +1172,7 @@ describe('UnifiedCollectionPageComponent', () => {
             expect(fixture.componentInstance.isLoading()).toBe(false);
             expect(fixture.componentInstance.isReloading()).toBe(false);
             expect(liveTab()?.items()).toEqual(items);
-            expect(scopeValue()).toBe(scope);
+            expect(scopeToggleValue()).toBe(scope);
         }
 
         afterEach(() => {
@@ -1208,7 +1203,7 @@ describe('UnifiedCollectionPageComponent', () => {
             expect(liveTab()?.items()).toEqual([liveItem]);
             expect(liveTab()?.reloading()).toBe(false);
             expect(contentRegion().getAttribute('aria-busy')).toBe('true');
-            expect(scopeValue()).toBe('all');
+            expect(scopeToggleValue()).toBe('all');
 
             jest.advanceTimersByTime(COLLECTION_RELOAD_INDICATOR_DELAY_MS);
             fixture.detectChanges();
@@ -1299,7 +1294,7 @@ describe('UnifiedCollectionPageComponent', () => {
             fixture.componentInstance.onScopeChange('playlist');
             fixture.detectChanges();
 
-            expect(scopeValue()).toBe('playlist');
+            expect(scopeToggleValue()).toBe('playlist');
             expect(liveTab()?.items()).toEqual([liveItem, otherLiveItem]);
 
             fixture.componentInstance.clearAllCurrent();

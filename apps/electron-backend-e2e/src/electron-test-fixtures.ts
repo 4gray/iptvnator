@@ -1326,17 +1326,10 @@ export async function switchUnifiedCollectionScope(
     page: Page,
     scopeLabel: 'This source' | 'All sources'
 ): Promise<void> {
-    // The header has no scope toggle any more (the default lives in
-    // Settings), so set the `scope` query param the way a source's own
-    // "See all" link does, through the app router instead of a reload.
-    const scope = scopeLabel === 'This source' ? 'playlist' : 'all';
-    await page.evaluate((value) => {
-        const url = new URL(window.location.href);
-        url.searchParams.set('scope', value);
-        window.history.pushState({}, '', url);
-        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
-    }, scope);
-    await expect(page).toHaveURL(new RegExp(`[?&]scope=${scope}(?:&|$)`));
+    const toggleGroup = page.locator('.scope-toggle');
+
+    await expect(toggleGroup).toBeVisible();
+    await clickButtonToggleOption(toggleGroup, scopeLabel);
 }
 
 export async function switchUnifiedCollectionContent(

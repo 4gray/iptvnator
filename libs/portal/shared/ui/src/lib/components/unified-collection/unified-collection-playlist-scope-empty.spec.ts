@@ -51,8 +51,10 @@ describe('collection playlist-scope empty state', () => {
         removeFavorite: jest.fn(),
     };
     let fixture: ComponentFixture<UnifiedCollectionPageComponent>;
+    const collectionScope = signal<'switch' | 'all'>('switch');
 
     beforeEach(async () => {
+        collectionScope.set('switch');
         favoritesData.getFavorites.mockReset().mockResolvedValue([]);
         favoritesData.removeFavorite.mockReset();
         const paramMap = convertToParamMap({ id: 'playlist-1' });
@@ -96,7 +98,7 @@ describe('collection playlist-scope empty state', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { collectionScope: signal('switch') },
+                    useValue: { collectionScope },
                 },
                 {
                     provide: FavoriteChannelFoldersService,
@@ -139,6 +141,7 @@ describe('collection playlist-scope empty state', () => {
         fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
         fixture.componentRef.setInput('mode', 'favorites');
         fixture.componentRef.setInput('portalType', 'm3u');
+        fixture.componentRef.setInput('defaultScope', 'playlist');
     });
 
     async function render(): Promise<void> {
@@ -245,6 +248,19 @@ describe('collection playlist-scope empty state', () => {
                 ?.getAttribute('value')
         ).toBe('all');
         fixture.nativeElement.remove();
+    });
+
+    it('shows every source and no switch when Settings says always all', async () => {
+        collectionScope.set('all');
+        await render();
+
+        expect(favoritesData.getFavorites).toHaveBeenLastCalledWith(
+            'all',
+            expect.anything(),
+            'm3u'
+        );
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        expect(fixture.nativeElement.querySelector('.scope-toggle')).toBeNull();
     });
 
     it('shows it inside the live tab on folder-enabled Favorites, keeping the header', async () => {

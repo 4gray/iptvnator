@@ -219,6 +219,16 @@ test('@web @m3u @dash ClearKey reopens from recent and favorites collections', a
     ]) {
         // Full navigation also proves persisted channels survive a cold load.
         await page.goto(route);
+        if (route.startsWith('/workspace/global-')) {
+            const allPlaylists = page
+                .locator('.scope-toggle')
+                .getByRole('radio', { name: 'All sources' });
+            await allPlaylists.click();
+            // The global routes default to the active playlist's scope; make
+            // sure the toggle took before waiting for a row only "All
+            // playlists" can show, or a lost click surfaces as a missing row.
+            await expect(allPlaylists).toBeChecked();
+        }
         const collection = page.locator('app-unified-live-tab');
         await collection
             .locator('.channel-name')

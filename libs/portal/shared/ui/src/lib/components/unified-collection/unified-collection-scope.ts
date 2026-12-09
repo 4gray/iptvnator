@@ -34,15 +34,17 @@ export interface CollectionScopeState {
 
 /**
  * "This source" vs "All sources" for a collection. Settings (General >
- * Favorites and history) either always shows every source, the default, or
- * puts a "This source / All sources" switch in the header that starts on the
- * open source. The `scope` query param wins either way; with the switch, the
- * history entry the user came back to comes next.
+ * Favorites and history) either puts a "This source / All sources" switch in
+ * the header, the default, or always shows every source. The `scope` query
+ * param wins either way; the switch then starts on the history entry the user
+ * came back to, else the route's default, else the open source.
  * Must run in an injection context (the hosting component's field
  * initializer or constructor).
  */
 export function createCollectionScopeState(options: {
     playlistId: Signal<string | undefined>;
+    /** The route's starting point for the switch. */
+    defaultScope: Signal<CollectionScope | undefined>;
     historyScope: Signal<CollectionScope | undefined>;
 }): CollectionScopeState {
     const route = inject(ActivatedRoute);
@@ -55,9 +57,7 @@ export function createCollectionScopeState(options: {
         'scope',
         (value) => (value === 'all' || value === 'playlist' ? value : null)
     );
-    const switchable = computed(
-        () => settings.collectionScope?.() === 'switch'
-    );
+    const switchable = computed(() => settings.collectionScope?.() !== 'all');
     const showToggle = computed(() => Boolean(options.playlistId()));
 
     const scope = linkedSignal<CollectionScope>(() => {
@@ -67,7 +67,11 @@ export function createCollectionScopeState(options: {
 
         return (
             queryScope() ??
-            (switchable() ? (options.historyScope() ?? 'playlist') : 'all')
+            (switchable()
+                ? (options.historyScope() ??
+                  options.defaultScope() ??
+                  'playlist')
+                : 'all')
         );
     });
 

@@ -125,6 +125,7 @@ export const routes: Routes = [
                 path: 'global-favorites',
                 data: {
                     mode: 'favorites',
+                    defaultScope: 'all',
                 },
                 loadComponent: () =>
                     import('./global-collection-route.component').then(
@@ -135,6 +136,7 @@ export const routes: Routes = [
                 path: 'global-recent',
                 data: {
                     mode: 'recent',
+                    defaultScope: 'all',
                 },
                 loadComponent: () =>
                     import('./global-collection-route.component').then(

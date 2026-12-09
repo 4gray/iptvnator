@@ -65,7 +65,7 @@ describe('collection detail handoff loading', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: { collectionScope: signal('all') },
+                    useValue: { collectionScope: signal('switch') },
                 },
                 {
                     provide: WorkspaceViewCommandService,

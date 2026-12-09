@@ -1,4 +1,3 @@
-import { setCollectionScope } from './collection-page.helpers';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -100,8 +99,6 @@ for (const provider of providers) {
         });
 
         await globalFavorites.press('Enter');
-        await expect(page).toHaveURL(/\/workspace\/global-favorites/);
-        await setCollectionScope(page, 'playlist');
         const empty = page.locator(
             '[data-test-id="collection-playlist-scope-empty"]'
         );
@@ -129,11 +126,12 @@ for (const provider of providers) {
         ).toBeInViewport({ ratio: 1 });
         await allPlaylists.click();
         await expect(empty).toBeHidden();
+        await page.locator('.scope-toggle [value="playlist"] button').click();
+        await expect(empty).toBeVisible();
         await page
             .getByRole('link', { name: 'Recently viewed', exact: true })
             .press('Enter');
-        await expect(page).toHaveURL(/\/workspace\/global-recent/);
-        await setCollectionScope(page, 'playlist');
+        await page.locator('.scope-toggle [value="playlist"] button').click();
         await expect(empty).toBeVisible();
         await empty.hover();
         await page.mouse.wheel(0, 600);

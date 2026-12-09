@@ -31,6 +31,7 @@ describe('app routes', () => {
                         data: {
                             mode: 'favorites',
                             portalType: 'm3u',
+                            defaultScope: 'playlist',
                         },
                     },
                     {
@@ -38,6 +39,7 @@ describe('app routes', () => {
                         data: {
                             mode: 'recent',
                             portalType: 'm3u',
+                            defaultScope: 'playlist',
                         },
                     },
                     {
@@ -179,10 +181,12 @@ describe('app routes', () => {
         expect(favoritesRoute?.data).toEqual({
             mode: 'favorites',
             portalType: 'm3u',
+            defaultScope: 'playlist',
         });
         expect(recentRoute?.data).toEqual({
             mode: 'recent',
             portalType: 'm3u',
+            defaultScope: 'playlist',
         });
 
         expect(playerRoute).toBeDefined();
@@ -195,6 +199,7 @@ describe('app routes', () => {
 
         expect(globalRecentRoute?.data).toEqual({
             mode: 'recent',
+            defaultScope: 'all',
         });
         expect(typeof globalRecentRoute?.loadComponent).toBe('function');
     });

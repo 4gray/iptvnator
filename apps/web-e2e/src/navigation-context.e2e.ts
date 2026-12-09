@@ -92,8 +92,9 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
     await page
         .getByRole('link', { name: 'Global favorites', exact: true })
         .click();
-    // Settings default: every source, even while one is open.
-    await expect(page.locator('.scope-toggle')).toHaveCount(0);
+    const all = page.getByRole('radio', { name: /All sources/ });
+    await expect(all).toBeVisible();
+    await all.click();
     const search = page.locator(
         'app-workspace-shell-header input[type="search"]'
     );
@@ -106,6 +107,7 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
         'Synthetic Film B1'
     );
     await back(page).click();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
     await expect(card).toContainText('Synthetic Film B1');
     expect(
         await page.evaluate(() => history.state.collectionViewState)
@@ -115,8 +117,10 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
         'Synthetic Film B1'
     );
     await page.goBack();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
     await search.fill('');
     await expect(page).not.toHaveURL(/\?q=/);
     await page.reload();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
     await expect(card).toContainText('Synthetic Film B1');
 });

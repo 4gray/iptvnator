@@ -36,6 +36,7 @@ import {
     PortalDetailShellComponent,
 } from '@iptvnator/ui/components';
 import {
+    CollectionScope,
     clearNavigationStateKeys,
     CollectionContentType,
     isTypingInInput,
@@ -117,6 +118,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly playlistIdInput = input<string | undefined>(undefined, {
         alias: 'playlistId',
     });
+    /** Where the header switch starts (Settings: switch in the header). */
+    readonly defaultScope = input<CollectionScope>();
     readonly showWatchedTab = input(false);
     readonly watchedTabSelected = output<boolean>();
     readonly alternateContent = input<TemplateRef<unknown> | null>(null);
@@ -178,6 +181,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     private readonly scopeState = createCollectionScopeState({
         playlistId: this.playlistId,
+        defaultScope: this.defaultScope,
         historyScope: computed(() => this.viewStateHistory.current()?.scope),
     });
     readonly scope = this.scopeState.scope;

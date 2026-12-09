@@ -59,12 +59,12 @@ describe('Global watched history route', () => {
                         {
                             path: 'workspace/global-recent',
                             component: GlobalCollectionRouteComponent,
-                            data: { mode: 'recent' },
+                            data: { mode: 'recent', defaultScope: 'all' },
                         },
                         {
                             path: 'workspace/global-favorites',
                             component: GlobalCollectionRouteComponent,
-                            data: { mode: 'favorites' },
+                            data: { mode: 'favorites', defaultScope: 'all' },
                         },
                     ],
                     withComponentInputBinding()
@@ -132,12 +132,13 @@ describe('Global watched history route', () => {
         );
     });
 
-    it('leaves favorites when Watched is deselected', async () => {
+    it('keeps favorites playlist-scoped even with the watched query present', async () => {
         const harness = await RouterTestingHarness.create();
         const route = await harness.navigateByUrl(
             '/workspace/global-favorites?view=watched',
             GlobalCollectionRouteComponent
         );
+        expect(route.effectiveDefaultScope()).toBe('playlist');
         route.selectWatchedTab(false);
         expect(TestBed.inject(Router).url).toBe(
             '/workspace/global-favorites?view=watched'
@@ -347,7 +348,7 @@ describe('Global watched history route', () => {
             TestBed.inject(WorkspaceBackNavigationService).target()
         ).not.toBeNull();
     });
-    it('keeps a source-scoped view when opening Watched', async () => {
+    it('retains the source selected after opening Watched from all sources', async () => {
         TestBed.overrideProvider(PlaylistContextFacade, {
             useValue: {
                 activePlaylist: signal(otherSource),
@@ -382,7 +383,7 @@ describe('Global watched history route', () => {
             }))
         );
         const harness = await RouterTestingHarness.create(
-            '/workspace/global-recent?scope=playlist'
+            '/workspace/global-recent'
         );
         const settle = async () => {
             for (let turn = 0; turn < 15; turn++) {
@@ -401,11 +402,20 @@ describe('Global watched history route', () => {
         click('.content-toggle [value="watched"] button');
         await harness.fixture.whenStable();
         await settle();
-        expect(TestBed.inject(Router).url).toContain('scope=playlist');
+        expect(TestBed.inject(Router).url).toContain('scope=all');
+        click('.scope-toggle [value="playlist"] button');
+        await settle();
+        await harness.fixture.whenStable();
+        await settle();
         const page = harness.routeDebugElement?.query(
             By.directive(UnifiedCollectionPageComponent)
         )?.componentInstance as UnifiedCollectionPageComponent;
         expect(page.effectiveScope()).toBe('playlist');
+        expect(
+            root()
+                .querySelector('.scope-toggle [value="playlist"] button')
+                ?.getAttribute('aria-checked')
+        ).toBe('true');
         expect(getRecentItems).toHaveBeenLastCalledWith(
             'playlist',
             otherSource._id,

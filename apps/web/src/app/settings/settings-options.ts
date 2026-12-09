@@ -79,8 +79,8 @@ export const SETTINGS_COLLECTION_SCOPE_OPTIONS: readonly {
     value: CollectionScopeSetting;
     labelKey: string;
 }[] = [
-    { value: 'all', labelKey: 'SETTINGS.COLLECTION_SCOPE_ALL' },
     { value: 'switch', labelKey: 'SETTINGS.COLLECTION_SCOPE_SWITCH' },
+    { value: 'all', labelKey: 'SETTINGS.COLLECTION_SCOPE_ALL' },
 ];
 
 export const SETTINGS_STARTUP_BEHAVIOR_OPTIONS: StartupBehaviorOption[] = [
