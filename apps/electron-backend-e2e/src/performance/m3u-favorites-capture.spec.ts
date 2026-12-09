@@ -117,3 +117,33 @@ test('correlates renderer acknowledgement with the single write and rejects a di
         capture.stop();
     }
 });
+
+test('accepts a compact commit with zero catalog transfers, but still requires its acknowledgement', async () => {
+    const handlers = new Map();
+    const listeners = new Map();
+    const ipc = {
+        handle: (
+            name: string,
+            handler: (...args: unknown[]) => Promise<unknown>
+        ) => handlers.set(name, handler),
+        on: (name: string, handler: (...args: unknown[]) => void) =>
+            listeners.set(name, handler),
+    };
+    const capture = installCapture(ipc, {});
+    ipc.handle('DB_MUTATE_M3U_FAVORITES', async () => ({
+        _id: 'synthetic',
+        favorites: ['https://example.test/a'],
+    }));
+    capture.arm();
+    await handlers.get('DB_MUTATE_M3U_FAVORITES')(
+        { sender: { id: 1 } },
+        'synthetic',
+        { kind: 'add', url: 'https://example.test/a' }
+    );
+    assert.throws(() => validateCapture(capture.read(), 'synthetic'));
+    listeners.get('IPTVNATOR_DEBUG_TRACE_EVENT')(
+        { sender: { id: 1 } },
+        { method: 'dbMutateM3uFavorites', phase: 'success' }
+    );
+    assert.deepEqual(validateCapture(capture.stop(), 'synthetic'), []);
+});

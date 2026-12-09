@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import type { Capture } from './m3u-favorites-probe';
 import type { RendererProbe } from './m3u-favorites-renderer-probe';
-const { validateCapture } = createRequire(__filename)(
+const { validateCapture, isFavoriteWrite } = createRequire(__filename)(
     './m3u-favorites-capture.cjs'
 );
 export function m3uFavoriteMeasurement(
@@ -18,9 +18,7 @@ export function m3uFavoriteMeasurement(
         throw new Error('favorite-renderer-signals-missing');
     if (capture.calls.some((call) => call.start < renderer.click!))
         throw new Error('favorite-background-request');
-    const write = capture.calls.find(
-        (call) => call.channel === 'DB_UPSERT_APP_PLAYLIST'
-    )!;
+    const write = capture.calls.find((call) => isFavoriteWrite(call.channel))!;
     if (
         write.end < renderer.click ||
         capture.ack < renderer.click ||

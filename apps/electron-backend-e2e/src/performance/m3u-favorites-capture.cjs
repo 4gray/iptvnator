@@ -2,6 +2,12 @@
 const { performance } = require('node:perf_hooks');
 const now = () => performance.timeOrigin + performance.now();
 const KEY = '__m3uFavoritesCapture';
+const writeMethods = {
+    dbUpsertAppPlaylist: 'DB_UPSERT_APP_PLAYLIST',
+    dbMutateM3uFavorites: 'DB_MUTATE_M3U_FAVORITES',
+};
+const isFavoriteWrite = (channel) =>
+    Object.values(writeMethods).includes(channel);
 
 function fullPlaylists(value) {
     if (!value || typeof value !== 'object') return [];
@@ -16,9 +22,7 @@ function fullPlaylists(value) {
 function validateCapture(state, playlistId) {
     if (!state || state.errors.length)
         throw new Error('favorite-capture-error');
-    const writes = state.calls.filter(
-        (call) => call.channel === 'DB_UPSERT_APP_PLAYLIST'
-    );
+    const writes = state.calls.filter((call) => isFavoriteWrite(call.channel));
     if (
         writes.length !== 1 ||
         writes[0].playlistId !== playlistId ||
@@ -76,7 +80,7 @@ function installCapture(ipcMain, target = globalThis) {
                         }))
                     );
                     call.end = now();
-                    if (channel === 'DB_UPSERT_APP_PLAYLIST') {
+                    if (isFavoriteWrite(channel)) {
                         active.cpu = process.cpuUsage(active.cpuStart);
                         active.rssAfterCommit = process.memoryUsage().rss;
                         active.sampledPeakRss = Math.max(
@@ -95,14 +99,16 @@ function installCapture(ipcMain, target = globalThis) {
             }
         });
     ipcMain.on('IPTVNATOR_DEBUG_TRACE_EVENT', (event, payload) => {
-        if (!state || payload?.method !== 'dbUpsertAppPlaylist') return;
+        if (!state || !Object.hasOwn(writeMethods, payload?.method ?? ''))
+            return;
         if (payload.phase === 'success') {
-            const writes = state.calls.filter(
-                (call) => call.channel === 'DB_UPSERT_APP_PLAYLIST'
+            const writes = state.calls.filter((call) =>
+                isFavoriteWrite(call.channel)
             );
             if (
                 writes.length !== 1 ||
                 writes[0].senderId !== event.sender.id ||
+                writes[0].channel !== writeMethods[payload.method] ||
                 state.ack !== null
             ) {
                 state.errors.push('ambiguous-write-ack');
@@ -159,5 +165,11 @@ function installCapture(ipcMain, target = globalThis) {
     target[KEY] = api;
     return api;
 }
-module.exports = { KEY, fullPlaylists, installCapture, validateCapture };
+module.exports = {
+    KEY,
+    fullPlaylists,
+    installCapture,
+    validateCapture,
+    isFavoriteWrite,
+};
 if (process.versions.electron) installCapture(require('electron').ipcMain);

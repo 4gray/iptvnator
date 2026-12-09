@@ -2,9 +2,11 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, cpus, totalmem, release, loadavg } from 'node:os';
-import { join } from 'node:path';
+import { join, isAbsolute } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import {
+    electronMainPath,
     launchElectronApp,
     importM3uPlaylistFromNativeDialog,
     waitForM3uCatalog,
@@ -29,12 +31,37 @@ import {
     writeJourneyRunEntry,
 } from './journey-run';
 
-const launch = (directory: string) =>
+const baseMain = process.env['IPTVNATOR_M3U_FAVORITES_BASE_MAIN'];
+if (baseMain && !isAbsolute(baseMain))
+    throw new Error('Baseline main path must be absolute');
+const variants = (
+    baseMain
+        ? [
+              { id: 'base', entryPoint: baseMain },
+              { id: 'candidate', entryPoint: electronMainPath },
+          ]
+        : [{ id: 'candidate', entryPoint: electronMainPath }]
+).map((variant) => ({
+    ...variant,
+    artifactSha256: createHash('sha256')
+        .update(readFileSync(variant.entryPoint))
+        .digest('hex'),
+}));
+const journeyId = (
+    size: number,
+    action: string,
+    variant: (typeof variants)[number]
+) =>
+    `m3u-favorite-mutation-${size}-${action}${baseMain ? '-' + variant.id : ''}`;
+const launch = (directory: string, variant = variants[0]) =>
     launchElectronApp(directory, {
         args: ['-r', capturePath],
+        entryPoint: variant.entryPoint,
         environmentInheritance: 'runtime-only',
         env: {
             IPTVNATOR_TRACE_IPC: '1',
+            IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES:
+                process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] ?? '0',
             IPTVNATOR_TRACE_RENDERER_CONSOLE: '0',
         },
     });
@@ -73,10 +100,12 @@ for (const size of sizes.filter(
             osRelease: release(),
             loadAverageBefore: loadavg(),
         };
-        const records: Record<'add' | 'remove', JourneyIterationRecord[]> = {
-            add: [],
-            remove: [],
-        };
+        const results: Record<
+            string,
+            Record<'add' | 'remove', JourneyIterationRecord[]>
+        > = Object.fromEntries(
+            variants.map((variant) => [variant.id, { add: [], remove: [] }])
+        );
         let electronVersion = '';
         try {
             const seed = await launch(template);
@@ -112,144 +141,174 @@ for (const size of sizes.filter(
                 index < JOURNEY_WARMUP_ITERATIONS + JOURNEY_MEASURED_ITERATIONS;
                 index++
             ) {
-                const directory = join(root, `iteration-${index}`);
-                await cp(template, directory, { recursive: true });
-                const app = await launch(directory);
-                const dbPath = join(directory, 'databases/iptvnator.db');
-                try {
-                    electronVersion = await app.electronApp.evaluate(
-                        () => process.versions.electron
+                // Alternate order between rounds to avoid always giving one build the warm cache.
+                for (const variant of index % 2
+                    ? [...variants].reverse()
+                    : variants) {
+                    const records = results[variant.id];
+                    const directory = join(
+                        root,
+                        `iteration-${index}-${variant.id}`
                     );
-                    await disableGenericElectronFixtureProbes(app.mainWindow);
-                    await openSources(app.mainWindow);
-                    await sourceRowByTitle(
-                        app.mainWindow,
-                        'Synthetic Favorites'
-                    )
-                        .first()
-                        .click();
-                    await waitForM3uCatalog(app.mainWindow);
-                    await expect
-                        .poll(() => control(app.electronApp, 'idle'), {
-                            timeout: 30000,
-                        })
-                        .toBe(true);
-                    const before = await database(app.electronApp, dbPath);
-                    assert.equal(before.itemCount, size);
-                    assert.equal(before.favorites.length, 1);
-                    const item = app.mainWindow
-                        .getByTestId('channel-item')
-                        .first();
-                    await item.hover();
-                    const button = item.locator('.favorite-button');
-                    for (const action of ['add', 'remove'] as const) {
-                        const measurement = await measureMutation(
-                            app.electronApp,
+                    await cp(template, directory, { recursive: true });
+                    const app = await launch(directory, variant);
+                    const dbPath = join(directory, 'databases/iptvnator.db');
+                    try {
+                        electronVersion = await app.electronApp.evaluate(
+                            () => process.versions.electron
+                        );
+                        await disableGenericElectronFixtureProbes(
+                            app.mainWindow
+                        );
+                        await openSources(app.mainWindow);
+                        await sourceRowByTitle(
                             app.mainWindow,
-                            button,
-                            before.id,
-                            action
+                            'Synthetic Favorites'
+                        )
+                            .first()
+                            .click();
+                        await waitForM3uCatalog(app.mainWindow);
+                        await expect
+                            .poll(() => control(app.electronApp, 'idle'), {
+                                timeout: 30000,
+                            })
+                            .toBe(true);
+                        const before = await database(app.electronApp, dbPath);
+                        assert.equal(before.itemCount, size);
+                        assert.equal(before.favorites.length, 1);
+                        const item = app.mainWindow
+                            .getByTestId('channel-item')
+                            .first();
+                        await item.hover();
+                        const button = item.locator('.favorite-button');
+                        for (const action of ['add', 'remove'] as const) {
+                            const measurement = await measureMutation(
+                                app.electronApp,
+                                app.mainWindow,
+                                button,
+                                before.id,
+                                action
+                            );
+                            const after = await database(
+                                app.electronApp,
+                                dbPath
+                            );
+                            assert.equal(after.itemsHash, before.itemsHash);
+                            assert.equal(after.history, before.history);
+                            assert.deepEqual(
+                                after.favorites,
+                                action === 'add'
+                                    ? [
+                                          ...before.favorites,
+                                          'http://127.0.0.1/stream/240724/1',
+                                      ]
+                                    : before.favorites
+                            );
+                            const record: JourneyIterationRecord = {
+                                index,
+                                warmup: index < JOURNEY_WARMUP_ITERATIONS,
+                                pid: app.electronApp.process().pid!,
+                                ...measurement,
+                                evidence: {
+                                    ...measurement.evidence,
+                                    fixture,
+                                    variant,
+                                    killSwitch:
+                                        process.env[
+                                            'IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'
+                                        ] === '1',
+                                    machine,
+                                    before,
+                                    after,
+                                },
+                            };
+                            records[action].push(record);
+                            logJourneyIteration(
+                                journeyId(size, action, variant),
+                                record
+                            );
+                        }
+                        if (
+                            index ===
+                            JOURNEY_WARMUP_ITERATIONS +
+                                JOURNEY_MEASURED_ITERATIONS -
+                                1
+                        ) {
+                            const diagnostic = await walDiagnostic(
+                                app.electronApp,
+                                dbPath,
+                                join(root, `wal-diagnostic-${variant.id}.db`)
+                            );
+                            await test
+                                .info()
+                                .attach(
+                                    `wal-diagnostic-${size}-${variant.id}`,
+                                    {
+                                        body: JSON.stringify(
+                                            diagnostic,
+                                            null,
+                                            2
+                                        ),
+                                        contentType: 'application/json',
+                                    }
+                                );
+                            (
+                                records.remove.at(-1)!.evidence as Record<
+                                    string,
+                                    unknown
+                                >
+                            )['walDiagnostic'] = diagnostic;
+                        }
+                    } finally {
+                        await closeElectronAppAndConfirmExit(app);
+                    }
+                    // A fresh process verifies durable removal and preservation of the neighbor.
+                    const restarted = await launch(directory, variant);
+                    try {
+                        const persisted = await database(
+                            restarted.electronApp,
+                            dbPath
                         );
-                        const after = await database(app.electronApp, dbPath);
-                        assert.equal(after.itemsHash, before.itemsHash);
-                        assert.equal(after.history, before.history);
                         assert.deepEqual(
-                            after.favorites,
-                            action === 'add'
-                                ? [
-                                      ...before.favorites,
-                                      'http://127.0.0.1/stream/240724/1',
-                                  ]
-                                : before.favorites
+                            persisted.favorites,
+                            (
+                                records.remove.at(-1)!.evidence['before'] as {
+                                    favorites: string[];
+                                }
+                            ).favorites
                         );
-                        const record: JourneyIterationRecord = {
-                            index,
-                            warmup: index < JOURNEY_WARMUP_ITERATIONS,
-                            pid: app.electronApp.process().pid!,
-                            ...measurement,
-                            evidence: {
-                                ...measurement.evidence,
-                                fixture,
-                                machine,
-                                before,
-                                after,
-                            },
-                        };
-                        records[action].push(record);
-                        logJourneyIteration(
-                            `m3u-favorite-mutation-${size}-${action}`,
-                            record
+                        assert.equal(persisted.itemCount, size);
+                        assert.equal(
+                            persisted.itemsHash,
+                            (
+                                records.remove.at(-1)!.evidence['before'] as {
+                                    itemsHash: string;
+                                }
+                            ).itemsHash
                         );
+                    } finally {
+                        await closeElectronAppAndConfirmExit(restarted);
                     }
-                    if (
-                        index ===
-                        JOURNEY_WARMUP_ITERATIONS +
-                            JOURNEY_MEASURED_ITERATIONS -
-                            1
-                    ) {
-                        const diagnostic = await walDiagnostic(
-                            app.electronApp,
-                            dbPath,
-                            join(root, 'wal-diagnostic.db')
-                        );
-                        await test.info().attach(`wal-diagnostic-${size}`, {
-                            body: JSON.stringify(diagnostic, null, 2),
-                            contentType: 'application/json',
-                        });
-                        (
-                            records.remove.at(-1)!.evidence as Record<
-                                string,
-                                unknown
-                            >
-                        )['walDiagnostic'] = diagnostic;
-                    }
-                } finally {
-                    await closeElectronAppAndConfirmExit(app);
+                    await rm(directory, { recursive: true, force: true });
                 }
-                // A fresh process verifies durable removal and preservation of the neighbor.
-                const restarted = await launch(directory);
-                try {
-                    const persisted = await database(
-                        restarted.electronApp,
-                        dbPath
+            }
+            for (const variant of variants)
+                for (const action of ['add', 'remove'] as const) {
+                    const records = results[variant.id];
+                    await writeJourneyRunEntry(
+                        journeyId(size, action, variant),
+                        records[action],
+                        {
+                            workerQueueMs:
+                                'Not instrumented: main handler duration includes queue and worker work.',
+                            rendererPeakRss:
+                                'No renderer RSS sampling; main RSS is a 10 ms sample, not an exact peak.',
+                            walBytesWritten:
+                                'Normal-app WAL allocation is evidence only; isolated UPDATE diagnostic uses a copied database and explicit checkpoint settings.',
+                        },
+                        electronVersion
                     );
-                    assert.deepEqual(
-                        persisted.favorites,
-                        (
-                            records.remove.at(-1)!.evidence['before'] as {
-                                favorites: string[];
-                            }
-                        ).favorites
-                    );
-                    assert.equal(persisted.itemCount, size);
-                    assert.equal(
-                        persisted.itemsHash,
-                        (
-                            records.remove.at(-1)!.evidence['before'] as {
-                                itemsHash: string;
-                            }
-                        ).itemsHash
-                    );
-                } finally {
-                    await closeElectronAppAndConfirmExit(restarted);
                 }
-                await rm(directory, { recursive: true, force: true });
-            }
-            for (const action of ['add', 'remove'] as const) {
-                await writeJourneyRunEntry(
-                    `m3u-favorite-mutation-${size}-${action}`,
-                    records[action],
-                    {
-                        workerQueueMs:
-                            'Not instrumented: main handler duration includes queue and worker work.',
-                        rendererPeakRss:
-                            'No renderer RSS sampling; main RSS is a 10 ms sample, not an exact peak.',
-                        walBytesWritten:
-                            'Normal-app WAL allocation is evidence only; isolated UPDATE diagnostic uses a copied database and explicit checkpoint settings.',
-                    },
-                    electronVersion
-                );
-            }
         } finally {
             await rm(root, { recursive: true, force: true });
         }

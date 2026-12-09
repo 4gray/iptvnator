@@ -2159,6 +2159,17 @@ probe. A local macOS baseline is evidence only; it cannot change the Linux
 ratchet thresholds. Baseline instrumentation and the first optimization can
 share a PR with separate commits and a before/after table.
 
+For a paired comparison, set `IPTVNATOR_M3U_FAVORITES_BASE_MAIN` to the
+absolute `dist/apps/electron-backend/main.js` path of a separately installed
+and built baseline checkout. The candidate target builds its own version;
+both use the same probe and seed profile. Each warm-up/measured round launches
+both builds in alternating order; summary IDs gain `-base` / `-candidate` and
+include the main artifact hash/path. The probe recognizes either the legacy
+upsert acknowledgement or `DB_MUTATE_M3U_FAVORITES` plus its matching renderer
+success trace. Transfer counting and the click/quiet boundaries are unchanged.
+The ordinary one-build run can also exercise the kill switch by passing
+`IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES=1`.
+
 ## Adding a counter
 
 1. Produce the value from the built output or from a deterministic probe, not

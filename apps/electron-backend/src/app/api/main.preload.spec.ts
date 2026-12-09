@@ -189,6 +189,19 @@ describe('main preload DB IPC contract', () => {
         expect(new Set(workerChannels)).toEqual(new Set(DB_WORKER_OPERATIONS));
     });
 
+    it.each(['0', '1'])('advertises compact favorites according to the temporary kill switch (%s)', async (flag) => {
+        const previous = process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];
+        try {
+            process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] = flag;
+            jest.resetModules();
+            await import('./main.preload');
+            expect(getExposedApi().compactM3uFavoritesEnabled).toBe(flag !== '1');
+        } finally {
+            if (previous === undefined) delete process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];
+            else process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] = previous;
+        }
+    });
+
     it('advertises the guarded Xtream startup refresh protocol', () => {
         expect(getExposedApi().xtreamStartupRefreshVersion).toBe(1);
     });
