@@ -10,8 +10,8 @@ import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
  * DTS audio, which Chromium cannot decode — it tells the user once per
  * source instead of letting playback stay silent. When Embedded MPV is
  * available and the view can move this playback to it, the toast offers the
- * switch; the view saves the player and a VOD continues from the engine's
- * position.
+ * switch for this video only (the saved player stays) and a VOD continues
+ * from the engine's position.
  *
  * The notice belongs to the source it describes: a source change on the
  * element or the engine's teardown dismisses it and disarms its action.

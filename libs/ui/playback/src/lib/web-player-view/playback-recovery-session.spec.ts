@@ -44,7 +44,7 @@ describe('PlaybackRecoverySession', () => {
         expect(newBinding.generation).toBe(replacementBinding.generation + 2);
     });
 
-    it('drops only the temporary player when a saved player takes over', () => {
+    it('drops only the temporary player when a chosen player takes over', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');
         session.beginPlayback(InlinePlaybackPlayer.VideoJs);

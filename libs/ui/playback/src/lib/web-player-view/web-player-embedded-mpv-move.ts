@@ -2,6 +2,7 @@ import {
     computed,
     effect,
     InjectionToken,
+    linkedSignal,
     signal,
     untracked,
     type Signal,
@@ -21,25 +22,32 @@ interface PositionHandoff {
     reached: boolean;
 }
 
+/** Embedded MPV chosen from the notice for one video, not saved. */
+interface VideoPlayerChoice {
+    /** The saved player at the move; changing it ends the choice. */
+    readonly savedPlayer: VideoPlayer;
+}
+
 export interface WebPlayerEmbeddedMpvMoveDeps {
     readonly playback: Signal<ResolvedPortalPlayback>;
     readonly isLive: Signal<boolean>;
     /** The player the view renders now. */
     readonly player: Signal<VideoPlayer>;
     readonly playerOverride: Signal<VideoPlayer | null>;
+    /** Identifies the video; a new key ends the move's player choice. */
+    readonly sessionKey: Signal<string>;
     readonly recovery: PlaybackRecoverySession;
-    readonly settings: Pick<
-        InstanceType<typeof SettingsStore>,
-        'player' | 'updateSettings'
-    >;
+    readonly settings: Pick<InstanceType<typeof SettingsStore>, 'player'>;
 }
 
 /**
  * Moves the web player view's current playback to Embedded MPV in place, for
- * the silent-audio notice of its engines. Saving the player is what moves it,
- * so the move is offered only where the saved player governs this playback:
- * not for DASH or DRM sources, which hosts keep on Shaka engines, and not
- * while a host pins a player other than the saved one. A VOD continues from
+ * the silent-audio notice of its engines. The move applies to this video
+ * only: `selected` names Embedded MPV until the playback session key changes
+ * or the user changes the saved player, and the saved setting is untouched.
+ * It is offered only where the saved player governs this playback: not for
+ * DASH or DRM sources, which hosts keep on Shaka engines, and not while a
+ * host pins a player other than the saved one. A VOD continues from
  * the engine's position, handed to Embedded MPV for this playback object and
  * for the one Embedded MPV run the move starts: a later source, or a later
  * return to Embedded MPV through the settings, never inherits it.
@@ -48,6 +56,20 @@ export interface WebPlayerEmbeddedMpvMoveDeps {
  */
 export class WebPlayerEmbeddedMpvMove {
     private readonly handoff = signal<PositionHandoff | null>(null);
+    /** Reset by every new video, so returning to this one starts afresh. */
+    private readonly choice = linkedSignal<string, VideoPlayerChoice | null>({
+        source: () => this.deps.sessionKey(),
+        computation: () => null,
+    });
+
+    /** Embedded MPV while the moved video plays, otherwise `null`. */
+    readonly selected = computed<VideoPlayer | null>(() => {
+        const choice = this.choice();
+        return choice !== null &&
+            choice.savedPlayer === this.deps.settings.player()
+            ? VideoPlayer.EmbeddedMpv
+            : null;
+    });
 
     /** The playback Embedded MPV opens: the view's, with a handed-off start. */
     readonly playback = computed(() => {
@@ -95,11 +117,10 @@ export class WebPlayerEmbeddedMpvMove {
                 reached: false,
             });
         }
-        // The store patches synchronously, so clearing a recovery switch's
-        // temporary player in the same turn moves the view straight to
-        // Embedded MPV instead of first back to the saved web player.
-        void this.deps.settings.updateSettings({
-            player: VideoPlayer.EmbeddedMpv,
+        // A recovery switch's temporary web engine outranks any preference,
+        // so it is dropped in the same turn to move straight to Embedded MPV.
+        this.choice.set({
+            savedPlayer: this.deps.settings.player(),
         });
         this.deps.recovery.clearTemporaryPlayerOverride();
     }

@@ -693,7 +693,8 @@ M3U, Xtream, and Stalker inline playback, including live streams opened from
 favorites and recently viewed collections.
 
 The mounted engine resolves in a fixed order: temporary recovery override →
-host `playerOverride` input → the saved player read from the live
+the silent-audio notice's per-video Embedded MPV choice → host
+`playerOverride` input → the saved player read from the live
 `SettingsStore` signal (Video.js as the last-resort default). The saved player
 is deliberately NOT a mount-time storage snapshot: persisting a different
 player — from the settings page or the command palette — re-applies to every
@@ -1020,17 +1021,18 @@ offers **Switch to Embedded MPV** only when three things hold:
 `getEmbeddedMpvSupport()`, and `WebPlayerEmbeddedMpvMove.canMove()` for the
 view's playback. The last one fails for DASH and DRM sources, which hosts keep
 on Shaka engines, and while a host's `playerOverride` pins a player other
-than the saved one, because saving the player is what moves the playback.
-The action saves the `player` setting like the settings page and the command
-palette, and in the same turn clears a recovery switch's temporary player,
-so the mounted view swaps straight to Embedded MPV. A VOD continues from the
-engine's current time: the move hands that position to Embedded MPV as the
-`startTime` of this exact playback object, for the one Embedded MPV run the
-move starts. A later source never inherits it, and once the view has left
-Embedded MPV again a return through the settings starts like any other run;
-live playback starts at the live edge. A player switch from the
-settings page or the command palette still reopens Embedded MPV at the
-playback's own start time.
+than the saved one.
+The action switches this video only and leaves the saved `player` setting
+untouched: `WebPlayerEmbeddedMpvMove.selected` names Embedded MPV, which the
+view's engine choice reads ahead of the host `playerOverride`, until the
+playback session key changes (the next video, or a return to this one later)
+or the user saves a different player. In the same turn it clears a recovery
+switch's temporary player, so the mounted view swaps straight to Embedded
+MPV. A VOD continues from the engine's current time: the move hands that
+position to Embedded MPV as the `startTime` of this exact playback object,
+for the one Embedded MPV run the move starts. A later source never inherits
+it, and once the view has left Embedded MPV again a return through the
+settings starts like any other run; live playback starts at the live edge.
 Otherwise the toast suggests MPV or VLC and has no action; it shows in
 fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
 The toast is tied to its source through the `signal` notification option: a

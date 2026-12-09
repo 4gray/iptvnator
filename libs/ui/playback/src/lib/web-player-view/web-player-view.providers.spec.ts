@@ -1,10 +1,12 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
-import { ANDROID_EXTERNAL_ACTION } from '../player-controls/android-external-action';
+import {
+    ANDROID_PLAYBACK_ACTIONS,
+    type AndroidPlaybackActions,
+} from '../player-controls/android-playback-actions';
 import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
     type WebPlayerEmbeddedMpvMove,
@@ -18,22 +20,17 @@ jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('provideWebPlayerView', () => {
-    it('resolves the Android action and the Embedded MPV move from the view', () => {
+    it('resolves the Android menu and the Embedded MPV move from the view', () => {
         const embeddedMpvMove = {} as WebPlayerEmbeddedMpvMove;
-        const view = {
-            androidExternalAvailable: signal(true),
-            embeddedMpvMove,
-            openAndroidExternal: jest.fn(),
-        };
+        const androidMenu = {} as AndroidPlaybackActions;
         TestBed.configureTestingModule({
-            providers: provideWebPlayerView(() => view),
+            providers: provideWebPlayerView(() => ({
+                androidMenu,
+                embeddedMpvMove,
+            })),
         });
 
-        const action = TestBed.inject(ANDROID_EXTERNAL_ACTION);
-        action.open();
-
-        expect(action.available()).toBe(true);
-        expect(view.openAndroidExternal).toHaveBeenCalledTimes(1);
+        expect(TestBed.inject(ANDROID_PLAYBACK_ACTIONS)).toBe(androidMenu);
         expect(TestBed.inject(WEB_PLAYER_EMBEDDED_MPV_MOVE)).toBe(
             embeddedMpvMove
         );

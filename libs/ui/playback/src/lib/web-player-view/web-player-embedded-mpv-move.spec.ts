@@ -24,10 +24,10 @@ function setup(
 ) {
     const playback = signal(options.playback ?? MOVIE);
     const player = signal(VideoPlayer.VideoJs);
+    const sessionKey = signal('movie');
     const recovery = new PlaybackRecoverySession();
     const settings = {
         player: signal(options.savedPlayer ?? VideoPlayer.VideoJs),
-        updateSettings: jest.fn().mockResolvedValue(undefined),
     };
     const move = TestBed.runInInjectionContext(
         () =>
@@ -36,6 +36,7 @@ function setup(
                 isLive: signal(options.isLive ?? false),
                 player,
                 playerOverride: signal(options.playerOverride ?? null),
+                sessionKey,
                 recovery,
                 settings: settings as never,
             })
@@ -45,7 +46,7 @@ function setup(
         player.set(next);
         TestBed.tick();
     };
-    return { move, playback, recovery, render, settings };
+    return { move, playback, recovery, render, sessionKey, settings };
 }
 
 describe('WebPlayerEmbeddedMpvMove', () => {
@@ -78,17 +79,37 @@ describe('WebPlayerEmbeddedMpvMove', () => {
         ).toBe(false);
     });
 
-    it('saves Embedded MPV and drops a recovery switch override', () => {
+    it('selects Embedded MPV for this video and drops a recovery override', () => {
         const { move, recovery, settings } = setup();
         recovery.syncSession('movie');
         recovery.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
+        expect(move.selected()).toBeNull();
 
         move.move(30);
 
-        expect(settings.updateSettings).toHaveBeenCalledWith({
-            player: VideoPlayer.EmbeddedMpv,
-        });
+        expect(move.selected()).toBe(VideoPlayer.EmbeddedMpv);
+        expect(settings.player()).toBe(VideoPlayer.VideoJs);
         expect(recovery.temporaryPlayerOverride()).toBeNull();
+    });
+
+    it('ends the choice with the next video', () => {
+        const { move, sessionKey } = setup();
+        move.move(30);
+
+        sessionKey.set('next-movie');
+        expect(move.selected()).toBeNull();
+
+        // Coming back to the first video does not revive it either.
+        sessionKey.set('movie');
+        expect(move.selected()).toBeNull();
+    });
+
+    it('yields to a player the user saves during the video', () => {
+        const { move, settings } = setup();
+        move.move(30);
+
+        settings.player.set(VideoPlayer.Html5Player);
+        expect(move.selected()).toBeNull();
     });
 
     it('hands the VOD position to Embedded MPV for this playback only', () => {

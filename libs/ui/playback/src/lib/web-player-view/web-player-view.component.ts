@@ -211,6 +211,8 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     private readonly savedEngine = new WebPlayerSavedEngine({
         preference: () =>
+            // Read lazily: the move is created after the engine it steers.
+            this.embeddedMpvMove.selected() ??
             this.playerOverride() ??
             this.settingsStore.player?.() ??
             VideoPlayer.VideoJs,
@@ -268,6 +270,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         isLive: this.resolvedIsLive,
         player: this.selectedPlayer,
         playerOverride: this.playerOverride,
+        sessionKey: this.playbackSessionKey,
         recovery: this.recoverySession,
         settings: this.settingsStore,
     });

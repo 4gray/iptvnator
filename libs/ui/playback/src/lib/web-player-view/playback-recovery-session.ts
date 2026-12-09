@@ -124,7 +124,7 @@ export class PlaybackRecoverySession {
     }
 
     /**
-     * Drops a recovery switch's temporary player, so a player the user saves
+     * Drops a recovery switch's temporary player, so a player the user picks
      * from inside playback (Embedded MPV from the silent-audio notice)
      * takes over instead of staying behind the override.
      */
