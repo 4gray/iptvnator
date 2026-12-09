@@ -606,6 +606,24 @@ test(
             'PR E2E must run only through CI'
         );
         assert.ok('push' in e2e.on && 'workflow_dispatch' in e2e.on);
+        assert.ok(
+            'schedule' in e2e.on,
+            'the whole suite still runs on macOS and Windows every week'
+        );
+        for (const trigger of ['workflow_call', 'workflow_dispatch']) {
+            assert.equal(e2e.on[trigger].inputs.full_matrix.default, false);
+        }
+        for (const name of [
+            'Run Electron E2E Tests (Linux)',
+            'Run Electron E2E Tests (Windows/Mac)',
+        ]) {
+            assert.match(
+                e2e.jobs['electron-e2e-tests'].steps.find(
+                    (step) => step.name === name
+                ).run,
+                /matrix\.suite == 'platform' && 'playwright\.platform\.config\.ts' \|\| 'playwright\.config\.ts'/
+            );
+        }
         assert.equal(
             ci.jobs['pr-e2e'].uses,
             './.github/workflows/e2e-tests.yaml'
@@ -623,12 +641,23 @@ test(
         assert.ok(planStep, 'build-electron-e2e resolves shard matrix');
         const planOut = path.join(os.tmpdir(), `e2e-plan-${process.pid}.out`);
         try {
-            for (const [eventName, inputFlag, expectedCross, expectedCount] of [
-                ['push', '', 'true', 10],
-                ['pull_request', 'true', 'true', 10],
-                ['pull_request', 'false', 'false', 3],
-                ['workflow_dispatch', 'true', 'true', 10],
-                ['workflow_dispatch', 'false', 'false', 3],
+            // [event, cross_platform, full_matrix] -> cross-platform output,
+            // matrix size, and the suite macOS/Windows run.
+            for (const [
+                eventName,
+                inputFlag,
+                fullFlag,
+                expectedCross,
+                expectedCount,
+                otherSuite,
+            ] of [
+                ['push', '', '', 'true', 5, 'platform'],
+                ['pull_request', 'true', 'false', 'true', 5, 'platform'],
+                ['pull_request', 'false', 'false', 'false', 3, null],
+                ['workflow_dispatch', 'true', 'false', 'true', 5, 'platform'],
+                ['workflow_dispatch', 'false', 'false', 'false', 3, null],
+                ['workflow_dispatch', 'false', 'true', 'true', 10, 'full'],
+                ['schedule', '', '', 'true', 10, 'full'],
             ]) {
                 fs.writeFileSync(planOut, '');
                 const res = spawnSync('bash', ['-c', planStep.run], {
@@ -637,6 +666,7 @@ test(
                         ...process.env,
                         EVENT_NAME: eventName,
                         INPUT_CROSS_PLATFORM: inputFlag,
+                        INPUT_FULL_MATRIX: fullFlag,
                         GITHUB_OUTPUT: planOut,
                     },
                 });
@@ -651,18 +681,40 @@ test(
                             return [line.slice(0, idx), line.slice(idx + 1)];
                         })
                 );
-                assert.equal(lines['cross-platform'], expectedCross);
-                const parsedMatrix = JSON.parse(lines.matrix);
-                assert.equal(parsedMatrix.include.length, expectedCount);
-                if (expectedCross === 'true') {
-                    const macShards = parsedMatrix.include.filter(
-                        ({ os }) => os === 'macos-latest'
-                    );
-                    assert.equal(macShards.length, 3);
+                const label = `${eventName} ${inputFlag} ${fullFlag}`;
+                assert.equal(lines['cross-platform'], expectedCross, label);
+                const { include } = JSON.parse(lines.matrix);
+                assert.equal(include.length, expectedCount, label);
+                const ubuntu = include.filter(
+                    ({ os }) => os === 'ubuntu-latest'
+                );
+                assert.equal(ubuntu.length, 3, label);
+                assert.ok(
+                    ubuntu.every(
+                        (entry) =>
+                            entry.suite === 'full' && entry['shard-total'] === 3
+                    ),
+                    'Ubuntu always runs the whole suite'
+                );
+                for (const [os, fullShards] of [
+                    ['macos-latest', 3],
+                    ['windows-latest', 4],
+                ]) {
+                    const shards = include.filter((entry) => entry.os === os);
+                    const expectedShards =
+                        otherSuite === null
+                            ? 0
+                            : otherSuite === 'full'
+                              ? fullShards
+                              : 1;
+                    assert.equal(shards.length, expectedShards, `${label} ${os}`);
                     assert.ok(
-                        macShards.every(
-                            (entry) => entry['shard-total'] === 3
-                        )
+                        shards.every(
+                            (entry) =>
+                                entry.suite === otherSuite &&
+                                entry['shard-total'] === expectedShards
+                        ),
+                        `${label} ${os}`
                     );
                 }
             }
@@ -953,4 +1005,40 @@ test('PR E2E scope skips local preflight changes and still honors the cross-plat
     assert.equal(runtimeChange.run, true);
     assert.equal(runtimeChange.crossPlatform, false);
     assert.equal(runtimeChange.crossPlatformRecommended, true);
+});
+
+test('the platform E2E subset lists existing specs and every spec that branches on the platform', () => {
+    const e2eRoot = new URL('../../apps/electron-backend-e2e/', import.meta.url);
+    const listed = JSON.parse(
+        fs.readFileSync(new URL('platform-specs.json', e2eRoot), 'utf8')
+    );
+    assert.deepEqual(listed, [...new Set(listed)].sort(), 'sorted, no duplicates');
+    const specs = fs
+        .readdirSync(new URL('src/', e2eRoot))
+        .filter((name) => name.endsWith('.e2e.ts'));
+    for (const name of listed) {
+        assert.ok(specs.includes(name), `${name} does not exist`);
+    }
+    // Source-sync specs skip themselves outside their own config.
+    const sourceSync = fs.readFileSync(
+        new URL('playwright.source-sync.config.ts', e2eRoot),
+        'utf8'
+    );
+    for (const name of listed) {
+        assert.ok(!sourceSync.includes(`/${name}'`), `${name} is a source-sync spec`);
+    }
+    const platformBranch = /process\.platform|['"](darwin|win32)['"]/;
+    for (const name of specs) {
+        const source = fs.readFileSync(new URL(`src/${name}`, e2eRoot), 'utf8');
+        if (platformBranch.test(source)) {
+            assert.ok(
+                listed.includes(name),
+                `${name} branches on the platform: add it to apps/electron-backend-e2e/platform-specs.json`
+            );
+        }
+    }
+    assert.match(
+        fs.readFileSync(new URL('playwright.platform.config.ts', e2eRoot), 'utf8'),
+        /platform-specs\.json/
+    );
 });

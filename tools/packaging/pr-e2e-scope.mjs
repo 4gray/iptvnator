@@ -60,7 +60,7 @@ const CROSS_PLATFORM_PATTERNS = [
     /^patches\//,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|nx\.json|tsconfig\.base\.json|electron-builder\.json)$/,
     /^\.github\/workflows\/(e2e-tests\.yaml|ci\.yml)$/,
-    /^apps\/electron-backend-e2e\/(playwright\.config\.ts|project\.json|src\/hosted-server\.e2e\.ts|src\/electron-test-fixtures\.ts|src\/performance\/electron-|src\/(window-controls|window-visibility|window-zoom-level|back-gestures|settings)\.e2e\.ts$)/,
+    /^apps\/electron-backend-e2e\/(playwright\.config\.ts|playwright\.platform\.config\.ts|platform-specs\.json|project\.json|src\/hosted-server\.e2e\.ts|src\/electron-test-fixtures\.ts|src\/performance\/electron-|src\/(window-controls|window-visibility|window-zoom-level|back-gestures|settings)\.e2e\.ts$)/,
 ];
 
 const PLATFORM_TOKEN_PATTERN =
