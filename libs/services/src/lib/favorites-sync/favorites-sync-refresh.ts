@@ -37,13 +37,19 @@ export async function refreshFavorites(
         if (!Array.isArray(page.entries))
             throw new Error('Invalid favorite list');
         for (const entry of page.entries) {
-            const address = parseFavoriteAddress(entry.address);
+            const remote = parseFavoriteAddress(entry.address);
+            const address = {
+                ...remote,
+                sourceIncarnation: source.sourceIncarnation,
+            };
             assertFavoriteState(entry.state);
             if (
                 address.instanceId !== client.options.instanceId ||
                 address.scope !== client.scope ||
                 address.sourceId !== sourceId ||
-                address.sourceIncarnation !== source.sourceIncarnation ||
+                source.unverified ||
+                remote.sourceIncarnation !==
+                    (source.serverIncarnation ?? source.sourceIncarnation) ||
                 address.content.provider !== source.provider
             )
                 throw new Error('Favorite scope mismatch');

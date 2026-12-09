@@ -1,3 +1,4 @@
+import { IndexedDbFavoriteLocalStore } from '@iptvnator/services/favorites-sync';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -59,6 +60,7 @@ describe('favorites runtime consent and lifecycle', () => {
         [SourceServerRequest]
     >;
     let refresh: jest.Mock;
+    let sourceState: jest.Mock;
     let rows: FavoriteEntry[];
     let dispatch: jest.Mock;
     let capabilities: {
@@ -68,6 +70,10 @@ describe('favorites runtime consent and lifecycle', () => {
     };
     const create = () => (runtime = TestBed.inject(FavoritesSyncRuntime));
     beforeEach(async () => {
+        jest.spyOn(
+            IndexedDbFavoriteLocalStore.prototype,
+            'serialize'
+        ).mockImplementation(async (change) => change());
         jest.useFakeTimers();
         localStorage.clear();
         localStorage.setItem(
@@ -158,6 +164,7 @@ describe('favorites runtime consent and lifecycle', () => {
         });
         await prepareSourceConnection();
         refresh = jest.fn(async () => undefined);
+        sourceState = jest.fn(() => 'connected');
         dispatch = jest.fn();
         capabilities = {
             isElectron: true,
@@ -178,7 +185,7 @@ describe('favorites runtime consent and lifecycle', () => {
                 },
                 {
                     provide: SourceSyncService,
-                    useValue: { refresh, state: () => 'connected' },
+                    useValue: { refresh, state: sourceState },
                 },
                 {
                     provide: PlaylistsService,
@@ -327,6 +334,99 @@ describe('favorites runtime consent and lifecycle', () => {
             })
         ).rejects.toThrow('Synthetic transform failed');
     });
+    it.each([false, true])(
+        'waits for inventory recovery before binding a cold offline edit (replacement=%s)',
+        async (replacement) => {
+            const value = create();
+            await value.setEnabled(true);
+            const client = value.client!;
+            client.forget(playlist._id);
+            const handle = request.getMockImplementation()!;
+            let contextAvailable = false;
+            request.mockImplementation(async (input) => {
+                if (input.operation === 'favorites-context') {
+                    if (!contextAvailable)
+                        throw new TypeError('Synthetic outage');
+                    return {
+                        status: 200,
+                        body: {
+                            sourceId: input.id,
+                            sourceIncarnation: replacement
+                                ? 'replacement'
+                                : 'first',
+                            provider: 'm3u',
+                        },
+                    };
+                }
+                if (input.operation === 'favorites-apply')
+                    return {
+                        status: 200,
+                        body: {
+                            status: 'applied',
+                            state: { revision: 1, member: true },
+                        },
+                    };
+                return handle(input);
+            });
+            await value.mutate(playlist, () => ['synthetic-channel']);
+            const localContext = client.contexts.get(playlist._id);
+            expect(localContext?.unverified).toBe(true);
+            const saved = JSON.stringify(rows);
+
+            // SourceSyncService catches list failures and resolves normally.
+            // Native IPC can nevertheless return a reachable replacement context.
+            contextAvailable = true;
+            refresh.mockImplementationOnce(async () => {
+                sourceState.mockReturnValue('offline');
+            });
+            request.mockClear();
+            await value.refresh();
+            expect(request).not.toHaveBeenCalled();
+            expect(client.contexts.get(playlist._id)).toEqual(localContext);
+            expect(JSON.stringify(rows)).toBe(saved);
+            expect(value.state()).toBe('offline');
+            await expect(value.previewImport()).rejects.toThrow(
+                'SOURCE_SYNC.OFFLINE'
+            );
+            await expect(
+                value.importFavorites({
+                    instanceId,
+                    generation: client.generation(),
+                    sources: [{
+                        sourceId: playlist._id,
+                        incarnation: localContext!.sourceIncarnation,
+                        items: [{
+                            reference: rows[0].address.content,
+                            snapshot: { title: 'Synthetic channel' },
+                            original: 'synthetic-channel',
+                        }],
+                    }],
+                    unresolved: 0,
+                })
+            ).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+            expect(request).not.toHaveBeenCalled();
+            expect(JSON.stringify(rows)).toBe(saved);
+
+            refresh.mockImplementationOnce(async () => {
+                if (replacement) client.forget(playlist._id);
+                sourceState.mockReturnValue('connected');
+            });
+            await value.refresh();
+            const applies = request.mock.calls.filter(
+                ([input]) => input.operation === 'favorites-apply'
+            );
+            expect(applies).toHaveLength(replacement ? 0 : 1);
+            expect(rows[0].record.pending).toHaveLength(replacement ? 1 : 0);
+            expect(rows[0].record.state.member).toBe(true);
+            expect(
+                client.contexts.get(playlist._id)?.unverified
+            ).toBeUndefined();
+            if (!replacement)
+                expect(applies[0][0].favorite?.address.sourceIncarnation).toBe(
+                    'first'
+                );
+        }
+    );
     it('drops the previous profile’s settings summary offline and rejects its conflict address', async () => {
         const runtime = create();
         await runtime.setEnabled(true);
