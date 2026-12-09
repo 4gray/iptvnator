@@ -27,7 +27,7 @@ export class XtreamFullEpgService {
             channelName?: string | null;
         }
     ): Promise<EpgItem[]> {
-        const { archiveDays, ...requestOptions } = options ?? {};
+        const { archiveDays, channelName, ...requestOptions } = options ?? {};
         requestOptions.signal?.throwIfAborted();
         const preferUploaded =
             this.settings.preferUploadedEpgOverXtream?.() ?? false;
@@ -49,7 +49,7 @@ export class XtreamFullEpgService {
 
         return this.xmltv.resolveCurrentEpg({
             epgChannelId,
-            channelName: options?.channelName,
+            channelName,
             manualEpgMapping,
             preferUploaded,
             signal: requestOptions.signal,

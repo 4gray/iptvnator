@@ -209,6 +209,36 @@ describe('XtreamFullEpgService', () => {
         );
     });
 
+    it('uses the channel name for local fallback without forwarding it to the provider API', async () => {
+        settings.preferUploadedEpgOverXtream.mockReturnValue(false);
+        const schedule = [{ title: 'Local name schedule' }] as EpgItem[];
+        getFullEpg.mockResolvedValueOnce([]);
+        findChannelIdsByName.mockResolvedValueOnce({
+            [normalizeEpgName('Sample Channel')]: 'xmltv.sample',
+        });
+        getProgramsForChannel.mockImplementation(async (id) =>
+            id === 'xmltv.sample' ? schedule : []
+        );
+
+        const result = await TestBed.inject(XtreamFullEpgService).load(
+            credentials,
+            110,
+            'provider.id',
+            { channelName: 'Sample Channel' }
+        );
+
+        expect(result).toBe(schedule);
+        expect(findChannelIdsByName).toHaveBeenCalledWith(['Sample Channel'], {
+            scheduleWindow: true,
+            archiveDays: 0,
+        });
+        expect(getFullEpg).toHaveBeenCalledWith(
+            expect.objectContaining({ userAgent: credentials.userAgent }),
+            110,
+            { suppressErrorLog: true }
+        );
+    });
+
     it('keeps a working provider EPG ID ahead of name fallback', async () => {
         const schedule = [{ title: 'Provider ID schedule' }] as EpgItem[];
         getProgramsForChannel.mockResolvedValueOnce(schedule);
