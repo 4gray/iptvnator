@@ -175,7 +175,6 @@ describe('dashboard favorite detail handoff', () => {
             const detail = TestBed.runInInjectionContext(() => {
                 const history = new CollectionViewStateHistory();
                 const scope = createCollectionScopeState({
-                    scopeKey: signal('favorites'),
                     playlistId: signal('active-A'),
                     defaultScope: signal('playlist'),
                     historyScope: computed(() => history.current()?.scope),
