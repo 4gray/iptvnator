@@ -136,6 +136,56 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         boundsProviderSpy.mockRestore();
     });
 
+    it('forwards image settings from the shared frame-copy panel', () => {
+        const setVideoFit = jest
+            .spyOn(controller, 'setVideoFit')
+            .mockResolvedValue(undefined);
+        controller.support.update((support) =>
+            support?.capabilities
+                ? {
+                      ...support,
+                      engine: 'frame-copy',
+                      capabilities: { ...support.capabilities, videoFit: true },
+                  }
+                : support
+        );
+        fixture.detectChanges();
+        query(
+            '[data-test-id="player-controls-settings-button"]'
+        ).nativeElement.click();
+        fixture.detectChanges();
+        query('[data-video-fit="crop"]').nativeElement.click();
+        fixture.detectChanges();
+        expect(setVideoFit).toHaveBeenCalledWith('crop');
+        expect(
+            query('[data-video-fit="crop"]').nativeElement.getAttribute(
+                'aria-checked'
+            )
+        ).toBe('true');
+        expect(query('app-player-settings-panel')).not.toBeNull();
+    });
+
+    it('forwards fit through the session controller to the canonical native session', async () => {
+        const previous = Object.getOwnPropertyDescriptor(window, 'electron');
+        const setEmbeddedMpvVideoFit = jest
+            .fn()
+            .mockResolvedValue(controller.session());
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { setEmbeddedMpvVideoFit },
+        });
+        try {
+            await controller.setVideoFit('stretch');
+            expect(setEmbeddedMpvVideoFit).toHaveBeenCalledWith(
+                'session-1',
+                'stretch'
+            );
+        } finally {
+            if (previous) Object.defineProperty(window, 'electron', previous);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
     it('does not reset configured native fit when controls first mount', () => {
         const setVideoFit = jest
             .spyOn(controller, 'setVideoFit')

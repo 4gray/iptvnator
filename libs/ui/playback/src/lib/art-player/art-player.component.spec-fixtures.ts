@@ -6,6 +6,7 @@ export class MockArtplayer {
     static AUTO_PLAYBACK_TIMEOUT = 0;
 
     readonly video = document.createElement('video');
+    readonly template = { $player: document.createElement('div') };
     readonly setting = { add: jest.fn() };
     readonly on = jest.fn();
     readonly off = jest.fn();
@@ -18,6 +19,8 @@ export class MockArtplayer {
     volume: number;
 
     constructor(readonly options: Record<string, unknown>) {
+        this.template.$player.append(this.video);
+        (options['container'] as HTMLElement).append(this.template.$player);
         this.volume = Number(options['volume'] ?? 1);
         const stored = JSON.parse(
             localStorage.getItem('artplayer_settings') ?? '{}'

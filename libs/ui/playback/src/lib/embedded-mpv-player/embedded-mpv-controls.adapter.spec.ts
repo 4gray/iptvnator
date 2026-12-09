@@ -187,6 +187,25 @@ describe('EmbeddedMpvControlsAdapter', () => {
         });
     }
 
+    it('projects fit capability and forwards choices to the active player owner', () => {
+        const mode = signal<'original' | 'crop' | 'stretch'>('original');
+        const available = signal(true);
+        const select = jest.fn();
+        adapter.configure({
+            playback,
+            seriesNavigation,
+            recordingFolder: signal('/recordings'),
+            videoFit: { mode, available, select },
+        });
+        expect(adapter.capabilities().videoFit).toBe(true);
+        adapter.commands.setVideoFit('stretch');
+        expect(select).toHaveBeenCalledWith('stretch');
+        mode.set('stretch');
+        expect(adapter.state().videoFit).toBe('stretch');
+        available.set(false);
+        expect(adapter.capabilities().videoFit).toBe(false);
+    });
+
     it('returns safe empty defaults before it is configured', () => {
         expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
         expect(adapter.state()).toEqual(createEmptyControlsState());

@@ -1,3 +1,4 @@
+import type { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -63,6 +64,41 @@ describe('ArtPlayerComponent', () => {
     afterEach(() => {
         fixture?.destroy();
     });
+
+    it.each(['crop', 'stretch'] as const)(
+        'keeps %s fit when vendor web fullscreen reparents its engine root',
+        async (mode) => {
+            createComponent({
+                url: 'https://example.test/one.mp4',
+                name: 'Example video',
+            });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const engine = artPlayerInstances[0];
+            const fit = fixture.debugElement.query(
+                By.css('app-player-video-fit')
+            ).componentInstance as PlayerVideoFitComponent;
+            fit.fit.select(mode);
+            const expected = mode === 'crop' ? 'cover' : 'fill';
+            expect(engine.video.style.objectFit).toBe(expected);
+            try {
+                document.body.append(engine.template.$player);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                fixture.detectChanges();
+                expect(engine.video.style.objectFit).toBe(expected);
+                (engine.options['container'] as HTMLElement).append(
+                    engine.template.$player
+                );
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                fixture.detectChanges();
+                expect(engine.video.style.objectFit).toBe(expected);
+                fixture.destroy();
+                expect(engine.video.style.objectFit).toBe('');
+            } finally {
+                engine.template.$player.remove();
+            }
+        }
+    );
 
     it.each(['channel', 'destroy', 'late entry'])(
         'closes legacy PiP on %s',

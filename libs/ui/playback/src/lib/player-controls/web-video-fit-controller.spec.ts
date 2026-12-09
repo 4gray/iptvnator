@@ -33,6 +33,8 @@ describe('WebVideoFitController', () => {
         replacement.setOwner(document.createElement('div'));
         expect(replacement.mode()).toBe('original');
         expect(video.style.objectFit).toBe('');
+        replacement.setOwner(null);
+        expect(replacement.mode()).toBe('original');
         replacement.detach();
     });
 

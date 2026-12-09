@@ -21,8 +21,8 @@
         />
     } @else {
         <app-player-video-fit
-            [surface]="playerRoot"
-            [owner]="fullscreenTarget()"
+            [surface]="legacyFitSurface()"
+            [owner]="fullscreenTarget() ?? playerRoot"
             [floating]="true"
         />
         <app-series-playback-navigation-controls

@@ -88,6 +88,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
+    readonly legacyFitSurface = signal<HTMLElement | null>(null);
     private player: Artplayer | null = null;
     private sourceSession: ArtPlayerSourceSession | null = null;
     private videoSession: ArtPlayerVideoSession | null = null;
@@ -190,6 +191,8 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             customType: sourceSession.customType,
         });
         this.player = player;
+        if (!this.sharedControls)
+            this.legacyFitSurface.set(player.template.$player);
         sourceSession.attach(player);
 
         const videoSession = new ArtPlayerVideoSession({
@@ -228,6 +231,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
 
         const player = this.player;
         this.player = null;
+        this.legacyFitSurface.set(null);
         player?.destroy();
     }
 

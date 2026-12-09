@@ -19,6 +19,9 @@
 }
 
 .artplayer-container {
+    // Keep vendor video layers below the floating legacy fit control.
+    position: relative;
+    z-index: 0;
     width: 100%;
     height: 100%;
 }
@@ -27,8 +30,6 @@
     isolation: isolate;
 
     .artplayer-container {
-        position: relative;
-        z-index: 0;
         isolation: isolate;
     }
 

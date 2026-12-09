@@ -655,20 +655,20 @@ derives the item after the playing one from its `upNextEpisodes` input
 
 ### Settings panel
 
-Every track, quality, speed and aspect choice lives behind one **`tune`**
+Every image-fit, track, quality, speed and aspect choice lives behind one **`tune`**
 button (`data-test-id="player-controls-settings-button"`) in a single
 surface, `app-player-settings-panel` (`player-settings-panel.component.*`),
 instead of five popovers. `ControlsMenuState` knows three menus — `volume`,
 `settings` and `stats`. `ControlsSettings` derives from capabilities and
 state which groups exist. Audio needs more than one track, subtitles need a
 track or `externalSubtitles`, and quality needs more than one level. Speed
-and aspect depend on their capabilities. The `tune` button and panel render
+and aspect depend on their capabilities, as does image fit. The `tune` button and panel render
 while at least one group exists. If the last group disappears, settings close.
 
 - **Settings button**: the `tune` button has `aria-haspopup="dialog"` and
   `aria-expanded`. While closed, it carries 5px state dots. Cyan means
   subtitles are on or a non-default audio track is selected. Violet means
-  speed, aspect or manual quality differ from their default.
+  image fit, speed, aspect or manual quality differ from their default.
 - **Roomy wide dock** (≥ 960px): settings open beside the video. The dock,
   title and corner shift left by the panel's width (`--panel-open` modifiers,
   `right: 370px`). Second stream, recording and picture-in-picture fold away,
@@ -730,7 +730,10 @@ priorities. Element replacement rebinds the adapter; standard PiP temporarily
 restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
 engine remounts in the session. No default choice is written on mount.
 Vendor-control opt-out retains a floating fit menu because it has no shared
-settings panel. Native-view MPV retains compositor-safe in-dock chips.
+settings panel. ArtPlayer binds that menu to its engine-owned root, which stays
+attached to the video when vendor web fullscreen reparents it into the body;
+the Angular shell remains the remembered fit owner across engine replacement.
+Native-view MPV retains compositor-safe in-dock chips.
 
 MPV captures `keepaspect` and `panscan` before the first explicit override,
 then restores those values for Fit. Merely mounting controls sends no fit

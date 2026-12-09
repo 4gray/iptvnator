@@ -327,3 +327,56 @@ for (const player of ['HTML5 video player', 'Video.js player', 'ArtPlayer']) {
         }
     });
 }
+
+test('ArtPlayer vendor web fullscreen keeps selected image fit', async ({
+    page,
+}) => {
+    await serveClip(page);
+    await selectPlayer(page, 'ArtPlayer');
+    const sharedControls = page.getByRole('switch', {
+        name: /Unified controls for web players/,
+    });
+    await expect(sharedControls).toBeChecked();
+    await sharedControls.click();
+    await expect(sharedControls).not.toBeChecked();
+    const save = page.getByRole('button', {
+        name: 'Save changes',
+        exact: true,
+    });
+    await save.click();
+    await expect(save).toBeHidden();
+    await importPlaylist(page);
+    await page
+        .locator('[data-test-id="channel-item"]')
+        .filter({ hasText: 'Settings Clip' })
+        .click();
+    const view = page.locator('app-web-player-view');
+    await expect(view.locator('video')).toBeAttached();
+    for (const [label, expected] of [
+        ['Fill (crop)', 'cover'],
+        ['Stretch', 'fill'],
+    ] as const) {
+        await view
+            .locator('[data-test-id="player-controls-video-fit"]')
+            .click();
+        await page
+            .getByRole('menuitemradio', { name: label, exact: true })
+            .click();
+        await expect(view.locator('video')).toHaveCSS('object-fit', expected);
+        await view.hover();
+        await page.locator('.art-control-fullscreenWeb').click();
+        await expect(page.locator('.art-fullscreen-web video')).toHaveCSS(
+            'object-fit',
+            expected
+        );
+        expect(
+            await page
+                .locator('.art-fullscreen-web')
+                .evaluate((player) => player.parentElement === document.body)
+        ).toBe(true);
+        await page.locator('.art-fullscreen-web').hover();
+        await page.locator('.art-control-fullscreenWeb').click();
+        await expect(page.locator('.art-fullscreen-web')).toHaveCount(0);
+        await expect(view.locator('video')).toHaveCSS('object-fit', expected);
+    }
+});
