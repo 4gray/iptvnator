@@ -135,7 +135,7 @@ describe('SeasonContainerComponent random episode', () => {
         expect(played).toEqual([]);
     });
 
-    it('drops a pending shuffle when the page starts other playback', () => {
+    it('drops a pending shuffle when the host accepts newer playback', () => {
         const played: XtreamSerieEpisode[] = [];
         component.episodeClicked.subscribe((episode) => played.push(episode));
         setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
@@ -146,7 +146,8 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
         expect(component.selectedSeason()).toBe('2');
 
-        // The hero's Play opens season 1's episode without changing season.
+        // The hero accepts Play before its lookup publishes a playback id.
+        component.cancelRandomEpisode();
         fixture.componentRef.setInput('openingEpisodeId', 1);
         fixture.detectChanges();
         setInputs({ '1': [createEpisode(1)], '2': [createEpisode(7, 2)] }, []);
@@ -187,6 +188,28 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
 
         expect(played).toEqual([first]);
+    });
+
+    it('keeps a newer shuffle when an older inline playback lookup completes', () => {
+        const played: XtreamSerieEpisode[] = [];
+        component.episodeClicked.subscribe((episode) => played.push(episode));
+        const first = createEpisode(1);
+        setInputs({ '1': [first], '2': [] }, ['2']);
+        fixture.detectChanges();
+
+        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        component.randomEpisode.play();
+        fixture.detectChanges();
+        // A lookup accepted before Shuffle completes while season 2 loads.
+        fixture.componentRef.setInput('playingEpisodeId', 1);
+        fixture.detectChanges();
+        expect(component.selectedSeason()).toBe('2');
+
+        const loaded = createEpisode(7, 2);
+        setInputs({ '1': [first], '2': [loaded] }, []);
+        fixture.detectChanges();
+
+        expect(played).toEqual([loaded]);
     });
 
     it('keeps a pending shuffle while the launching episode starts playing', () => {

@@ -24,6 +24,7 @@ test('@stalker @electron shuffle loads an unvisited season before playing it', a
         releaseSeason = resolve;
     });
     const requests: string[] = [];
+    const upstreamOrigin = new URL(stalkerMockServer);
     const proxy = createServer(async (req, res) => {
         const url = new URL(req.url ?? '/', stalkerMockServer);
         const season = url.searchParams.get('season_id');
@@ -33,8 +34,12 @@ test('@stalker @electron shuffle loads an unvisited season before playing it', a
             requests.push('create_link');
         if (season === '320' && !episode) await seasonGate;
         const upstream = httpRequest(
-            url,
-            { headers: req.headers },
+            {
+                hostname: upstreamOrigin.hostname,
+                port: upstreamOrigin.port,
+                path: url.pathname + url.search,
+                headers: req.headers,
+            },
             (response) => {
                 res.writeHead(response.statusCode ?? 500, response.headers);
                 response.pipe(res);
@@ -53,6 +58,31 @@ test('@stalker @electron shuffle loads an unvisited season before playing it', a
     const origin = `http://127.0.0.1:${address.port}`;
     const app = await launchElectronApp(dataDir);
     try {
+        // Absolute-form paths must never change the proxy's fixed upstream.
+        const probe = await new Promise<{ status: number; body: string }>(
+            (resolve, reject) => {
+                const request = httpRequest(
+                    {
+                        hostname: '127.0.0.1',
+                        port: address.port,
+                        path: `${xtreamMockServer}/portal.php?action=get_categories&type=vod`,
+                        headers: { Cookie: 'mac=00:1A:79:18:44:02' },
+                    },
+                    (response) => {
+                        let body = '';
+                        response.setEncoding('utf8');
+                        response.on('data', (chunk) => (body += chunk));
+                        response.on('end', () =>
+                            resolve({ status: response.statusCode ?? 0, body })
+                        );
+                    }
+                );
+                request.on('error', reject);
+                request.end();
+            }
+        );
+        expect(probe.status).toBe(200);
+        expect(probe.body).toContain('Fixture shows');
         const page = app.mainWindow;
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.setViewportSize({ width: 1440, height: 1050 });

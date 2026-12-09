@@ -20,7 +20,8 @@ seasons as its weight, or weight 1 if none is loaded. This estimates unknown
 sizes; it does not guarantee equal episode probabilities across unknown seasons.
 A selected unloaded season loads first, then one of its episodes is sampled;
 an empty response draws again from the remaining seasons. Selecting another
-season, switching profiles or starting newer playback cancels a waiting shuffle.
+season, switching profiles or accepting a newer playback intent cancels a waiting
+shuffle. A lookup started before Shuffle may finish without cancelling it.
 This action starts one episode through ordinary playback; it does not randomize
 automatic Next.
 

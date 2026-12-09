@@ -412,7 +412,7 @@ export class SeasonContainerComponent implements OnInit {
         this.episodeClicked.emit(episode);
     }
 
-    /** The host starts other playback: a shuffle still waiting yields. */
+    /** The host accepts newer playback: a shuffle still waiting yields. */
     cancelRandomEpisode() {
         this.randomEpisode.cancel();
     }

@@ -17,14 +17,6 @@ export interface SeasonRandomEpisodeSources {
     selectSeason(seasonKey: string): void;
     /** Plays an episode through the host's ordinary episode path. */
     selectEpisode(episode: XtreamSerieEpisode): void;
-    /**
-     * The episode the host is opening or playing. Any playback started while
-     * a shuffle waits for its season (the hero's Play or Next, a restart)
-     * changes one of them, and the newer choice wins.
-     */
-    readonly openingEpisodeId: Signal<number | null>;
-    readonly playingEpisodeId: Signal<number | null>;
-    readonly activeEpisodeId: Signal<number | null>;
     /** Tells the host to load a season; it skips one already loading. */
     readonly seasonSelected: { emit(seasonKey: string): void };
 }
@@ -37,7 +29,7 @@ export interface SeasonRandomEpisodeState {
      */
     readonly canPlay: Signal<boolean>;
     play(): void;
-    /** Drops a shuffle still waiting for its season to load. */
+    /** The host calls this when accepting a newer playback intent. */
     cancel(): void;
 }
 
@@ -52,18 +44,7 @@ export interface SeasonRandomEpisodeState {
 export function createSeasonRandomEpisodeState(
     sources: SeasonRandomEpisodeSources
 ): SeasonRandomEpisodeState {
-    // A launch moves its id from opening to active (external players) or
-    // playing, so the chain keeps naming the same episode across it.
-    const playbackEpisodeId = computed(
-        () =>
-            sources.openingEpisodeId() ??
-            sources.playingEpisodeId() ??
-            sources.activeEpisodeId()
-    );
-    const pending = signal<{
-        seasonKey: string;
-        playbackEpisodeId: number | null;
-    } | null>(null);
+    const pending = signal<{ seasonKey: string } | null>(null);
 
     effect(() => {
         const waiting = pending();
@@ -71,12 +52,7 @@ export function createSeasonRandomEpisodeState(
             return;
         }
         const { seasonKey } = waiting;
-        // Only a newly started episode counts; playback ending is no choice.
-        const playback = playbackEpisodeId();
-        if (
-            sources.selectedSeason() !== seasonKey ||
-            (playback !== null && playback !== waiting.playbackEpisodeId)
-        ) {
+        if (sources.selectedSeason() !== seasonKey) {
             untracked(() => pending.set(null));
             return;
         }
@@ -110,10 +86,7 @@ export function createSeasonRandomEpisodeState(
             sources.selectEpisode(pick.episode);
             return;
         }
-        pending.set({
-            seasonKey: pick.seasonKey,
-            playbackEpisodeId: untracked(playbackEpisodeId),
-        });
+        pending.set({ seasonKey: pick.seasonKey });
         const alreadySelected =
             untracked(sources.selectedSeason) === pick.seasonKey;
         sources.selectSeason(pick.seasonKey);
