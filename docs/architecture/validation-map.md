@@ -49,7 +49,8 @@ shortcut, or capability adapters (or diffs referencing OS-specific desktop
 branches), native/embedded-mpv, root build/lockfile configs, or E2E
 workflows/fixtures, the scope step prints a notice recommending the label; it
 does not select the matrix by itself. Master pushes and manual E2E dispatches
-run the full cross-platform matrix. Master pushes share one concurrency group
+run the cross-platform matrix (the whole suite on Ubuntu, the
+[platform subset](#e2e) on macOS and Windows). Master pushes share one concurrency group
 without cancellation, so during a burst of merges the run in progress finishes
 and only the newest pending commit is tested next; CI (lint, unit) still runs
 for every master commit.
@@ -447,13 +448,21 @@ as a checksum-verified fallback when the direct download fails. Linux also
 checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
-by spec file because the suite is sequential): three shards on Ubuntu, three
-on macOS, and four on Windows.
+by spec file because the suite is sequential). Ubuntu always runs the whole
+suite in three shards.
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
 the three Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual
-dispatches run and summarize all three operating systems.
-Windows uses the additional shard to keep slower runners within the existing
+dispatches add macOS and Windows and summarize all three operating systems.
+There, macOS and Windows run the **platform subset** in one shard each:
+`apps/electron-backend-e2e/playwright.platform.config.ts` selects the specs in
+`apps/electron-backend-e2e/platform-specs.json` (window chrome and gestures,
+process lifecycle, native playback, filesystem and SQLite; 133 of 502 tests).
+Add a spec there when its result can differ by operating system; a spec that
+branches on `process.platform` must be listed (`packaging:test` enforces it).
+The whole suite runs on macOS (three shards) and Windows (four) weekly on
+schedule and with `gh workflow run e2e-tests.yaml -f full_matrix=true`.
+In the whole-suite run Windows uses the additional shard to keep slower runners within the existing
 30-minute job limit, including setup; each shard still uses one worker and
 the same tests, assertions, and retry policy. Each
 shard uploads `playwright-report-electron-<os>-<n>`; the follow-up
