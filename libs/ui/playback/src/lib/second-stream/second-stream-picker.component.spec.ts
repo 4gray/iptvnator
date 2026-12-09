@@ -159,7 +159,7 @@ describe('SecondStreamPickerComponent', () => {
                 { id: 'q', name: 'Other source' },
             ],
             channels: [
-                row,
+                { ...row, group: 'p' },
                 other,
                 { ...other, item: { ...other.item, uid: 'third' } },
             ],
@@ -168,7 +168,7 @@ describe('SecondStreamPickerComponent', () => {
             component.source.set(scope);
             await component.reload();
             expect(component.groupsLabel()).toBe('PLAYLISTS');
-            expect(component.groupCounts()?.get('News')).toBe(1);
+            expect(component.groupCounts()?.get('p')).toBe(1);
             expect(component.groupCounts()?.get('q')).toBe(2);
         }
         component.source.set('portal');
