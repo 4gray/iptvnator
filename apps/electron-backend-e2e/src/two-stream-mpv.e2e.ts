@@ -233,7 +233,7 @@ test('@playback @electron @embedded-mpv two frame-copy views keep sessions throu
         ]);
         await expect(liveRow.locator('.epg-progress-fill')).toHaveAttribute(
             'style',
-            /width: (2[4-9]|30)(\.\d+)?%;/
+            /scaleX\(0\.(2[4-9]\d*|30?)\)/
         );
         await expect(pickerSearch).toBeFocused();
         const playerBounds = await page
