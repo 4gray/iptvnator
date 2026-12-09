@@ -1860,6 +1860,13 @@
             "RECORDING": "录制中",
             "INTERRUPTED": "已中断"
         },
+        "ERROR_REASON": {
+            "NETWORK": "连接已中断。重试以继续。",
+            "RESTART": "IPTVnator 关闭时已停止。重试以继续。",
+            "STORAGE": "无法写入下载文件夹。请检查可用空间和权限。",
+            "SOURCE": "来源拒绝了此文件。",
+            "GENERIC": "下载未能完成。请重试或将其移除。"
+        },
         "ACTIVE_COUNT": "{{count}} 个进行中",
         "TRACKED_DOWNLOADS": "下载任务",
         "CLEAR_FINISHED": "清除已结束任务",

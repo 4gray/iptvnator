@@ -1860,6 +1860,13 @@
             "RECORDING": "Gravando",
             "INTERRUPTED": "Interrompida"
         },
+        "ERROR_REASON": {
+            "NETWORK": "A conexão foi interrompida. Tente novamente para continuar.",
+            "RESTART": "Interrompido ao fechar o IPTVnator. Tente novamente para continuar.",
+            "STORAGE": "Não foi possível gravar na pasta de downloads. Verifique o espaço livre e as permissões.",
+            "SOURCE": "A fonte recusou este arquivo.",
+            "GENERIC": "O download não pôde ser concluído. Tente novamente ou remova-o."
+        },
         "ACTIVE_COUNT": "Em andamento: {{count}}",
         "TRACKED_DOWNLOADS": "Downloads acompanhados",
         "CLEAR_FINISHED": "Limpar concluídos",

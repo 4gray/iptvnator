@@ -1860,6 +1860,13 @@
             "RECORDING": "Recording",
             "INTERRUPTED": "Interrupted"
         },
+        "ERROR_REASON": {
+            "NETWORK": "The connection was interrupted. Retry to continue.",
+            "RESTART": "Stopped when IPTVnator closed. Retry to continue.",
+            "STORAGE": "Could not write to the download folder. Check free space and permissions.",
+            "SOURCE": "The source refused this file.",
+            "GENERIC": "The download could not finish. Retry, or remove it."
+        },
         "ACTIVE_COUNT": "{{count}} active",
         "TRACKED_DOWNLOADS": "Tracked downloads",
         "CLEAR_FINISHED": "Clear finished",

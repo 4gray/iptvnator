@@ -1860,6 +1860,13 @@
             "RECORDING": "Felvétel folyamatban",
             "INTERRUPTED": "Megszakadt"
         },
+        "ERROR_REASON": {
+            "NETWORK": "A kapcsolat megszakadt. Próbáld újra a folytatáshoz.",
+            "RESTART": "Leállt az IPTVnator bezárásakor. Próbáld újra a folytatáshoz.",
+            "STORAGE": "Nem sikerült írni a letöltési mappába. Ellenőrizd a szabad helyet és a jogosultságokat.",
+            "SOURCE": "A forrás elutasította ezt a fájlt.",
+            "GENERIC": "A letöltés nem fejeződött be. Próbáld újra, vagy távolítsd el."
+        },
         "ACTIVE_COUNT": "{{count}} aktív letöltés",
         "TRACKED_DOWNLOADS": "Nyilvántartott letöltések",
         "CLEAR_FINISHED": "Befejezett letöltések bejegyzéseinek eltávolítása",

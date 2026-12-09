@@ -1860,6 +1860,13 @@
             "RECORDING": "녹화 중",
             "INTERRUPTED": "중단됨"
         },
+        "ERROR_REASON": {
+            "NETWORK": "연결이 끊겼습니다. 계속하려면 다시 시도하세요.",
+            "RESTART": "IPTVnator를 닫을 때 중지되었습니다. 계속하려면 다시 시도하세요.",
+            "STORAGE": "다운로드 폴더에 쓸 수 없습니다. 여유 공간과 권한을 확인하세요.",
+            "SOURCE": "소스가 이 파일을 거부했습니다.",
+            "GENERIC": "다운로드를 완료하지 못했습니다. 다시 시도하거나 제거하세요."
+        },
         "ACTIVE_COUNT": "{{count}}개 진행 중",
         "TRACKED_DOWNLOADS": "관리 중인 다운로드",
         "CLEAR_FINISHED": "완료 항목 지우기",

@@ -1860,6 +1860,13 @@
             "RECORDING": "Grabando",
             "INTERRUPTED": "Interrumpido"
         },
+        "ERROR_REASON": {
+            "NETWORK": "La conexión se interrumpió. Reintenta para continuar.",
+            "RESTART": "Se detuvo al cerrar IPTVnator. Reintenta para continuar.",
+            "STORAGE": "No se pudo escribir en la carpeta de descargas. Comprueba el espacio libre y los permisos.",
+            "SOURCE": "La fuente rechazó este archivo.",
+            "GENERIC": "La descarga no pudo terminar. Reintenta o elimínala."
+        },
         "ACTIVE_COUNT": "{{count}} activas",
         "TRACKED_DOWNLOADS": "Descargas registradas",
         "CLEAR_FINISHED": "Borrar finalizadas",

@@ -1860,6 +1860,13 @@
             "RECORDING": "In registrazione",
             "INTERRUPTED": "Interrotto"
         },
+        "ERROR_REASON": {
+            "NETWORK": "La connessione si è interrotta. Riprova per continuare.",
+            "RESTART": "Interrotto alla chiusura di IPTVnator. Riprova per continuare.",
+            "STORAGE": "Impossibile scrivere nella cartella dei download. Controlla lo spazio libero e i permessi.",
+            "SOURCE": "La sorgente ha rifiutato questo file.",
+            "GENERIC": "Il download non è stato completato. Riprova o rimuovilo."
+        },
         "ACTIVE_COUNT": "{{count}} attivi",
         "TRACKED_DOWNLOADS": "Download tracciati",
         "CLEAR_FINISHED": "Cancella completati",

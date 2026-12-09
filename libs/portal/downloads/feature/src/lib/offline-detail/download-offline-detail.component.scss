@@ -1,5 +1,6 @@
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -88,7 +89,7 @@ button,
     padding: var(--app-space-3) var(--app-space-3) var(--app-space-3)
         var(--app-space-4);
     border: 1px solid var(--app-separator);
-    border-radius: var(--mat-sys-corner-medium, 10px);
+    border-radius: var(--app-radius-lg);
     background: var(--app-widget-bg);
 }
 
@@ -101,16 +102,17 @@ button,
 }
 
 .offline-detail__coordinate {
-    color: var(--mat-sys-primary, var(--text-primary));
+    color: var(--app-selection-text-color);
     font-size: var(--app-text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
 }
 
 .offline-detail__episode-title {
     overflow: hidden;
     color: var(--app-heading-color);
-    font-size: var(--app-text-lg);
+    @include scales.title;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -119,7 +121,7 @@ button,
     grid-column: 2;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--app-space-1-5) 14px;
+    gap: var(--app-space-1-5) var(--app-space-3);
     color: var(--app-body-color);
     font-size: var(--app-text-xs);
 }

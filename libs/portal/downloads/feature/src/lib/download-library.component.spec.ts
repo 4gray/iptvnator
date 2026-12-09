@@ -603,8 +603,9 @@ describe('DownloadLibraryComponent', () => {
         const disabledRule =
             styles.match(/button:disabled\s*\{([^}]*)\}/)?.[1] ?? '';
 
-        expect(styles).toContain('&:hover:not(:disabled) img');
-        expect(styles).toContain('&:focus-visible:not(:disabled) img');
+        // Dashboard rail card language: the card lifts, the artwork never
+        // zooms.
+        expect(styles).not.toContain('scale(');
         expect(styles).not.toContain("[aria-disabled='true']");
         expect(styles).not.toContain('&--disabled');
         expect(disabledRule).toContain('cursor: default');

@@ -1860,6 +1860,13 @@
             "RECORDING": "Enregistrement",
             "INTERRUPTED": "Interrompu"
         },
+        "ERROR_REASON": {
+            "NETWORK": "La connexion a été interrompue. Réessayez pour continuer.",
+            "RESTART": "Arrêté à la fermeture d’IPTVnator. Réessayez pour continuer.",
+            "STORAGE": "Impossible d’écrire dans le dossier de téléchargement. Vérifiez l’espace libre et les autorisations.",
+            "SOURCE": "La source a refusé ce fichier.",
+            "GENERIC": "Le téléchargement n’a pas pu aboutir. Réessayez ou supprimez-le."
+        },
         "ACTIVE_COUNT": "{{count}} actifs",
         "TRACKED_DOWNLOADS": "Téléchargements suivis",
         "CLEAR_FINISHED": "Effacer les terminés",

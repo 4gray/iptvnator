@@ -1860,6 +1860,13 @@
             "RECORDING": "A gravar",
             "INTERRUPTED": "Interrompida"
         },
+        "ERROR_REASON": {
+            "NETWORK": "A ligação foi interrompida. Tente novamente para continuar.",
+            "RESTART": "Parado ao fechar o IPTVnator. Tente novamente para continuar.",
+            "STORAGE": "Não foi possível escrever na pasta de transferências. Verifique o espaço livre e as permissões.",
+            "SOURCE": "A fonte recusou este ficheiro.",
+            "GENERIC": "A transferência não pôde ser concluída. Tente novamente ou remova-a."
+        },
         "ACTIVE_COUNT": "Em curso: {{count}}",
         "TRACKED_DOWNLOADS": "Transferências acompanhadas",
         "CLEAR_FINISHED": "Limpar concluídas",
