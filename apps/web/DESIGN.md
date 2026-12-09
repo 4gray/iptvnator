@@ -201,6 +201,20 @@ components:
 
 # Design System: IPTVnator Player
 
+<!--
+Scope: the primary Angular application in apps/web (Electron renderer and PWA).
+Product context lives in ./PRODUCT.md. The TV client (apps/tv) keeps its own
+scale in apps/tv/src/tokens.css and is NOT governed by this file.
+
+Source of truth, in order: the shipped tokens (apps/web/src/m3-theme.scss,
+apps/web/src/_theme-palettes.scss, libs/ui/styles/_scales.scss,
+libs/ui/styles/_app-controls.scss), then the behavioural contracts in
+docs/architecture/iptvnator-ui-guidelines.md, then this file. Frontmatter values
+mirror the default Dark and Light presets; components read `--app-*` custom
+properties, never these literals. When the code and this file disagree, the code
+wins and this file is updated in the same change.
+-->
+
 <!-- impeccable:design-map -->
 Name: IPTVnator Player
 Colors: primary: selection-blue-dark #78adff; secondary: provider-xtream #2f7bff; tertiary: live-red-light #d12c2c; neutral: shell-graphite #0d0f12; primary: selection-blue-light #2f7bff (+3 more in the sidecar)
