@@ -649,6 +649,42 @@ describe('DownloadLibraryComponent', () => {
         );
     });
 
+    it('shows a repaired cached poster again at the same URL', async () => {
+        const card = () => byTestId('download-library-episode-21');
+        const cached = `iptvnator-artwork://image/${'9'.repeat(64)}`;
+        const withEpisode = (episode: DownloadItem) => [
+            ENTITIES[0],
+            ENTITIES[1],
+            { ...ENTITIES[2], item: episode },
+        ];
+        const cachedEpisode: DownloadItem = {
+            ...FALLBACK_EPISODE,
+            offlineArtwork: { [FALLBACK_EPISODE.posterUrl ?? '']: cached },
+        };
+
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+        (card().querySelector('img') as HTMLImageElement).dispatchEvent(
+            new Event('error')
+        );
+        await fixture.whenStable();
+        expect(card().querySelector('img')).toBeNull();
+
+        // The deleted file is dropped from the cache: the remote URL returns.
+        fixture.componentRef.setInput(
+            'entities',
+            withEpisode(FALLBACK_EPISODE)
+        );
+        await fixture.whenStable();
+        // The refetched file is reported again under the same local URL.
+        fixture.componentRef.setInput('entities', withEpisode(cachedEpisode));
+        await fixture.whenStable();
+
+        expect((card().querySelector('img') as HTMLImageElement).src).toBe(
+            cached
+        );
+    });
+
     it('uses the shared cover-grid sizing contract', () => {
         const styles = readFileSync(
             join(__dirname, 'download-library.component.scss'),

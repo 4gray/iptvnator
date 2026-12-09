@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    effect,
     input,
     output,
     signal,
@@ -50,7 +51,29 @@ export class DownloadLibraryComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
-    readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+    /** Entity key → the artwork URL whose image failed to load. */
+    readonly failedArtwork = signal<ReadonlyMap<string, string>>(new Map());
+
+    constructor() {
+        // A failure only hides the URL that failed. Once an entity resolves to
+        // another URL (remote → cached, or cached → remote while a deleted
+        // file is refetched), forget it so the same URL can load again.
+        effect(() => {
+            const current = new Map(
+                this.entities().map((entity) => [
+                    entity.key,
+                    this.resolvedArtworkUrl(entity),
+                ])
+            );
+            const failed = this.failedArtwork();
+            const kept = [...failed].filter(
+                ([key, url]) => current.get(key) === url
+            );
+            if (kept.length !== failed.size) {
+                this.failedArtwork.set(new Map(kept));
+            }
+        });
+    }
 
     protected libraryTestId(entity: DownloadLibraryEntity): string {
         switch (entity.kind) {
@@ -106,9 +129,7 @@ export class DownloadLibraryComponent {
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
         const url = this.resolvedArtworkUrl(entity);
-        // Failures are remembered per resolved URL: a remote poster that
-        // failed offline must not hide the cached copy reported later.
-        return url && !this.failedArtwork().has(artworkFailureKey(entity, url))
+        return url && this.failedArtwork().get(entity.key) !== url
             ? url
             : undefined;
     }
@@ -118,16 +139,12 @@ export class DownloadLibraryComponent {
         event: Event
     ): void {
         const url = this.resolvedArtworkUrl(entity);
-        if (!url) return;
-        const key = artworkFailureKey(entity, url);
-        if (this.failedArtwork().has(key)) {
+        if (!url || this.failedArtwork().get(entity.key) === url) {
             return;
         }
-        this.failedArtwork.update((failed) => {
-            const next = new Set(failed);
-            next.add(key);
-            return next;
-        });
+        this.failedArtwork.update((failed) =>
+            new Map(failed).set(entity.key, url)
+        );
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
     }
 
@@ -174,8 +191,4 @@ export class DownloadLibraryComponent {
             ? 'DOWNLOADS.EPISODE_COUNT_ONE'
             : 'DOWNLOADS.EPISODE_COUNT_OTHER';
     }
-}
-
-function artworkFailureKey(entity: DownloadLibraryEntity, url: string): string {
-    return `${entity.key}\n${url}`;
 }

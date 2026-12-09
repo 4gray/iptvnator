@@ -180,20 +180,27 @@ export class DownloadArtworkStore {
         return dropped;
     }
 
-    async remove(key: string): Promise<void> {
+    /**
+     * Deletes a cached file. The entry leaves the index only once the file is
+     * gone, so a locked file keeps counting toward the cache ceiling and the
+     * next reconcile retries it. Returns whether the file is gone.
+     */
+    async remove(key: string): Promise<boolean> {
         const located = this.filePath(key);
-        if (!located) return;
-        this.entries?.delete(key);
-        await this.unlinkQuietly(located.path);
+        if (!located) return true;
+        const removed = await this.unlinkQuietly(located.path);
+        if (removed) this.entries?.delete(key);
+        return removed;
     }
 
-    private async unlinkQuietly(path: string): Promise<void> {
+    private async unlinkQuietly(path: string): Promise<boolean> {
         try {
             await unlink(path);
+            return true;
         } catch (error) {
-            if (!isMissing(error)) {
-                console.warn('[Downloads] Could not remove cached artwork');
-            }
+            if (isMissing(error)) return true;
+            console.warn('[Downloads] Could not remove cached artwork');
+            return false;
         }
     }
 

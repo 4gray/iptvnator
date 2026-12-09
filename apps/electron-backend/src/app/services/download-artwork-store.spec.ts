@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
+import {
+    chmodSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    unlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -53,4 +59,28 @@ describe('DownloadArtworkStore', () => {
         expect(store.has(key)).toBe(false);
         expect(await store.revalidate()).toBe(0);
     });
+
+    const canProveLockedDeletion =
+        process.platform !== 'win32' && process.getuid?.() !== 0;
+
+    (canProveLockedDeletion ? it : it.skip)(
+        'keeps counting a file it could not delete and retries later',
+        async () => {
+            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            await store.write(key, 'png', PNG);
+            chmodSync(directory, 0o500);
+            try {
+                expect(await store.remove(key)).toBe(false);
+                expect(store.has(key)).toBe(true);
+                expect(store.totalBytes()).toBe(PNG.byteLength);
+            } finally {
+                chmodSync(directory, 0o700);
+                jest.restoreAllMocks();
+            }
+
+            expect(await store.remove(key)).toBe(true);
+            expect(store.has(key)).toBe(false);
+            expect(readdirSync(directory)).toEqual([]);
+        }
+    );
 });

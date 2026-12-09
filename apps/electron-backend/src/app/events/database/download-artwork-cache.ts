@@ -110,8 +110,8 @@ export class DownloadArtworkCache {
             await this.deps.loadRows()
         );
         for (const key of store.keys()) {
-            if (!referenced.has(key)) {
-                await store.remove(key);
+            // A file that cannot be deleted stays indexed and is retried.
+            if (!referenced.has(key) && (await store.remove(key))) {
                 changed = true;
             }
         }
