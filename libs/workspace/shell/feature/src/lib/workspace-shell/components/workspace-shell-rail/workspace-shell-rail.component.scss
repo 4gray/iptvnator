@@ -188,6 +188,9 @@
         justify-content: center;
         color: var(--app-body-color);
         app-region: no-drag;
+        // Links and buttons (the profile switcher) alike: MatTooltip pins
+        // `touch-action: none` inline; see the rail links.
+        touch-action: manipulation !important;
 
         mat-icon {
             font-size: 20px;

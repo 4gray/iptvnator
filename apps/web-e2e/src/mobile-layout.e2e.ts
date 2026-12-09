@@ -287,9 +287,7 @@ test.describe('touch-only phone', () => {
         const link = rail.locator('a').nth(1);
         await expect(link).toBeVisible();
         await expect
-            .poll(() =>
-                rail.evaluate((el) => el.scrollWidth - el.clientWidth)
-            )
+            .poll(() => rail.evaluate((el) => el.scrollWidth - el.clientWidth))
             .toBeGreaterThan(0);
 
         const box = await boxOf(link);
@@ -314,6 +312,16 @@ test.describe('touch-only phone', () => {
         await expect
             .poll(() => rail.evaluate((el) => el.scrollLeft))
             .toBeGreaterThan(0);
+        // Every rail control, footer buttons included, lets the bar pan.
+        expect(
+            await rail.evaluate(
+                (el) =>
+                    [...el.querySelectorAll('a, button')].filter(
+                        (control) =>
+                            getComputedStyle(control).touchAction === 'none'
+                    ).length
+            )
+        ).toBe(0);
     });
 });
 
