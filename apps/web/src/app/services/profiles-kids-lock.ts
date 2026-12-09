@@ -1,7 +1,11 @@
 import { Injectable, effect, inject } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { readKidsLast, writeKidsLast } from './profiles-preferences';
+import {
+    readActiveProfileId,
+    readKidsLast,
+    writeKidsLast,
+} from './profiles-preferences';
 import { ProfilesRuntime } from './profiles-runtime';
 
 /**
@@ -23,6 +27,8 @@ export class ProfilesKidsLock {
     private readonly lock = inject(ParentalLockService);
     /** The kids profile this device is in, to lock again when it moves to another. */
     private kidsId: string | null = null;
+    /** The last run held the lock on from the remembered flag, not from a kids profile. */
+    private rememberedHold = false;
 
     constructor() {
         effect(() => this.apply());
@@ -37,10 +43,15 @@ export class ProfilesKidsLock {
         const kids =
             this.runtime.enabled() && this.runtime.active()?.kids === true;
         // A parent's PIN for one kids profile does not carry into the next.
+        // Nor does an unlock made while a held Default kept the remembered
+        // lock on: entering a kids profile from there starts locked too.
         const kidsId = kids ? (this.runtime.active()?.id ?? null) : null;
-        if (kidsId && this.kidsId && kidsId !== this.kidsId) this.lock.lock();
+        const previous = this.kidsId;
+        if (kidsId && (previous ? kidsId !== previous : this.rememberedHold))
+            this.lock.lock();
         this.kidsId = kidsId;
         if (!instanceId) {
+            this.rememberedHold = false;
             this.lock.setForced(false);
             return;
         }
@@ -55,11 +66,27 @@ export class ProfilesKidsLock {
             (state === 'ready' || state === 'unsupported') &&
             !held &&
             (kids || pin === 'set' || pin === 'none');
-        if (answered) writeKidsLast(instanceId, kids);
+        // The flag follows the profile saved for the next start, which every
+        // tab shares, so an adult tab cannot clear it while another tab has
+        // saved a kids profile.
+        if (answered)
+            writeKidsLast(instanceId, kids || this.savedIsKids(instanceId));
         const remembered =
-            !answered &&
-            readKidsLast(instanceId) &&
-            pin !== 'none';
+            !answered && readKidsLast(instanceId) && pin !== 'none';
+        this.rememberedHold = remembered && !kids;
         this.lock.setForced(kids || remembered);
+    }
+
+    /** Whether the profile saved for the next start is a kids profile. */
+    private savedIsKids(instanceId: string): boolean {
+        const saved = readActiveProfileId(instanceId);
+        return (
+            this.runtime.enabled() &&
+            this.runtime
+                .list()
+                ?.profiles.some(
+                    (profile) => profile.id === saved && profile.kids === true
+                ) === true
+        );
     }
 }

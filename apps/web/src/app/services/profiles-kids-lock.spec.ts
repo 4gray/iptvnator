@@ -167,4 +167,43 @@ describe('ProfilesKidsLock', () => {
         settle();
         expect(setForced).toHaveBeenLastCalledWith(false);
     });
+
+    it('locks again when a kids profile follows a held Default the parent unlocked', async () => {
+        const { fake, lock, settle } = await setup();
+        writeKidsLast(NAS, true);
+        // Start-up held Default: the remembered flag keeps the lock forced,
+        // and the parent unlocks this session.
+        fake.runtime.held.set(true);
+        settle();
+        expect(lock).not.toHaveBeenCalled();
+        // The list arrives and the parent picks the kids profile.
+        fake.runtime.held.set(false);
+        fake.activeId.set(KIDS_ID);
+        settle();
+        expect(lock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the remembered flag while the saved profile is a kids profile from another tab', async () => {
+        const { fake, settle } = await setup();
+        settle();
+        // Another tab chose the kids profile: it saved the choice and the flag.
+        localStorage.setItem(
+            `iptvnator-server:${NAS}:active-profile-v1`,
+            KIDS_ID
+        );
+        writeKidsLast(NAS, true);
+        // This tab stays on its own adult choice; a list update reruns the lock.
+        fake.activeId.set(ADULT_ID);
+        fake.list.update((list) => list && { ...list });
+        settle();
+        expect(readKidsLast(NAS)).toBe(true);
+        // Once the saved choice is an adult profile, the flag goes.
+        localStorage.setItem(
+            `iptvnator-server:${NAS}:active-profile-v1`,
+            ADULT_ID
+        );
+        fake.list.update((list) => list && { ...list });
+        settle();
+        expect(readKidsLast(NAS)).toBe(false);
+    });
 });
