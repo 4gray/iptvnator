@@ -185,6 +185,66 @@ describe('StalkerSeriesViewComponent', () => {
         expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
     });
 
+    it('lazy hero Play cancels shuffle before its season finishes loading', async () => {
+        await stabilize();
+        const component = fixture.componentInstance;
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        let release!: (loaded: boolean) => void;
+        jest.spyOn(component, 'loadEpisodesForSeason').mockReturnValue(
+            new Promise<boolean>((resolve) => {
+                release = resolve;
+            })
+        );
+        jest.spyOn(component, 'quickStartAction').mockReturnValue({
+            disabled: false,
+            lazySeason: { id: 'season-2', video_id: '50001', episodes: [] },
+        } as never);
+
+        const start = component.playQuickStartEpisode();
+        try {
+            expect(component.loadEpisodesForSeason).toHaveBeenCalledTimes(1);
+            expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+            expect(resolveVodPlayback).not.toHaveBeenCalled();
+        } finally {
+            release(false);
+            await start;
+        }
+    });
+
+    it('fullscreen season selection cancels shuffle without moving the detail list', async () => {
+        serialSeasonsResource.update((seasons) => [
+            ...seasons,
+            {
+                id: 'season-2',
+                name: 'Season 2',
+                cmd: '/media/file_30002.mpg',
+                series: [1],
+            },
+        ]);
+        await stabilize();
+        const component = fixture.componentInstance;
+        component.inlinePlayback.set({
+            streamUrl: 'https://media.example.test/episode',
+            title: 'Synthetic episode',
+        });
+        fixture.detectChanges();
+        const seasonContainer = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        seasonContainer.selectedSeason.set('1');
+        seasonContainer.cancelRandomEpisodeCalls = 0;
+        const inlinePlayer = fixture.debugElement.query(
+            By.directive(StubPortalInlinePlayerComponent)
+        ).componentInstance as StubPortalInlinePlayerComponent;
+
+        inlinePlayer.episodePanelSeasonSelected.emit('2');
+
+        expect(seasonContainer.cancelRandomEpisodeCalls).toBe(1);
+        expect(seasonContainer.selectedSeason()).toBe('1');
+    });
+
     it('keeps provider episodes playable while hiding download presentation', async () => {
         fixture.componentRef.setInput('providerOnly', true);
 

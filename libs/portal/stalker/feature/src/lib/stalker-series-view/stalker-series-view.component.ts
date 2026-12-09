@@ -963,6 +963,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
     }
 
+    onEpisodePanelSeasonSelected(seasonKey: string): void {
+        this.seasonContainerRef()?.cancelRandomEpisode();
+        this.onSeasonSelected(seasonKey);
+    }
+
     private readonly vodSeasonLoader = new StalkerVodSeasonEpisodeLoader({
         seasons: this.vodSeriesSeasons,
         ownerKey: () => this.seriesPlaybackOwnerKey(),
@@ -1009,6 +1014,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         autoplaySignal?: AbortSignal
     ) {
         if (autoplaySignal?.aborted) return;
+        // A newer playback intent wins before any queued start or hydration.
+        this.seasonContainerRef()?.cancelRandomEpisode();
         if (this.startPending()) this.autoplayStreak.cancelAutoplay();
         if (this.seasonWatchBatchRunning()) {
             // The batch rewrites the very rows a start resumes from: the
@@ -1103,6 +1110,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
 
         if (quickStart.lazySeason) {
+            this.seasonContainerRef()?.cancelRandomEpisode();
             const owner = this.seriesPlaybackOwnerKey();
             const profile = capturePersonalScopeGuard();
             const current = () => {
@@ -1349,9 +1357,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         autoplaySignal?: AbortSignal
     ): Promise<void> {
         if (autoplaySignal?.aborted) return;
-        // Any start (hero Play or Next, a restart) wins over a shuffle still
-        // waiting for its season; the episode ids change only after resolving.
-        this.seasonContainerRef()?.cancelRandomEpisode();
         const generation = ++this.seriesPlaybackRequestGeneration;
         this.pendingStart.set(null);
         const episodeNum = episodeState.episodeNumber;
