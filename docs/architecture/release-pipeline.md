@@ -503,20 +503,22 @@ References: [AppImage desktop keys](https://docs.appimage.org/reference/desktop-
 ## Rolling test drafts
 
 On PRs, `tools/packaging/pr-build-scope.mjs` compares the checked-out merge
-with its first parent, including both sides of renames. Ordinary renderer,
-shared-library source, browser-backend and non-desktop app changes skip full
-packaging. Electron main/preload/native code, Electron/native library paths,
-SQLite, packaging/runtime/release tooling, dependency manifests, project and
-TypeScript configuration, and unknown paths select the complete matrix.
+with its first parent, including both sides of renames. A PR is packaged only
+when it carries the `package-build` label (read live, so adding it and
+re-running the scope job is enough). For Electron main/preload/native code,
+Electron/native library paths, SQLite, packaging/runtime/release tooling,
+dependency manifests, project and TypeScript configuration, and unknown paths
+the scope job prints a notice recommending the label; ordinary renderer,
+shared-library source, browser-backend and non-desktop app changes do not.
 Known local preflight/resource-wrapper changes are exempt, including narrowly
 validated local-command and validation-target JSON edits; the shared
 [local-tooling scope policy](validation-map.md#fast-validation-before-expensive-pr-checks) describes the
 allowed fields and conservative fallback.
-An unavailable or empty comparison also selects packaging. The scope decision
+An unavailable comparison also recommends it. The scope decision
 is summarized in the workflow. Website changes, including mixed PRs, retain
 the standalone AppStream check whenever packaging is skipped.
 
-Selected PRs lint affected projects and typecheck web/Electron entry points in
+Labeled PRs lint affected projects and typecheck web/Electron entry points in
 the scope job before allocating packaging runners. Packaging stays independent
 of CI's workflow-level cancellation so a new push cannot interrupt a rolling
 draft update. Its existing build-job cancellation and release serialization
@@ -537,7 +539,7 @@ Every non-fork PR build publishes its artifacts to a rolling **draft** release
 tagged `test-pr-<n>`; a non-PR, non-tag build (a dispatch on a branch) uses
 `test-<branch>`, the shape master pushes used before the nightly channel took
 over. The tag is stable per PR, so the draft is updated in place and a PR has
-at most one. If a new diff no longer requires packaging, already running packages
+at most one. If the label is removed, already running packages
 can finish. The release job checks that the PR is open at the built head
 before pruning or uploading, so an older draft can remain until the PR
 closes. Its title and body identify the packaged commit.
@@ -561,6 +563,12 @@ of the rolling `test-master` draft: a draft is invisible to anyone without write
 to electron-updater, while a published prerelease is what the desktop app's
 **Nightly** update channel installs. PR builds keep their `test-pr-<n>`
 drafts; tag builds are unaffected.
+
+Nightly runs share one workflow concurrency group without cancellation. A
+nightly in progress always finishes and publishes; while it runs GitHub keeps
+only the newest pending master push, so a burst of merges produces one build of
+the latest commit instead of one per merge. The release notes still list every
+master commit since the previous nightly.
 
 **Version.** Each build job rewrites the `package.json` version before the
 frontend and backend builds and before electron-builder reads it

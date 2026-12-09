@@ -12,14 +12,14 @@
  * - Docs/plan/agent/website-only and unit-test-only PRs (outside `apps/*-e2e/`)
  *   skip E2E completely (`run=false`). Known local tooling changes are also
  *   excluded by local-tooling-scope.mjs. The label can opt them back into E2E.
- * - A relevant PR with the `cross-platform-e2e` label or touching Electron main,
- *   SQLite/database, web-backend, native/embedded-mpv, desktop window/chrome
- *   shell or shortcut adapters, root build/dependency config, E2E
- *   harness/workflow files, or unknown root inputs runs the full
- *   cross-platform matrix (`cross-platform=true`).
- * - Pure renderer/UI/portal/library/Web-E2E PRs run Ubuntu Electron E2E and
- *   sharded Web Chromium E2E (`cross-platform=false`); master pushes always
- *   run the full cross-platform matrix.
+ * - A relevant PR runs Ubuntu Electron E2E and sharded Web Chromium E2E
+ *   (`cross-platform=false`). Only the `cross-platform-e2e` label selects the
+ *   full cross-platform matrix (`cross-platform=true`); master pushes always
+ *   run it.
+ * - A PR touching Electron main, SQLite/database, web-backend,
+ *   native/embedded-mpv, desktop window/chrome shell or shortcut adapters,
+ *   root build/dependency config, E2E harness/workflow files, or unknown root
+ *   inputs gets a notice recommending the label (`crossPlatformRecommended`).
  */
 
 import { execFileSync } from 'node:child_process';
@@ -115,15 +115,16 @@ export function evaluatePrE2EScope({
     readFileContent = () => '',
     readFileAtRevision = () => undefined,
 }) {
+    const crossPlatformRequested = labels.includes(CROSS_PLATFORM_LABEL);
     if (diffFailed) {
         return {
             run: true,
-            crossPlatform: true,
-            reason: 'Could not compare the PR merge tree; running full cross-platform E2E.',
+            crossPlatform: crossPlatformRequested,
+            crossPlatformRecommended: !crossPlatformRequested,
+            reason: 'Could not compare the PR merge tree; running E2E.',
         };
     }
 
-    const crossPlatformRequested = labels.includes(CROSS_PLATFORM_LABEL);
     const relevant = files.filter(
         (file) =>
             !isIgnoredForE2E(file) &&
@@ -134,6 +135,7 @@ export function evaluatePrE2EScope({
         return {
             run: false,
             crossPlatform: false,
+            crossPlatformRecommended: false,
             reason: 'All changed files match E2E path exclusions.',
         };
     }
@@ -142,6 +144,7 @@ export function evaluatePrE2EScope({
         return {
             run: true,
             crossPlatform: true,
+            crossPlatformRecommended: false,
             reason: `Label \`${CROSS_PLATFORM_LABEL}\` present.`,
         };
     }
@@ -152,14 +155,16 @@ export function evaluatePrE2EScope({
     if (triggers.length > 0) {
         return {
             run: true,
-            crossPlatform: true,
-            reason: `Cross-platform inputs changed (${triggers.slice(0, 5).join(', ')}${triggers.length > 5 ? ', ...' : ''}).`,
+            crossPlatform: false,
+            crossPlatformRecommended: true,
+            reason: `Scoped to Ubuntu Electron + Web Chromium. Platform-sensitive inputs changed (${triggers.slice(0, 5).join(', ')}${triggers.length > 5 ? ', ...' : ''}): add label \`${CROSS_PLATFORM_LABEL}\` for macOS/Windows before merging.`,
         };
     }
 
     return {
         run: true,
         crossPlatform: false,
+        crossPlatformRecommended: false,
         reason: `Scoped to Ubuntu Electron + Web Chromium (add label \`${CROSS_PLATFORM_LABEL}\` for macOS/Windows).`,
     };
 }
@@ -234,7 +239,7 @@ function main() {
     } catch {
         diffFailed = true;
         console.warn(
-            '::warning::Could not compare the PR merge tree; running full cross-platform E2E.'
+            '::warning::Could not compare the PR merge tree; running E2E.'
         );
     }
 
@@ -245,6 +250,11 @@ function main() {
         readFileContent: readChangedFileContent,
         readFileAtRevision: readMergeFile,
     });
+    if (result.crossPlatformRecommended) {
+        console.log(
+            `::notice::Platform-sensitive inputs changed. Add the \`${CROSS_PLATFORM_LABEL}\` label and re-run to test macOS and Windows on this PR.`
+        );
+    }
     if (process.env.GITHUB_OUTPUT) {
         appendFileSync(
             process.env.GITHUB_OUTPUT,

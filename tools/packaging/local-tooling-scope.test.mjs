@@ -76,25 +76,41 @@ function fixture(t) {
     };
     const scope = (labels = []) => {
         writeFileSync(path.join(root, 'labels.json'), JSON.stringify(labels));
-        const run = (file) => {
+        // Labels alone select packaging and the macOS/Windows shards; the
+        // diff decides whether each script recommends its label in a notice.
+        const run = (file, recommendation, notice) => {
             writeFileSync(env.GITHUB_OUTPUT, '');
-            execFileSync(
+            const stdout = execFileSync(
                 process.execPath,
                 [
                     path.join(repo, 'tools/packaging', file),
                     '--labels-file',
                     path.join(root, 'labels.json'),
                 ],
-                { cwd: repo, env }
+                { cwd: repo, env, encoding: 'utf8' }
             );
-            return Object.fromEntries(
-                readFileSync(env.GITHUB_OUTPUT, 'utf8')
-                    .trim()
-                    .split('\n')
-                    .map((line) => line.split('='))
-            );
+            return {
+                ...Object.fromEntries(
+                    readFileSync(env.GITHUB_OUTPUT, 'utf8')
+                        .trim()
+                        .split('\n')
+                        .map((line) => line.split('='))
+                ),
+                [recommendation]: String(notice.test(stdout)),
+            };
         };
-        return { ...run('pr-build-scope.mjs'), ...run('pr-e2e-scope.mjs') };
+        return {
+            ...run(
+                'pr-build-scope.mjs',
+                'packaging-recommended',
+                /::notice::Packaging inputs changed/
+            ),
+            ...run(
+                'pr-e2e-scope.mjs',
+                'cross-platform-recommended',
+                /::notice::Platform-sensitive inputs changed/
+            ),
+        };
     };
     git('init', '-b', 'main');
     const manifest = {
@@ -116,6 +132,8 @@ const skipped = {
     packaging: 'false',
     run: 'false',
     'cross-platform': 'false',
+    'packaging-recommended': 'false',
+    'cross-platform-recommended': 'false',
 };
 
 test('local check commands alone do not select runtime E2E or packaging', (t) => {
@@ -136,10 +154,10 @@ test('the local resource wrapper alone does not select runtime E2E or packaging'
 });
 
 const full = {
-    'check-website': 'false',
-    packaging: 'true',
+    ...skipped,
     run: 'true',
-    'cross-platform': 'true',
+    'packaging-recommended': 'true',
+    'cross-platform-recommended': 'true',
 };
 
 test('local tooling opt-out does not mask runtime, dependency, unknown or mixed website changes', (t) => {
@@ -153,11 +171,11 @@ test('local tooling opt-out does not mask runtime, dependency, unknown or mixed 
         ['pnpm-workspace.yaml', full],
         [
             'tools/skills/unknown-tool.mjs',
-            { ...full, 'cross-platform': 'false' },
+            { ...full, 'cross-platform-recommended': 'false' },
         ],
         [
             'tools/coverage/e2e-shard-reports.mjs',
-            { ...full, 'cross-platform': 'false' },
+            { ...full, 'cross-platform-recommended': 'false' },
         ],
         ['tools/packaging/pr-build-scope.mjs.fixture', full],
         ['unknown-input', full],
@@ -201,7 +219,7 @@ test('validation target edits are local but project graph edits keep full checks
     };
     f.write('tools/skills/project.json', project);
     f.commit();
-    assert.deepEqual(f.scope(), { ...full, 'cross-platform': 'false' }); // New config: not an edit.
+    assert.deepEqual(f.scope(), { ...full, 'cross-platform-recommended': 'false' }); // New config: not an edit.
     project.targets.test.options.command +=
         ' tools/skills/local-check.test.mjs';
     f.write('tools/skills/project.json', project);
@@ -210,7 +228,7 @@ test('validation target edits are local but project graph edits keep full checks
     project.implicitDependencies = ['web'];
     f.write('tools/skills/project.json', project);
     f.commit();
-    assert.deepEqual(f.scope(), { ...full, 'cross-platform': 'false' });
+    assert.deepEqual(f.scope(), { ...full, 'cross-platform-recommended': 'false' });
 });
 
 test('package comparison uses the merge first parent and committed blobs', (t) => {

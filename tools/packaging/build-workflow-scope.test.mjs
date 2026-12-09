@@ -139,7 +139,14 @@ test(
             assert.equal(result.status, 0, result.stderr);
         }
 
-        function check(expected, packaging = !expected, e2e = !expected) {
+        // Packaging follows the label alone; the diff only decides whether
+        // the scope step recommends the label and runs the website check.
+        function check(website, recommended, e2e, labels = []) {
+            const packaging = labels.includes('package-build');
+            fs.writeFileSync(
+                path.join(root, 'pr-labels.json'),
+                JSON.stringify(labels)
+            );
             fs.writeFileSync(output, '');
             const result = spawnSync('bash', ['-c', scope.run], {
                 cwd: repo,
@@ -148,12 +155,18 @@ test(
                     ...env,
                     GITHUB_OUTPUT: output,
                     GITHUB_STEP_SUMMARY: path.join(root, 'summary'),
+                    RUNNER_TEMP: root,
                 },
             });
             assert.equal(result.status, 0, result.stderr);
             assert.equal(
                 fs.readFileSync(output, 'utf8'),
-                `check-website=${expected}\npackaging=${packaging}\n`
+                `check-website=${website && !packaging}\npackaging=${packaging}\n`
+            );
+            assert.equal(
+                /::notice::Packaging inputs changed/.test(result.stdout),
+                recommended && !packaging,
+                result.stdout
             );
             const ci = parse(
                 fs.readFileSync(
@@ -181,7 +194,7 @@ test(
         fs.writeFileSync(path.join(repo, 'pnpm-lock.yaml'), 'before');
         git('add', '.');
         git('commit', '-m', 'base');
-        check(false); // A missing parent keeps packaging enabled.
+        check(true, true, true); // A missing parent keeps the cheap checks.
 
         git('switch', '-c', 'site');
         fs.writeFileSync(path.join(repo, 'apps/website/page.astro'), 'after');
@@ -190,11 +203,11 @@ test(
         fs.writeFileSync(path.join(repo, 'pnpm-lock.yaml'), 'updated on base');
         git('commit', '-am', 'base change');
         git('merge', '--no-ff', '--no-edit', 'site');
-        check(true);
+        check(true, false, false);
 
         git('mv', 'pnpm-lock.yaml', 'apps/website/moved.yaml');
         git('commit', '-m', 'move into site');
-        check(false);
+        check(true, true, true);
 
         for (const [file, packaging] of [
             ['apps/web/src/app/example.ts', false],
@@ -238,7 +251,8 @@ test(
             'apps/web/src/moved.ts'
         );
         git('commit', '-m', 'move out of Electron');
-        check(false, true);
+        check(false, true, true);
+        check(false, true, true, ['package-build']);
         fs.writeFileSync(
             path.join(repo, 'apps/website/page.astro'),
             'mixed site'
@@ -249,6 +263,7 @@ test(
         );
         git('commit', '-am', 'mixed website and renderer');
         check(true, false, true);
+        check(true, false, true, ['package-build']);
         git('rm', 'apps/website/page.astro');
         fs.writeFileSync(
             path.join(repo, 'docs/example.md'),
@@ -257,7 +272,13 @@ test(
         git('commit', '-am', 'mixed website deletion and documentation');
         check(true, false, false);
         git('commit', '--allow-empty', '-m', 'empty fixture');
-        check(false, true, false);
+        check(false, false, false);
+        check(false, false, false, ['cross-platform-e2e']);
+
+        assert.deepEqual(scopeJob.permissions, {
+            contents: 'read',
+            'pull-requests': 'read',
+        });
 
         assert.equal(scopeJob.if, "github.event_name == 'pull_request'");
         assert.equal(
@@ -496,18 +517,61 @@ test(
             );
         }
 
-        for (const event of ['push', 'pull_request']) {
-            assert.ok(
-                codeql.on[event]['paths-ignore'].includes('**/*.md'),
-                `codeql ${event} ignores docs`
+        assert.ok(
+            !('pull_request' in codeql.on),
+            'CodeQL analyzes master and the weekly schedule, not every PR push'
+        );
+        assert.ok('schedule' in codeql.on && 'workflow_dispatch' in codeql.on);
+        assert.ok(
+            codeql.on.push['paths-ignore'].includes('**/*.md'),
+            'codeql push ignores docs'
+        );
+        assert.ok(
+            codeql.on.push['paths-ignore'].includes(
+                'apps/web/src/assets/i18n/**'
+            ),
+            'codeql push ignores locale json'
+        );
+
+        // Master pushes share a group without cancellation: the run in
+        // progress finishes and only the newest pending push follows it.
+        for (const [name, workflow] of [
+            ['e2e-tests.yaml', e2e],
+            ['codeql-analysis.yml', codeql],
+            ['build-and-make.yaml', buildWorkflowConfig],
+        ]) {
+            assert.match(
+                workflow.concurrency.group,
+                /github\.event_name == 'push' &&[^|]*'(master|nightly)'/,
+                `${name} groups master pushes`
             );
-            assert.ok(
-                codeql.on[event]['paths-ignore'].includes(
-                    'apps/web/src/assets/i18n/**'
-                ),
-                `codeql ${event} ignores locale json`
+            assert.match(
+                workflow.concurrency.group,
+                /\|\| github\.run_id \}\}$/,
+                `${name} keeps manual runs in a unique group`
             );
         }
+        assert.equal(
+            e2e.concurrency['cancel-in-progress'],
+            "${{ github.event_name == 'pull_request' }}"
+        );
+        for (const workflow of [codeql, buildWorkflowConfig]) {
+            assert.equal(workflow.concurrency['cancel-in-progress'], false);
+        }
+        assert.match(
+            buildWorkflowConfig.concurrency.group,
+            /github\.ref == 'refs\/heads\/master'/,
+            'tag pushes never join the nightly group'
+        );
+        const fontSteps = e2e.jobs['web-e2e-tests'].steps;
+        const fontCache = fontSteps.find(({ id }) => id === 'cjk-fonts');
+        assert.match(fontCache.uses, /^actions\/cache@/);
+        assert.equal(
+            fontSteps.find(
+                ({ name }) => name === 'Install fonts for vertical CJK text'
+            ).if,
+            "steps.cjk-fonts.outputs.cache-hit != 'true'"
+        );
 
         for (const id of [
             'linux-embedded-mpv-runtime',
@@ -517,7 +581,7 @@ test(
             assert.match(
                 buildWorkflowConfig.jobs[id].concurrency.group,
                 /github\.run_id/,
-                `${id} non-PR builds use github.run_id so rapid master pushes do not evict queued runs`
+                `${id} non-PR builds use github.run_id; master pushes are grouped at the workflow level`
             );
         }
         assert.match(
@@ -710,7 +774,6 @@ test(
             'unsharded pwa-updates report is uploaded separately from sharded web-e2e reports'
         );
         assert.ok('pull_request' in buildWorkflowConfig.on);
-        assert.equal(buildWorkflowConfig.concurrency, undefined);
         const steps = buildWorkflowConfig.jobs['appstream-website'].steps;
         for (const command of [
             'pnpm run typecheck:ci',
@@ -723,7 +786,7 @@ test(
     }
 );
 
-test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform for desktop/backend/label changes', () => {
+test('PR E2E scope stays on Ubuntu, recommends the label for desktop/backend changes and runs cross-platform only with it', () => {
     assert.deepEqual(
         evaluatePrE2EScope({
             files: [
@@ -735,6 +798,7 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
         {
             run: false,
             crossPlatform: false,
+            crossPlatformRecommended: false,
             reason: 'All changed files match E2E path exclusions.',
         }
     );
@@ -751,6 +815,7 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
         {
             run: false,
             crossPlatform: false,
+            crossPlatformRecommended: false,
             reason: 'All changed files match E2E path exclusions.',
         }
     );
@@ -776,6 +841,7 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
         });
         assert.equal(result.run, true, file);
         assert.equal(result.crossPlatform, false, file);
+        assert.equal(result.crossPlatformRecommended, false, file);
     }
 
     const labelOptIn = evaluatePrE2EScope({
@@ -784,6 +850,7 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
     });
     assert.equal(labelOptIn.run, true);
     assert.equal(labelOptIn.crossPlatform, true);
+    assert.equal(labelOptIn.crossPlatformRecommended, false);
 
     for (const file of [
         'apps/electron-backend/src/app/api/main.preload.ts',
@@ -818,7 +885,15 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
     ]) {
         const result = evaluatePrE2EScope({ files: [file] });
         assert.equal(result.run, true, file);
-        assert.equal(result.crossPlatform, true, file);
+        assert.equal(result.crossPlatform, false, file);
+        assert.equal(result.crossPlatformRecommended, true, file);
+        assert.match(result.reason, /add label `cross-platform-e2e`/, file);
+        assert.equal(
+            evaluatePrE2EScope({ files: [file], labels: [CROSS_PLATFORM_LABEL] })
+                .crossPlatform,
+            true,
+            file
+        );
     }
 
     const contentTrigger = evaluatePrE2EScope({
@@ -826,17 +901,27 @@ test('PR E2E scope selects Ubuntu-only for renderer changes and cross-platform f
         readFileContent: () => 'const mac = this.capabilities.isMacOS;',
     });
     assert.equal(contentTrigger.run, true);
-    assert.equal(contentTrigger.crossPlatform, true);
+    assert.equal(contentTrigger.crossPlatform, false);
+    assert.equal(contentTrigger.crossPlatformRecommended, true);
 
     const dragRegionTrigger = evaluatePrE2EScope({
         files: ['libs/portal/m3u/feature/src/lib/header.component.scss'],
         readFileContent: () => '.bar { app-region: drag; }',
     });
     assert.equal(dragRegionTrigger.run, true);
-    assert.equal(dragRegionTrigger.crossPlatform, true);
+    assert.equal(dragRegionTrigger.crossPlatform, false);
+    assert.equal(dragRegionTrigger.crossPlatformRecommended, true);
 
+    const diffFailed = evaluatePrE2EScope({ files: [], diffFailed: true });
+    assert.equal(diffFailed.run, true);
+    assert.equal(diffFailed.crossPlatform, false);
+    assert.equal(diffFailed.crossPlatformRecommended, true);
     assert.equal(
-        evaluatePrE2EScope({ files: [], diffFailed: true }).crossPlatform,
+        evaluatePrE2EScope({
+            files: [],
+            diffFailed: true,
+            labels: [CROSS_PLATFORM_LABEL],
+        }).crossPlatform,
         true
     );
 });
@@ -866,5 +951,6 @@ test('PR E2E scope skips local preflight changes and still honors the cross-plat
         files: [...files, 'apps/electron-backend/src/main.ts'],
     });
     assert.equal(runtimeChange.run, true);
-    assert.equal(runtimeChange.crossPlatform, true);
+    assert.equal(runtimeChange.crossPlatform, false);
+    assert.equal(runtimeChange.crossPlatformRecommended, true);
 });
