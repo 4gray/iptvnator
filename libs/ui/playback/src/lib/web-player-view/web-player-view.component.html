@@ -143,6 +143,12 @@
                 [class.embedded-mpv-player-host--selected]="
                     companion.tiled() && companion.controlsSlot() === 1
                 "
+                [class.embedded-mpv-player-host--audible]="
+                    companion.tiled() && companion.audioSlot() === 1
+                "
+                [class.embedded-mpv-player-host--muted]="
+                    companion.audibleVolume() === 0
+                "
                 [showControls]="
                     !companion.busy() && companion.controlsSlot() === 1
                 "

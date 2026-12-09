@@ -258,16 +258,17 @@ button,
     gap: var(--app-space-1);
     box-sizing: border-box;
     height: var(--second-stream-strip-height);
-    padding: var(--app-space-1) var(--app-space-2);
-    background: var(--app-content-bg);
+    padding: 0 var(--app-space-3) 0 0;
+    // The same surface and hairline as the EPG toolbar below it.
+    background: var(--app-widget-bg);
     border-block-start: 1px solid var(--app-widget-header-border);
 }
 
 .second-stream__streams {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    align-self: stretch;
     flex: 1;
-    gap: var(--app-space-1-5);
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -275,27 +276,27 @@ button,
     scrollbar-width: none;
     list-style: none;
 
+    // Each open stream is an area of the bar, not a chip: hairline dividers
+    // between areas, and the area that owns the transport takes the list
+    // selection tint across the bar's full height.
     li {
         display: flex;
         align-items: center;
         gap: var(--app-space-0-5);
         flex: 0 1 auto;
         min-width: 48px;
-        max-width: 214px;
-        padding: var(--app-space-0-5);
-        border: 1px solid var(--app-widget-header-border);
-        border-radius: 7px;
-        background: var(--app-widget-bg);
+        max-width: 260px;
+        padding-inline: var(--app-space-1-5) var(--app-space-2);
+        border-inline-end: 1px solid var(--app-separator);
         color: var(--app-body-color);
-        font-size: var(--app-text-xs);
+        font-size: var(--app-text-sm);
     }
 
     .second-stream__stream--has-actions {
-        min-width: 104px;
+        min-width: 112px;
     }
 
     .second-stream__stream--selected {
-        border-color: var(--app-list-selected-outline);
         background: var(--app-list-selected-bg);
         color: var(--app-list-selected-fg);
     }
@@ -322,9 +323,10 @@ button,
 }
 
 .second-stream__select {
+    flex: 0 1 auto;
     min-width: 0;
-    gap: var(--app-space-1);
-    padding: 0 3px;
+    gap: var(--app-space-1-5);
+    padding: 0 var(--app-space-1);
     text-align: start;
 }
 
@@ -347,8 +349,7 @@ button,
 }
 
 .second-stream__select:hover:not([aria-disabled='true']),
-.second-stream__strip-button:hover:not(:disabled, [aria-disabled='true']),
-.second-stream__sound[aria-pressed='true'] {
+.second-stream__strip-button:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--app-hover-overlay);
 }
 
@@ -396,6 +397,15 @@ button,
     background: var(--app-hover-overlay);
     text-align: center;
     font-weight: 600;
+}
+
+// In the bar the window number is plain text: the dividers already separate
+// the areas, so a second box around the digit would be noise.
+.second-stream__streams .second-stream__number {
+    min-width: 0;
+    background: none;
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
 }
 
 .second-stream__action {

@@ -83,7 +83,7 @@ app-html-video-player {
     grid-template-rows: repeat(var(--multiview-rows), minmax(0, 1fr));
 
     &.embedded-mpv-pair--with-strip {
-        --second-stream-strip-height: 40px;
+        --second-stream-strip-height: 44px;
         grid-template-rows:
             repeat(var(--multiview-rows), minmax(0, 1fr))
             var(--second-stream-strip-height);

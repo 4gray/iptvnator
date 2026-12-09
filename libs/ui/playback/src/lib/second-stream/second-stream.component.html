@@ -24,6 +24,12 @@
                     [class.embedded-mpv-player-host--selected]="
                         tiled() && controlsSlot() === slot
                     "
+                    [class.embedded-mpv-player-host--audible]="
+                        tiled() && audioSlot() === slot
+                    "
+                    [class.embedded-mpv-player-host--muted]="
+                        audibleVolume() === 0
+                    "
                     [playback]="current.playback"
                     [initialVolumeOverride]="
                         audioSlot() === slot ? audibleVolume() : 0

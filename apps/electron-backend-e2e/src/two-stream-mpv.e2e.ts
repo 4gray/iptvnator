@@ -691,11 +691,13 @@ test('@playback @electron @embedded-mpv two frame-copy views keep sessions throu
         const selectedViewport = selectedHost.locator(
             '.embedded-mpv-player__viewport'
         );
+        // A pointer selection moves the dock without framing the tile; the
+        // outline is reserved for keyboard navigation of the stage.
         expect(
             await selectedViewport.evaluate(
                 (node) => getComputedStyle(node, '::after').borderTopWidth
             )
-        ).toBe('2px');
+        ).toBe('0px');
         await expect(originalControls).toHaveAttribute('aria-pressed', 'true');
         await expect(companionSound).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(readSessions).toMatchObject([
