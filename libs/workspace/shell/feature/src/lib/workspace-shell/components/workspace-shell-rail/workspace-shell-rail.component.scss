@@ -1,4 +1,19 @@
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
+
+// Widths of the phone bar's edge fades, registered so the scroll timeline
+// can interpolate them. Both stay 0 while the bar does not scroll.
+@property --rail-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --rail-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 :host {
     display: block;
     min-width: 0;
@@ -188,6 +203,8 @@
 @include bp.width-below(phone) {
     :host {
         background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
+        // On the host, so the bar's edge fades do not fade the line too.
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
 
     .app-rail {
@@ -197,7 +214,6 @@
         gap: 4px;
         padding: 6px 8px;
         border-right: none;
-        border-bottom: 1px solid var(--mat-sys-outline-variant);
         // A phone cannot fit every portal section at once, so the bar
         // scrolls sideways instead of squeezing the icons into overlap.
         overflow-x: auto;
@@ -205,6 +221,18 @@
         overscroll-behavior-x: contain;
         touch-action: pan-x;
         touch-action: pan-x pinch-zoom;
+        // Icons fade out at an edge with more of the bar behind it: the only
+        // hint that the bar scrolls. A mask, so it never takes a tap.
+        // Without scroll timelines the bar simply has no fade.
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            #000 var(--rail-fade-start),
+            #000 calc(100% - var(--rail-fade-end)),
+            transparent
+        );
+        animation: rail-edge-fade linear both;
+        animation-timeline: scroll(self inline);
 
         &.is-macos {
             padding-top: 6px;
@@ -243,20 +271,27 @@
         }
     }
 
-    // Settings sits at the end of a bar that scrolls sideways once a portal
-    // adds its sections, so it is pinned instead of scrolling out of reach.
+    // Settings is the bar's last item and scrolls with the sections.
     .rail-footer {
         margin-top: 0;
         margin-left: auto;
         flex: 0 0 auto;
-        position: sticky;
-        right: 0;
-        padding-left: 4px;
-        background: linear-gradient(
-            to right,
-            transparent,
-            var(--app-rail-bg, var(--mat-sys-surface-container-low)) 25%
-        );
+    }
+
+    @keyframes rail-edge-fade {
+        0% {
+            --rail-fade-start: 0px;
+            --rail-fade-end: var(--app-space-8);
+        }
+        10%,
+        90% {
+            --rail-fade-start: var(--app-space-8);
+            --rail-fade-end: var(--app-space-8);
+        }
+        100% {
+            --rail-fade-start: var(--app-space-8);
+            --rail-fade-end: 0px;
+        }
     }
 }
 
@@ -277,7 +312,7 @@
 // zoomed-in window) the rail is the top band, so the renderer-drawn menu and
 // window controls (196px, as reserved in .workspace-header above it) sit
 // over the rail. The host keeps their room outside the rail's sideways
-// scroller, so neither a scrolled link nor the pinned Settings link slides
+// scroller, so no link of the bar, Settings included, slides
 // under them (a click on Settings closed the window).
 @include bp.width-below(phone) {
     :host-context(body.frameless-platform) {
