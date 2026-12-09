@@ -1,3 +1,5 @@
+import { AndroidPlayerMenuActions } from './android-player-menu-actions';
+import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
 import type { FreshLivePlaybackResolver } from './android-native-playback-request';
@@ -23,18 +25,13 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
 import {
     type PlaybackDiagnosticCode,
     type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import {
-    getAndroidShellControls,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
-import { ANDROID_EXTERNAL_ACTION } from '../player-controls/android-external-action';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { ANDROID_PLAYBACK_ACTIONS } from '../player-controls/android-playback-actions';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -94,20 +91,14 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         FullscreenChannelPanelComponent,
         HtmlVideoPlayerComponent,
         MatButtonModule,
-        MatMenuModule,
+        AndroidPlayerMenuComponent,
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
     providers: [
         {
-            provide: ANDROID_EXTERNAL_ACTION,
-            useFactory: () => {
-                const host = inject(WebPlayerViewComponent);
-                return {
-                    available: host.androidExternalAvailable,
-                    open: () => host.openAndroidExternal(),
-                };
-            },
+            provide: ANDROID_PLAYBACK_ACTIONS,
+            useFactory: () => inject(WebPlayerViewComponent).androidMenu,
         },
         {
             provide: WEB_PLAYER_SHARED_CONTROLS,
@@ -138,18 +129,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         () => this.renderedApplications().some((app) => app.embeddedMpv),
         () => this.embeddedMpvPlayer()?.support() ?? null
     );
-    private readonly androidShell = getAndroidShellControls();
-    readonly sharedControls = this.androidShell
-        ? inject(WEB_PLAYER_SHARED_CONTROLS)
-        : false;
-    readonly androidExternalAvailable = computed(
-        () =>
-            !!this.androidShell &&
-            !!this.resolvedPlayback().streamUrl?.trim() &&
-            this.playbackExternallyTransferable()
-    );
-    openAndroidExternal(): void {
-        if (this.androidExternalAvailable()) this.androidShell?.openExternal();
+    private readonly controlsInjector = inject(Injector);
+    get sharedControls(): boolean {
+        return this.controlsInjector.get(WEB_PLAYER_SHARED_CONTROLS);
     }
 
     protected readonly runtime = inject(RuntimeCapabilitiesService);
@@ -348,8 +330,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly visiblePlaybackDiagnostic =
         this.recovery.visiblePlaybackDiagnostic;
     readonly androidExternal = new AndroidTvExternalPlayback(
-        this.resolvedPlayback,
-        this.visiblePlaybackDiagnostic
+        this.resolvedPlayback
     );
     readonly recommendations = this.recovery.recommendations;
     readonly effectiveStartTime = computed(() =>
@@ -367,6 +348,15 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly recordingFolder = computed(
         () => this.settingsStore.recordingFolder?.() ?? ''
     );
+    readonly androidMenu = new AndroidPlayerMenuActions({
+        native: this.androidPlayback,
+        external: this.androidExternal,
+        playback: this.resolvedPlayback,
+        live: this.resolvedIsLive,
+        startTime: this.effectiveStartTime,
+        captions: this.showCaptions,
+        surface: this.fullscreenSurface,
+    });
     private readonly ownership = createWebPlayerApplicationOwnership({
         sourceRevision: this.playbackSourceRevisionToken,
         token: this.playbackApplicationToken,
