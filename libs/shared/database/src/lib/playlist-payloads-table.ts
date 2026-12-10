@@ -64,10 +64,10 @@ export type PlaylistPayloadReconcileOutcome = 'moved' | 'unchanged' | 'failed';
  * release that predates the table (or with the kill switch set) after any
  * copy in the table, so it replaces that copy and the column is cleared.
  * With the kill switch set nothing moves; a copy in the table that a
- * column document has superseded is dropped, since readers prefer the
- * table. One transaction: a failure (another writer holding the lock)
- * leaves both stores as they were for the next start, and readers accept
- * either location in the meantime.
+ * column document has superseded is dropped. One transaction: a failure
+ * (another writer holding the lock) leaves both stores as they were for
+ * the next start, and readers accept either location in the meantime,
+ * the column first.
  */
 export function reconcilePlaylistPayloadTable(
     sqliteDb: Database.Database,

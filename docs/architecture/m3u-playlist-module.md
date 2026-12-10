@@ -448,10 +448,13 @@ self-hosted server keeps every document in the column.
   transaction. Whole-document upserts and the legacy IndexedDB import go
   through them.
 - Readers: `selectPlaylistRows` and `storedPlaylistPayload` resolve the
-  document from the table first, then the column, so a profile that has not
-  been migrated yet reads the same. Full playlist reads, favorite channel
-  resolution and the M3U global search use them. A new reader of an M3U
-  document must do the same; `playlists.payload` alone is NULL for M3U rows.
+  document from the column first, then the table: an M3U row holds a
+  document only before the move, or when an older release wrote one after
+  it, and that one is newer. Full playlist reads, favorite channel
+  resolution and the M3U global search use them, and
+  `readStandaloneSources` does the same for the retained original profile.
+  A new reader of an M3U document must do the same; `playlists.payload`
+  alone is NULL for M3U rows.
 - Startup: `reconcilePlaylistPayloadTable` runs after `initDatabase()` in the
   main process and moves any document found in an M3U row into the table.
   Contract and downgrade behavior:

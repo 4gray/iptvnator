@@ -18,12 +18,14 @@ type PlaylistTransaction = Parameters<
  * A playlist's document wherever it is stored: M3U documents live in
  * `playlist_payloads` (see playlist-payloads-table.ts in the shared
  * database library), every other document and any M3U one not moved yet
- * in the `playlists.payload` column. Only valid in a query that joins
- * `playlist_payloads`, as `selectPlaylistRows` does.
+ * in the `playlists.payload` column. The column comes first: an M3U row
+ * holds a document only until the next successful move, and then it is
+ * newer than the copy in the table (an older release wrote it). Only valid
+ * in a query that joins `playlist_payloads`, as `selectPlaylistRows` does.
  */
 export const storedPlaylistPayload = sql<
     string | null
->`COALESCE(${playlistPayloads.payload}, ${playlists.payload})`;
+>`COALESCE(${playlists.payload}, ${playlistPayloads.payload})`;
 
 /** Whole playlist rows with `payload` resolved from either store. */
 export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {

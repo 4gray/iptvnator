@@ -211,12 +211,12 @@ and the self-hosted server never does, so its documents stay in
   file does not shrink.
 - A failure (a lock held by another writer) rolls back, is logged with the
   error message only, and leaves the move for the next start. Readers accept
-  either location, table first.
+  either location, the column first.
 - Downgrade: an older release reads only the column, so it shows a moved M3U
   playlist without channels until that playlist is refreshed or the newer
   release is started again; nothing is deleted. A document the older release
-  writes into the column is newer than the copy in the table and replaces it
-  on the next move.
+  writes into the column is newer than the copy in the table: readers use
+  it at once, and it replaces the copy on the next move.
 - `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` skips the move and writes
   documents to the column again; a table copy that a column document
   supersedes is dropped at start.

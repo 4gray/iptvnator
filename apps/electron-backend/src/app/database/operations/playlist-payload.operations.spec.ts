@@ -166,13 +166,28 @@ describe('M3U playlist documents outside the playlists row', () => {
     it('lets a document written by an older release replace the moved copy', async () => {
         await upsertAppPlaylist(db, m3u());
         // The older release saw no document and refreshed the playlist.
-        const refreshed = JSON.stringify(m3u('list', { count: 2 }));
+        const refreshed = JSON.stringify(
+            m3u('list', { filename: 'refreshed.m3u' })
+        );
         sqlite
             .prepare('UPDATE playlists SET payload = ? WHERE id = ?')
             .run(refreshed, 'list');
 
+        // Readers already see it, also when the move below cannot run.
+        expect(await getAppPlaylist(db, 'list')).toMatchObject({
+            filename: 'refreshed.m3u',
+        });
+        expect(await getAppPlaylists(db)).toEqual([
+            expect.objectContaining({
+                filename: 'refreshed.m3u',
+            }),
+        ]);
+
         expect(reconcilePlaylistPayloadTable(sqlite)).toBe('moved');
         expect(stored('list')).toEqual({ inline: null, moved: refreshed });
+        expect(await getAppPlaylist(db, 'list')).toMatchObject({
+            filename: 'refreshed.m3u',
+        });
     });
 
     it('removes the document with its playlist', async () => {
