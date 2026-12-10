@@ -1,3 +1,4 @@
+import { projectXtreamContentForSave } from './xtream-content-save-projection';
 import type {
     ElectronBridgeRecentItemsBatchItem,
     ElectronBridgeXtreamDeferredLiveHistory,
@@ -9,6 +10,7 @@ import type {
  * Communicates with the main process database via IPC
  */
 
+import { projectXtreamContentForSave } from './xtream-content-save-projection';
 import { inject, Injectable } from '@angular/core';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
@@ -638,7 +640,7 @@ export class DatabaseService {
                 (operationId) =>
                     window.electron.dbSaveContent(
                         playlistId,
-                        streams,
+                        projectXtreamContentForSave(streams),
                         type,
                         operationId
                     ),
