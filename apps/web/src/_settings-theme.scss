@@ -48,7 +48,7 @@ $settings-select-density: mat.define-theme(
     --settings-card-bg: var(--app-widget-bg, #ffffff);
     --settings-card-border: rgba(0, 0, 0, 0.08);
     --settings-item-border: rgba(0, 0, 0, 0.07);
-    --settings-control-bg: #ffffff;
+    --settings-control-bg: var(--app-widget-bg, #ffffff);
     --settings-control-border: rgba(0, 0, 0, 0.14);
     --settings-control-hover-border: rgba(0, 0, 0, 0.26);
     --settings-chip-bg: rgba(0, 0, 0, 0.07);
@@ -71,7 +71,9 @@ $settings-select-density: mat.define-theme(
         var(--mat-sys-error) 22%,
         transparent
     );
-    --settings-action-bar-bg: #ffffff;
+    // The preset's own card surface, white in Light; a fixed white read as a
+    // foreign panel on Cream and the other warm light presets.
+    --settings-action-bar-bg: var(--app-widget-bg, #ffffff);
     --settings-action-bar-border: rgba(0, 0, 0, 0.1);
     --settings-action-bar-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
     --settings-restart-bar-bg: color-mix(
