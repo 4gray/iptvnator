@@ -2118,6 +2118,9 @@ connection, then restarts to verify durability. Default: one warm-up and
 five measured iterations per size. `IPTVNATOR_M3U_FAVORITES_SIZE=1000` and
 `IPTVNATOR_JOURNEY_MEASURED_ITERATIONS=1` select a smoke run; its results are
 not the full baseline.
+`IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` runs the same build with M3U
+documents kept in the playlists row; each iteration records it as
+`evidence.payloadTableKillSwitch`.
 
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either

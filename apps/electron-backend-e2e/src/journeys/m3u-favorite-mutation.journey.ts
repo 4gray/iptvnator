@@ -222,6 +222,11 @@ for (const size of sizes.filter(
                                         process.env[
                                             'IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'
                                         ] === '1',
+                                    // False: M3U documents in playlist_payloads.
+                                    payloadTableKillSwitch:
+                                        process.env[
+                                            'IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE'
+                                        ] === '1',
                                     machine,
                                     before,
                                     after,
