@@ -12,4 +12,5 @@ export * from './lib/epg-start-index';
 export * from './lib/app-playlist';
 export * from './lib/playlist-payloads-table';
 export * from './lib/playlist-document-meta-table';
+export * from './lib/m3u-search-index-table';
 export { RECENTLY_VIEWED_CHRONOLOGY } from './lib/recent-history-order';

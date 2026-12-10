@@ -28,6 +28,8 @@ import {
     getM3uDocumentMeta,
     saveM3uDocumentMeta,
 } from '../database/operations/m3u-document-meta.operations';
+import { setM3uSearchIndexWorkListener } from '../database/operations/m3u-search-index-signal';
+import { createM3uSearchIndexBuildScheduler } from './m3u-search-index-build';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import { parentPort, workerData } from 'worker_threads';
 import type {
@@ -1451,6 +1453,14 @@ async function executeRequest(
         }
     }
 }
+
+const m3uSearchIndexBuild = createM3uSearchIndexBuildScheduler({
+    getSqlite: async () => {
+        await getWorkerDatabase();
+        return getWorkerSqlite();
+    },
+});
+setM3uSearchIndexWorkListener(() => m3uSearchIndexBuild.schedule());
 
 parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (isDatabaseWorkerPostGcHeapRequest(message)) {
