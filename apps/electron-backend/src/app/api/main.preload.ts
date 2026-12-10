@@ -1,3 +1,4 @@
+import type { M3uFavoriteMutation } from '@iptvnator/shared/interfaces';
 import {
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
@@ -759,6 +760,10 @@ const electronApi: ElectronBridgeApi = {
         speed: number
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SPEED', sessionId, speed),
+    setEmbeddedMpvVideoFit: (
+        sessionId: string,
+        mode: 'original' | 'crop' | 'stretch'
+    ) => ipcRenderer.invoke('EMBEDDED_MPV_SET_VIDEO_FIT', sessionId, mode),
     setEmbeddedMpvAspect: (
         sessionId: string,
         aspect: string
@@ -917,6 +922,10 @@ const electronApi: ElectronBridgeApi = {
             connection,
             serverTimezone
         ),
+    compactM3uFavoritesEnabled:
+        process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] !== '1',
+    dbMutateM3uFavorites: (playlistId: string, mutation: M3uFavoriteMutation) =>
+        ipcRenderer.invoke('DB_MUTATE_M3U_FAVORITES', playlistId, mutation),
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     dbMigrateAppPlaylists: (playlists: Playlist[]) =>

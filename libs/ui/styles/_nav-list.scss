@@ -67,8 +67,11 @@
         opacity: 1;
     }
 
+    // Hover stays neutral: the selection colour belongs to the chosen row.
+    // An on-surface tint, because the card hover colour nearly matches the
+    // light theme's panel background.
     &:hover:not(.selected):not(.active):not(.is-active) {
-        background: var(--app-selection-surface);
+        background: var(--app-hover-overlay);
         color: var(--mat-sys-on-surface);
     }
 

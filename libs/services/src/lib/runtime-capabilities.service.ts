@@ -226,6 +226,14 @@ export class RuntimeCapabilitiesService {
         return this.isElectron;
     }
 
+    get supportsM3uFavoriteMutations(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uFavoritesEnabled'] === true &&
+            this.hasElectronMethod('dbMutateM3uFavorites')
+        );
+    }
+
     get supportsSqlite(): boolean {
         return [
             'dbDeleteAllPlaylists',

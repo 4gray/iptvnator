@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Ajuste de vídeo",
+        "ORIGINAL": "Tamanho original",
+        "CROP": "Cortar",
+        "STRETCH": "Esticar"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Visualização múltipla",
         "ADD_STREAM": "Adicionar transmissão",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Tela pequena",
         "MOVE": "Mova a tela pequena arrastando ou usando as teclas de seta.",
         "RESIZE_LEFT": "Redimensione pelo canto inferior esquerdo ou com as teclas de seta.",
+        "RESIZE_SPLIT": "Arraste o divisor ou use as setas para redimensionar as duas janelas.",
         "RESIZE_RIGHT": "Redimensione pelo canto inferior direito ou com as teclas de seta."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "Controle parental ativado",
             "DISABLED_TOAST": "Controle parental desativado",
             "PIN_CHANGED_TOAST": "PIN alterado",
-            "LOCKED_TOAST": "Bloqueado"
+            "LOCKED_TOAST": "Bloqueado",
+            "FORCED_NOTE": "O bloqueio está ativado porque um perfil infantil está ativo. Saia do perfil infantil para alterá-lo."
         },
         "AGE_RATING_COUNTRY_LABEL": "País da classificação indicativa",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Escolha o país da classificação. Na falta de dados locais, podem ser usados dados dos EUA ou do provedor.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "Perfis",
             "SUBTITLE": "Dê a cada pessoa da casa um perfil próprio neste servidor. O PIN do perfil é um bloqueio leve para crianças e moradores, não uma segurança: quem tem acesso ao servidor ainda pode acessar todos os dados dele.",
+            "SHARED_NOTE_FAVORITES": "Os favoritos são compartilhados por todos os perfis até que a sincronização deles seja ativada.",
+            "SHARED_NOTE_HISTORY": "Os itens assistidos recentemente são compartilhados por todos os perfis até que a sincronização deles seja ativada.",
+            "SHARED_NOTE_ACTIVITY": "As posições de reprodução são compartilhadas por todos os perfis até que a sincronização delas seja ativada.",
+            "UNSUPPORTED": "Nenhum servidor conectado oferece suporte a perfis, por isso as configurações não têm uma seção Perfis. Conecte ou atualize um servidor para usá-los.",
             "LOADING": "Carregando perfis…",
             "LOAD_ERROR_TITLE": "Não foi possível carregar os perfis",
             "LOAD_ERROR_DESCRIPTION": "Recarregue a página e tente novamente.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "PIN de {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Alterar ou remover o PIN de {{name}} exige o PIN atual.",
             "PARENTAL_TITLE": "PIN parental necessário",
-            "PARENTAL_DESCRIPTION": "Este perfil infantil é protegido pelo bloqueio parental."
+            "PARENTAL_DESCRIPTION": "Este perfil infantil é protegido pelo bloqueio parental.",
+            "SEPARATION_TITLE": "Separado para cada perfil",
+            "CONSENT_TITLE": "Manter separados os dados de cada perfil?",
+            "CONSENT_BODY": "Favoritos, assistidos recentemente e progresso de reprodução ficam por perfil apenas enquanto a sincronização deles estiver ativada neste dispositivo. Ativar as três agora?",
+            "CONSENT_ACCEPT": "Ativar as três",
+            "CONSENT_SKIP": "Agora não",
+            "CONSENT_FAILED": "Não foi possível ativar uma sincronização. Verifique a conexão com o servidor e tente novamente.",
+            "PART_FAVORITES": "Favoritos",
+            "PART_HISTORY": "Assistidos recentemente",
+            "PART_ACTIVITY": "Progresso de reprodução",
+            "PART_SEPARATE": "Separado",
+            "PART_SHARED": "Compartilhado (sincronização desativada)",
+            "HOUSEHOLD_NOTE": "Listas de reprodução, fontes e configurações são compartilhadas por todos.",
+            "KIDS_PARENTAL_NOTE": "O PIN de controle parental é definido ao salvar o primeiro perfil infantil, se este dispositivo ainda não tiver um."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Opções de reprodução",
+        "ACTION_CHOOSE_PLAYER": "Abrir em outro reprodutor",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Reprodutor integrado — ativar nas configurações…",
+        "ACTION_OPEN_ANDROID_APP": "Outro aplicativo…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Indisponível para este vídeo",
+        "ANDROID_NO_PLAYER": "Nenhum aplicativo compatível disponível",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Abrir no player integrado",
         "ACTION_RECONNECT": "Reconectar",
         "ACTION_RETURN_TO_WEB_PLAYER": "Voltar ao player web",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Copiar diagnóstico",
         "REPORT_COPIED": "Diagnóstico copiado",
         "COPY_FAILED": "Falha ao copiar. Tente novamente.",
-        "REPORT_PRIVACY": "Copia dados técnicos sem URLs do fluxo, credenciais ou mensagens de erro originais."
+        "REPORT_PRIVACY": "Copia dados técnicos sem URLs do fluxo, credenciais ou mensagens de erro originais.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). O MPV integrado consegue reproduzi-lo.",
+            "TRY_EXTERNAL": "Nenhum áudio está sendo decodificado. Se este vídeo deveria ter som, provavelmente o reprodutor do navegador não é compatível com o formato de áudio dele (como Dolby ou DTS). Experimente o MPV ou o VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Mudar para o MPV integrado"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Ocultar lista de canais",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "Favoritos",
         "FAVORITE": "Favorito",
         "NO_FAVORITES": "Nenhum favorito ainda",
-        "USE_STAR_TO_FAVORITE": "Use o ícone 'estrela' para adicionar canais aos seus favoritos.",
+        "USE_STAR_TO_FAVORITE": "Toque no ícone de coração de um canal para adicioná-lo aos favoritos.",
         "REMOVE_FAVORITE": "Remover dos favoritos",
         "ADD_FAVORITE": "Adicionar aos favoritos",
         "SHOW_DETAILS": "Mostrar detalhes do canal",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} assistidos",
         "BACK_TO_PLAYING_EPISODE": "Voltar ao episódio em reprodução",
         "GRID_VIEW": "Visualização em grade",
+        "PLAY_RANDOM_EPISODE": "Reproduzir episódio aleatório",
         "LIST_VIEW": "Visualização em lista",
         "NO_EPISODES_AVAILABLE": "Nenhum episódio disponível",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Esta série está listada pelo seu provedor, mas não há temporadas ou episódios disponíveis para reprodução.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "Arquivo ausente",
             "RECORDING": "Gravando",
             "INTERRUPTED": "Interrompida"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "A conexão foi interrompida. Tente novamente para continuar.",
+            "RESTART": "Interrompido ao fechar o IPTVnator. Tente novamente para continuar.",
+            "STORAGE": "Não foi possível gravar na pasta de downloads. Verifique o espaço livre e as permissões.",
+            "SOURCE": "A fonte recusou este arquivo.",
+            "GENERIC": "O download não pôde ser concluído. Tente novamente ou remova-o."
         },
         "ACTIVE_COUNT": "Em andamento: {{count}}",
         "TRACKED_DOWNLOADS": "Downloads acompanhados",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "Nenhum resultado",
             "NO_RESULTS_HINT": "Tente um termo de pesquisa diferente",
             "EMPTY_TITLE": "Nenhum favorito de TV ao vivo ainda",
-            "EMPTY_HINT": "Marque com estrela canais ao vivo de qualquer fonte para vê-los aqui.",
+            "EMPTY_HINT": "Toque no coração de canais ao vivo de listas de reprodução M3U, Xtream ou Stalker para vê-los aqui.",
             "EMPTY_PLAYER": "Selecione um canal para começar a assistir",
             "NO_PLAYLISTS_TITLE": "Nenhum favorito para mostrar",
             "NO_PLAYLISTS_BODY": "Adicione uma fonte para começar a reunir favoritos de canais ao vivo, filmes e séries.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "Um PIN tem de 4 a 8 dígitos.",
             "UNAVAILABLE": "Este servidor não oferece suporte a perfis.",
             "OFFLINE": "O servidor não está respondendo. Tente novamente.",
-            "GENERIC": "Algo deu errado. Tente novamente."
+            "GENERIC": "Algo deu errado. Tente novamente.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Primeiro, um responsável precisa definir um PIN de controle parental neste dispositivo. Abra Configurações > Controle parental.",
+            "PARENTAL_PIN_UNREADABLE": "Não foi possível ler o PIN de controle parental deste dispositivo. Ele não será substituído. Tente novamente ou abra Configurações > Controle parental."
         },
         "PICKER": {
             "TITLE": "Quem está assistindo?",
             "MANAGE": "Gerenciar perfis",
+            "OPEN_PARENTAL_LOCK": "Abrir as configurações de controle parental",
             "LOADING": "Abrindo perfis…",
             "CONTINUE": "Continuar",
             "OFFLINE_TITLE": "O servidor não está respondendo",
             "OFFLINE_DESCRIPTION": "Você pode continuar com o perfil Padrão.",
             "LEAVE_KIDS_TITLE": "Sair do perfil infantil",
             "LEAVE_KIDS_DESCRIPTION": "Digite o PIN parental para trocar para outro perfil."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Favoritos, histórico e progresso deste perfil só ficam separados com a sincronização ativada.",
+            "ACTION": "Ativar sincronização",
+            "DONE": "A sincronização está ativada. Este perfil agora tem seus próprios dados.",
+            "FAILED": "Não foi possível ativar a sincronização. Confira as configurações."
+        },
+        "SWITCHER": {
+            "BUTTON": "Perfil: {{name}}. Trocar de perfil",
+            "MANAGE": "Gerenciar perfis"
         }
     }
 }

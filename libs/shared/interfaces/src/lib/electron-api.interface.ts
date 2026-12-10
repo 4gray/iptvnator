@@ -1,3 +1,4 @@
+import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
 import type {
     HostedServerCommand,
     HostedServerStatus,
@@ -734,6 +735,12 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /**
+     * Derived at read time, never persisted: remote artwork URL → app-owned
+     * `iptvnator-artwork:` URL for images cached for offline display. The
+     * snapshot keeps remote URLs; renderers map them only for display.
+     */
+    offlineArtwork?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -1133,6 +1140,12 @@ export interface ElectronBridgeApi {
         connection: { serverUrl: string; username: string; password: string },
         serverTimezone: string
     ) => Promise<{ updated: boolean }>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uFavoritesEnabled?: boolean;
+    dbMutateM3uFavorites?: (
+        playlistId: string,
+        mutation: M3uFavoriteMutation
+    ) => Promise<M3uFavoriteState>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
@@ -1532,6 +1545,10 @@ export interface ElectronBridgeApi {
     setEmbeddedMpvSpeed?: (
         sessionId: string,
         speed: number
+    ) => Promise<EmbeddedMpvSession | null>;
+    setEmbeddedMpvVideoFit?: (
+        sessionId: string,
+        mode: 'original' | 'crop' | 'stretch'
     ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvAspect?: (
         sessionId: string,

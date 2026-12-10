@@ -231,12 +231,9 @@ describe('AppComponent', () => {
         expect(component).toBeTruthy();
     });
 
-    it.each([
-        { isElectron: true, sibling: 'nextElementSibling' as const },
-        { isElectron: false, sibling: 'previousElementSibling' as const },
-    ])(
-        'keeps the server status outside the app viewport ($isElectron)',
-        ({ isElectron, sibling }) => {
+    it.each([true, false])(
+        'keeps the server status below the app viewport (Electron: %s)',
+        (isElectron) => {
             Object.assign(runtimeCapabilities, { isElectron });
             fixture.detectChanges();
 
@@ -244,7 +241,7 @@ describe('AppComponent', () => {
             const viewport = root.querySelector('.app-viewport');
             const statuses = root.querySelectorAll('app-source-sync-status');
             expect(statuses).toHaveLength(1);
-            expect(viewport?.[sibling]).toBe(statuses[0]);
+            expect(viewport?.nextElementSibling).toBe(statuses[0]);
         }
     );
 

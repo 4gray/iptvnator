@@ -4,6 +4,7 @@ import {
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
+    EMBEDDED_MPV_SET_VIDEO_FIT,
     APP_UPDATE_CHECK,
     APP_UPDATE_DOWNLOAD,
     APP_UPDATE_GET_RELEASE_NOTES,
@@ -107,6 +108,21 @@ describe('main preload DB IPC contract', () => {
         delete (globalThis as { document?: unknown }).document;
     });
 
+    it.each(['original', 'crop', 'stretch'] as const)(
+        'forwards %s fit through the typed preload IPC',
+        async (mode) => {
+            mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+            await expect(
+                getExposedApi().setEmbeddedMpvVideoFit('fit-session', mode)
+            ).resolves.toBeNull();
+            expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+                EMBEDDED_MPV_SET_VIDEO_FIT,
+                'fit-session',
+                mode
+            );
+        }
+    );
+
     it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
         // Through webFrame (temporary zoom) so the app's pushState routing
         // under file:// cannot reset it, and only once the document is parsed:
@@ -187,6 +203,19 @@ describe('main preload DB IPC contract', () => {
             );
 
         expect(new Set(workerChannels)).toEqual(new Set(DB_WORKER_OPERATIONS));
+    });
+
+    it.each(['0', '1'])('advertises compact favorites according to the temporary kill switch (%s)', async (flag) => {
+        const previous = process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];
+        try {
+            process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] = flag;
+            jest.resetModules();
+            await import('./main.preload');
+            expect(getExposedApi().compactM3uFavoritesEnabled).toBe(flag !== '1');
+        } finally {
+            if (previous === undefined) delete process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];
+            else process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] = previous;
+        }
     });
 
     it('advertises the guarded Xtream startup refresh protocol', () => {

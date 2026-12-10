@@ -1,3 +1,4 @@
+import type { VideoFitMode } from '../player-controls/video-fit';
 import {
     DestroyRef,
     Injectable,
@@ -47,6 +48,11 @@ type VolumeController = Pick<
 >;
 
 export interface EmbeddedMpvControlsContext {
+    readonly videoFit?: {
+        mode: Signal<VideoFitMode>;
+        available: Signal<boolean>;
+        select: (mode: VideoFitMode) => void;
+    };
     readonly volumeController?: () => VolumeController;
     readonly volumeCommandsEnabled?: Signal<boolean>;
     readonly playback: Signal<ResolvedPortalPlayback>;
@@ -138,6 +144,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
+            videoFit: context.videoFit?.available() ?? false,
             recording: optionalCapabilities?.recording ?? false,
             pictureInPicture: false,
             fullscreen: true,
@@ -216,6 +223,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             qualityAutoEnabled: true,
             playbackSpeed: session?.playbackSpeed ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
+            videoFit: context?.videoFit?.mode() ?? 'original',
             aspectRatio: session?.aspectOverride ?? 'no',
             aspectPresets: DEFAULT_ASPECT_PRESETS,
             recording: {
@@ -258,6 +266,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         setSubtitleStyle: (style) => this.subtitleSettings.setStyle(style),
         setQualityLevel: () => undefined,
         setPlaybackSpeed: (speed) => void this.controller.setSpeed(speed),
+        setVideoFit: (mode) => this.configuredContext()?.videoFit?.select(mode),
         setAspectRatio: (value) => void this.controller.setAspect(value),
         toggleRecording: () => void this.toggleRecording(),
         togglePictureInPicture: () => undefined,

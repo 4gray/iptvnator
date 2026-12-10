@@ -54,6 +54,37 @@ describe('WebVideoControlsAdapter', () => {
 
     afterEach(() => adapter.detach());
 
+    it('applies fit through the controller command and remembers the fullscreen owner', () => {
+        const owner = document.createElement('div');
+        const video = createVideo();
+        video.style.objectFit = 'contain';
+        adapter.setContext({
+            seriesNavigation: signal(null),
+            fitOwner: signal(owner),
+        });
+        adapter.attach(video);
+        expect(adapter.capabilities().videoFit).toBe(true);
+        adapter.commands.setVideoFit('crop');
+        expect(video.style.objectFit).toBe('cover');
+        expect(adapter.state().videoFit).toBe('crop');
+        adapter.detach();
+        expect(video.style.objectFit).toBe('contain');
+        const replacement = createVideo();
+        adapter.attach(replacement);
+        expect(replacement.style.objectFit).toBe('cover');
+        adapter.commands.setVideoFit('original');
+        expect(replacement.style.objectFit).toBe('');
+        expect(adapter.state().videoFit).toBe('original');
+    });
+
+    it('applies fit without a fullscreen owner', () => {
+        const video = createVideo();
+        adapter.attach(video);
+        adapter.commands.setVideoFit('stretch');
+        expect(video.style.objectFit).toBe('fill');
+        expect(adapter.state().videoFit).toBe('stretch');
+    });
+
     it('maps a playing VOD video to state with seek + finite duration', () => {
         const video = createVideo({
             duration: 120,

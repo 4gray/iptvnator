@@ -118,41 +118,36 @@ Provider route integration:
 
 ### Watched history
 
-The global Recently Viewed page opens on All playlists by default. Its source
-switcher scopes both the history and the compact Watched rail. The content tabs
-apply to the history list. The rail mixes up to eight movies and series in
-history order and opens their existing detail views. Its compact cards show the
-full portrait cover next to the title.
+The global Recently Viewed page opens on All sources by default. Its source
+switcher scopes both history and Watched. Watched is a fourth content tab beside
+Live TV, Movies and Series; it replaces the list inside the existing collection
+frame instead of inserting a rail above it. The header and source switcher stay
+visible. Live TV retains its full-height channel sidebar.
 
-See all opens `view=watched` on the same route, with the caller's playlist scope.
-This view displays completed movies and series together and returns to the
-history entry with its tab, scope and scroll position. It is a projection of
-retained history and saved playback positions. A series qualifies when a
-complete provider episode list confirms that all episodes in its run are
-watched. For a series that reached the finale with skipped episodes, history
-retains the entry and the Watched projection omits it. An explicitly empty
-main season leaves completion unknown without hiding a known next episode;
-empty extras do not block completion. Advertised empty seasons are retained for
-this check even when a provider omits their episode-map key. Legacy Xtream
-history keyed by an episode resolves to its parent series; matching parent
-progress takes precedence when series and episode IDs overlap.
+Selecting Watched uses `view=watched` on the same route; existing links still
+open this tab. The tab mixes completed movies and series and opens their existing
+detail views. Returning from a detail preserves the selected tab, source scope,
+search and scroll position. Selecting another content tab returns to history.
+The projection reads retained history and saved playback positions only while
+Watched is selected. A series qualifies when a complete provider episode list
+confirms its run is finished; skipped episodes or an empty main season keep
+completion unknown without hiding a known next episode. Empty extras do not
+block completion. Legacy Xtream episode-keyed history resolves to its parent
+series, with matching parent progress taking precedence over colliding IDs.
 
 The history reads positions in bulk for the relevant playlists and shares the
 dashboard's [series list cache](workspace-dashboard.md#data-flow). Lazy Stalker
 parents with saved episodes additionally use the existing reset-aware series
 read, so a synced reset takes precedence over a legacy watched alias. Reset
 barriers remain available for reconciliation but do not count as played activity.
-It checks up
-to twelve series in the preview and checks the full view in batches of twenty.
-Unknown progress or episode lists stay out of Watched. When the preview has
-only unchecked candidates beyond its lookup budget, its entry point remains
-available as a link in the history header. Full-view search filters candidates
-before the lookup budget is applied. Sibling Stalker catalogs needed to resolve
-ambiguous progress come from scoped history and count toward that budget even
-when their titles do not match or their own progress is still unfinished.
-Profile switches clear the projection and
-reject late progress reads from the previous profile. List offsets are restored
-after loading; a new search or user interaction cancels a pending restoration.
+The tab checks series in batches of twenty. Unknown progress or episode lists
+stay out of Watched. Search filters candidates before the lookup budget is
+applied. Sibling Stalker catalogs needed to resolve ambiguous progress come from
+scoped history and count toward that budget even when their titles do not match
+or their own progress is still unfinished.
+Profile switches clear the projection and reject late progress reads from the
+previous profile. List offsets are restored after loading; a new search or user
+interaction cancels a pending restoration.
 Existing provider progress IDs and backup formats remain unchanged.
 
 ## Shell Structure
@@ -172,7 +167,11 @@ The shell is intentionally split into four persistent regions:
     3. Settings remains a persistent footer shortcut in the rail. In
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
        status shortcut sits above it: its dot shows online, offline or
-       sign-in needed, and it opens Settings → Server.
+       sign-in needed, and it opens Settings → Server. With household
+       profiles on, a profile switcher button (the active profile's avatar,
+       a `mat-menu` of the others and "Manage profiles") sits between the
+       two; the app provides it through `PROFILE_SWITCHER`, and other hosts
+       render nothing.
     4. No brand mark: it only repeated the first workspace link (Dashboard,
        or Sources when the dashboard is off).
 2. Top header:

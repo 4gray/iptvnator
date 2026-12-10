@@ -23,7 +23,9 @@
         }}</mat-label>
         <input
             matInput
-            type="text"
+            type="url"
+            inputmode="url"
+            autocomplete="url"
             id="serverUrl"
             formControlName="serverUrl"
             (input)="extractParams(form.value.serverUrl ?? '')"
@@ -34,7 +36,7 @@
         }}</mat-error>
     </mat-form-field>
     @if (connectionTest.messageKey()) {
-        <p role="status" aria-live="polite">
+        <p #testStatus role="status" aria-live="polite">
             {{
                 connectionTest.messageKey()
                     | translate: connectionTest.messageParams()
@@ -45,7 +47,15 @@
         <mat-label for="username">{{
             'HOME.XTREAM_PLAYLIST.USERNAME' | translate
         }}</mat-label>
-        <input matInput type="text" id="username" formControlName="username" />
+        <input
+            matInput
+            type="text"
+            id="username"
+            formControlName="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+        />
     </mat-form-field>
     <mat-form-field class="w-full">
         <mat-label for="password">{{
@@ -56,6 +66,7 @@
             [type]="passwordToggle.inputType()"
             id="password"
             formControlName="password"
+            autocomplete="current-password"
         />
         <button
             mat-icon-button

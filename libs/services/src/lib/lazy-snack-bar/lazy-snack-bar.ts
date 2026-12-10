@@ -39,12 +39,14 @@ export class LazySnackBar {
      * Opens a text snack-bar with `MatSnackBar.open`'s arguments once the
      * chunk is loaded. The promise settles with the snack-bar's ref, or with
      * `null` after a failed chunk load, which is logged; the message is not,
-     * as it can carry a playlist URL.
+     * as it can carry a playlist URL. It also settles with `null`, opening
+     * nothing, when `signal` aborted while the chunk loaded.
      */
     async open(
         message: string,
         action?: string,
-        config?: MatSnackBarConfig
+        config?: MatSnackBarConfig,
+        signal?: AbortSignal
     ): Promise<MatSnackBarRef<TextOnlySnackBar> | null> {
         let snackBar: MatSnackBar;
         try {
@@ -53,6 +55,6 @@ export class LazySnackBar {
             console.error('Could not open the snack-bar:', error);
             return null;
         }
-        return snackBar.open(message, action, config);
+        return signal?.aborted ? null : snackBar.open(message, action, config);
     }
 }

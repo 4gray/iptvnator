@@ -8,11 +8,95 @@
             : 'TWO_STREAMS.PICK_MUTED_HINT'
         ) | translate
     "
-    icon="picture_in_picture_alt"
+    variant="browse"
     bodyLayout="column"
 >
     <div class="picker">
-        <div class="picker__filters">
+        <div class="picker__toolbar">
+            <!-- The kit's toolbar picker. The label shows the source;
+                 the name adds what it picks: "Source: Global favorites". -->
+            @let sourceLabel =
+                !source()
+                    ? ('HOME.PLAYLISTS.GLOBAL_FAVORITES' | translate)
+                    : source() === historySource
+                      ? ('PORTALS.RECENTLY_VIEWED' | translate)
+                      : sourceName();
+            <button
+                mat-flat-button
+                type="button"
+                class="picker__source"
+                [matMenuTriggerFor]="sourceMenu"
+                [attr.aria-label]="
+                    ('TWO_STREAMS.SOURCE' | translate) + ': ' + sourceLabel
+                "
+            >
+                <span class="picker__source-label">{{ sourceLabel }}</span>
+                <mat-icon
+                    class="picker__source-chevron"
+                    iconPositionEnd
+                    aria-hidden="true"
+                    >expand_more</mat-icon
+                >
+            </button>
+            <mat-menu #sourceMenu="matMenu">
+                <button
+                    mat-menu-item
+                    [appMenuItemRadio]="!source()"
+                    (click)="changeSource('')"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    <span>{{
+                        'HOME.PLAYLISTS.GLOBAL_FAVORITES' | translate
+                    }}</span>
+                </button>
+                <button
+                    mat-menu-item
+                    [appMenuItemRadio]="source() === historySource"
+                    (click)="changeSource(historySource)"
+                >
+                    <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                    <span>{{ 'PORTALS.RECENTLY_VIEWED' | translate }}</span>
+                </button>
+                @for (entry of sources(); track entry.id) {
+                    <button
+                        mat-menu-item
+                        [appMenuItemRadio]="source() === entry.id"
+                        (click)="changeSource(entry.id)"
+                    >
+                        <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                        <span>{{ entry.name }}</span>
+                    </button>
+                }
+            </mat-menu>
+            @if (hasContentTypes()) {
+                <div
+                    class="picker__types"
+                    role="group"
+                    [attr.aria-label]="'TWO_STREAMS.CONTENT_TYPE' | translate"
+                >
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="!vod.type()"
+                        (click)="changeType(null)"
+                    >
+                        {{ 'PORTALS.LIVE_TV' | translate }}
+                    </button>
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="vod.type() === 'movie'"
+                        (click)="changeType('movie')"
+                    >
+                        {{ 'PORTALS.MOVIES' | translate }}
+                    </button>
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="vod.type() === 'series'"
+                        (click)="changeType('series')"
+                    >
+                        {{ 'PORTALS.SERIES' | translate }}
+                    </button>
+                </div>
+            }
             <div class="picker__search">
                 <mat-icon aria-hidden="true">search</mat-icon>
                 <input
@@ -34,61 +118,6 @@
                         <mat-icon>close</mat-icon>
                     </button>
                 }
-                <!-- The kit's toolbar picker. The label shows the source;
-                     the name adds what it picks: "Source: Global favorites". -->
-                @let sourceLabel =
-                    !source()
-                        ? ('HOME.PLAYLISTS.GLOBAL_FAVORITES' | translate)
-                        : source() === historySource
-                          ? ('PORTALS.RECENTLY_VIEWED' | translate)
-                          : sourceName();
-                <button
-                    mat-flat-button
-                    type="button"
-                    class="picker__source"
-                    [matMenuTriggerFor]="sourceMenu"
-                    [attr.aria-label]="
-                        ('TWO_STREAMS.SOURCE' | translate) + ': ' + sourceLabel
-                    "
-                >
-                    <span class="picker__source-label">{{ sourceLabel }}</span>
-                    <mat-icon
-                        class="picker__source-chevron"
-                        iconPositionEnd
-                        aria-hidden="true"
-                        >expand_more</mat-icon
-                    >
-                </button>
-                <mat-menu #sourceMenu="matMenu">
-                    <button
-                        mat-menu-item
-                        [appMenuItemRadio]="!source()"
-                        (click)="changeSource('')"
-                    >
-                        <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                        <span>{{
-                            'HOME.PLAYLISTS.GLOBAL_FAVORITES' | translate
-                        }}</span>
-                    </button>
-                    <button
-                        mat-menu-item
-                        [appMenuItemRadio]="source() === historySource"
-                        (click)="changeSource(historySource)"
-                    >
-                        <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                        <span>{{ 'PORTALS.RECENTLY_VIEWED' | translate }}</span>
-                    </button>
-                    @for (entry of sources(); track entry.id) {
-                        <button
-                            mat-menu-item
-                            [appMenuItemRadio]="source() === entry.id"
-                            (click)="changeSource(entry.id)"
-                        >
-                            <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                            <span>{{ entry.name }}</span>
-                        </button>
-                    }
-                </mat-menu>
             </div>
         </div>
         @if (sourceLoadFailed()) {
@@ -98,35 +127,6 @@
                 }}</span>
                 <button mat-button type="button" (click)="loadSources()">
                     {{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}
-                </button>
-            </div>
-        }
-        @if (hasContentTypes()) {
-            <div
-                class="picker__types"
-                role="group"
-                [attr.aria-label]="'TWO_STREAMS.CONTENT_TYPE' | translate"
-            >
-                <button
-                    type="button"
-                    [attr.aria-pressed]="!vod.type()"
-                    (click)="changeType(null)"
-                >
-                    {{ 'PORTALS.LIVE_TV' | translate }}
-                </button>
-                <button
-                    type="button"
-                    [attr.aria-pressed]="vod.type() === 'movie'"
-                    (click)="changeType('movie')"
-                >
-                    {{ 'PORTALS.MOVIES' | translate }}
-                </button>
-                <button
-                    type="button"
-                    [attr.aria-pressed]="vod.type() === 'series'"
-                    (click)="changeType('series')"
-                >
-                    {{ 'PORTALS.SERIES' | translate }}
                 </button>
             </div>
         }
@@ -402,9 +402,9 @@
                 @if (data().groups.length) {
                     <nav
                         class="picker__groups"
-                        [attr.aria-label]="'CHANNELS.GROUPS' | translate"
+                        [attr.aria-label]="groupsLabel() | translate"
                     >
-                        <h3>{{ 'CHANNELS.GROUPS' | translate }}</h3>
+                        <h3>{{ groupsLabel() | translate }}</h3>
                         <button
                             type="button"
                             [attr.aria-pressed]="group() === null"
@@ -414,6 +414,11 @@
                                 [title]="'CHANNELS.ALL_CHANNELS' | translate"
                                 >{{ 'CHANNELS.ALL_CHANNELS' | translate }}</span
                             >
+                            @if (groupCounts(); as counts) {
+                                <span class="picker__count">{{
+                                    data().channels.length
+                                }}</span>
+                            }
                         </button>
                         @for (entry of data().groups; track entry.id) {
                             <button
@@ -425,6 +430,11 @@
                                     entry.name ||
                                     ('TWO_STREAMS.UNGROUPED' | translate);
                                 <span [title]="label">{{ label }}</span>
+                                @if (groupCounts(); as counts) {
+                                    <span class="picker__count">{{
+                                        counts.get(entry.id) ?? 0
+                                    }}</span>
+                                }
                             </button>
                         }
                     </nav>
@@ -491,7 +501,9 @@
                 </div>
             </div>
         }
-        <div class="picker__status" aria-live="polite">
+    </div>
+    <div appDialogFooter>
+        <span class="picker__status" aria-live="polite">
             @if (duplicateSlot(); as slot) {
                 <span role="alert">{{
                     'TWO_STREAMS.DUPLICATE_WINDOW' | translate: { slot }
@@ -503,6 +515,6 @@
             } @else if (resolving()) {
                 {{ 'TWO_STREAMS.OPENING' | translate }}
             }
-        </div>
+        </span>
     </div>
 </app-dialog-shell>

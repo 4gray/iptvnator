@@ -40,6 +40,10 @@ async function queueWritesThenQuit(app: LaunchedElectronApp): Promise<void> {
         ({ id, batchSize, pageHideContentId }) => {
             // The inline player's held position is flushed the same way.
             window.addEventListener('pagehide', () => {
+                void window.electron.dbMutateM3uFavorites?.(id, {
+                    kind: 'add',
+                    url: 'https://streams.example.test/quit-favorite',
+                });
                 void window.electron.dbSavePlaybackPosition(id, {
                     contentXtreamId: pageHideContentId,
                     contentType: 'vod',
@@ -94,6 +98,8 @@ test.describe('Writes sent just before quitting', () => {
                     return {
                         rows: rows.length,
                         flushedSeconds: flushed?.positionSeconds ?? null,
+                        favorites: (await window.electron.dbGetAppPlaylist(id))
+                            ?.favorites,
                     };
                 },
                 { id: playlistId, pageHideContentId }
@@ -102,6 +108,7 @@ test.describe('Writes sent just before quitting', () => {
             expect(saved).toEqual({
                 rows: batchSize + 1,
                 flushedSeconds: 1234,
+                favorites: ['https://streams.example.test/quit-favorite'],
             });
         } finally {
             await closeElectronApp(relaunched);

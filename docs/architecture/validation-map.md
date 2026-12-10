@@ -15,9 +15,9 @@ pnpm nx show projects --withTarget e2e
 
 When a PR event does not start checks for the current head, dispatch CI and E2E
 with `gh workflow run ci.yml --ref <branch>` and
-`gh workflow run e2e-tests.yaml --ref <branch>`. CodeQL also supports
-`gh workflow run codeql-analysis.yml --ref <branch>`; this analyzes the selected
-branch commit instead of the PR merge commit. Verify each run's head SHA before
+`gh workflow run e2e-tests.yaml --ref <branch>`. CodeQL does not run on pull
+requests (only on `master` pushes and weekly); to analyze a branch before
+merging, run `gh workflow run codeql-analysis.yml --ref <branch>`. Verify each run's head SHA before
 using its result as evidence. Docker validation can use
 `gh workflow run docker.yml --ref <branch> -f push=false`.
 
@@ -41,13 +41,19 @@ on both jobs succeeding without queuing an intermediate fan-in runner.
 PR E2E runs through `ci.yml` using `e2e-tests.yaml` as a reusable workflow.
 `tools/packaging/pr-e2e-scope.mjs` skips E2E for docs/website-only and
 unit-test-only PRs (outside `apps/*-e2e/`), plus the known local tooling below.
-Pure renderer/UI/library PRs run Ubuntu Electron E2E and sharded Web Chromium
-E2E. PRs touching Electron main, SQLite/database, `web-backend`, desktop
-window/chrome shell, shortcut, or capability adapters (or diffs referencing
-OS-specific desktop branches), native/embedded-mpv, root build/lockfile
-configs, E2E workflows/fixtures, or carrying the `cross-platform-e2e` label run
-the full Ubuntu/macOS/Windows matrix and Windows hosted-server smoke. Master
-pushes and manual E2E dispatches always run the full cross-platform matrix.
+Every other PR runs Ubuntu Electron E2E and sharded Web Chromium E2E. Only the
+`cross-platform-e2e` label adds the macOS/Windows shards and the Windows
+hosted-server smoke to a PR; apply it and re-run `Fast gates`. For PRs touching
+Electron main, SQLite/database, `web-backend`, desktop window/chrome shell,
+shortcut, or capability adapters (or diffs referencing OS-specific desktop
+branches), native/embedded-mpv, root build/lockfile configs, or E2E
+workflows/fixtures, the scope step prints a notice recommending the label; it
+does not select the matrix by itself. Master pushes and manual E2E dispatches
+run the cross-platform matrix (the whole suite on Ubuntu, the
+[platform subset](#e2e) on macOS and Windows). Master pushes share one concurrency group
+without cancellation, so during a burst of merges the run in progress finishes
+and only the newest pending commit is tested next; CI (lint, unit) still runs
+for every master commit.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
 
@@ -64,10 +70,11 @@ Lint, typechecks and tooling tests remain enabled; master and manual runs retain
 their existing behavior. Regression fixtures run through `packaging:test`.
 
 Packaging stays independent to protect rolling draft publication from CI
-cancellation. Selected packaging PRs run affected lint and entry-point
-typechecks before their matrix; selection and manual packaging are documented
-in [Release pipeline](release-pipeline.md#rolling-test-drafts). CodeQL retains
-its independent trigger (skipping docs/i18n-only paths), and Docker PR builds
+cancellation. PRs are packaged only with the `package-build` label; labeled PRs
+run affected lint and entry-point typechecks before their matrix. Selection and
+manual packaging are documented
+in [Release pipeline](release-pipeline.md#rolling-test-drafts). CodeQL runs on
+`master` pushes (skipping docs/i18n-only paths) and weekly, and Docker PR builds
 trigger on Docker, `web-backend` (including its `libs/shared/**`,
 `libs/tv/util/**`, and `apps/tv-setup/**` inputs), dependency, and build-script
 changes while `master` and tag pushes always build and publish multi-arch
@@ -364,6 +371,21 @@ The Windows hosted server job runs the dedicated Electron target. It checks
 that the server's instance ID matches the one in its dedicated SQLite database
 after restarting the desktop with an active source profile.
 
+PR E2E commands set Playwright `--max-failures=3` for each invocation,
+including Web/Electron shards, source-sync, hosted-server and PWA-update checks.
+Playwright counts final failures after retries; a successful retry does not
+consume the budget. The limit stops further scheduling within that invocation;
+parallel workers already running may finish. The job still fails and uploads
+its normal reports via `always()`. Matrix `fail-fast` remains disabled, preserving
+independent shard/OS diagnostics. Master pushes and manual dispatches pass `0`
+(unlimited), as do explicit diagnostic reruns using `--max-failures=0` locally.
+Local default configs and retry settings retain their existing behavior.
+This bounds failure work, not successful-run duration or runner queue time.
+The browser-free Playwright regression fixture in `packaging:test` checks retries,
+teardown and JSON reporting against the installed Playwright version.
+For confirmed failures requiring a new commit, follow
+[CI failure triage and cancellation](../development/agent-workflow.md#ci-failure-triage-and-cancellation).
+
 The Web E2E CI job runs Chromium across three Ubuntu shards (`--workers=2`,
 `--shard=<n>/3`), with `web-e2e:pwa-updates` running once on shard 1 and
 uploaded as a separate artifact so `Web E2E summary` merges only the three
@@ -426,13 +448,21 @@ as a checksum-verified fallback when the direct download fails. Linux also
 checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
-by spec file because the suite is sequential): three shards on Ubuntu, three
-on macOS, and four on Windows.
-On pull requests that do not touch desktop/backend/native/build inputs (and do
-not carry the `cross-platform-e2e` label), CI runs only the three Ubuntu shards
-and summarizes Ubuntu; cross-platform PRs, `master` pushes, and default manual
-dispatches run and summarize all three operating systems.
-Windows uses the additional shard to keep slower runners within the existing
+by spec file because the suite is sequential). Ubuntu always runs the whole
+suite in three shards.
+On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
+the three Ubuntu shards
+and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual
+dispatches add macOS and Windows and summarize all three operating systems.
+There, macOS and Windows run the **platform subset** in one shard each:
+`apps/electron-backend-e2e/playwright.platform.config.ts` selects the specs in
+`apps/electron-backend-e2e/platform-specs.json` (window chrome and gestures,
+process lifecycle, native playback, filesystem and SQLite; 133 of 502 tests).
+Add a spec there when its result can differ by operating system; a spec that
+branches on `process.platform` must be listed (`packaging:test` enforces it).
+The whole suite runs on macOS (three shards) and Windows (four) weekly on
+schedule and with `gh workflow run e2e-tests.yaml -f full_matrix=true`.
+In the whole-suite run Windows uses the additional shard to keep slower runners within the existing
 30-minute job limit, including setup; each shard still uses one worker and
 the same tests, assertions, and retry policy. Each
 shard uploads `playwright-report-electron-<os>-<n>`; the follow-up
@@ -528,6 +558,7 @@ pnpm run perf:initial-bytes:check   # measure, then compare with the committed b
 pnpm nx test performance-tools
 pnpm run perf:journeys              # J1 launch, J2 open-source and J3 playback journeys, one dist/performance/journeys/<timestamp>/summary.json
 pnpm nx run electron-backend-e2e:journeys-large-library   # J1 on the large-library profile (launch-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_LARGE_LIBRARY=1
+pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites # opt-in M3U add/remove baseline; 1k/10k/50k/100k; not default CI
 pnpm nx run electron-backend-e2e:large-library-profile    # build or find that profile (cached by content hash under node_modules/.cache)
 pnpm run perf:compositing           # tile memory and composited layers per route, dist/performance/compositing/<timestamp>/summary.json
 ```

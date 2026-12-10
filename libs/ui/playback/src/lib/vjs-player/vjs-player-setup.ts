@@ -82,16 +82,11 @@ export function shouldChangeVjsSource(
     );
 }
 
-export function initializeVjsPlugins(player: VideoJsPlayer): void {
+export function initializeVjsQualitySelector(player: VideoJsPlayer): void {
     try {
         player.qualitySelectorHls?.({ displayCurrentQuality: true });
     } catch (error) {
         console.warn('qualitySelectorHls plugin failed to initialize:', error);
-    }
-    try {
-        player.aspectRatioPanel?.();
-    } catch (error) {
-        console.warn('aspectRatioPanel plugin failed to initialize:', error);
     }
 }
 
@@ -119,5 +114,17 @@ export function queueVjsTask(callback: () => void): void {
         queueMicrotask(callback);
     } else {
         void Promise.resolve().then(callback);
+    }
+}
+
+/** Bind and release the exact listeners owned by one Video.js component. */
+export function bindVjsPlayerEvents(
+    player: VideoJsPlayer,
+    bind: boolean,
+    events: Record<string, () => void>
+): void {
+    for (const [event, listener] of Object.entries(events)) {
+        if (bind) player.on(event, listener);
+        else player.off(event, listener);
     }
 }

@@ -4,7 +4,10 @@ import {
     initDatabase,
 } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
-import { resetStaleDownloads } from '../events/database/downloads.events';
+import {
+    resetStaleDownloads,
+    scheduleDownloadArtworkReconcile,
+} from '../events/database/downloads.events';
 import { reconcileStaleRecordings } from '../events/database/recording-recovery';
 import { traceStartupPhase } from '../services/debug-trace';
 import {
@@ -27,6 +30,8 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
             async () => {
                 await resetStaleDownloads();
                 traceStartupPhase('reset-stale-downloads:done');
+                // Not awaited: offline artwork fetches must not hold startup.
+                scheduleDownloadArtworkReconcile();
             },
             async () => {
                 await reconcileStaleRecordings();

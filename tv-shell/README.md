@@ -205,7 +205,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Android app chooser if an installed player can handle the stream. A network
   failure prioritizes reconnecting. After a Media3 failure and Back, an
   available external player becomes the first action. On the regular player,
-  open **Playback options** to switch to Media3 manually.
+  open **Open in another player** to switch to Media3 or choose another Android
+  app manually, even when playback has not reported an error.
   The app's **Copy stream URL** action continues to honor the preferred player.
   The manifest declares the HTTP and HTTPS video intent signatures so Android
   can make matching installed players visible to the availability check.
@@ -229,8 +230,13 @@ from the configured `--www` directory, with symbolic links confined to that dire
   hosted libraries. On a TV remote, hold Menu or Back to open the TV settings.
   On a TV using the Touch layout, the Android settings shortcuts open the full
   TV settings screen.
-- During playback on a phone or tablet, use **Open in another player** from the
-  player controls to hand the current stream to an installed Android player.
+- During playback, use **Open in another player** at the top of the video,
+  including in fullscreen. Choose the built-in player or **Another app…** for
+  Android's app chooser, even if a preferred app is saved. The menu works on
+  TVs, phones and tablets without waiting for a playback error. On narrow
+  players its labelled icon opens the same menu; Menu on a remote does too.
+  The choice applies to the current playback and does not change the default
+  player. Unavailable options explain their status.
 - Data (playlists, favourites, positions) is stored by the PWA in the WebView
   (IndexedDB / localStorage) and survives restarts and updates. The embedded
   backend has no server storage: it answers the PWA's `/api/v1/instance` probe
@@ -244,7 +250,9 @@ features in IPTVnator).
 On a phone or tablet, open the gear and choose **Playback → External player
 settings**. On a TV remote, hold Menu or Back. Turn on
 **Enable built-in player (experimental)**. Open a channel or start a
-video, then select **Playback options → Open in built-in player**. The action
+video, then select **Open in another player → Open in built-in player**. If the
+built-in player is disabled, its menu entry opens these playback settings;
+enable it, return and choose the player again. The action
 is also available when the web engine reports an error. The built-in player starts at
 the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page.
@@ -411,7 +419,7 @@ an air mouse. The D-pad still moves the focus ring.
 | D-pad | move between elements (landing on a text field does not open the keyboard); on the picture: ◀ ▶ seek, ▲ ▼ leave the picture / reach the controls; in a text field the arrows move the caret until it cannot move further; in the source switcher's search: ▲ ▼ highlight a source without leaving the field |
 | OK | activate; on the picture: fullscreen; on a text field: keyboard. A held OK is one activation |
 | Back | close dialog/menu → leave fullscreen → previous page → (twice) exit the app; **hold**: IPTVnator settings (remotes without a Menu key) |
-| Menu | context menu of the focused item; on the picture: playback options when Media3 is available, otherwise open the stream in an external player; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
+| Menu | context menu of the focused item; on the picture: **Open in another player**, including when Media3 is disabled; older libraries fall back to external playback; **long press**: IPTVnator settings. The HDMI-CEC context-menu key and Y on a game controller do the same |
 | ▶⏸ ⏪ ⏩ | play/pause, −15 s, +30 s |
 
 A physical keyboard can edit a D-pad-focused text field directly. Left and
@@ -515,6 +523,11 @@ ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-protocol-discovery.mjs emu
 # native background playback: keep the mock provider running for the synthetic clip
 ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-background-media.mjs emulator-5554
 # native playback and web handoff in the packaged debug APK (requires ffmpeg)
+# focused manual-player menu, settings and Media3 Back handoff (TV emulator)
+ANDROID_HOME=/path/to/sdk node tv-shell/tests/android-player-menu-native.mjs emulator-5554
+# browser bridge simulation: TV/touch menu, chooser and fullscreen remote focus
+# requires the reference dev server above
+node tv-shell/tests/android-player-menu.mjs
 # Optionally set TVSHELL_TEST_PREFERRED_PLAYER to an installed video handler's package
 # to check that the recovery action opens the chooser with a preferred player set.
 # On a phone emulator, also set TVSHELL_TEST_PREFERRED_PLAYER_LABEL to the handler's label.
@@ -635,9 +648,10 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 
 ### Playback
 
-- If the picture is black or there is no sound, open **Playback options**
-  and choose **Open in built-in player**. Enable Media3 in Android app
-  settings to make this action available. For Xtream, you can also choose
+- If the picture is black or there is no sound, open **Open in another player**
+  and choose **Open in built-in player** or **Another app…**. If Media3 is
+  disabled, its entry opens the Android playback settings so you can enable it.
+  For Xtream, you can also choose
   the `m3u8` output format in the playlist settings.
 - Use the recovery actions in the video area when playback fails. For a
   connection error, try reconnecting. After a format error, Android offers

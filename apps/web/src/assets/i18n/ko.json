@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "영상 맞춤",
+        "ORIGINAL": "원본",
+        "CROP": "자르기",
+        "STRETCH": "늘이기"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "멀티뷰",
         "ADD_STREAM": "스트림 추가",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "작은 화면",
         "MOVE": "작은 화면을 끌거나 화살표 키로 이동하세요.",
         "RESIZE_LEFT": "왼쪽 아래 모서리나 화살표 키로 크기를 조절하세요.",
+        "RESIZE_SPLIT": "구분선을 끌거나 화살표 키로 두 창의 너비를 조절하세요.",
         "RESIZE_RIGHT": "오른쪽 아래 모서리나 화살표 키로 크기를 조절하세요."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "자녀 보호가 켜졌습니다",
             "DISABLED_TOAST": "자녀 보호가 꺼졌습니다",
             "PIN_CHANGED_TOAST": "PIN이 변경되었습니다",
-            "LOCKED_TOAST": "잠겼습니다"
+            "LOCKED_TOAST": "잠겼습니다",
+            "FORCED_NOTE": "어린이 프로필이 활성화되어 있어 잠금이 켜져 있습니다. 변경하려면 어린이 프로필에서 나가세요."
         },
         "AGE_RATING_COUNTRY_LABEL": "연령 등급 국가",
         "AGE_RATING_COUNTRY_DESCRIPTION": "연령 등급에 사용할 국가를 선택하세요. 현지 정보가 없으면 미국 또는 제공업체 정보를 사용할 수 있습니다.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "프로필",
             "SUBTITLE": "이 서버에서 가구 구성원마다 개별 프로필을 만들 수 있습니다. 프로필 PIN은 자녀나 동거인을 위한 가벼운 잠금일 뿐 보안 기능이 아닙니다. 서버에 접근할 수 있는 사람은 누구나 모든 데이터에 접근할 수 있습니다.",
+            "SHARED_NOTE_FAVORITES": "즐겨찾기는 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
+            "SHARED_NOTE_HISTORY": "최근 본 항목은 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
+            "SHARED_NOTE_ACTIVITY": "재생 위치는 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
+            "UNSUPPORTED": "프로필을 지원하는 연결된 서버가 없어 설정에 프로필 섹션이 없습니다. 사용하려면 서버를 연결하거나 업데이트하세요.",
             "LOADING": "프로필 불러오는 중…",
             "LOAD_ERROR_TITLE": "프로필을 불러오지 못했습니다",
             "LOAD_ERROR_DESCRIPTION": "페이지를 새로고침한 후 다시 시도하세요.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "{{name}}의 PIN",
             "PIN_CHANGE_DESCRIPTION": "{{name}}의 PIN을 변경하거나 삭제하려면 현재 PIN이 필요합니다.",
             "PARENTAL_TITLE": "보호자 PIN 필요",
-            "PARENTAL_DESCRIPTION": "이 어린이 프로필은 보호자 잠금으로 보호되어 있습니다."
+            "PARENTAL_DESCRIPTION": "이 어린이 프로필은 보호자 잠금으로 보호되어 있습니다.",
+            "SEPARATION_TITLE": "프로필별로 분리",
+            "CONSENT_TITLE": "프로필별로 데이터를 분리할까요?",
+            "CONSENT_BODY": "즐겨찾기, 최근 시청, 재생 진행 상황은 이 기기에서 각각의 동기화가 켜져 있을 때만 프로필별로 보관됩니다. 세 가지를 지금 모두 켤까요?",
+            "CONSENT_ACCEPT": "세 가지 모두 켜기",
+            "CONSENT_SKIP": "나중에",
+            "CONSENT_FAILED": "동기화 하나를 켜지 못했습니다. 서버 연결을 확인하고 다시 시도하세요.",
+            "PART_FAVORITES": "즐겨찾기",
+            "PART_HISTORY": "최근 시청",
+            "PART_ACTIVITY": "재생 진행 상황",
+            "PART_SEPARATE": "분리됨",
+            "PART_SHARED": "공유됨(동기화 꺼짐)",
+            "HOUSEHOLD_NOTE": "재생목록, 소스, 설정은 모두가 함께 사용합니다.",
+            "KIDS_PARENTAL_NOTE": "이 기기에 PIN이 없으면 첫 어린이 프로필을 저장할 때 자녀 보호 PIN을 설정합니다."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "재생 옵션",
+        "ACTION_CHOOSE_PLAYER": "다른 플레이어로 열기",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "내장 플레이어 — 설정에서 활성화…",
+        "ACTION_OPEN_ANDROID_APP": "다른 앱…",
+        "ANDROID_PLAYER_UNAVAILABLE": "이 동영상에서는 사용할 수 없음",
+        "ANDROID_NO_PLAYER": "사용 가능한 호환 앱 없음",
         "ACTION_OPEN_BUILT_IN_PLAYER": "내장 플레이어에서 열기",
         "ACTION_RECONNECT": "다시 연결",
         "ACTION_RETURN_TO_WEB_PLAYER": "웹 플레이어로 돌아가기",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "진단 정보 복사",
         "REPORT_COPIED": "진단 정보가 복사되었습니다",
         "COPY_FAILED": "복사하지 못했습니다. 다시 시도하세요.",
-        "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다."
+        "REPORT_PRIVACY": "스트림 URL, 인증 정보 및 원본 오류 메시지를 제외한 기술 정보를 복사합니다.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. 내장 MPV로 재생할 수 있습니다.",
+            "TRY_EXTERNAL": "오디오가 디코딩되지 않고 있습니다. 이 동영상에 소리가 있어야 한다면 브라우저 플레이어가 해당 오디오 형식(예: Dolby 또는 DTS)을 지원하지 않을 수 있습니다. MPV 또는 VLC를 사용해 보세요.",
+            "SWITCH_TO_EMBEDDED_MPV": "내장 MPV로 전환"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "채널 목록 숨기기",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "즐겨찾기",
         "FAVORITE": "즐겨찾기",
         "NO_FAVORITES": "즐겨찾기가 아직 없습니다",
-        "USE_STAR_TO_FAVORITE": "'Star'아이콘을 사용하여 이 목록에 채널을 추가하십시오.",
+        "USE_STAR_TO_FAVORITE": "채널의 하트 아이콘을 눌러 즐겨찾기에 추가하세요.",
         "REMOVE_FAVORITE": "즐겨찾기에서 삭제하기",
         "ADD_FAVORITE": "즐겨찾기에 추가",
         "SHOW_DETAILS": "채널 세부정보 표시",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}}개 시청함",
         "BACK_TO_PLAYING_EPISODE": "재생 중인 에피소드로 돌아가기",
         "GRID_VIEW": "그리드 보기",
+        "PLAY_RANDOM_EPISODE": "무작위 에피소드 재생",
         "LIST_VIEW": "목록 보기",
         "NO_EPISODES_AVAILABLE": "사용 가능한 에피소드가 없습니다",
         "NO_EPISODES_AVAILABLE_MESSAGE": "이 시리즈는 공급자 목록에 있지만 재생 가능한 시즌이나 에피소드가 없습니다.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "파일이 없습니다",
             "RECORDING": "녹화 중",
             "INTERRUPTED": "중단됨"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "연결이 끊겼습니다. 계속하려면 다시 시도하세요.",
+            "RESTART": "IPTVnator를 닫을 때 중지되었습니다. 계속하려면 다시 시도하세요.",
+            "STORAGE": "다운로드 폴더에 쓸 수 없습니다. 여유 공간과 권한을 확인하세요.",
+            "SOURCE": "소스가 이 파일을 거부했습니다.",
+            "GENERIC": "다운로드를 완료하지 못했습니다. 다시 시도하거나 제거하세요."
         },
         "ACTIVE_COUNT": "{{count}}개 진행 중",
         "TRACKED_DOWNLOADS": "관리 중인 다운로드",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "결과가 없습니다",
             "NO_RESULTS_HINT": "다른 검색어를 시도해 보세요",
             "EMPTY_TITLE": "아직 라이브 TV 즐겨찾기가 없습니다",
-            "EMPTY_HINT": "모든 소스의 라이브 채널에 별표를 눌러 여기에서 확인하세요.",
+            "EMPTY_HINT": "M3U, Xtream, Stalker 재생목록의 라이브 채널에서 하트를 누르면 여기에 표시됩니다.",
             "EMPTY_PLAYER": "시청을 시작할 채널을 선택하세요",
             "NO_PLAYLISTS_TITLE": "표시할 즐겨찾기가 없습니다",
             "NO_PLAYLISTS_BODY": "소스를 추가하면 라이브 채널, 영화, 시리즈에서 즐겨찾기를 모을 수 있습니다.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "PIN은 4~8자리여야 합니다.",
             "UNAVAILABLE": "이 서버는 프로필을 지원하지 않습니다.",
             "OFFLINE": "서버가 응답하지 않습니다. 다시 시도하세요.",
-            "GENERIC": "문제가 발생했습니다. 다시 시도하세요."
+            "GENERIC": "문제가 발생했습니다. 다시 시도하세요.",
+            "KIDS_NEEDS_PARENTAL_PIN": "먼저 보호자가 이 기기에서 자녀 보호 PIN을 설정해야 합니다. 설정 > 자녀 보호를 여세요.",
+            "PARENTAL_PIN_UNREADABLE": "이 기기의 자녀 보호 PIN을 읽지 못했습니다. PIN은 교체되지 않습니다. 다시 시도하거나 설정 > 자녀 보호를 여세요."
         },
         "PICKER": {
             "TITLE": "누가 시청하나요?",
             "MANAGE": "프로필 관리",
+            "OPEN_PARENTAL_LOCK": "자녀 보호 설정 열기",
             "LOADING": "프로필 여는 중…",
             "CONTINUE": "계속",
             "OFFLINE_TITLE": "서버가 응답하지 않습니다",
             "OFFLINE_DESCRIPTION": "기본 프로필로 계속할 수 있습니다.",
             "LEAVE_KIDS_TITLE": "어린이 프로필 나가기",
             "LEAVE_KIDS_DESCRIPTION": "다른 프로필로 전환하려면 보호자 PIN을 입력하세요."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "이 프로필의 즐겨찾기, 기록, 재생 진행 상황은 동기화를 켜야만 따로 보관됩니다.",
+            "ACTION": "동기화 켜기",
+            "DONE": "동기화가 켜졌습니다. 이제 이 프로필은 자체 데이터를 가집니다.",
+            "FAILED": "동기화를 켜지 못했습니다. 설정을 확인하세요."
+        },
+        "SWITCHER": {
+            "BUTTON": "프로필: {{name}}. 프로필 전환",
+            "MANAGE": "프로필 관리"
         }
     }
 }

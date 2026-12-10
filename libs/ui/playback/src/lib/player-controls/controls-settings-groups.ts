@@ -5,6 +5,7 @@ import type {
 
 /** The groups of the settings panel, in the order they are rendered. */
 export const SETTINGS_GROUPS = [
+    'videoFit',
     'audio',
     'subtitles',
     'quality',
@@ -37,6 +38,7 @@ export function getSettingsGroupAvailability(
         quality: capabilities.qualityLevels && state.qualityLevels.length > 1,
         speed: capabilities.playbackSpeed,
         aspect: capabilities.aspectRatio,
+        videoFit: capabilities.videoFit,
     };
 }
 

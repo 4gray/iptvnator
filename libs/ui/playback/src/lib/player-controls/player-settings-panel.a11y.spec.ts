@@ -41,6 +41,7 @@ function createFakeController() {
         setAudioTrack: jest.fn(),
         setSubtitleTrack: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
     } as unknown as jest.Mocked<PlayerControlsCommands>;
     const controller: PlayerController = { capabilities, state, commands };

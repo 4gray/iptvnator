@@ -55,6 +55,10 @@ for (const enabled of [false, true])
             );
             await page.goto(`${frontendUrl}/workspace/sources`);
             if (enabled) {
+                // No successful favorites context exists before the first offline action.
+                await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
+                    route.abort()
+                );
                 await openSettings(page);
                 await openSettingsSection(page, 'server');
                 await page
@@ -63,7 +67,7 @@ for (const enabled of [false, true])
                     .check();
                 await expect(
                     page.getByTestId('favorites-sync-state')
-                ).toContainText('Favorites synchronized');
+                ).toContainText('unavailable');
             }
             const open = async () => {
                 await openSources(page);
@@ -74,9 +78,10 @@ for (const enabled of [false, true])
             };
             await open();
             await page.route('**/*.js', (route) => route.abort());
-            await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
-                route.abort()
-            );
+            if (!enabled)
+                await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
+                    route.abort()
+                );
             await page
                 .getByTestId('channel-item')
                 .locator('.favorite-button')

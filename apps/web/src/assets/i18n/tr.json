@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Video sığdırma",
+        "ORIGINAL": "Özgün",
+        "CROP": "Kırp",
+        "STRETCH": "Uzat"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Çoklu görünüm",
         "ADD_STREAM": "Yayın ekle",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Küçük görünüm",
         "MOVE": "Küçük görünümü sürükleyin veya ok tuşlarıyla taşıyın.",
         "RESIZE_LEFT": "Sol alt köşeden veya ok tuşlarıyla boyutlandırın.",
+        "RESIZE_SPLIT": "İki pencerenin genişliğini ayırıcıyı sürükleyerek veya ok tuşlarıyla değiştirin.",
         "RESIZE_RIGHT": "Sağ alt köşeden veya ok tuşlarıyla boyutlandırın."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "Ebeveyn kilidi etkinleştirildi",
             "DISABLED_TOAST": "Ebeveyn kilidi devre dışı bırakıldı",
             "PIN_CHANGED_TOAST": "PIN değiştirildi",
-            "LOCKED_TOAST": "Kilitlendi"
+            "LOCKED_TOAST": "Kilitlendi",
+            "FORCED_NOTE": "Çocuk profili etkin olduğu için kilit açık. Değiştirmek için çocuk profilinden çıkın."
         },
         "AGE_RATING_COUNTRY_LABEL": "Yaş sınıflandırması ülkesi",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Sınıflandırma ülkesini seçin. Yerel veri yoksa ABD veya sağlayıcı verileri kullanılabilir.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "Profiller",
             "SUBTITLE": "Bu sunucuda hanedeki her kişiye kendi profilini verin. Profil PIN'i çocuklar ve ev arkadaşları için hafif bir kilittir, güvenlik değildir: sunucuya erişimi olan herkes yine de tüm verilerine ulaşabilir.",
+            "SHARED_NOTE_FAVORITES": "Favoriler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
+            "SHARED_NOTE_HISTORY": "Son izlenenler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
+            "SHARED_NOTE_ACTIVITY": "Oynatma konumları, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
+            "UNSUPPORTED": "Bağlı hiçbir sunucu profilleri desteklemiyor, bu yüzden Ayarlar'da Profiller bölümü yok. Kullanmak için bir sunucu bağlayın veya güncelleyin.",
             "LOADING": "Profiller yükleniyor…",
             "LOAD_ERROR_TITLE": "Profiller yüklenemedi",
             "LOAD_ERROR_DESCRIPTION": "Sayfayı yenileyip tekrar deneyin.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "{{name}} için PIN",
             "PIN_CHANGE_DESCRIPTION": "{{name}} profilinin PIN'ini değiştirmek veya kaldırmak için mevcut PIN gerekir.",
             "PARENTAL_TITLE": "Ebeveyn PIN'i gerekli",
-            "PARENTAL_DESCRIPTION": "Bu çocuk profili ebeveyn kilidiyle korunuyor."
+            "PARENTAL_DESCRIPTION": "Bu çocuk profili ebeveyn kilidiyle korunuyor.",
+            "SEPARATION_TITLE": "Her profil için ayrı",
+            "CONSENT_TITLE": "Her profilin verileri ayrı tutulsun mu?",
+            "CONSENT_BODY": "Favoriler, son izlenenler ve oynatma ilerlemesi yalnızca bu cihazda eşitlemeleri açıkken profil başına tutulur. Üçü de şimdi açılsın mı?",
+            "CONSENT_ACCEPT": "Üçünü de aç",
+            "CONSENT_SKIP": "Şimdi değil",
+            "CONSENT_FAILED": "Bir eşitleme açılamadı. Sunucu bağlantısını kontrol edip tekrar deneyin.",
+            "PART_FAVORITES": "Favoriler",
+            "PART_HISTORY": "Son izlenenler",
+            "PART_ACTIVITY": "Oynatma ilerlemesi",
+            "PART_SEPARATE": "Ayrı",
+            "PART_SHARED": "Ortak (eşitleme kapalı)",
+            "HOUSEHOLD_NOTE": "Oynatma listeleri, kaynaklar ve ayarlar herkes için ortaktır.",
+            "KIDS_PARENTAL_NOTE": "Bu cihazda PIN yoksa, ebeveyn kilidi PIN'i ilk çocuk profili kaydedilirken belirlenir."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Oynatma seçenekleri",
+        "ACTION_CHOOSE_PLAYER": "Başka oynatıcıda aç",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Yerleşik oynatıcı — ayarlardan etkinleştir…",
+        "ACTION_OPEN_ANDROID_APP": "Başka uygulama…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Bu video için kullanılamıyor",
+        "ANDROID_NO_PLAYER": "Uyumlu uygulama bulunmuyor",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Yerleşik oynatıcıda aç",
         "ACTION_RECONNECT": "Yeniden bağlan",
         "ACTION_RETURN_TO_WEB_PLAYER": "Web oynatıcısına dön",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Tanılamayı kopyala",
         "REPORT_COPIED": "Tanılama kopyalandı",
         "COPY_FAILED": "Kopyalanamadı. Tekrar deneyin.",
-        "REPORT_PRIVACY": "Akış adresleri, kimlik bilgileri ve ham hata mesajları olmadan teknik bilgileri kopyalar."
+        "REPORT_PRIVACY": "Akış adresleri, kimlik bilgileri ve ham hata mesajları olmadan teknik bilgileri kopyalar.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. Gömülü MPV bunu oynatabilir.",
+            "TRY_EXTERNAL": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. MPV veya VLC’yi deneyin.",
+            "SWITCH_TO_EMBEDDED_MPV": "Gömülü MPV’ye geç"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Kanal listesini gizle",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "Favoriler",
         "FAVORITE": "Favori",
         "NO_FAVORITES": "Henüz favori yok",
-        "USE_STAR_TO_FAVORITE": "Lütfen favorilere kanal eklemek için 'yıldız' simgesini kullanın.",
+        "USE_STAR_TO_FAVORITE": "Favorilere eklemek için kanaldaki kalp simgesine dokunun.",
         "REMOVE_FAVORITE": "Favorilerden kaldır",
         "ADD_FAVORITE": "Favorilere ekle",
         "SHOW_DETAILS": "Kanal ayrıntılarını göster",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} izlendi",
         "BACK_TO_PLAYING_EPISODE": "Oynatılan bölüme dön",
         "GRID_VIEW": "Izgara görünümü",
+        "PLAY_RANDOM_EPISODE": "Rastgele bölüm oynat",
         "LIST_VIEW": "Liste görünümü",
         "NO_EPISODES_AVAILABLE": "Bölüm mevcut değil",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Bu dizi sağlayıcınız tarafından listeleniyor, ancak oynatılabilecek sezon veya bölüm bulunmuyor.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "Dosya eksik",
             "RECORDING": "Kaydediliyor",
             "INTERRUPTED": "Kesildi"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "Bağlantı kesildi. Devam etmek için yeniden deneyin.",
+            "RESTART": "IPTVnator kapatılırken durduruldu. Devam etmek için yeniden deneyin.",
+            "STORAGE": "İndirme klasörüne yazılamadı. Boş alanı ve izinleri kontrol edin.",
+            "SOURCE": "Kaynak bu dosyayı reddetti.",
+            "GENERIC": "İndirme tamamlanamadı. Yeniden deneyin veya kaldırın."
         },
         "ACTIVE_COUNT": "{{count}} etkin",
         "TRACKED_DOWNLOADS": "İzlenen indirmeler",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "Sonuç bulunamadı",
             "NO_RESULTS_HINT": "Farklı bir arama terimi deneyin",
             "EMPTY_TITLE": "Henüz canlı TV favorisi yok",
-            "EMPTY_HINT": "Herhangi bir kaynaktaki canlı kanalları yıldızlayarak burada görüntüleyin.",
+            "EMPTY_HINT": "M3U, Xtream veya Stalker oynatma listelerindeki canlı kanallarda kalbe dokunarak onları burada görün.",
             "EMPTY_PLAYER": "İzlemeye başlamak için bir kanal seçin",
             "NO_PLAYLISTS_TITLE": "Gösterilecek favori yok",
             "NO_PLAYLISTS_BODY": "Canlı kanallardan, filmlerden ve dizilerden favoriler toplamaya başlamak için bir kaynak ekleyin.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "PIN 4 ile 8 basamaktan oluşur.",
             "UNAVAILABLE": "Bu sunucu profilleri desteklemiyor.",
             "OFFLINE": "Sunucu yanıt vermiyor. Tekrar deneyin.",
-            "GENERIC": "Bir şeyler ters gitti. Tekrar deneyin."
+            "GENERIC": "Bir şeyler ters gitti. Tekrar deneyin.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Önce bir ebeveynin bu cihazda ebeveyn kilidi PIN'i belirlemesi gerekir. Ayarlar > Ebeveyn kilidi'ni açın.",
+            "PARENTAL_PIN_UNREADABLE": "Bu cihazdaki ebeveyn kilidi PIN'i okunamadı. Değiştirilmeyecek. Tekrar deneyin veya Ayarlar > Ebeveyn kilidi'ni açın."
         },
         "PICKER": {
             "TITLE": "Kim izliyor?",
             "MANAGE": "Profilleri yönet",
+            "OPEN_PARENTAL_LOCK": "Ebeveyn kilidi ayarlarını aç",
             "LOADING": "Profiller açılıyor…",
             "CONTINUE": "Devam",
             "OFFLINE_TITLE": "Sunucu yanıt vermiyor",
             "OFFLINE_DESCRIPTION": "Varsayılan profille devam edebilirsiniz.",
             "LEAVE_KIDS_TITLE": "Çocuk profilinden çık",
             "LEAVE_KIDS_DESCRIPTION": "Başka bir profile geçmek için ebeveyn PIN'ini girin."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Bu profilin favorileri, geçmişi ve ilerlemesi yalnızca eşitleme açıkken ayrı tutulabilir.",
+            "ACTION": "Eşitlemeyi aç",
+            "DONE": "Eşitleme açık. Bu profil artık kendi verilerini tutuyor.",
+            "FAILED": "Eşitleme açılamadı. Ayarları kontrol edin."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profil: {{name}}. Profil değiştir",
+            "MANAGE": "Profilleri yönet"
         }
     }
 }

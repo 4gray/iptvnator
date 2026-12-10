@@ -1,5 +1,6 @@
 @use '../../../../../ui/styles/focus-ring';
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -56,17 +57,18 @@
 .downloaded-series-dialog__number {
     grid-row: 1 / span 2;
     min-width: 54px;
-    padding: 5px 7px;
-    border-radius: 6px;
+    padding: var(--app-space-1) var(--app-space-1-5);
+    border-radius: var(--app-radius-xs);
+    // The dashboard rail's episode chip.
     background: color-mix(
         in srgb,
-        var(--mat-sys-primary) 12%,
-        var(--app-widget-header-bg)
+        var(--app-selection-color) 14%,
+        transparent
     );
-    color: var(--mat-sys-primary);
-    font-family: var(--mat-sys-label-small-font);
+    color: var(--app-selection-color);
     font-size: var(--app-text-xs);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     text-align: center;
 }
 
@@ -82,9 +84,7 @@
 
 .downloaded-series-dialog__size {
     color: var(--app-body-color);
-    font-family:
-        'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-        monospace;
+    @include scales.mono;
     font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }

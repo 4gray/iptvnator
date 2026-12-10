@@ -1,4 +1,12 @@
-import { capturePersonalScopeGuard } from './profiles/active-scope';
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from './profiles/active-scope';
+import {
+    applyM3uFavoriteMutation,
+    type M3uFavoriteMutation,
+    type M3uFavoriteState,
+} from '@iptvnator/shared/interfaces';
 import {
     HISTORY_PLAYLIST_BRIDGE,
     type HistoryPlaylistAction,
@@ -1056,6 +1064,49 @@ export class PlaylistsService {
             );
             requireScope();
             return result;
+        });
+    }
+
+    /** Compact standalone/native intent; all other authorities keep their projection/outbox path. */
+    mutateM3uFavorites(
+        id: string,
+        mutation: M3uFavoriteMutation
+    ): Observable<M3uFavoriteState> {
+        if (!id) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            requireScope();
+            const eligible = () =>
+                activePersonalScope() === 'shared' &&
+                !this.favoriteSync.active();
+            if (eligible() && this.storageBackend.compactM3uFavoritesStore()) {
+                await this.ensureElectronPlaylistMigrations();
+                requireScope();
+                const store = eligible()
+                    ? this.storageBackend.compactM3uFavoritesStore()
+                    : null;
+                if (store?.dbMutateM3uFavorites) {
+                    const result = await store.dbMutateM3uFavorites(
+                        id,
+                        mutation
+                    );
+                    requireScope();
+                    return result;
+                }
+            }
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            requireScope();
+            const result = await mutateFavoritePlaylist(
+                playlist,
+                (current) => applyM3uFavoriteMutation(current, mutation),
+                this.favoriteSync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return { _id: result._id, favorites: result.favorites };
         });
     }
 

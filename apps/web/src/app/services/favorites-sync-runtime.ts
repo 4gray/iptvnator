@@ -7,7 +7,7 @@ import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     activePersonalScope,
     profileSummarySignal,
-} from '@iptvnator/services/profiles';
+} from '@iptvnator/services/profiles/active-scope';
 import { profileRawFallback } from './favorites-profile-fallback';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { refreshFavoriteViews } from './favorites-view-refresh';
@@ -225,6 +225,7 @@ export class FavoritesSyncRuntime {
         try {
             const client = this.ensureClient();
             await this.sources.refresh();
+            this.assertInventoryReady();
             const sources = await this.sourceRows();
             await refreshFavoriteSources(
                 client,
@@ -242,6 +243,11 @@ export class FavoritesSyncRuntime {
             )
                 this.reportFailure(error);
         }
+    }
+    private assertInventoryReady(): void {
+        // Refresh catches transport failures; only a reconciled inventory is safe to bind.
+        if (this.sources.state() !== 'connected')
+            throw new Error('SOURCE_SYNC.OFFLINE');
     }
     private reportFailure(error: unknown): void {
         if (error instanceof FavoriteSupersededError) return;
@@ -324,6 +330,7 @@ export class FavoritesSyncRuntime {
         const client = this.ensureClient();
         const generation = client.options.consent();
         if (!generation) throw new Error('Favorite consent disabled');
+        this.assertInventoryReady();
         return previewLocalFavorites(
             client,
             this.raw,
@@ -334,6 +341,7 @@ export class FavoritesSyncRuntime {
         );
     }
     async importFavorites(preview: FavoritesImportPreview): Promise<number> {
+        this.assertInventoryReady();
         const unresolved = await importFavoritePreview(
             this.ensureClient(),
             preview

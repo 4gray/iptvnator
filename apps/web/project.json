@@ -22,6 +22,9 @@
                 },
                 "tsConfig": "apps/web/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
+                "loader": {
+                    ".css": "text"
+                },
                 "serviceWorker": "ngsw-config.json",
                 "assets": [
                     "apps/web/src/favicon.ico",
@@ -40,8 +43,7 @@
                 ],
                 "styles": [
                     "apps/web/src/styles.scss",
-                    "apps/web/src/m3-theme.scss",
-                    "./node_modules/video.js/dist/video-js.css"
+                    "apps/web/src/m3-theme.scss"
                 ],
                 "allowedCommonJsDependencies": [
                     "qrcode",
@@ -207,7 +209,10 @@
             "executor": "@angular/build:dev-server",
             "defaultConfiguration": "development",
             "options": {
-                "proxyConfig": "apps/web/proxy.conf.json"
+                "proxyConfig": "apps/web/proxy.conf.json",
+                "prebundle": {
+                    "exclude": ["video.js/dist/video-js.min.css"]
+                }
             },
             "configurations": {
                 "production": {

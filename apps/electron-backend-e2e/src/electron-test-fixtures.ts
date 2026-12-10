@@ -1334,7 +1334,7 @@ export async function switchUnifiedCollectionScope(
 
 export async function switchUnifiedCollectionContent(
     page: Page,
-    contentLabel: 'Live TV' | 'Movies' | 'Series'
+    contentLabel: 'Live TV' | 'Movies' | 'Series' | 'Watched'
 ): Promise<void> {
     const toggleGroup = page.locator('.content-toggle');
 

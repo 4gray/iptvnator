@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Videoweergave",
+        "ORIGINAL": "Origineel",
+        "CROP": "Bijsnijden",
+        "STRETCH": "Uitrekken"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Meerdere vensters",
         "ADD_STREAM": "Stream toevoegen",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Kleine weergave",
         "MOVE": "Verplaats de kleine weergave door te slepen of met de pijltjestoetsen.",
         "RESIZE_LEFT": "Pas het formaat aan linksonder of gebruik de pijltjestoetsen.",
+        "RESIZE_SPLIT": "Sleep de scheidingslijn of gebruik de pijltjestoetsen om de twee vensters te verbreden of te versmallen.",
         "RESIZE_RIGHT": "Pas het formaat aan rechtsonder of gebruik de pijltjestoetsen."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "Ouderlijk toezicht ingeschakeld",
             "DISABLED_TOAST": "Ouderlijk toezicht uitgeschakeld",
             "PIN_CHANGED_TOAST": "Pincode gewijzigd",
-            "LOCKED_TOAST": "Vergrendeld"
+            "LOCKED_TOAST": "Vergrendeld",
+            "FORCED_NOTE": "De vergrendeling staat aan omdat een kinderprofiel actief is. Verlaat het kinderprofiel om dit te wijzigen."
         },
         "AGE_RATING_COUNTRY_LABEL": "Land voor leeftijdsclassificatie",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Kies het land voor de leeftijdsclassificatie. Ontbrekende lokale gegevens kunnen worden aangevuld met Amerikaanse of aanbiedergegevens.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "Profielen",
             "SUBTITLE": "Geef iedereen in het huishouden een eigen profiel op deze server. Een profielpincode is een lichte vergrendeling voor kinderen en huisgenoten, geen beveiliging: wie toegang heeft tot de server, kan nog steeds bij alle gegevens.",
+            "SHARED_NOTE_FAVORITES": "Favorieten worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
+            "SHARED_NOTE_HISTORY": "Onlangs bekeken items worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
+            "SHARED_NOTE_ACTIVITY": "Afspeelposities worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
+            "UNSUPPORTED": "Geen verbonden server ondersteunt profielen, daarom heeft Instellingen geen onderdeel Profielen. Verbind of werk een server bij om ze te gebruiken.",
             "LOADING": "Profielen laden…",
             "LOAD_ERROR_TITLE": "Profielen konden niet worden geladen",
             "LOAD_ERROR_DESCRIPTION": "Laad de pagina opnieuw en probeer het nog eens.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "Pincode voor {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Voor het wijzigen of verwijderen van de pincode van {{name}} is de huidige pincode nodig.",
             "PARENTAL_TITLE": "Ouderpincode nodig",
-            "PARENTAL_DESCRIPTION": "Dit kinderprofiel wordt beschermd door het ouderlijk toezicht."
+            "PARENTAL_DESCRIPTION": "Dit kinderprofiel wordt beschermd door het ouderlijk toezicht.",
+            "SEPARATION_TITLE": "Gescheiden per profiel",
+            "CONSENT_TITLE": "Gegevens per profiel gescheiden houden?",
+            "CONSENT_BODY": "Favorieten, recent bekeken en afspeelvoortgang worden alleen per profiel bijgehouden zolang hun synchronisatie op dit apparaat aanstaat. Alle drie nu inschakelen?",
+            "CONSENT_ACCEPT": "Alle drie inschakelen",
+            "CONSENT_SKIP": "Niet nu",
+            "CONSENT_FAILED": "Een synchronisatie kon niet worden ingeschakeld. Controleer de serververbinding en probeer het opnieuw.",
+            "PART_FAVORITES": "Favorieten",
+            "PART_HISTORY": "Recent bekeken",
+            "PART_ACTIVITY": "Afspeelvoortgang",
+            "PART_SEPARATE": "Gescheiden",
+            "PART_SHARED": "Gedeeld (synchronisatie uit)",
+            "HOUSEHOLD_NOTE": "Afspeellijsten, bronnen en instellingen worden door iedereen gedeeld.",
+            "KIDS_PARENTAL_NOTE": "Een pincode voor ouderlijk toezicht wordt ingesteld bij het opslaan van het eerste kinderprofiel, als dit apparaat er nog geen heeft."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Afspeelopties",
+        "ACTION_CHOOSE_PLAYER": "In andere speler openen",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Ingebouwde speler — inschakelen in instellingen…",
+        "ACTION_OPEN_ANDROID_APP": "Andere app…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Niet beschikbaar voor deze video",
+        "ANDROID_NO_PLAYER": "Geen geschikte apps beschikbaar",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Openen in ingebouwde speler",
         "ACTION_RECONNECT": "Opnieuw verbinden",
         "ACTION_RETURN_TO_WEB_PLAYER": "Terug naar de webspeler",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopiëren",
         "REPORT_COPIED": "Diagnose gekopieerd",
         "COPY_FAILED": "Kopiëren mislukt. Probeer opnieuw.",
-        "REPORT_PRIVACY": "Kopieert technische gegevens zonder stream-URL’s, inloggegevens of onbewerkte foutmeldingen."
+        "REPORT_PRIVACY": "Kopieert technische gegevens zonder stream-URL’s, inloggegevens of onbewerkte foutmeldingen.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Ingebedde MPV kan dat wel.",
+            "TRY_EXTERNAL": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Probeer MPV of VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Overschakelen naar ingebedde MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Zenderlijst verbergen",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "Favorieten",
         "FAVORITE": "Favoriet",
         "NO_FAVORITES": "Nog geen favorieten",
-        "USE_STAR_TO_FAVORITE": "Gebruik het ster-icoon om kanalen toe te voegen aan je favorieten.",
+        "USE_STAR_TO_FAVORITE": "Tik op het hartpictogram bij een kanaal om het aan je favorieten toe te voegen.",
         "REMOVE_FAVORITE": "Verwijder uit favorieten",
         "ADD_FAVORITE": "Toevoegen aan favorieten",
         "SHOW_DETAILS": "Toon kanaaldetails",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} bekeken",
         "BACK_TO_PLAYING_EPISODE": "Terug naar lopende aflevering",
         "GRID_VIEW": "Rasterweergave",
+        "PLAY_RANDOM_EPISODE": "Willekeurige aflevering afspelen",
         "LIST_VIEW": "Lijstweergave",
         "NO_EPISODES_AVAILABLE": "Geen afleveringen beschikbaar",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Deze serie staat in de lijst van je provider, maar er zijn geen seizoenen of afleveringen beschikbaar om af te spelen.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "Bestand ontbreekt",
             "RECORDING": "Opnemen",
             "INTERRUPTED": "Onderbroken"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "De verbinding is onderbroken. Probeer opnieuw om door te gaan.",
+            "RESTART": "Gestopt toen IPTVnator werd gesloten. Probeer opnieuw om door te gaan.",
+            "STORAGE": "Kan niet naar de downloadmap schrijven. Controleer de vrije ruimte en de rechten.",
+            "SOURCE": "De bron heeft dit bestand geweigerd.",
+            "GENERIC": "De download kon niet worden voltooid. Probeer opnieuw of verwijder hem."
         },
         "ACTIVE_COUNT": "{{count}} actief",
         "TRACKED_DOWNLOADS": "Bijgehouden downloads",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "Geen resultaten",
             "NO_RESULTS_HINT": "Probeer een andere zoekterm",
             "EMPTY_TITLE": "Nog geen live tv-favorieten",
-            "EMPTY_HINT": "Geef live kanalen uit elke bron een ster om ze hier te zien.",
+            "EMPTY_HINT": "Tik op het hart bij live kanalen uit M3U-, Xtream- of Stalker-afspeellijsten om ze hier te zien.",
             "EMPTY_PLAYER": "Selecteer een kanaal om te beginnen met kijken",
             "NO_PLAYLISTS_TITLE": "Geen favorieten om te tonen",
             "NO_PLAYLISTS_BODY": "Voeg een bron toe om favorieten uit livekanalen, films en reeksen te verzamelen.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "Een pincode bestaat uit 4 tot 8 cijfers.",
             "UNAVAILABLE": "Deze server ondersteunt geen profielen.",
             "OFFLINE": "De server reageert niet. Probeer het opnieuw.",
-            "GENERIC": "Er is iets misgegaan. Probeer het opnieuw."
+            "GENERIC": "Er is iets misgegaan. Probeer het opnieuw.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Eerst moet een ouder op dit apparaat een pincode voor ouderlijk toezicht instellen. Open Instellingen > Ouderlijk toezicht.",
+            "PARENTAL_PIN_UNREADABLE": "De pincode voor ouderlijk toezicht op dit apparaat kon niet worden gelezen. Hij wordt niet vervangen. Probeer het opnieuw of open Instellingen > Ouderlijk toezicht."
         },
         "PICKER": {
             "TITLE": "Wie kijkt er?",
             "MANAGE": "Profielen beheren",
+            "OPEN_PARENTAL_LOCK": "Instellingen voor ouderlijk toezicht openen",
             "LOADING": "Profielen openen…",
             "CONTINUE": "Doorgaan",
             "OFFLINE_TITLE": "De server reageert niet",
             "OFFLINE_DESCRIPTION": "Je kunt doorgaan met het standaardprofiel.",
             "LEAVE_KIDS_TITLE": "Kinderprofiel verlaten",
             "LEAVE_KIDS_DESCRIPTION": "Voer de ouderpincode in om naar een ander profiel te wisselen."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Favorieten, geschiedenis en voortgang van dit profiel blijven alleen gescheiden als synchronisatie aanstaat.",
+            "ACTION": "Synchronisatie inschakelen",
+            "DONE": "Synchronisatie staat aan. Dit profiel heeft nu eigen gegevens.",
+            "FAILED": "Synchronisatie kon niet worden ingeschakeld. Controleer de instellingen."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profiel: {{name}}. Van profiel wisselen",
+            "MANAGE": "Profielen beheren"
         }
     }
 }

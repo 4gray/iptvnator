@@ -412,6 +412,27 @@ status that the channels are still from the previous source, rebased on the
 saved row so the next Save retries the load. A skipped load closes the dialog
 with a "source saved, refresh to load" message.
 
+## Compact native M3U favorites
+
+`PlaylistsService.mutateM3uFavorites` accepts explicit membership/order intent
+and returns only `_id` and `favorites`. The effect hydrates membership without
+reloading the full Playlist. It joins the same per-playlist mutation queue as
+refresh and deletion, checks the initiating personal scope before/after waits,
+and waits for the existing SQLite import migrations before using the worker.
+
+The fast path requires `RuntimeCapabilitiesService.supportsM3uFavoriteMutations`,
+standalone Electron storage, the Default (`shared`) personal scope, and an
+inactive favorites projection/outbox bridge. PWA/IndexedDB, NAS authority,
+personal profiles, previously-used sync projections and old/partial preloads
+keep the existing full read/transform/persist or sync path. A compact write
+error is surfaced; it never retries through another authority.
+
+`IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES=1` at Electron launch disables the
+capability and restores the legacy route, including the same queue and error
+handling. This temporary switch must be removed within two releases after
+shipping; review/removal deadline: 2027-02-09, or the second release, whichever
+comes first. No table/migration changes are part of this optimization.
+
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
 Catalog reads through `PlaylistsService.getPlaylist()` join the per-playlist
@@ -2114,6 +2135,18 @@ worker terminated before publication leaves the previous guide available.
 Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
 final commit reads bounded batches instead of loading the whole feed into JS
+memory. The existing source isolation and seven-day archive policy still apply.
+Every XMLTV `<display-name>` is stored as a source-scoped channel alias in
+`epg_channel_names`; `epg_channels.display_name` remains the primary name. The
+alias table is created by the normal additive database initialization, and each
+successful source replacement replaces only that source's aliases. A guide
+already imported before this table existed must be refreshed or reimported to
+recover its alternate names. Name-based EPG lookup indexes both primary names
+and aliases and retains distinct XMLTV IDs when an alias is shared.
+UTF-8 decoding retains partial code points across decoded stream chunks. Progress
+counts describe staged rows, not visible rows; success is sent only after commit
+and connection close. An empty feed remains an error. Channel-only feeds keep
+the existing replacement semantics.
 memory. Before publication the worker builds per-channel coverage in file-backed
 temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted

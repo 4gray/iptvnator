@@ -1,3 +1,4 @@
+import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
 import {
     AfterViewInit,
     ChangeDetectionStrategy,
@@ -32,6 +33,8 @@ import { TranslatePipe } from '@ngx-translate/core';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContentRailShellComponent implements AfterViewInit, OnDestroy {
+    /** Rail chevron kill switch, read once per rail. */
+    readonly legacyChevronBlur = isLegacyRailChevronBlur();
     readonly label = input.required<string>();
     /** Subtle pill next to the label. Hidden when null or <= 0. */
     readonly totalCount = input<number | null>(null);

@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "畫面適配",
+        "ORIGINAL": "原始",
+        "CROP": "裁切",
+        "STRETCH": "拉伸"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "多畫面",
         "ADD_STREAM": "新增串流",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "小畫面",
         "MOVE": "拖曳小畫面，或使用方向鍵移動。",
         "RESIZE_LEFT": "拖曳左下角或使用方向鍵調整大小。",
+        "RESIZE_SPLIT": "拖曳分隔線或使用方向鍵調整兩個視窗的寬度。",
         "RESIZE_RIGHT": "拖曳右下角或使用方向鍵調整大小。"
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "已啟用家長監護",
             "DISABLED_TOAST": "已停用家長監護",
             "PIN_CHANGED_TOAST": "已變更 PIN 碼",
-            "LOCKED_TOAST": "已鎖定"
+            "LOCKED_TOAST": "已鎖定",
+            "FORCED_NOTE": "因為兒童個人檔案正在使用,鎖定已開啟。離開兒童個人檔案後才能變更。"
         },
         "AGE_RATING_COUNTRY_LABEL": "年齡分級國家",
         "AGE_RATING_COUNTRY_DESCRIPTION": "選擇年齡分級使用的國家。缺少當地分級時，可能使用美國或供應商的資料。",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "個人檔案",
             "SUBTITLE": "為家中的每個人在此伺服器上建立專屬的個人檔案。個人檔案 PIN 碼只是針對孩子和同住者的簡易鎖，並非真正的安全機制：任何能存取伺服器的人仍可查看其所有資料。",
+            "SHARED_NOTE_FAVORITES": "在開啟同步之前，我的最愛由所有設定檔共用。",
+            "SHARED_NOTE_HISTORY": "在開啟同步之前，最近觀看由所有設定檔共用。",
+            "SHARED_NOTE_ACTIVITY": "在開啟同步之前，播放位置由所有設定檔共用。",
+            "UNSUPPORTED": "沒有已連線的伺服器支援設定檔，因此設定中沒有「設定檔」區段。請連線或更新伺服器以使用它們。",
             "LOADING": "正在載入個人檔案…",
             "LOAD_ERROR_TITLE": "無法載入個人檔案",
             "LOAD_ERROR_DESCRIPTION": "請重新整理頁面後再試一次。",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "{{name}} 的 PIN 碼",
             "PIN_CHANGE_DESCRIPTION": "變更或移除 {{name}} 的 PIN 碼需要輸入目前的 PIN 碼。",
             "PARENTAL_TITLE": "需要家長 PIN 碼",
-            "PARENTAL_DESCRIPTION": "此兒童個人檔案受家長控制保護。"
+            "PARENTAL_DESCRIPTION": "此兒童個人檔案受家長控制保護。",
+            "SEPARATION_TITLE": "每個個人檔案各自獨立",
+            "CONSENT_TITLE": "將每個個人檔案的資料分開保存?",
+            "CONSENT_BODY": "只有在此裝置上開啟各自的同步時,我的最愛、最近觀看和播放進度才會依個人檔案分別保存。現在全部開啟嗎?",
+            "CONSENT_ACCEPT": "全部開啟",
+            "CONSENT_SKIP": "暫不",
+            "CONSENT_FAILED": "有一項同步無法開啟。請檢查伺服器連線後再試一次。",
+            "PART_FAVORITES": "我的最愛",
+            "PART_HISTORY": "最近觀看",
+            "PART_ACTIVITY": "播放進度",
+            "PART_SEPARATE": "獨立",
+            "PART_SHARED": "共用(同步已關閉)",
+            "HOUSEHOLD_NOTE": "播放清單、來源和設定由所有人共用。",
+            "KIDS_PARENTAL_NOTE": "如果此裝置還沒有 PIN,會在儲存第一個兒童個人檔案時設定家長監護 PIN。"
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "播放選項",
+        "ACTION_CHOOSE_PLAYER": "使用其他播放器開啟",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "內建播放器 — 在設定中啟用…",
+        "ACTION_OPEN_ANDROID_APP": "其他應用程式…",
+        "ANDROID_PLAYER_UNAVAILABLE": "此影片不支援此功能",
+        "ANDROID_NO_PLAYER": "沒有可用的相容應用程式",
         "ACTION_OPEN_BUILT_IN_PLAYER": "使用內建播放器開啟",
         "ACTION_RECONNECT": "重新連線",
         "ACTION_RETURN_TO_WEB_PLAYER": "返回網頁播放器",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "複製診斷資訊",
         "REPORT_COPIED": "已複製診斷資訊",
         "COPY_FAILED": "複製失敗。請重試。",
-        "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。"
+        "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。內嵌 MPV 可以播放。",
+            "TRY_EXTERNAL": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。請嘗試 MPV 或 VLC。",
+            "SWITCH_TO_EMBEDDED_MPV": "切換到內嵌 MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "隱藏頻道列表",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "我的最愛",
         "FAVORITE": "我的最愛",
         "NO_FAVORITES": "尚無最愛",
-        "USE_STAR_TO_FAVORITE": "請使用“星星”圖示將頻道新增至此列表。",
+        "USE_STAR_TO_FAVORITE": "點選頻道上的愛心圖示即可將其加入最愛。",
         "REMOVE_FAVORITE": "從我的最愛中移除",
         "ADD_FAVORITE": "加入我的最愛",
         "SHOW_DETAILS": "顯示頻道詳細資訊",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "已看 {{count}} 集",
         "BACK_TO_PLAYING_EPISODE": "返回正在播放的集數",
         "GRID_VIEW": "格狀檢視",
+        "PLAY_RANDOM_EPISODE": "播放隨機集數",
         "LIST_VIEW": "清單檢視",
         "NO_EPISODES_AVAILABLE": "沒有可用的集數",
         "NO_EPISODES_AVAILABLE_MESSAGE": "此供應商列出了這部影集，但目前沒有可播放的季數或集數。",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "檔案遺失",
             "RECORDING": "錄製中",
             "INTERRUPTED": "已中斷"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "連線已中斷。重試以繼續。",
+            "RESTART": "IPTVnator 關閉時已停止。重試以繼續。",
+            "STORAGE": "無法寫入下載資料夾。請檢查可用空間與權限。",
+            "SOURCE": "來源拒絕了此檔案。",
+            "GENERIC": "下載未能完成。請重試或將其移除。"
         },
         "ACTIVE_COUNT": "{{count}} 個進行中",
         "TRACKED_DOWNLOADS": "追蹤的下載",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "沒有結果",
             "NO_RESULTS_HINT": "請嘗試其他搜尋詞",
             "EMPTY_TITLE": "尚無直播電視最愛",
-            "EMPTY_HINT": "為任何來源中的直播頻道加上星標，即可在此查看。",
+            "EMPTY_HINT": "點選 M3U、Xtream 或 Stalker 播放清單中直播頻道上的愛心，即可在此查看。",
             "EMPTY_PLAYER": "選擇一個頻道以開始觀看",
             "NO_PLAYLISTS_TITLE": "沒有可顯示的收藏",
             "NO_PLAYLISTS_BODY": "新增來源後，即可開始收集直播頻道、電影和影集中的收藏。",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "PIN 碼為 4 到 8 位數字。",
             "UNAVAILABLE": "此伺服器不支援個人檔案。",
             "OFFLINE": "伺服器沒有回應。請再試一次。",
-            "GENERIC": "發生了一些問題。請再試一次。"
+            "GENERIC": "發生了一些問題。請再試一次。",
+            "KIDS_NEEDS_PARENTAL_PIN": "需要先由家長在此裝置上設定家長監護 PIN。請開啟設定 > 家長監護。",
+            "PARENTAL_PIN_UNREADABLE": "無法讀取此裝置上的家長監護 PIN。不會取代它。請重試,或開啟設定 > 家長監護。"
         },
         "PICKER": {
             "TITLE": "誰在觀看？",
             "MANAGE": "管理個人檔案",
+            "OPEN_PARENTAL_LOCK": "開啟家長監護設定",
             "LOADING": "正在開啟個人檔案…",
             "CONTINUE": "繼續",
             "OFFLINE_TITLE": "伺服器沒有回應",
             "OFFLINE_DESCRIPTION": "你可以繼續使用預設個人檔案。",
             "LEAVE_KIDS_TITLE": "退出兒童個人檔案",
             "LEAVE_KIDS_DESCRIPTION": "輸入家長 PIN 碼以切換至其他個人檔案。"
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "只有開啟同步,此個人檔案的我的最愛、記錄和播放進度才能分開保存。",
+            "ACTION": "開啟同步",
+            "DONE": "同步已開啟。此個人檔案現在擁有自己的資料。",
+            "FAILED": "無法開啟同步。請檢查設定。"
+        },
+        "SWITCHER": {
+            "BUTTON": "個人檔案:{{name}}。切換個人檔案",
+            "MANAGE": "管理個人檔案"
         }
     }
 }

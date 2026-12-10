@@ -43,7 +43,13 @@
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
                 <p>{{ statusLabel() }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -71,7 +77,13 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -297,7 +309,9 @@
                                     class="embedded-mpv-player__live-dot"
                                     aria-hidden="true"
                                 ></span>
-                                {{ 'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate }}
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+                                }}
                             </span>
                         } @else {
                             <span
@@ -456,6 +470,28 @@
                             matTooltipPosition="above"
                         >
                             <mat-icon>speed</mat-icon>
+                        </button>
+                    }
+
+                    @if (videoFitCommand()) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="fit"
+                            data-test-id="player-controls-video-fit"
+                            (click)="toggleFitMenu()"
+                            [attr.aria-expanded]="menus.fitOpen()"
+                            [attr.aria-label]="
+                                ('EMBEDDED_MPV.PLAYER.SETTINGS' | translate) +
+                                ': ' +
+                                ('PLAYER_VIDEO_FIT.' +
+                                    videoFitMode().toUpperCase() | translate)
+                            "
+                            [matTooltip]="'EMBEDDED_MPV.PLAYER.SETTINGS' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tune</mat-icon>
                         </button>
                     }
 

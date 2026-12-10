@@ -333,8 +333,12 @@ available after restart and after the source archive expires.
   focused offline detail. Both completed
   cards and their loading skeleton consume the global
   `--cover-grid-min-width` / `--cover-gap` tokens, so the Small, Medium, and
-  Large cover preference behaves like it does elsewhere in the app. All
-  surfaces use the existing `--app-*` and Material system tokens. Ready cards
+  Large cover preference behaves like it does elsewhere in the app. The
+  visual contract is the app's, not this feature's: surfaces, text, hover
+  and selection use `--app-*` tokens, statuses use `--app-status-*`, sizes
+  use the `--app-text-*`, `--app-space-*` and `--app-radius-*` scales, and
+  `--mat-sys-*` roles appear only inside Material component overrides (see
+  the UI guidelines' Downloads section). Ready cards
   do not repeat an Offline badge; source provenance is available at the top of
   their overflow menus. Header and recovery actions use the shared
   `app-controls` secondary buttons; queue and downloaded-episode actions use
@@ -373,6 +377,18 @@ available after restart and after the source archive expires.
   available, grouped into seasons; every episode Play and Show in folder action
   targets that row's local file. The provider's other seasons and episodes are
   deliberately absent from this view.
+- Downloaded episodes render with the portal season's `app-episode-item`
+  (`offline-episode-item.ts` maps a row and its snapshot `episode` to the
+  shared shape): the snapshot's still and plot, the episode number (`?` when
+  unknown), and the same list/grid switch, whose choice is shared with portal
+  series (`iptvnator_episode_view_mode`). A season without stills or plots
+  stays on compact list rows without the switch. The row and its success-tinted
+  play action both open the local file; "Available offline" and the file size
+  follow the meta, and the overflow menu holds Show in folder. Watched toggles,
+  progress and Episode info are hidden because local playback runs in the OS
+  player and records no position. Stills use the episode's `stillUrl`: the
+  cached copy once its artwork is on disk, otherwise the stored remote URL;
+  a still that fails to load falls back to the dimmed thumbnail.
 - `View in portal` resolves an exact category/item route for Xtream. For
   Stalker it accepts a matching recently-viewed snapshot only when its raw
   movie/regular-series/VOD-series markers agree with the download type, so
@@ -415,6 +431,76 @@ available after restart and after the source archive expires.
   and main-process persistence independently reject credential-shaped path and
   query keys, including `username`, so provider credentials cannot be cached in
   offline metadata.
+
+## Offline artwork
+
+Completed movies and episodes keep their artwork displayable without a network
+connection. The metadata snapshot always keeps **remote** URLs; the cache is a
+derived, app-owned copy and never changes persisted rows, so no migration is
+involved and older releases ignore it.
+
+- **What is cached.** Only rows in `completed` status pin artwork. Per row, in
+  priority order: snapshot poster, snapshot backdrop, the row's own
+  `posterUrl`, the episode still, then at most six cast/creator portraits
+  (`DOWNLOAD_ARTWORK_MAX_PROFILES`). Every URL passes the same
+  `normalizeDownloadArtworkUrl` policy as snapshot persistence, so a legacy
+  row's unchecked or credential-shaped poster URL is never fetched. Files are
+  keyed by `sha256(url)`, so members of a grouped series share one poster and
+  backdrop file.
+- **Where.** `<userData>/download-artwork/<sha256>.<ext>` (directory `0700`,
+  files `0600`), never the user's download folder: artwork is app state, the
+  download folder holds the user's media. `DownloadArtworkStore` keeps an
+  in-memory index loaded once from that directory; names that do not match the
+  key pattern are ignored, symlinks are never indexed, and stale `*.tmp`
+  writes are removed on load. Writes go to an exclusive temporary file and are
+  renamed into place.
+- **When.** `DownloadArtworkCache.schedule()` runs a reconcile after
+  completion (`persistCompletion`), after a successful metadata refresh or
+  backfill (`DOWNLOADS_UPDATE_METADATA`), after Remove and Clear finished, and
+  once after startup recovery. List reads re-arm a reconcile at most every ten
+  minutes, which picks up artwork for rows that completed while offline.
+  Reconciles are single-flight with one trailing rerun, so fetching and cleanup
+  never interleave. None of these callers awaits the cache.
+- **Fetching.** `fetchDownloadArtwork()` uses the validated redirect helper
+  without provider credentials or stored playback headers, a 15-second
+  timeout and a 5 MiB body cap. Public hosts only, except that artwork on the
+  stream's own host keeps the provider's private-network allowance (LAN
+  providers) while cross-origin redirects must resolve publicly;
+  `IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS` widens this as for other strict
+  requests. The response must be `image/*` (or untyped) and its magic bytes
+  must be JPEG, PNG, GIF, WebP, AVIF or BMP; SVG is never stored. Two fetches
+  run at a time; the whole cache stops accepting new files at 512 MiB (no
+  eviction of pinned artwork).
+- **Failure.** A failed image is skipped and retried no sooner than ten
+  minutes later. Completion, metadata updates and removals never wait for or
+  fail because of artwork; the renderer keeps the remote URL, and its existing
+  broken-image placeholders still apply. Logs never include the image URL.
+- **Cleanup.** Each reconcile deletes cached files that no completed row
+  references any more, so Remove, Clear completed, a metadata refresh that
+  replaced a URL, or a row leaving `completed` (missing-file re-download)
+  release their artwork. A completed row whose media file is missing keeps its
+  artwork. Shared series artwork is kept while any member references it.
+- **Serving.** The renderer never reads files. The main process registers the
+  privileged-but-minimal `iptvnator-artwork` scheme (`standard`, `secure`; no
+  fetch, CORS, streaming or CSP bypass) before `ready` and handles it on the
+  default session before the window loads. Only
+  `iptvnator-artwork://image/<64 lowercase hex>` with no port, credentials or
+  query is accepted; the file name is rebuilt from the indexed key and
+  extension, so paths, traversal and arbitrary reads are impossible. Symlinks
+  and files above 5 MiB answer 404; responses carry a fixed image
+  Content-Type, `nosniff` and `default-src 'none'`. The renderer CSP adds the
+  scheme to `img-src` only.
+- **Renderer.** `DOWNLOADS_GET_LIST`/`DOWNLOADS_GET` add a read-time
+  `offlineArtwork` map (remote URL → local URL) for cached files.
+  `download-offline-artwork.ts` merges those maps and accepts only well-formed
+  local URLs. Library cards, the focused detail's poster/backdrop and cast
+  portraits, and the episode view's `stillUrl` resolve through it at display
+  time; mapped URLs are never written back into snapshots. Consumers that
+  render episode stills should use `DownloadOfflineEpisode.stillUrl`, not
+  `episodeMetadata.stillUrl`.
+- **Bytes.** Artwork is not part of `bytesDownloaded`/`totalBytes` and does
+  not count toward the manager's tracked-byte summary; it is bounded by the
+  cache ceiling instead.
 
 ## Global API surface
 

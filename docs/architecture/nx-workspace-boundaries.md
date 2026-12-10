@@ -441,11 +441,13 @@ local dynamic imports for startup refresh and playlist effects.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from
-`@iptvnator/ui/playback/embedded-mpv-player` and re-exports the global
+`@iptvnator/ui/playback/embedded-mpv-player`, warms the configured player
+through `@iptvnator/ui/playback/web-engines` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web players (video.js, hls.js, mpegts.js, ArtPlayer,
-about 2.7 MB) on the first route; a `no-restricted-imports` block in
-`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
+The engine loaders use dynamic imports of individual players so Angular can
+keep each engine behind its defer block. A `no-restricted-imports` block in
+`eslint.config.mjs` keeps the wider playback and portal UI barrels out of
+`libs/workspace/shell/feature`.
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point

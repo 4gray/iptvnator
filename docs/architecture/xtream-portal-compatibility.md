@@ -1049,7 +1049,9 @@ playing channel replaces that entry in the saved queue and preserves its order.
 
 Xtream supplies full schedules per stream. The guide starts with the rendered
 rows, shares in-flight work and a bounded five-minute in-memory cache, and
-limits request concurrency. Switching channels from the guide uses that
+limits request concurrency. Schedule identity includes the name used for XMLTV
+recovery, so category copies with different recovery names keep separate cached
+schedules and search attempts. Switching channels from the guide uses that
 same schedule for the player panel. The grid releases rows outside its rendered range
 and buffer. Rendered rows and the playing stream's dock revalidate after their
 schedules expire, even if the playing row is outside the current scope. The

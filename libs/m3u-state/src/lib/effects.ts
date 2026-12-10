@@ -127,7 +127,7 @@ export class PlaylistEffects {
         this.#favoriteEdits.set(playlistId, edit);
         try {
             const requireOwner = capturePersonalScopeGuard();
-            let playlist: Playlist;
+            let playlist: Pick<Playlist, '_id' | 'favorites'>;
             try {
                 const { persistFavoriteEdit } =
                     await import('./favorites.effect-handler');

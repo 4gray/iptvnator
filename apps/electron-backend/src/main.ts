@@ -16,6 +16,10 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import {
+    handleDownloadArtworkProtocol,
+    registerDownloadArtworkScheme,
+} from './app/services/download-artwork-protocol';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
@@ -53,6 +57,8 @@ import {
 } from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
+// Custom schemes can only be granted privileges before `ready`.
+registerDownloadArtworkScheme();
 
 traceStartupPhase('compile-cache', () => readCompileCacheOutcome());
 // Before anything can open the shared database connection.
@@ -139,6 +145,8 @@ export default class Main {
         );
         App.onMainWindowCreated(installApplicationMenu);
         registerStaticHeaderShims();
+        // Before the renderer loads, so cached artwork never races a 404.
+        handleDownloadArtworkProtocol();
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
         registerHostedServerEvents(() => App.mainWindow);

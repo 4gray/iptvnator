@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Videó illesztése",
+        "ORIGINAL": "Eredeti",
+        "CROP": "Kivágás",
+        "STRETCH": "Nyújtás"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Többablakos nézet",
         "ADD_STREAM": "Videó hozzáadása",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Kis nézet",
         "MOVE": "A kis nézetet húzással vagy a nyílbillentyűkkel mozgathatja.",
         "RESIZE_LEFT": "A kis nézet méretét a bal alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja.",
+        "RESIZE_SPLIT": "A két ablak szélességét az elválasztó húzásával vagy a nyílbillentyűkkel állíthatja.",
         "RESIZE_RIGHT": "A kis nézet méretét a jobb alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "Szülői felügyelet bekapcsolva",
             "DISABLED_TOAST": "Szülői felügyelet kikapcsolva",
             "PIN_CHANGED_TOAST": "PIN-kód módosítva",
-            "LOCKED_TOAST": "Zárolva"
+            "LOCKED_TOAST": "Zárolva",
+            "FORCED_NOTE": "A zár be van kapcsolva, mert gyermekprofil az aktív. A módosításhoz lépjen ki a gyermekprofilból."
         },
         "AGE_RATING_COUNTRY_LABEL": "Korhatár-besorolás országa",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Válassza ki, melyik ország korhatár-besorolását szeretné látni. Ha ehhez az országhoz nincs adat, az amerikai vagy a szolgáltató által megadott besorolás jelenhet meg.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "Profilok",
             "SUBTITLE": "Hozzon létre ezen a kiszolgálón külön profilt a háztartás minden tagjának. A profil PIN-kódja egyszerű hozzáférési korlát a gyermekek és a lakótársak számára, nem biztonsági megoldás. Bárki, aki hozzáfér a kiszolgálóhoz, továbbra is elérheti annak összes adatát.",
+            "SHARED_NOTE_FAVORITES": "A kedvencek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
+            "SHARED_NOTE_HISTORY": "A legutóbb megnézett elemek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
+            "SHARED_NOTE_ACTIVITY": "A lejátszási pozíciók minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
+            "UNSUPPORTED": "Egyetlen csatlakoztatott kiszolgáló sem támogatja a profilokat, ezért a Beállításokban nincs Profilok szakasz. Csatlakoztasson vagy frissítsen egy kiszolgálót, hogy használhassa őket.",
             "LOADING": "Profilok betöltése…",
             "LOAD_ERROR_TITLE": "A profilokat nem sikerült betölteni",
             "LOAD_ERROR_DESCRIPTION": "Frissítse az oldalt, és próbálja újra.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "{{name}} PIN-kódja",
             "PIN_CHANGE_DESCRIPTION": "{{name}} PIN-kódjának módosításához vagy eltávolításához adja meg a jelenlegi kódot.",
             "PARENTAL_TITLE": "Szülői PIN-kód szükséges",
-            "PARENTAL_DESCRIPTION": "Ezt a gyermekprofilt a szülői felügyelet védi."
+            "PARENTAL_DESCRIPTION": "Ezt a gyermekprofilt a szülői felügyelet védi.",
+            "SEPARATION_TITLE": "Profilonként külön",
+            "CONSENT_TITLE": "Külön tartja az egyes profilok adatait?",
+            "CONSENT_BODY": "A kedvencek, a nemrég megnézettek és a lejátszási haladás csak akkor profilonkénti, ha a szinkronizálásuk be van kapcsolva ezen az eszközön. Bekapcsolja most mind a hármat?",
+            "CONSENT_ACCEPT": "Mindhárom bekapcsolása",
+            "CONSENT_SKIP": "Most nem",
+            "CONSENT_FAILED": "Egy szinkronizálást nem sikerült bekapcsolni. Ellenőrizze a kiszolgálókapcsolatot, és próbálja újra.",
+            "PART_FAVORITES": "Kedvencek",
+            "PART_HISTORY": "Nemrég megnézett",
+            "PART_ACTIVITY": "Lejátszási haladás",
+            "PART_SEPARATE": "Külön",
+            "PART_SHARED": "Közös (a szinkronizálás ki van kapcsolva)",
+            "HOUSEHOLD_NOTE": "A lejátszási listák, a források és a beállítások mindenkinek közösek.",
+            "KIDS_PARENTAL_NOTE": "A szülői felügyelet PIN-kódja az első gyermekprofil mentésekor kerül beállításra, ha az eszközön még nincs."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Lejátszási lehetőségek",
+        "ACTION_CHOOSE_PLAYER": "Megnyitás másik lejátszóban",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Beépített lejátszó — engedélyezés a beállításokban…",
+        "ACTION_OPEN_ANDROID_APP": "Másik alkalmazás…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Ehhez a videóhoz nem érhető el",
+        "ANDROID_NO_PLAYER": "Nincs elérhető kompatibilis alkalmazás",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Megnyitás a beépített lejátszóban",
         "ACTION_RECONNECT": "Újracsatlakozás",
         "ACTION_RETURN_TO_WEB_PLAYER": "Vissza a webes lejátszóhoz",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnosztika másolása",
         "REPORT_COPIED": "Diagnosztika másolva",
         "COPY_FAILED": "Sikertelen másolás. Próbálja újra.",
-        "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem."
+        "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV le tudja játszani.",
+            "TRY_EXTERNAL": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
+            "SWITCH_TO_EMBEDDED_MPV": "Váltás beágyazott MPV-re"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Csatornalista elrejtése",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "Kedvencek",
         "FAVORITE": "Kedvenc",
         "NO_FAVORITES": "Még nincs kedvenc csatorna",
-        "USE_STAR_TO_FAVORITE": "A csatornákat a csillag ikonnal adhatja a kedvencekhez.",
+        "USE_STAR_TO_FAVORITE": "A csatornákat a szív ikonnal adhatja a kedvencekhez.",
         "REMOVE_FAVORITE": "Eltávolítás a kedvencek közül",
         "ADD_FAVORITE": "Hozzáadás a kedvencekhez",
         "SHOW_DETAILS": "Csatorna részleteinek megjelenítése",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} megnézve",
         "BACK_TO_PLAYING_EPISODE": "Vissza a lejátszás alatt álló epizódhoz",
         "GRID_VIEW": "Rácsnézet",
+        "PLAY_RANDOM_EPISODE": "Véletlenszerű epizód lejátszása",
         "LIST_VIEW": "Listanézet",
         "NO_EPISODES_AVAILABLE": "Nincs elérhető epizód",
         "NO_EPISODES_AVAILABLE_MESSAGE": "A szolgáltató felsorolja ezt a sorozatot, de nem érhető el lejátszható évad vagy epizód.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "Hiányzik a fájl",
             "RECORDING": "Felvétel folyamatban",
             "INTERRUPTED": "Megszakadt"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "A kapcsolat megszakadt. Próbáld újra a folytatáshoz.",
+            "RESTART": "Leállt az IPTVnator bezárásakor. Próbáld újra a folytatáshoz.",
+            "STORAGE": "Nem sikerült írni a letöltési mappába. Ellenőrizd a szabad helyet és a jogosultságokat.",
+            "SOURCE": "A forrás elutasította ezt a fájlt.",
+            "GENERIC": "A letöltés nem fejeződött be. Próbáld újra, vagy távolítsd el."
         },
         "ACTIVE_COUNT": "{{count}} aktív letöltés",
         "TRACKED_DOWNLOADS": "Nyilvántartott letöltések",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "Nincs találat",
             "NO_RESULTS_HINT": "Próbálkozzon másik keresési kifejezéssel",
             "EMPTY_TITLE": "Még nincs kedvenc élő csatorna",
-            "EMPTY_HINT": "Jelölje csillaggal bármely forrás élő csatornáit, hogy itt jelenjenek meg.",
+            "EMPTY_HINT": "Koppintson a szívre az M3U-, Xtream- vagy Stalker-lejátszási listák élő csatornáinál, hogy itt jelenjenek meg.",
             "EMPTY_PLAYER": "A megtekintés megkezdéséhez válasszon egy csatornát",
             "NO_PLAYLISTS_TITLE": "Nincs megjeleníthető kedvenc",
             "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást, hogy elkezdhessen kedvenceket gyűjteni élő csatornákból, filmekből és sorozatokból.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "A PIN-kódnak 4–8 számjegyből kell állnia.",
             "UNAVAILABLE": "Ez a kiszolgáló nem támogatja a profilokat.",
             "OFFLINE": "A kiszolgáló nem válaszol. Próbálja újra.",
-            "GENERIC": "Hiba történt. Próbálja újra."
+            "GENERIC": "Hiba történt. Próbálja újra.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Először egy szülőnek be kell állítania a szülői felügyelet PIN-kódját ezen az eszközön. Nyissa meg: Beállítások > Szülői felügyelet.",
+            "PARENTAL_PIN_UNREADABLE": "Az eszköz szülői felügyeleti PIN-kódját nem sikerült beolvasni. Nem lesz lecserélve. Próbálja újra, vagy nyissa meg: Beállítások > Szülői felügyelet."
         },
         "PICKER": {
             "TITLE": "Ki használja az alkalmazást?",
             "MANAGE": "Profilok kezelése",
+            "OPEN_PARENTAL_LOCK": "Szülői felügyelet beállításainak megnyitása",
             "LOADING": "Profilok betöltése…",
             "CONTINUE": "Tovább",
             "OFFLINE_TITLE": "A kiszolgáló nem válaszol",
             "OFFLINE_DESCRIPTION": "Folytathatja az alapértelmezett profillal.",
             "LEAVE_KIDS_TITLE": "Kilépés a gyermekprofilból",
             "LEAVE_KIDS_DESCRIPTION": "A profilváltáshoz adja meg a szülői PIN-kódot."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "A profil kedvencei, előzményei és haladása csak bekapcsolt szinkronizálással maradhatnak külön.",
+            "ACTION": "Szinkronizálás bekapcsolása",
+            "DONE": "A szinkronizálás be van kapcsolva. Ennek a profilnak mostantól saját adatai vannak.",
+            "FAILED": "A szinkronizálást nem sikerült bekapcsolni. Ellenőrizze a beállításokat."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profil: {{name}}. Profilváltás",
+            "MANAGE": "Profilok kezelése"
         }
     }
 }

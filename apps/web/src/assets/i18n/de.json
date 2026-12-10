@@ -1,4 +1,10 @@
 {
+    "PLAYER_VIDEO_FIT": {
+        "TITLE": "Videodarstellung",
+        "ORIGINAL": "Originalgröße",
+        "CROP": "Zuschneiden",
+        "STRETCH": "Strecken"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Mehrfachansicht",
         "ADD_STREAM": "Stream hinzufügen",
@@ -53,6 +59,7 @@
         "SMALL_VIEW": "Kleine Ansicht",
         "MOVE": "Kleinansicht ziehen oder mit den Pfeiltasten verschieben.",
         "RESIZE_LEFT": "Größe links unten oder mit den Pfeiltasten ändern.",
+        "RESIZE_SPLIT": "Breite der beiden Fenster durch Ziehen des Trenners oder mit den Pfeiltasten ändern.",
         "RESIZE_RIGHT": "Größe rechts unten oder mit den Pfeiltasten ändern."
     },
     "TMDB_MATCH": {
@@ -815,7 +822,8 @@
             "ENABLED_TOAST": "Kindersicherung aktiviert",
             "DISABLED_TOAST": "Kindersicherung deaktiviert",
             "PIN_CHANGED_TOAST": "PIN geändert",
-            "LOCKED_TOAST": "Gesperrt"
+            "LOCKED_TOAST": "Gesperrt",
+            "FORCED_NOTE": "Die Sperre ist an, weil ein Kinderprofil aktiv ist. Verlasse das Kinderprofil, um sie zu ändern."
         },
         "AGE_RATING_COUNTRY_LABEL": "Land der Altersfreigabe",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Wählen Sie das Land der Altersfreigabe. Fehlende lokale Angaben werden durch US- oder Anbieterdaten ergänzt.",
@@ -838,6 +846,10 @@
         "PROFILES": {
             "TITLE": "Profile",
             "SUBTITLE": "Gib jeder Person im Haushalt ein eigenes Profil auf diesem Server. Eine Profil-PIN ist eine leichte Sperre für Kinder und Mitbewohner, kein Sicherheitsmerkmal: Wer Zugriff auf den Server hat, kann weiterhin alle Daten erreichen.",
+            "SHARED_NOTE_FAVORITES": "Favoriten werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "SHARED_NOTE_HISTORY": "Zuletzt angesehene Titel werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "SHARED_NOTE_ACTIVITY": "Wiedergabepositionen werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
+            "UNSUPPORTED": "Kein verbundener Server unterstützt Profile, deshalb gibt es in den Einstellungen keinen Bereich Profile. Verbinde oder aktualisiere einen Server, um sie zu nutzen.",
             "LOADING": "Profile werden geladen …",
             "LOAD_ERROR_TITLE": "Profile konnten nicht geladen werden",
             "LOAD_ERROR_DESCRIPTION": "Lade die Seite neu und versuche es erneut.",
@@ -881,7 +893,20 @@
             "PIN_CHANGE_TITLE": "PIN für {{name}}",
             "PIN_CHANGE_DESCRIPTION": "Zum Ändern oder Entfernen der PIN von {{name}} wird die aktuelle PIN benötigt.",
             "PARENTAL_TITLE": "Kindersicherungs-PIN erforderlich",
-            "PARENTAL_DESCRIPTION": "Dieses Kinderprofil ist durch die Kindersicherung geschützt."
+            "PARENTAL_DESCRIPTION": "Dieses Kinderprofil ist durch die Kindersicherung geschützt.",
+            "SEPARATION_TITLE": "Getrennt für jedes Profil",
+            "CONSENT_TITLE": "Daten jedes Profils getrennt halten?",
+            "CONSENT_BODY": "Favoriten, zuletzt Gesehenes und Wiedergabefortschritt werden nur dann pro Profil geführt, wenn die jeweilige Synchronisierung auf diesem Gerät eingeschaltet ist. Alle drei jetzt einschalten?",
+            "CONSENT_ACCEPT": "Alle drei einschalten",
+            "CONSENT_SKIP": "Nicht jetzt",
+            "CONSENT_FAILED": "Eine Synchronisierung ließ sich nicht einschalten. Prüfe die Serververbindung und versuche es erneut.",
+            "PART_FAVORITES": "Favoriten",
+            "PART_HISTORY": "Zuletzt gesehen",
+            "PART_ACTIVITY": "Wiedergabefortschritt",
+            "PART_SEPARATE": "Getrennt",
+            "PART_SHARED": "Gemeinsam (Synchronisierung aus)",
+            "HOUSEHOLD_NOTE": "Playlists, Quellen und Einstellungen teilen sich alle.",
+            "KIDS_PARENTAL_NOTE": "Eine PIN für die Kindersicherung wird beim Speichern des ersten Kinderprofils festgelegt, falls dieses Gerät noch keine hat."
         }
     },
     "SERVER_STORAGE": {
@@ -1044,6 +1069,11 @@
     },
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Wiedergabeoptionen",
+        "ACTION_CHOOSE_PLAYER": "In anderem Player öffnen",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Integrierter Player — in Einstellungen aktivieren…",
+        "ACTION_OPEN_ANDROID_APP": "Andere App…",
+        "ANDROID_PLAYER_UNAVAILABLE": "Für dieses Video nicht verfügbar",
+        "ANDROID_NO_PLAYER": "Keine kompatiblen Apps verfügbar",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Im integrierten Player öffnen",
         "ACTION_RECONNECT": "Erneut verbinden",
         "ACTION_RETURN_TO_WEB_PLAYER": "Zum Webplayer zurückkehren",
@@ -1138,7 +1168,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopieren",
         "REPORT_COPIED": "Diagnose kopiert",
         "COPY_FAILED": "Kopieren fehlgeschlagen. Erneut versuchen.",
-        "REPORT_PRIVACY": "Kopiert technische Daten ohne Stream-URLs, Zugangsdaten oder rohe Fehlermeldungen."
+        "REPORT_PRIVACY": "Kopiert technische Daten ohne Stream-URLs, Zugangsdaten oder rohe Fehlermeldungen.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Eingebettetes MPV kann es.",
+            "TRY_EXTERNAL": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Versuche MPV oder VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Zu eingebettetem MPV wechseln"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Senderliste ausblenden",
@@ -1168,7 +1203,7 @@
         "FAVORITES": "Favoriten",
         "FAVORITE": "Favorit",
         "NO_FAVORITES": "Keine Favoriten",
-        "USE_STAR_TO_FAVORITE": "Nutzen Sie das Star-Icon um Sender als Favoriten zu markieren",
+        "USE_STAR_TO_FAVORITE": "Tippe beim Sender auf das Herzsymbol, um ihn zu den Favoriten hinzuzufügen.",
         "REMOVE_FAVORITE": "Aus Favoritenliste entfernen",
         "ADD_FAVORITE": "Zu Favoriten hinzufügen",
         "SHOW_DETAILS": "Senderdetails anzeigen",
@@ -1686,6 +1721,7 @@
         "EPISODES_WATCHED_COUNT": "{{count}} gesehen",
         "BACK_TO_PLAYING_EPISODE": "Zurück zur laufenden Folge",
         "GRID_VIEW": "Rasteransicht",
+        "PLAY_RANDOM_EPISODE": "Zufällige Folge abspielen",
         "LIST_VIEW": "Listenansicht",
         "NO_EPISODES_AVAILABLE": "Keine Episoden verfügbar",
         "NO_EPISODES_AVAILABLE_MESSAGE": "Diese Serie wird von Ihrem Anbieter gelistet, es sind jedoch keine Staffeln oder Folgen zum Abspielen verfügbar.",
@@ -1860,6 +1896,13 @@
             "FILE_MISSING": "Datei fehlt",
             "RECORDING": "Wird aufgenommen",
             "INTERRUPTED": "Unterbrochen"
+        },
+        "ERROR_REASON": {
+            "NETWORK": "Die Verbindung wurde unterbrochen. Erneut versuchen, um fortzufahren.",
+            "RESTART": "Beim Beenden von IPTVnator angehalten. Erneut versuchen, um fortzufahren.",
+            "STORAGE": "Schreiben in den Download-Ordner nicht möglich. Freien Speicher und Berechtigungen prüfen.",
+            "SOURCE": "Die Quelle hat diese Datei abgelehnt.",
+            "GENERIC": "Der Download konnte nicht abgeschlossen werden. Erneut versuchen oder entfernen."
         },
         "ACTIVE_COUNT": "{{count}} aktiv",
         "TRACKED_DOWNLOADS": "Überwachte Downloads",
@@ -2391,7 +2434,7 @@
             "NO_RESULTS": "Keine Ergebnisse",
             "NO_RESULTS_HINT": "Versuche einen anderen Suchbegriff",
             "EMPTY_TITLE": "Noch keine Live-TV-Favoriten",
-            "EMPTY_HINT": "Markiere Live-Kanäle aus beliebigen Quellen mit einem Stern, damit sie hier erscheinen.",
+            "EMPTY_HINT": "Tippe bei Live-Kanälen aus M3U-, Xtream- oder Stalker-Playlists auf das Herz, damit sie hier erscheinen.",
             "EMPTY_PLAYER": "Wähle einen Sender zum Starten",
             "NO_PLAYLISTS_TITLE": "Keine Favoriten zum Anzeigen",
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, um Favoriten aus Live-Kanälen, Filmen und Serien zu sammeln.",
@@ -2893,17 +2936,30 @@
             "INVALID_PIN": "Eine PIN hat 4 bis 8 Ziffern.",
             "UNAVAILABLE": "Dieser Server unterstützt keine Profile.",
             "OFFLINE": "Der Server antwortet nicht. Versuche es erneut.",
-            "GENERIC": "Etwas ist schiefgelaufen. Versuche es erneut."
+            "GENERIC": "Etwas ist schiefgelaufen. Versuche es erneut.",
+            "KIDS_NEEDS_PARENTAL_PIN": "Ein Elternteil muss zuerst eine PIN für die Kindersicherung auf diesem Gerät festlegen. Öffne Einstellungen > Kindersicherung.",
+            "PARENTAL_PIN_UNREADABLE": "Die PIN der Kindersicherung auf diesem Gerät ließ sich nicht lesen. Sie wird nicht ersetzt. Versuche es erneut oder öffne Einstellungen > Kindersicherung."
         },
         "PICKER": {
             "TITLE": "Wer schaut zu?",
             "MANAGE": "Profile verwalten",
+            "OPEN_PARENTAL_LOCK": "Einstellungen der Kindersicherung öffnen",
             "LOADING": "Profile werden geöffnet …",
             "CONTINUE": "Weiter",
             "OFFLINE_TITLE": "Der Server antwortet nicht",
             "OFFLINE_DESCRIPTION": "Du kannst mit dem Standardprofil fortfahren.",
             "LEAVE_KIDS_TITLE": "Kinderprofil verlassen",
             "LEAVE_KIDS_DESCRIPTION": "Gib die Kindersicherungs-PIN ein, um zu einem anderen Profil zu wechseln."
+        },
+        "SYNC_PROMPT": {
+            "MESSAGE": "Favoriten, Verlauf und Fortschritt dieses Profils lassen sich nur mit eingeschalteter Synchronisierung getrennt halten.",
+            "ACTION": "Synchronisierung einschalten",
+            "DONE": "Die Synchronisierung ist an. Dieses Profil hat jetzt eigene Daten.",
+            "FAILED": "Die Synchronisierung ließ sich nicht einschalten. Prüfe die Einstellungen."
+        },
+        "SWITCHER": {
+            "BUTTON": "Profil: {{name}}. Profil wechseln",
+            "MANAGE": "Profile verwalten"
         }
     }
 }

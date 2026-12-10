@@ -130,8 +130,8 @@ test.describe('Compositing budget', () => {
                 page.getByTestId('dashboard-xtream-recently-added-rail')
             ).toBeVisible({ timeout: 20_000 });
             const dashboard = await clipMasks();
-            // The composited effects this guards: every rail has two
-            // backdrop-filtered chevrons, the hero its controls. Without this
+            // The composited effects this guards: the hero's backdrop-filtered
+            // controls (the rail chevrons use a dense fill now). Without this
             // the mask check would pass on a page with nothing to clip.
             expect(dashboard.backdropFilterLayers, 'dashboard').toBeGreaterThan(
                 0

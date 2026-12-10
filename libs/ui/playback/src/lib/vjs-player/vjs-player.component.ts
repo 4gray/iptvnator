@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -13,9 +14,8 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import '@yangkghjh/videojs-aspect-ratio-panel';
 import { createDevLogger } from '@iptvnator/shared/interfaces';
-import videoJs from 'video.js';
+import { injectStyledVideoJs } from './vjs-player-styles';
 import 'videojs-contrib-quality-levels';
 import 'videojs-quality-selector-hls';
 import { type PlaybackDiagnostic } from '@iptvnator/playback/util';
@@ -40,8 +40,9 @@ import { VjsPlayerControlsBridge } from './vjs-player-controls.bridge';
 import {
     createVjsPlayerOptions,
     exitOwnedVjsFullscreen,
-    initializeVjsPlugins,
+    initializeVjsQualitySelector,
     queueVjsTask,
+    bindVjsPlayerEvents,
     shouldChangeVjsSource,
 } from './vjs-player-setup';
 import { VjsPlayerResetCoordinator } from './vjs-player-reset-coordinator';
@@ -65,6 +66,7 @@ const debugVjsPlayer = createDevLogger('VjsPlayer');
     styleUrls: ['./vjs-player.component.scss'],
     encapsulation: ViewEncapsulation.None,
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
         TranslatePipe,
@@ -104,6 +106,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    private readonly createVideoJsPlayer = injectStyledVideoJs();
     player!: VideoJsPlayer;
 
     private readonly seriesNavigationSignal =
@@ -142,6 +145,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         }
@@ -151,13 +155,13 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.mpegTsSession.isSupportedSource(this.desiredSource?.src),
             this.sharedControls
         );
-        this.player = videoJs(
+        this.player = this.createVideoJsPlayer(
             this.target().nativeElement,
             vjsOptions,
             this.handlePlayerReady
         ) as unknown as VideoJsPlayer;
         this.bindPlayerEvents(true);
-        initializeVjsPlugins(this.player);
+        initializeVjsQualitySelector(this.player);
         if (!this.sharedControls) {
             this.legacyShortcuts = attachVjsLegacyShortcuts({
                 player: () => this.player ?? null,
@@ -414,17 +418,13 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     private bindPlayerEvents(bind: boolean): void {
-        const events = {
+        bindVjsPlayerEvents(this.player, bind, {
             loadedmetadata: this.handleLoadedMetadata,
             error: this.handleVideoJsError,
             volumechange: this.handleVolumeChange,
             timeupdate: this.handleTimeUpdate,
             pause: this.handlePauseForReset,
             playerreset: this.handlePlayerReset,
-        };
-        for (const [event, listener] of Object.entries(events)) {
-            if (bind) this.player.on(event, listener);
-            else this.player.off(event, listener);
-        }
+        });
     }
 }

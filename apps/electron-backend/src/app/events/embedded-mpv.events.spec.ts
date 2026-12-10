@@ -12,6 +12,7 @@ const mockEmbeddedMpvService = {
     forgetLinuxMpvExecutableProbe: jest.fn(),
     markLinuxMpvExecutableProbeProvisional: jest.fn(),
     setPaused: jest.fn(),
+    setVideoFit: jest.fn(),
 };
 const mockSessionOptions = {
     extraOptions: ['network-timeout=10', 'hwdec=no', 'sid=auto'],
@@ -38,6 +39,7 @@ import {
     EMBEDDED_MPV_CREATE_SESSION,
     EMBEDDED_MPV_PREPARE,
     EMBEDDED_MPV_SET_PAUSED,
+    EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SUPPORT,
 } from '@iptvnator/shared/interfaces';
 import './embedded-mpv.events';
@@ -65,6 +67,16 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
         mockEmbeddedMpvService.createSession.mockReset();
         mockEmbeddedMpvService.getSupport.mockReset();
         mockEmbeddedMpvService.setPaused.mockReset();
+    });
+
+    it('registers fit IPC and forwards the selected mode and session identity', async () => {
+        mockEmbeddedMpvService.setVideoFit.mockReturnValue(null);
+        const handler = getIpcMainHandler(EMBEDDED_MPV_SET_VIDEO_FIT);
+        await expect(handler({}, 'fit-session', 'crop')).resolves.toBeNull();
+        expect(mockEmbeddedMpvService.setVideoFit).toHaveBeenCalledWith(
+            'fit-session',
+            'crop'
+        );
     });
 
     describe('support checks and the login shell PATH', () => {

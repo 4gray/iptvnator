@@ -1,4 +1,5 @@
 @use '../../../../shared/ui/src/lib/styles/content-grid' as grid;
+@use '../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -41,12 +42,18 @@
 
         &:hover .recording-library__artwork,
         &:focus-within .recording-library__artwork {
-            border-color: color-mix(
-                in srgb,
-                var(--app-focus-ring) 55%,
-                var(--app-separator, var(--mat-sys-outline-variant))
-            );
             transform: translateY(-2px);
+        }
+
+        // Keyboard focus keeps the shared focus ring as its only outline.
+        &:hover .recording-library__artwork {
+            box-shadow:
+                var(--app-elev-2),
+                0 0 0 1px var(--app-selection-border);
+        }
+
+        &:hover .recording-library__title-button:not(:disabled) {
+            color: var(--app-selection-color);
         }
     }
 
@@ -54,26 +61,12 @@
         position: relative;
         overflow: hidden;
         aspect-ratio: 16 / 9;
-        border: 1px solid
-            color-mix(
-                in srgb,
-                var(--app-separator, var(--mat-sys-outline-variant)) 78%,
-                transparent
-            );
-        border-radius: 14px;
-        background: radial-gradient(
-            130% 160% at 28% 18%,
-            color-mix(
-                    in srgb,
-                    var(--mat-sys-surface-container-highest) 82%,
-                    var(--mat-sys-primary)
-                )
-                0%,
-            var(--mat-sys-surface-container-low) 68%
-        );
+        border: 1px solid var(--app-widget-header-border);
+        border-radius: var(--app-radius-xl);
+        background: var(--app-widget-header-bg);
         transition:
-            transform 160ms ease,
-            border-color 160ms ease;
+            transform 0.2s ease,
+            box-shadow 0.2s ease;
     }
 
     &__artwork-button {
@@ -91,7 +84,7 @@
             width: 100%;
             height: 100%;
             object-fit: contain;
-            padding: 14px;
+            padding: var(--app-space-3);
             box-sizing: border-box;
         }
     }
@@ -99,46 +92,42 @@
     &__placeholder {
         display: grid;
         place-items: center;
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--app-muted-color);
 
         mat-icon {
-            width: 34px;
-            height: 34px;
-            font-size: 34px;
+            width: 36px;
+            height: 36px;
+            font-size: 36px;
+            opacity: 0.6;
         }
     }
 
     &__type {
         position: absolute;
-        top: 8px;
-        left: 8px;
-        padding: 3px var(--app-space-2);
-        border-radius: 6px;
-        background: color-mix(
-            in srgb,
-            var(--mat-sys-error) 28%,
-            rgb(0 0 0 / 62%)
-        );
-        color: var(--mat-sys-on-error, #fff);
+        top: var(--app-space-1-5);
+        left: var(--app-space-1-5);
+        padding: 3px var(--app-space-1-5);
+        border-radius: var(--app-radius-xs);
+        // Artwork overlays stay theme-independent, like `grid.type-badge`.
+        background: rgb(0 0 0 / 80%);
+        color: #fff;
         font-size: var(--app-text-2xs);
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
-        backdrop-filter: blur(4px);
     }
 
     &__duration {
         position: absolute;
-        right: 8px;
-        bottom: 8px;
-        padding: var(--app-space-0-5) var(--app-space-2);
-        border-radius: 6px;
-        background: rgb(0 0 0 / 62%);
-        color: #d6dde4;
+        right: var(--app-space-1-5);
+        bottom: var(--app-space-1-5);
+        padding: var(--app-space-0-5) var(--app-space-1-5);
+        border-radius: var(--app-radius-xs);
+        background: rgb(0 0 0 / 80%);
+        color: #fff;
         font-size: var(--app-text-2xs);
         font-variant-numeric: tabular-nums;
         font-weight: 600;
-        backdrop-filter: blur(4px);
     }
 
     &__more {
@@ -147,14 +136,14 @@
         right: 6px;
         width: 32px;
         height: 32px;
-        color: #d6dde4;
+        color: #fff;
 
         &::before {
             content: '';
             position: absolute;
             inset: 2px;
             border-radius: 50%;
-            background: rgb(0 0 0 / 48%);
+            background: rgb(0 0 0 / 55%);
         }
 
         mat-icon {
@@ -178,22 +167,17 @@
         padding: 0;
         border: 0;
         background: none;
-        color: var(--mat-sys-on-surface);
+        color: var(--app-heading-color);
         font: inherit;
-        font-size: var(--app-text-md);
-        font-weight: 600;
-        line-height: 1.3;
+        @include scales.title(1.3);
         text-align: start;
         cursor: pointer;
-
-        &:hover:not(:disabled) {
-            text-decoration: underline;
-        }
+        transition: color 0.15s ease;
     }
 
     &__facts {
         overflow: hidden;
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--app-muted-color);
         font-size: var(--app-text-xs);
         text-overflow: ellipsis;
         white-space: nowrap;
