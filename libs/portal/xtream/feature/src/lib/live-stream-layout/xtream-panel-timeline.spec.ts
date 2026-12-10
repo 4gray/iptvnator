@@ -50,7 +50,10 @@ function fakeQueue() {
     return { queue, cache, epgResult$ };
 }
 
-function setup(items: XtreamLiveChannelItem[]) {
+function setup(
+    items: XtreamLiveChannelItem[],
+    joinRefresh?: (participant: () => unknown) => () => void
+) {
     const fake = fakeQueue();
     const tune = jest.fn();
     const timeline = createXtreamPanelTimeline({
@@ -62,6 +65,7 @@ function setup(items: XtreamLiveChannelItem[]) {
         offsetMinutes: () => 0,
         supportsCatchUp: false,
         queue: () => fake.queue as unknown as EpgQueueService,
+        joinRefresh: joinRefresh as never,
         tune,
         playArchive: jest.fn(),
     });
@@ -189,6 +193,43 @@ describe('createXtreamPanelTimeline', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+
+    it('joins the shared refresh tick only while rows are outstanding', async () => {
+        const leave = jest.fn();
+        let participant: (() => unknown) | null = null;
+        const joinRefresh = jest.fn((next: () => unknown) => {
+            participant = next;
+            return leave;
+        });
+        const { timeline, cache, epgResult$ } = setup(
+            [item(1, 'Alpha'), item(2, 'Beta')],
+            joinRefresh
+        );
+
+        const pending = timeline.loadPrograms({
+            channels: timeline.rows(),
+            fromMs: 0,
+            toMs: 1,
+        });
+        expect(joinRefresh).toHaveBeenCalledTimes(1);
+        const contribution = (
+            participant as unknown as () => {
+                visibleStreamIds: number[];
+                staleEntries: { streamId: number }[];
+            }
+        )();
+        expect(contribution.visibleStreamIds.sort()).toEqual([1, 2]);
+        expect(contribution.staleEntries.map((e) => e.streamId).sort()).toEqual(
+            [1, 2]
+        );
+
+        for (const id of [1, 2]) {
+            cache.set(id, [epg(`Show ${id}`)]);
+            epgResult$.next({ streamId: id, items: [], ownerKey: null });
+        }
+        await pending;
+        expect(leave).toHaveBeenCalledTimes(1);
     });
 
     it('tunes through the host with the panel order as the queue', () => {

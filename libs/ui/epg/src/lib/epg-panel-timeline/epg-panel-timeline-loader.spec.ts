@@ -86,6 +86,29 @@ describe('EpgPanelTimelineLoader', () => {
         expect(loader.programsFor('a')[0].title).toBe('late');
     });
 
+    it('drops a cached answer when its row id comes to name another channel', async () => {
+        const load = jest.fn(
+            async (window: EpgGuideWindow) =>
+                new Map(
+                    window.channels.map((c) => [
+                        c.id,
+                        [program(`for ${c.epgKey}`)],
+                    ])
+                )
+        );
+        const loader = new EpgPanelTimelineLoader();
+
+        loader.ensure([row('1', 'first')], range, load, 'w1');
+        await flush();
+        expect(loader.programsFor('1')[0].title).toBe('for first');
+
+        // A filter removed the row before it; the same id now names another.
+        loader.ensure([row('1', 'second')], range, load, 'w1');
+        await flush();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(loader.programsFor('1')[0].title).toBe('for second');
+    });
+
     it('waits for the scroll to settle before asking', async () => {
         const load = jest.fn<
             Promise<Map<string, EpgProgram[]>>,

@@ -37,6 +37,8 @@ export class EpgPanelTimelineLoader {
     private readonly statuses = signal<ReadonlyMap<string, EpgGuideRowStatus>>(
         new Map()
     );
+    /** The EPG key each cached row was answered for. */
+    private readonly boundKeys = new Map<string, string | null>();
     private scopeKey: unknown = undefined;
     private readonly requests = new Set<AbortController>();
     private timer: ReturnType<typeof setTimeout> | null = null;
@@ -86,11 +88,13 @@ export class EpgPanelTimelineLoader {
         load: PanelTimelineLoad,
         scopeKey: unknown
     ): Promise<void> {
+        this.forgetRebound(rows);
         const statuses = this.statuses();
         const unbound = rows.filter(
             (row) => !hasEpgKey(row) && !statuses.has(row.id)
         );
         if (unbound.length) {
+            unbound.forEach((row) => this.boundKeys.set(row.id, null));
             this.patch(unbound.map((row) => [row.id, 'none'] as const));
         }
         const wanted = rows.filter(
@@ -101,6 +105,7 @@ export class EpgPanelTimelineLoader {
         if (!wanted.length) return;
         const controller = new AbortController();
         this.requests.add(controller);
+        wanted.forEach((row) => this.boundKeys.set(row.id, row.epgKey ?? null));
         this.patch(wanted.map((row) => [row.id, 'loading'] as const));
         for (let i = 0; i < wanted.length; i += PANEL_TIMELINE_LOAD_CHUNK) {
             const chunk = wanted.slice(i, i + PANEL_TIMELINE_LOAD_CHUNK);
@@ -123,6 +128,28 @@ export class EpgPanelTimelineLoader {
         this.requests.delete(controller);
     }
 
+    /**
+     * A row id can come to name another channel (a filter renumbers rows);
+     * its cached answer then belongs to the old binding and is dropped.
+     */
+    private forgetRebound(rows: readonly EpgGuideChannel[]): void {
+        const stale = rows.filter(
+            (row) =>
+                this.boundKeys.has(row.id) &&
+                this.boundKeys.get(row.id) !== (row.epgKey ?? null)
+        );
+        if (!stale.length) return;
+        const programs = new Map(this.programs());
+        const statuses = new Map(this.statuses());
+        for (const row of stale) {
+            this.boundKeys.delete(row.id);
+            programs.delete(row.id);
+            statuses.delete(row.id);
+        }
+        this.programs.set(programs);
+        this.statuses.set(statuses);
+    }
+
     private store(
         chunk: readonly EpgGuideChannel[],
         result: Map<string, EpgProgram[] | null> | null
@@ -130,6 +157,8 @@ export class EpgPanelTimelineLoader {
         const programs = new Map(this.programs());
         const entries: Array<readonly [string, EpgGuideRowStatus]> = [];
         for (const row of chunk) {
+            // Rebound while in flight: the answer is for the old channel.
+            if (this.boundKeys.get(row.id) !== (row.epgKey ?? null)) continue;
             const rowPrograms = result?.get(row.id);
             if (!result) {
                 entries.push([row.id, 'error']);
@@ -153,6 +182,7 @@ export class EpgPanelTimelineLoader {
         this.requests.clear();
         this.programs.set(new Map());
         this.statuses.set(new Map());
+        this.boundKeys.clear();
     }
 
     private patch(

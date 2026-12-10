@@ -23,6 +23,8 @@ import type {
 } from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
 import {
+    type EpgRefreshContribution,
+    type EpgRefreshParticipant,
     epgQueueEntryFor,
     xtreamCredentialsOf,
 } from '../portal-channels-list/epg-refresh-coordinator.service';
@@ -47,6 +49,8 @@ export interface XtreamPanelTimelineDeps {
     readonly supportsCatchUp: boolean;
     /** Resolved on first use: the queue's API chain is only needed once the timeline loads. */
     readonly queue: () => EpgQueueService;
+    /** Joins the channel lists' shared EPG refresh tick; returns the leave function. */
+    readonly joinRefresh?: (participant: EpgRefreshParticipant) => () => void;
     readonly tune: (
         item: XtreamLiveChannelItem,
         displayed: readonly XtreamLiveChannelItem[]
@@ -107,6 +111,40 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
 
     /** Streams a pending `loadPrograms` call still waits for, with a count of callers. */
     const outstanding = new Map<number, number>();
+    const wantedItems = () =>
+        [...outstanding.keys()]
+            .map((id) => byId().get(String(id)))
+            .filter((entry): entry is XtreamLiveChannelItem => !!entry);
+    // While anything is outstanding the timeline takes part in the channel
+    // lists' shared refresh tick, so their merged request keeps its rows
+    // queued instead of replacing them.
+    let leaveRefresh: (() => void) | null = null;
+    const refreshContribution = (): EpgRefreshContribution | null => {
+        const playlist = deps.playlist();
+        const wanted = wantedItems();
+        if (!playlist || !wanted.length) return null;
+        return {
+            playlistId: playlist.id,
+            credentials: xtreamCredentialsOf(playlist),
+            visibleStreamIds: wanted.map((entry) => entry.xtream_id),
+            staleEntries: wanted.map((entry) =>
+                epgQueueEntryFor(entry, playlist.id)
+            ),
+        };
+    };
+    const track = (items: readonly XtreamLiveChannelItem[], delta: 1 | -1) => {
+        for (const item of items) {
+            const left = (outstanding.get(item.xtream_id) ?? 0) + delta;
+            if (left > 0) outstanding.set(item.xtream_id, left);
+            else outstanding.delete(item.xtream_id);
+        }
+        if (outstanding.size && !leaveRefresh && deps.joinRefresh) {
+            leaveRefresh = deps.joinRefresh(refreshContribution);
+        } else if (!outstanding.size && leaveRefresh) {
+            leaveRefresh();
+            leaveRefresh = null;
+        }
+    };
     const loadPrograms: PanelTimelineLoad = async (window) => {
         const playlist = deps.playlist();
         const result = new Map<string, EpgProgram[] | null>();
@@ -129,12 +167,7 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
             // The queue replaces its pending list on every enqueue, so each
             // call re-sends every stream an earlier, still-waiting call asked
             // for; otherwise a scroll would drop rows that are still on screen.
-            missing.forEach((item) =>
-                outstanding.set(
-                    item.xtream_id,
-                    (outstanding.get(item.xtream_id) ?? 0) + 1
-                )
-            );
+            track(missing, 1);
             let unanswered: ReadonlySet<number> = new Set();
             try {
                 unanswered = await waitForQueue(
@@ -143,12 +176,7 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
                     credentials,
                     window,
                     () => {
-                        const wanted = [...outstanding.keys()]
-                            .map((id) => byId().get(String(id)))
-                            .filter(
-                                (entry): entry is XtreamLiveChannelItem =>
-                                    !!entry
-                            );
+                        const wanted = wantedItems();
                         return queue.enqueue(
                             wanted.map((entry) =>
                                 epgQueueEntryFor(entry, playlist.id)
@@ -163,11 +191,7 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
                     }
                 );
             } finally {
-                missing.forEach((item) => {
-                    const left = (outstanding.get(item.xtream_id) ?? 1) - 1;
-                    if (left > 0) outstanding.set(item.xtream_id, left);
-                    else outstanding.delete(item.xtream_id);
-                });
+                track(missing, -1);
             }
             missing.forEach((item) => {
                 // No answer before the wait ran out: ask again later rather

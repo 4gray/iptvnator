@@ -139,6 +139,7 @@ import { retainXtreamPlayingSchedule } from './xtream-guide-now-playing';
 import { XtreamTuneRequests } from './xtream-tune-requests.service';
 import { readRefreshedLivePlayback } from './xtream-refreshed-live-playback';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
+import { EpgRefreshCoordinator } from '../portal-channels-list/epg-refresh-coordinator.service';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 
@@ -304,6 +305,7 @@ export class LiveStreamLayoutComponent
         viewChild<TemplateRef<FullscreenChannelPanelContext>>(
             'fullscreenTimeline'
         );
+    private readonly epgRefreshCoordinator = lazyInject(EpgRefreshCoordinator);
     readonly panelTimeline = createXtreamPanelTimeline({
         items: this.fullscreenPanelChannels,
         sortMode: this.liveChannelSortMode,
@@ -315,6 +317,8 @@ export class LiveStreamLayoutComponent
         offsetMinutes: () => this.epgOffsetMinutes(),
         supportsCatchUp: this.runtime.supportsProviderCatchUp,
         queue: lazyInject(EpgQueueService),
+        joinRefresh: (participant) =>
+            this.epgRefreshCoordinator().register(participant),
         tune: (item, displayed) => this.playLive(item, undefined, displayed),
         playArchive: (program, item, displayed) =>
             void this.playCatchup(program, item, displayed),
