@@ -128,9 +128,23 @@ describe('buildSettingsSectionNavItems', () => {
             'remote-control',
             'profiles',
             'server',
+            'storage',
             'backup',
             'about',
         ]);
+    });
+
+    it('shows Storage only where the desktop bridge measures disk usage', () => {
+        const visible = (supportsStorageUsage: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                supportsStorageUsage,
+            }).find((item) => item.id === 'storage')?.visible;
+
+        expect(visible(true)).toBe(true);
+        expect(visible(false)).toBe(false);
     });
 
     it('groups the sections and pins About to the footer', () => {

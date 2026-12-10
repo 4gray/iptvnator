@@ -1,0 +1,280 @@
+// Settings → Storage is built from the shared settings kit (group header,
+// cards). The kit has no meter and no expandable rows; those live here.
+
+:host {
+    display: block;
+
+    // One colour per part, shared by the bar, the row swatch and the row's
+    // own meter. Mid-tone hues that hold on every preset's card surface;
+    // each also has a text label, so colour is never the only cue.
+    --storage-xtream: #4f8eff;
+    --storage-m3u: #a07cf2;
+    --storage-stalker: #27b4d6;
+    --storage-epg: #f0963c;
+    --storage-tmdb: #3fbf6f;
+    --storage-personal: #d6ae2a;
+    --storage-downloads: #ef6578;
+    --storage-image-cache: #8a93a3;
+    --storage-db-free: color-mix(
+        in srgb,
+        var(--settings-muted) 45%,
+        transparent
+    );
+}
+
+@each $part
+    in (
+        xtream,
+        m3u,
+        stalker,
+        epg,
+        tmdb,
+        personal,
+        downloads,
+        image-cache,
+        db-free
+    )
+{
+    [data-part='#{$part}'] {
+        --storage-color: var(--storage-#{$part});
+    }
+}
+
+.storage-summary {
+    display: grid;
+    gap: 14px;
+    padding: 18px 20px;
+}
+
+.storage-summary__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.storage-summary__total {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+
+    strong {
+        color: var(--app-heading-color);
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.4px;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+    }
+
+    span {
+        color: var(--settings-muted);
+        font-size: var(--app-text-sm);
+    }
+}
+
+.storage-summary__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.storage-summary__path {
+    margin: 0;
+    color: var(--settings-muted);
+    font-family: var(--app-font-mono);
+    font-size: var(--app-text-xs);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.storage-bar {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+}
+
+.storage-bar__segment {
+    // Tiny parts stay findable.
+    min-width: 3px;
+    border-radius: 3px;
+    background: var(--storage-color);
+    transition: opacity 0.15s ease;
+
+    .storage-bar--focused &:not(.storage-bar__segment--on) {
+        opacity: 0.3;
+    }
+}
+
+// Free pages are space the file holds without data: hatched, not solid.
+.storage-bar__segment[data-part='db-free'],
+[data-part='db-free'] .storage-swatch {
+    background: repeating-linear-gradient(
+        135deg,
+        var(--storage-color) 0 3px,
+        transparent 3px 6px
+    );
+    outline: 1px solid var(--storage-color);
+    outline-offset: -1px;
+}
+
+.storage-parts {
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+}
+
+.storage-part + .storage-part {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+.storage-part__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 8px 4px 0;
+}
+
+.storage-part__main {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 10px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:not(:disabled):hover {
+        background: var(--settings-control-bg);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-selection-color);
+        outline-offset: -2px;
+    }
+}
+
+.storage-part__chevron {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    color: var(--settings-muted);
+    font-size: 18px;
+    transition: transform 0.15s ease;
+}
+
+.storage-part__chevron--open {
+    transform: rotate(90deg);
+}
+
+.storage-part__chevron--none {
+    visibility: hidden;
+}
+
+.storage-swatch {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--storage-color);
+}
+
+.storage-part__text {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.storage-part__name {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 500;
+}
+
+.storage-part__desc {
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+    line-height: 1.4;
+}
+
+.storage-part__size,
+.storage-item__size {
+    flex-shrink: 0;
+    color: var(--app-heading-color);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.storage-part__size {
+    font-weight: 600;
+}
+
+.storage-part__action {
+    flex-shrink: 0;
+}
+
+.storage-items {
+    display: grid;
+    margin: 0;
+    padding: 0 8px 8px 46px;
+    list-style: none;
+}
+
+.storage-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 40px;
+}
+
+.storage-item__text {
+    display: flex;
+    align-items: baseline;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    min-width: 0;
+}
+
+.storage-item__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.storage-item__count {
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.storage-measuring {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    color: var(--settings-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .storage-bar__segment,
+    .storage-part__chevron {
+        transition: none;
+    }
+}

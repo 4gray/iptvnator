@@ -6,7 +6,7 @@
 import type {
     CompactDatabaseResult,
     DatabaseStorageUsage,
-    ElectronBridgeResult,
+    ElectronBridgeErrorResult,
     StorageUsage,
 } from '@iptvnator/shared/interfaces';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
@@ -75,7 +75,7 @@ ipcMain.handle(
 
 ipcMain.handle(
     'STORAGE_CLEAR_IMAGE_CACHE',
-    async (): Promise<ElectronBridgeResult> => {
+    async (): Promise<ElectronBridgeErrorResult> => {
         try {
             await session.defaultSession.clearCache();
             return { success: true };
@@ -91,7 +91,7 @@ ipcMain.handle(
 
 ipcMain.handle(
     'STORAGE_REVEAL_DATA_DIRECTORY',
-    async (): Promise<ElectronBridgeResult> => {
+    async (): Promise<ElectronBridgeErrorResult> => {
         const error = await shell.openPath(getIptvnatorDataRoot());
         return error ? { success: false, error } : { success: true };
     }

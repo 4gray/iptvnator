@@ -78,7 +78,12 @@ describe('storage events', () => {
             freeDiskBytes: 40960,
             parts: [
                 ...database.parts,
-                { kind: 'image-cache', bytes: 700, estimated: false, items: [] },
+                {
+                    kind: 'image-cache',
+                    bytes: 700,
+                    estimated: false,
+                    items: [],
+                },
             ],
         });
         expect(mockWorkerRequest).toHaveBeenCalledWith(

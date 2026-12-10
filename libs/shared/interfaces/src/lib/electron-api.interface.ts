@@ -1363,8 +1363,8 @@ export interface ElectronBridgeApi {
     storageGetUsage: () => Promise<StorageUsage>;
     /** Returns free database pages to the file system (`VACUUM`). */
     storageCompactDatabase: () => Promise<CompactDatabaseResult>;
-    storageClearImageCache: () => Promise<ElectronBridgeResult>;
-    storageRevealDataDirectory: () => Promise<ElectronBridgeResult>;
+    storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
+    storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
     dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */

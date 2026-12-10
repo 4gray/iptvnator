@@ -46,11 +46,11 @@ import { shouldEnableServiceWorker } from '../services/runtime-config';
 import { SettingsAboutSectionComponent } from './settings-about-section.component';
 import { SettingsAndroidDeviceSectionComponent } from './settings-android-device-section.component';
 import { SettingsAppUpdateFacade } from './settings-app-update.facade';
-import { SettingsBackupSectionComponent } from './settings-backup-section.component';
 import {
     sectionOfSettingsPath,
     SETTINGS_RESTART_CONTROLS,
 } from './settings-change-tracking';
+import { SETTINGS_DATA_SECTIONS } from './settings-data-sections';
 import { SettingsDashboardSectionComponent } from './settings-dashboard-section.component';
 import { SettingsEmbeddedMpvFacade } from './settings-embedded-mpv.facade';
 import { SettingsEpgFacade } from './settings-epg.facade';
@@ -78,7 +78,6 @@ import { SettingsParentalLockSectionComponent } from './settings-parental-sectio
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
 import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
-import { SettingsServerSectionComponent } from './settings-server-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
 import { SettingsSearchResultsComponent } from './settings-search-results.component';
 import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
@@ -118,7 +117,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         TranslateModule,
         SettingsAboutSectionComponent,
         SettingsAndroidDeviceSectionComponent,
-        SettingsBackupSectionComponent,
+        SETTINGS_DATA_SECTIONS,
         SettingsDashboardSectionComponent,
         SettingsEpgSectionComponent,
         SettingsGeneralSectionComponent,
@@ -128,7 +127,6 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
-        SettingsServerSectionComponent,
         SettingsTmdbSectionComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -269,6 +267,7 @@ export class SettingsComponent
             supportsServerStorage: this.supportsServerStorage,
             supportsAndroidSettings: !!this.androidSettingsControls,
             supportsProfiles: this.profilesState() !== 'unsupported',
+            supportsStorageUsage: this.runtime.supportsStorageUsage,
         })
     );
     get sectionNav(): SettingsSection[] {
