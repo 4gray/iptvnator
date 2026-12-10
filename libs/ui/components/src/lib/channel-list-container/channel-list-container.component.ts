@@ -770,21 +770,26 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                     this.visibleEpgKeys.keys()
                 );
                 this.channelEpgMap.set(merged);
-                this.scheduleProgramRefresh(merged);
+                this.scheduleProgramRefresh(merged, true);
             });
     }
 
     private scheduleProgramRefresh(
-        epgMap: ReadonlyMap<string, EpgProgram | null>
+        epgMap: ReadonlyMap<string, EpgProgram | null>,
+        partialUpdate = false
     ): void {
         if (!isM3uChannelListFastPathEnabled()) {
             return;
         }
+        const timer = this.epgRefreshTimer;
+        const schedule = partialUpdate
+            ? timer.scheduleNoLater.bind(timer)
+            : timer.schedule.bind(timer);
         const providerNowMs = epgProviderClockMs(
             Date.now(),
             this.settingsStore.resolvedEpgOffsetMinutes()
         );
-        this.epgRefreshTimer.schedule(
+        schedule(
             nextEpgRefreshDelayMs(
                 epgMap,
                 providerNowMs,

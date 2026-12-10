@@ -1166,6 +1166,27 @@ describe('ChannelListContainerComponent', () => {
             ).toHaveBeenCalledTimes(2);
         });
 
+        it('keeps the boundary refresh due while rows keep scrolling in', () => {
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                answer('guide-0')
+            );
+            rows.add('guide-0');
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            // guide-0 ends at 11:00. From 10:59 a new row arrives every 10 s,
+            // faster than the 15 s minimum refresh delay.
+            jest.advanceTimersByTime(29 * 60_000);
+            const fullRefresh = () =>
+                epgService.getCurrentProgramsForChannels.mock.calls.some(
+                    ([keys]) => keys.includes('guide-0') && keys.length > 1
+                );
+            for (let step = 1; step <= 12 && !fullRefresh(); step++) {
+                rows.add(`guide-${step}`);
+                jest.advanceTimersByTime(10_000);
+            }
+
+            expect(fullRefresh()).toBe(true);
+        });
+
         it('refreshes only the rendered rows at a programme boundary', () => {
             epgService.getCurrentProgramsForChannels.mockReturnValue(
                 answer('guide-0', 'guide-1')
