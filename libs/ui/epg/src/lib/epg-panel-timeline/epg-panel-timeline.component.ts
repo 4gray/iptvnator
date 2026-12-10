@@ -40,6 +40,7 @@ import {
     buildPanelTimelineAxis,
     buildPanelTimelineTicks,
     filterPanelTimelineChannels,
+    observePanelTimelineLaneWidth,
     panelTimelineHourWidth,
     panelTimelineOffsetPx,
     panelTimelineRequestRange,
@@ -156,15 +157,14 @@ export class EpgPanelTimelineComponent {
             () => this.nowMs.set(Date.now()),
             CLOCK_TICK_MS
         );
-        const resize = new ResizeObserver(([entry]) =>
-            this.laneWidthPx.set(
-                Math.max(0, entry.contentRect.width - this.channelColumnPx)
-            )
+        const stopObserving = observePanelTimelineLaneWidth(
+            this.host,
+            this.channelColumnPx,
+            (width) => this.laneWidthPx.set(width)
         );
-        resize.observe(this.host);
         destroyRef.onDestroy(() => {
             clearInterval(clock);
-            resize.disconnect();
+            stopObserving();
             this.loader.dispose();
             this.dialogs.close();
         });

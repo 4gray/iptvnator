@@ -91,3 +91,20 @@ export function filterPanelTimelineChannels(
         foldSearchText(channel.name).includes(query)
     );
 }
+
+/**
+ * Reports the width left for the programme lanes whenever `host` resizes.
+ * Without `ResizeObserver` (jsdom) the lanes keep their minimum hour width.
+ */
+export function observePanelTimelineLaneWidth(
+    host: HTMLElement,
+    channelColumnPx: number,
+    onWidth: (width: number) => void
+): () => void {
+    if (typeof ResizeObserver === 'undefined') return () => undefined;
+    const observer = new ResizeObserver(([entry]) =>
+        onWidth(Math.max(0, entry.contentRect.width - channelColumnPx))
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+}
