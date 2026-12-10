@@ -99,6 +99,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'gruvbox',
             'rose pine',
             'monokai',
+            'everforest',
+            'kanagawa',
             'accessibility',
             'appearance',
             'color',

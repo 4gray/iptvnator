@@ -17,4 +17,10 @@ export enum Theme {
     GruvboxDarkTheme = 'GRUVBOX_DARK_THEME',
     RosePineTheme = 'ROSE_PINE_THEME',
     MonokaiTheme = 'MONOKAI_THEME',
+    CatppuccinFrappeTheme = 'CATPPUCCIN_FRAPPE_THEME',
+    CatppuccinMacchiatoTheme = 'CATPPUCCIN_MACCHIATO_THEME',
+    RosePineMoonTheme = 'ROSE_PINE_MOON_THEME',
+    TokyoNightStormTheme = 'TOKYO_NIGHT_STORM_THEME',
+    EverforestTheme = 'EVERFOREST_THEME',
+    KanagawaTheme = 'KANAGAWA_THEME',
 }

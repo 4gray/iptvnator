@@ -17,12 +17,30 @@ export const THEME_PRESETS = [
     { value: Theme.GruvboxLightTheme, id: 'gruvbox-light', mode: 'light' },
     { value: Theme.RosePineDawnTheme, id: 'rose-pine-dawn', mode: 'light' },
     { value: Theme.CatppuccinMochaTheme, id: 'catppuccin-mocha', mode: 'dark' },
+    {
+        value: Theme.CatppuccinMacchiatoTheme,
+        id: 'catppuccin-macchiato',
+        mode: 'dark',
+    },
+    {
+        value: Theme.CatppuccinFrappeTheme,
+        id: 'catppuccin-frappe',
+        mode: 'dark',
+    },
     { value: Theme.TokyoNightTheme, id: 'tokyo-night', mode: 'dark' },
+    {
+        value: Theme.TokyoNightStormTheme,
+        id: 'tokyo-night-storm',
+        mode: 'dark',
+    },
     { value: Theme.DraculaTheme, id: 'dracula', mode: 'dark' },
     { value: Theme.NordTheme, id: 'nord', mode: 'dark' },
     { value: Theme.GruvboxDarkTheme, id: 'gruvbox-dark', mode: 'dark' },
     { value: Theme.RosePineTheme, id: 'rose-pine', mode: 'dark' },
+    { value: Theme.RosePineMoonTheme, id: 'rose-pine-moon', mode: 'dark' },
     { value: Theme.MonokaiTheme, id: 'monokai', mode: 'dark' },
+    { value: Theme.EverforestTheme, id: 'everforest', mode: 'dark' },
+    { value: Theme.KanagawaTheme, id: 'kanagawa', mode: 'dark' },
 ] as const;
 
 export interface ThemePreset {

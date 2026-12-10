@@ -19,6 +19,12 @@ const presets = [
     'gruvbox-dark',
     'rose-pine',
     'monokai',
+    'catppuccin-macchiato',
+    'catppuccin-frappe',
+    'tokyo-night-storm',
+    'rose-pine-moon',
+    'everforest',
+    'kanagawa',
 ] as const;
 const LIGHT_PRESETS: readonly string[] = [
     'light',
