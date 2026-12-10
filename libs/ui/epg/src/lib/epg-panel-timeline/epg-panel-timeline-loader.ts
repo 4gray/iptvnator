@@ -3,9 +3,14 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgGuideRowStatus } from '../epg-guide/epg-guide-programs.service';
 import { EpgGuideChannel, EpgGuideWindow } from '../epg-guide/epg-guide-source';
 
+/**
+ * Programmes per row id. A row left out has no programme information; a row
+ * mapped to `null` has no answer yet (a slow provider) and is asked again on
+ * a later pass instead of being shown as empty.
+ */
 export type PanelTimelineLoad = (
     window: EpgGuideWindow
-) => Promise<Map<string, EpgProgram[]>>;
+) => Promise<Map<string, EpgProgram[] | null>>;
 
 /** Rows per request; the M3U programme IPC caps a read at 100 keys. */
 export const PANEL_TIMELINE_LOAD_CHUNK = 100;
@@ -99,7 +104,7 @@ export class EpgPanelTimelineLoader {
         this.patch(wanted.map((row) => [row.id, 'loading'] as const));
         for (let i = 0; i < wanted.length; i += PANEL_TIMELINE_LOAD_CHUNK) {
             const chunk = wanted.slice(i, i + PANEL_TIMELINE_LOAD_CHUNK);
-            let result: Map<string, EpgProgram[]> | null = null;
+            let result: Map<string, EpgProgram[] | null> | null = null;
             try {
                 result = await load({
                     channels: chunk,
@@ -120,7 +125,7 @@ export class EpgPanelTimelineLoader {
 
     private store(
         chunk: readonly EpgGuideChannel[],
-        result: Map<string, EpgProgram[]> | null
+        result: Map<string, EpgProgram[] | null> | null
     ): void {
         const programs = new Map(this.programs());
         const entries: Array<readonly [string, EpgGuideRowStatus]> = [];
@@ -130,6 +135,8 @@ export class EpgPanelTimelineLoader {
                 entries.push([row.id, 'error']);
             } else if (rowPrograms === undefined) {
                 entries.push([row.id, 'none']);
+            } else if (rowPrograms === null) {
+                entries.push([row.id, 'idle']);
             } else {
                 programs.set(row.id, rowPrograms);
                 entries.push([row.id, 'loaded']);

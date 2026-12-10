@@ -5,7 +5,10 @@ import type {
     EpgQueueService,
 } from '@iptvnator/portal/xtream/data-access';
 import type { EpgItem } from '@iptvnator/shared/interfaces';
-import { createXtreamPanelTimeline } from './xtream-panel-timeline';
+import {
+    XTREAM_PANEL_TIMELINE_WAIT_MS,
+    createXtreamPanelTimeline,
+} from './xtream-panel-timeline';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 
 const playlist = {
@@ -162,6 +165,30 @@ describe('createXtreamPanelTimeline', () => {
         expect(later.map((entry) => entry.streamId)).toEqual([3]);
         epgResult$.next({ streamId: 3, items: [], ownerKey: null });
         await third;
+    });
+
+    it('leaves rows without an answer open for a later pass', async () => {
+        jest.useFakeTimers();
+        try {
+            const { timeline, epgResult$ } = setup([
+                item(1, 'Alpha'),
+                item(2, 'Beta'),
+            ]);
+            const pending = timeline.loadPrograms({
+                channels: timeline.rows(),
+                fromMs: 0,
+                toMs: 1,
+            });
+            // Stream 1 answered with nothing; stream 2 never answered.
+            epgResult$.next({ streamId: 1, items: [], ownerKey: null });
+            jest.advanceTimersByTime(XTREAM_PANEL_TIMELINE_WAIT_MS);
+            const result = await pending;
+
+            expect(result.has('1')).toBe(false);
+            expect(result.get('2')).toBeNull();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('tunes through the host with the panel order as the queue', () => {

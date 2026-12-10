@@ -18,9 +18,10 @@ export interface PanelTimelineKeyboardHost {
 
 /**
  * The G guide's keyboard model inside the panel: ↑/↓ move between rows,
- * ←/→ between a row's programme cards, Enter plays the row, I opens the
- * focused card's details, N returns to the playing row. Escape is left to the
- * panel, which closes itself, and there are no days to page through.
+ * ←/→ between a row's programme cards, Enter switches to the row (the host
+ * then closes the panel), I opens the focused card's details, N returns to
+ * the playing row. Escape is left to the panel, which closes itself, and
+ * there are no days to page through.
  */
 export function createPanelTimelineKeyboard(
     host: PanelTimelineKeyboardHost

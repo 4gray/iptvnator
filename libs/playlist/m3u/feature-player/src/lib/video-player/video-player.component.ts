@@ -344,7 +344,11 @@ export class VideoPlayerComponent
             'fullscreenTimeline'
         );
     readonly panelTimeline = createM3uPanelTimeline({
-        channels: this.fullscreenPanelChannels,
+        // The list removes locked and hidden groups itself; the timeline
+        // gets the same rows so a locked group never shows up here.
+        channels: computed(() =>
+            this.filterVisibleChannels(this.fullscreenPanelChannels())
+        ),
         activeChannel: computed(() => this.activeChannel()),
         stripCountryPrefix: computed(() =>
             this.settingsStore.stripCountryPrefix?.()

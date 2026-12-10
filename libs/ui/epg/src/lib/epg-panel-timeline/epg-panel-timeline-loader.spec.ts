@@ -62,6 +62,30 @@ describe('EpgPanelTimelineLoader', () => {
         expect(load.mock.calls[1][0].channels.map((c) => c.id)).toEqual(['c']);
     });
 
+    it('asks again for rows the source could not answer yet', async () => {
+        let answered = false;
+        const load = jest.fn(
+            async (window: EpgGuideWindow) =>
+                new Map(
+                    window.channels.map((c) => [
+                        c.id,
+                        answered ? [program('late')] : null,
+                    ])
+                )
+        );
+        const loader = new EpgPanelTimelineLoader();
+
+        loader.ensure([row('a')], range, load, 'w1');
+        await flush();
+        expect(loader.statusFor('a')).toBe('idle');
+
+        answered = true;
+        loader.ensure([row('a')], range, load, 'w1');
+        await flush();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(loader.programsFor('a')[0].title).toBe('late');
+    });
+
     it('waits for the scroll to settle before asking', async () => {
         const load = jest.fn<
             Promise<Map<string, EpgProgram[]>>,

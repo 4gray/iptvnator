@@ -109,7 +109,7 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
     const outstanding = new Map<number, number>();
     const loadPrograms: PanelTimelineLoad = async (window) => {
         const playlist = deps.playlist();
-        const result = new Map<string, EpgProgram[]>();
+        const result = new Map<string, EpgProgram[] | null>();
         if (!playlist) return result;
         const credentials = xtreamCredentialsOf(playlist);
         const queue = deps.queue();
@@ -135,25 +135,33 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
                     (outstanding.get(item.xtream_id) ?? 0) + 1
                 )
             );
+            let unanswered: ReadonlySet<number> = new Set();
             try {
-                await waitForQueue(queue, missing, credentials, window, () => {
-                    const wanted = [...outstanding.keys()]
-                        .map((id) => byId().get(String(id)))
-                        .filter(
-                            (entry): entry is XtreamLiveChannelItem => !!entry
+                unanswered = await waitForQueue(
+                    queue,
+                    missing,
+                    credentials,
+                    window,
+                    () => {
+                        const wanted = [...outstanding.keys()]
+                            .map((id) => byId().get(String(id)))
+                            .filter(
+                                (entry): entry is XtreamLiveChannelItem =>
+                                    !!entry
+                            );
+                        return queue.enqueue(
+                            wanted.map((entry) =>
+                                epgQueueEntryFor(entry, playlist.id)
+                            ),
+                            new Set(
+                                [...items, ...wanted].map(
+                                    (entry) => entry.xtream_id
+                                )
+                            ),
+                            credentials
                         );
-                    return queue.enqueue(
-                        wanted.map((entry) =>
-                            epgQueueEntryFor(entry, playlist.id)
-                        ),
-                        new Set(
-                            [...items, ...wanted].map(
-                                (entry) => entry.xtream_id
-                            )
-                        ),
-                        credentials
-                    );
-                });
+                    }
+                );
             } finally {
                 missing.forEach((item) => {
                     const left = (outstanding.get(item.xtream_id) ?? 1) - 1;
@@ -161,7 +169,13 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
                     else outstanding.delete(item.xtream_id);
                 });
             }
-            missing.forEach(read);
+            missing.forEach((item) => {
+                // No answer before the wait ran out: ask again later rather
+                // than show the row as having no programmes.
+                if (!read(item) && unanswered.has(item.xtream_id)) {
+                    result.set(String(item.xtream_id), null);
+                }
+            });
         }
         return result;
     };
@@ -187,21 +201,24 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
     };
 }
 
-/** Resolves once every `missing` stream reported, the wait ran out or the window was aborted. */
+/**
+ * Resolves once every `missing` stream reported, the wait ran out or the
+ * window was aborted, with the streams that never reported.
+ */
 function waitForQueue(
     queue: EpgQueueService,
     missing: readonly XtreamLiveChannelItem[],
     credentials: XtreamCredentials,
     window: EpgGuideWindow,
     enqueue: () => Promise<void>
-): Promise<void> {
-    return new Promise<void>((resolve) => {
+): Promise<ReadonlySet<number>> {
+    return new Promise<ReadonlySet<number>>((resolve) => {
         const waiting = new Set(missing.map((item) => item.xtream_id));
         const finish = () => {
             subscription.unsubscribe();
             clearTimeout(timer);
             window.signal?.removeEventListener('abort', finish);
-            resolve();
+            resolve(waiting);
         };
         const subscription = queue.epgResult$.subscribe((update) => {
             if (!queue.isResultFor(update, credentials)) return;

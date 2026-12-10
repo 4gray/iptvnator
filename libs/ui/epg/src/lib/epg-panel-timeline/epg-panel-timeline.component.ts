@@ -136,15 +136,19 @@ export class EpgPanelTimelineComponent {
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
         isBlocked: () => this.matDialog.openDialogs.length > 0,
-        play: (channel) => this.activate(channel),
+        play: (channel) => this.commit(channel),
         details: (channel, item) => this.openDetails(channel, item),
         reveal: (row) => this.reveal(row),
         element: () => this.host,
     });
     readonly focus = this.keyboard.focus;
-    readonly tabbableRow = computed(
-        () => this.focus()?.row ?? Math.max(0, this.activeRowIndex())
-    );
+    /** A focus a search filtered away falls back to the playing or first row. */
+    readonly tabbableRow = computed(() => {
+        const row = this.focus()?.row;
+        return row !== undefined && row < this.rows().length
+            ? row
+            : Math.max(0, this.activeRowIndex());
+    });
 
     constructor() {
         const destroyRef = inject(DestroyRef);
@@ -165,7 +169,10 @@ export class EpgPanelTimelineComponent {
             this.dialogs.close();
         });
 
+        // Nothing is requested while the panel is slid out; reopening asks
+        // for the rows on screen again.
         effect(() => {
+            if (!this.open()) return;
             const { start, end } = this.renderedRange();
             const visible = this.rows().slice(start, end);
             const axis = this.axis();
@@ -228,7 +235,10 @@ export class EpgPanelTimelineComponent {
         return focus?.row === index ? focus.block : null;
     }
 
-    /** Escape belongs to the panel; Space on a channel cell plays it too. */
+    /**
+     * Escape belongs to the panel. Space on a channel cell switches channel
+     * and keeps the panel open; Enter switches and closes it, as in the guide.
+     */
     onKeydown(event: KeyboardEvent): void {
         if (event.key === 'Escape') return;
         if (event.key === ' ' && this.isChannelTarget(event.target)) {
