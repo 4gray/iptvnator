@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "3e9360a5832e14c709c0e116f7958c33a5be2a6dbb9f4e3231351f4a4509f235",
+    "digest": "0a5c3fb5836d3d84e4afbd4661d8a0d4a2e6400611080cdf516aeaea69b6edca",
     "changelogPrepared": true
   },
   "entries": [
@@ -578,6 +578,23 @@
       "unavailableFields": []
     },
     {
+      "id": "note:epg-faster-guide-import.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ae077011df55d12e3dfd84830fe0163b2c5c7021"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-faster-guide-import.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
       "id": "note:epg-fix-sqlite-busy-and-legacy-dedup-index.md",
       "type": "fix",
       "area": "epg",
@@ -816,6 +833,23 @@
       "screenshot": null,
       "notePath": ".changes/favorites-channel-folders.md",
       "unavailableFields": []
+    },
+    {
+      "id": "note:favorites-consistent-actions.md",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Favorites, Recently viewed and Watched now work alike. A new setting under\nSettings → General keeps the \"This source / All sources\" switch in their\nheader, as before, or always shows every source. Every poster has one ⋮ menu\nwith \"Add to list\" and remove, the folders/lists button sits at the start of\nthe header on every tab, and \"Clear\" moved into the header's ⋮ menu.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ff3d46a87592779b801590c6e9dc0c899e9e46fa"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-consistent-actions.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
     },
     {
       "id": "note:favorites-heart-hint-and-light-progress.md",
@@ -1453,6 +1487,23 @@
       "screenshot": null,
       "notePath": ".changes/playback-frame-copy-resize.md",
       "unavailableFields": []
+    },
+    {
+      "id": "note:playback-fullscreen-panel-timeline.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "The fullscreen channel list can switch to a programme timeline: each channel gets a three-hour lane showing what is on now and what comes next. It works for M3U playlists with an EPG and for Xtream sources, and loads programmes only for the channels on screen.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "16616cb5d20ca6be83fa183074b8493ba9b27847"
+      ],
+      "highlight": "Programme timeline in fullscreen",
+      "screenshot": null,
+      "notePath": ".changes/playback-fullscreen-panel-timeline.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
     },
     {
       "id": "note:playback-iphone-fullscreen.md",

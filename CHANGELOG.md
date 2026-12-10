@@ -13,16 +13,17 @@ this marker — see `.changes/README.md`.
 
 # 0.26.0 (2026-12-10)
 
-IPTVnator 0.26 brings multiview to the desktop player, folders and lists for your favorites, and TV apps that work without a home server.
+IPTVnator 0.26 brings multiview to the desktop player, folders and lists for your favorites, a programme timeline in fullscreen, and TV apps that work without a home server.
 
 - **Multiview.** With Embedded MPV, watch two streams side by side or in a floating window, or up to four in Grid and Focus layouts. Click a window to move sound and controls there. Pick streams from playlists, favorites or history, including movies and episodes.
-- **Favorites, organized.** Sort favorite channels from several sources into folders, and favorite movies and series into your own lists such as "Watch later". Recently Viewed gets a Watched tab for completed titles.
+- **Favorites, organized.** Sort favorite channels from several sources into folders, and favorite movies and series into your own lists such as "Watch later". Favorites, Recently Viewed and a new Watched tab now share one header and one menu per poster.
+- **Live TV.** In fullscreen, the channel list can switch to a programme timeline that shows what is on now and next for each channel, for M3U playlists with an EPG and for Xtream. Guide imports save programmes about twice as fast.
 - **Themes.** A High Contrast theme, seven accent colors on top of any theme, and a System theme that pairs any light theme with any dark one. Inter is now the single typeface for Latin, Cyrillic and Greek.
 - **Playback.** Autoplay continues into the next season, Shuffle plays a random episode, Fit, Fill and Stretch image modes, jump-to-live in Embedded MPV, and a notice when a web player cannot play a video's audio.
 - **TV apps.** The LG and Samsung TV apps no longer need a home server, keep lists on the TV, show an Up next card and are easier to read from the sofa. Android TV and Fire TV can try an experimental native player.
 - **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel, and give each person in the household their own profile.
 
-The changelog records **60 feature entries, 162 fixes and 12 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
+The changelog records **62 feature entries, 162 fixes and 13 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
 
 [Release blog and screenshots](https://4gray.github.io/iptvnator/blog/v0-26-release-notes/) · [Full changelog](https://github.com/4gray/iptvnator/blob/v0.26.0/CHANGELOG.md#0260-2026-12-10)
 
@@ -38,6 +39,7 @@ The changelog records **60 feature entries, 162 fixes and 12 performance improve
 - **epg** — The EPG import panel now shows distinct parsing and database-saving phases with a determinate progress bar during SQLite publication, and lets you cancel active or queued EPG imports without discarding previously saved guide data. ([#2374](https://github.com/4gray/iptvnator/pull/2374))
 - **epg** — Past programmes on catch-up-enabled M3U channels can now be played directly from the multi-channel programme guide, respecting each channel's catch-up configuration and archive window. ([d87037c](https://github.com/4gray/iptvnator/commit/d87037ca7393b0e8e8f0639b48c485200011b608))
 - **favorites** — Organize favorite channels from multiple sources into folders under Global Favorites and move them individually, in batches, or by dragging on desktop. Resize or fold the folder and channel panels independently. Right-click a folder to rename or delete it, and find the deleted folder's channels under Without folder. ([#2358](https://github.com/4gray/iptvnator/pull/2358), closes [#2267](https://github.com/4gray/iptvnator/issues/2267))
+- **favorites** — Favorites, Recently viewed and Watched now work alike. A new setting under Settings → General keeps the "This source / All sources" switch in their header, as before, or always shows every source. Every poster has one ⋮ menu with "Add to list" and remove, the folders/lists button sits at the start of the header on every tab, and "Clear" moved into the header's ⋮ menu. ([ff3d46a](https://github.com/4gray/iptvnator/commit/ff3d46a87592779b801590c6e9dc0c899e9e46fa))
 - **favorites** — Sort favorite movies and series into your own lists under Global Favorites, such as "Watch later" or "For the weekend". A title can be in several lists at once: use the bookmark button on a poster, then pick lists from the side rail. Lists are kept per profile, and removing a title from favorites also takes it out of its lists. ([d813c8a](https://github.com/4gray/iptvnator/commit/d813c8abf1954f5955b006db06bcf73aff8724cb))
 - **m3u** — M3U groups follow playlist order by default. Choose A–Z or Z–A from the group sort menu; the app remembers your choice and uses the same order in Manage groups. ([9c4a543](https://github.com/4gray/iptvnator/commit/9c4a5435448341bac28b80d9ab0b720f237e5c70))
 - **m3u** — Use Show playing channel in M3U All channels and Groups to return to the current stream. The button reveals its row, switches back to its group, and clears search only when it hides the playing channel. ([d888729](https://github.com/4gray/iptvnator/commit/d888729620b963f6d029232d9347143dd5338d92))
@@ -47,6 +49,7 @@ The changelog records **60 feature entries, 162 fixes and 12 performance improve
 - **playback** — Watch up to four streams in a 2×2 grid with Embedded MPV frame-copy. Choose which window to control and which one plays sound. The multiview bar stays hidden during regular single-stream playback. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
 - **playback** — Embedded MPV has a jump-to-live button next to play for live channels streamed as MPEG-TS (stream format `ts`). It skips the backlog many providers send when a channel opens, so you watch a few seconds behind the broadcast instead of 20–30. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
 - **playback** — Watch two Embedded MPV streams side by side. Switch between equal panes and a floating window from the stream bar while both videos keep playing. In side-by-side view, choose which video to control and which to hear. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- **playback** — The fullscreen channel list can switch to a programme timeline: each channel gets a three-hour lane showing what is on now and what comes next. It works for M3U playlists with an EPG and for Xtream sources, and loads programmes only for the channels on screen. ([16616cb](https://github.com/4gray/iptvnator/commit/16616cb5d20ca6be83fa183074b8493ba9b27847))
 - **playback** — Multiview's stream picker shows small movie and series covers. Episode rows include available thumbnails and descriptions, unfinished viewing progress and a watched check, with compact fallbacks for missing provider details. Open channels, movies and episodes show their window number and cannot be added again. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
 - **playback** — The multiview stream picker is wider and calmer: source, Live TV / Movies / Series and search sit in one row, the side list drops its tinted background and is labelled "Playlists" with channel counts when you pick from favorites or recent items. ([710405c](https://github.com/4gray/iptvnator/commit/710405c4887eb459a92cc60fd1a81b5d3c191d8a))
 - **playback** — Multiview has one active window: clicking a tile or its area in the bottom bar moves both sound and controls there, with a brief flash instead of a permanent frame. The bar lists streams as plain areas matching the guide bar, and in side-by-side the divider drags to give one window up to 70%. ([df035ca](https://github.com/4gray/iptvnator/commit/df035ca8287ad9d4f64b70fced27134dd634611a))
@@ -262,6 +265,7 @@ The changelog records **60 feature entries, 162 fixes and 12 performance improve
 
 - **database** — Speeds up Xtream playlist search using the SQLite FTS5 title index, optimizes startup auto-update and favorites loading by avoiding full M3U payload reads, and reduces database writes during playback progress updates and category visibility edits. ([1e9251f](https://github.com/4gray/iptvnator/commit/1e9251fa23c800ffc11b5e2367b07cbf1d0c5324))
 - **database** — Upgrading from 0.22 or older with a large library no longer freezes the app on its first launch: the title search index is now rebuilt in the background after startup. ([#2323](https://github.com/4gray/iptvnator/pull/2323))
+- **epg** — Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing. ([ae07701](https://github.com/4gray/iptvnator/commit/ae077011df55d12e3dfd84830fe0163b2c5c7021))
 - **epg** — Opening and browsing very large M3U playlists (50k+ channels) no longer stalls the desktop app during background EPG and channel-mapping lookups. ([#2378](https://github.com/4gray/iptvnator/pull/2378))
 - **m3u** — Long M3U favorites lists (more than 60 channels) render only the rows on screen, so opening and scrolling them stays fast. Rows still reorder by drag within the visible part of the list. ([c87e3b1](https://github.com/4gray/iptvnator/commit/c87e3b12267a255c88513766d6f4fb1ed2f2d5e1))
 - **ui** — Loading placeholders on the dashboard, Xtream "Recently added", detail pages and the EPG list and timeline share one shimmer that no longer repaints them on every frame. The live dots in the player and radio controls and the radio artwork glow stay still instead of pulsing. ([f3c7945](https://github.com/4gray/iptvnator/commit/f3c7945e6a524f6654c7ec4ed2e82892d15c6a4b))
@@ -284,7 +288,7 @@ The changelog records **60 feature entries, 162 fixes and 12 performance improve
 
 </details>
 
-<!-- release-notes-digest: 3e9360a5832e14c709c0e116f7958c33a5be2a6dbb9f4e3231351f4a4509f235 -->
+<!-- release-notes-digest: 0a5c3fb5836d3d84e4afbd4661d8a0d4a2e6400611080cdf516aeaea69b6edca -->
 
 # [0.25.0](https://github.com/4gray/iptvnator/compare/v0.24.0...v0.25.0) (2026-11-08)
 

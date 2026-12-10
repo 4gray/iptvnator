@@ -1,6 +1,6 @@
 ---
 title: v0.26 - Release Notes
-description: Watch up to four streams at once with multiview, sort favorites into folders and lists, and run the LG and Samsung TV apps without a home server.
+description: Watch up to four streams at once with multiview, sort favorites into folders and lists, see a programme timeline in fullscreen, and run the LG and Samsung TV apps without a home server.
 featured: true
 pubDate: 2026-12-10
 author: 4gray
@@ -22,9 +22,9 @@ import Spoiler from '../../components/blog/Spoiler.astro';
 import StatusPill from '../../components/blog/StatusPill.astro';
 
 
-IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, favorites can be sorted into folders and lists, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing and household profiles.
+IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing and household profiles.
 
-The changelog records **60 feature entries, 162 fixes and 12 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
+The changelog records **62 feature entries, 162 fixes and 13 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
 
 <ReleaseMeta
     version="v0.26.0"
@@ -38,6 +38,7 @@ The changelog records **60 feature entries, 162 fixes and 12 performance improve
     rows={[
         { area: 'Multiview', change: 'Two streams side by side or in a floating window, or up to four in Grid and Focus layouts with Embedded MPV.', impact: 'Follow several channels or a match and a film at once' },
         { area: 'Favorites', change: 'Folders for favorite channels from several sources, and your own lists for movies and series.', impact: 'Keep large favorites collections in order' },
+        { area: 'Live TV', change: 'A programme timeline in the fullscreen channel list, for M3U playlists with an EPG and for Xtream.', impact: 'See what is on next without leaving the picture' },
         { area: 'Themes', change: 'A High Contrast theme, seven accent colors and any light/dark pair for System.', impact: 'Make the app easier to read, or simply yours' },
         { area: 'TV apps', change: 'LG and Samsung TV apps connect to Xtream, Stalker and M3U sources without a home server.', impact: 'Set up a TV with nothing else running' },
     ]}
@@ -63,7 +64,15 @@ There is always one active window. Click a tile, or its area in the bar under th
 
 Global Favorites can now hold **folders for channels** from any of your sources. Move channels one by one, in batches or by dragging, and resize or fold the folder and channel panels. Right-click a folder to rename or delete it; its channels then appear under **Without folder**. ([#2358](https://github.com/4gray/iptvnator/pull/2358), closes [#2267](https://github.com/4gray/iptvnator/issues/2267))
 
-Favorite movies and series get **lists** of your own, such as "Watch later" or "For the weekend". A title can be in several lists at once: use the bookmark button on a poster, then pick lists from the side rail. Lists belong to the current profile. Recently Viewed also gains a **Watched** tab for movies and series you have finished.
+Favorite movies and series get **lists** of your own, such as "Watch later" or "For the weekend". A title can be in several lists at once: use the bookmark button on a poster, then pick lists from the side rail. Lists belong to the current profile.
+
+Favorites, Recently Viewed and the new **Watched** tab for finished movies and series now work alike. Every poster has one ⋮ menu with **Add to list** and remove, the folders and lists button sits at the start of the header, and **Clear** moved into the header's ⋮ menu. A new setting under **Settings → General** keeps the "This source / All sources" switch, or always shows every source. ([#2465](https://github.com/4gray/iptvnator/pull/2465))
+
+## A programme timeline in fullscreen
+
+<StatusPill type="new" />
+
+In fullscreen, the channel list on the left edge can switch to a **timeline**: each channel gets a three-hour lane with what is on now and what comes next. It works for M3U playlists with an EPG and for Xtream sources, and loads programmes only for the channels on screen. Importing a TV guide also saves its programmes about twice as fast. ([#2469](https://github.com/4gray/iptvnator/pull/2469))
 
 ## High Contrast theme and accent colors
 
@@ -178,6 +187,7 @@ The TV apps also keep lists on the TV so they open without downloading again, sh
 
 <StatusPill type="improved" />
 
+- Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing. ([ae07701](https://github.com/4gray/iptvnator/commit/ae077011df55d12e3dfd84830fe0163b2c5c7021))
 - Speeds up Xtream playlist search using the SQLite FTS5 title index, optimizes startup auto-update and favorites loading by avoiding full M3U payload reads, and reduces database writes during playback progress updates and category visibility edits. ([1e9251f](https://github.com/4gray/iptvnator/commit/1e9251fa23c800ffc11b5e2367b07cbf1d0c5324))
 - Upgrading from 0.22 or older with a large library no longer freezes the app on its first launch: the title search index is now rebuilt in the background after startup. ([#2323](https://github.com/4gray/iptvnator/pull/2323))
 - Opening and browsing very large M3U playlists (50k+ channels) no longer stalls the desktop app during background EPG and channel-mapping lookups. ([#2378](https://github.com/4gray/iptvnator/pull/2378))
