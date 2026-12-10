@@ -450,6 +450,7 @@
         "COVERS": "Covers",
         "CARD_STARTUP": "Startup",
         "CARD_CHANNELS": "Channels",
+        "CARD_COLLECTIONS": "Favorites and history",
         "CARD_PLAYER": "Player",
         "CARD_WATCHING": "Watching",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Keep the external-player status bar visible at the bottom of the workspace on desktop.",
         "STRIP_COUNTRY_PREFIX": "Strip country prefixes from channel names",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Removes country/group prefixes like \"US | \" or \"UK - \" from live channel names throughout the app.",
+        "COLLECTION_SCOPE": "Sources in Favorites and history",
+        "COLLECTION_SCOPE_DESCRIPTION": "Favorites, Recently viewed and Watched can always show every source, or offer a “This source / All sources” switch in their header while a source is open.",
+        "COLLECTION_SCOPE_ALL": "Always all sources",
+        "COLLECTION_SCOPE_SWITCH": "Switch in the header",
         "VERSION_DESCRIPTION": "Current version of the application",
         "ABOUT_SUBTITLE": "Version, project links and ways to support IPTVnator.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Embedded MPV runtime",
@@ -1024,6 +1029,8 @@
             "EXIT_FULLSCREEN": "Exit fullscreen",
             "CHANNEL_LIST": "Channel list",
             "HIDE_CHANNEL_LIST": "Hide channel list",
+            "SHOW_TIMELINE": "Show programme timeline",
+            "SHOW_LIST": "Show channel list",
             "EPISODE_LIST": "Episode list",
             "HIDE_EPISODE_LIST": "Hide episode list",
             "SEARCH_CHANNELS": "Search channels",
@@ -2061,6 +2068,7 @@
             "HIDE_LISTS": "Hide lists",
             "NEW_LIST": "New list",
             "NEW_LIST_ELLIPSIS": "New list…",
+            "ADD_TO_LIST": "Add to list",
             "NEW_LIST_SUBTITLE": "The new list will be empty",
             "ALL_MOVIES": "All movies",
             "ALL_SERIES": "All series",
@@ -2077,7 +2085,7 @@
             "NAME_TOO_LONG": "A list name can be at most 100 characters.",
             "SAVE_FAILED": "Couldn't save the list changes. Try again.",
             "EMPTY_LIST": "Nothing in this list yet",
-            "EMPTY_LIST_HINT": "Add titles with the bookmark button on a poster."
+            "EMPTY_LIST_HINT": "Add titles with “Add to list” in a poster's ⋮ menu."
         },
         "FAVORITES_ONLY": "Favorites only",
         "SORT_CUSTOM": "Custom order",
@@ -2436,7 +2444,8 @@
             "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
             "PLAYLIST_EMPTY_TITLE": "No favorites in this playlist",
             "PLAYLIST_EMPTY_BODY": "Your other playlists may have some. Switch to All playlists to see them.",
-            "UNKNOWN_CHANNEL": "Unknown"
+            "UNKNOWN_CHANNEL": "Unknown",
+            "ITEM_ACTIONS": "More actions for {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Watched",

@@ -27,7 +27,6 @@ export interface EpgCoverageReplacementResult {
     duplicateTitles: string[];
     legacyTitles: string[];
     repeatKeptProgrammeIds: boolean;
-    ftsIntegrityOk: boolean;
 }
 
 function makeChannel(id: string): ParsedChannel {
@@ -396,15 +395,6 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             )
             .get(sourceA) as { count: number };
 
-        let ftsIntegrityOk = true;
-        try {
-            sqlite.exec(
-                "INSERT INTO epg_programs_fts(epg_programs_fts, rank) VALUES('integrity-check', 1)"
-            );
-        } catch {
-            ftsIntegrityOk = false;
-        }
-
         return {
             revisedRows: sourceRows('ch-revised'),
             revisedOverlapCount: overlapRow.count,
@@ -419,7 +409,6 @@ export function runEpgCoverageReplacementScenario(): EpgCoverageReplacementResul
             duplicateTitles: titles('duplicate'),
             legacyTitles: titles('legacy'),
             repeatKeptProgrammeIds: JSON.stringify(programmeIds.all()) === ids,
-            ftsIntegrityOk,
         };
     } finally {
         sqlite.close();

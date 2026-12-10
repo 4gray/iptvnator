@@ -450,6 +450,7 @@
         "COVERS": "Omslagen",
         "CARD_STARTUP": "Opstarten",
         "CARD_CHANNELS": "Zenders",
+        "CARD_COLLECTIONS": "Favorieten en geschiedenis",
         "CARD_PLAYER": "Speler",
         "CARD_WATCHING": "Kijken",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Houd de statusbalk van de externe speler zichtbaar onderaan de werkruimte op desktop.",
         "STRIP_COUNTRY_PREFIX": "Landprefixen uit kanaalnamen verwijderen",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Verwijdert land-/groepsprefixen zoals \"US | \" of \"UK - \" uit de namen van live-kanalen, overal in de app.",
+        "COLLECTION_SCOPE": "Bronnen in favorieten en geschiedenis",
+        "COLLECTION_SCOPE_DESCRIPTION": "Favorieten, Recent bekeken en Bekeken kunnen altijd alle bronnen tonen, of zolang een bron open is een schakelaar ‘Deze bron / Alle bronnen’ in de kop bieden.",
+        "COLLECTION_SCOPE_ALL": "Altijd alle bronnen",
+        "COLLECTION_SCOPE_SWITCH": "Schakelaar in de kop",
         "VERSION_DESCRIPTION": "Huidige versie van de applicatie",
         "ABOUT_SUBTITLE": "Versie, projectlinks en manieren om IPTVnator te ondersteunen.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Ingebedde MPV-runtime",
@@ -1024,6 +1029,8 @@
             "EXIT_FULLSCREEN": "Volledig scherm sluiten",
             "CHANNEL_LIST": "Zenderlijst",
             "HIDE_CHANNEL_LIST": "Zenderlijst verbergen",
+            "SHOW_TIMELINE": "Programmatijdlijn tonen",
+            "SHOW_LIST": "Zenderlijst tonen",
             "EPISODE_LIST": "Afleveringenlijst",
             "HIDE_EPISODE_LIST": "Afleveringenlijst verbergen",
             "SEARCH_CHANNELS": "Zenders zoeken",
@@ -2061,6 +2068,7 @@
             "HIDE_LISTS": "Lijsten verbergen",
             "NEW_LIST": "Nieuwe lijst",
             "NEW_LIST_ELLIPSIS": "Nieuwe lijst…",
+            "ADD_TO_LIST": "Aan lijst toevoegen",
             "NEW_LIST_SUBTITLE": "De nieuwe lijst is leeg",
             "ALL_MOVIES": "Alle films",
             "ALL_SERIES": "Alle series",
@@ -2077,7 +2085,7 @@
             "NAME_TOO_LONG": "Een lijstnaam mag maximaal 100 tekens lang zijn.",
             "SAVE_FAILED": "De wijzigingen in de lijst konden niet worden opgeslagen. Probeer het opnieuw.",
             "EMPTY_LIST": "Deze lijst is nog leeg",
-            "EMPTY_LIST_HINT": "Voeg titels toe met de bladwijzerknop op een poster."
+            "EMPTY_LIST_HINT": "Voeg titels toe met 'Aan lijst toevoegen' in het ⋮-menu van een poster."
         },
         "FAVORITES_ONLY": "Alleen favorieten",
         "SORT_CUSTOM": "Aangepaste volgorde",
@@ -2436,7 +2444,8 @@
             "NO_ITEMS_BODY": "Tik op het hartpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
             "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze afspeellijst",
             "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben er misschien wel. Schakel over naar Alle afspeellijsten om ze te zien.",
-            "UNKNOWN_CHANNEL": "Onbekend kanaal"
+            "UNKNOWN_CHANNEL": "Onbekend kanaal",
+            "ITEM_ACTIONS": "Meer acties voor {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Bekeken",

@@ -37,7 +37,7 @@
                     }}</mat-button-toggle>
                 }
             </mat-button-toggle-group>
-            @if (showScopeToggle()) {
+            @if (showScopeSwitch()) {
                 <mat-button-toggle-group
                     class="scope-toggle toggle-placeholder"
                     disabled
@@ -116,35 +116,48 @@
         [class.collection-header--favorites]="enableFavoriteFolders()"
     >
         <div class="collection-heading">
-            @if (
-                enableFavoriteFolders() &&
-                selectedContentType() === 'live' &&
-                folderView.folders().length &&
-                folderView.panelFolded()
-            ) {
+            <!-- A folded folders or lists rail comes back from here, the
+                 same corner on every tab. -->
+            @if (header.foldedRail(); as rail) {
                 <button
                     type="button"
                     mat-icon-button
                     class="collection-show-folders"
-                    data-test-id="favorite-show-folders"
+                    data-favorite-folder-show
+                    [attr.data-test-id]="rail.testId"
                     aria-controls="workspace-favorite-folders"
                     aria-expanded="false"
-                    [matTooltip]="
-                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
-                    "
-                    (click)="folderView.showPanel()"
+                    [matTooltip]="rail.labelKey | translate"
+                    [attr.aria-label]="rail.labelKey | translate"
+                    (click)="rail.show()"
                 >
                     <mat-icon>chevron_right</mat-icon>
                 </button>
             }
-            <h2 class="collection-title">{{ title() | translate }}</h2>
+            <h2 class="collection-title">
+                <span>{{ title() | translate }}</span>
+                @if (header.currentListLabel(); as listLabel) {
+                    <mat-icon
+                        class="collection-crumb-separator"
+                        aria-hidden="true"
+                        >chevron_right</mat-icon
+                    >
+                    <span
+                        class="collection-crumb"
+                        data-test-id="favorite-list-heading"
+                        >{{
+                            listLabel.name ?? (listLabel.key | translate)
+                        }}</span
+                    >
+                    <span class="collection-count app-count-badge">{{
+                        listLabel.count
+                    }}</span>
+                }
+            </h2>
         </div>
 
         <div class="collection-header-actions">
-            @if (showFavSortButton()) {
+            @if (header.showFavSortButton()) {
                 <button
                     type="button"
                     mat-icon-button
@@ -196,29 +209,6 @@
                     }}</mat-icon>
                 </button>
             }
-            @if (currentTypeItems().length > 0) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    (click)="clearAllCurrent()"
-                    [matTooltip]="
-                        clearButtonTooltipKey()
-                            | translate
-                                : {
-                                      type: currentTypeLabelKey() | translate,
-                                  }
-                    "
-                    [attr.aria-label]="
-                        clearButtonTooltipKey()
-                            | translate
-                                : {
-                                      type: currentTypeLabelKey() | translate,
-                                  }
-                    "
-                >
-                    <mat-icon>delete_sweep</mat-icon>
-                </button>
-            }
         </div>
 
         <div class="collection-header-toggles">
@@ -254,7 +244,7 @@
                 </mat-button-toggle-group>
             }
 
-            @if (showScopeToggle()) {
+            @if (showScopeSwitch()) {
                 <mat-button-toggle-group
                     class="scope-toggle"
                     [value]="scope()"
@@ -272,6 +262,85 @@
                 </mat-button-toggle-group>
             }
         </div>
+
+        @if (header.showMoreMenu()) {
+            <div class="collection-header-more">
+                <button
+                    type="button"
+                    mat-icon-button
+                    data-test-id="collection-more-actions"
+                    [matMenuTriggerFor]="collectionMenu"
+                    [matTooltip]="'SHOW_MORE' | translate"
+                    [attr.aria-label]="'SHOW_MORE' | translate"
+                >
+                    <mat-icon>more_vert</mat-icon>
+                </button>
+            </div>
+            <mat-menu #collectionMenu="matMenu" xPosition="before">
+                @if (header.vodLists(); as lists) {
+                    @if (lists.currentList()) {
+                        <button
+                            mat-menu-item
+                            type="button"
+                            data-test-id="favorite-list-rename"
+                            (click)="lists.rename()"
+                        >
+                            <mat-icon>edit</mat-icon>
+                            <span>{{
+                                'WORKSPACE.FAVORITE_LISTS.RENAME_TITLE'
+                                    | translate
+                            }}</span>
+                        </button>
+                        <button
+                            mat-menu-item
+                            type="button"
+                            data-test-id="favorite-list-delete"
+                            (click)="lists.remove()"
+                        >
+                            <mat-icon>bookmark_remove</mat-icon>
+                            <span>{{
+                                'WORKSPACE.FAVORITE_LISTS.DELETE_TITLE'
+                                    | translate
+                            }}</span>
+                        </button>
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="favorite-first-list"
+                        (click)="lists.create()"
+                    >
+                        <mat-icon>playlist_add</mat-icon>
+                        <span>{{
+                            'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS'
+                                | translate
+                        }}</span>
+                    </button>
+                }
+                @if (currentTypeItems().length > 0) {
+                    @if (header.vodLists()) {
+                        <mat-divider />
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        class="app-menu-item--danger"
+                        data-test-id="collection-clear"
+                        (click)="clearAllCurrent()"
+                    >
+                        <mat-icon>delete_sweep</mat-icon>
+                        <span>{{
+                            clearButtonTooltipKey()
+                                | translate
+                                    : {
+                                          type:
+                                              currentTypeLabelKey() | translate,
+                                      }
+                        }}</span>
+                    </button>
+                }
+            </mat-menu>
+        }
 
         @if (showReloadIndicator()) {
             <mat-progress-bar
@@ -327,10 +396,14 @@
                             [items]="movieItems()"
                             [mode]="mode()"
                             [contentType]="'movie'"
-                            [enableLists]="enableFavoriteFolders()"
+                            [enableLists]="header.enableGridLists()"
+                            [showListsRail]="enableFavoriteFolders()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [ensureFavorite]="header.ensureFavorite"
                             [searchTerm]="workspaceSearchTerm()"
                             (itemSelected)="onGridItemSelected($event)"
                             (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
                         />
                     }
                 }
@@ -340,10 +413,14 @@
                             [items]="seriesItems()"
                             [mode]="mode()"
                             [contentType]="'series'"
-                            [enableLists]="enableFavoriteFolders()"
+                            [enableLists]="header.enableGridLists()"
+                            [showListsRail]="enableFavoriteFolders()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [ensureFavorite]="header.ensureFavorite"
                             [searchTerm]="workspaceSearchTerm()"
                             (itemSelected)="onGridItemSelected($event)"
                             (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
                         />
                     }
                 }

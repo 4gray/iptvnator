@@ -32,3 +32,5 @@ export * from './lib/epg-guide/epg-guide-now-playing.component';
 export * from './lib/epg-archive-copy.service';
 
 export * from './lib/epg-archive-download.service';
+export * from './lib/epg-panel-timeline/epg-panel-timeline.component';
+export * from './lib/epg-panel-timeline/epg-panel-timeline-loader';

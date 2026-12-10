@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -536,8 +537,7 @@ test('@xtream @collections PWA recent items require confirmed playback and retai
 
     await selectCollectionType(page, collisionItems[0]);
     const movie = collisionCollectionItem(page, collisionItems[0]);
-    await movie.hover();
-    await movie.locator('.remove-button').click();
+    await removeCollectionCard(page, movie);
     await expect(movie).toHaveCount(0);
     await page.reload();
     await expectCollisionCollection(page, collisionItems.slice(1));

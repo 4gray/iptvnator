@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import {
     STORAGE_BACKEND_URL,
     newServerPage,
@@ -1196,12 +1197,12 @@ test.describe('server storage @self-hosted @persistence', () => {
                         exact: true,
                     })
                 ).toBeVisible();
-                await first
-                    .getByRole('button', {
-                        name: 'Remove from favorites',
-                        exact: true,
+                await removeCollectionCard(
+                    first,
+                    first.locator('app-content-card').filter({
+                        hasText: 'Saved server original',
                     })
-                    .click();
+                );
                 await first.reload();
                 await expect(
                     first.getByRole('button', {

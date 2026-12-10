@@ -1,83 +1,3 @@
-@if (lists(); as lists) {
-    @let current = lists.currentList();
-    @let currentLabel = current?.name ?? (lists.headingKey() | translate);
-    <div class="lists-heading">
-        @if (lists.lists().length) {
-            @if (lists.panelFolded()) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="lists-action"
-                    data-test-id="favorite-show-lists"
-                    aria-controls="workspace-favorite-folders"
-                    aria-expanded="false"
-                    [matTooltip]="
-                        'WORKSPACE.FAVORITE_LISTS.OPEN_LISTS' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.FAVORITE_LISTS.OPEN_LISTS' | translate
-                    "
-                    (click)="lists.showPanel()"
-                >
-                    <mat-icon>chevron_right</mat-icon>
-                </button>
-            }
-            <h2 data-test-id="favorite-list-heading">{{ currentLabel }}</h2>
-            <span class="lists-count">{{ filteredItems().length }}</span>
-            @if (current) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="lists-action"
-                    data-test-id="favorite-list-actions"
-                    [matMenuTriggerFor]="listActions"
-                    [matTooltip]="
-                        'WORKSPACE.FAVORITE_LISTS.LIST_ACTIONS' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.FAVORITE_LISTS.LIST_ACTIONS' | translate
-                    "
-                >
-                    <mat-icon>more_horiz</mat-icon>
-                </button>
-                <mat-menu #listActions="matMenu">
-                    <button
-                        mat-menu-item
-                        type="button"
-                        (click)="lists.rename()"
-                    >
-                        <mat-icon>edit</mat-icon>
-                        {{
-                            'WORKSPACE.FAVORITE_LISTS.RENAME_TITLE' | translate
-                        }}
-                    </button>
-                    <button
-                        mat-menu-item
-                        type="button"
-                        (click)="lists.remove()"
-                    >
-                        <mat-icon>delete</mat-icon>
-                        {{
-                            'WORKSPACE.FAVORITE_LISTS.DELETE_TITLE' | translate
-                        }}
-                    </button>
-                </mat-menu>
-            }
-        } @else if (items().length) {
-            <button
-                mat-flat-button
-                type="button"
-                class="first-list"
-                data-test-id="favorite-first-list"
-                (click)="lists.create()"
-            >
-                <mat-icon>playlist_add</mat-icon>
-                {{ 'WORKSPACE.FAVORITE_LISTS.NEW_LIST' | translate }}
-            </button>
-        }
-    </div>
-}
-
 @if (filteredItems().length === 0 && lists()?.filtered() && !searchTerm()) {
     <app-state-view
         icon="bookmark_border"
@@ -125,80 +45,19 @@
                 [type]="item.contentType"
                 [showTypeBadge]="false"
                 [date]="item.addedAt ?? item.viewedAt"
-                [showRemoveButton]="true"
-                [removeTooltip]="
-                    (mode() === 'favorites'
-                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
-                        : 'PORTALS.REMOVE_FROM_RECENT'
-                    ) | translate
-                "
                 (cardClick)="onCardClick(item)"
-                (remove)="onRemove(item)"
             >
-                <ng-container ngProjectAs="[contentCardAction]">
-                    @if (lists(); as lists) {
-                        @if (lists.canList(item)) {
-                            @let names = lists.listNames(item);
-                            @let label =
-                                'WORKSPACE.FAVORITE_LISTS.ITEM_LISTS'
-                                    | translate: { name: item.name };
-                            <button
-                                mat-icon-button
-                                type="button"
-                                class="lists-button"
-                                data-test-id="favorite-item-lists"
-                                [class.lists-button--member]="names.length > 0"
-                                [matMenuTriggerFor]="itemLists"
-                                [matMenuTriggerData]="{ item }"
-                                [matTooltip]="
-                                    names.length ? names.join(', ') : label
-                                "
-                                [attr.aria-label]="label"
-                            >
-                                <mat-icon>{{
-                                    names.length
-                                        ? 'bookmarks'
-                                        : 'bookmark_border'
-                                }}</mat-icon>
-                            </button>
-                        }
-                    }
-                </ng-container>
+                <app-collection-item-actions
+                    contentCardAction
+                    [item]="item"
+                    [mode]="mode()"
+                    [lists]="lists()"
+                    [favorite]="isFavorite(item)"
+                    [ensureFavorite]="ensureFavorite()"
+                    (remove)="onRemove(item)"
+                    (favoriteToggled)="favoriteToggled.emit(item)"
+                />
             </app-content-card>
         }
     </div>
 }
-
-<!-- Outside the toolbar block: template references do not cross @if. -->
-<mat-menu #itemLists="matMenu" class="favorite-lists-menu">
-    <ng-template matMenuContent let-item="item">
-        @if (lists(); as lists) {
-            @for (list of lists.lists(); track list.id) {
-                @let member = lists.isMember(item, list.id);
-                <button
-                    mat-menu-item
-                    type="button"
-                    role="menuitemcheckbox"
-                    [attr.aria-checked]="member"
-                    (click)="
-                        $event.stopPropagation(); lists.toggle(item, list.id)
-                    "
-                >
-                    <mat-icon>{{
-                        member ? 'check_box' : 'check_box_outline_blank'
-                    }}</mat-icon>
-                    <span>{{ list.name }}</span>
-                </button>
-            }
-            @if (lists.lists().length) {
-                <mat-divider />
-            }
-            <button mat-menu-item type="button" (click)="lists.create([item])">
-                <mat-icon>playlist_add</mat-icon>
-                <span>{{
-                    'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS' | translate
-                }}</span>
-            </button>
-        }
-    </ng-template>
-</mat-menu>

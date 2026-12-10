@@ -450,6 +450,7 @@
         "COVERS": "封面",
         "CARD_STARTUP": "启动",
         "CARD_CHANNELS": "频道",
+        "CARD_COLLECTIONS": "收藏和历史",
         "CARD_PLAYER": "播放器",
         "CARD_WATCHING": "观看",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "在桌面端工作区底部保持外部播放器状态栏可见。",
         "STRIP_COUNTRY_PREFIX": "移除频道名称中的国家前缀",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "从整个应用中的直播频道名称里移除国家/分组前缀，例如 \"US | \" 或 \"UK - \"。",
+        "COLLECTION_SCOPE": "收藏和历史中的来源",
+        "COLLECTION_SCOPE_DESCRIPTION": "收藏、最近观看和已观看可以始终显示所有来源，或在打开某个来源时在标题栏提供“此来源 / 所有来源”切换。",
+        "COLLECTION_SCOPE_ALL": "始终显示所有来源",
+        "COLLECTION_SCOPE_SWITCH": "标题栏中的切换",
         "VERSION_DESCRIPTION": "应用程序的当前版本",
         "ABOUT_SUBTITLE": "版本、项目链接以及支持 IPTVnator 的方式。",
         "EMBEDDED_MPV_NOTICE_TITLE": "嵌入式 MPV 运行时",
@@ -1024,6 +1029,8 @@
             "EXIT_FULLSCREEN": "退出全屏",
             "CHANNEL_LIST": "频道列表",
             "HIDE_CHANNEL_LIST": "隐藏频道列表",
+            "SHOW_TIMELINE": "显示节目时间线",
+            "SHOW_LIST": "显示频道列表",
             "EPISODE_LIST": "剧集列表",
             "HIDE_EPISODE_LIST": "隐藏剧集列表",
             "SEARCH_CHANNELS": "搜索频道",
@@ -2061,6 +2068,7 @@
             "HIDE_LISTS": "隐藏列表",
             "NEW_LIST": "新建列表",
             "NEW_LIST_ELLIPSIS": "新建列表…",
+            "ADD_TO_LIST": "添加到列表",
             "NEW_LIST_SUBTITLE": "新列表将为空",
             "ALL_MOVIES": "全部电影",
             "ALL_SERIES": "全部剧集",
@@ -2077,7 +2085,7 @@
             "NAME_TOO_LONG": "列表名称最多 100 个字符。",
             "SAVE_FAILED": "无法保存列表更改，请重试。",
             "EMPTY_LIST": "此列表中还没有内容",
-            "EMPTY_LIST_HINT": "使用海报上的书签按钮添加作品。"
+            "EMPTY_LIST_HINT": "通过海报 ⋮ 菜单中的“添加到列表”添加作品。"
         },
         "FAVORITES_ONLY": "仅收藏",
         "SORT_CUSTOM": "自定义顺序",
@@ -2436,7 +2444,8 @@
             "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的爱心图标，即可保存到这里。",
             "PLAYLIST_EMPTY_TITLE": "此播放列表中没有收藏",
             "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有。切换到“所有播放列表”即可查看。",
-            "UNKNOWN_CHANNEL": "未知频道"
+            "UNKNOWN_CHANNEL": "未知频道",
+            "ITEM_ACTIONS": "{{name}} 的更多操作"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "已看完",

@@ -228,9 +228,7 @@ describe('database schema statements', () => {
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_channels');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_channel_names');
         expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS epg_programs');
-        expect(schemaSql).toContain(
-            'CREATE VIRTUAL TABLE IF NOT EXISTS epg_programs_fts USING fts5'
-        );
+        expect(schemaSql).not.toContain('epg_programs_fts');
         expect(schemaSql).toContain(
             'CREATE VIRTUAL TABLE IF NOT EXISTS content_title_fts USING fts5'
         );
@@ -257,15 +255,6 @@ describe('database schema statements', () => {
         );
         expect(schemaSql).toContain(
             'CREATE UNIQUE INDEX IF NOT EXISTS recently_viewed_content_playlist_unique'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_ai'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_ad'
-        );
-        expect(schemaSql).toContain(
-            'CREATE TRIGGER IF NOT EXISTS epg_programs_au'
         );
         expect(schemaSql).toContain(
             'CREATE TRIGGER IF NOT EXISTS content_title_fts_ai'

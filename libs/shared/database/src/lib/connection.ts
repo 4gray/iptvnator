@@ -276,29 +276,6 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
-    // FTS5 virtual table for full-text search on EPG programs
-    `CREATE VIRTUAL TABLE IF NOT EXISTS epg_programs_fts USING fts5(
-      title,
-      description,
-      category,
-      content='epg_programs',
-      content_rowid='id'
-  )`,
-    // Triggers to keep FTS index in sync with epg_programs table
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ai AFTER INSERT ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ad AFTER DELETE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_au AFTER UPDATE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
     // EPG channel mappings (manual user overrides)
     `CREATE TABLE IF NOT EXISTS epg_channel_mappings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -436,6 +413,7 @@ export const __databaseConnectionTestHooks = {
     backfillEpgProgramSourceUrls,
     cleanupLegacyTmdbSearchCache,
     runMigrations,
+    dropEpgProgrammeFts,
     traceSqlStatement,
 } as const;
 
@@ -1016,9 +994,46 @@ function prepareContentTitleFtsAtStartup(sqliteDb: Database.Database): void {
 }
 
 /**
+ * Earlier releases kept `epg_programs_fts` current through three triggers, but no
+ * query ever read it: programme search matches substrings with LIKE. The
+ * triggers were more than half of every EPG publication's write-lock time.
+ * One transaction, so a database never keeps a trigger without its table; a
+ * failure (another writer holding the lock) leaves both for the next start.
+ * Dropping 1.5 million indexed programmes took 30 ms: the pages go to the
+ * freelist and the next import reuses them.
+ */
+function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
+    try {
+        const leftovers = sqliteDb
+            .prepare(
+                `SELECT type, name FROM sqlite_master
+                 WHERE (type = 'table' AND name = 'epg_programs_fts')
+                    OR (type = 'trigger' AND name IN
+                        ('epg_programs_ai', 'epg_programs_ad', 'epg_programs_au'))`
+            )
+            .all() as { type: string; name: string }[];
+        if (leftovers.length === 0) return;
+        sqliteDb
+            .transaction(() => {
+                // Triggers first: one left without its table fails every
+                // programme write.
+                for (const { type, name } of leftovers) {
+                    if (type === 'trigger')
+                        sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
+                }
+                sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
+            })
+            .immediate();
+    } catch (error) {
+        console.warn('[DB] Dropping the unused EPG programme index failed:', error);
+    }
+}
+
+/**
  * Run migrations that may fail if already applied
  */
 function runMigrations(sqliteDb: Database.Database): void {
+    dropEpgProgrammeFts(sqliteDb);
     widenTmdbMetadataMediaTypeCheck(sqliteDb);
     cleanupLegacyTmdbSearchCache(sqliteDb);
     ensureDownloadsPauseResumeSchema(sqliteDb);

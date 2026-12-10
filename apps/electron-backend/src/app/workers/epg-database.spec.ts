@@ -528,7 +528,6 @@ describe('EpgDatabase', () => {
             'Annotated Zone Archive',
         ]);
         expect(result.repeatKeptProgrammeIds).toBe(true);
-        expect(result.ftsIntegrityOk).toBe(true);
     }, 30000);
 });
 

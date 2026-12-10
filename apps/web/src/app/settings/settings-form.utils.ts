@@ -26,6 +26,7 @@ import {
     normalizeSystemTheme,
     normalizeThemeAccent,
     Settings,
+    CollectionScopeSetting,
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
@@ -133,6 +134,7 @@ export function createSettingsForm(
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
+        collectionScope: 'switch' as CollectionScopeSetting,
         ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
@@ -293,6 +295,8 @@ export function createSettingsFromFormValue(
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        collectionScope:
+            value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:

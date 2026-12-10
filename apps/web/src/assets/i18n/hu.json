@@ -450,6 +450,7 @@
         "COVERS": "Borítók",
         "CARD_STARTUP": "Indítás",
         "CARD_CHANNELS": "Csatornák",
+        "CARD_COLLECTIONS": "Kedvencek és előzmények",
         "CARD_PLAYER": "Lejátszó",
         "CARD_WATCHING": "Megtekintés",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Az asztali alkalmazásban maradjon látható a munkaterület alján a külső lejátszó állapotsávja.",
         "STRIP_COUNTRY_PREFIX": "Ország- és csoportelőtagok eltávolítása a csatornanevekből",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Eltávolítja az élő csatornák nevéből az olyan ország- vagy csoportelőtagokat, mint az „US | ” vagy az „UK - ”.",
+        "COLLECTION_SCOPE": "Források a kedvencekben és az előzményekben",
+        "COLLECTION_SCOPE_DESCRIPTION": "A Kedvencek, a Nemrég megtekintett és a Megtekintett mindig minden forrást mutathat, vagy amíg egy forrás nyitva van, „Ez a forrás / Minden forrás” kapcsolót kínálhat a fejlécben.",
+        "COLLECTION_SCOPE_ALL": "Mindig minden forrás",
+        "COLLECTION_SCOPE_SWITCH": "Kapcsoló a fejlécben",
         "VERSION_DESCRIPTION": "Az alkalmazás jelenlegi verziója",
         "ABOUT_SUBTITLE": "Verzióadatok, a projekt hivatkozásai és az IPTVnator támogatási lehetőségei.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Beágyazott MPV-futtatókörnyezet",
@@ -1024,6 +1029,8 @@
             "EXIT_FULLSCREEN": "Kilépés a teljes képernyős módból",
             "CHANNEL_LIST": "Csatornalista",
             "HIDE_CHANNEL_LIST": "Csatornalista elrejtése",
+            "SHOW_TIMELINE": "Műsor-idővonal megjelenítése",
+            "SHOW_LIST": "Csatornalista megjelenítése",
             "EPISODE_LIST": "Epizódlista",
             "HIDE_EPISODE_LIST": "Epizódlista elrejtése",
             "SEARCH_CHANNELS": "Csatornák keresése",
@@ -2061,6 +2068,7 @@
             "HIDE_LISTS": "Listák elrejtése",
             "NEW_LIST": "Új lista",
             "NEW_LIST_ELLIPSIS": "Új lista…",
+            "ADD_TO_LIST": "Hozzáadás listához",
             "NEW_LIST_SUBTITLE": "Az új lista üres lesz",
             "ALL_MOVIES": "Összes film",
             "ALL_SERIES": "Összes sorozat",
@@ -2077,7 +2085,7 @@
             "NAME_TOO_LONG": "A lista neve legfeljebb 100 karakter lehet.",
             "SAVE_FAILED": "Nem sikerült menteni a lista módosításait. Próbáld újra.",
             "EMPTY_LIST": "Ez a lista még üres",
-            "EMPTY_LIST_HINT": "Címeket a poszter könyvjelző gombjával adhatsz hozzá."
+            "EMPTY_LIST_HINT": "Címeket a poszter ⋮ menüjének „Hozzáadás listához” pontjával adhatsz hozzá."
         },
         "FAVORITES_ONLY": "Csak kedvencek",
         "SORT_CUSTOM": "Egyéni sorrend",
@@ -2436,7 +2444,8 @@
             "NO_ITEMS_BODY": "Bármely csatorna, film vagy sorozat szív ikonjával felveheti a tartalmat a kedvencei közé.",
             "PLAYLIST_EMPTY_TITLE": "Ebben a lejátszási listában nincs kedvenc",
             "PLAYLIST_EMPTY_BODY": "Lehet, hogy a többi listában van. Váltson az Összes lejátszási lista nézetre a megtekintésükhöz.",
-            "UNKNOWN_CHANNEL": "Ismeretlen"
+            "UNKNOWN_CHANNEL": "Ismeretlen",
+            "ITEM_ACTIONS": "További műveletek: {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Megnézve",

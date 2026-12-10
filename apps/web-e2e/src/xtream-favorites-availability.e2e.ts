@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import { configureLiveFormat } from './xtream-live-format.fixture';
@@ -391,9 +392,7 @@ test('@xtream @collections removing a readable favorite during failed restore su
         .locator('app-content-card')
         .filter({ hasText: 'Readable saved movie' });
     await expect(card).toBeVisible();
-    await card
-        .getByRole('button', { name: 'Remove from favorites', exact: true })
-        .click();
+    await removeCollectionCard(page, card);
     await expect(card).toHaveCount(0);
     await page.goto('/workspace/settings/backup');
     const download = page.waitForEvent('download');
@@ -1068,9 +1067,12 @@ test('@xtream @collections sparse detail hearts cannot delete a retained conflic
     await expect(
         page.getByRole('button', { name: 'Older saved original', exact: true })
     ).toBeVisible();
-    await page
-        .getByRole('button', { name: 'Remove from favorites', exact: true })
-        .click();
+    await removeCollectionCard(
+        page,
+        page.locator('app-content-card').filter({
+            hasText: 'Older saved original',
+        })
+    );
     // Removal awaits the identity lookup and lazy write module. Verify the
     // persisted result after it settles, then confirm that the card is gone.
     await expect

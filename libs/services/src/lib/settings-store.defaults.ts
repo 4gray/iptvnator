@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS = {
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,
+    collectionScope: 'switch',
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,

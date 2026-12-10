@@ -308,7 +308,6 @@ export class EpgDatabase {
     }
 
     private prepareProgramInsert(upsert: boolean): BetterSqlite3.Statement {
-        // Upsert fires the normal update triggers for the FTS index.
         return this.db.prepare(
             upsert
                 ? `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)

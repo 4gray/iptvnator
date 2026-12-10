@@ -450,6 +450,7 @@
         "COVERS": "Capas",
         "CARD_STARTUP": "Arranque",
         "CARD_CHANNELS": "Canais",
+        "CARD_COLLECTIONS": "Favoritos e histórico",
         "CARD_PLAYER": "Leitor",
         "CARD_WATCHING": "Visualização",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantém a barra de estado do leitor externo visível na parte inferior do espaço de trabalho no computador.",
         "STRIP_COUNTRY_PREFIX": "Remover prefixos de país dos nomes dos canais",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Remove prefixos de país/grupo como \"US | \" ou \"UK - \" dos nomes dos canais em direto em toda a aplicação.",
+        "COLLECTION_SCOPE": "Fontes nos Favoritos e histórico",
+        "COLLECTION_SCOPE_DESCRIPTION": "Os Favoritos, Vistos recentemente e Vistos podem mostrar sempre todas as fontes ou, enquanto uma fonte estiver aberta, oferecer no cabeçalho um seletor «Esta fonte / Todas as fontes».",
+        "COLLECTION_SCOPE_ALL": "Sempre todas as fontes",
+        "COLLECTION_SCOPE_SWITCH": "Seletor no cabeçalho",
         "VERSION_DESCRIPTION": "Versão atual da aplicação",
         "ABOUT_SUBTITLE": "Versão, links do projeto e formas de apoiar o IPTVnator.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Ambiente de execução do MPV integrado",
@@ -1024,6 +1029,8 @@
             "EXIT_FULLSCREEN": "Sair do ecrã inteiro",
             "CHANNEL_LIST": "Lista de canais",
             "HIDE_CHANNEL_LIST": "Ocultar lista de canais",
+            "SHOW_TIMELINE": "Mostrar cronologia da programação",
+            "SHOW_LIST": "Mostrar lista de canais",
             "EPISODE_LIST": "Lista de episódios",
             "HIDE_EPISODE_LIST": "Ocultar lista de episódios",
             "SEARCH_CHANNELS": "Pesquisar canais",
@@ -2061,6 +2068,7 @@
             "HIDE_LISTS": "Ocultar listas",
             "NEW_LIST": "Nova lista",
             "NEW_LIST_ELLIPSIS": "Nova lista…",
+            "ADD_TO_LIST": "Adicionar a uma lista",
             "NEW_LIST_SUBTITLE": "A nova lista ficará vazia",
             "ALL_MOVIES": "Todos os filmes",
             "ALL_SERIES": "Todas as séries",
@@ -2077,7 +2085,7 @@
             "NAME_TOO_LONG": "O nome da lista pode ter no máximo 100 caracteres.",
             "SAVE_FAILED": "Não foi possível guardar as alterações da lista. Tente novamente.",
             "EMPTY_LIST": "Esta lista ainda está vazia",
-            "EMPTY_LIST_HINT": "Adicione títulos com o botão de marcador num cartaz."
+            "EMPTY_LIST_HINT": "Adicione títulos com \"Adicionar a uma lista\" no menu ⋮ de um cartaz."
         },
         "FAVORITES_ONLY": "Apenas favoritos",
         "SORT_CUSTOM": "Ordem personalizada",
@@ -2436,7 +2444,8 @@
             "NO_ITEMS_BODY": "Toca no ícone de coração de qualquer canal, filme ou série para o guardar aqui.",
             "PLAYLIST_EMPTY_TITLE": "Sem favoritos nesta playlist",
             "PLAYLIST_EMPTY_BODY": "As tuas outras playlists podem ter alguns. Muda para Todas as playlists para os veres.",
-            "UNKNOWN_CHANNEL": "Canal desconhecido"
+            "UNKNOWN_CHANNEL": "Canal desconhecido",
+            "ITEM_ACTIONS": "Mais ações para {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Vistos",

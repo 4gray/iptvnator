@@ -1,0 +1,13 @@
+@use '../../../../../../../ui/styles/content-grid' as grid;
+
+// Sits over the poster's top corner like the dashboard rail's card menu.
+:host {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 1;
+}
+
+.card-actions {
+    @include grid.card-action-trigger;
+}

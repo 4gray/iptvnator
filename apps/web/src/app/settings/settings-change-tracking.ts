@@ -13,6 +13,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     startupBehavior: 'general',
     startupWindowMode: 'general',
     stripCountryPrefix: 'general',
+    collectionScope: 'general',
     portalConnectivityGuard: 'general',
     player: 'playback',
     streamFormat: 'playback',
