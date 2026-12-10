@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { AppDatabase } from '../database.types';
 import { globalSearch } from './content.operations';
 import { migrateAppPlaylists } from './playlist-migration.operations';
+import { writePlaylistRow } from './playlist-payload.operations';
 import {
     deleteAllPlaylists,
     deletePlaylist,
@@ -198,6 +199,24 @@ describe('M3U playlist documents outside the playlists row', () => {
         expect(
             sqlite.prepare('SELECT playlist_id FROM playlist_payloads').all()
         ).toEqual([{ playlist_id: 'other' }]);
+    });
+
+    it('leaves the stored document alone when a row carries none', async () => {
+        await upsertAppPlaylist(db, m3u());
+        const document = stored('list').moved;
+
+        db.transaction((tx) =>
+            writePlaylistRow(
+                tx,
+                { id: 'list', name: 'Renamed', type: 'm3u-file' },
+                { name: 'Renamed' }
+            )
+        );
+
+        expect(stored('list')).toEqual({ inline: null, moved: document });
+        expect(
+            sqlite.prepare("SELECT name FROM playlists WHERE id = 'list'").get()
+        ).toEqual({ name: 'Renamed' });
     });
 
     it('removes every document with all playlists', async () => {

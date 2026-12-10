@@ -393,7 +393,17 @@ async function main() {
             closeDatabase();
         }
     }
-    await assertPlaylistPayloadMove(databasePath);
+    await assertPlaylistPayloadMove(
+        () => {
+            const sqlite = new Database(databasePath);
+            sqlite.pragma('foreign_keys = ON');
+            return sqlite;
+        },
+        async () => {
+            await initDatabase();
+            closeDatabase();
+        }
+    );
     assert.deepEqual(
         warnings,
         [],

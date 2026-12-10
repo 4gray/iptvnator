@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import Database from 'better-sqlite3';
-import { closeDatabase, initDatabase } from '../connection';
+import type Database from 'better-sqlite3';
 import { reconcilePlaylistPayloadTable } from '../playlist-payloads-table';
 
 function playlistsWithoutPayload(sqlite: Database.Database) {
@@ -16,6 +15,19 @@ function playlistsWithoutPayload(sqlite: Database.Database) {
         .all();
 }
 
+/**
+ * Rows compared by value. Strict deep equality also compares prototypes,
+ * and rows built by the native module inside a Jest sandbox do not always
+ * share the sandbox's `Object.prototype`.
+ */
+function assertSameRows(
+    actual: unknown,
+    expected: unknown,
+    message?: string
+): void {
+    assert.equal(JSON.stringify(actual), JSON.stringify(expected), message);
+}
+
 const documents = (sqlite: Database.Database) =>
     sqlite
         .prepare(
@@ -29,15 +41,16 @@ const documents = (sqlite: Database.Database) =>
 /**
  * The desktop app's step after `initDatabase()`: an upgraded profile's M3U
  * document moves to `playlist_payloads`, nothing else in the row changes,
- * and later starts find nothing left to do.
+ * and later starts find nothing left to do. `open` returns a connection to
+ * the profile; `restart` runs the next start's initialization.
  */
 export async function assertPlaylistPayloadMove(
-    databasePath: string
+    open: () => Database.Database,
+    restart: () => Promise<void>
 ): Promise<void> {
-    await initDatabase();
-    closeDatabase();
-    const sqlite = new Database(databasePath);
-    sqlite.pragma('foreign_keys = ON');
+    await restart();
+    const sqlite = open();
+    let moved: ReturnType<typeof documents>;
     try {
         const before = documents(sqlite);
         const m3u = before.find(({ id }) => id === 'm3u');
@@ -48,7 +61,7 @@ export async function assertPlaylistPayloadMove(
             reconcilePlaylistPayloadTable(sqlite, true),
             m3u ? 'moved' : 'unchanged'
         );
-        assert.deepEqual(
+        assertSameRows(
             documents(sqlite),
             before.map((row) =>
                 row.id === 'm3u'
@@ -57,29 +70,27 @@ export async function assertPlaylistPayloadMove(
             ),
             'only the M3U document moves'
         );
-        assert.deepEqual(playlistsWithoutPayload(sqlite), columnsBefore);
+        assertSameRows(playlistsWithoutPayload(sqlite), columnsBefore);
         assert.equal(reconcilePlaylistPayloadTable(sqlite, true), 'unchanged');
-        assert.deepEqual(sqlite.pragma('foreign_key_check'), violations);
-        assert.deepEqual(sqlite.pragma('integrity_check'), [
+        assertSameRows(sqlite.pragma('foreign_key_check'), violations);
+        assertSameRows(sqlite.pragma('integrity_check'), [
             { integrity_check: 'ok' },
         ]);
-        const moved = documents(sqlite);
-        sqlite.close();
-
-        // The next start's migrations (payload-last rebuild included) keep it.
-        await initDatabase();
-        closeDatabase();
-        const restarted = new Database(databasePath);
-        try {
-            assert.deepEqual(documents(restarted), moved);
-            assert.equal(
-                reconcilePlaylistPayloadTable(restarted, true),
-                'unchanged'
-            );
-        } finally {
-            restarted.close();
-        }
+        moved = documents(sqlite);
     } finally {
-        if (sqlite.open) sqlite.close();
+        sqlite.close();
+    }
+
+    // The next start's migrations (payload-last rebuild included) keep it.
+    await restart();
+    const restarted = open();
+    try {
+        assertSameRows(documents(restarted), moved);
+        assert.equal(
+            reconcilePlaylistPayloadTable(restarted, true),
+            'unchanged'
+        );
+    } finally {
+        restarted.close();
     }
 }

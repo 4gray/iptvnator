@@ -1,4 +1,8 @@
 import Database from 'better-sqlite3';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { assertPlaylistPayloadMove } from './testing/playlist-payload-move-assertions';
 import {
     PLAYLIST_PAYLOADS_TABLE_SQL,
     isPlaylistPayloadTableEnabled,
@@ -114,6 +118,63 @@ describe('playlist_payloads', () => {
 
         sqlite.exec('DROP TABLE playlist_payloads');
         expect(reconcilePlaylistPayloadTable(sqlite, true)).toBe('failed');
+    });
+
+    it.each([
+        [
+            'with',
+            "INSERT INTO playlists VALUES ('m3u', 'Synthetic', 'm3u-url', '[]', '{\"list\":\"m3u\"}')",
+        ],
+        ['without', "DELETE FROM playlists WHERE type LIKE 'm3u-%'"],
+    ])(
+        'passes the upgrade assertions %s an M3U document',
+        async (_label, prepare) => {
+            const directory = mkdtempSync(join(tmpdir(), 'payload-move-'));
+            const filename = join(directory, 'synthetic.db');
+            try {
+                await sqlite.backup(filename);
+                const seeded = new Database(filename);
+                seeded.exec(
+                    "UPDATE playlists SET payload = NULL WHERE type LIKE 'm3u-%'"
+                );
+                seeded.exec(prepare);
+                seeded.close();
+                const restart = jest.fn(async () => undefined);
+
+                await assertPlaylistPayloadMove(() => {
+                    const connection = new Database(filename);
+                    connection.pragma('foreign_keys = ON');
+                    return connection;
+                }, restart);
+
+                expect(restart).toHaveBeenCalledTimes(2);
+            } finally {
+                rmSync(directory, { recursive: true, force: true });
+            }
+        }
+    );
+
+    it('uses the environment by default and survives a non-Error failure', () => {
+        const env = { ...process.env };
+        delete env['IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE'];
+        jest.replaceProperty(process, 'env', env);
+        expect(isPlaylistPayloadTableEnabled()).toBe(true);
+        expect(storesPayloadExternally('m3u-file')).toBe(true);
+        expect(reconcilePlaylistPayloadTable(sqlite)).toBe('moved');
+
+        const warn = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
+        const broken = {
+            prepare: () => {
+                throw 'synthetic';
+            },
+        } as unknown as Database.Database;
+        expect(reconcilePlaylistPayloadTable(broken, true)).toBe('failed');
+        expect(warn).toHaveBeenCalledWith(
+            '[DB] playlist document reconcile failed:',
+            'unknown error'
+        );
     });
 
     it('is controlled by the kill switch and applies to M3U types only', () => {
