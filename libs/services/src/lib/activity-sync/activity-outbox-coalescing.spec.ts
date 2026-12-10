@@ -113,6 +113,36 @@ const positions = (pending: ActivityPendingOperation[]) =>
             : operation.kind
     );
 
+/** Recreates the shape written before coalescing: one queued checkpoint per five seconds. */
+async function queueLegacyCheckpoints(h: ReturnType<typeof harness>) {
+    const entry = await h.record();
+    await h.store.mutate(entry.address, (current) => {
+        const template = current!.pending[0];
+        if (template.operation.kind !== 'checkpoint')
+            throw new Error('Expected a checkpoint');
+        let state = current!.state;
+        const pending = [...current!.pending];
+        for (let index = 1; index <= 400; index++) {
+            const operation: ActivityOperation = {
+                ...template.operation,
+                operationId: `legacy-${index}`,
+                sequence: template.operation.sequence + index,
+                resume: {
+                    ...template.operation.resume,
+                    positionSeconds: 5 + index,
+                },
+            };
+            state = applyActivityOperation(state, operation).state;
+            pending.push({
+                ...template,
+                operation,
+                deliveryLease: { owner: 'previous-run', expiresAt: 0 },
+            });
+        }
+        return { ...current!, state, pending };
+    });
+}
+
 describe('activity outbox coalescing', () => {
     it('keeps one trailing checkpoint per playback and every other intent in order', () => {
         const queue = [
@@ -241,33 +271,7 @@ describe('activity outbox coalescing', () => {
         await first.flush();
         h.offline(true);
         await first.save('source', movie(5));
-        // Recreate the legacy shape: one queued checkpoint per five seconds.
-        const entry = await h.record();
-        await h.store.mutate(entry.address, (current) => {
-            const template = current!.pending[0];
-            if (template.operation.kind !== 'checkpoint')
-                throw new Error('Expected a checkpoint');
-            let state = current!.state;
-            const pending = [...current!.pending];
-            for (let index = 1; index <= 400; index++) {
-                const operation: ActivityOperation = {
-                    ...template.operation,
-                    operationId: `legacy-${index}`,
-                    sequence: template.operation.sequence + index,
-                    resume: {
-                        ...template.operation.resume,
-                        positionSeconds: 5 + index,
-                    },
-                };
-                state = applyActivityOperation(state, operation).state;
-                pending.push({
-                    ...template,
-                    operation,
-                    deliveryLease: { owner: 'previous-run', expiresAt: 0 },
-                });
-            }
-            return { ...current!, state, pending };
-        });
+        await queueLegacyCheckpoints(h);
         expect((await h.record()).record.pending).toHaveLength(401);
 
         const restarted = h.client();
@@ -285,5 +289,25 @@ describe('activity outbox coalescing', () => {
             h.states.get(activityAddressKey(delivered.address))?.resume
                 ?.positionSeconds
         ).toBe(405);
+    });
+
+    it('retries the compaction after a storage failure', async () => {
+        const h = harness();
+        const first = h.client();
+        await first.begin('source', movie(0));
+        await first.flush();
+        h.offline(true);
+        await first.save('source', movie(5));
+        await queueLegacyCheckpoints(h);
+        const restarted = h.client();
+        jest.spyOn(h.store, 'entries').mockRejectedValueOnce(
+            new Error('storage busy')
+        );
+
+        await restarted.flush();
+        expect((await h.record()).record.pending).toHaveLength(401);
+
+        await restarted.flush();
+        expect((await h.record()).record.pending).toHaveLength(2);
     });
 });
