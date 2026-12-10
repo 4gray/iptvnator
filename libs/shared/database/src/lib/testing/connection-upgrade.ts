@@ -8,6 +8,7 @@ import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
 import { assertEpgAliasUpgradePreservesRows } from './epg-alias-upgrade-assertions';
 import { assertEpgProgrammeFtsRemoved } from './epg-programme-fts-removal-assertions';
 import { verifyCurrentSchema } from './current-schema-verification';
+import { assertPlaylistPayloadMove } from './playlist-payload-move-assertions';
 
 const tables = [
     'playlists',
@@ -392,6 +393,17 @@ async function main() {
             closeDatabase();
         }
     }
+    await assertPlaylistPayloadMove(
+        () => {
+            const sqlite = new Database(databasePath);
+            sqlite.pragma('foreign_keys = ON');
+            return sqlite;
+        },
+        async () => {
+            await initDatabase();
+            closeDatabase();
+        }
+    );
     assert.deepEqual(
         warnings,
         [],

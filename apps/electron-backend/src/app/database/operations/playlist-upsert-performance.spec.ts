@@ -22,8 +22,13 @@ function createDatabaseMock(runImplementation: () => unknown = () => ({})) {
     const values = jest.fn(() => ({ onConflictDoUpdate }));
     const insert = jest.fn(() => ({ values }));
 
+    const transaction = jest.fn(
+        (write: (tx: { insert: typeof insert }) => unknown) => write({ insert })
+    );
+
     return {
-        db: { insert } as unknown as AppDatabase,
+        db: { insert, transaction } as unknown as AppDatabase,
+        transaction,
         insert,
         onConflictDoUpdate,
         run,
@@ -46,13 +51,16 @@ describe('app playlist upsert performance boundaries', () => {
         jest.restoreAllMocks();
     });
 
-    it('keeps the default path free of phase hooks and executes one autocommit run', async () => {
-        const { db, run } = createDatabaseMock();
+    it('keeps the default path free of phase hooks and writes the row and its document in one transaction', async () => {
+        const { db, insert, run, transaction } = createDatabaseMock();
 
         await expect(upsertAppPlaylist(db, playlist)).resolves.toEqual({
             success: true,
         });
-        expect(run).toHaveBeenCalledTimes(1);
+        expect(transaction).toHaveBeenCalledTimes(1);
+        // The playlists row, then the M3U document in playlist_payloads.
+        expect(insert).toHaveBeenCalledTimes(2);
+        expect(run).toHaveBeenCalledTimes(2);
     });
 
     it('separates row/JSON serialization from SQLite without rescanning the payload for metadata', async () => {
@@ -96,6 +104,6 @@ describe('app playlist upsert performance boundaries', () => {
             },
         ]);
         expect(byteLength).not.toHaveBeenCalled();
-        expect(run).toHaveBeenCalledTimes(1);
+        expect(run).toHaveBeenCalledTimes(2);
     });
 });

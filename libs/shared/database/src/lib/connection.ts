@@ -7,6 +7,7 @@ import {
     ensurePlaylistsPayloadLast,
     playlistsTableSql,
 } from './playlists-table';
+import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
 import {
     ensureDurableFavorites,
     favoritesTableSql,
@@ -153,6 +154,7 @@ const RECORDINGS_INDEX_STATEMENTS = [
 
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
+    PLAYLIST_PAYLOADS_TABLE_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,

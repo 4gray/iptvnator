@@ -454,14 +454,67 @@ it never retries through another authority.
 Measured on synthetic playlists (Apple Silicon): recording one watched channel
 took about 55 / 219 / 1410 ms for 5,000 / 20,000 / 100,000 channels on the
 full path, most of it four structured clones of the playlist across the
-renderer, main and worker. The compact write takes 14 / 52 / 272 ms, all of it
-in the worker. It is not constant: SQLite rewrites the whole row, including
-the `payload` column, when any column of it changes (the same holds for
-compact favorites). Removing that cost means storing the payload outside the
-`playlists` row, which is a schema migration and a separate decision.
+renderer, main and worker. With the document still in the row the compact
+write took 14 / 52 / 272 ms, all of it in the worker, because SQLite rewrote
+the whole row; since the document moved to `playlist_payloads` (next section)
+the write no longer depends on the playlist size.
 
 `IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY=1` at Electron launch disables the
 capability and restores the full path. Remove within two releases.
+## M3U document storage (Electron)
+
+On the desktop app an M3U playlist's document (its channels) is stored in
+`playlist_payloads`, one row per playlist, not in `playlists.payload`. SQLite
+rewrites a whole row, overflow pages included, when any column of it changes,
+so with the document in the row every favorite, history or metadata write
+cost as much as rewriting the playlist. Xtream and Stalker documents are
+small and stay in the column, where `json_*` SQL reads and changes them; the
+self-hosted server keeps every document in the column.
+
+- Writers: `writePlaylistRow` / `upsertPlaylistDocument`
+  (`playlist-payload.operations.ts`) write the row and the document in one
+  transaction. Whole-document upserts and the legacy IndexedDB import go
+  through them.
+- Readers: `selectPlaylistRows` and `storedPlaylistPayload` resolve the
+  document from the column first, then the table: an M3U row holds a
+  document only before the move, or when an older release wrote one after
+  it, and that one is newer. Full playlist reads, favorite channel
+  resolution and the M3U global search use them, and
+  `readStandaloneSources` does the same for the retained original profile.
+  A new reader of an M3U document must do the same; `playlists.payload`
+  alone is NULL for M3U rows.
+- Startup: `reconcilePlaylistPayloadTable` runs after `initDatabase()` in the
+  main process and moves any document found in an M3U row into the table.
+  Contract and downgrade behavior:
+  [database README](../../libs/shared/database/README.md#upgrade-compatibility-and-migrations).
+
+Measured on synthetic playlists (Apple Silicon, Electron as Node, median),
+with the document in the row and in the table:
+
+| Channels | Document | Favorite write (`DB_MUTATE_M3U_FAVORITES`) | Whole upsert | Whole read |
+| --- | --- | --- | --- | --- |
+| 5,000 | 2.8 MB | 6.8 ms -> 0.08 ms | 5 -> 6 ms | 4 -> 4 ms |
+| 20,000 | 11.4 MB | 25 ms -> 0.10 ms | 27 -> 22 ms | 14 -> 19 ms |
+| 100,000 | 57.3 MB | 194 ms -> 0.07 ms | 106 -> 107 ms | 99 -> 87 ms |
+
+In the app (`journeys-m3u-favorites`, same machine, p50 of five iterations,
+adding one favorite; "row" is the same build with the kill switch):
+
+| Channels | Write handler | Click to last database call | WAL per mutation |
+| --- | --- | --- | --- |
+| 1,000 | 2.9 -> 2.2 ms | 14.9 -> 13.2 ms | 0.5 MB -> 4 KB |
+| 10,000 | 18.5 -> 8.0 ms | 40.0 -> 29.2 ms | 5.0 MB -> 4 KB |
+| 50,000 | 89.1 -> 33.0 ms | 168.6 -> 104.4 ms | 25.0 MB -> 4 KB |
+| 100,000 | 188.5 -> 70.0 ms | 377.1 -> 224.7 ms | 50.0 MB -> 4 KB |
+
+What remains scales with the playlist because every mutation is followed by
+`DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`, which parses the whole document in
+the worker; the write waits behind such a read. That read is the next
+bottleneck, not the write.
+
+`IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
+documents in the row and skips the move; documents already moved stay
+readable. Remove within two releases.
 
 ## Playlist Refresh And Startup Auto-Update (Electron)
 

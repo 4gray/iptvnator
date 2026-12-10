@@ -2,6 +2,7 @@ import { dialog } from 'electron';
 import {
     hasPendingContentTitleFtsBuild,
     initDatabase,
+    reconcilePlaylistPayloadTable,
 } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import {
@@ -25,7 +26,13 @@ import {
  */
 export async function finishStartupAfterFirstLoad(): Promise<void> {
     await openDatabaseAtStartup({
-        initDatabase,
+        // After the schema migrations: M3U documents leave the playlists
+        // row (never throws; readers accept either location meanwhile).
+        initDatabase: async () => {
+            const database = await initDatabase();
+            reconcilePlaylistPayloadTable(database.$client);
+            traceStartupPhase('playlist-payload-table:done');
+        },
         recoveryPasses: [
             async () => {
                 await resetStaleDownloads();

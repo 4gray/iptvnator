@@ -89,6 +89,55 @@ describe('read-only import from an original SQLite profile', () => {
         expect(readFileSync(filename)).toEqual(original);
     });
 
+    it('reads an M3U document the desktop app moved out of the playlists row', () => {
+        mkdirSync(join(directory, 'databases'));
+        const sqlite = new Database(filename);
+        sqlite.exec(
+            'CREATE TABLE playlists (id TEXT PRIMARY KEY, name TEXT, type TEXT, favorites TEXT, payload TEXT)'
+        );
+        sqlite.exec(
+            'CREATE TABLE playlist_payloads (playlist_id TEXT PRIMARY KEY, payload TEXT NOT NULL)'
+        );
+        const document = (name: string) =>
+            JSON.stringify({
+                playlist: {
+                    header: { raw: '#EXTM3U' },
+                    items: [
+                        { raw: `#EXTINF:-1,${name}\nhttps://media.test/one` },
+                    ],
+                },
+            });
+        const playlist = sqlite.prepare(
+            "INSERT INTO playlists VALUES (?, 'Original text', 'm3u-text', '[]', ?)"
+        );
+        playlist.run('moved', null);
+        // Written by an older release after the move: the row is newer.
+        playlist.run('refreshed', document('Refreshed'));
+        const moved = sqlite.prepare(
+            'INSERT INTO playlist_payloads VALUES (?, ?)'
+        );
+        moved.run('moved', document('Moved'));
+        moved.run('refreshed', document('Stale'));
+        sqlite.close();
+
+        const rows = readStandaloneSources(Database);
+
+        expect(
+            rows.map(
+                (row) =>
+                    (
+                        sourceFromPlaylist(row as unknown as Playlist) as {
+                            rawM3u?: string;
+                        }
+                    ).rawM3u
+            )
+        ).toEqual([
+            '#EXTM3U\n#EXTINF:-1,Moved\nhttps://media.test/one',
+            '#EXTM3U\n#EXTINF:-1,Refreshed\nhttps://media.test/one',
+        ]);
+        expect(rows[0]).not.toHaveProperty('movedPayload');
+    });
+
     it('does not create an empty database when there is no original profile', () => {
         expect(readStandaloneSources(Database)).toEqual([]);
         expect(existsSync(filename)).toBe(false);

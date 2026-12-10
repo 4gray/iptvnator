@@ -10,4 +10,5 @@ export * from './lib/path-utils';
 export * from './lib/connection-observer';
 export * from './lib/epg-start-index';
 export * from './lib/app-playlist';
+export * from './lib/playlist-payloads-table';
 export { RECENTLY_VIEWED_CHRONOLOGY } from './lib/recent-history-order';

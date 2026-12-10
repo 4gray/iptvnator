@@ -195,6 +195,37 @@ playlists) are guarded in `runMigrations()`, and measured weekly by the
   before `payload` and to
   `COLUMN_MIGRATION_STATEMENTS`, and the rebuild moves it on the next start.
 
+The desktop app stores an M3U playlist's document in `playlist_payloads`
+(`src/lib/playlist-payloads-table.ts`; one row per playlist, foreign key to
+`playlists` with `ON DELETE CASCADE`), because SQLite rewrites a whole row
+when any column changes: with a 57 MB document in the row, adding a favorite
+took 194 ms, and takes 0.07 ms without it. `createTables()` creates the
+table for every runtime. `reconcilePlaylistPayloadTable()` is not part of
+`runMigrations()`: the Electron main process calls it after `initDatabase()`,
+and the self-hosted server never does, so its documents stay in
+`playlists.payload`, as do Xtream and Stalker documents everywhere.
+
+- The move copies each M3U row's `payload` into the table and sets the column
+  to NULL in one transaction. It probes first, so later starts pay one read.
+  Moving 71 MB of documents took about 0.5 s; the freed pages are reused, the
+  file does not shrink.
+- A failure (a lock held by another writer) rolls back, is logged with the
+  error message only, and leaves the move for the next start. Readers accept
+  either location, the column first.
+- Downgrade: an older release reads only the column, so it shows a moved M3U
+  playlist without channels until that playlist is refreshed or the newer
+  release is started again; nothing is deleted. A document the older release
+  writes into the column is newer than the copy in the table: readers use
+  it at once, and it replaces the copy on the next move.
+- `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` skips the move and writes
+  documents to the column again; a table copy that a column document
+  supersedes is dropped at start.
+- `src/lib/playlist-payloads-table.spec.ts` covers the move on real SQLite.
+  The historical upgrade cases (`src/lib/testing/playlist-payload-move-assertions.ts`)
+  run it after each upgraded and fresh schema: only the M3U document moves,
+  every other playlist column is unchanged, foreign keys and integrity hold,
+  and the next `initDatabase()` (payload-last rebuild included) keeps it.
+
 The #1580 index-ordering fix is included in 0.24 through PR #1550.
 `src/lib/connection-upgrades.spec.ts` exercises `initDatabase()` with real
 SQLite under the Electron runtime, using fresh-install schema snapshots from

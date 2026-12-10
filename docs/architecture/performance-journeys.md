@@ -693,7 +693,7 @@ too. A spec test scans the generator sources for `Date.now`, `new Date()`,
 | Rows                 | Default spec                                                                                                                                                                            |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `playlists`          | 182: 120 Xtream portals, 22 Stalker portals (three live favorites and one recent item each in the row's JSON columns), 40 M3U sources                                                   |
-| M3U payloads         | 4 sources of 30,000 channels and 36 of 2,000 (192,000 channels, about 86 MB of `payload` JSON); every third source has two favorite channels, so the dashboard parses its payload       |
+| M3U payloads         | 4 sources of 30,000 channels and 36 of 2,000 (192,000 channels, about 86 MB of JSON in `playlist_payloads`, where the desktop app keeps M3U documents); every third source has two favorite channels, so the dashboard parses its payload |
 | `categories`         | 130 per portal (60 live, 40 movies, 30 series), 15,600 in all                                                                                                                           |
 | `content`            | 20,000 per portal, split 20/60/20 live/movie/series over the type's categories: 2,400,000 rows, each through the title FTS triggers                                                     |
 | `favorites`          | 300 durable favorites (live, movie, series in turn) with `content_id` resolved, over the portals                                                                                        |
@@ -2118,6 +2118,9 @@ connection, then restarts to verify durability. Default: one warm-up and
 five measured iterations per size. `IPTVNATOR_M3U_FAVORITES_SIZE=1000` and
 `IPTVNATOR_JOURNEY_MEASURED_ITERATIONS=1` select a smoke run; its results are
 not the full baseline.
+`IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` runs the same build with M3U
+documents kept in the playlists row; each iteration records it as
+`evidence.payloadTableKillSwitch`.
 
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either
