@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "0a5c3fb5836d3d84e4afbd4661d8a0d4a2e6400611080cdf516aeaea69b6edca",
+    "digest": "bc8f6df2800abc125575a878d58df4407dc3737cdcb771c692b8e3cff9ef0a61",
     "changelogPrepared": true
   },
   "entries": [
@@ -763,6 +763,23 @@
       "screenshot": null,
       "notePath": ".changes/epg-midnight-live-focus.md",
       "unavailableFields": []
+    },
+    {
+      "id": "note:epg-now-playing-visible-rows.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Channel lists now load \"now playing\" titles only for the rows on screen instead\nof the whole playlist, so opening and refreshing a list with thousands of\nchannels is much lighter. Rows scrolled into view fill in a moment later.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ab5ffefa4d14b6c3cdae3bebc6e564a198dd4941"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-now-playing-visible-rows.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
     },
     {
       "id": "note:epg-queue-divider.md",

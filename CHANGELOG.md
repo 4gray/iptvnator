@@ -23,7 +23,7 @@ IPTVnator 0.26 brings multiview to the desktop player, folders and lists for you
 - **TV apps.** The LG and Samsung TV apps no longer need a home server, keep lists on the TV, show an Up next card and are easier to read from the sofa. Android TV and Fire TV can try an experimental native player.
 - **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel, and give each person in the household their own profile.
 
-The changelog records **62 feature entries, 162 fixes and 13 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
+The changelog records **62 feature entries, 162 fixes and 14 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
 
 [Release blog and screenshots](https://4gray.github.io/iptvnator/blog/v0-26-release-notes/) · [Full changelog](https://github.com/4gray/iptvnator/blob/v0.26.0/CHANGELOG.md#0260-2026-12-10)
 
@@ -267,6 +267,7 @@ The changelog records **62 feature entries, 162 fixes and 13 performance improve
 - **database** — Upgrading from 0.22 or older with a large library no longer freezes the app on its first launch: the title search index is now rebuilt in the background after startup. ([#2323](https://github.com/4gray/iptvnator/pull/2323))
 - **epg** — Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing. ([ae07701](https://github.com/4gray/iptvnator/commit/ae077011df55d12e3dfd84830fe0163b2c5c7021))
 - **epg** — Opening and browsing very large M3U playlists (50k+ channels) no longer stalls the desktop app during background EPG and channel-mapping lookups. ([#2378](https://github.com/4gray/iptvnator/pull/2378))
+- **epg** — Channel lists now load "now playing" titles only for the rows on screen instead of the whole playlist, so opening and refreshing a list with thousands of channels is much lighter. Rows scrolled into view fill in a moment later. ([ab5ffef](https://github.com/4gray/iptvnator/commit/ab5ffefa4d14b6c3cdae3bebc6e564a198dd4941))
 - **m3u** — Long M3U favorites lists (more than 60 channels) render only the rows on screen, so opening and scrolling them stays fast. Rows still reorder by drag within the visible part of the list. ([c87e3b1](https://github.com/4gray/iptvnator/commit/c87e3b12267a255c88513766d6f4fb1ed2f2d5e1))
 - **ui** — Loading placeholders on the dashboard, Xtream "Recently added", detail pages and the EPG list and timeline share one shimmer that no longer repaints them on every frame. The live dots in the player and radio controls and the radio artwork glow stay still instead of pulsing. ([f3c7945](https://github.com/4gray/iptvnator/commit/f3c7945e6a524f6654c7ec4ed2e82892d15c6a4b))
 - **m3u** — M3U channel lists now skip background EPG polling, icon-map allocations, and full-list index rebuilds when EPG, recents, or favorites are unused. ([#2377](https://github.com/4gray/iptvnator/pull/2377))
@@ -288,7 +289,7 @@ The changelog records **62 feature entries, 162 fixes and 13 performance improve
 
 </details>
 
-<!-- release-notes-digest: 0a5c3fb5836d3d84e4afbd4661d8a0d4a2e6400611080cdf516aeaea69b6edca -->
+<!-- release-notes-digest: bc8f6df2800abc125575a878d58df4407dc3737cdcb771c692b8e3cff9ef0a61 -->
 
 # [0.25.0](https://github.com/4gray/iptvnator/compare/v0.24.0...v0.25.0) (2026-11-08)
 
