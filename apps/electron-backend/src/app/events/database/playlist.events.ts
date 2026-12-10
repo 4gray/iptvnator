@@ -37,6 +37,10 @@ handleWorkerRequest(
     'DB_MUTATE_M3U_FAVORITES',
     (playlistId: string, mutation: unknown) => ({ playlistId, mutation })
 );
+handleWorkerRequest(
+    'DB_TOUCH_M3U_HISTORY',
+    (playlistId: string, item: unknown) => ({ playlistId, item })
+);
 handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
 handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));

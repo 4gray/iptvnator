@@ -1,4 +1,7 @@
-import type { M3uFavoriteMutation } from '@iptvnator/shared/interfaces';
+import type {
+    M3uFavoriteMutation,
+    M3uRecentlyViewedItem,
+} from '@iptvnator/shared/interfaces';
 import {
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
@@ -905,6 +908,10 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] !== '1',
     dbMutateM3uFavorites: (playlistId: string, mutation: M3uFavoriteMutation) =>
         ipcRenderer.invoke('DB_MUTATE_M3U_FAVORITES', playlistId, mutation),
+    compactM3uHistoryEnabled:
+        process.env['IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY'] !== '1',
+    dbTouchM3uHistory: (playlistId: string, item: M3uRecentlyViewedItem) =>
+        ipcRenderer.invoke('DB_TOUCH_M3U_HISTORY', playlistId, item),
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     dbMigrateAppPlaylists: (playlists: Playlist[]) =>

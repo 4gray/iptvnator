@@ -1,4 +1,5 @@
 import { mutateM3uFavorites } from '../database/operations/m3u-favorites.operations';
+import { touchM3uHistory } from '../database/operations/m3u-history.operations';
 import { historyLocalOperation } from '../database/operations/history-local.operations';
 import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
 import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -812,6 +813,14 @@ async function executeRequest(
         case 'DB_MUTATE_M3U_FAVORITES': {
             const payload = message.payload as { playlistId: string; mutation: unknown };
             return mutateM3uFavorites(db, payload.playlistId, payload.mutation);
+        }
+
+        case 'DB_TOUCH_M3U_HISTORY': {
+            const payload = message.payload as {
+                playlistId: string;
+                item: unknown;
+            };
+            return touchM3uHistory(db, payload.playlistId, payload.item);
         }
 
         case 'DB_GET_APP_PLAYLISTS':

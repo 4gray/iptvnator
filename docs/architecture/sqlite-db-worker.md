@@ -625,6 +625,18 @@ acknowledgement/import settlement, with renderer tracing both on and off.
 subscribes to `onDbOperationEvent`, filters by that `operationId`, and only
 falls back to the legacy progress API if the newer event channel is missing.
 
+It sends catalog items reduced to `XTREAM_CONTENT_STREAM_FIELDS`
+(`libs/shared/interfaces/src/lib/xtream-content-stream-fields.ts`), the fields
+`toXtreamContentValue` stores. Provider items carry much more (plot, cast,
+trailer), and every item is cloned twice on the way: renderer to main, main to
+worker. For 200,000 synthetic movies the two clones drop from about 544 ms to
+245 ms including the projection, and the payload from 166 MB to 43 MB; live
+items have few extra fields and gain little. An import that reads a new item
+field must add it to that list: `content-stream-projection.spec.ts` imports
+whole and projected items and fails when the stored rows differ. Rollback:
+`localStorage['xtream-import:project-content-fields'] = 'off'` (remove within
+two releases).
+
 `DatabaseService` also owns:
 
 1. `createOperationId(...)`
@@ -782,6 +794,13 @@ It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
+
+`DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
+watch history: it moves the watched channel to the front of
+`playlists.recently_viewed` in one synchronous worker transaction and answers
+with `_id` and `recentlyViewed`. Neither operation selects the payload, but
+SQLite still rewrites the whole row on the update, so their cost grows with
+the playlist (see "Compact native M3U history" in the M3U contract).
 
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
