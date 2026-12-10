@@ -43,6 +43,16 @@ describe('getCurrentEpgPrograms', () => {
         expect(result['Missing channel']).toBeNull();
     });
 
+    it('rejects when the query fails, so main can read instead', async () => {
+        sqlite.exec('DROP TABLE epg_programs');
+
+        await expect(
+            getCurrentEpgPrograms(drizzle(sqlite, { schema }), {
+                channelIds: ['synthetic.news'],
+            })
+        ).rejects.toThrow(/epg_programs/);
+    });
+
     it('folds only strings', () => {
         const fold = sqlite.prepare('SELECT epg_fold_channel_key(?) AS value');
         expect(fold.get('ÄB')).toEqual({ value: 'äb' });

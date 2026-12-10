@@ -155,7 +155,8 @@ resolves manual channel mappings first, then sends the resolved ids; the
 operation has no renderer channel of its own. On the main-process connection
 this read blocked the window for its whole duration (10,000 channels over 1.5
 million programmes: 349 ms; through the worker the main thread stalls 4 ms).
-If the worker cannot answer, the handler reads on the main connection, and
+If the worker cannot answer or its query fails, the handler reads on the main
+connection (the worker runs the service with `onFailure: throw`), and
 `IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
 after 0.27).
 

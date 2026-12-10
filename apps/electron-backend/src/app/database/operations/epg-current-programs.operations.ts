@@ -16,11 +16,12 @@ export interface EpgCurrentProgramsRequest {
  * An M3U list asks for every channel at once and again at each programme
  * boundary; on the main-process connection that read froze the window for
  * as long as it ran (about 340 ms for 10,000 channels).
+ * A failed query rejects, so main repeats the read on its own connection.
  */
 export function getCurrentEpgPrograms(
     db: AppDatabase,
     { channelIds, options }: EpgCurrentProgramsRequest
 ): Promise<Record<string, EpgProgram | null>> {
     return new EpgQueryService('[EPG Read Worker]', undefined, async () => db)
-        .getCurrentProgramsBatch(channelIds, options);
+        .getCurrentProgramsBatch(channelIds, options, 'throw');
 }

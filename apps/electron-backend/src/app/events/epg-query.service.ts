@@ -194,7 +194,13 @@ export class EpgQueryService {
 
     async getCurrentProgramsBatch(
         channelIds: string[],
-        options: { sourceUrls?: string[]; nowMs?: number } = {}
+        options: { sourceUrls?: string[]; nowMs?: number } = {},
+        /**
+         * `throw` hands a failed read to the caller instead of answering
+         * with what was found so far: the read-only worker uses it so main
+         * can repeat the read on its own connection.
+         */
+        onFailure: 'partial' | 'throw' = 'partial'
     ): Promise<Record<string, EpgProgram | null>> {
         const result: Record<string, EpgProgram | null> = {};
         if (!Array.isArray(channelIds) || channelIds.length === 0) {
@@ -348,6 +354,7 @@ export class EpgQueryService {
             }
             return result;
         } catch (error) {
+            if (onFailure === 'throw') throw error;
             epgLogger.error(
                 this.loggerLabel,
                 'Error getting batch current programs:',
