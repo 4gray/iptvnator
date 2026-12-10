@@ -1,5 +1,6 @@
 import { ActivitySyncClient } from './activity-sync-client';
 import {
+    ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY,
     compactActivityOutbox,
     queueActivityIntent,
 } from './activity-outbox-coalescing';
@@ -388,5 +389,24 @@ describe('activity outbox coalescing', () => {
         expect(
             h.states.get(activityAddressKey(delivered.address))?.resume
         ).toBeNull();
+    });
+
+    it('queues every checkpoint and skips compaction when switched off', async () => {
+        localStorage.setItem(ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY, 'off');
+        try {
+            const h = harness();
+            const first = h.client();
+            await first.begin('source', movie(0));
+            await first.flush();
+            h.offline(true);
+            for (let seconds = 5; seconds <= 25; seconds += 5)
+                await first.save('source', movie(seconds));
+            expect((await h.record()).record.pending).toHaveLength(5);
+
+            await h.client().flush();
+            expect((await h.record()).record.pending).toHaveLength(5);
+        } finally {
+            localStorage.removeItem(ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY);
+        }
     });
 });

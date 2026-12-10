@@ -32,9 +32,10 @@ function harness() {
     const states = new Map<string, ActivityState>();
     const addresses = new Map<string, ActivityAddress>();
     let secondPageFails = false;
+    let served = context;
     const request = jest.fn(async (input: SourceServerRequest) => {
         if (input.operation === 'activity-context')
-            return { status: 200, body: context };
+            return { status: 200, body: served };
         if (input.operation === 'activity-list') {
             if (secondPageFails && input.cursor) throw new Error('offline');
             return {
@@ -85,6 +86,10 @@ function harness() {
     return {
         device,
         failSecondPage: (value: boolean) => (secondPageFails = value),
+        replaceAccount: () => {
+            served = { ...context, sourceIncarnation: 'replacement' };
+            states.clear();
+        },
     };
 }
 
@@ -174,6 +179,29 @@ describe('activity refresh', () => {
 
         // The retry finds those entries current and has nothing to announce.
         h.failSecondPage(false);
+        b.reset();
+        await b.client.refresh('source');
+        expect(b.changed).not.toHaveBeenCalled();
+    });
+
+    it('announces a replaced account even when its listing is empty', async () => {
+        const h = harness();
+        const a = h.device('a');
+        const b = h.device('b');
+        const position = movie(1, 'session-1');
+        await a.client.begin('source', position);
+        await a.client.save('source', position);
+        await a.client.flush();
+        await b.client.refresh('source');
+        expect(await b.client.positions('source')).toHaveLength(1);
+
+        h.replaceAccount();
+        b.reset();
+        await b.client.refresh('source');
+        expect(await b.client.positions('source')).toHaveLength(0);
+        expect(b.mutate).not.toHaveBeenCalled();
+        expect(b.changed).toHaveBeenCalledTimes(1);
+
         b.reset();
         await b.client.refresh('source');
         expect(b.changed).not.toHaveBeenCalled();

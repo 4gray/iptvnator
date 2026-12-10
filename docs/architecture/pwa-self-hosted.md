@@ -1480,6 +1480,9 @@ replaces one, and the one-time pass lowers that revision and the
 `expectedRevision` of each later queued command by the checkpoints dropped
 before it. A recorded queue whose revisions do not form that chain is left
 as it is.
+`localStorage['activity-sync:outbox-coalescing'] = 'off'` is the temporary
+rollback switch for both the replacement and the one-time pass; it is removed
+within two releases.
 Sibling tabs wait for live holders. Expired/released claims are recoverable, but
 never grant permission to rebase an offline intent. Disabling consent stops
 renewal and releases held claims; explicitly sending a parked generation drops

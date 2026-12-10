@@ -6,6 +6,27 @@ import type { ActivitySyncClient } from './activity-sync-client';
 
 type Foreign = (intent: ActivityPendingOperation) => boolean;
 
+/**
+ * Temporary rollback kill switch for the bounded outbox. Set
+ * `localStorage['activity-sync:outbox-coalescing'] = 'off'` to queue every
+ * checkpoint again and skip the one-time compaction. Scheduled for removal
+ * within two releases.
+ */
+export const ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY =
+    'activity-sync:outbox-coalescing';
+
+export function isActivityOutboxCoalescingEnabled(): boolean {
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}
+
 /** Mirrors the reducer: a checkpoint at 90% or later marks the item watched for good. */
 function completes(
     operation: Extract<ActivityOperation, { kind: 'checkpoint' }>
@@ -54,7 +75,11 @@ export function queueActivityIntent(
     foreign: Foreign
 ): { pending: ActivityPendingOperation[]; replaced?: string } {
     const tail = pending.length - 1;
-    if (tail >= 1 && supersedes(pending[tail], next, foreign))
+    if (
+        tail >= 1 &&
+        isActivityOutboxCoalescingEnabled() &&
+        supersedes(pending[tail], next, foreign)
+    )
         return {
             pending: [...pending.slice(0, tail), next],
             replaced: pending[tail].operation.operationId,
@@ -116,6 +141,7 @@ export function compactActivityOutbox(
 export async function compactActivityOutboxes(
     client: ActivitySyncClient
 ): Promise<void> {
+    if (!isActivityOutboxCoalescingEnabled()) return;
     const foreign: Foreign = (intent) => client.delivery.foreign(intent);
     for (const source of client.contexts.keys())
         for (const entry of await client.store.entries(source)) {

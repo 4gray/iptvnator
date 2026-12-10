@@ -28,7 +28,11 @@ export async function refreshActivity(
     let applied = false;
     let announced = false;
     try {
+        const known = this.contexts.get(sourceId)?.sourceIncarnation;
         const context = await this.readContext(sourceId);
+        // Another account or endpoint changes which records are projected,
+        // even when its listing is empty.
+        if (known !== context.sourceIncarnation) applied = true;
         // One listing answers "is the server ahead?" for every entry, so an
         // idle poll costs no per-entry read or write.
         const local = new Map(
