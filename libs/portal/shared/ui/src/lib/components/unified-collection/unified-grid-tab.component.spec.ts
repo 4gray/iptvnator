@@ -6,6 +6,7 @@ import { MockPipe } from 'ng-mocks';
 import { EMPTY, of } from 'rxjs';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
+import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 
 const ITEMS: UnifiedCollectionItem[] = [
@@ -47,6 +48,17 @@ describe('UnifiedGridTabComponent posters-only wall', () => {
             ],
         })
             .overrideComponent(UnifiedGridTabComponent, {
+                remove: { imports: [TranslatePipe] },
+                add: {
+                    imports: [
+                        MockPipe(
+                            TranslatePipe,
+                            (value: string | null | undefined) => value ?? ''
+                        ),
+                    ],
+                },
+            })
+            .overrideComponent(CollectionItemActionsComponent, {
                 remove: { imports: [TranslatePipe] },
                 add: {
                     imports: [

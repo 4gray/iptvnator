@@ -450,6 +450,7 @@
         "COVERS": "커버",
         "CARD_STARTUP": "시작",
         "CARD_CHANNELS": "채널",
+        "CARD_COLLECTIONS": "즐겨찾기 및 기록",
         "CARD_PLAYER": "플레이어",
         "CARD_WATCHING": "시청",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "데스크톱의 작업 공간 하단에 외부 플레이어 상태 표시줄을 계속 표시합니다.",
         "STRIP_COUNTRY_PREFIX": "채널 이름에서 국가 접두사 제거",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "라이브 채널 이름에서 \"US | \" 또는 \"UK - \"와 같은 국가/그룹 접두사를 앱 전체에서 제거합니다.",
+        "COLLECTION_SCOPE": "즐겨찾기와 기록의 소스",
+        "COLLECTION_SCOPE_DESCRIPTION": "즐겨찾기, 최근 시청, 시청함에서 항상 모든 소스를 보여 주거나, 소스가 열려 있는 동안 헤더에 “이 소스 / 모든 소스” 전환을 둡니다.",
+        "COLLECTION_SCOPE_ALL": "항상 모든 소스",
+        "COLLECTION_SCOPE_SWITCH": "헤더의 전환",
         "VERSION_DESCRIPTION": "애플리케이션의 현재 버전",
         "ABOUT_SUBTITLE": "버전, 프로젝트 링크 및 IPTVnator를 후원하는 방법.",
         "EMBEDDED_MPV_NOTICE_TITLE": "내장 MPV 런타임",
@@ -2063,6 +2068,7 @@
             "HIDE_LISTS": "목록 숨기기",
             "NEW_LIST": "새 목록",
             "NEW_LIST_ELLIPSIS": "새 목록…",
+            "ADD_TO_LIST": "목록에 추가",
             "NEW_LIST_SUBTITLE": "새 목록은 비어 있습니다",
             "ALL_MOVIES": "모든 영화",
             "ALL_SERIES": "모든 시리즈",
@@ -2079,7 +2085,7 @@
             "NAME_TOO_LONG": "목록 이름은 최대 100자까지 입력할 수 있습니다.",
             "SAVE_FAILED": "목록 변경 사항을 저장하지 못했습니다. 다시 시도하세요.",
             "EMPTY_LIST": "아직 이 목록에 아무것도 없습니다",
-            "EMPTY_LIST_HINT": "포스터의 북마크 버튼으로 작품을 추가하세요."
+            "EMPTY_LIST_HINT": "포스터의 ⋮ 메뉴에서 '목록에 추가'로 타이틀을 추가하세요."
         },
         "FAVORITES_ONLY": "즐겨찾기만",
         "SORT_CUSTOM": "사용자 지정 순서",
@@ -2438,7 +2444,8 @@
             "NO_ITEMS_BODY": "채널, 영화 또는 시리즈의 하트 아이콘을 누르면 여기에 저장됩니다.",
             "PLAYLIST_EMPTY_TITLE": "이 재생목록에 즐겨찾기가 없습니다",
             "PLAYLIST_EMPTY_BODY": "다른 재생목록에 있을 수 있습니다. 모든 재생목록으로 전환해 확인하세요.",
-            "UNKNOWN_CHANNEL": "알 수 없는 채널"
+            "UNKNOWN_CHANNEL": "알 수 없는 채널",
+            "ITEM_ACTIONS": "{{name}} 추가 작업"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "시청 완료",

@@ -154,7 +154,7 @@ export function createFavoriteFoldersView(options: {
         sidebar.setState('favorite-folders', folded ? 'collapsed' : 'expanded');
         focusAfterRender(
             folded
-                ? '[data-test-id="favorite-show-folders"]'
+                ? '[data-favorite-folder-show]'
                 : '[data-favorite-folder-hide]'
         );
     }

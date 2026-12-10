@@ -1,0 +1,103 @@
+<button
+    mat-icon-button
+    type="button"
+    class="card-actions"
+    data-test-id="collection-item-actions"
+    [matMenuTriggerFor]="itemActions"
+    [matTooltip]="'SHOW_MORE' | translate"
+    [attr.aria-label]="
+        'WORKSPACE.GLOBAL_FAVORITES.ITEM_ACTIONS'
+            | translate: { name: item().name }
+    "
+>
+    <mat-icon>more_vert</mat-icon>
+</button>
+
+<!-- The poster's ⋮ menu, as on the dashboard rails: lists and favorite
+     first, then the removal that fits the page, set apart. -->
+<mat-menu #itemActions="matMenu" xPosition="before">
+    <ng-template matMenuContent>
+        @if (lists(); as lists) {
+            @if (lists.canList(item())) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    data-test-id="favorite-item-lists"
+                    [matMenuTriggerFor]="itemLists"
+                >
+                    <mat-icon>{{
+                        listed() ? 'bookmarks' : 'bookmark_border'
+                    }}</mat-icon>
+                    <span>{{
+                        'WORKSPACE.FAVORITE_LISTS.ADD_TO_LIST' | translate
+                    }}</span>
+                </button>
+            }
+        }
+        @if (mode() === 'recent') {
+            <button
+                mat-menu-item
+                type="button"
+                data-test-id="collection-item-favorite"
+                (click)="favoriteToggled.emit()"
+            >
+                <mat-icon>{{ favoriteIcon(favorite()) }}</mat-icon>
+                <span>{{
+                    (favorite()
+                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                        : 'PORTALS.ADD_TO_FAVORITES'
+                    ) | translate
+                }}</span>
+            </button>
+        }
+        @if (lists()?.canList(item()) || mode() === 'recent') {
+            <mat-divider />
+        }
+        <button
+            mat-menu-item
+            type="button"
+            class="app-menu-item--danger"
+            data-test-id="collection-item-remove"
+            (click)="remove.emit()"
+        >
+            <mat-icon>delete</mat-icon>
+            <span>{{
+                (mode() === 'favorites'
+                    ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                    : 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
+                ) | translate
+            }}</span>
+        </button>
+    </ng-template>
+</mat-menu>
+
+<mat-menu #itemLists="matMenu" class="favorite-lists-menu">
+    <ng-template matMenuContent>
+        @if (lists(); as lists) {
+            @for (list of lists.lists(); track list.id) {
+                @let member = lists.isMember(item(), list.id);
+                <button
+                    mat-menu-item
+                    type="button"
+                    role="menuitemcheckbox"
+                    [attr.aria-checked]="member"
+                    (click)="$event.stopPropagation(); toggleList(list.id)"
+                >
+                    <mat-icon>{{
+                        member ? 'check_box' : 'check_box_outline_blank'
+                    }}</mat-icon>
+                    <span>{{ list.name }}</span>
+                </button>
+            }
+            @if (lists.lists().length) {
+                <mat-divider />
+            }
+            <button mat-menu-item type="button" (click)="createList()">
+                <mat-icon>playlist_add</mat-icon>
+                <span>{{
+                    'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS' | translate
+                }}</span>
+            </button>
+        }
+    </ng-template>
+</mat-menu>

@@ -450,6 +450,7 @@
         "COVERS": "封面",
         "CARD_STARTUP": "啟動",
         "CARD_CHANNELS": "頻道",
+        "CARD_COLLECTIONS": "收藏與歷史",
         "CARD_PLAYER": "播放器",
         "CARD_WATCHING": "觀看",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "在桌面工作區底部保留外部播放器狀態列可見。",
         "STRIP_COUNTRY_PREFIX": "從頻道名稱中移除國家前綴",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "移除應用程式中直播頻道名稱裡的國家/群組前綴，例如「US | 」或「UK - 」。",
+        "COLLECTION_SCOPE": "收藏與歷史中的來源",
+        "COLLECTION_SCOPE_DESCRIPTION": "收藏、最近觀看與已觀看可以一律顯示所有來源，或在開啟某個來源時於標題列提供「此來源 / 所有來源」切換。",
+        "COLLECTION_SCOPE_ALL": "一律顯示所有來源",
+        "COLLECTION_SCOPE_SWITCH": "標題列中的切換",
         "VERSION_DESCRIPTION": "應用程式目前版本",
         "ABOUT_SUBTITLE": "版本、專案連結，以及支持 IPTVnator 的方式。",
         "EMBEDDED_MPV_NOTICE_TITLE": "內嵌 MPV 執行環境",
@@ -2063,6 +2068,7 @@
             "HIDE_LISTS": "隱藏清單",
             "NEW_LIST": "新增清單",
             "NEW_LIST_ELLIPSIS": "新增清單…",
+            "ADD_TO_LIST": "加入清單",
             "NEW_LIST_SUBTITLE": "新清單將是空的",
             "ALL_MOVIES": "所有電影",
             "ALL_SERIES": "所有影集",
@@ -2079,7 +2085,7 @@
             "NAME_TOO_LONG": "清單名稱最多 100 個字元。",
             "SAVE_FAILED": "無法儲存清單變更，請再試一次。",
             "EMPTY_LIST": "此清單還沒有內容",
-            "EMPTY_LIST_HINT": "使用海報上的書籤按鈕加入作品。"
+            "EMPTY_LIST_HINT": "透過海報 ⋮ 選單中的「加入清單」加入作品。"
         },
         "FAVORITES_ONLY": "僅顯示我的最愛",
         "SORT_CUSTOM": "自訂排序",
@@ -2438,7 +2444,8 @@
             "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的愛心圖示，即可儲存到這裡。",
             "PLAYLIST_EMPTY_TITLE": "此播放清單中沒有收藏",
             "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有。切換到「所有播放清單」即可查看。",
-            "UNKNOWN_CHANNEL": "未知"
+            "UNKNOWN_CHANNEL": "未知",
+            "ITEM_ACTIONS": "{{name}} 的更多動作"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "已看完",

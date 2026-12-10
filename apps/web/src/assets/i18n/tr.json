@@ -450,6 +450,7 @@
         "COVERS": "Kapaklar",
         "CARD_STARTUP": "Başlangıç",
         "CARD_CHANNELS": "Kanallar",
+        "CARD_COLLECTIONS": "Favoriler ve geçmiş",
         "CARD_PLAYER": "Oynatıcı",
         "CARD_WATCHING": "İzleme",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Masaüstünde harici oynatıcı durum çubuğunu çalışma alanının altında görünür tutun.",
         "STRIP_COUNTRY_PREFIX": "Kanal adlarından ülke ön eklerini kaldır",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Uygulama genelinde canlı kanal adlarından \"US | \" veya \"UK - \" gibi ülke/grup ön eklerini kaldırır.",
+        "COLLECTION_SCOPE": "Favoriler ve geçmişteki kaynaklar",
+        "COLLECTION_SCOPE_DESCRIPTION": "Favoriler, Son izlenenler ve İzlenenler her zaman tüm kaynakları gösterebilir ya da bir kaynak açıkken başlıkta “Bu kaynak / Tüm kaynaklar” anahtarı sunabilir.",
+        "COLLECTION_SCOPE_ALL": "Her zaman tüm kaynaklar",
+        "COLLECTION_SCOPE_SWITCH": "Başlıkta anahtar",
         "VERSION_DESCRIPTION": "Uygulamanın geçerli sürümü",
         "ABOUT_SUBTITLE": "Sürüm, proje bağlantıları ve IPTVnator'u desteklemenin yolları.",
         "EMBEDDED_MPV_NOTICE_TITLE": "Gömülü MPV çalışma zamanı",
@@ -2063,6 +2068,7 @@
             "HIDE_LISTS": "Listeleri gizle",
             "NEW_LIST": "Yeni liste",
             "NEW_LIST_ELLIPSIS": "Yeni liste…",
+            "ADD_TO_LIST": "Listeye ekle",
             "NEW_LIST_SUBTITLE": "Yeni liste boş olacak",
             "ALL_MOVIES": "Tüm filmler",
             "ALL_SERIES": "Tüm diziler",
@@ -2079,7 +2085,7 @@
             "NAME_TOO_LONG": "Liste adı en fazla 100 karakter olabilir.",
             "SAVE_FAILED": "Liste değişiklikleri kaydedilemedi. Tekrar deneyin.",
             "EMPTY_LIST": "Bu liste henüz boş",
-            "EMPTY_LIST_HINT": "Bir posterdeki yer imi düğmesiyle başlık ekleyin."
+            "EMPTY_LIST_HINT": "Başlıkları bir afişin ⋮ menüsündeki \"Listeye ekle\" ile ekleyin."
         },
         "FAVORITES_ONLY": "Yalnızca favoriler",
         "SORT_CUSTOM": "Özel sıralama",
@@ -2438,7 +2444,8 @@
             "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki kalp simgesine dokunun.",
             "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde favori yok",
             "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin.",
-            "UNKNOWN_CHANNEL": "Bilinmiyor"
+            "UNKNOWN_CHANNEL": "Bilinmiyor",
+            "ITEM_ACTIONS": "{{name}} için diğer işlemler"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "İzlenenler",

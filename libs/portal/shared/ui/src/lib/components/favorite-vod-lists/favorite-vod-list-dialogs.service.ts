@@ -11,7 +11,12 @@ interface EditedList {
 }
 
 export type FavoriteVodListDialogData =
-    | { action: 'create'; items: readonly UnifiedCollectionItem[] }
+    | {
+          action: 'create';
+          items: readonly UnifiedCollectionItem[];
+          /** Runs on confirm, before the list is saved; false aborts it. */
+          beforeSave?: () => Promise<boolean>;
+      }
     | { action: 'rename' | 'remove'; list: EditedList; count: number };
 
 /** Create, rename and delete dialogs for lists of favorite movies and series. */
@@ -21,9 +26,14 @@ export class FavoriteVodListDialogs {
 
     /** Resolves to the new list's id, or null when cancelled. */
     async create(
-        items: readonly UnifiedCollectionItem[] = []
+        items: readonly UnifiedCollectionItem[] = [],
+        beforeSave?: () => Promise<boolean>
     ): Promise<string | null> {
-        const result = await this.open({ action: 'create', items: [...items] });
+        const result = await this.open({
+            action: 'create',
+            items: [...items],
+            beforeSave,
+        });
         return typeof result === 'string' ? result : null;
     }
 

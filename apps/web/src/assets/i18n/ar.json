@@ -450,6 +450,7 @@
         "COVERS": "الأغلفة",
         "CARD_STARTUP": "بدء التشغيل",
         "CARD_CHANNELS": "القنوات",
+        "CARD_COLLECTIONS": "المفضلة والسجل",
         "CARD_PLAYER": "المشغّل",
         "CARD_WATCHING": "المشاهدة",
         "CARD_XTREAM": "Xtream",
@@ -644,6 +645,10 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "إبقاء شريط حالة المشغل الخارجي مرئيًا في أسفل مساحة العمل على سطح المكتب.",
         "STRIP_COUNTRY_PREFIX": "إزالة بادئات البلد من أسماء القنوات",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "يزيل بادئات البلد/المجموعة مثل \"US | \" أو \"UK - \" من أسماء قنوات البث المباشر في جميع أنحاء التطبيق.",
+        "COLLECTION_SCOPE": "المصادر في المفضلة والسجل",
+        "COLLECTION_SCOPE_DESCRIPTION": "يمكن للمفضلة والمشاهدة مؤخرًا وما شوهد أن تعرض دائمًا كل المصادر، أو أن تضع في رأسها مفتاح «هذا المصدر / كل المصادر» ما دام مصدر مفتوحًا.",
+        "COLLECTION_SCOPE_ALL": "كل المصادر دائمًا",
+        "COLLECTION_SCOPE_SWITCH": "مفتاح في الرأس",
         "VERSION_DESCRIPTION": "الإصدار الحالي للتطبيق",
         "ABOUT_SUBTITLE": "الإصدار وروابط المشروع وطرق دعم IPTVnator.",
         "EMBEDDED_MPV_NOTICE_TITLE": "بيئة تشغيل MPV المضمّنة",
@@ -2063,6 +2068,7 @@
             "HIDE_LISTS": "إخفاء القوائم",
             "NEW_LIST": "قائمة جديدة",
             "NEW_LIST_ELLIPSIS": "قائمة جديدة…",
+            "ADD_TO_LIST": "إضافة إلى قائمة",
             "NEW_LIST_SUBTITLE": "ستكون القائمة الجديدة فارغة",
             "ALL_MOVIES": "كل الأفلام",
             "ALL_SERIES": "كل المسلسلات",
@@ -2079,7 +2085,7 @@
             "NAME_TOO_LONG": "يمكن أن يتكون اسم القائمة من 100 حرف كحد أقصى.",
             "SAVE_FAILED": "تعذّر حفظ تغييرات القائمة. حاول مرة أخرى.",
             "EMPTY_LIST": "لا يوجد شيء في هذه القائمة بعد",
-            "EMPTY_LIST_HINT": "أضف عناوين بزر الإشارة المرجعية على الملصق."
+            "EMPTY_LIST_HINT": "أضف العناوين عبر «إضافة إلى قائمة» في قائمة ⋮ على الملصق."
         },
         "FAVORITES_ONLY": "المفضلة فقط",
         "SORT_CUSTOM": "ترتيب مخصص",
@@ -2438,7 +2444,8 @@
             "NO_ITEMS_BODY": "اضغط على أيقونة القلب في أي قناة أو فيلم أو مسلسل لحفظه هنا.",
             "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في قائمة التشغيل هذه",
             "PLAYLIST_EMPTY_BODY": "قد تحتوي قوائم التشغيل الأخرى على بعضها. انتقل إلى «جميع قوائم التشغيل» لعرضها.",
-            "UNKNOWN_CHANNEL": "قناة غير معروفة"
+            "UNKNOWN_CHANNEL": "قناة غير معروفة",
+            "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تمت المشاهدة",

@@ -263,16 +263,15 @@ test('persists the first offline Stalker removal after opening unified favorites
             );
         expect(await localCount(true)).toBe(1);
         await page.goto(`${frontendUrl}/workspace/global-favorites`);
-        const remove = page.getByRole('button', {
-            name: 'Remove from favorites',
-            exact: true,
-        });
+        // Each poster's ⋮ menu holds its remove action.
+        const remove = page.locator('[data-test-id="collection-item-actions"]');
         await expect(remove).toHaveCount(1);
         scriptsAvailable = false;
         await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
             route.abort()
         );
         await remove.click();
+        await page.locator('[data-test-id="collection-item-remove"]').click();
         await expect.poll(() => localCount()).toBe(0);
         await expect(remove).toHaveCount(0);
         scriptsAvailable = true;

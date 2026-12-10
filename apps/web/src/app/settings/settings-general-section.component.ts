@@ -19,6 +19,7 @@ import {
     StartupBehaviorOption,
     StartupWindowModeOption,
 } from './settings.models';
+import { SETTINGS_COLLECTION_SCOPE_OPTIONS } from './settings-options';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 
@@ -67,6 +68,7 @@ export class SettingsGeneralSectionComponent {
     }
 
     readonly languageEnum = input.required<typeof Language>();
+    readonly collectionScopeOptions = SETTINGS_COLLECTION_SCOPE_OPTIONS;
     readonly startupBehaviorOptions = input.required<StartupBehaviorOption[]>();
     readonly startupWindowModeOptions =
         input.required<StartupWindowModeOption[]>();
