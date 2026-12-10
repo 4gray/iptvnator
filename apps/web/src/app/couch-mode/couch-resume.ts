@@ -3,6 +3,7 @@
  * does. The category and channel are read from the page and replayed through
  * its own buttons, so locks and playback settings apply as for a click.
  */
+import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { sectionLink } from './couch-selection';
 
 const STORAGE_KEY = 'iptvnator:couch-last-live';
@@ -37,6 +38,8 @@ export interface LastLiveChannel {
     link: string | null;
     category: string;
     channel: string;
+    /** Tells channels of the same name apart. */
+    id?: string;
 }
 
 const nameOf = (item: Element) =>
@@ -44,6 +47,10 @@ const nameOf = (item: Element) =>
 
 /** The portal source a live page address belongs to. */
 const sourceOf = (url: string) => /\/xtreams\/([^/?#]+)/.exec(url)?.[1] ?? '';
+
+const idOf = (item: Element) =>
+    item.closest('[data-channel-id]')?.getAttribute('data-channel-id') ??
+    undefined;
 
 export class CouchResume {
     private saver: ReturnType<typeof setInterval> | undefined;
@@ -64,7 +71,14 @@ export class CouchResume {
         const saved = this.saved();
         if (!saved) return nothing;
         // Never against the user: any input of theirs ends the replay.
-        for (const type of ['keydown', 'keyup', 'pointerdown', 'wheel']) {
+        // The platform Back may reach the page as a request, not as a key.
+        for (const type of [
+            'keydown',
+            'keyup',
+            'pointerdown',
+            'wheel',
+            BACK_REQUEST_EVENT,
+        ]) {
             const listener = () => this.cancel();
             view.addEventListener(type, listener, true);
             this.detachers.push(() =>
@@ -138,7 +152,11 @@ export class CouchResume {
         ) {
             return stopped('the channel list did not show');
         }
-        const item = await this.findChannel(saved.channel);
+        // By id first; by name if the provider has renumbered its channels.
+        const item =
+            (saved.id &&
+                (await this.findChannel((row) => idOf(row) === saved.id))) ||
+            (await this.findChannel((row) => nameOf(row) === saved.channel));
         if (!item) return stopped('the channel is gone');
         item.querySelector<HTMLElement>('button.channel-content')?.click();
 
@@ -164,15 +182,15 @@ export class CouchResume {
     }
 
     /** The list only holds the rows on screen: scroll until the channel shows. */
-    private async findChannel(name: string): Promise<Element | null> {
+    private async findChannel(
+        matches: (row: Element) => boolean
+    ): Promise<Element | null> {
         const list = this.find(CHANNEL_LIST);
         if (!list) return null;
         list.scrollTop = 0;
         for (let scroll = 0; scroll < MAX_SCROLLS; scroll++) {
             if (!(await this.sleep(RESUME_TIMINGS.scrollMs))) return null;
-            const item = [...list.querySelectorAll(CHANNEL)].find(
-                (row) => nameOf(row) === name
-            );
+            const item = [...list.querySelectorAll(CHANNEL)].find(matches);
             if (item) return item;
             if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) {
                 return null;
@@ -197,6 +215,7 @@ export class CouchResume {
             link: sectionLink(this.doc)?.getAttribute('href') ?? null,
             category,
             channel,
+            id: item && idOf(item),
         };
     }
 

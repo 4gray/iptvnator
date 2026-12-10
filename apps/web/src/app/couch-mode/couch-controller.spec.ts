@@ -378,6 +378,20 @@ describe('CouchController', () => {
             expect(document.activeElement).toBe(channel());
         });
 
+        it('lets go on a Back request made in fullscreen', () => {
+            press('PageDown');
+            fullscreen = element('app-embedded-mpv-player');
+            document.dispatchEvent(
+                new Event(BACK_REQUEST_EVENT, { cancelable: true })
+            );
+            fullscreen = null;
+            element('#pause').focus();
+
+            jest.advanceTimersByTime(1000);
+
+            expect(document.activeElement).toBe(element('#pause'));
+        });
+
         it('lets go as soon as another key is pressed', () => {
             press('PageDown');
             element('#pause').focus();

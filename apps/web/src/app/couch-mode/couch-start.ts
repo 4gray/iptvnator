@@ -1,3 +1,4 @@
+import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { sectionLink } from './couch-selection';
 
 export const START_TIMINGS = {
@@ -22,7 +23,12 @@ export class CouchStartFocus {
         const view = this.doc.defaultView ?? window;
         // Switched on from the settings page: the focus stays where it is.
         if (view.location.href.includes('/settings')) return;
-        for (const type of ['keydown', 'pointerdown', 'wheel']) {
+        for (const type of [
+            'keydown',
+            'pointerdown',
+            'wheel',
+            BACK_REQUEST_EVENT,
+        ]) {
             const listener = () => this.cancel();
             view.addEventListener(type, listener, true);
             this.detachers.push(() =>

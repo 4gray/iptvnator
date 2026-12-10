@@ -403,6 +403,7 @@ export class CouchController {
     }
 
     private onBack(event: Event): void {
+        this.releasePicture();
         if (
             this.doc.fullscreenElement ||
             this.doc.querySelector(OPEN_OVERLAY)
@@ -412,7 +413,6 @@ export class CouchController {
         }
         if (this.selection.isPicture(this.doc.activeElement)) {
             event.preventDefault();
-            this.releasePicture();
             this.selection.returnToList();
         }
     }

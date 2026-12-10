@@ -148,19 +148,51 @@ describe('CouchResume', () => {
         expect(played).toEqual(['Two']);
     });
 
-    it.each(['keydown', 'keyup', 'pointerdown', 'wheel'])(
-        'gives way to the user on %s',
-        async (type) => {
-            saved();
-            livePage();
+    it('plays the saved one of two channels with the same name', async () => {
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({
+                url: '/live',
+                link: '#live',
+                category: '7',
+                channel: 'Two',
+                id: '22',
+            })
+        );
+        livePage();
+        document
+            .querySelector('.category-item')
+            ?.addEventListener('click', () => {
+                const list = document.getElementById('live-channels');
+                const [first, second] = list?.children ?? [];
+                first.setAttribute('data-channel-id', '21');
+                first.querySelector('.channel-name')!.textContent = 'Two';
+                second.setAttribute('data-channel-id', '22');
+                second.addEventListener('click', () => played.push('second'));
+            });
 
-            resume.start();
-            window.dispatchEvent(new Event(type));
-            await run();
+        resume.start();
+        await run();
 
-            expect(played).toEqual([]);
-        }
-    );
+        expect(played).toContain('second');
+    });
+
+    it.each([
+        'keydown',
+        'keyup',
+        'pointerdown',
+        'wheel',
+        'iptvnator:back-request',
+    ])('gives way to the user on %s', async (type) => {
+        saved();
+        livePage();
+
+        resume.start();
+        document.dispatchEvent(new Event(type, { bubbles: true }));
+        await run();
+
+        expect(played).toEqual([]);
+    });
 
     it('says why it stopped without naming anything', async () => {
         saved('Missing');

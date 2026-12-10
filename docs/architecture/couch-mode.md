@@ -64,10 +64,10 @@ when the Electron bridge exists.
 - Left into the rail: when that key moves the focus into the rail, it goes to
   the section on screen instead of the nearest icon.
 - Last channel (`CouchResume`, `Settings.couchResumeLastChannel`, on by
-  default): while a live channel plays, its category id and name are kept in
-  `localStorage`. Once per application window, the couch mode opens the live
-  page and clicks that category and channel again; any key, click or wheel ends
-  the replay, and it does not start from the settings page. It reads the Xtream
+  default): while a live channel plays, its category id, channel id and name are
+  kept in `localStorage`. Once per application window, the couch mode opens the
+  live page and clicks that category and channel again; any key, click, wheel or
+  platform Back ends the replay, and it does not start from the settings page. It reads the Xtream
   live view; other views save nothing. A live page of another source is left for
   the saved one.
 - Play / pause: web players follow the media key themselves; with the embedded
