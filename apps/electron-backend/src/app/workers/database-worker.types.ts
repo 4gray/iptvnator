@@ -219,3 +219,11 @@ export type DbWorkerMessage =
  */
 export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
     new Set(['DB_SEARCH_EPG_PROGRAMS', 'DB_GET_CURRENT_EPG_PROGRAMS']);
+
+/**
+ * Operations with no renderer channel of their own: main dispatches them from
+ * another IPC handler (`GET_CURRENT_PROGRAMS_BATCH` resolves manual channel
+ * mappings first), so the preload bridge does not expose them.
+ */
+export const MAIN_DISPATCHED_DB_WORKER_OPERATIONS: readonly DbWorkerOperation[] =
+    ['DB_GET_CURRENT_EPG_PROGRAMS'];
