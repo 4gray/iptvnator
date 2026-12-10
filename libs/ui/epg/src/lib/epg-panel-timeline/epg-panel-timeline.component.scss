@@ -30,7 +30,7 @@ $ruler-height: 30px;
 .epg-panel-timeline__tick {
     position: absolute;
     top: 8px;
-    padding-left: 6px;
+    padding-left: var(--app-space-1-5);
     border-left: 1px solid $line-strong;
     font: var(--app-text-2xs) $font-mono;
     color: $text-tertiary;
