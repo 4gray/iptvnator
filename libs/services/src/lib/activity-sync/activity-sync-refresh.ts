@@ -25,6 +25,8 @@ export async function refreshActivity(
     sourceId: string
 ): Promise<void> {
     if (!this.options.consent()) return;
+    let applied = false;
+    let announced = false;
     try {
         const context = await this.readContext(sourceId);
         // One listing answers "is the server ahead?" for every entry, so an
@@ -35,7 +37,6 @@ export async function refreshActivity(
                 entry.record,
             ])
         );
-        let applied = false;
         let cursor: string | undefined;
         const seen = new Set<string>();
         do {
@@ -89,9 +90,13 @@ export async function refreshActivity(
                 throw new Error('Activity cursor repeated');
             if (cursor) seen.add(cursor);
         } while (cursor);
+        announced = true;
         if (applied) this.options.changed();
         await this.flush();
     } catch (error) {
+        // Pages committed before the failure are current on the next pull,
+        // which would then have nothing left to announce.
+        if (applied && !announced) this.options.changed();
         if (error instanceof ActivitySupersededError) return;
         this.options.status('offline');
     }

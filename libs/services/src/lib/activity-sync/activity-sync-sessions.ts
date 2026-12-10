@@ -300,7 +300,11 @@ export async function saveActivity(
             replaced = queued.replaced;
             return {
                 ...current,
-                state: result.state,
+                // The replaced checkpoint never reaches the server, so it must
+                // not count towards the revision later commands expect.
+                state: replaced
+                    ? { ...result.state, revision: state.revision }
+                    : result.state,
                 position: {
                     ...snapshot,
                     watched: result.state.watched,

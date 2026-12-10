@@ -62,19 +62,54 @@ export function queueActivityIntent(
     return { pending: [...pending, next] };
 }
 
-/** Applies the queueing rule to a queue recorded before checkpoints were coalesced. */
+/**
+ * Applies the queueing rule to a queue recorded before checkpoints were
+ * coalesced. Every queued operation advances the server revision by one, so
+ * each dropped checkpoint lowers the revision later commands expect and the
+ * optimistic local revision. A queue whose revisions do not form that chain is
+ * left as recorded.
+ */
 export function compactActivityOutbox(
     pending: ActivityPendingOperation[],
-    foreign: Foreign
-): { pending: ActivityPendingOperation[]; removed: string[] } {
+    foreign: Foreign,
+    revision: number
+): {
+    pending: ActivityPendingOperation[];
+    removed: string[];
+    revision: number;
+} {
     let compact: ActivityPendingOperation[] = [];
     const removed: string[] = [];
+    let expected: number | undefined;
+    let chained = true;
     for (const intent of pending) {
-        const queued = queueActivityIntent(compact, intent, foreign);
+        let next = intent;
+        const operation = intent.operation;
+        if (operation.kind === 'checkpoint') {
+            if (expected !== undefined) expected++;
+        } else {
+            const shifted = operation.expectedRevision - removed.length;
+            chained &&=
+                shifted >= 0 &&
+                (expected === undefined ||
+                    expected === operation.expectedRevision);
+            expected = operation.expectedRevision + 1;
+            if (removed.length)
+                next = {
+                    ...intent,
+                    operation: { ...operation, expectedRevision: shifted },
+                };
+        }
+        const queued = queueActivityIntent(compact, next, foreign);
         compact = queued.pending;
         if (queued.replaced) removed.push(queued.replaced);
     }
-    return { pending: compact, removed };
+    chained &&=
+        revision >= removed.length &&
+        (expected === undefined || expected === revision);
+    return removed.length && chained
+        ? { pending: compact, removed, revision: revision - removed.length }
+        : { pending, removed: [], revision };
 }
 
 /** One pass per client: an offline device may hold thousands of redundant checkpoints. */
@@ -85,18 +120,29 @@ export async function compactActivityOutboxes(
     for (const source of client.contexts.keys())
         for (const entry of await client.store.entries(source)) {
             if (
-                !compactActivityOutbox(entry.record.pending, foreign).removed
-                    .length
+                !compactActivityOutbox(
+                    entry.record.pending,
+                    foreign,
+                    entry.record.state.revision
+                ).removed.length
             )
                 continue;
             let removed: string[] = [];
             await client.store.mutate(entry.address, (current) => {
                 removed = [];
                 if (!current) throw new Error('Activity outbox disappeared');
-                const compact = compactActivityOutbox(current.pending, foreign);
+                const compact = compactActivityOutbox(
+                    current.pending,
+                    foreign,
+                    current.state.revision
+                );
                 if (!compact.removed.length) return current;
                 removed = compact.removed;
-                return { ...current, pending: compact.pending };
+                return {
+                    ...current,
+                    state: { ...current.state, revision: compact.revision },
+                    pending: compact.pending,
+                };
             });
             for (const id of removed) client.delivery.settled(id);
         }

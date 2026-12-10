@@ -159,7 +159,7 @@ describe('activity outbox coalescing', () => {
             checkpoint(1, 5, 'other-session'),
             checkpoint(2, 6, 'other-session'),
         ];
-        const compact = compactActivityOutbox(queue, local);
+        const compact = compactActivityOutbox(queue, local, 8);
         expect(positions(compact.pending)).toEqual([
             'begin',
             20,
@@ -168,6 +168,13 @@ describe('activity outbox coalescing', () => {
             6,
         ]);
         expect(compact.removed).toHaveLength(3);
+        // One checkpoint was dropped before the mark and two after it.
+        expect(compact.pending[2].operation).toMatchObject({
+            expectedRevision: 2,
+        });
+        expect(compact.revision).toBe(5);
+        // Revisions that do not chain cannot be shifted safely.
+        expect(compactActivityOutbox(queue, local, 9).pending).toBe(queue);
     });
 
     it('never replaces the head, another consent, another window or a watched threshold', () => {
@@ -211,7 +218,8 @@ describe('activity outbox coalescing', () => {
                         checkpoint(3, 400),
                         checkpoint(4, 410),
                     ],
-                    local
+                    local,
+                    5
                 ).pending
             )
         ).toEqual(['begin', 950, 410]);
@@ -309,5 +317,76 @@ describe('activity outbox coalescing', () => {
 
         await restarted.flush();
         expect((await h.record()).record.pending).toHaveLength(2);
+    });
+
+    it.each(['reset', 'begin'] as const)(
+        'delivers a %s queued after coalesced offline checkpoints without a conflict',
+        async (command) => {
+            const h = harness();
+            const client = h.client();
+            await client.begin('source', movie(0));
+            await client.flush();
+            h.offline(true);
+            for (let seconds = 5; seconds <= 50; seconds += 5)
+                await client.save('source', movie(seconds));
+            if (command === 'reset') await client.reset('source', movie(50));
+            else
+                await client.begin('source', {
+                    ...movie(0),
+                    activitySessionId: 'second-session',
+                });
+            await client.flush();
+
+            h.offline(false);
+            await client.flush();
+            const delivered = await h.record();
+            expect(delivered.record.conflict).toBeUndefined();
+            expect(delivered.record.pending).toHaveLength(0);
+            const state = h.states.get(activityAddressKey(delivered.address));
+            expect(state?.revision).toBe(delivered.record.state.revision);
+            expect(state?.resume?.positionSeconds).toBe(
+                command === 'reset' ? undefined : 50
+            );
+        }
+    );
+
+    it('shifts the revision of a command queued behind compacted checkpoints', async () => {
+        const h = harness();
+        const first = h.client();
+        await first.begin('source', movie(0));
+        await first.flush();
+        h.offline(true);
+        await first.save('source', movie(5));
+        await queueLegacyCheckpoints(h);
+        const entry = await h.record();
+        await h.store.mutate(entry.address, (current) => {
+            const operation: ActivityOperation = {
+                kind: 'reset',
+                operationId: 'legacy-reset',
+                deviceId: 'device',
+                expectedRevision: current!.state.revision,
+            };
+            return {
+                ...current!,
+                state: applyActivityOperation(current!.state, operation).state,
+                pending: [
+                    ...current!.pending,
+                    { ...current!.pending[0], operation },
+                ],
+            };
+        });
+
+        h.offline(false);
+        const restarted = h.client();
+        await restarted.flush();
+        const delivered = await h.record();
+        expect(delivered.record.conflict).toBeUndefined();
+        expect(delivered.record.pending).toHaveLength(0);
+        expect(h.applied.filter((op) => op.kind === 'checkpoint').length).toBe(
+            2
+        );
+        expect(
+            h.states.get(activityAddressKey(delivered.address))?.resume
+        ).toBeNull();
     });
 });

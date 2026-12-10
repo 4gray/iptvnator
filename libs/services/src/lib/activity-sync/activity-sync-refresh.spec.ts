@@ -31,10 +31,12 @@ const movie = (id: number, session: string, seconds = 20) =>
 function harness() {
     const states = new Map<string, ActivityState>();
     const addresses = new Map<string, ActivityAddress>();
+    let secondPageFails = false;
     const request = jest.fn(async (input: SourceServerRequest) => {
         if (input.operation === 'activity-context')
             return { status: 200, body: context };
-        if (input.operation === 'activity-list')
+        if (input.operation === 'activity-list') {
+            if (secondPageFails && input.cursor) throw new Error('offline');
             return {
                 status: 200,
                 body: {
@@ -42,8 +44,10 @@ function harness() {
                         address: addresses.get(key),
                         state,
                     })),
+                    ...(secondPageFails ? { cursor: 'second-page' } : {}),
                 },
             };
+        }
         const address = input.activity!.address;
         const key = activityAddressKey(address);
         addresses.set(key, address);
@@ -78,7 +82,10 @@ function harness() {
             [read, mutate, changed].forEach((mock) => mock.mockClear());
         return { client, read, mutate, changed, reset };
     }
-    return { device };
+    return {
+        device,
+        failSecondPage: (value: boolean) => (secondPageFails = value),
+    };
 }
 
 describe('activity refresh', () => {
@@ -149,5 +156,26 @@ describe('activity refresh', () => {
         await a.client.refresh('source');
         expect(await a.client.store.pending()).toHaveLength(0);
         expect(a.changed).toHaveBeenCalled();
+    });
+
+    it('announces entries committed before a later page fails', async () => {
+        const h = harness();
+        const a = h.device('a');
+        const b = h.device('b');
+        const position = movie(1, 'session-1');
+        await a.client.begin('source', position);
+        await a.client.save('source', position);
+        await a.client.flush();
+
+        h.failSecondPage(true);
+        await b.client.refresh('source');
+        expect(b.mutate).toHaveBeenCalledTimes(1);
+        expect(b.changed).toHaveBeenCalledTimes(1);
+
+        // The retry finds those entries current and has nothing to announce.
+        h.failSecondPage(false);
+        b.reset();
+        await b.client.refresh('source');
+        expect(b.changed).not.toHaveBeenCalled();
     });
 });

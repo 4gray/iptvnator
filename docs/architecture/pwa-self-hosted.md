@@ -1402,8 +1402,12 @@ listing with one local `entries` snapshot and reads or writes a record only
 when the server revision is ahead and no local intent is queued, and a delivery
 pass with nothing to send is silent. The client's `changed` callback, and with
 it the summary reload and local invalidation, therefore fires only when a
-refresh applied an entry, a delivery was attempted or a source was retired —
-never once per poll.
+refresh applied an entry (including one committed before a later page of the
+same pull failed), a delivery was attempted or a source was retired — never
+once per poll. Because a window no longer re-announces on every poll, the
+local invalidation is also posted on a same-origin `BroadcastChannel`, so
+sibling tabs sharing the store reload their views; a receiving tab dispatches
+it locally and never re-posts it.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1470,6 +1474,12 @@ intents keep their place. Each client applies the same rule once to queues
 recorded before this bound existed, before its first delivery pass; that pass
 drops only checkpoints the rule would have replaced and a storage failure
 there retries on the next pass without reporting the server offline.
+Every operation advances the server revision by one, so a replaced checkpoint
+must not count: queueing keeps the optimistic local revision unchanged when it
+replaces one, and the one-time pass lowers that revision and the
+`expectedRevision` of each later queued command by the checkpoints dropped
+before it. A recorded queue whose revisions do not form that chain is left
+as it is.
 Sibling tabs wait for live holders. Expired/released claims are recoverable, but
 never grant permission to rebase an offline intent. Disabling consent stops
 renewal and releases held claims; explicitly sending a parked generation drops
