@@ -530,6 +530,15 @@ delay it ends about 150 ms later than before for small playlists
 at 100,000). `localStorage['dashboard:m3u-favorite-loads'] = 'off'` restores
 a read per request. Remove within two releases.
 
+Finding the favorite channels in the document text instead of parsing it
+was tried and dropped: one pass over the `"id":` and `"url":` keys of
+`playlist.items` with a fallback to the parse took 61 ms against 77 ms at
+100,000 channels and was slower than the parse at 10,000 (7.8 against
+6.4 ms). The larger cost left in this area is every other M3U metadata
+change (hidden groups, history removal, favorites edited outside the
+channel list, playlist settings): `PlaylistsService` still reads the whole
+document into the renderer and writes it back.
+
 `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
 documents in the row and skips the move; documents already moved stay
 readable. Remove within two releases.
