@@ -299,12 +299,6 @@ export class XtreamRefreshFlowService {
                     contentTypes: item.xtreamContentTypes,
                     onEvent: (event) => reporter.report(run, event),
                 });
-            if (!reimport) {
-                // Nothing was refreshed: the source keeps its update date and
-                // imports again whenever it is next opened.
-                await deleteCatalog;
-                return true;
-            }
             const updateDate = Date.now();
             await Promise.all([
                 deleteCatalog,
@@ -325,6 +319,11 @@ export class XtreamRefreshFlowService {
                     ),
                 () => ({ items: 1 })
             );
+
+            // The new update date is what makes an already opened account
+            // bootstrap again; a plain clear stops here and leaves the import
+            // to whenever the account is next opened.
+            if (!reimport) return true;
 
             // Navigate to the playlist to trigger re-import
             const section = getXtreamContentRoute(item.xtreamContentTypes);

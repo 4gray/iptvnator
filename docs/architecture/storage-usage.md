@@ -46,8 +46,10 @@ implementation:
 - TMDB: `TmdbCacheService.clear`.
 - Xtream catalog: `XtreamRefreshFlowService.clearCatalog`, the first half of the
   refresh flow. It parks favorites, history and positions exactly like a
-  refresh, deletes the catalog and does not re-import. Opening the account
-  imports the catalog again and restores the parked data.
+  refresh, deletes the catalog, moves the playlist update date and does not
+  navigate. The new update date makes an account that is already open in the
+  session bootstrap again, so opening it imports the catalog and restores the
+  parked data.
 - Image cache: `session.defaultSession.clearCache()`.
 
 Deleting rows does not shrink the SQLite file. After a clear, the facade
@@ -61,9 +63,12 @@ reclaimable row runs the same call on demand.
 
 1. Refuses with `no-space` when the volume has less free space than the live
    database size (VACUUM writes a full copy first).
-2. Switches `temp_store` to `FILE` and points `SQLITE_TMPDIR` at the database
-   directory, so the copy does not land in memory or on a small system temp
-   volume.
+2. Points SQLite's temporary files at the database directory with
+   `PRAGMA temp_store_directory` and switches `temp_store` to `FILE`, so the
+   copy does not land in memory or on a small system temp volume. A worker
+   thread cannot use `SQLITE_TMPDIR` for this: its `process.env` is a copy the
+   native `getenv()` never reads. If the pragma is unavailable, the system
+   temp volume must have room for the live data instead.
 3. Runs `VACUUM`, then `wal_checkpoint(TRUNCATE)`, then restores `temp_store`.
 4. Maps `SQLITE_BUSY` to status `busy`; the UI asks the user to retry later.
 

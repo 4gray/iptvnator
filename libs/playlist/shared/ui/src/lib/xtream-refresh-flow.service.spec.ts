@@ -694,13 +694,16 @@ describe('XtreamRefreshFlowService', () => {
                 databaseService.deleteXtreamPlaylistContent.mock
                     .invocationCallOrder[0]
             );
-            // Nothing was refreshed: no navigation, toast or new update date.
+            // No navigation or toast, but the update date moves so an account
+            // that is already open in this session imports again.
             expect(router.navigate).not.toHaveBeenCalled();
             expect(snackBar.open).not.toHaveBeenCalled();
             expect(
                 databaseService.updateXtreamPlaylistDetails
-            ).not.toHaveBeenCalled();
-            expect(store.dispatch).not.toHaveBeenCalled();
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'playlist-1' })
+            );
+            expect(store.dispatch).toHaveBeenCalledTimes(1);
             expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
         });
 

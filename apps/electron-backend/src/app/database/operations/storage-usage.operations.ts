@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import { statfsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import type {
     CompactDatabaseResult,
@@ -44,7 +45,9 @@ function pragmaNumber(sqlite: Database.Database, name: string): number {
 }
 
 /** Which part a table, one of its indexes or an FTS shadow table belongs to. */
-export function storagePartOfTable(table: string): DatabasePartKind | 'playlists' {
+export function storagePartOfTable(
+    table: string
+): DatabasePartKind | 'playlists' {
     if (table === 'playlists') return 'playlists';
     if (
         table === 'categories' ||
@@ -233,6 +236,24 @@ function freeDiskBytes(directory: string): number | null {
     }
 }
 
+/** Points SQLite's temporary files at `directory`; '' restores the default. */
+function setTempDirectory(
+    sqlite: Database.Database,
+    directory: string
+): boolean {
+    try {
+        sqlite.pragma(
+            `temp_store_directory = '${directory.replace(/'/g, "''")}'`
+        );
+        const rows = sqlite.pragma('temp_store_directory') as {
+            temp_store_directory?: string;
+        }[];
+        return (rows[0]?.temp_store_directory ?? '') === directory;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Rewrites the database without its free pages and truncates the WAL.
  *
@@ -260,8 +281,20 @@ export function compactDatabase(
         return { status: 'no-space', beforeBytes, afterBytes: beforeBytes };
     }
 
-    const previousTempDirectory = process.env['SQLITE_TMPDIR'];
-    process.env['SQLITE_TMPDIR'] = dirname(filePath);
+    // `SQLITE_TMPDIR` cannot do this: a worker thread's `process.env` is a
+    // copy that the native `getenv()` never sees. The pragma is deprecated
+    // but process-wide and still compiled in; without it the copy lands in
+    // the system temp directory, so that volume needs the room instead.
+    const pinned = setTempDirectory(sqlite, dirname(filePath));
+    if (!pinned) {
+        const tempAvailable = freeDiskBytes(tmpdir());
+        if (
+            tempAvailable !== null &&
+            tempAvailable < liveBytes + COMPACT_HEADROOM_BYTES
+        ) {
+            return { status: 'no-space', beforeBytes, afterBytes: beforeBytes };
+        }
+    }
     sqlite.pragma('temp_store = FILE');
     try {
         sqlite.exec('VACUUM');
@@ -271,11 +304,7 @@ export function compactDatabase(
         return { status: 'busy', beforeBytes, afterBytes: beforeBytes };
     } finally {
         sqlite.pragma('temp_store = MEMORY');
-        if (previousTempDirectory === undefined) {
-            delete process.env['SQLITE_TMPDIR'];
-        } else {
-            process.env['SQLITE_TMPDIR'] = previousTempDirectory;
-        }
+        if (pinned) setTempDirectory(sqlite, '');
     }
 
     return {
