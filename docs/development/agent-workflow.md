@@ -174,7 +174,9 @@ pnpm run pr:check "$review_base"
 The command first compares the worktree's installed lockfile with
 `pnpm-lock.yaml` and reports the frozen install command when dependencies
 are missing or stale. It then checks the baseline direction from the merge
-base, builds the production web app without the Nx cache, and runs the
+base, type-checks the Jest spec programs (`pnpm run typecheck:spec`, the CI
+step that Jest itself cannot replace because it strips types), builds the
+production web app without the Nx cache, and runs the
 [initial bytes ratchet](../architecture/performance-journeys.md#rendererinitialbytes).
 For a maintainer-approved baseline increase, append `--allow-increase` to log
 the changed limits and continue locally. CI requires the
