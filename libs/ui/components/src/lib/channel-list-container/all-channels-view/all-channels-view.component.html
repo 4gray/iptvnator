@@ -113,6 +113,7 @@
                 [showDetailsContextMenu]="true"
                 [showContextMenuButton]="folderMenu?.available() ?? false"
                 [isRadio]="channel?.radio === 'true'"
+                [epgLookupKey]="getChannelEpgKey(channel)"
                 [epgProgram]="
                     $safeNavigationMigration(
                         epgMetadataMap().get(getChannelEpgKey(channel))
