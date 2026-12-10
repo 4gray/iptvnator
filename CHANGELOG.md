@@ -31,6 +31,22 @@ The changelog records **62 feature entries, 163 fixes and 19 performance improve
 
 ![IPTVnator 0.26 release artwork](https://raw.githubusercontent.com/4gray/iptvnator/v0.26.0/apps/website/public/blog/v0-26/announce.png)
 
+## ❤️ Support IPTVnator
+
+IPTVnator is free and built in my spare time. Any support, big or small, means a lot: it keeps me motivated and helps keep the project going.
+
+- ☕ [Buy me a coffee on Ko-fi](https://ko-fi.com/4gray)
+- 💖 [Sponsor on GitHub](https://github.com/sponsors/4gray)
+- ⭐ [Star IPTVnator on GitHub](https://github.com/4gray/iptvnator), it helps other people find it
+
+## 🙏 Thank you, contributors
+
+This is our release. A huge thank you to everyone whose pull request went into 0.26:
+
+@Anubhav-2003, @AymanElsAhmed, @bilalsattar24, @CanaanCecil, @chiefjawa, @cuiyuxuan1105, @frandominguezl, @HamzaAmer, @HawkForge, @hectorzin, @htibcsike, @iacsha, @imdouglasoliveira, @jakedamico, @Jhesse00, @keodime, @larsemig, @mahmutyum, @marinionroids, @mvanhorn, @oasisjpeg, @peremunoz, @RamjotSingh, @riccardomengoli, @sanketpatel32, @Smigi33, @tonello545
+
+Thank you for your time, your code and your patience in review. And thanks to everyone who tested nightly builds, translated, reported bugs and shared ideas. 💙
+
 <!-- end-github-summary -->
 
 ### Features
