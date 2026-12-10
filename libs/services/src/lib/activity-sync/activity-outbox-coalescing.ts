@@ -1,0 +1,103 @@
+import type {
+    ActivityOperation,
+    ActivityPendingOperation,
+} from '@iptvnator/shared/interfaces/activity-sync';
+import type { ActivitySyncClient } from './activity-sync-client';
+
+type Foreign = (intent: ActivityPendingOperation) => boolean;
+
+/** Mirrors the reducer: a checkpoint at 90% or later marks the item watched for good. */
+function completes(
+    operation: Extract<ActivityOperation, { kind: 'checkpoint' }>
+): boolean {
+    const { positionSeconds, durationSeconds } = operation.resume;
+    return (
+        !!durationSeconds &&
+        Math.round((positionSeconds / durationSeconds) * 100) >= 90
+    );
+}
+
+/**
+ * A later checkpoint of the same playback makes the queued one redundant: the
+ * server keeps only the last resume point. It may not erase an automatic
+ * watched mark, cross a consent or ownership change, or take over an intent
+ * another window is delivering.
+ */
+function supersedes(
+    queued: ActivityPendingOperation,
+    next: ActivityPendingOperation,
+    foreign: Foreign
+): boolean {
+    const a = queued.operation;
+    const b = next.operation;
+    return (
+        a.kind === 'checkpoint' &&
+        b.kind === 'checkpoint' &&
+        a.sessionId === b.sessionId &&
+        a.deviceId === b.deviceId &&
+        a.generation === b.generation &&
+        a.sequence < b.sequence &&
+        queued.consentGeneration === next.consentGeneration &&
+        !foreign(queued) &&
+        (!completes(a) || completes(b))
+    );
+}
+
+/**
+ * Queues an intent, replacing the checkpoint it supersedes. The head is never
+ * replaced: a delivery may already hold it. Begin, reset, mark and import
+ * intents keep their place, so their order survives.
+ */
+export function queueActivityIntent(
+    pending: ActivityPendingOperation[],
+    next: ActivityPendingOperation,
+    foreign: Foreign
+): { pending: ActivityPendingOperation[]; replaced?: string } {
+    const tail = pending.length - 1;
+    if (tail >= 1 && supersedes(pending[tail], next, foreign))
+        return {
+            pending: [...pending.slice(0, tail), next],
+            replaced: pending[tail].operation.operationId,
+        };
+    return { pending: [...pending, next] };
+}
+
+/** Applies the queueing rule to a queue recorded before checkpoints were coalesced. */
+export function compactActivityOutbox(
+    pending: ActivityPendingOperation[],
+    foreign: Foreign
+): { pending: ActivityPendingOperation[]; removed: string[] } {
+    let compact: ActivityPendingOperation[] = [];
+    const removed: string[] = [];
+    for (const intent of pending) {
+        const queued = queueActivityIntent(compact, intent, foreign);
+        compact = queued.pending;
+        if (queued.replaced) removed.push(queued.replaced);
+    }
+    return { pending: compact, removed };
+}
+
+/** One pass per client: an offline device may hold thousands of redundant checkpoints. */
+export async function compactActivityOutboxes(
+    client: ActivitySyncClient
+): Promise<void> {
+    const foreign: Foreign = (intent) => client.delivery.foreign(intent);
+    for (const source of client.contexts.keys())
+        for (const entry of await client.store.entries(source)) {
+            if (
+                !compactActivityOutbox(entry.record.pending, foreign).removed
+                    .length
+            )
+                continue;
+            let removed: string[] = [];
+            await client.store.mutate(entry.address, (current) => {
+                removed = [];
+                if (!current) throw new Error('Activity outbox disappeared');
+                const compact = compactActivityOutbox(current.pending, foreign);
+                if (!compact.removed.length) return current;
+                removed = compact.removed;
+                return { ...current, pending: compact.pending };
+            });
+            for (const id of removed) client.delivery.settled(id);
+        }
+}

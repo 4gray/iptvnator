@@ -367,11 +367,17 @@ export class ActivitySyncRuntime {
             }
             const client = this.ensureClient();
             const sourceIds = await this.sourceIds();
+            let forgotten = false;
             for (const cached of client.contexts.keys())
-                if (!sourceIds.includes(cached)) client.forgetContext(cached);
+                if (!sourceIds.includes(cached)) {
+                    client.forgetContext(cached);
+                    forgotten = true;
+                }
             for (const sourceId of sourceIds) await client.refresh(sourceId);
-            await this.summary();
-            announceActivityChange();
+            await this.summary(sourceIds);
+            // The client announces what a refresh applied; an idle poll must
+            // not make every position view reload.
+            if (forgotten) announceActivityChange();
         } catch {
             if (this.enabled()) this.reportStorageFailure();
         }
@@ -389,12 +395,12 @@ export class ActivitySyncRuntime {
             .map((p) => p._id);
     }
 
-    private async summary(): Promise<void> {
+    private async summary(sourceIds?: string[]): Promise<void> {
         const client = this.client;
         if (!client) return;
         const summary = await readActivitySummary(
             client,
-            await this.sourceIds()
+            sourceIds ?? (await this.sourceIds())
         );
         if (
             client !== this.client ||

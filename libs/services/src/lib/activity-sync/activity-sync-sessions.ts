@@ -1,3 +1,4 @@
+import { queueActivityIntent } from './activity-outbox-coalescing';
 import {
     createRandomId,
     playbackTimestamp,
@@ -13,7 +14,6 @@ import {
 } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivitySyncClient } from './activity-sync-client';
 import {
-    projectActivity,
     activityPositionMetadata as metadata,
     activityResume,
 } from './activity-projection';
@@ -220,8 +220,10 @@ export async function saveActivity(
     const consentGeneration = this.consent();
     if (session) this.delivery.checkpoints.set(operationId, consentGeneration);
     let committed: ActivityLocalRecord;
+    let replaced: string | undefined;
     try {
         committed = await this.store.mutate(address, (current) => {
+            replaced = undefined;
             if (!currentAction())
                 throw new ActivitySupersededError('Activity action superseded');
             const state = current?.state ?? emptyActivityState();
@@ -283,6 +285,19 @@ export async function saveActivity(
                       positionMetadata: metadata(position),
                   };
             const result = applyActivityOperation(state, operation);
+            const queued = queueActivityIntent(
+                current?.pending ?? [],
+                {
+                    address,
+                    consentGeneration,
+                    operation,
+                    ...(session && !current?.conflict
+                        ? { deliveryLease: this.delivery.lease() }
+                        : {}),
+                },
+                (intent) => this.delivery.foreign(intent)
+            );
+            replaced = queued.replaced;
             return {
                 ...current,
                 state: result.state,
@@ -292,20 +307,11 @@ export async function saveActivity(
                     updatedAt: playedAt,
                     ...(session ? { activityPlayedAt: playedAt } : {}),
                 },
-                pending: [
-                    ...(current?.pending ?? []),
-                    {
-                        address,
-                        consentGeneration,
-                        operation,
-                        ...(session && !current?.conflict
-                            ? { deliveryLease: this.delivery.lease() }
-                            : {}),
-                    },
-                ],
+                pending: queued.pending,
                 ...(result.status === 'conflict' ? { conflict: state } : {}),
             };
         });
+        if (replaced) this.delivery.settled(replaced);
     } catch (error) {
         this.delivery.settled(operationId);
         if (currentAction()) throw error;
@@ -332,73 +338,5 @@ export async function saveActivity(
     this.options.changed();
     // Another window may finish opt-out while this local commit is in flight.
     if (localOnly) return 'local-only';
-    void this.flush();
-}
-
-export async function resetActivity(
-    this: ActivitySyncClient,
-    sourceId: string,
-    position: Partial<PlaybackPositionData>,
-    capturedAction?: () => boolean
-): Promise<'local-only' | void> {
-    const currentAction =
-        capturedAction ?? this.actions.position(sourceId, position);
-    if (!currentAction() || this.options.profileActive?.() === false) return;
-    const consentGeneration = this.options.consent();
-    if (!consentGeneration) return 'local-only';
-    const address = await this.address(sourceId, position, currentAction).catch(
-        (error) => {
-            if (currentAction() && !(error instanceof ActivitySupersededError))
-                throw error;
-        }
-    );
-    if (!address || !currentAction()) return;
-    if (!this.consentMatches(consentGeneration)) return 'local-only';
-    const committed = await this.store
-        .mutate(address, (current) => {
-            if (!currentAction())
-                throw new ActivitySupersededError('Activity action superseded');
-            const state = current?.state ?? emptyActivityState();
-            const operation: ActivityOperation = {
-                kind: 'reset',
-                operationId: createRandomId(),
-                deviceId: this.options.deviceId,
-                expectedRevision: state.revision,
-                positionMetadata: metadata({
-                    ...projectActivity(address, state, this.alias(address)),
-                    ...position,
-                    positionSeconds: 0,
-                }),
-            };
-            return {
-                ...current,
-                state: applyActivityOperation(state, operation).state,
-                position: projectActivity(
-                    address,
-                    {
-                        ...emptyActivityState(),
-                        positionMetadata: operation.positionMetadata,
-                    },
-                    this.alias(address) ?? { ...current?.position, ...position }
-                ),
-                pending: [
-                    ...(current?.pending ?? []),
-                    { address, consentGeneration, operation },
-                ],
-            };
-        })
-        .catch((error) => {
-            if (currentAction() && !(error instanceof ActivitySupersededError))
-                throw error;
-        });
-    if (!committed) return;
-    if (currentAction() && this.consentMatches(consentGeneration)) {
-        this.committed(sourceId, position, 'command');
-        if (committed.position)
-            this.committed(sourceId, committed.position, 'command');
-    }
-    this.options.changed();
-    if (!currentAction()) return;
-    if (!this.consentMatches(consentGeneration)) return 'local-only';
     void this.flush();
 }

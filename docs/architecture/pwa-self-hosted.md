@@ -1397,6 +1397,13 @@ and retain the reducer's watched state.
 Refresh on focus/online and a visible-page five-second poll deliver changes;
 local invalidation refreshes open detail views and position caches, including
 Dashboard Continue Watching and the Stalker catalog.
+An idle poll is cheap by contract: each source's refresh compares the server
+listing with one local `entries` snapshot and reads or writes a record only
+when the server revision is ahead and no local intent is queued, and a delivery
+pass with nothing to send is silent. The client's `changed` callback, and with
+it the summary reload and local invalidation, therefore fires only when a
+refresh applied an entry, a delivery was attempted or a source was retired —
+never once per poll.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1453,6 +1460,16 @@ operations also carry a local-only delivery lease owned by their originating
 client. Live holders renew it every five seconds; it expires after fifteen
 seconds without renewal. Each sender claims the queue head transactionally, and
 response handling checks the current lease rather than a request-time snapshot.
+A queue is bounded per playback: a new checkpoint replaces the trailing queued
+checkpoint of the same session, device, generation and consent generation
+instead of following it, because the server keeps only the last resume point.
+The queue head is never replaced (a delivery may hold it), a checkpoint that
+crossed the 90% watched threshold survives a later rewind, an intent under
+another window's live lease is left alone, and begin, reset, mark and import
+intents keep their place. Each client applies the same rule once to queues
+recorded before this bound existed, before its first delivery pass; that pass
+drops only checkpoints the rule would have replaced and a storage failure
+there retries on the next pass without reporting the server offline.
 Sibling tabs wait for live holders. Expired/released claims are recoverable, but
 never grant permission to rebase an offline intent. Disabling consent stops
 renewal and releases held claims; explicitly sending a parked generation drops
