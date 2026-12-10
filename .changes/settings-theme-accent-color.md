@@ -1,7 +1,6 @@
 ---
 type: feature
 area: settings
-highlight: Accent colors for every theme
 ---
 
 Appearance settings add an accent color for selection, progress and focus,

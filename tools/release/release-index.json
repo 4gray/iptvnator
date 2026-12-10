@@ -8,6 +8,15 @@
   ],
   "releases": [
     {
+      "version": "0.26.0",
+      "date": "2026-12-10",
+      "tag": "v0.26.0",
+      "file": "releases/0.26.0.json",
+      "entryCount": 239,
+      "sourceKind": "notes",
+      "sha256": "6b85a4c4230aef3661f405a1cd2f0aeb9e0f2c09f30f197595df3b65be4b455f"
+    },
+    {
       "version": "0.25.0",
       "date": "2026-11-08",
       "tag": "v0.25.0",
