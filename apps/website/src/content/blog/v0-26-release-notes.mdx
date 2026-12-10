@@ -23,7 +23,7 @@ import StatusPill from '../../components/blog/StatusPill.astro';
 
 IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing and household profiles.
 
-The changelog records **62 feature entries, 162 fixes and 14 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
+The changelog records **62 feature entries, 162 fixes and 15 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
 
 <ReleaseMeta
     version="v0.26.0"
@@ -186,6 +186,7 @@ The TV apps also keep lists on the TV so they open without downloading again, sh
 
 <StatusPill type="improved" />
 
+- Large channel lists no longer stutter while "now playing" titles load or refresh: the desktop app reads them in the background instead of pausing the window (about a third of a second for 10,000 channels before). ([#2470](https://github.com/4gray/iptvnator/pull/2470))
 - Channel lists now load "now playing" titles only for the rows on screen instead of the whole playlist, so opening and refreshing a list with thousands of channels is much lighter. Rows scrolled into view fill in a moment later. ([#2471](https://github.com/4gray/iptvnator/pull/2471))
 - Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing. ([ae07701](https://github.com/4gray/iptvnator/commit/ae077011df55d12e3dfd84830fe0163b2c5c7021))
 - Speeds up Xtream playlist search using the SQLite FTS5 title index, optimizes startup auto-update and favorites loading by avoiding full M3U payload reads, and reduces database writes during playback progress updates and category visibility edits. ([1e9251f](https://github.com/4gray/iptvnator/commit/1e9251fa23c800ffc11b5e2367b07cbf1d0c5324))

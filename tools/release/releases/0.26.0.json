@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "bc8f6df2800abc125575a878d58df4407dc3737cdcb771c692b8e3cff9ef0a61",
+    "digest": "f1eb4eb7190f4768b106498cbfa7a1f7e036fad67ebce7bab69baa57873e3bb3",
     "changelogPrepared": true
   },
   "entries": [
@@ -763,6 +763,23 @@
       "screenshot": null,
       "notePath": ".changes/epg-midnight-live-focus.md",
       "unavailableFields": []
+    },
+    {
+      "id": "note:epg-now-playing-off-main-thread.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Large channel lists no longer stutter while \"now playing\" titles load or\nrefresh: the desktop app reads them in the background instead of pausing the\nwindow (about a third of a second for 10,000 channels before).",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2ff055c3ceaca5a7ea86b0f92608627b579ea630"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-now-playing-off-main-thread.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
     },
     {
       "id": "note:epg-now-playing-visible-rows.md",
