@@ -9,7 +9,9 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -34,11 +36,21 @@ import { SETTINGS_THEME_ACCENT_OPTIONS } from './settings-options';
 import { CoverSizeOption, ThemeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 
+/** Utility presets listed after the colour schemes. */
+const SPECIAL_THEME_PRESETS: readonly string[] = [
+    'black-oled',
+    'high-contrast',
+];
+const presetMode = (id: string | undefined) =>
+    THEME_PRESETS.find((preset) => preset.id === id)?.mode;
+
 @Component({
     selector: 'app-settings-appearance-section',
     imports: [
         ReactiveFormsModule,
+        MatFormFieldModule,
         MatIconModule,
+        MatSelectModule,
         MatSlideToggleModule,
         TranslateModule,
         RadioGroupDirective,
@@ -61,6 +73,40 @@ export class SettingsAppearanceSectionComponent {
 
     readonly systemTheme = Theme.SystemTheme;
 
+    readonly systemOption = computed(() =>
+        this.themeOptions().find((option) => !option.presetId)
+    );
+
+    /** Presets grouped as the picker shows them: light, dark, special. */
+    readonly themeGroups = computed(() => {
+        const presets = this.themeOptions().filter((option) => option.presetId);
+        const special = (option: ThemeOption) =>
+            SPECIAL_THEME_PRESETS.includes(option.presetId ?? '');
+        return [
+            {
+                id: 'light',
+                labelKey: 'THEMES.GROUP_LIGHT',
+                options: presets.filter(
+                    (option) => presetMode(option.presetId) === 'light'
+                ),
+            },
+            {
+                id: 'dark',
+                labelKey: 'THEMES.GROUP_DARK',
+                options: presets.filter(
+                    (option) =>
+                        presetMode(option.presetId) === 'dark' &&
+                        !special(option)
+                ),
+            },
+            {
+                id: 'special',
+                labelKey: 'THEMES.GROUP_SPECIAL',
+                options: presets.filter(special),
+            },
+        ];
+    });
+
     /** The presets System can show in each device mode. */
     readonly systemPairRows = computed(() =>
         (['light', 'dark'] as const).map((mode) => ({
@@ -70,11 +116,10 @@ export class SettingsAppearanceSectionComponent {
                 mode === 'dark'
                     ? 'THEMES.SYSTEM_DARK_PAIR'
                     : 'THEMES.SYSTEM_LIGHT_PAIR',
-            options: this.themeOptions().filter(
-                (option) =>
-                    THEME_PRESETS.find((preset) => preset.id === option.presetId)
-                        ?.mode === mode
-            ),
+            // In the picker's order: the special presets come last.
+            options: ([] as ThemeOption[])
+                .concat(...this.themeGroups().map((group) => group.options))
+                .filter((option) => presetMode(option.presetId) === mode),
         }))
     );
 
@@ -83,9 +128,7 @@ export class SettingsAppearanceSectionComponent {
 
     private readonly selectedAccent = toSignal(
         toObservable(this.form).pipe(
-            switchMap((form) =>
-                form.valueChanges.pipe(startWith(form.value))
-            ),
+            switchMap((form) => form.valueChanges.pipe(startWith(form.value))),
             map((value) => (value?.themeAccent ?? null) as ThemeAccent | null)
         ),
         { initialValue: null }
@@ -119,8 +162,8 @@ export class SettingsAppearanceSectionComponent {
 
     readonly selectedAccentLabelKey = computed(
         () =>
-            this.accentSwatches().find((swatch) => swatch.selected)
-                ?.labelKey ?? ''
+            this.accentSwatches().find((swatch) => swatch.selected)?.labelKey ??
+            ''
     );
 
     constructor() {

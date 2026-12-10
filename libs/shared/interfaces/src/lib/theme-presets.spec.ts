@@ -17,6 +17,16 @@ describe('theme presets', () => {
             NightOwlTheme: 'NIGHT_OWL_THEME',
             BlackOledTheme: 'BLACK_OLED_THEME',
             HighContrastTheme: 'HIGH_CONTRAST_THEME',
+            CatppuccinLatteTheme: 'CATPPUCCIN_LATTE_THEME',
+            GruvboxLightTheme: 'GRUVBOX_LIGHT_THEME',
+            RosePineDawnTheme: 'ROSE_PINE_DAWN_THEME',
+            CatppuccinMochaTheme: 'CATPPUCCIN_MOCHA_THEME',
+            TokyoNightTheme: 'TOKYO_NIGHT_THEME',
+            DraculaTheme: 'DRACULA_THEME',
+            NordTheme: 'NORD_THEME',
+            GruvboxDarkTheme: 'GRUVBOX_DARK_THEME',
+            RosePineTheme: 'ROSE_PINE_THEME',
+            MonokaiTheme: 'MONOKAI_THEME',
         });
     });
 
@@ -33,6 +43,18 @@ describe('theme presets', () => {
                 id: 'high-contrast',
                 mode: 'dark',
             },
+            ...[
+                ['CATPPUCCIN_LATTE_THEME', 'catppuccin-latte', 'light'],
+                ['GRUVBOX_LIGHT_THEME', 'gruvbox-light', 'light'],
+                ['ROSE_PINE_DAWN_THEME', 'rose-pine-dawn', 'light'],
+                ['CATPPUCCIN_MOCHA_THEME', 'catppuccin-mocha', 'dark'],
+                ['TOKYO_NIGHT_THEME', 'tokyo-night', 'dark'],
+                ['DRACULA_THEME', 'dracula', 'dark'],
+                ['NORD_THEME', 'nord', 'dark'],
+                ['GRUVBOX_DARK_THEME', 'gruvbox-dark', 'dark'],
+                ['ROSE_PINE_THEME', 'rose-pine', 'dark'],
+                ['MONOKAI_THEME', 'monokai', 'dark'],
+            ].map(([value, id, mode]) => ({ value, id, mode })),
         ]);
     });
 

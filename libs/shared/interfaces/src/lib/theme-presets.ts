@@ -8,6 +8,21 @@ export const THEME_PRESETS = [
     { value: Theme.NightOwlTheme, id: 'night-owl', mode: 'dark' },
     { value: Theme.BlackOledTheme, id: 'black-oled', mode: 'dark' },
     { value: Theme.HighContrastTheme, id: 'high-contrast', mode: 'dark' },
+    // Editor and terminal colour schemes (apps/web/src/_editor-themes.scss).
+    {
+        value: Theme.CatppuccinLatteTheme,
+        id: 'catppuccin-latte',
+        mode: 'light',
+    },
+    { value: Theme.GruvboxLightTheme, id: 'gruvbox-light', mode: 'light' },
+    { value: Theme.RosePineDawnTheme, id: 'rose-pine-dawn', mode: 'light' },
+    { value: Theme.CatppuccinMochaTheme, id: 'catppuccin-mocha', mode: 'dark' },
+    { value: Theme.TokyoNightTheme, id: 'tokyo-night', mode: 'dark' },
+    { value: Theme.DraculaTheme, id: 'dracula', mode: 'dark' },
+    { value: Theme.NordTheme, id: 'nord', mode: 'dark' },
+    { value: Theme.GruvboxDarkTheme, id: 'gruvbox-dark', mode: 'dark' },
+    { value: Theme.RosePineTheme, id: 'rose-pine', mode: 'dark' },
+    { value: Theme.MonokaiTheme, id: 'monokai', mode: 'dark' },
 ] as const;
 
 export interface ThemePreset {

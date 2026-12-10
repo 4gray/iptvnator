@@ -16,15 +16,38 @@ const PALETTES = readFileSync(
     'utf8'
 );
 
+// Editor presets keep their colours in one map, keyed by short names.
+const EDITOR_PALETTES = readFileSync(
+    resolve(process.cwd(), 'apps/web/src/_editor-themes.scss'),
+    'utf8'
+);
+const EDITOR_KEYS: Record<string, string> = {
+    '--app-widget-bg': 'widget',
+    '--app-shell-bg': 'shell',
+    '--app-rail-bg': 'rail',
+    '--app-content-bg': 'content',
+    '--app-card-hover-bg': 'hover',
+    '--app-heading-color': 'heading',
+};
+
 function presetSurfaces(id: string): ThemeAccentSurfaces {
-    const block = PALETTES.split(/^@mixin /m).find((part) =>
+    const mixin = PALETTES.split(/^@mixin /m).find((part) =>
         part.startsWith(`${id}(`)
     );
-    if (!block) throw new Error(`No palette mixin for ${id}`);
+    const entry = EDITOR_PALETTES.split(/^ {4}'/m).find((part) =>
+        part.startsWith(`${id}': (`)
+    );
+    if (!mixin && !entry) throw new Error(`No palette for ${id}`);
     const style = {
         getPropertyValue: (token: string) =>
-            block.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1] ??
-            '',
+            (mixin
+                ? mixin.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, 'i'))
+                : entry?.match(
+                      new RegExp(
+                          `\\b${EDITOR_KEYS[token]}:\\s*(#[0-9a-f]{6})`,
+                          'i'
+                      )
+                  ))?.[1] ?? '',
     };
     const surfaces = readThemeAccentSurfaces(style);
     if (!surfaces) throw new Error(`No surfaces for ${id}`);
@@ -116,7 +139,10 @@ describe('theme accent tokens', () => {
     );
 
     it('keeps the selected-row foreground of light presets', () => {
-        const light = deriveThemeAccentTokens('#3b82f6', presetSurfaces('light'));
+        const light = deriveThemeAccentTokens(
+            '#3b82f6',
+            presetSurfaces('light')
+        );
         const dark = deriveThemeAccentTokens('#3b82f6', presetSurfaces('dark'));
 
         expect(light['--app-list-selected-fg']).toBeUndefined();
@@ -127,7 +153,10 @@ describe('theme accent tokens', () => {
 
     it('leaves an accent that already has the contrast unchanged', () => {
         // A pale amber is readable on the dark preset and on its own tint.
-        const tokens = deriveThemeAccentTokens('#ffe0a3', presetSurfaces('dark'));
+        const tokens = deriveThemeAccentTokens(
+            '#ffe0a3',
+            presetSurfaces('dark')
+        );
         expect(tokens['--app-selection-color']).toBe('#ffe0a3');
     });
 

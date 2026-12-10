@@ -11,16 +11,36 @@ export const themePresets = [
     'night-owl',
     'black-oled',
     'high-contrast',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+    'catppuccin-mocha',
+    'tokyo-night',
+    'dracula',
+    'nord',
+    'gruvbox-dark',
+    'rose-pine',
+    'monokai',
 ] as const;
+const LIGHT_PRESETS: readonly string[] = [
+    'light',
+    'cream',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+];
 export type ThemePreset = (typeof themePresets)[number];
 
 export async function applyTheme(page: Page, theme: ThemePreset) {
-    await page.evaluate((theme) => {
-        const dark = theme !== 'light' && theme !== 'cream';
-        document.body.dataset['appTheme'] = theme;
-        document.body.classList.toggle('dark-theme', dark);
-        document.body.classList.toggle('light-theme', !dark);
-    }, theme);
+    const dark = !LIGHT_PRESETS.includes(theme);
+    await page.evaluate(
+        ({ theme, dark }) => {
+            document.body.dataset['appTheme'] = theme;
+            document.body.classList.toggle('dark-theme', dark);
+            document.body.classList.toggle('light-theme', !dark);
+        },
+        { theme, dark }
+    );
 }
 
 /** Contrast for app panels with solid/alpha CSS background colors. Gradients,

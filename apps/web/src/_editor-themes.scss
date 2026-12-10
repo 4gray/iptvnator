@@ -1,0 +1,332 @@
+// Presets from popular editor and terminal colour schemes. Surfaces come from
+// each scheme's own UI palette (a terminal theme has one background); text
+// and accent shades were fitted once to the contrast checks in
+// `m3-theme.spec.ts`, so change them together with that spec.
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:math';
+@use '@angular/material' as mat;
+@use 'dark-variant-themes' as dark-variants;
+
+// shell, rail, content, widget, hover: surface steps; accent-text: the accent
+// as text on its strongest tint; ring: focus ring; on-accent: text on fills;
+// cta-meta: secondary text on the heading-coloured call to action.
+$presets: (
+    'catppuccin-latte': (
+        mode: light,
+        shell: #dce0e8,
+        rail: #dce0e8,
+        content: #e6e9ef,
+        widget: #eff1f5,
+        hover: #dce0e8,
+        heading: #4c4f69,
+        body: #4c4f69,
+        muted: #5c5f77,
+        accent: #8839ef,
+        accent-text: #662bb3,
+        ring: #8738ed,
+        on-accent: #ffffff,
+        cta-meta: #c1c4cf,
+    ),
+    'gruvbox-light': (
+        mode: light,
+        shell: #f2e5bc,
+        rail: #f2e5bc,
+        content: #fbf1c7,
+        widget: #f9f5d7,
+        hover: #ebdbb2,
+        heading: #3c3836,
+        body: #504945,
+        muted: #665c54,
+        accent: #af3a03,
+        accent-text: #8a2e02,
+        ring: #af3a03,
+        on-accent: #ffffff,
+        cta-meta: #afa78d,
+    ),
+    'rose-pine-dawn': (
+        mode: light,
+        shell: #f2e9e1,
+        rail: #f2e9e1,
+        content: #faf4ed,
+        widget: #fffaf3,
+        hover: #f2e9e1,
+        heading: #575279,
+        body: #575279,
+        muted: #625e7c,
+        accent: #a0506a,
+        accent-text: #834257,
+        ring: #a0506a,
+        on-accent: #ffffff,
+        cta-meta: #d1cbd0,
+    ),
+    'catppuccin-mocha': (
+        mode: dark,
+        shell: #11111b,
+        rail: #181825,
+        content: #1e1e2e,
+        widget: #313244,
+        hover: #3b3d50,
+        heading: #cdd6f4,
+        body: #bac2de,
+        muted: #bac2de,
+        accent: #cba6f7,
+        accent-text: #e5d3fb,
+        ring: #cba6f7,
+        on-accent: #100d14,
+        cta-meta: #595c70,
+    ),
+    'tokyo-night': (
+        mode: dark,
+        shell: #16161e,
+        rail: #16161e,
+        content: #1a1b26,
+        widget: #24283b,
+        hover: #292e42,
+        heading: #c0caf5,
+        body: #a9b1d6,
+        muted: #a9b1d6,
+        accent: #7aa2f7,
+        accent-text: #a7c2fa,
+        ring: #7aa2f7,
+        on-accent: #0a0d14,
+        cta-meta: #50546a,
+    ),
+    'dracula': (
+        mode: dark,
+        shell: #191a21,
+        rail: #21222c,
+        content: #282a36,
+        widget: #343746,
+        hover: #44475a,
+        heading: #f8f8f2,
+        body: #d6d8e6,
+        muted: #c0c4d8,
+        accent: #bd93f9,
+        accent-text: #e8d9fd,
+        ring: #caa9fa,
+        on-accent: #0f0c14,
+        cta-meta: #707177,
+    ),
+    'nord': (
+        mode: dark,
+        shell: #242933,
+        rail: #2a303b,
+        content: #2e3440,
+        widget: #353b49,
+        hover: #3b4252,
+        heading: #eceff4,
+        body: #d8dee9,
+        muted: #b8c0ce,
+        accent: #88c0d0,
+        accent-text: #cce4eb,
+        ring: #89c1d0,
+        on-accent: #0b0f11,
+        cta-meta: #676c76,
+    ),
+    'gruvbox-dark': (
+        mode: dark,
+        shell: #1d2021,
+        rail: #1d2021,
+        content: #282828,
+        widget: #32302f,
+        hover: #3c3836,
+        heading: #ebdbb2,
+        body: #d5c4a1,
+        muted: #bdae93,
+        accent: #fe8019,
+        accent-text: #febc85,
+        ring: #fe8420,
+        on-accent: #140a02,
+        cta-meta: #656053,
+    ),
+    'rose-pine': (
+        mode: dark,
+        shell: #191724,
+        rail: #191724,
+        content: #1f1d2e,
+        widget: #26233a,
+        hover: #2a273f,
+        heading: #e0def4,
+        body: #c8c5e0,
+        muted: #a6a2c0,
+        accent: #ebbcba,
+        accent-text: #edc1c0,
+        ring: #ebbcba,
+        on-accent: #130f0f,
+        cta-meta: #636174,
+    ),
+    'monokai': (
+        mode: dark,
+        shell: #1e1f1c,
+        rail: #1e1f1c,
+        content: #272822,
+        widget: #34352d,
+        hover: #3e3d32,
+        heading: #f8f8f2,
+        body: #d6d5c9,
+        muted: #b8b59e,
+        accent: #f92672,
+        accent-text: #fc9dc0,
+        ring: #fb6198,
+        on-accent: #140309,
+        cta-meta: #71716b,
+    ),
+);
+
+// `pick()` without the deprecated Sass function.
+@function pick($condition, $yes, $no) {
+    @if $condition {
+        @return $yes;
+    }
+    @return $no;
+}
+
+@function alpha($color, $amount) {
+    @return color.change($color, $alpha: $amount);
+}
+
+@mixin palette($p, $preview: false) {
+    $dark: map.get($p, mode) == dark;
+    $heading: map.get($p, heading);
+    $accent: map.get($p, accent);
+
+    --app-shell-bg: #{map.get($p, shell)};
+    --app-rail-bg: #{map.get($p, rail)};
+    --app-content-bg: #{map.get($p, content)};
+    --app-widget-bg: #{map.get($p, widget)};
+    --app-heading-color: #{$heading};
+    --app-muted-color: #{map.get($p, muted)};
+    --app-selection-color: #{$accent};
+
+    @if not $preview {
+        --app-header-bg: #{map.get($p, rail)};
+        --app-widget-header-bg: #{map.get($p, widget)};
+        --app-card-hover-bg: #{map.get($p, hover)};
+        --app-on-surface: #{$heading};
+        --app-body-color: #{map.get($p, body)};
+        --app-eyebrow-color: #{map.get($p, muted)};
+        --app-hover-overlay: #{alpha($heading, pick($dark, 0.08, 0.06))};
+        --app-search-bg: #{pick(
+                $dark,
+                alpha($heading, 0.05),
+                alpha(map.get($p, widget), 0.8)
+            )};
+        --app-search-border: #{alpha($heading, pick($dark, 0.12, 0.16))};
+        --app-selection-text-color: #{map.get($p, accent-text)};
+        --app-selection-on-color: #{map.get($p, on-accent)};
+        --app-focus-ring: #{map.get($p, ring)};
+        --app-widget-header-border: #{alpha($heading, pick($dark, 0.07, 0.08))};
+        --app-separator: #{alpha($heading, 0.16)};
+        --app-line-strong: #{alpha($heading, pick($dark, 0.12, 0.16))};
+        --app-accent-gradient: linear-gradient(
+            135deg,
+            #{alpha($accent, pick($dark, 0.12, 0.08))},
+            #{alpha($accent, pick($dark, 0.06, 0.04))}
+        );
+        --app-cta-bg: #{$heading};
+        --app-cta-meta-fg: #{map.get($p, cta-meta)};
+
+        @if $dark {
+            --app-hero-surface: #{alpha(map.get($p, widget), 0.9)};
+            --app-cta-fg: #{map.get($p, content)};
+            --app-cta-hover-bg: #{color.mix(#ffffff, $heading, 50%)};
+            --app-list-selected-fg: #{map.get($p, accent-text)};
+            --app-popover-backdrop: #{alpha(map.get($p, shell), 0.5)};
+        } @else {
+            --app-hero-surface: #{alpha($accent, 0.04)};
+            --app-cta-fg: #{map.get($p, widget)};
+            --app-cta-hover-bg: #{color.mix(
+                    $heading,
+                    map.get($p, widget),
+                    85%
+                )};
+            --app-content-shadow: -2px 4px 12px #{alpha($heading, 0.06)};
+            --app-widget-shadow: 0 2px 8px #{alpha($heading, 0.05)};
+            --app-popover-shadow: 0 24px 70px #{alpha($heading, 0.18)};
+            --app-popover-backdrop: #{alpha($heading, 0.28)};
+        }
+    }
+}
+
+// Material tones by mode: the scheme's surfaces where Material draws its
+// surface roles, text tones from its text, the rest interpolated.
+$tones:
+    0, 4, 6, 10, 12, 17, 20, 22, 24, 25, 30, 35, 40, 50, 60, 70, 80, 87, 90, 92,
+    94, 95, 96, 98, 99, 100;
+
+@function neutral($p) {
+    $anchors: pick(
+        map.get($p, mode) == dark,
+        (
+            0: #000000,
+            4: map.get($p, shell),
+            6: map.get($p, rail),
+            10: map.get($p, content),
+            17: map.get($p, widget),
+            22: map.get($p, hover),
+            80: map.get($p, muted),
+            90: map.get($p, heading),
+            100: #ffffff,
+        ),
+        (
+            0: #000000,
+            10: map.get($p, heading),
+            30: map.get($p, muted),
+            90: map.get($p, hover),
+            92: map.get($p, shell),
+            94: map.get($p, content),
+            98: map.get($p, widget),
+            100: #ffffff,
+        )
+    );
+    $ramp: ();
+    @each $tone in $tones {
+        $low: 0;
+        $high: 100;
+        @each $anchor in map.keys($anchors) {
+            @if $anchor <= $tone and $anchor > $low {
+                $low: $anchor;
+            }
+            @if $anchor >= $tone and $anchor < $high {
+                $high: $anchor;
+            }
+        }
+        $weight: pick(
+            $high == $low,
+            0%,
+            math.percentage(math.div($tone - $low, $high - $low))
+        );
+        $ramp: map.set(
+            $ramp,
+            $tone,
+            color.mix(
+                map.get($anchors, $high),
+                map.get($anchors, $low),
+                $weight
+            )
+        );
+    }
+    @return $ramp;
+}
+
+@mixin material($p) {
+    $dark: map.get($p, mode) == dark;
+    $theme: mat.define-theme(
+        (
+            color: (
+                theme-type: map.get($p, mode),
+                use-system-variables: true,
+                primary: dark-variants.palette(neutral($p), mat.$cyan-palette),
+                tertiary: mat.$cyan-palette,
+            ),
+        )
+    );
+    @include mat.system-level-colors(
+        $theme,
+        (
+            primary: map.get($p, pick($dark, accent, accent-text)),
+            on-primary: map.get($p, on-accent),
+        )
+    );
+}
