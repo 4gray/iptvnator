@@ -1,6 +1,7 @@
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import {
     playlistConflictUpdate,
+    playlistDocumentMeta,
     playlistPayloads,
     storesPayloadExternally,
     type PlaylistConflictUpdate,
@@ -27,17 +28,29 @@ export const storedPlaylistPayload = sql<
     string | null
 >`COALESCE(${playlists.payload}, ${playlistPayloads.payload})`;
 
-/** Whole playlist rows with `payload` resolved from either store. */
+/**
+ * Whole playlist rows with `payload` resolved from either store and the
+ * row's `playlist_document_meta`, which `parseAppPlaylist` takes as its
+ * second argument. Those fields describe the document in
+ * `playlist_payloads`: a document in the column is newer and stands alone.
+ */
 export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {
     return db
         .select({
             ...getTableColumns(playlists),
             payload: storedPlaylistPayload,
+            documentMeta: sql<
+                string | null
+            >`CASE WHEN ${playlists.payload} IS NULL THEN ${playlistDocumentMeta.meta} END`,
         })
         .from(playlists)
         .leftJoin(
             playlistPayloads,
             eq(playlistPayloads.playlistId, playlists.id)
+        )
+        .leftJoin(
+            playlistDocumentMeta,
+            eq(playlistDocumentMeta.playlistId, playlists.id)
         );
 }
 
@@ -60,6 +73,12 @@ export function writePlaylistRow(
             set: external ? { ...set, payload: null } : set,
         })
         .run();
+    if (document !== null) {
+        // The document written here is whole and current again.
+        tx.delete(playlistDocumentMeta)
+            .where(eq(playlistDocumentMeta.playlistId, row.id))
+            .run();
+    }
     if (external) {
         tx.insert(playlistPayloads)
             .values({ playlistId: row.id, payload: document })

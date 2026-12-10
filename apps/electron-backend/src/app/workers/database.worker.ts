@@ -23,6 +23,11 @@ import type {
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+// After `database.worker-connection`, which makes better-sqlite3 resolvable.
+import {
+    getM3uDocumentMeta,
+    saveM3uDocumentMeta,
+} from '../database/operations/m3u-document-meta.operations';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import { parentPort, workerData } from 'worker_threads';
 import type {
@@ -811,7 +816,10 @@ async function executeRequest(
         }
 
         case 'DB_MUTATE_M3U_FAVORITES': {
-            const payload = message.payload as { playlistId: string; mutation: unknown };
+            const payload = message.payload as {
+                playlistId: string;
+                mutation: unknown;
+            };
             return mutateM3uFavorites(db, payload.playlistId, payload.mutation);
         }
 
@@ -821,6 +829,18 @@ async function executeRequest(
                 item: unknown;
             };
             return touchM3uHistory(db, payload.playlistId, payload.item);
+        }
+
+        case 'DB_GET_M3U_DOCUMENT_META': {
+            const payload = message.payload as { playlistId: string };
+            return getM3uDocumentMeta(db, payload.playlistId);
+        }
+
+        case 'DB_SAVE_M3U_DOCUMENT_META': {
+            const payload = message.payload as {
+                playlist: Record<string, unknown>;
+            };
+            return saveM3uDocumentMeta(db, payload.playlist);
         }
 
         case 'DB_GET_APP_PLAYLISTS':

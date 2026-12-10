@@ -928,6 +928,12 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY'] !== '1',
     dbTouchM3uHistory: (playlistId: string, item: M3uRecentlyViewedItem) =>
         ipcRenderer.invoke('DB_TOUCH_M3U_HISTORY', playlistId, item),
+    compactM3uMetadataEnabled:
+        process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
+    dbGetM3uDocumentMeta: (playlistId: string) =>
+        ipcRenderer.invoke('DB_GET_M3U_DOCUMENT_META', playlistId),
+    dbSaveM3uDocumentMeta: (playlist: Playlist) =>
+        ipcRenderer.invoke('DB_SAVE_M3U_DOCUMENT_META', playlist),
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     dbMigrateAppPlaylists: (playlists: Playlist[]) =>

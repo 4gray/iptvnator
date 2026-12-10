@@ -9,6 +9,10 @@ import {
 } from './playlists-table';
 import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
 import {
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+} from './playlist-document-meta-table';
+import {
     ensureDurableFavorites,
     favoritesTableSql,
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
@@ -155,6 +159,8 @@ const RECORDINGS_INDEX_STATEMENTS = [
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
     PLAYLIST_PAYLOADS_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    ...PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -1024,13 +1030,18 @@ function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
                 // programme write.
                 for (const { type, name } of leftovers) {
                     if (type === 'trigger')
-                        sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
+                        sqliteDb
+                            .prepare(`DROP TRIGGER IF EXISTS ${name}`)
+                            .run();
                 }
                 sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
             })
             .immediate();
     } catch (error) {
-        console.warn('[DB] Dropping the unused EPG programme index failed:', error);
+        console.warn(
+            '[DB] Dropping the unused EPG programme index failed:',
+            error
+        );
     }
 }
 

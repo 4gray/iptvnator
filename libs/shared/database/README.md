@@ -205,6 +205,16 @@ table for every runtime. `reconcilePlaylistPayloadTable()` is not part of
 and the self-hosted server never does, so its documents stay in
 `playlists.payload`, as do Xtream and Stalker documents everywhere.
 
+`playlist_document_meta` holds an M3U document's fields without its
+channels, written by settings, favorites and history changes
+(`playlist-document-meta-table.ts`). Where a row exists it supersedes the
+fields of the document in `playlist_payloads`; `parseAppPlaylist` takes it
+as its second argument. Triggers on `playlist_payloads` delete the row
+whenever the document itself is written, so a release that does not know
+the table cannot leave stale fields behind. Both are created by
+`CREATE_TABLE_STATEMENTS`; there is nothing to migrate, an existing profile
+simply has no rows.
+
 - The move copies each M3U row's `payload` into the table and sets the column
   to NULL in one transaction. It probes first, so later starts pay one read.
   Moving 71 MB of documents took about 0.5 s; the freed pages are reused, the

@@ -154,11 +154,10 @@ function processStartTimeMs(pid: number): number | null {
             const parsed = Date.parse(iso);
             return Number.isFinite(parsed) ? parsed : null;
         }
-        const etime = execFileSync(
-            'ps',
-            ['-p', String(pid), '-o', 'etime='],
-            { encoding: 'utf8', timeout: PROCESS_PROBE_TIMEOUT_MS }
-        ).trim();
+        const etime = execFileSync('ps', ['-p', String(pid), '-o', 'etime='], {
+            encoding: 'utf8',
+            timeout: PROCESS_PROBE_TIMEOUT_MS,
+        }).trim();
         const elapsedSeconds = parseEtimeSeconds(etime);
         return elapsedSeconds === null
             ? null
@@ -256,10 +255,7 @@ export async function reconcileStaleRecordings(): Promise<void> {
                 row.ownerPid !== process.pid &&
                 isProcessAlive(row.ownerPid) &&
                 looksLikeOwnInstance(row.ownerPid) &&
-                !provablyStartedAfter(
-                    startTimeOf(row.ownerPid),
-                    row.startedAt
-                )
+                !provablyStartedAfter(startTimeOf(row.ownerPid), row.startedAt)
             );
         });
 

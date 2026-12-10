@@ -806,6 +806,14 @@ need a document select it through `selectPlaylistRows` /
 `writePlaylistRow`. A write to another `playlists` column of an M3U row no
 longer rewrites the document.
 
+`DB_GET_M3U_DOCUMENT_META(playlistId)` and `DB_SAVE_M3U_DOCUMENT_META(playlist)`
+read and save an M3U playlist's document without `playlist.items`, so a
+settings, favorites or history change neither sends the channels across
+IPC nor writes them again. The saved fields live in `playlist_document_meta`
+and supersede the stored document's fields on every read; both operations
+return `null` for a playlist they do not cover. Contract and measurements:
+[M3U document fields without the channels](m3u-playlist-module.md#m3u-document-fields-without-the-channels-electron).
+
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
 requested order, is applied to the latest `playlists.favorites` in one
