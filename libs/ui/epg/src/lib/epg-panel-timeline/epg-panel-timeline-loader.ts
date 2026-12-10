@@ -193,3 +193,18 @@ export class EpgPanelTimelineLoader {
         this.statuses.set(next);
     }
 }
+
+/** A different load function means a different source: it gets a new id. */
+export class PanelTimelineLoadIds {
+    private readonly ids = new WeakMap<PanelTimelineLoad, number>();
+    private count = 0;
+
+    of(load: PanelTimelineLoad): number {
+        let id = this.ids.get(load);
+        if (id === undefined) {
+            id = ++this.count;
+            this.ids.set(load, id);
+        }
+        return id;
+    }
+}

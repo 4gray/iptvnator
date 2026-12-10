@@ -304,5 +304,6 @@
         [open]="open()"
         (channelActivated)="panelTimeline.activate($event)"
         (channelCommitted)="panelTimeline.activate($event); close()"
+        (closeRequested)="close()"
     />
 </ng-template>

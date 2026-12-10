@@ -31,6 +31,7 @@ import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
     EpgPanelTimelineLoader,
+    PanelTimelineLoadIds,
     type PanelTimelineLoad,
 } from './epg-panel-timeline-loader';
 import { createPanelTimelineKeyboard } from './epg-panel-timeline-keyboard';
@@ -90,6 +91,8 @@ export class EpgPanelTimelineComponent {
     readonly channelActivated = output<EpgGuideChannel>();
     /** Double click: switch and close the panel. */
     readonly channelCommitted = output<EpgGuideChannel>();
+    /** Double click: the first click already switched; just close. */
+    readonly closeRequested = output<void>();
 
     readonly channelColumnPx = PANEL_TIMELINE_CHANNEL_COLUMN_PX;
     readonly rowHeightPx = PANEL_TIMELINE_ROW_HEIGHT_PX;
@@ -98,6 +101,7 @@ export class EpgPanelTimelineComponent {
     private readonly viewport = viewChild(CdkVirtualScrollViewport);
     private readonly matDialog = inject(MatDialog);
     readonly loader = new EpgPanelTimelineLoader();
+    private readonly loaderIds = new PanelTimelineLoadIds();
     private readonly dialogs = new EpgGuideDialogController(
         inject(EpgProgrammeDialogService),
         {
@@ -183,7 +187,7 @@ export class EpgPanelTimelineComponent {
                     visible,
                     panelTimelineRequestRange(axis, offset),
                     load,
-                    `${axis.startMs}|${offset}|${this.loaderIdentity(load)}`
+                    `${axis.startMs}|${offset}|${this.loaderIds.of(load)}`
                 )
             );
         });
@@ -284,17 +288,5 @@ export class EpgPanelTimelineComponent {
                 Math.max(0, rowTop - size / 2 + this.rowHeightPx / 2)
             );
         }
-    }
-
-    private readonly loaders = new WeakMap<PanelTimelineLoad, number>();
-    private loaderCount = 0;
-    /** A different load function means a different source: new cache. */
-    private loaderIdentity(load: PanelTimelineLoad): number {
-        let id = this.loaders.get(load);
-        if (id === undefined) {
-            id = ++this.loaderCount;
-            this.loaders.set(load, id);
-        }
-        return id;
     }
 }

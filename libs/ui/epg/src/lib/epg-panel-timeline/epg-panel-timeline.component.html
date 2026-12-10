@@ -45,7 +45,7 @@
         [style.height.px]="rowHeightPx"
         (focusRequested)="focus.set({ row: index, block: $event })"
         (channelActivated)="activate(channel)"
-        (channelCommitted)="commit(channel)"
+        (channelCommitted)="closeRequested.emit()"
         (detailsRequested)="openDetails(channel, $event)"
         (watchRequested)="watch(channel, $event)"
     />

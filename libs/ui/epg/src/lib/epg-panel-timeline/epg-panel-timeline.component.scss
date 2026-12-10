@@ -47,6 +47,13 @@ $ruler-height: 30px;
 // the row's own hover and playing states still paint over this.
 app-epg-guide-row {
     background: transparent;
+
+    // A programme that began before the window has a negative offset; with
+    // see-through rows it would show under the channel name, so each lane
+    // clips its cards at the channel column.
+    ::ng-deep .epg-guide-row__lane {
+        overflow: hidden;
+    }
 }
 
 .epg-panel-timeline__empty {
