@@ -6,6 +6,7 @@ import {
     applyM3uFavoriteMutation,
     type M3uFavoriteMutation,
     type M3uFavoriteState,
+    type M3uHistoryState,
 } from '@iptvnator/shared/interfaces';
 import {
     HISTORY_PLAYLIST_BRIDGE,
@@ -1588,8 +1589,54 @@ export class PlaylistsService {
         return this.addPlaylistRecentlyViewed(portalId, item);
     }
 
-    addM3uRecentlyViewed(playlistId: string, item: M3uRecentlyViewedItem) {
-        return this.addPlaylistRecentlyViewed(playlistId, item);
+    /**
+     * Records a watched channel. Standalone Electron in the Default scope
+     * writes the history column alone and answers with `_id` and
+     * `recentlyViewed`; every other authority keeps the full
+     * read/transform/persist or sync path. See "Compact native M3U history".
+     */
+    addM3uRecentlyViewed(
+        playlistId: string,
+        item: M3uRecentlyViewedItem
+    ): Observable<M3uHistoryState> {
+        if (!playlistId) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        const eligible = () =>
+            activePersonalScope() === 'shared' && !this.historySync.active();
+        if (!eligible() || !this.storageBackend.compactM3uHistoryStore()) {
+            return this.addPlaylistRecentlyViewed(playlistId, item);
+        }
+        return this.serializePlaylistWrite(playlistId, async () => {
+            requireScope();
+            await this.ensureElectronPlaylistMigrations();
+            requireScope();
+            const store = eligible()
+                ? this.storageBackend.compactM3uHistoryStore()
+                : null;
+            if (store?.dbTouchM3uHistory) {
+                const result = await store.dbTouchM3uHistory(playlistId, item);
+                requireScope();
+                return result;
+            }
+            // The authority changed while this write waited in the queue.
+            const { mutatePlaylistHistory } =
+                await import('./playlist-history');
+            const playlist = await firstValueFrom(
+                this.getPlaylistById(playlistId)
+            );
+            requireScope();
+            const result = await mutatePlaylistHistory(
+                playlist,
+                { kind: 'touch', item },
+                this.historySync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return result;
+        });
     }
 
     removeFromPortalRecentlyViewed(

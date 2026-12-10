@@ -19,6 +19,14 @@ type PreloadInvokeCase = {
 };
 
 const playlistId = 'playlist-1';
+const m3uHistoryItem = {
+    source: 'm3u',
+    id: 'https://streams.example.test/a',
+    url: 'https://streams.example.test/a',
+    title: 'Synthetic Channel',
+    category_id: 'live',
+    added_at: '2026-06-21T10:00:00.000Z',
+};
 const startupCondition = {
     playlistId,
     serverUrl: 'https://provider.example.test',
@@ -127,6 +135,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
         channel: 'DB_MUTATE_M3U_FAVORITES',
         forwardedArgs: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+    },
+    {
+        method: 'dbTouchM3uHistory',
+        args: [playlistId, m3uHistoryItem],
+        channel: 'DB_TOUCH_M3U_HISTORY',
+        forwardedArgs: [playlistId, m3uHistoryItem],
     },
     {
         method: 'dbUpsertAppPlaylist',

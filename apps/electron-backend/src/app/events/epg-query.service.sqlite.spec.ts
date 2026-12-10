@@ -17,7 +17,9 @@ const CHANNEL_COUNT = 40_000;
 const MAPPED_CHANNELS = [0, 15_000, CHANNEL_COUNT - 1];
 
 describe('EpgQueryService against a real SQLite database', () => {
-    const service = new EpgQueryService('[Test EPG]');
+    const service = new EpgQueryService('[Test EPG]', undefined, () =>
+        shared.getDatabase()
+    );
     const nowMs = Date.parse('2026-06-21T12:00:00.000Z');
     let dataDirectory: string;
     let db: shared.DatabaseInstance;

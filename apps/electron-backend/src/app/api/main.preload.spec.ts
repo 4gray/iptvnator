@@ -1,6 +1,7 @@
 import {
     DB_WORKER_OPERATIONS,
     DbWorkerOperation,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
@@ -202,8 +203,34 @@ describe('main preload DB IPC contract', () => {
                     DB_WORKER_OPERATIONS.includes(channel as DbWorkerOperation)
             );
 
-        expect(new Set(workerChannels)).toEqual(new Set(DB_WORKER_OPERATIONS));
+        expect(new Set(workerChannels)).toEqual(
+            new Set(
+                DB_WORKER_OPERATIONS.filter(
+                    (operation) =>
+                        !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+                )
+            )
+        );
     });
+
+    it.each(['0', '1'])(
+        'advertises compact history according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().compactM3uHistoryEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
 
     it.each(['0', '1'])('advertises compact favorites according to the temporary kill switch (%s)', async (flag) => {
         const previous = process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];

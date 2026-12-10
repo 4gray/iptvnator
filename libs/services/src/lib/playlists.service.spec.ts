@@ -48,6 +48,8 @@ describe('PlaylistsService', () => {
     const testStorageBackend = {
         kind: () => (hasSqliteBridge() ? 'electron' : 'indexeddb'),
         documentStore: () => (hasSqliteBridge() ? testWindow.electron : null),
+        // These tests cover the full read/transform/persist path.
+        compactM3uHistoryStore: () => null,
     };
 
     function createService(overrides: Record<string, unknown> = {}) {

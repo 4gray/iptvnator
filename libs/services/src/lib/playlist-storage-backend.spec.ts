@@ -54,6 +54,25 @@ describe('PlaylistStorageBackend', () => {
         expect(backend.compactM3uFavoritesStore()).toBeNull();
     });
 
+    it('exposes compact history only for the native standalone authority', () => {
+        const bridge = { dbTouchM3uHistory: jest.fn() };
+        testWindow.electron = bridge;
+        const backend = TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: {
+                        supportsSqlite: true,
+                        supportsM3uHistoryMutations: true,
+                    },
+                },
+            ],
+        }).inject(PlaylistStorageBackend);
+        expect(backend.compactM3uHistoryStore()).toBe(bridge);
+        backend.installServerStore({} as never);
+        expect(backend.compactM3uHistoryStore()).toBeNull();
+    });
+
     it.each([
         [true, false],
         [false, true],

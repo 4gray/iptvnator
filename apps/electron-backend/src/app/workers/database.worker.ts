@@ -1,4 +1,5 @@
 import { mutateM3uFavorites } from '../database/operations/m3u-favorites.operations';
+import { touchM3uHistory } from '../database/operations/m3u-history.operations';
 import { historyLocalOperation } from '../database/operations/history-local.operations';
 import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
 import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -39,6 +40,7 @@ import type {
 import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
+    EPG_READ_WORKER_OPERATIONS,
 } from './database-worker.types';
 import {
     getAllCategories,
@@ -73,6 +75,10 @@ import {
     searchEpgPrograms,
     type EpgSearchRequest,
 } from '../database/operations/epg-search.operations';
+import {
+    getCurrentEpgPrograms,
+    type EpgCurrentProgramsRequest,
+} from '../database/operations/epg-current-programs.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -448,8 +454,8 @@ async function executeRequest(
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
-    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
-    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+    const isEpgRead = EPG_READ_WORKER_OPERATIONS.has(message.operation);
+    if (isEpgRead !== (isEpgSearchWorker === true)) {
         throw new Error('Operation sent to the wrong SQLite worker');
     }
 
@@ -700,6 +706,12 @@ async function executeRequest(
                 message.payload as EpgSearchRequest
             );
 
+        case 'DB_GET_CURRENT_EPG_PROGRAMS':
+            return getCurrentEpgPrograms(
+                db,
+                message.payload as EpgCurrentProgramsRequest
+            );
+
         case 'DB_SEARCH_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
@@ -801,6 +813,14 @@ async function executeRequest(
         case 'DB_MUTATE_M3U_FAVORITES': {
             const payload = message.payload as { playlistId: string; mutation: unknown };
             return mutateM3uFavorites(db, payload.playlistId, payload.mutation);
+        }
+
+        case 'DB_TOUCH_M3U_HISTORY': {
+            const payload = message.payload as {
+                playlistId: string;
+                item: unknown;
+            };
+            return touchM3uHistory(db, payload.playlistId, payload.item);
         }
 
         case 'DB_GET_APP_PLAYLISTS':

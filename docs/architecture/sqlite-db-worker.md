@@ -147,6 +147,28 @@ The search worker opens the file from the initialized main SQLite connection.
 It keeps that profile during disconnect, even after the profile selector is
 cleared for relaunch.
 
+"Now playing" for a channel list (`GET_CURRENT_PROGRAMS_BATCH`) runs on a
+second read-only worker of the same kind, `epgReadWorkerClient`, as the
+operation `DB_GET_CURRENT_EPG_PROGRAMS`. It is separate from the search worker
+so a short lookup never queues behind a search scanning the guide. Main still
+resolves manual channel mappings first, then sends the resolved ids; the
+operation has no renderer channel of its own. On the main-process connection
+this read blocked the window for its whole duration (10,000 channels over 1.5
+million programmes: 349 ms; through the worker the main thread stalls 4 ms).
+If the worker cannot answer or its query fails, the handler reads on the main
+connection (the worker runs the service with `onFailure: throw`), and
+`IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
+after 0.27).
+
+`EpgQueryService` therefore takes its connection as a constructor argument and
+must not import `database/connection`: the worker bundle would load the
+main-process connection module. `epg-query.main.ts` owns the main instance.
+Both workers accept only the operations in `EPG_READ_WORKER_OPERATIONS`, and
+the writable worker rejects them. Any SQL function a moved query needs
+(`epg_fold_channel_key`, `xmltv_legacy_epoch`) must be registered on the worker
+connection too; `database-worker-packaged.spec.ts` runs the lookup in a real
+worker with a non-ASCII key.
+
 ### Shutdown on quit
 
 Quit and the source-server relaunch close the writable worker with
@@ -158,8 +180,8 @@ position). Then it posts `close`, so the worker closes SQLite and checkpoints
 the WAL, and terminates it after `DB_WORKER_CLOSE_TIMEOUT_MS` (1 s) at the
 latest. Requests after that are rejected instead of starting a new worker.
 `shutdown()` still stops the worker at once. Quit discards pending read-only EPG
-searches without waiting for the search worker, so those reads cannot delay
-the writable worker's drain.
+searches and current-programme lookups without waiting for their workers, so
+those reads cannot delay the writable worker's drain.
 
 `app/startup/quit-teardown.ts` holds the first `will-quit` while
 `shutdownDeferredServices()` drains, then resumes the quit; the windows are
@@ -603,6 +625,18 @@ acknowledgement/import settlement, with renderer tracing both on and off.
 subscribes to `onDbOperationEvent`, filters by that `operationId`, and only
 falls back to the legacy progress API if the newer event channel is missing.
 
+It sends catalog items reduced to `XTREAM_CONTENT_STREAM_FIELDS`
+(`libs/shared/interfaces/src/lib/xtream-content-stream-fields.ts`), the fields
+`toXtreamContentValue` stores. Provider items carry much more (plot, cast,
+trailer), and every item is cloned twice on the way: renderer to main, main to
+worker. For 200,000 synthetic movies the two clones drop from about 544 ms to
+245 ms including the projection, and the payload from 166 MB to 43 MB; live
+items have few extra fields and gain little. An import that reads a new item
+field must add it to that list: `content-stream-projection.spec.ts` imports
+whole and projected items and fails when the stored rows differ. Rollback:
+`localStorage['xtream-import:project-content-fields'] = 'off'` (remove within
+two releases).
+
 `DatabaseService` also owns:
 
 1. `createOperationId(...)`
@@ -761,6 +795,10 @@ DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
 
+`DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
+watch history: it moves the watched channel to the front of
+`playlists.recently_viewed` in one synchronous worker transaction and answers
+with `_id` and `recentlyViewed`. Neither operation selects the document.
 M3U documents are stored in `playlist_payloads`, not in the `playlists` row
 (see "M3U document storage (Electron)" in the M3U contract). Operations that
 need a document select it through `selectPlaylistRows` /

@@ -20,10 +20,12 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     'DB_SEARCH_CONTENT',
     'DB_SEARCH_EPG_PROGRAMS',
+    'DB_GET_CURRENT_EPG_PROGRAMS',
     'DB_GLOBAL_SEARCH',
     'DB_CREATE_PLAYLIST',
     'DB_UPSERT_APP_PLAYLIST',
     'DB_MUTATE_M3U_FAVORITES',
+    'DB_TOUCH_M3U_HISTORY',
     'DB_UPSERT_APP_PLAYLISTS',
     'DB_MIGRATE_APP_PLAYLISTS',
     'DB_GET_APP_PLAYLISTS',
@@ -211,3 +213,18 @@ export type DbWorkerMessage =
     | DbWorkerPerformanceCancelReceivedMessage
     | DbWorkerSqlStatementsMessage
     | DbWorkerResponseMessage;
+
+/**
+ * Operations the read-only EPG workers accept, and the only ones they do:
+ * their connection cannot write, and the writable worker never serves them.
+ */
+export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
+    new Set(['DB_SEARCH_EPG_PROGRAMS', 'DB_GET_CURRENT_EPG_PROGRAMS']);
+
+/**
+ * Operations with no renderer channel of their own: main dispatches them from
+ * another IPC handler (`GET_CURRENT_PROGRAMS_BATCH` resolves manual channel
+ * mappings first), so the preload bridge does not expose them.
+ */
+export const MAIN_DISPATCHED_DB_WORKER_OPERATIONS: readonly DbWorkerOperation[] =
+    ['DB_GET_CURRENT_EPG_PROGRAMS'];

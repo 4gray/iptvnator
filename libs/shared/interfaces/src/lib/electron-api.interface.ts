@@ -1,4 +1,6 @@
 import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
+import type { M3uHistoryState } from './m3u-history-mutation';
+import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
     HostedServerCommand,
     HostedServerStatus,
@@ -1132,6 +1134,12 @@ export interface ElectronBridgeApi {
         playlistId: string,
         mutation: M3uFavoriteMutation
     ) => Promise<M3uFavoriteState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uHistoryEnabled?: boolean;
+    dbTouchM3uHistory?: (
+        playlistId: string,
+        item: M3uRecentlyViewedItem
+    ) => Promise<M3uHistoryState>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
