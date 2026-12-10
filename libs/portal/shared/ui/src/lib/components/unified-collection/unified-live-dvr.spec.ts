@@ -67,7 +67,7 @@ describe('unified-live-dvr', () => {
     function createActionDeps() {
         return {
             recordingsService: {
-                supportsDvr: jest.fn().mockReturnValue(true),
+                supportsDvr: signal(true),
                 scheduleDvrRecording: jest
                     .fn()
                     .mockResolvedValue({ success: true, id: 101 }),
@@ -455,7 +455,7 @@ describe('unified-live-dvr', () => {
             }
         );
 
-        deps.recordingsService.supportsDvr.mockReturnValue(false);
+        deps.recordingsService.supportsDvr.set(false);
         await handleUnifiedLiveDvrAction(
             { program: buildFutureProgram(), type: 'schedule-dvr' },
             {

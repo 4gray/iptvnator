@@ -261,10 +261,10 @@ describe('EpgGuideDialogController', () => {
 
     it('wires DVR schedule and cancel actions for future/now details and search hits', () => {
         const dvr: jest.Mocked<EpgGuideDvr> = {
-            canSchedule: jest.fn(() => true),
+            canSchedule: jest.fn((_channel, _program) => true),
             schedule: jest.fn(),
             cancel: jest.fn(),
-            findRecordingId: jest.fn(() => null),
+            findRecordingId: jest.fn((_channel, _program) => null),
         };
         const test = harness(0, undefined, dvr);
         const futureItem = block('future');

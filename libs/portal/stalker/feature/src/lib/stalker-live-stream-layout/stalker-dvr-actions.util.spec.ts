@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import type { PlaylistMeta, RecordingStartMetadata } from '@iptvnator/shared/interfaces';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import type { StalkerItvChannel } from '@iptvnator/portal/stalker/data-access';
@@ -13,7 +14,6 @@ function makePlaylist(overrides: Partial<PlaylistMeta> = {}): PlaylistMeta {
         title: 'Synthetic Stalker Portal',
         count: 10,
         importDate: '2026-01-01T00:00:00.000Z',
-        lastUsage: '2026-01-01T00:00:00.000Z',
         autoRefresh: false,
         portalUrl: 'http://portal.example/stalker_portal/c',
         macAddress: '00:1A:79:00:00:01',
@@ -143,7 +143,7 @@ describe('stalker-dvr-actions.util', () => {
     describe('handleStalkerEpgProgramActivation', () => {
         const createDeps = () => ({
             recordingsService: {
-                supportsDvr: jest.fn(() => true),
+                supportsDvr: signal(true),
                 scheduleDvrRecording: jest
                     .fn()
                     .mockResolvedValue({ success: true, id: 42 }),

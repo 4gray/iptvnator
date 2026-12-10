@@ -466,12 +466,14 @@ describe('WebVideoControlsAdapter DVR recording', () => {
         metadataSignal = signal<RecordingStartMetadata | null>(META_A);
         supportsDvrSignal = signal(true);
         recordingsSignal = signal<ElectronRecordingItem[]>([]);
-        startDvrRecording = jest.fn(async () => ({
+        startDvrRecording = jest.fn(async (_payload: unknown) => ({
             success: true,
             id: 10,
             filePath: '/recordings/News One.ts',
         }));
-        stopRecording = jest.fn(async () => ({ success: true }));
+        stopRecording = jest.fn(async (_recordingId: number) => ({
+            success: true,
+        }));
         emitRecordingStopped = jest.fn();
 
         const recordingsServiceMock = {

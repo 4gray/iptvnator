@@ -58,7 +58,6 @@ describe('StalkerLiveStreamLayoutComponent DVR wiring', () => {
         title: 'Synthetic Stalker',
         count: 2,
         importDate: '2026-01-01T00:00:00.000Z',
-        lastUsage: '2026-01-01T00:00:00.000Z',
         autoRefresh: false,
         userAgent: 'SyntheticAgent/1.0',
         origin: 'http://portal.example',

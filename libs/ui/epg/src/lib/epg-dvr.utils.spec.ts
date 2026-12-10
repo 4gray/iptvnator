@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import type { RecordingItem } from '@iptvnator/services';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
@@ -181,7 +182,7 @@ describe('epg-dvr.utils', () => {
         expect(
             findProgramDvrMatch(
                 {
-                    recordings: () => [manual, activeScheduled],
+                    recordings: signal([manual, activeScheduled]),
                 },
                 makeProgram({ channel: '' }),
                 { playlistId: 'pl-2', channelName: 'Channel One' },

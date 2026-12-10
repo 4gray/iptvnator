@@ -732,5 +732,55 @@ describe('recordings events', () => {
             ).resolves.toEqual({ success: true, id: 100 });
             expect(mockDvrSchedule).toHaveBeenCalled();
         });
+
+        it('redacts sensitive URL credentials from both logged and returned DVR errors', async () => {
+            const consoleSpy = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            try {
+                mockDvrStartManual.mockRejectedValueOnce(
+                    new Error(
+                        'connect failed https://portal.example.test/live/demo-user/secret-pass-99/12.ts?token=abc123'
+                    )
+                );
+                const startResult = (await getHandler('RECORDINGS_START_DVR')(
+                    null,
+                    {
+                        streamUrl: 'https://stream.example.test/live.ts',
+                        title: 'News',
+                    }
+                )) as Record<string, unknown>;
+                expect(startResult.success).toBe(false);
+                expect(String(startResult.error)).not.toContain('secret-pass-99');
+                expect(String(startResult.error)).not.toContain('abc123');
+                expect(consoleSpy).toHaveBeenCalledTimes(1);
+                expect(consoleSpy.mock.calls[0][1]).toBe(startResult.error);
+
+                mockDvrSchedule.mockRejectedValueOnce(
+                    new Error(
+                        'fetch failed https://portal.example.test/live/demo-user/secret-pass-99/12.ts'
+                    )
+                );
+                const scheduleResult = (await getHandler(
+                    'RECORDINGS_SCHEDULE_DVR'
+                )(null, {
+                    scheduledStart: '2026-08-15T22:00:00Z',
+                    scheduledStop: '2026-08-15T23:00:00Z',
+                    metadata: { channelName: 'News' },
+                    source: {
+                        sourceType: 'xtream',
+                        playlistId: 'pl-1',
+                        xtreamId: 12,
+                        streamFormat: 'ts',
+                    },
+                })) as Record<string, unknown>;
+                expect(scheduleResult.success).toBe(false);
+                expect(String(scheduleResult.error)).not.toContain('secret-pass-99');
+                expect(consoleSpy).toHaveBeenCalledTimes(2);
+                expect(consoleSpy.mock.calls[1][1]).toBe(scheduleResult.error);
+            } finally {
+                consoleSpy.mockRestore();
+            }
+        });
     });
 });

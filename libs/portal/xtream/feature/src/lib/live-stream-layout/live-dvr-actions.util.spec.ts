@@ -73,6 +73,7 @@ function createRecordingRow(
         sourceType: 'xtream',
         epgChannelId: 'xtream:xtream-pl-1:501',
         recorderKind: 'dvr-scheduled',
+        fileAvailability: 'unknown',
         startedAt: '2026-12-09T18:00:00.000Z',
         createdAt: '2026-12-09T17:00:00.000Z',
         updatedAt: '2026-12-09T17:00:00.000Z',
@@ -143,6 +144,12 @@ describe('live-dvr-actions.util', () => {
             stop: '2026-12-09T17:30:00.000Z',
             end: '2026-12-09T17:30:00.000Z',
             channel_id: 'news.example',
+            start_timestamp: String(
+                Math.floor(Date.parse('2026-12-09T16:30:00.000Z') / 1000)
+            ),
+            stop_timestamp: String(
+                Math.floor(Date.parse('2026-12-09T17:30:00.000Z') / 1000)
+            ),
         };
         const metadata = buildXtreamRecordingMetadata(
             syntheticPlaylist,

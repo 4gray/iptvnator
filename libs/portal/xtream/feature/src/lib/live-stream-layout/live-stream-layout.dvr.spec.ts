@@ -27,6 +27,7 @@ import {
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
     DVR_ERROR_CODES,
+    type DvrScheduleRecordingResult,
     type EpgProgram,
     StreamFormat,
 } from '@iptvnator/shared/interfaces';
@@ -90,7 +91,10 @@ describe('LiveStreamLayoutComponent DVR integration', () => {
         recordings: scheduledRecordings,
         scheduledRecordings,
         activeRecordings: signal([]),
-        scheduleDvrRecording: jest.fn(async () => ({ success: true, id: 33 })),
+        scheduleDvrRecording: jest.fn<
+            Promise<DvrScheduleRecordingResult>,
+            [unknown]
+        >(async () => ({ success: true, id: 33 })),
         stopRecording: jest.fn(async () => ({ success: true })),
         updatePrograms: jest.fn(async () => ({ success: true })),
     };

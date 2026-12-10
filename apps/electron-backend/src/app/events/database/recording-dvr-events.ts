@@ -121,11 +121,12 @@ ipcMain.handle(
         try {
             return await dvrService.startManualRecording(payload);
         } catch (error) {
-            console.error('[Recordings] Error starting DVR:', error);
+            const safeError = redactDvrErrorMessage(error);
+            console.error('[Recordings] Error starting DVR:', safeError);
             return {
                 success: false,
                 errorCode: DVR_ERROR_CODES.STREAM_UNREACHABLE,
-                error: redactDvrErrorMessage(error),
+                error: safeError,
             };
         }
     }
@@ -150,11 +151,12 @@ ipcMain.handle(
         try {
             return await dvrSchedulerService.scheduleRecording(payload);
         } catch (error) {
-            console.error('[Recordings] Error scheduling DVR:', error);
+            const safeError = redactDvrErrorMessage(error);
+            console.error('[Recordings] Error scheduling DVR:', safeError);
             return {
                 success: false,
                 errorCode: DVR_ERROR_CODES.STREAM_UNREACHABLE,
-                error: redactDvrErrorMessage(error),
+                error: safeError,
             };
         }
     }
