@@ -97,6 +97,7 @@ export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
 export * from './lib/xtream-server-timezone.util';
 export * from './lib/xtream-recently-added.utils';
+export * from './lib/xtream-content-stream-fields';
 export * from './lib/xtream-performance-marker.interface';
 export * from './lib/xtream-serie-details.interface';
 export * from './lib/xtream-serie-item.interface';
