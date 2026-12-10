@@ -106,6 +106,32 @@ describe('embedded MPV frame visibility', () => {
         untrackFrameVisibility('switch');
     });
 
+    it('pauses as usual when storage cannot be read', () => {
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: {
+                getItem: () => {
+                    throw new Error('storage is unavailable');
+                },
+            },
+        });
+        try {
+            page.visibilityState = 'hidden';
+            trackFrameVisibility('blocked');
+            expect(invoke).toHaveBeenLastCalledWith(
+                EMBEDDED_MPV_SET_FRAME_VISIBLE,
+                'blocked',
+                false
+            );
+        } finally {
+            untrackFrameVisibility('blocked');
+            Object.defineProperty(globalThis, 'localStorage', {
+                configurable: true,
+                value: { getItem: (key: string) => stored.get(key) ?? null },
+            });
+        }
+    });
+
     it('survives a session that ended before the report arrived', async () => {
         invoke.mockRejectedValueOnce(new Error('session was not found'));
         trackFrameVisibility('ended');
