@@ -31,29 +31,25 @@ import {
     writeJourneyRunEntry,
 } from './journey-run';
 
-const baseMain = process.env['IPTVNATOR_M3U_FAVORITES_BASE_MAIN'];
+const enabled = process.env['IPTVNATOR_JOURNEY_M3U_FAVORITES'] === '1';
+const baseMain = enabled
+    ? process.env['IPTVNATOR_M3U_FAVORITES_BASE_MAIN']
+    : undefined;
 if (baseMain && !isAbsolute(baseMain))
     throw new Error('Baseline main path must be absolute');
-const variants = (
-    baseMain
-        ? [
-              { id: 'base', entryPoint: baseMain },
-              { id: 'candidate', entryPoint: electronMainPath },
-          ]
-        : [{ id: 'candidate', entryPoint: electronMainPath }]
-).map((variant) => ({
-    ...variant,
-    artifactSha256: createHash('sha256')
-        .update(readFileSync(variant.entryPoint))
-        .digest('hex'),
-}));
+const variantDefinitions = baseMain
+    ? [
+          { id: 'base', entryPoint: baseMain },
+          { id: 'candidate', entryPoint: electronMainPath },
+      ]
+    : [{ id: 'candidate', entryPoint: electronMainPath }];
 const journeyId = (
     size: number,
     action: string,
-    variant: (typeof variants)[number]
+    variant: (typeof variantDefinitions)[number]
 ) =>
     `m3u-favorite-mutation-${size}-${action}${baseMain ? '-' + variant.id : ''}`;
-const launch = (directory: string, variant = variants[0]) =>
+const launch = (directory: string, variant = variantDefinitions[0]) =>
     launchElectronApp(directory, {
         args: ['-r', capturePath],
         entryPoint: variant.entryPoint,
@@ -66,7 +62,9 @@ const launch = (directory: string, variant = variants[0]) =>
         },
     });
 const sizes = [1000, 10000, 50000, 100000];
-const requestedSize = process.env['IPTVNATOR_M3U_FAVORITES_SIZE'];
+const requestedSize = enabled
+    ? process.env['IPTVNATOR_M3U_FAVORITES_SIZE']
+    : undefined;
 if (requestedSize && !sizes.includes(Number(requestedSize)))
     throw new Error('Unsupported M3U favorites size');
 
@@ -74,10 +72,13 @@ for (const size of sizes.filter(
     (value) => !requestedSize || value === Number(requestedSize)
 )) {
     test(`m3u-favorite-mutation-${size}`, async () => {
-        test.skip(
-            process.env['IPTVNATOR_JOURNEY_M3U_FAVORITES'] !== '1',
-            'Explicit performance target only'
-        );
+        test.skip(!enabled, 'Explicit performance target only');
+        const variants = variantDefinitions.map((variant) => ({
+            ...variant,
+            artifactSha256: createHash('sha256')
+                .update(readFileSync(variant.entryPoint))
+                .digest('hex'),
+        }));
         const root = await mkdtemp(join(tmpdir(), 'iptvnator-m3u-favorites-'));
         const template = join(root, 'seed');
         // The small control is a prefix of the existing deterministic 10k fixture.
@@ -132,7 +133,8 @@ for (const size of sizes.filter(
                     'add'
                 );
                 assert.equal(
-                    (await database(seed.electronApp, seedPath)).favorites.length,
+                    (await database(seed.electronApp, seedPath)).favorites
+                        .length,
                     1
                 );
             } finally {

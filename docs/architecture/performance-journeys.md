@@ -2161,7 +2161,9 @@ end-to-end mutation latency. Neither diagnostic
 alters the measured application's PRAGMAs.
 
 This journey is skipped by the default `journeys` target unless
-`IPTVNATOR_JOURNEY_M3U_FAVORITES=1`. The dedicated target sets the flag;
+`IPTVNATOR_JOURNEY_M3U_FAVORITES=1`. Artifact hashing happens only after
+the enabled test starts; test discovery and disabled journeys need no build output
+and ignore this journey's optional environment settings. The dedicated target sets the flag;
 no full benchmark is added to PR CI or the ratchet. The extraction and
 failure-mode specs run in `electron-backend-e2e:test-performance-harness`;
 run that target and `typecheck:spec electron-backend-e2e` when changing the
