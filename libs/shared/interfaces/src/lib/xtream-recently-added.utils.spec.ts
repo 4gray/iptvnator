@@ -23,6 +23,34 @@ describe('Xtream recently-added timestamp helpers', () => {
         );
     });
 
+    const expected = Date.parse('2025-10-02T00:00:00Z');
+
+    it.each([
+        expected,
+        String(expected),
+        expected / 1000,
+        String(expected / 1000),
+        '2025-10-02',
+        '2025-10-02T00:00:00Z',
+    ])('normalizes the provider date %p', (added) => {
+        expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(expected);
+    });
+
+    it.each(['N/A', -1, Infinity, '2099-01-01'])(
+        'ignores invalid or future catalog dates: %p',
+        (added) => {
+            expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(0);
+        }
+    );
+
+    it('ignores release metadata for catalog dates', () => {
+        const title: Record<string, unknown> = {
+            year: '2025',
+            releaseDate: '2025-10-02',
+        };
+        expect(xtreamCatalogTimestamp(title, false, now)).toBe(0);
+    });
+
     it('uses an addition date ahead of a later update', () => {
         expect(
             xtreamCatalogTimestamp(

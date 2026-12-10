@@ -18,7 +18,7 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
-    xtreamCatalogEpochSeconds,
+    xtreamCatalogTimestamp,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -632,8 +632,13 @@ export async function getContent(
     type: 'live' | 'movie' | 'series',
     capturePhase?: DatabaseOperationPerformancePhaseCapture
 ) {
+    const fields = selectContentFields();
     const baseQuery = db
-        .select(selectContentFields())
+        .select(
+            type === 'live'
+                ? fields
+                : { ...fields, catalog_added: schema.content.catalogAdded }
+        )
         .from(schema.content)
         .innerJoin(
             schema.categories,
@@ -810,12 +815,15 @@ function toXtreamContentValue(
         categoryId,
         title,
         rating: String(source.rating || source.rating_imdb || ''),
-        added:
+        added: toXtreamRecentlyAddedEpochSeconds(
+            type === 'series'
+                ? source.last_modified || source.added
+                : source.added || source.last_modified
+        ),
+        catalogAdded:
             type === 'live'
-                ? toXtreamRecentlyAddedEpochSeconds(
-                      source.added || source.last_modified
-                  )
-                : xtreamCatalogEpochSeconds(source, type === 'series'),
+                ? undefined
+                : xtreamCatalogTimestamp(source, type === 'series'),
         posterUrl: String(
             source.stream_icon || source.poster || source.cover || ''
         ),

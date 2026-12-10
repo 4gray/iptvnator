@@ -1,6 +1,6 @@
 import {
     normalizeContentMetadataPatch,
-    xtreamCatalogEpochSeconds,
+    xtreamCatalogTimestamp,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -72,10 +72,11 @@ export function normalizePwaCatalogContent(
         return {
             ...item,
             ...normalizeCollectionIdentity(item as XtreamContentItem),
-            added:
+            added: item.added ?? item.last_modified ?? '',
+            catalog_added:
                 type === 'live'
-                    ? (item.added ?? item.last_modified ?? '')
-                    : xtreamCatalogEpochSeconds(item, type === 'series'),
+                    ? undefined
+                    : xtreamCatalogTimestamp(item, type === 'series'),
             category_id: item.category_id ?? '',
             id: xtreamId,
             name: item.name ?? title,

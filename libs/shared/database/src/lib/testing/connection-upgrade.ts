@@ -188,14 +188,20 @@ async function main() {
     const databasePath = getDatabasePath();
     const execBatches = requireSingleStatementExec();
 
-    if (fixture === 'fresh') {
+    const preCatalogDate = fixture === 'pre-catalog-date';
+    const currentSchema = fixture === 'fresh' || preCatalogDate;
+    if (currentSchema) {
         await initDatabase();
         closeDatabase();
     }
     const legacy = new Database(databasePath);
 
     legacy.pragma('foreign_keys = ON');
-    if (fixture !== 'fresh') legacy.exec(readFileSync(fixture, 'utf8'));
+    if (preCatalogDate) {
+        legacy.exec('ALTER TABLE content DROP COLUMN catalog_added');
+    } else if (fixture !== 'fresh') {
+        legacy.exec(readFileSync(fixture, 'utf8'));
+    }
     seed(legacy);
     if (process.argv[3] === 'orphans') {
         legacy.pragma('foreign_keys = OFF');
@@ -257,6 +263,24 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
+                assert.deepEqual(
+                    sqlite
+                        .prepare(
+                            'SELECT added, catalog_added FROM content WHERE id = 1'
+                        )
+                        .get(),
+                    {
+                        added: '1700000000',
+                        catalog_added: preCatalogDate && startup > 0 ? 0 : null,
+                    }
+                );
+                if (preCatalogDate && startup === 0) {
+                    sqlite
+                        .prepare(
+                            'UPDATE content SET catalog_added = 0 WHERE id = 1'
+                        )
+                        .run();
+                }
                 assertEpgProgrammeFtsRemoved(sqlite);
                 if (existingEpgRows) {
                     assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
@@ -310,10 +334,10 @@ async function main() {
                 if (policy) {
                     assert.equal(
                         policy.value,
-                        startup === 0 || process.argv[2] === 'fresh' ? null : 0,
+                        startup === 0 || currentSchema ? null : 0,
                         'EPG preference survives upgrade and repeated startup'
                     );
-                    if (startup === 0 && process.argv[2] !== 'fresh')
+                    if (startup === 0 && !currentSchema)
                         sqlite
                             .prepare(
                                 "UPDATE playlists SET auto_import_epg = 0 WHERE id = 'saved'"

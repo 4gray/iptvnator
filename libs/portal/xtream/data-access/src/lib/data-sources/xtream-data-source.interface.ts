@@ -80,6 +80,7 @@ export interface XtreamContentItem {
     title: string;
     rating: string;
     added: string;
+    catalog_added?: number | null;
     poster_url: string;
     backdrop_url?: string | null;
     tmdb_id?: number | null;

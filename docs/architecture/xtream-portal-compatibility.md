@@ -1538,9 +1538,11 @@ Titles with the same date keep the provider order.
 
 The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
 and falls back to `last_modified` for series without a usable `added` value.
-TV applies it before client pagination. The desktop and web catalog imports
-normalize and store the timestamp as epoch seconds. Existing desktop caches keep
-their stored dates until the catalog is refreshed. See [TV application](tv-application.md).
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites

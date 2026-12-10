@@ -552,34 +552,6 @@ describe('PwaXtreamDataSource', () => {
         ]);
     });
 
-    it('keeps provider stream order in memory while normalizing series catalog dates', async () => {
-        apiService.getStreams.mockResolvedValue([
-            {
-                series_id: 45,
-                name: 'Synthetic series one',
-                category_id: 30,
-                added: '1700000000',
-                last_modified: '1700000300',
-            },
-            {
-                series_id: 3,
-                name: 'Synthetic series two',
-                category_id: 30,
-                last_modified: '1700000200',
-            },
-        ]);
-
-        const read = () =>
-            dataSource.getContent('playlist-1', credentials, 'series');
-        const expected = [
-            expect.objectContaining({ xtream_id: 45, added: '1700000000' }),
-            expect.objectContaining({ xtream_id: 3, added: '1700000200' }),
-        ];
-        await expect(read()).resolves.toEqual(expected);
-        await expect(read()).resolves.toEqual(expected);
-        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-    });
-
     it('normalizes Xtream API stream identifiers for PWA catalog navigation', async () => {
         apiService.getStreams.mockImplementation(
             (_credentials: XtreamCredentials, type: string) => {

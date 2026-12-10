@@ -61,7 +61,7 @@ export const filterByMinRating = (
 };
 
 const getItemDate = (item: XtreamSelectionItem): number =>
-    Number.parseInt(item.added ?? '', 10) || 0;
+    item.catalog_added ?? (Number.parseInt(item.added ?? '', 10) || 0) * 1000;
 
 const compareImportOrder = (
     a: XtreamSelectionItem,

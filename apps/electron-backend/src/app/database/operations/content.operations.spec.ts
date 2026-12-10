@@ -274,7 +274,7 @@ describe('content.operations', () => {
         expect(run).toHaveBeenCalled();
     });
 
-    it('uses movie addition dates only and rejects far-future timestamps', async () => {
+    it('stores separate movie catalog dates while preserving recently-added ranking', async () => {
         const dateNowSpy = jest
             .spyOn(Date, 'now')
             .mockReturnValue(Date.parse('2026-05-19T00:00:00.000Z'));
@@ -347,14 +347,17 @@ describe('content.operations', () => {
                 expect.objectContaining({
                     title: 'Future Movie',
                     added: '',
+                    catalogAdded: 0,
                 }),
                 expect.objectContaining({
                     title: 'Fresh Movie',
                     added: '1779062400',
+                    catalogAdded: 1779062400000,
                 }),
                 expect.objectContaining({
                     title: 'Modified Movie',
-                    added: '',
+                    added: '1778976000',
+                    catalogAdded: 0,
                 }),
             ]);
         } finally {

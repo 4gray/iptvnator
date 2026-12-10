@@ -362,6 +362,22 @@ describe('withSelection', () => {
         expect(sortByMode(items, 'date-desc')).toEqual([items[1], items[0]]);
     });
 
+    it('preserves catalog milliseconds and does not use an update for an undated movie', () => {
+        const items = [
+            { added: '1700000000', catalog_added: 1700000000100 },
+            { added: '1700000000', catalog_added: 1700000000200 },
+            { added: '1700000001', catalog_added: 0 },
+            { added: '1700000000', catalog_added: null },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual([
+            items[1],
+            items[0],
+            items[3],
+            items[2],
+        ]);
+    });
+
     it('keeps VOD category route search scoped to the selected category', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(10);

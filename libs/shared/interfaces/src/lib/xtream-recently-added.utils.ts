@@ -78,11 +78,3 @@ export function xtreamCatalogTimestamp(
     }
     return 0;
 }
-
-export function xtreamCatalogEpochSeconds(
-    raw: { readonly added?: unknown; readonly last_modified?: unknown },
-    series: boolean
-): string {
-    const timestamp = xtreamCatalogTimestamp(raw, series);
-    return timestamp ? String(Math.floor(timestamp / 1000)) : '';
-}
