@@ -918,8 +918,39 @@ describe('Embedded MPV native source recording invariants', () => {
 
         expect(runLoop).toContain('bool targetsRebuilt = false;');
         expect(runLoop).toContain('targetsRebuilt = true;');
-        expect(runLoop).toContain(
-            'if (targetsRebuilt || (flags & MPV_RENDER_UPDATE_FRAME))'
+        expect(runLoop).toMatch(
+            /else if \(targetsRebuilt \|\| redraw \|\|\s+\(flags & MPV_RENDER_UPDATE_FRAME\)\)/
+        );
+    });
+
+    it('skips rendering and readback while nothing displays the frames', () => {
+        const runLoop = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::runLoop()',
+            'RenderPipeline::runLoop'
+        );
+        const skipFrame = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::skipFrame()',
+            'RenderPipeline::skipFrame'
+        );
+        const setPublishing = sourceFunctionBody(
+            frameHelperRenderSource,
+            'inline void RenderPipeline::setPublishing(bool publishing)',
+            'RenderPipeline::setPublishing'
+        );
+
+        // mpv keeps its frame timing; no FBO render, PBO readback or copy.
+        expect(runLoop).toMatch(
+            /if \(!publishing\) \{[^}]*if \(flags & MPV_RENDER_UPDATE_FRAME\) skipFrame\(\);/
+        );
+        expect(skipFrame).toContain('MPV_RENDER_PARAM_SKIP_RENDERING');
+        expect(skipFrame).toContain('mpv_render_context_report_swap');
+        expect(skipFrame).not.toContain('glReadPixels');
+        // Resuming redraws the current frame, also while paused.
+        expect(setPublishing).toContain('redrawPending_ = publishing;');
+        expect(frameHelperSource).toContain(
+            'g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);'
         );
     });
 

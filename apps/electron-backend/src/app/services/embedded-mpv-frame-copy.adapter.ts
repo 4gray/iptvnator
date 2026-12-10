@@ -217,6 +217,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `size\twidth=${width}\theight=${height}`);
     }
 
+    /** A hidden window displays nothing: the helper stops producing frames. */
+    setFrameVisible(sessionId: string, visible: boolean): void {
+        // A report may trail the session it describes; that is not an error.
+        if (!this.sessions.has(sessionId)) return;
+        this.send(sessionId, `render\tvalue=${visible ? 1 : 0}`);
+    }
+
     setPaused(sessionId: string, paused: boolean): void {
         this.send(sessionId, `pause\tvalue=${paused ? 1 : 0}`);
     }

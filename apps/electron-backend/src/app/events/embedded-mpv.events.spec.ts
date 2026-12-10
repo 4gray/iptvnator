@@ -12,6 +12,7 @@ const mockEmbeddedMpvService = {
     forgetLinuxMpvExecutableProbe: jest.fn(),
     markLinuxMpvExecutableProbeProvisional: jest.fn(),
     setPaused: jest.fn(),
+    setFrameVisible: jest.fn(),
     setVideoFit: jest.fn(),
 };
 const mockSessionOptions = {
@@ -38,6 +39,7 @@ import { ipcMain } from 'electron';
 import {
     EMBEDDED_MPV_CREATE_SESSION,
     EMBEDDED_MPV_PREPARE,
+    EMBEDDED_MPV_SET_FRAME_VISIBLE,
     EMBEDDED_MPV_SET_PAUSED,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SUPPORT,
@@ -214,6 +216,26 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
 
             expect(mockWaitForLoginShellPath).not.toHaveBeenCalled();
         });
+    });
+
+    it('forwards frame visibility and rejects a malformed request', async () => {
+        const handler = getIpcMainHandler(EMBEDDED_MPV_SET_FRAME_VISIBLE);
+        const errorSpy = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+
+        await handler({}, 'session-1', false);
+        expect(mockEmbeddedMpvService.setFrameVisible).toHaveBeenCalledWith(
+            'session-1',
+            false
+        );
+
+        mockEmbeddedMpvService.setFrameVisible.mockClear();
+        await expect(handler({}, 'session-1', 'no')).rejects.toThrow(
+            'Invalid embedded MPV frame visibility request.'
+        );
+        expect(mockEmbeddedMpvService.setFrameVisible).not.toHaveBeenCalled();
+        errorSpy.mockRestore();
     });
 
     it('creates a session with the options read from the settings mirror', async () => {

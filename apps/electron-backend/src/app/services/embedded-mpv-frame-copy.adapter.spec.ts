@@ -342,6 +342,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written.at(-1)).toBe('seek-by\tseconds=-5\n');
     });
 
+    it('tells the helper to stop and resume producing frames', () => {
+        const sessionId = createSession();
+
+        adapter.setFrameVisible(sessionId, false);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=0\n');
+
+        adapter.setFrameVisible(sessionId, true);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=1\n');
+
+        expect(() => adapter.setFrameVisible('ended', false)).not.toThrow();
+    });
+
     it('sends the subtitle protocol commands over stdin', () => {
         const sessionId = createSession();
 

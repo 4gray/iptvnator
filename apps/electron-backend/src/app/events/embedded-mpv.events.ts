@@ -13,6 +13,7 @@ import {
     EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SET_AUDIO_TRACK,
     EMBEDDED_MPV_SET_BOUNDS,
+    EMBEDDED_MPV_SET_FRAME_VISIBLE,
     EMBEDDED_MPV_SET_PAUSED,
     EMBEDDED_MPV_SET_SPEED,
     EMBEDDED_MPV_SET_SUBTITLE_DELAY,
@@ -232,6 +233,16 @@ handleEmbeddedMpv(EMBEDDED_MPV_DISPOSE_SESSION, (sessionId: string) =>
 
 handleEmbeddedMpv(EMBEDDED_MPV_GET_FRAME_SOURCE, (sessionId: string) =>
     getService().getFrameSource(sessionId)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_FRAME_VISIBLE,
+    (sessionId: string, visible: boolean) => {
+        if (typeof sessionId !== 'string' || typeof visible !== 'boolean') {
+            throw new Error('Invalid embedded MPV frame visibility request.');
+        }
+        getService().setFrameVisible(sessionId, visible);
+    }
 );
 
 export function shutdownEmbeddedMpv(): void {

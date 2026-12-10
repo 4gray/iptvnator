@@ -1238,6 +1238,25 @@ Renderer command IPC in `EmbeddedMpvCommandRunner` uses the canonical `sessionId
 
 The Electron main process holds an `electron.powerSaveBlocker` of type `prevent-display-sleep` whenever any embedded MPV session has status `playing`. Released on pause, EOF (`ended`), dispose, or shutdown. Necessary because libmpv-rendered video does not own the windowing surface, so MPV's own screensaver inhibition does not apply. See `EmbeddedMpvNativeService.updatePowerBlocker()` for the implementation.
 
+Frame-copy sessions stop producing frames while nothing displays them. The
+frame pump copies on `requestAnimationFrame`, which Chromium stops for a
+hidden, minimized or fully occluded window, but the helper cannot see that.
+`embedded-mpv-frame-visibility.ts` (preload) therefore reports
+`document.visibilityState` for every attached session through
+`EMBEDDED_MPV_SET_FRAME_VISIBLE`: once when the pump attaches and on each
+`visibilitychange`. The adapter forwards it as the helper command
+`render value=0|1`. While it is `0`, the render loop answers each mpv frame
+with `MPV_RENDER_PARAM_SKIP_RENDERING` and `report_swap`, so mpv keeps its
+frame timing and audio, but nothing is rendered, read back or published. On
+`1` the helper redraws the current frame, also while paused, so the canvas is
+not left on the frame from before the pause. A resize received while hidden
+creates the new ring generation and is drawn on resume. Decoding continues.
+A helper starts in the rendering state, and the report is the only thing that
+pauses it. Kill switch: `localStorage` key `embedded-mpv:hidden-render-pause`
+set to `off` makes the preload always report visible; remove it within two
+releases. Standalone helper measurement on Apple Silicon at 3024×1700 and
+25 fps: about 106 mW of CPU power while rendering, about 14 mW while paused.
+
 ## Packaging State
 
 Current development behavior:
