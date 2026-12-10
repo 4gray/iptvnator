@@ -876,6 +876,21 @@ The renderer now keeps two lookup maps for M3U collection views:
 - `channelEpgMap` for current-program preview data
 - `channelIconMap` for XMLTV channel icon fallback data
 
+`channelEpgMap` holds programmes for the rendered rows only, not for the
+playlist. Each `app-channel-list-item` registers its `epgLookupKey` in
+`VisibleEpgKeys` (`channel-list-container/visible-epg-keys.ts`, provided by the
+container) while it exists, so virtual and short non-virtual lists report the
+same way. A full refresh (list, EPG scope, offset, programme boundary) asks for
+the registered keys and replaces the map; rows that render later are fetched
+120 ms after they settle and merged in, and a key the lookup leaves out is
+stored as `null` so it is not asked again on every scroll. A map past 2,000
+entries sheds rows that are no longer rendered. The trade-off: a row scrolled
+into view shows its programme a moment after it appears. `channelIconMap` is
+still read for the whole list. Rollback:
+`localStorage['m3u-channel-list:epg-visible-rows'] = 'off'` restores the
+whole-list lookup (remove within two releases). A view that renders channel
+rows must bind `[epgLookupKey]`, or its rows never get a programme.
+
 Logo resolution is runtime-only and follows this rule:
 
 1. playlist `tvg-logo`

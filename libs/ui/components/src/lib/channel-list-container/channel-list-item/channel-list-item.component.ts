@@ -25,6 +25,7 @@ import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
 import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
+import { VisibleEpgKeys } from '../visible-epg-keys';
 
 @Component({
     selector: 'app-channel-list-item',
@@ -90,6 +91,22 @@ export class ChannelListItemComponent {
             : 'CHANNELS.CATCHUP_AVAILABLE'
     );
     readonly epgProgram = input<EpgProgram | null | undefined>();
+    /**
+     * The key this row's programme is looked up by. While the row exists the
+     * key counts as on screen, so the list fetches its programme. Absent
+     * outside the M3U channel list.
+     */
+    readonly epgLookupKey = input('');
+    private readonly visibleEpgKeys = inject(VisibleEpgKeys, {
+        optional: true,
+    });
+    private readonly epgKeyRegistration = effect((onCleanup) => {
+        const key = this.epgLookupKey();
+        const registry = this.visibleEpgKeys;
+        if (!key || !registry) return;
+        registry.add(key);
+        onCleanup(() => registry.remove(key));
+    });
     /** Progress percentage pre-computed by parent for performance */
     readonly progressPercentage = input(0);
 
