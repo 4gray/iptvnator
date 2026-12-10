@@ -1,0 +1,4301 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.26.0",
+  "date": "2026-12-10",
+  "tag": "v0.26.0",
+  "source": {
+    "kind": "notes",
+    "digest": "98647a0f2c95bde1fa8076946969339e3cd3862d730c6d9f588d3a3e53842a9d",
+    "changelogPrepared": true
+  },
+  "entries": [
+    {
+      "id": "note:android-cloudflare-catalog-streaming.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Load large Xtream catalogs through Cloudflare on Android while the server is still receiving data. Sync M3U playlists with JSON documents up to 64 MiB through the same connection.\n\nSaved sources with slashes or repeated dots in their IDs now open and sync through Cloudflare on Android.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-cloudflare-catalog-streaming.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-cloudflare-http-playback.md",
+      "type": "fix",
+      "area": "android",
+      "body": "The Android web player can play plain HTTP channels from a library connected through Cloudflare Access.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-cloudflare-http-playback.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-cloudflare-library-reload.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Reloading a Cloudflare-connected library on Android now cancels unfinished transfers so the new page can load its sources.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-cloudflare-library-reload.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-cloudflare-qr-sign-in.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Android directs users to the Cloudflare pairing QR from Connectivity or device settings when a server requires Access. Sign-in prefers a browser that returns directly to IPTVnator and resumes if Android restarts the app while that browser is open. Cloudflare login requests bypass the hosted player's cached pages.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-cloudflare-qr-sign-in.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-cloudflare-tunnel-errors.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Android includes the IPTVnator website in the Cloudflare consent request and explains when the tunnel is unavailable or the server does not match the pairing QR code.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-cloudflare-tunnel-errors.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-connectivity-scan-button.md",
+      "type": "fix",
+      "area": "android",
+      "body": "On Android phones and tablets, enter a NAS address to connect to a standard Docker installation, or enter another desktop server’s address to switch libraries. The app prompts for a token on protected NAS servers and requests fresh pairing if a desktop server revoked the device. You can also scan a pairing QR code or open the server’s web player from Advanced.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-connectivity-scan-button.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-inline-actions.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Phone and tablet controls now use IPTVnator’s Settings and player menus. Open Device settings from General, or hand an active stream to another Android player from playback.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-inline-actions.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-paired-library-reconnect.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Disconnect returns Android phones and TVs to the local library. After Disconnect or a server outage, the device can reconnect without pairing again. A separate source-sync server stays selected after a reload, and returning from Settings restores the channel list for playback.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-paired-library-reconnect.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-pairing-supersession.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Starting a new Android pairing cancels a previous Cloudflare sign-in, and approving ordinary pairing at the same address replaces the saved Cloudflare session. Leaving Settings, scanning an invitation or choosing another library cancels an unfinished connection check. Removing a pairing keeps it removed even if a credential refresh finishes afterward.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-pairing-supersession.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-scan-qr-image.md",
+      "type": "feature",
+      "area": "android",
+      "body": "Choose a saved screenshot or photo in the Android QR scanner to pair a device, connect to a library, or approve a TV.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-scan-qr-image.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-settings-placement.md",
+      "type": "fix",
+      "area": "android",
+      "body": "On Android phones and tablets, find library pairing under Server, external-player preferences under Playback, and diagnostics and layout options under Android device. On Android TV and Fire TV with the Touch layout, these shortcuts open the full TV settings screen. Backup and update settings in Touch layout now show only the actions supported by the Android app.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-settings-placement.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:android-tunnel-library-retry.md",
+      "type": "fix",
+      "area": "android",
+      "body": "Android checks the same library request used by the app after Cloudflare registration, with a retry that keeps the completed pairing. Expired Access sessions prompt for sign-in again.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/android-tunnel-library-retry.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:app-update-and-settings-races.md",
+      "type": "fix",
+      "area": "app",
+      "body": "Saving a different update channel during a check queues a check for the newly saved channel. Repeated clicks on Install start only one installation attempt. Leaving Settings and closing the window at the same time share one unsaved-changes prompt.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/app-update-and-settings-races.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:catalog-restore-detail-scroll.md",
+      "type": "fix",
+      "area": "catalog",
+      "body": "Returning from an Xtream title keeps your place in the catalog when the list resets its scroll position as the detail opens.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/catalog-restore-detail-scroll.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:dashboard-continue-watching-posters.md",
+      "type": "fix",
+      "area": "dashboard",
+      "body": "Continue Watching uses TMDB posters when a movie or series has no usable provider cover and TMDB enrichment is enabled. Synced history can show posters even when its portal is unavailable.",
+      "issues": [],
+      "pullRequests": [
+        2379
+      ],
+      "commits": [
+        "4c847d88ce2a584ebd095a6c55cd5b2e1bd0c426"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/dashboard-continue-watching-posters.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:dashboard-phone-hero-fade.md",
+      "type": "fix",
+      "area": "dashboard",
+      "body": "On phones, the Dashboard's featured title now sits over the lower part of its artwork, which fades gently into the page and ends behind the first row, as on larger screens.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/dashboard-phone-hero-fade.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:dashboard-tmdb-match-trending.md",
+      "type": "fix",
+      "area": "dashboard",
+      "body": "The dashboard hero and \"Because you watched\" now use the TMDB match you chose for a title, including \"use the provider's data\". The trending rail follows a language change and imported or deleted playlists, and the hero tries TMDB again after a failed lookup.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/dashboard-tmdb-match-trending.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:database-quit-saves-last-writes.md",
+      "type": "fix",
+      "area": "database",
+      "body": "Quitting IPTVnator no longer loses changes made just before it closes, such as the resume position of the video you were watching or a favorite you had just added. The app now waits briefly for these saves to finish before it exits.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/database-quit-saves-last-writes.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:database-sqlite-ipc-quick-wins.md",
+      "type": "perf",
+      "area": "database",
+      "body": "Speeds up Xtream playlist search using the SQLite FTS5 title index, optimizes startup auto-update and favorites loading by avoiding full M3U payload reads, and reduces database writes during playback progress updates and category visibility edits.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "1e9251fa23c800ffc11b5e2367b07cbf1d0c5324"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/database-sqlite-ipc-quick-wins.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:database-startup-retry.md",
+      "type": "fix",
+      "area": "database",
+      "body": "If the library database cannot be opened at startup, for example while an older IPTVnator is still closing, IPTVnator now retries, shows an error instead of failing silently, and opens the library again on the next action once the file is available, without a restart.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/database-startup-retry.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:database-title-index-upgrade-background.md",
+      "type": "perf",
+      "area": "database",
+      "body": "Upgrading from 0.22 or older with a large library no longer freezes the app on its first launch: the title search index is now rebuilt in the background after startup.",
+      "issues": [],
+      "pullRequests": [
+        2323
+      ],
+      "commits": [
+        "e46e73c6cdcea47ee4d8fdbf2f8d23c9ac06eaac"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/database-title-index-upgrade-background.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:database-upgrade-from-0-17.md",
+      "type": "fix",
+      "area": "database",
+      "body": "Desktop installs upgraded straight from 0.17 open their library again instead of failing to load any sources, favorites or history.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/database-upgrade-from-0-17.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:desktop-hosted-server-active-mode.md",
+      "type": "fix",
+      "area": "desktop",
+      "body": "The running server shows its active mode and address, with an option to restart a computer-only server for paired Home network sharing. Pair a device opens a QR code, and pending requests show a large confirmation code beside the approval action. Optional phone approval settings stay collapsed.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/desktop-hosted-server-active-mode.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:details-cast-label-wrap.md",
+      "type": "fix",
+      "area": "details",
+      "body": "Long names and roles wrap within the Cast & crew cards, keeping the cards evenly spaced on movie and series pages.",
+      "issues": [],
+      "pullRequests": [
+        2365
+      ],
+      "commits": [
+        "c7372ed1822df497a86f75d195b988cf8ddd0854"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/details-cast-label-wrap.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:details-player-focus-ring.md",
+      "type": "fix",
+      "area": "details",
+      "body": "Clicking into a movie or series page hides the page outline while you seek with the arrow keys, even if you previously tabbed to the page. Tabbing to the page still shows the keyboard focus ring.",
+      "issues": [
+        2170
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/details-player-focus-ring.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:docker-nginx-http2-security.md",
+      "type": "fix",
+      "area": "docker",
+      "body": "Self-hosted Docker builds use an nginx version with fixes for the HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633. TV companion builds require the patched runtime too.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/docker-nginx-http2-security.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:downloads-bracketed-extension.md",
+      "type": "fix",
+      "area": "downloads",
+      "body": "Episodes from providers that list their container in brackets, like \"[mkv]\", download again instead of failing with \"The episode could not be added to downloads\".",
+      "issues": [
+        2432
+      ],
+      "pullRequests": [
+        2446
+      ],
+      "commits": [
+        "7327127bfb6c0189e5cc765451415a1d8e1610c9"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-bracketed-extension.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:downloads-design-alignment.md",
+      "type": "feature",
+      "area": "downloads",
+      "body": "The Downloads page now looks like the rest of IPTVnator: a compact header, the same status colours, progress bars and poster cards as the dashboard, and correct colours in dark themes. A failed download shows a plain, translated reason instead of a raw system error.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "a304fbdeba52a039307f5092abe089d2fceb702f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-design-alignment.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:downloads-hard-link-fallback.md",
+      "type": "fix",
+      "area": "downloads",
+      "body": "Downloads can finish on filesystems that report EISDIR or UNKNOWN when hard links are unavailable. Finalization keeps the existing no-overwrite protection and retains the partial file if the fallback copy fails.",
+      "issues": [],
+      "pullRequests": [
+        2327
+      ],
+      "commits": [
+        "58f6f0fbacbdf1f267a1828e9dd96dcd97a7978f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-hard-link-fallback.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:downloads-numeric-category-id.md",
+      "type": "fix",
+      "area": "downloads",
+      "body": "Adding Xtream series episodes to Downloads works again for providers that send the category id as a number. The download used to fail with \"t?.trim is not a function\".",
+      "issues": [
+        2223
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-numeric-category-id.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:downloads-offline-artwork.md",
+      "type": "feature",
+      "area": "downloads",
+      "body": "Downloaded movies and series now keep their poster, backdrop, episode stills and a few cast photos on this computer, so the library and offline details look complete without an internet connection. Removing a download also removes its saved artwork.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c2960eeaaee9852428c8cf5b7eead8172e44d0cd"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-offline-artwork.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:downloads-survive-delete-all.md",
+      "type": "fix",
+      "area": "downloads",
+      "body": "Deleting all playlists in Settings keeps your downloads library and files. Downloads whose title is very long, contains control characters or is a reserved Windows name can now be saved instead of failing on every retry.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/downloads-survive-delete-all.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:electron-source-server-https.md",
+      "type": "fix",
+      "area": "electron",
+      "body": "Desktop connections to an IPTVnator server now trust certificate authorities from the operating system, including the macOS Keychain. An unreachable server shows a connection error without an Electron crash dialog.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/electron-source-server-https.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-faster-guide-import.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ae077011df55d12e3dfd84830fe0163b2c5c7021"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-faster-guide-import.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:epg-fix-sqlite-busy-and-legacy-dedup-index.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "EPG imports now drop any leftover legacy unique index even when the newer\nsource-aware index is already present, preventing repeated `UNIQUE constraint`\nfailures on startup, apply WAL cache tuning, skip redundant updates for\nunchanged archive programmes, and keep the inactivity timeout alive while\ncommitting large guides to SQLite.",
+      "issues": [],
+      "pullRequests": [
+        2372
+      ],
+      "commits": [
+        "0cf3ee9dbbe83a0b71bcc219edc76866f1b1bb89"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-fix-sqlite-busy-and-legacy-dedup-index.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-guide-channel-column.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "Programme titles stay behind the pinned channel column when you scroll the programme guide horizontally.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-guide-channel-column.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-guide-mini-player.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "In the full-screen programme guide, the docked player is now a compact mini player with only play/pause, and the guide's buttons match the rest of the app. The ON NOW tag no longer overlaps the programme time, and titles stay clear of the catch-up button.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-guide-mini-player.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-ignore-invalid-saved-sources.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "IPTVnator skips invalid entries in saved TV guide settings so your sources load and working guides still appear in the channel list.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-ignore-invalid-saved-sources.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-import-phases-and-cancel.md",
+      "type": "feature",
+      "area": "epg",
+      "body": "The EPG import panel now shows distinct parsing and database-saving phases with\na determinate progress bar during SQLite publication, and lets you cancel active\nor queued EPG imports without discarding previously saved guide data.",
+      "issues": [],
+      "pullRequests": [
+        2374
+      ],
+      "commits": [
+        "e0a5506447adb988baece61e9ea46232bf773f99"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-import-phases-and-cancel.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-inline-panel-compact.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The programme strip under the live player is more compact. Its buttons match the rest of the app, and the \"schedule only\" notice is now an info button instead of a separate row. Labels are translated and easier to read, the channel name is no longer cut short in the collapsed bar, and the current programme's \"On now\" tag no longer covers its title.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-inline-panel-compact.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-large-playlist-batch-perf.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Opening and browsing very large M3U playlists (50k+ channels) no longer stalls the desktop app during background EPG and channel-mapping lookups.",
+      "issues": [],
+      "pullRequests": [
+        2378
+      ],
+      "commits": [
+        "96e045e15a9c1e033ab1eb696f08e4761686fc48"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-large-playlist-batch-perf.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-live-button-theme-colour.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "The Live buttons in the EPG list and timeline now use the app's live red in both themes, matching their label instead of a fixed pink tint.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "9387c6a7695696a528fc2e5b6832f8925a8bf51b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-live-button-theme-colour.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:epg-m3u-guide-catchup.md",
+      "type": "feature",
+      "area": "epg",
+      "body": "Past programmes on catch-up-enabled M3U channels can now be played directly from the multi-channel programme guide, respecting each channel's catch-up configuration and archive window.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d87037ca7393b0e8e8f0639b48c485200011b608"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-m3u-guide-catchup.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:epg-midnight-live-focus.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "Keep the live EPG focused on the correct local day for programmes spanning midnight. Synchronize the live clock before channel auto-focus, and cover the late-night/just-after-midnight cases with regression tests.",
+      "issues": [],
+      "pullRequests": [
+        2300
+      ],
+      "commits": [
+        "6723612a04c05a95c8b599a650f46739dd58a4d0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-midnight-live-focus.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-now-playing-off-main-thread.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Large channel lists no longer stutter while \"now playing\" titles load or\nrefresh: the desktop app reads them in the background instead of pausing the\nwindow (about a third of a second for 10,000 channels before).",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2ff055c3ceaca5a7ea86b0f92608627b579ea630"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-now-playing-off-main-thread.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:epg-now-playing-visible-rows.md",
+      "type": "perf",
+      "area": "epg",
+      "body": "Channel lists now load \"now playing\" titles only for the rows on screen instead\nof the whole playlist, so opening and refreshing a list with thousands of\nchannels is much lighter. Rows scrolled into view fill in a moment later.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ab5ffefa4d14b6c3cdae3bebc6e564a198dd4941"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-now-playing-visible-rows.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:epg-queue-divider.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "The EPG import panel shows a single line above the queue when an import is in progress.",
+      "issues": [],
+      "pullRequests": [
+        2395
+      ],
+      "commits": [
+        "455ba84d45163d0b4bf0e6c71a17ef7d72059215"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-queue-divider.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-schedule-today-midnight.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "The programme panel of the playing channel now fills in as soon as an EPG import, refresh or channel mapping finishes. Channels with a long guide history show today again and keep their advertised catch-up days. The timeline's hour labels are correct on daylight-saving days, and the guide, timeline and list move on to the new day at midnight.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-schedule-today-midnight.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:epg-xmltv-historical-refresh.md",
+      "type": "fix",
+      "area": "epg",
+      "body": "Refreshing an XMLTV guide waits for other database writes and replaces outdated listings where the incoming schedule covers the same time. Saved programmes and channel names stay available in gaps in the new guide, and name lookups prefer active channels. Equivalent timestamp formats now show as one listing per slot.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "49682434ad02db9e182d1c3370c4f9b6c7aea331"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/epg-xmltv-historical-refresh.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-channel-folders.md",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Organize favorite channels from multiple sources into folders under Global Favorites and move them individually, in batches, or by dragging on desktop. Resize or fold the folder and channel panels independently. Right-click a folder to rename or delete it, and find the deleted folder's channels under Without folder.",
+      "issues": [
+        2267
+      ],
+      "pullRequests": [
+        2358
+      ],
+      "commits": [
+        "318e53af43c9db0312ea4507b871d5cb7cdabc62"
+      ],
+      "highlight": "Folders for favorite channels",
+      "screenshot": null,
+      "notePath": ".changes/favorites-channel-folders.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:favorites-consistent-actions.md",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Favorites, Recently viewed and Watched now work alike. A new setting under\nSettings → General keeps the \"This source / All sources\" switch in their\nheader, as before, or always shows every source. Every poster has one ⋮ menu\nwith \"Add to list\" and remove, the folders/lists button sits at the start of\nthe header on every tab, and \"Clear\" moved into the header's ⋮ menu.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ff3d46a87592779b801590c6e9dc0c899e9e46fa"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-consistent-actions.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-heart-hint-and-light-progress.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Favorites hints now point to the heart icon instead of a star, and the channel list's logo tiles and EPG progress tracks keep their edge in the light theme.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ce8752b6b12b7ae5199c543ab37cf66ea9233595"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-heart-hint-and-light-progress.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-long-list-virtual-scroll.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Long M3U favorites lists (more than 60 channels) render only the rows on screen, so opening and scrolling them stays fast. Rows still reorder by drag within the visible part of the list.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c87e3b12267a255c88513766d6f4fb1ed2f2d5e1"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-long-list-virtual-scroll.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-movie-series-lists.md",
+      "type": "feature",
+      "area": "favorites",
+      "body": "Sort favorite movies and series into your own lists under Global Favorites, such as \"Watch later\" or \"For the weekend\". A title can be in several lists at once: use the bookmark button on a poster, then pick lists from the side rail. Lists are kept per profile, and removing a title from favorites also takes it out of its lists.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d813c8abf1954f5955b006db06bcf73aff8724cb"
+      ],
+      "highlight": "Lists for favorite movies and series",
+      "screenshot": null,
+      "notePath": ".changes/favorites-movie-series-lists.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-stable-content-selector.md",
+      "type": "fix",
+      "area": "favorites",
+      "body": "The Favorites selector stays in the same header when you switch between Live TV, Movies and Series.",
+      "issues": [
+        2397
+      ],
+      "pullRequests": [],
+      "commits": [
+        "931034af4d31a03640e5c4ac4ee9930a2507ef85"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-stable-content-selector.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:favorites-uncached-offline.md",
+      "type": "fix",
+      "area": "favorites",
+      "body": "Favorites save locally when the home server is unavailable, even before a source has synchronized for the first time. Saved changes survive restart and synchronize when the connection returns.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "66aa925fd5a4e72973262239abeaaa2b1104d930"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/favorites-uncached-offline.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:hosted-browser-pairing.md",
+      "type": "fix",
+      "area": "hosted",
+      "body": "Browsers can pair with a desktop-hosted server on the home network or over Custom HTTPS, even when the TV pairing queue is full. Open the pairing link, compare the code, and approve the browser on the host. The browser stays paired after a restart, and you can revoke its access from the host.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/hosted-browser-pairing.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:hosted-device-pairing-code.md",
+      "type": "fix",
+      "area": "hosted",
+      "body": "Windows device pairing now shows confirmation codes more clearly beside each requesting device and its approval action.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/hosted-device-pairing-code.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:hungarian-stalker-search-reviewed-20261108.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Polishes two Hungarian search messages for Stalker playlists: a playlist-specific search failure and the initial film/series search guidance. Preserves the remaining reviewed translations and all interpolation placeholders.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/hungarian-stalker-search-reviewed-20261108.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hu-favorite-folders-review-20261201.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian playback, startup refresh, and favorite channel folder labels use clearer, consistent formal wording.",
+      "issues": [],
+      "pullRequests": [
+        2389
+      ],
+      "commits": [
+        "bfdaafd3a6cb1149c0e08e3a3c03950f448bca55"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hu-favorite-folders-review-20261201.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hu-localization-review-20261210.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian playback, profile, favorites, downloads and source-management labels use clearer, consistent formal wording.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d3e3cf1b8256849e9a725cc99c82ec3e322b93d4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hu-localization-review-20261210.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:i18n-hungarian-android-server-134-review-20261123.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian settings and connection messages for Android, device pairing, hosted servers, Cloudflare and HTTPS now use clearer, consistent formal wording. Updated labels and warnings reflect current source text while preserving existing translations and placeholders.",
+      "issues": [],
+      "pullRequests": [
+        2333
+      ],
+      "commits": [
+        "96be6bdbbb1176ba8a344a64db51f40c355a254f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-android-server-134-review-20261123.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hungarian-dialog-shortcut-review-20261119.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Refine 21 of the 32 newly added Hungarian translations for playlist source updates, PWA checks, dialog subtitles and downloads, and correct the previously reviewed keyboard shortcut hint (22 focused changes total). Keep formal Hungarian address, precise domain terminology and unchanged interpolation placeholders. All other Hungarian strings remain untouched; this is a translation-only change.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-dialog-shortcut-review-20261119.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hungarian-household-profiles-20261126.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian household profile settings, profile selection and PIN prompts use clearer, consistent wording, including accessible action labels and error messages.",
+      "issues": [],
+      "pullRequests": [
+        2357
+      ],
+      "commits": [
+        "1fd55b5a869264aa10ad5825d435d3d2f4273b0d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-household-profiles-20261126.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hungarian-server-offline-wording.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian offline messages now clarify that saved sources remain usable when the server is unavailable. The dismiss button also explains that the server warning can be hidden until the next launch.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-server-offline-wording.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hungarian-tmdb-transfer-server-wording.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian text for TMDB key transfers, series autoplay, server connection recovery, and oversized Xtream catalogs now uses consistent formal address and clearer instructions. Labels and notices better explain the action or recovery step.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-tmdb-transfer-server-wording.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-hungarian-two-stream-accent-review.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian localization for two-stream and multiview playback now uses consistent formal address, accurate video and audio terminology, clear 2x2 and focus layouts, accessible numbered window controls, and concise error recovery. Reviewed accent colors, keyboard instructions, Android app settings and playback diagnostics remain consistent with the interface.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hungarian-two-stream-accent-review.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:i18n-source-terminology-sentence-case.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "The app now says \"source\" for any M3U playlist, Xtream account or Stalker portal, and uses \"M3U playlist\", \"Xtream account\" or \"Stalker portal\" only where the type matters. English buttons, menus, headings and dialog titles now use sentence case, as do the Turkish and Greek ones that had copied English Title Case.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "08caf7f255b172189c907d28aea4798a94567ffd"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-source-terminology-sentence-case.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:live-tv-compact-window-width.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Live TV keeps a usable player on narrow windows. Below about 1100 px the categories panel folds into the channel list's category menu and the channel list narrows with the window, so the player keeps roughly half the width at the 900 px minimum. In the M3U Groups view a wide groups column no longer hides the channels. The header search no longer squeezes its scope chip or overlaps nearby buttons.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/live-tv-compact-window-width.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:loading-shimmer-compositor.md",
+      "type": "perf",
+      "area": "ui",
+      "body": "Loading placeholders on the dashboard, Xtream \"Recently added\", detail pages and the EPG list and timeline share one shimmer that no longer repaints them on every frame.\n\nThe live dots in the player and radio controls and the radio artwork glow stay still instead of pulsing.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "f3c7945e6a524f6654c7ec4ed2e82892d15c6a4b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/loading-shimmer-compositor.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-channel-list-large-playlist-perf.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "M3U channel lists now skip background EPG polling, icon-map allocations, and full-list index rebuilds when EPG, recents, or favorites are unused.",
+      "issues": [],
+      "pullRequests": [
+        2377
+      ],
+      "commits": [
+        "df227eb5dbbefcbc955e7a4438409f676b03a7c8"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-channel-list-large-playlist-perf.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:m3u-channel-list-recent-virtual-scroll.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Recently viewed channels in M3U playlists now render only the rows on screen, so long histories scroll smoothly.\n\nThe channel list refreshes \"now playing\" when the earliest listed programme ends, instead of requesting the whole guide again every minute. Channel logos are no longer reloaded on each refresh. A programme that just ended no longer lingers for up to a minute after its end.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e1191673656986e22a71096a504f59bebbc8d405"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-channel-list-recent-virtual-scroll.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-collection-movie-controls.md",
+      "type": "fix",
+      "area": "m3u",
+      "body": "M3U movies opened from a collection use movie playback controls, including seeking when the stream supports it.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-collection-movie-controls.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:m3u-compact-favorites.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Adding, removing and reordering favorites in large local M3U playlists on desktop with the Default profile and synchronization disabled uses less processing and avoids transferring the whole channel catalog between the interface and database.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "765417f584dcf9d716b8420eb45717ab9ddfdc27"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-compact-favorites.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-compact-history.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Switching channels in a large M3U playlist no longer pauses the window while\nthe watch history is saved: the desktop app now stores just the history entry\ninstead of rewriting the whole playlist.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "3a5316fb9f86099ae11545db01f2a4d4eb401339"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-compact-history.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-dashboard-favorite-refresh.md",
+      "type": "fix",
+      "area": "m3u",
+      "body": "M3U channels added to favorites now appear on the dashboard without reopening the playlist or restarting the app.",
+      "issues": [
+        2224
+      ],
+      "pullRequests": [],
+      "commits": [
+        "c225994ea5a9876fc0a8f546250570c12fced385"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-dashboard-favorite-refresh.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-faster-favorites-large-playlists.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Adding or removing a favorite in a very large M3U playlist is now instant on\nthe desktop app. Playlists are converted once at the first start after the\nupdate.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "70d51aedbbb4fdcf0d88b81d3302d3c5ab8a3aeb"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-faster-favorites-large-playlists.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-group-sort-order.md",
+      "type": "feature",
+      "area": "m3u",
+      "body": "M3U groups follow playlist order by default. Choose A–Z or Z–A from the group sort menu; the app remembers your choice and uses the same order in Manage groups.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "9c4a5435448341bac28b80d9ab0b720f237e5c70"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-group-sort-order.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-group-visibility.md",
+      "type": "fix",
+      "area": "m3u",
+      "body": "Hidden and parental-locked M3U groups stay out of All Channels, the programme guide and channel switching. The guide falls back to All when its selected group becomes unavailable. Favorites and Recent retain hidden groups while respecting parental locks.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "1c40e3698cf0b4d35e1517bbdac4e42b63cc6e2b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-group-visibility.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-pwa-refresh-confirmation.md",
+      "type": "fix",
+      "area": "m3u",
+      "body": "The web app confirms a playlist refresh after saving the updated channels, so you can reopen the playlist immediately and see the new catalog.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-pwa-refresh-confirmation.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:m3u-show-playing-channel.md",
+      "type": "feature",
+      "area": "m3u",
+      "body": "Use Show playing channel in M3U All channels and Groups to return to the current stream. The button reveals its row, switches back to its group, and clears search only when it hides the playing channel.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d888729620b963f6d029232d9347143dd5338d92"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-show-playing-channel.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:offline-episodes-shared-item.md",
+      "type": "feature",
+      "area": "downloads",
+      "body": "Downloaded episodes now look like the series page: each one shows its still and description from the download, and you can switch between a list and a grid. The choice is the same one the series page uses. Click an episode, or its play button, to watch the file offline.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ee834702782dfd1d7abf356a9f2f29a61dd0d728"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/offline-episodes-shared-item.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:parental-lock-external-players.md",
+      "type": "fix",
+      "area": "parental-lock",
+      "body": "Locking the app again closes MPV and VLC playback requested while unlocked from sources with locked categories, even if the player starts late or the app reloads, and playback affected by new category locks. Films in MPV, VLC and Embedded MPV keep the app unlocked while playing. Stalled streams let the screen sleep and the app lock again.",
+      "issues": [],
+      "pullRequests": [
+        2256
+      ],
+      "commits": [
+        "8bd2d0eec6298bce0c09d187741f132fe2bf90b2"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/parental-lock-external-players.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-autoplay-next-season.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "With \"Automatically play the next episode\" on, the built-in Xtream and Stalker player now continues into the next season after a season's last episode instead of stopping.",
+      "issues": [
+        2240
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-autoplay-next-season.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-embedded-mpv-focus.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Focus (3:1) in Embedded MPV Multiview gives the selected video a large window and keeps three smaller windows beside it. Switching focus keeps the chosen audio source. The Multiview bar is available in fullscreen Grid and Focus.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-embedded-mpv-focus.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-embedded-mpv-grid.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Watch up to four streams in a 2×2 grid with Embedded MPV frame-copy. Choose which window to control and which one plays sound. The multiview bar stays hidden during regular single-stream playback.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": "Multiview: up to four streams at once",
+      "screenshot": null,
+      "notePath": ".changes/playback-embedded-mpv-grid.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-embedded-mpv-jump-to-live.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Embedded MPV has a jump-to-live button next to play for live channels streamed as MPEG-TS (stream format `ts`). It skips the backlog many providers send when a channel opens, so you watch a few seconds behind the broadcast instead of 20–30.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-embedded-mpv-jump-to-live.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-embedded-mpv-live-hls-stall.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "Live channels in Embedded MPV no longer stop after 15–20 seconds or keep loading on providers whose HLS streams are sent without a file size.",
+      "issues": [
+        1682
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-embedded-mpv-live-hls-stall.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-embedded-mpv-side-by-side.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Watch two Embedded MPV streams side by side. Switch between equal panes and a floating window from the stream bar while both videos keep playing. In side-by-side view, choose which video to control and which to hear.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-embedded-mpv-side-by-side.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-error-overlay-styling.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "When a stream fails, the player's own error message no longer shows through behind the diagnostic screen, and its recovery buttons now use the app font and your theme's button colours.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-error-overlay-styling.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-frame-copy-resize.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "Embedded MPV's frame-copy engine keeps the previous video frame visible while preparing a resized frame, preventing black flashes when resizing the window or showing and hiding sidebars. Switching streams clears the previous image while waiting for the new stream.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-frame-copy-resize.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-fullscreen-panel-timeline.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "The fullscreen channel list can switch to a programme timeline: each channel gets a three-hour lane showing what is on now and what comes next. It works for M3U playlists with an EPG and for Xtream sources, and loads programmes only for the channels on screen.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "16616cb5d20ca6be83fa183074b8493ba9b27847"
+      ],
+      "highlight": "Programme timeline in fullscreen",
+      "screenshot": null,
+      "notePath": ".changes/playback-fullscreen-panel-timeline.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-iphone-fullscreen.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "The Video.js fullscreen button opens Safari’s native video fullscreen on iPhone.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-iphone-fullscreen.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-linux-frame-copy-development.md",
+      "type": "internal",
+      "area": "playback",
+      "body": "Linux development builds expose the Embedded MPV frame-copy engine correctly with node-gyp's normal frame-reader permissions, while packaged runtime checks remain strict.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-linux-frame-copy-development.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-mpv-force-window.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "External MPV now opens its player window for radio stations and other audio-only streams, so the volume and playback controls stay reachable. If you set `--force-window` (or `--no-force-window`) in the MPV arguments yourself, your choice is kept.",
+      "issues": [
+        2332
+      ],
+      "pullRequests": [
+        2371
+      ],
+      "commits": [
+        "36f7017a847853d8e9ded9f99f4b00a7b9bd31d1"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-mpv-force-window.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-mpv-reuse-options.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "External MPV restores your saved HTTP settings when you switch from a stream with its own headers to one without them. Titles containing commas or opening brackets load correctly.",
+      "issues": [
+        1737
+      ],
+      "pullRequests": [],
+      "commits": [
+        "ef9aa1d68095ffb2fe95603473433fd5d5e9db23"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-mpv-reuse-options.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-multiview-picker-artwork.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Multiview's stream picker shows small movie and series covers. Episode rows include available thumbnails and descriptions, unfinished viewing progress and a watched check, with compact fallbacks for missing provider details. Open channels, movies and episodes show their window number and cannot be added again.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-multiview-picker-artwork.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-multiview-picker-toolbar.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "The multiview stream picker is wider and calmer: source, Live TV / Movies / Series and search sit in one row, the side list drops its tinted background and is labelled \"Playlists\" with channel counts when you pick from favorites or recent items.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "710405c4887eb459a92cc60fd1a81b5d3c191d8a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-multiview-picker-toolbar.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-multiview-quieter-chrome.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Multiview has one active window: clicking a tile or its area in the bottom bar moves both sound and controls there, with a brief flash instead of a permanent frame. The bar lists streams as plain areas matching the guide bar, and in side-by-side the divider drags to give one window up to 70%.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "df035ca8287ad9d4f64b70fced27134dd634611a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-multiview-quieter-chrome.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-resume-after-close.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "Resume now continues exactly where you stopped. Closing the built-in player, pausing, or switching to another movie or episode saves the current position at once, so Resume no longer jumps back up to 15 seconds.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-resume-after-close.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-series-autoplay.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Turn off “Automatically play the next episode” in Playback settings to stop after the current episode in the built-in Xtream and Stalker player. The setting is on by default.",
+      "issues": [
+        2197
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-series-autoplay.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-shaka-dash-reliability.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "Live DASH streams are less likely to stall, and the built-in players are less likely to hang if you switch channels during loading.",
+      "issues": [],
+      "pullRequests": [
+        2340
+      ],
+      "commits": [
+        "1db4cb2f3aadf4f9f471c6a6c7ae9cb890eea6f4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-shaka-dash-reliability.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-silent-audio-notice.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "The built-in web players now tell you when a video plays without sound because its audio format (such as Dolby or DTS) isn't supported, instead of staying silent. On desktop the notice offers to play that video in Embedded MPV, which supports these formats, without changing your default player.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2e6bb7d7ae2bd815defffbe5e6c672333caa2138"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-silent-audio-notice.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-split-view-source-menu.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "The split-view stream picker now chooses its source (global favorites, recently viewed or a playlist) from a menu that matches the rest of the app, and screen readers announce it as the source picker instead of \"Playlist\".",
+      "issues": [],
+      "pullRequests": [
+        2349
+      ],
+      "commits": [
+        "5432a738fa200a8fe0f0495b2c8cee34b83e2c4f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-split-view-source-menu.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-timeline-seek-alignment.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "The seek bar stays in place while you scrub. On devices without touch input, clicking lands on the timestamp shown in the hover tooltip, including on multi-hour catch-up archives.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "b4ebaab266654edb06d1e4d0203d33b68e520c60"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-timeline-seek-alignment.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-touch-controls-autohide.md",
+      "type": "fix",
+      "area": "playback",
+      "body": "On phones and tablets, the player controls now hide again a few seconds after you tap the video, instead of staying on screen until the next tap.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-touch-controls-autohide.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-trim-video-player-download.md",
+      "type": "perf",
+      "area": "playback",
+      "body": "Built-in playback downloads less code. Only the configured web player is prepared in the background once the workspace has a source.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "7b8a13afbb58df872ccf058950e7390fe26f0dde"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-trim-video-player-download.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-two-stream-frame-copy.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Add a second stream in Embedded MPV frame-copy mode. Browse playlists, favorites or history with channel EPG, or resume a film or an episode from Xtream or Stalker. Drag or resize the small video, swap views and sound, or close it. A strip under the video shows open streams and sound state.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-two-stream-frame-copy.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playback-ultrawide-fit.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "Player settings offer Fit, Fill (crop) and Stretch image modes. Fit keeps the current framing by default and restores it after an override. The modes follow resizing and fullscreen without changing video proportions unless Stretch is selected.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d9066d983a6e6d3b53f2a778770bd577d72c7492"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-ultrawide-fit.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:playback-up-next-card-countdown.md",
+      "type": "feature",
+      "area": "playback",
+      "body": "The \"Up next\" card now shows a countdown ring while autoplay is on, and Esc hides it for the rest of the episode wherever focus is.",
+      "issues": [
+        2240
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playback-up-next-card-countdown.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:player-consolidate-settings.md",
+      "type": "fix",
+      "area": "player",
+      "body": "Subtitles and playback speed are available from the player’s Settings button. Colored dots on the button show when playback preferences are active.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/player-consolidate-settings.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:player-copy-url-and-window-bounds.md",
+      "type": "fix",
+      "area": "player",
+      "body": "Copying a stream URL no longer intermittently fails with an error, and the main\nwindow no longer opens off-screen after a monitor is disconnected.",
+      "issues": [
+        2113
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/player-copy-url-and-window-bounds.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:player-inline-header.md",
+      "type": "fix",
+      "area": "player",
+      "body": "The inline player keeps its title, Copy Stream URL and Close player controls visible while the mouse is idle.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/player-inline-header.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playlist-edit-m3u-source.md",
+      "type": "feature",
+      "area": "playlist",
+      "body": "You can now change the URL of an M3U playlist, or the file path of one added from a file, in Show playlist details. Saving loads the playlist from the new source straight away and keeps your favorites and recently viewed channels, so a new provider token or a moved file no longer means adding the playlist again.",
+      "issues": [
+        1677
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playlist-edit-m3u-source.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playlist-slow-m3u-download.md",
+      "type": "fix",
+      "area": "playlist",
+      "body": "M3U URL imports and manual refreshes give slow providers up to two minutes to start sending the playlist, including on standalone Android TV and Fire TV. Hosted imports through Docker or Cloudflare and TV clients allow extra time for downloading and parsing.\n\nTV offers a retry if the previous channel's playlist fails to load. Cancelling a URL import stops the PWA download.",
+      "issues": [],
+      "pullRequests": [
+        2347
+      ],
+      "commits": [
+        "fb59a20c60ab79664a9b151370b874f4470536aa"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playlist-slow-m3u-download.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playlist-source-change-load-result.md",
+      "type": "fix",
+      "area": "playlist",
+      "body": "Changing an M3U playlist's URL or file now waits for the new source to load\nbefore saying it worked. If it cannot be loaded, the dialog stays open and says\nthe playlist still shows the channels from the previous source.",
+      "issues": [
+        1677
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playlist-source-change-load-result.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:playlist-xtream-test-result-in-view.md",
+      "type": "fix",
+      "area": "playlist",
+      "body": "The result of \"Test HTTPS and HTTP\" in the Xtream form now scrolls into view. Before, it could appear out of sight under the server address on a TV or with the on-screen keyboard open, so the test seemed to do nothing.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "159c960ddcabe8ad885bb222aed899b65a73545a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/playlist-xtream-test-result-in-view.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:profiles-household-profiles.md",
+      "type": "feature",
+      "area": "profiles",
+      "body": "A self-hosted household can now give each person their own profile. Choose one at start-up or from the rail, and each keeps its own favorites, recently watched and progress. A kids profile keeps the parental lock on.",
+      "issues": [
+        2224
+      ],
+      "pullRequests": [
+        2224
+      ],
+      "commits": [
+        "748ff96a008cf55eaaa76fda194cf0a868db869b"
+      ],
+      "highlight": "Household profiles",
+      "screenshot": null,
+      "notePath": ".changes/profiles-household-profiles.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:profiles-picker-reload-lock.md",
+      "type": "fix",
+      "area": "profiles",
+      "body": "Opening or reloading the profile picker keeps the parental lock active for a kids profile. Switching to an adult or Default profile still requires the parental PIN when the ordinary parental-lock setting is off.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "07beef887a21cafc7454c3871bdb855d4e12a0f0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/profiles-picker-reload-lock.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:profiles-remote-kids-pin.md",
+      "type": "fix",
+      "area": "profiles",
+      "body": "When a profile becomes a kids profile on another device, devices without a parental PIN return to Default instead of getting stuck behind a lock they cannot unlock. A profile that becomes kids during a pending switch also stays blocked without a parental PIN, keeping the previous profile active.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "34f3760db0f28c6fab242c49df77d0ae0a666d4d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/profiles-remote-kids-pin.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:pwa-check-for-updates.md",
+      "type": "fix",
+      "area": "pwa",
+      "body": "The web app checks for updates when you return to it. Open Settings → About to check your server manually and reload when a new build is ready.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/pwa-check-for-updates.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:pwa-update-notification-position.md",
+      "type": "fix",
+      "area": "pwa",
+      "body": "The browser update notification sits closer to the bottom-right corner and moves up while the settings save bar or a toast is visible. You can dismiss a failed or ready notice until its status changes or you open the app again. Settings → About keeps update checks and Refresh available.",
+      "issues": [],
+      "pullRequests": [
+        2328
+      ],
+      "commits": [
+        "32d8caedbe7c8e9bb3431c88b6bc11f31f0b90e6"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/pwa-update-notification-position.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:radio-mute-play-state.md",
+      "type": "fix",
+      "area": "player",
+      "body": "Radio mute works on iPhone, and unmute restores sound even if the volume was left at zero. The Live badge clears when playback pauses or fails, and Play retries a failed stream. Ctrl, Cmd and Alt shortcuts leave radio volume alone.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/radio-mute-play-state.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:rail-chevrons-without-blur.md",
+      "type": "perf",
+      "area": "dashboard",
+      "body": "Rail scroll arrows on the dashboard and content pages use a solid dark fill instead of blurring the posters behind them, so scrolling a page of rails composites less. Setting `localStorage[\"ui:rail-chevron-blur\"] = \"legacy\"` brings the blur back for now.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "b6affa46cc6da4758b00ee6bc265c85b751b1e66"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/rail-chevrons-without-blur.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:release-index.md",
+      "type": "internal",
+      "area": "release",
+      "body": "Release preparation saves one JSON per version and a compact manifest alongside the changelog. History includes changelog entries and cited summaries of the 0.13–0.22 GitHub releases and website posts. Note consumption requires matching indexed metadata.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4f32f66d20674d74419b054e907ee953239cbb55"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/release-index.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:search-m3u-prefilter.md",
+      "type": "perf",
+      "area": "search",
+      "body": "Global search responds faster on large M3U libraries and finds channels even when thousands of unrelated playlist URLs contain the search term.",
+      "issues": [],
+      "pullRequests": [
+        2353
+      ],
+      "commits": [
+        "e62b7c3ae8e680565fdac41d828ee13caa86600d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/search-m3u-prefilter.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:series-random-episode.md",
+      "type": "feature",
+      "area": "series",
+      "body": "A shuffle button on Xtream and Stalker series plays a random episode across seasons. It can select a season that is not loaded yet, load its episodes and play one. A later Shuffle takes priority over an earlier Play still loading a season.",
+      "issues": [
+        1222
+      ],
+      "pullRequests": [],
+      "commits": [
+        "d32d0e6c4d24c4a707fb3e2366353fbdd081109e"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/series-random-episode.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:server-activity-sync-battery.md",
+      "type": "perf",
+      "area": "server",
+      "body": "Viewing activity synchronization no longer piles up one queued update per five seconds of playback while the server is unreachable, and stops rewriting and reloading every saved position when nothing changed. Existing backlogs are compacted on the next start. Background CPU use and battery drain drop noticeably while watching.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c0582836f3cc3fe06ed669577d6446e83cdf0968"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-activity-sync-battery.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:server-browse-https-pem.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Use Browse files to select the certificate and private key when setting up Custom HTTPS.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-browse-https-pem.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-cloudflare-access.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Choose Home network, HTTPS, or Cloudflare Tunnel in the desktop server settings. Pair Android devices or browsers using a QR invitation.\n\nCloudflare Tunnel supports a local HTTP origin without a certificate. If the bundled connector or secure storage becomes unavailable, switch to an external connector.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-cloudflare-access.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-cloudflare-device-invitations.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Android checks library access after Cloudflare pairing and opens the verified server. A phone with pairing approval can create a one-time invitation for another device.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-cloudflare-device-invitations.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-cloudflare-device-reconnect.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Android clears the server address when you disconnect or when the host revokes the device. To restore access to a revoked device, scan a fresh Cloudflare pairing QR from the host.\n\nAndroid keeps you signed in when a connection check and a library request both need to renew the same Cloudflare session.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-cloudflare-device-reconnect.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-cloudflare-device-registration.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Connect each Cloudflare client from a one-time IPTVnator invitation. Registered devices appear on the host, where you can revoke them individually. A fresh invitation lets a browser reconnect to the library after a voluntary disconnect.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-cloudflare-device-registration.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-cloudflare-signing-key-rotation.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Cloudflare Tunnel connections can authenticate with a newly rotated signing key while the host's previous keys are still cached.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-cloudflare-signing-key-rotation.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-concurrent-pairing.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Multiple devices sharing a network address or Cloudflare Tunnel can wait for pairing approval at the same time without using up each other’s requests.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-concurrent-pairing.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-dismiss-offline-notice.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Hide the server connection notice until the next launch and keep using your saved sources. Check the connection again from Server settings, where Disconnect has a distinct warning style.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-dismiss-offline-notice.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-hide-used-cloudflare-qr.md",
+      "type": "fix",
+      "area": "server",
+      "body": "The Cloudflare pairing QR and copy-link button close when a device uses the invitation, including when a registered device reconnects.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-hide-used-cloudflare-qr.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-hosted-access-setup.md",
+      "type": "fix",
+      "area": "server",
+      "body": "The desktop server defaults to Home network and shows a QR code for other devices. Choose Custom HTTPS or Cloudflare Tunnel when you need remote access. The server runs one mode at a time.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-hosted-access-setup.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-hosted-environment.md",
+      "type": "fix",
+      "area": "server",
+      "body": "The desktop-hosted server preserves the system environment it needs to start reliably on Windows.\nIt keeps its own library when the desktop switches source profiles.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-hosted-environment.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-household-profiles-groundwork.md",
+      "type": "internal",
+      "area": "server",
+      "body": "The self-hosted server can now keep separate favorites, recently watched and\nwatch history for each person in a household. The apps choose a profile with\nthe start-up picker and the rail switcher; devices on an older version keep\nusing the Default profile as before.",
+      "issues": [],
+      "pullRequests": [
+        2224
+      ],
+      "commits": [
+        "748ff96a008cf55eaaa76fda194cf0a868db869b"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-household-profiles-groundwork.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-open-settings-to-update-token.md",
+      "type": "fix",
+      "area": "server",
+      "body": "When a server rejects your access token, the recovery banner opens Settings → Server so you can update it there.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-open-settings-to-update-token.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-optional-https.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Choose local or HTTPS access before starting the desktop server. HTTPS works with an existing proxy or Cloudflare Tunnel, and supported builds can run a bundled connector. Stop HTTPS separately while home-network access stays available. Share an address with a URL-only QR code.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-optional-https.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-paired-devices.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Pair an Android app or browser with your home server using a QR code and confirm the matching code on your computer. Each paired device remembers the server. Home network now requires pairing even if previously configured for open access. View paired devices and revoke an individual device under Connectivity. Saving the phone approval password leaves other settings edits pending.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-paired-devices.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-reconnect-saved-server.md",
+      "type": "feature",
+      "area": "server",
+      "body": "IPTVnator remembers the last server when you disconnect. Reconnect from Settings → Server using the saved address and any available access token, or choose Forget server to remove the saved connection.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-reconnect-saved-server.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-remember-mode-settings.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Server modes keep separate settings. Switching modes or leaving Connectivity preserves your edits, and restarting IPTVnator restores the last configuration used for each mode.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-remember-mode-settings.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-remove-external-https-proxy.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Desktop server setup offers Home network, Custom HTTPS and Cloudflare Tunnel. Upgrading from External HTTPS proxy stops that mode and keeps your other saved profiles.\nCustom HTTPS can use the complete win-acme certificate chain when only its matching leaf file was selected.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-remove-external-https-proxy.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-retry-connection-outage.md",
+      "type": "fix",
+      "area": "server",
+      "body": "The server banner offers Retry connection during a network outage and asks for an access token only when the server rejects access.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-retry-connection-outage.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-scan-tv-qr.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Let a paired phone approve TVs by scanning their QR codes in IPTVnator. Grant or remove approval permission in Server settings. The same QR opens the approval page in a regular reader. Refreshing that browser tab keeps the pending request until it expires or is approved.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-scan-tv-qr.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-source-edits-behind-proxy.md",
+      "type": "fix",
+      "area": "server",
+      "body": "Deleting all sources, or editing and removing a shared source, no longer fails with a conflict when the self-hosted server runs behind the bundled Docker image or another proxy that compresses responses.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-source-edits-behind-proxy.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-tv-phone-approval.md",
+      "type": "feature",
+      "area": "server",
+      "body": "Start pairing in the TV app, then scan the TV's QR code with your phone to approve it securely. The TV remembers its own credential, and you can revoke the TV from Server settings.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-tv-phone-approval.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:server-unavailable-home-network.md",
+      "type": "fix",
+      "area": "server",
+      "body": "When IPTVnator starts and the saved Home network address is unavailable, the server still runs on this computer. It keeps your network preference for the next launch.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-unavailable-home-network.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-high-contrast-theme.md",
+      "type": "feature",
+      "area": "settings",
+      "body": "A new High Contrast theme pairs pure black with white text, a yellow accent,\nvisible borders and a thicker focus ring, for low vision and viewing the TV\nfrom across the room. System can use it as its dark-mode theme.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": "High Contrast theme",
+      "screenshot": null,
+      "notePath": ".changes/settings-high-contrast-theme.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-save-keeps-outside-changes.md",
+      "type": "fix",
+      "area": "settings",
+      "body": "Saving Settings preserves outside changes and edits made during Save or backup import. EPG confirmations and retries use committed sources and keep explicit removals even after failures. Unrelated saves preserve the parental-lock switch.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-save-keeps-outside-changes.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-server-shared-layout.md",
+      "type": "fix",
+      "area": "settings",
+      "body": "Settings → Connectivity now uses the same headings, rows and spacing as the\nother Settings pages, including the server hosting, paired-device and Android\nlibrary controls.",
+      "issues": [],
+      "pullRequests": [
+        2343
+      ],
+      "commits": [
+        "bcaec70d803fa714d9760d9426362de5a2ee6111"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-server-shared-layout.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-shared-favorites-import.md",
+      "type": "fix",
+      "area": "settings",
+      "body": "Enabling shared favorites no longer makes existing favorites seem to vanish: the import preview now opens automatically so you can choose which local favorites to upload, and declining leaves them untouched locally.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d786e5295e1a07bc207043bad45b5e96add45941"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-shared-favorites-import.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:settings-sync-blocks-style.md",
+      "type": "fix",
+      "area": "settings",
+      "body": "On Settings → Connection, the watch-progress, favorites and recently viewed sync blocks now look alike and match the server sections above them. Recently viewed also shows its sync status and last sync time.",
+      "issues": [],
+      "pullRequests": [
+        2363
+      ],
+      "commits": [
+        "5ff9645848802e664e6811e007e0fbc8006b0cdb"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-sync-blocks-style.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-system-theme-pair.md",
+      "type": "feature",
+      "area": "settings",
+      "body": "The System theme can now follow your device with any theme, not only Light\nand Dark: pick a light-mode theme such as Cream and a dark-mode theme such as\nMocha, Night Owl or Black OLED. The theme color swatch is now a ring, so it no\nlonger looks like the blue accent.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-system-theme-pair.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:settings-theme-accent-color.md",
+      "type": "feature",
+      "area": "settings",
+      "body": "Appearance settings add an accent color for selection, progress and focus,\nwith seven colors to choose from on top of any theme. Each color adjusts its\nbrightness to the theme, so text stays readable on light and dark backgrounds.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/settings-theme-accent-color.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:sources-cancel-delete-keeps-data.md",
+      "type": "fix",
+      "area": "sources",
+      "body": "Cancelling the removal of a large Xtream source on desktop now keeps its favorites and playback progress, and the source reloads its full catalog the next time the app starts instead of showing a partly deleted one.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/sources-cancel-delete-keeps-data.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:spacing-tokens-portal-playback.md",
+      "type": "internal",
+      "area": "ui",
+      "body": "Paddings, margins and gaps in the portal, playlist, dashboard and player styles now use the shared spacing scale, and CI keeps the number of hand-written pixel spacings from growing.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "5d71a02f42e7233d7d56629c0b93b5e36833250a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/spacing-tokens-portal-playback.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:stalker-category-visibility.md",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Hide Stalker categories in Live TV, Radio, Movies and Series from Manage Categories. Your choices survive a restart and apply to browsing and portal search on desktop, web and Android/Fire TV Shell.",
+      "issues": [],
+      "pullRequests": [
+        2329
+      ],
+      "commits": [
+        "76eb6538fdbcd3c2599ad160dfbee189192d0767"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-category-visibility.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-global-search.md",
+      "type": "feature",
+      "area": "stalker",
+      "body": "Global search on desktop now includes movies and series from your Stalker portals alongside results from Xtream and M3U playlists. Search empty states match Favorites and Recently Viewed.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-global-search.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-malformed-catalog-artwork.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Stalker movies show a default poster when the provider supplies no usable cover. The movie grid and sidebar tooltips keep working while you browse.",
+      "issues": [],
+      "pullRequests": [
+        2393
+      ],
+      "commits": [
+        "45159218a0832fe66d49f96d5992477608710532"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-malformed-catalog-artwork.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-nested-category-lists.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "IPTVnator can load categories from Stalker portals that wrap the category list in a separate data field.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "99955f4facdacd0ab88b6eb8c4aea36e7b27316f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-nested-category-lists.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:stalker-portal-page-redirect.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "When a Stalker address redirects to a portal page, IPTVnator also checks the API endpoints beside that page during import.",
+      "issues": [],
+      "pullRequests": [
+        2279
+      ],
+      "commits": [
+        "39050035272de1735e666a4464f86be0724b4c06"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-portal-page-redirect.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-recent-resume-and-channels.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Stalker keeps different items with the same ID separate in Recently Viewed and preserves matching favorites and manual EPG mappings. Movies and episodes keep their saved position when you resume them. Live TV reloads when the source connection or portal authentication mode changes.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-recent-resume-and-channels.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-series-all-seasons.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "The Stalker season picker now shows every season, including seasons beyond the portal's first page.",
+      "issues": [
+        2310
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-series-all-seasons.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-series-next-episode-hydration.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Stalker series now load season progress when opening a show and point the next-episode button and season picker to where you left off, even when skipping ahead to a later season.",
+      "issues": [
+        2123
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-series-next-episode-hydration.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-similar-in-portal.md",
+      "type": "feature",
+      "area": "stalker",
+      "body": "With TMDB enabled, Stalker and Ministra movie and series details can show similar titles from the current portal. Select a recommendation to open its details and use Back to return to the original title. The Similar row appears below Cast & crew in movie and series details for both Stalker and Xtream.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-similar-in-portal.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-stable-vod-grid-during-progress-sync.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "The Stalker movie grid stays in place while watch progress syncs in the background.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-stable-vod-grid-during-progress-sync.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:stalker-synced-history-artwork.md",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Stalker titles in Continue Watching use a saved favorite poster when the same title is in synced history without artwork.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/stalker-synced-history-artwork.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tmdb-key-transfer.md",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Transfer your saved TMDB key between the browser app and desktop when both are connected to the same IPTVnator server. A temporary code pairs the devices, and you confirm before the receiving device saves or replaces its key.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tmdb-key-transfer.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tmdb-short-transfer-code.md",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Transfer a saved TMDB key with a four-character code. Each character appears in its own large tile on the receiving device for easy reading on a TV.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tmdb-short-transfer-code.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-backend-unreachable.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "The TV app now explains when it cannot reach the configured IPTVnator server, with retry and settings recovery while automatic reconnection continues. The warning also appears when the server refuses connections immediately.",
+      "issues": [
+        2244
+      ],
+      "pullRequests": [],
+      "commits": [
+        "6bafa35fc49314cc56702d5a263a1a96c9259438"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-backend-unreachable.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-catalog-sync-status.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The TV app's Movies, Series and TV headers now show when the list was last updated, whether an update is running or failed and why, and an Update now button that refreshes the grid in place.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-catalog-sync-status.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-connection-status-advice.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "The TV's home server status explains what went wrong, such as the TV being offline, the server not answering or an address without http://, instead of showing \"Failed to fetch\".",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-connection-status-advice.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-diagnostics-log.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The TV app has a Diagnostics page in Settings that lists recent connection, list and playback events, newest first, including the LG TV service's own log. It is kept after the app closes and never records addresses or sign-in details.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-diagnostics-log.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-direct-check-focus.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "Running Test direct access in TV Settings keeps remote focus on the button while the check runs, instead of dropping it.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-direct-check-focus.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-full-storage-saves.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "When the TV's storage is full, saving a source, a setting, a favorite or viewing progress now makes room by removing the saved lists, which the TV downloads again when needed, instead of failing with \"Free TV storage and retry\".",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "5f99bb1319d2eea48318100005ea6892e2ff52da"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-full-storage-saves.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-home-detail-episodes.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "On the TV app, Continue watching now starts on the first screen of Home. Movie\nand series pages keep one row of actions with rare ones in a ⋯ menu, and the\nwatched and remaining time match the progress bar. Series show episodes as a\nhorizontal rail under the actions, with progress and a watched check on each.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-home-detail-episodes.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-keyboard-explicit.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "Moving through TV forms keeps the on-screen keyboard closed. Press OK, click inside a field, or type on a physical keyboard to start editing. Clicking inside existing text keeps the cursor at the clicked position.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-keyboard-explicit.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-large-catalog-paging.md",
+      "type": "perf",
+      "area": "tv",
+      "body": "Scrolling through large Xtream movie and series catalogs on TV is smoother\nbecause later pages reuse the catalog order.",
+      "issues": [],
+      "pullRequests": [
+        2356
+      ],
+      "commits": [
+        "9dc3b384c75b0b5f517c6a6698eac059b428619e"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-large-catalog-paging.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-large-movie-lists.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "LG TVs without a home server now load movie lists larger than 64 MB, such as a panel's 200,000 titles, instead of showing \"Could not load titles\". A reply cut short is now named as such, and a list or playlist over the TV service's or the home server's size limit is named instead of being retried automatically.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-large-movie-lists.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-large-xtream-list-time-limit.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "Very large Xtream movie, series and channel lists no longer fail with \"Could not load titles\" when the provider needs more than 35 seconds to send them.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-large-xtream-list-time-limit.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-player-space-click-toggle.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "In the TV app's fullscreen player, Space and a click on the picture now pause and resume playback, like the desktop and web player.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-player-space-click-toggle.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-readable-type-and-focus.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The TV app is easier to read from the sofa: text is larger throughout, and\nthere is one clear focus ring. Selected tabs and categories show a bar, saved\ntitles show a filled heart, and empty Favorites tabs are dimmed and skipped.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-readable-type-and-focus.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shared-favorites.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "TV can optionally sync favorites with the server’s Default profile. Choose whether to import local favorites, resolve conflicting edits explicitly, and switch back to local favorites without losing the saved archive.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d786e5295e1a07bc207043bad45b5e96add45941"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shared-favorites.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-shell-ac3-audio.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "The built-in Android player decodes AC-3 audio on devices without a compatible system decoder.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-ac3-audio.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-dpad-keyboard.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "On Android TV and Fire TV the remote now behaves as expected: text fields wait for OK before opening the keyboard, the player controls work in fullscreen, and moving between the rail, categories, channels and the preview lands on the right entry.",
+      "issues": [
+        2136
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-dpad-keyboard.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-fullscreen-remote.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "On Android TV and Fire TV, the remote now controls video in fullscreen: OK\nand the arrows reach the player instead of being ignored, so you no longer\nhave to leave fullscreen to seek or open the controls.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "43cc51bbc08297d1c3e34b7d91cd626b711877f8"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-fullscreen-remote.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-shell-http-home-network-playback.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "The Android app can start channels and open the built-in player when the home server uses plain HTTP.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-http-home-network-playback.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-keyboard-covers-fields.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "On Android TV the on-screen keyboard no longer hides the field you are typing in. The app now makes room above the keyboard, so forms such as Add playlist scroll the focused field into view.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "42e4a1791a437005b0674956fd54401abf8fdb53"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-keyboard-covers-fields.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-shell-manual-player-menu.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "Android playback offers an “Open in another player” menu even when video starts successfully. Open the built-in player or choose another Android app; if the built-in player is disabled, open its playback settings directly from the menu.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "02684e53cb17ed4c654b7e3b014616328fb55958"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-manual-player-menu.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-shell-media3-controls.md",
+      "type": "feature",
+      "area": "tv-shell",
+      "body": "The Android built-in player adds a back button and direct controls for audio, subtitles, video quality and picture size. Quality lists the variants offered by the source with an automatic option. Picture size and track choices survive screen rotation.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-media3-controls.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-native-playback.md",
+      "type": "feature",
+      "area": "tv-shell",
+      "body": "Android TV and Fire OS can try an experimental fullscreen player for HLS, TS and MKV. Enable it in the Android shell settings. Unmute directly from the player controls. It saves your position, marks completed episodes watched, and follows series autoplay. If both players fail, Android offers your external player when the prompt is enabled.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-native-playback.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-phone-layout.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "On Android phones and tablets, the player fills the available screen. Open the settings gear and choose Playback → External player settings to enable the experimental built-in player.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-phone-layout.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-playback-recovery.md",
+      "type": "feature",
+      "area": "tv-shell",
+      "body": "Android TV and Fire TV show playback recovery in the video area. Reconnect after a network failure, switch to the built-in player, or choose an installed external player for streams the web player cannot play, including HLS errors with an unknown cause.",
+      "issues": [],
+      "pullRequests": [
+        2341
+      ],
+      "commits": [
+        "7e31433abccc84c71f214e99f67af6472e608bab"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-playback-recovery.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-settings-button.md",
+      "type": "feature",
+      "area": "tv-shell",
+      "body": "Open the Android app settings from Settings → General on a tablet or other touch device.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-settings-button.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-shell-stalker-live-media3.md",
+      "type": "feature",
+      "area": "tv-shell",
+      "body": "Android TV Shell can open Stalker and Ministra live channels with temporary links in the built-in player. IPTVnator requests a fresh link when you switch players.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "263fa8ef9a2fbe44f433ad7f5a6e7c1db1ee44d7"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-stalker-live-media3.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-shell-visible-mouse-pointer.md",
+      "type": "fix",
+      "area": "tv-shell",
+      "body": "On Android TV and Fire TV, the mouse pointer stays visible when you use a mouse or air mouse to navigate IPTVnator.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "214a05b678480555708e7f9bc5fbead6fa53e153"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-shell-visible-mouse-pointer.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-source-switch-memory.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "Switching from a source with very large lists to another one now frees the first source's lists at once, even while they are still being saved, so TVs with little memory are less likely to close the app. A list that fails just as you leave its screen no longer starts a reconnect on the next screen.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "8fe99c4ca9addbbf9f61291c0b71f4c40efffe8d"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-source-switch-memory.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-sources-phone-focus.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "On the TV Sources screen, press Up from any button in the first saved source row to reach Add from phone when it’s available. Press Down to return to the first source.",
+      "issues": [
+        2243
+      ],
+      "pullRequests": [],
+      "commits": [
+        "b35e332af0470ec0a4f714fb6e45ee337e943452"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-sources-phone-focus.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-standalone-provider-gateway.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The LG and Samsung TV apps no longer need a home server. On LG webOS, a service built into the app connects Xtream, Stalker and M3U sources. Samsung TVs connect Xtream and M3U sources directly; Stalker portals there still need a home server, and the source form asks for one before saving. A home server remains optional for phone setup and the server library.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": "TV app without a home server",
+      "screenshot": null,
+      "notePath": ".changes/tv-standalone-provider-gateway.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-stored-catalogs.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The TV app now keeps Xtream lists and M3U playlists on the TV, even a large provider's, so Home, Movies, Series and TV open without downloading them again after you reopen or return to the app. Lists older than six hours refresh in the background, and leaving Home while a list loads no longer restarts its download.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-stored-catalogs.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-tizen-package-name.md",
+      "type": "internal",
+      "area": "tv",
+      "body": "The Tizen packaging command names its signed package after the application ID and version, which `tizen install` accepts.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-tizen-package-name.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:tv-up-next-card.md",
+      "type": "feature",
+      "area": "tv",
+      "body": "The TV app now shows an \"Up next\" card near the end of an episode, with a countdown, and plays the next episode when it ends. Turn autoplay or the card off in Settings → Playback on the TV or from the phone settings page.",
+      "issues": [
+        2240
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-up-next-card.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:tv-xtream-account-status.md",
+      "type": "fix",
+      "area": "tv",
+      "body": "When an Xtream provider reports an expired subscription, a disabled account or a wrong username and password, the TV app says which one instead of counting down to automatic retries. Retry connection remains available.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "dac3a0dadb5d765b5a3d164717a67a3bad507fa0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/tv-xtream-account-status.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:ui-app-overscroll.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The dashboard and other scrollable pages stop bouncing at the top and bottom in the installed web app and Android TV app.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-app-overscroll.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-breakpoint-map.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Windows between 600 and 640px wide no longer mix layouts: the channel list, the audio and video players, series episode navigation and the add-source dialog switch to their phone layout together with the rest of the app.",
+      "issues": [],
+      "pullRequests": [
+        2370
+      ],
+      "commits": [
+        "194eb42f508e0bfb4c1c16dd06df3e89ce8e5fd3"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-breakpoint-map.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-browser-text-selection.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "You can select and copy text with the mouse when IPTVnator is open in a browser tab.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-browser-text-selection.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-component-toast-row.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The \"Removed\" notice after deleting a playlist shows its message, Undo and close button on one row again, and error notices with an action keep the same layout.",
+      "issues": [],
+      "pullRequests": [
+        2345
+      ],
+      "commits": [
+        "5b83b6306c04d514412ad7fa7205e2ca5737f740"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-component-toast-row.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-connection-banner-typography.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Server connection notices use compact text consistent with the rest of the app, including offline and recovery messages. The connection bar appears at the bottom in both the desktop app and browser. PWA update cards leave its recovery controls reachable.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "058b922a59ae05c90b6b43d22f2acdbfaa071df6"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-connection-banner-typography.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:ui-consistent-notifications.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Notifications now look and behave the same everywhere: confirmations, information and errors each have one style and one place at the bottom of the window. Errors are announced to screen readers right away and show a clear message instead of a server's raw text. The \"EPG is up-to-date\" notice is gone.",
+      "issues": [],
+      "pullRequests": [
+        2331
+      ],
+      "commits": [
+        "ab8e45a655d054b7a7cbab48057d43f26c46a75e"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-consistent-notifications.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-dialog-header-subtitles.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Every dialog header now shows an icon, a title and a short line that says what the dialog is for, such as the source, version or episode it is about, with the icon centred on the title. The programme details and EPG trust prompts use the same dialog frame as the rest of the app.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-dialog-header-subtitles.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-epg-open-playlist-button.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The button that opens the current channel in its playlist now uses the same compact filled style as other toolbar actions.",
+      "issues": [],
+      "pullRequests": [
+        2365
+      ],
+      "commits": [
+        "c7372ed1822df497a86f75d195b988cf8ddd0854"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-epg-open-playlist-button.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-favorite-heart-icon.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Favourites now use a heart everywhere: the channel-list toggle, the favourites\nviews, the sidebar and the command palette. Stars appear only next to ratings.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-favorite-heart-icon.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-hide-categories-all-items.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Live TV can now hide the categories column while \"All Items\" is shown, with a button to bring it back. Keyboard focus follows that button when a view change removes the focused category control. The channel list header also shows the item count for \"All Items\".",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-hide-categories-all-items.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-ime-enter-commit.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Pressing Enter to confirm Japanese, Chinese or Korean input now only confirms the text: the workspace search, command palette, playlist switcher and TMDB match search no longer submit or run a command on that key.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-ime-enter-commit.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-inter-typeface.md",
+      "type": "feature",
+      "area": "ui",
+      "body": "The app now uses Inter as its single typeface for Latin, Cyrillic and Greek. Channel names and titles that mix scripts, such as Cyrillic words with Latin letters and digits, render in one consistent font instead of two.",
+      "issues": [
+        2022
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-inter-typeface.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-iphone-field-focus-zoom.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Tapping a search box or text field on iPhone keeps the page at its normal zoom.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-iphone-field-focus-zoom.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-kit-buttons.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Buttons across the app now share one look. Back, sort and hide-panel buttons, the favourite and programme-info buttons on channel rows, and the buttons in dialogs, empty states, Settings and error screens are no longer round, pill-shaped or outlined.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-kit-buttons.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-kit-header-buttons.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The sort and hide-list buttons above a group's channels and in the favorites\nand recent headers now match the rest of the app: compact square buttons\nwith a soft hover. The cover size and guide layout choices in Settings use\nthe same segmented control as the toolbars.",
+      "issues": [],
+      "pullRequests": [
+        2321
+      ],
+      "commits": [
+        "3a012910a02a72cc0968280627cd76f6454a0fe6"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-kit-header-buttons.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-kit-last-buttons.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The last outlined and default-coloured buttons now match the rest of the\napp: Device settings and the phone password Save in Settings are plain\nfilled buttons, and Retry in the Xtream and Stalker account dialogs uses the\napp's accent.",
+      "issues": [],
+      "pullRequests": [
+        2346
+      ],
+      "commits": [
+        "f37a89952ff26ea4373d8a15e4cd45969dd414b2"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-kit-last-buttons.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-mobile-pwa-layout.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "On phones, Refine stays beside the category title, and the installed app's top navigation sits clear of the status bar and swipes across its full height. Touch devices honor the cover-title setting. The Dashboard shows more featured artwork, and the compact Trailer button leaves room for the other detail actions.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-mobile-pwa-layout.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-pwa-detail-overscroll.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Movie and series details in the installed web app stay in place when you drag past the top or bottom of the page.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-pwa-detail-overscroll.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-secondary-text-contrast.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Faint secondary text is easier to read in every theme: the \"No program information available\" line in channel lists, the details under each source on the Sources page, and the rating chip on movie and series pages over bright artwork.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-secondary-text-contrast.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-source-error-and-phone-polish.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The category panel no longer keeps a loading placeholder beside \"Source unavailable\". On phones the guide header shows the full channel and programme, and the top bar scrolls from a swipe that starts on an icon and shades the edge that has more sections behind it. Category hover is neutral, ratings use the gold star colour, and the Xtream form works with password managers.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0b5bd5c4381c61adca8cf97cf8e42077fb6ba771"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-source-error-and-phone-polish.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:ui-sources-welcome-scroll.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "The empty Sources page scrolls on phones and short screens, keeping the welcome heading and every Add source button reachable.",
+      "issues": [],
+      "pullRequests": [
+        2278
+      ],
+      "commits": [
+        "2e3a486ece803a7c177f2570f8a4caf5ce9011ef"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-sources-welcome-scroll.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-states-and-first-run.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Empty lists, searches with no results, loading errors and unavailable sources now look the same everywhere, and every error that can be retried offers Retry, including Stalker categories that fail to load. The first-run welcome is calmer, with one \"Add source\" button, links for each source type, and no animated effects.",
+      "issues": [],
+      "pullRequests": [
+        2330
+      ],
+      "commits": [
+        "88cc8d259078f3960399234bc80a2be449ee0625"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-states-and-first-run.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:ui-type-scale-floor.md",
+      "type": "fix",
+      "area": "ui",
+      "body": "Small text is easier to read: badges, time labels, chips and the TV guide's times are now at least 11px, and text sizes follow one shared scale across the app.",
+      "issues": [],
+      "pullRequests": [
+        2342
+      ],
+      "commits": [
+        "53e99ca067b505df89e289aa0718f8f0b2291f51"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/ui-type-scale-floor.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:workspace-collection-playlist-scope-empty.md",
+      "type": "fix",
+      "area": "workspace",
+      "body": "Favorites and Recently viewed no longer look empty when the selected playlist has nothing saved: the page now says so and offers a one-click switch to All playlists. The favorites hint now points to the heart icon instead of a star.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d8276bc5648e86604c71922364c79cfb73b65f9a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-collection-playlist-scope-empty.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:workspace-collection-scope-actions.md",
+      "type": "fix",
+      "area": "workspace",
+      "body": "Favorites and Recently viewed keep empty-playlist actions reachable on short screens and with the channel list hidden. Removing the last saved movie or series also shows the empty state.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2182c234db30935eadb531b00aa8dbc6a3bca6b4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-collection-scope-actions.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:workspace-header-fits-narrow-windows.md",
+      "type": "fix",
+      "area": "workspace",
+      "body": "The top bar now fits narrow windows and phones: when space runs out, less-used buttons move into a \"More actions\" menu. On the dashboard, the desktop app's search box now searches all playlists, and the web app hides the box instead of showing a disabled one. Keyboard shortcuts now open from the command palette, from Settings → General or with the ? key.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-header-fits-narrow-windows.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:workspace-watched-history-tab.md",
+      "type": "fix",
+      "area": "workspace",
+      "body": "Recently viewed shows completed movies and series in a Watched tab beside Live TV, Movies and Series. The watched rail is removed, leaving more room for the live channel list and sidebar.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e32dabd8f5045378d2e2c02a1305245aa1d4de48"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-watched-history-tab.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:workspace-watched-history.md",
+      "type": "feature",
+      "area": "workspace",
+      "body": "Open Watched in Recently Viewed to find completed movies and series from Xtream and Stalker. Continue Watching moves Stalker series to the next episode and drops them when there is nothing left to continue.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "915830cc3ad3c7e4b30bf6620d7d990c92fcdeb7"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-watched-history.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:workspace-window-controls-phone-layout.md",
+      "type": "fix",
+      "area": "workspace",
+      "body": "On Windows and Linux, the window controls no longer cover the Settings button and the last navigation icons when a narrow or zoomed-in window switches to the compact top bar. A click on Settings there used to close the window.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/workspace-window-controls-phone-layout.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-all-items-restore-handle.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "With both side panels hidden, the Xtream Live TV \"All items\" title no longer sits on top of the show-panels button.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-all-items-restore-handle.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-catchup-playlist-headers.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Xtream sources with a custom User-Agent, Referer or Origin now send them for catch-up, for live channels opened from Favorites and Recent, and keep them in backups. A failed archive check no longer locks catch-up to a URL format the provider may not serve.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-catchup-playlist-headers.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-channel-list-epg-previews.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "The Xtream Live TV channel list shows the current programme as soon as a category opens. Opening another category of the same size, or a list that appeared while its channels were still loading, used to show \"No program information available\" until the next refresh a minute later.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-channel-list-epg-previews.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-epg-name-fallback.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Xtream Codes channels recover XMLTV programme information by channel name and alternate names when provider EPG IDs are missing or unmatched, preserving manual mappings and source priority. Weak name matches avoid unnecessary schedule reads. The channel list, guide, player and programme search retain the correct schedule for each channel copy.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "5320d46fe020698be1903cbc611de403fd0e2424"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-epg-name-fallback.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:xtream-epg-previews-and-details.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Channel programme previews no longer show another Xtream playlist's guide after switching playlists, the Live TV \"on now\" summary moves to the next show when one ends, series episodes download when the password contains characters such as # or /, and the browser app names the right category in its header.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-epg-previews-and-details.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-lighter-catalog-import.md",
+      "type": "perf",
+      "area": "xtream",
+      "body": "Importing a large Xtream catalog uses less memory and hands the list to the\ndatabase faster: the desktop app now passes only the details it stores instead\nof every field the provider sends.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e19b3b5359e38241e47c1267244071334fd0bf7a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-lighter-catalog-import.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:xtream-live-startup-refresh.md",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Desktop users can enable startup refresh for live channels in each Xtream source’s settings.",
+      "issues": [],
+      "pullRequests": [
+        2217
+      ],
+      "commits": [
+        "3ad11566f34e6dfe2127b92485bccab74839e9d9"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-live-startup-refresh.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-numeric-episode-metadata.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Xtream series episodes now queue for download when a provider returns episode metadata such as titles or plot text as numbers instead of strings.",
+      "issues": [
+        2390
+      ],
+      "pullRequests": [
+        2392
+      ],
+      "commits": [
+        "1adf4ab843f7fca605bf2faefaef75acac08139e"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-numeric-episode-metadata.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-numeric-series-genre.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Series from Xtream providers that send the genre or other details as numbers open again instead of showing a blank page.",
+      "issues": [
+        2188
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-numeric-series-genre.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-programme-guide.md",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Open the programme guide from Xtream Live TV to browse schedules across channels while keeping your stream playing. Switch channels from the grid, search for programmes, or filter by category, favorites and EPG availability. Replay eligible past programmes on desktop.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-programme-guide.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-provider-response-limit.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "When an Xtream catalog exceeds the server's response limit, IPTVnator explains how to raise the limit and retry the sync.",
+      "issues": [
+        2199
+      ],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-provider-response-limit.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-pwa-category-visibility.md",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Hide Xtream categories in Live TV, Movies and Series with Manage Categories in the browser and Android/Fire TV Shell. Choices survive restart and apply to browsing and visible-only portal search.",
+      "issues": [],
+      "pullRequests": [
+        2350
+      ],
+      "commits": [
+        "15d90ee53b991181ed32fa08d19c17034c2f3762"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-pwa-category-visibility.md",
+      "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-synced-history-artwork.md",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Synced Xtream movies in Continue Watching show the catalog title and poster when the local catalog confirms the match.",
+      "issues": [],
+      "pullRequests": [
+        2322
+      ],
+      "commits": [
+        "a07b940b4f137e82ec9cf3321adcac9d0dd2ae09"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-synced-history-artwork.md",
+      "unavailableFields": []
+    }
+  ]
+}
