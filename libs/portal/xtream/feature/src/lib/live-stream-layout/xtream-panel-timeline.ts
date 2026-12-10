@@ -105,6 +105,8 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
             .map((row) => byId().get(row.id))
             .filter((item): item is XtreamLiveChannelItem => !!item);
 
+    /** Streams a pending `loadPrograms` call still waits for, with a count of callers. */
+    const outstanding = new Map<number, number>();
     const loadPrograms: PanelTimelineLoad = async (window) => {
         const playlist = deps.playlist();
         const result = new Map<string, EpgProgram[]>();
@@ -124,13 +126,41 @@ export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
         };
         const missing = items.filter((item) => !read(item));
         if (missing.length) {
-            await waitForQueue(queue, missing, credentials, window, () =>
-                queue.enqueue(
-                    missing.map((item) => epgQueueEntryFor(item, playlist.id)),
-                    new Set(items.map((item) => item.xtream_id)),
-                    credentials
+            // The queue replaces its pending list on every enqueue, so each
+            // call re-sends every stream an earlier, still-waiting call asked
+            // for; otherwise a scroll would drop rows that are still on screen.
+            missing.forEach((item) =>
+                outstanding.set(
+                    item.xtream_id,
+                    (outstanding.get(item.xtream_id) ?? 0) + 1
                 )
             );
+            try {
+                await waitForQueue(queue, missing, credentials, window, () => {
+                    const wanted = [...outstanding.keys()]
+                        .map((id) => byId().get(String(id)))
+                        .filter(
+                            (entry): entry is XtreamLiveChannelItem => !!entry
+                        );
+                    return queue.enqueue(
+                        wanted.map((entry) =>
+                            epgQueueEntryFor(entry, playlist.id)
+                        ),
+                        new Set(
+                            [...items, ...wanted].map(
+                                (entry) => entry.xtream_id
+                            )
+                        ),
+                        credentials
+                    );
+                });
+            } finally {
+                missing.forEach((item) => {
+                    const left = (outstanding.get(item.xtream_id) ?? 1) - 1;
+                    if (left > 0) outstanding.set(item.xtream_id, left);
+                    else outstanding.delete(item.xtream_id);
+                });
+            }
             missing.forEach(read);
         }
         return result;

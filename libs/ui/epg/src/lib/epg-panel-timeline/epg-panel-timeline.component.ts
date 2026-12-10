@@ -17,9 +17,11 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EpgGuideDialogController } from '../epg-guide/epg-guide-dialog.controller';
+import { buildGuideRowBlocks } from '../epg-guide/epg-guide-layout.util';
 import { EpgGuideRowComponent } from '../epg-guide/epg-guide-row.component';
 import {
     EpgGuideCatchUp,
@@ -31,6 +33,7 @@ import {
     EpgPanelTimelineLoader,
     type PanelTimelineLoad,
 } from './epg-panel-timeline-loader';
+import { createPanelTimelineKeyboard } from './epg-panel-timeline-keyboard';
 import {
     PANEL_TIMELINE_CHANNEL_COLUMN_PX,
     PANEL_TIMELINE_ROW_HEIGHT_PX,
@@ -92,6 +95,7 @@ export class EpgPanelTimelineComponent {
 
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     private readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly matDialog = inject(MatDialog);
     readonly loader = new EpgPanelTimelineLoader();
     private readonly dialogs = new EpgGuideDialogController(
         inject(EpgProgrammeDialogService),
@@ -107,7 +111,6 @@ export class EpgPanelTimelineComponent {
     readonly nowMs = signal(Date.now());
     private readonly laneWidthPx = signal(0);
     private readonly renderedRange = signal({ start: 0, end: 0 });
-    readonly focusedRow = signal<number | null>(null);
 
     readonly rows = computed(() =>
         filterPanelTimelineChannels(this.channels(), this.searchTerm())
@@ -128,8 +131,19 @@ export class EpgPanelTimelineComponent {
         const id = this.activeChannelId();
         return id === null ? -1 : this.rows().findIndex((row) => row.id === id);
     });
+    private readonly keyboard = createPanelTimelineKeyboard({
+        rows: () => this.rows(),
+        blocksFor: (row) => this.blocksFor(row),
+        activeRow: () => this.activeRowIndex(),
+        isBlocked: () => this.matDialog.openDialogs.length > 0,
+        play: (channel) => this.activate(channel),
+        details: (channel, item) => this.openDetails(channel, item),
+        reveal: (row) => this.reveal(row),
+        element: () => this.host,
+    });
+    readonly focus = this.keyboard.focus;
     readonly tabbableRow = computed(
-        () => this.focusedRow() ?? Math.max(0, this.activeRowIndex())
+        () => this.focus()?.row ?? Math.max(0, this.activeRowIndex())
     );
 
     constructor() {
@@ -209,34 +223,37 @@ export class EpgPanelTimelineComponent {
         this.dialogs.watch(channel, item);
     }
 
-    /** Up and down move between rows; the row's own button takes Enter. */
+    focusedBlockFor(index: number): number | null {
+        const focus = this.focus();
+        return focus?.row === index ? focus.block : null;
+    }
+
+    /** Escape belongs to the panel; Space on a channel cell plays it too. */
     onKeydown(event: KeyboardEvent): void {
-        const count = this.rows().length;
-        if (!count) return;
-        const current = this.tabbableRow();
-        const next =
-            event.key === 'ArrowDown'
-                ? Math.min(count - 1, current + 1)
-                : event.key === 'ArrowUp'
-                  ? Math.max(0, current - 1)
-                  : event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? count - 1
-                      : null;
-        if (event.key === 'Enter' || event.key === ' ') {
-            const row = this.rows()[current];
-            if (row && this.isChannelTarget(event.target)) {
+        if (event.key === 'Escape') return;
+        if (event.key === ' ' && this.isChannelTarget(event.target)) {
+            const row = this.rows()[this.tabbableRow()];
+            if (row) {
                 event.preventDefault();
                 this.activate(row);
             }
             return;
         }
-        if (next === null) return;
-        event.preventDefault();
-        this.focusedRow.set(next);
-        this.reveal(next);
-        setTimeout(() => this.focusChannelCell(next), 0);
+        if (this.keyboard.handle(event)) event.preventDefault();
+    }
+
+    private blocksFor(row: number) {
+        const channel = this.rows()[row];
+        if (!channel) return [];
+        const catchUp = this.catchUp();
+        return buildGuideRowBlocks(this.loader.programsFor(channel.id), {
+            axis: this.axis(),
+            hourWidthPx: this.hourWidthPx(),
+            nowMs: this.nowMs(),
+            offsetMinutes: this.offsetMinutes(),
+            canWatch:
+                catchUp && ((program) => catchUp.canWatch(channel, program)),
+        });
     }
 
     private isChannelTarget(target: EventTarget | null): boolean {
@@ -244,13 +261,6 @@ export class EpgPanelTimelineComponent {
             target instanceof HTMLElement &&
             target.classList.contains('epg-guide-row__channel')
         );
-    }
-
-    private focusChannelCell(index: number): void {
-        const cell = this.host.querySelector<HTMLElement>(
-            `[data-panel-row="${index}"] .epg-guide-row__channel`
-        );
-        cell?.focus({ preventScroll: true });
     }
 
     private reveal(index: number): void {

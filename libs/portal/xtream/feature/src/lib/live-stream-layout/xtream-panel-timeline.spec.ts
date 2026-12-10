@@ -117,6 +117,53 @@ describe('createXtreamPanelTimeline', () => {
         expect(result.get('2')?.[0].title).toBe('Fresh');
     });
 
+    it('keeps earlier waiting rows queued when a scroll asks for more', async () => {
+        const { timeline, cache, queue, epgResult$ } = setup([
+            item(1, 'Alpha'),
+            item(2, 'Beta'),
+            item(3, 'Gamma'),
+        ]);
+        const [alpha, beta, gamma] = timeline.rows();
+
+        const first = timeline.loadPrograms({
+            channels: [alpha, beta],
+            fromMs: 0,
+            toMs: 1,
+        });
+        const second = timeline.loadPrograms({
+            channels: [gamma],
+            fromMs: 0,
+            toMs: 1,
+        });
+        const [entries] = queue.enqueue.mock.calls[1] as unknown as [
+            { streamId: number }[],
+        ];
+        expect(entries.map((entry) => entry.streamId).sort()).toEqual([
+            1, 2, 3,
+        ]);
+
+        for (const id of [1, 2, 3]) {
+            cache.set(id, [epg(`Show ${id}`)]);
+            epgResult$.next({ streamId: id, items: [], ownerKey: null });
+        }
+        expect((await first).get('2')?.[0].title).toBe('Show 2');
+        expect((await second).get('3')?.[0].title).toBe('Show 3');
+
+        await timeline.loadPrograms({ channels: [gamma], fromMs: 2, toMs: 3 });
+        cache.delete(3);
+        const third = timeline.loadPrograms({
+            channels: [gamma],
+            fromMs: 2,
+            toMs: 3,
+        });
+        const [later] = queue.enqueue.mock.calls[2] as unknown as [
+            { streamId: number }[],
+        ];
+        expect(later.map((entry) => entry.streamId)).toEqual([3]);
+        epgResult$.next({ streamId: 3, items: [], ownerKey: null });
+        await third;
+    });
+
     it('tunes through the host with the panel order as the queue', () => {
         const { timeline, tune } = setup([item(2, 'Zeta'), item(1, 'Alpha')]);
         timeline.activate(timeline.rows()[1]);
