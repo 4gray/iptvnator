@@ -125,6 +125,29 @@ it('rejects when the profile changes while migrations run', async () => {
     expect(f.native).not.toHaveBeenCalled();
 });
 
+it('uses the full path when the compact store goes away while the write waits', async () => {
+    const f = fixture();
+    const backend = (
+        f.service as unknown as {
+            storageBackend: { compactM3uHistoryStore: () => unknown };
+        }
+    ).storageBackend;
+    const store = backend.compactM3uHistoryStore();
+    // Present when the write is queued, gone (server authority) when it runs.
+    backend.compactM3uHistoryStore = jest
+        .fn()
+        .mockReturnValueOnce(store)
+        .mockReturnValue(null);
+
+    const result = await firstValueFrom(
+        f.service.addM3uRecentlyViewed('synthetic', item())
+    );
+
+    expect(f.native).not.toHaveBeenCalled();
+    expect(f.persist).toHaveBeenCalledTimes(1);
+    expect(result.recentlyViewed?.[0]).toMatchObject({ url });
+});
+
 it('surfaces a compact write error and releases the queue', async () => {
     const f = fixture();
     f.native.mockRejectedValueOnce(new Error('synthetic write failed'));
