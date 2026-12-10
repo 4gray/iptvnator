@@ -87,6 +87,7 @@
         [logo]="item.logo"
         [showEpg]="shouldShowEpg()"
         [isRadio]="item.channel.radio === 'true'"
+        [epgLookupKey]="item.epgKey"
         [epgProgram]="item.epgProgram"
         [progressPercentage]="item.progressPercentage"
         [selected]="activeChannelUrl() === item.channel.url"

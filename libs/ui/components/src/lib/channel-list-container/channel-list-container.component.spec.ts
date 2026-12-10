@@ -30,6 +30,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ChannelListContainerComponent } from './channel-list-container.component';
 import { M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY } from './epg-enrichment.util';
+import {
+    M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY,
+    VISIBLE_EPG_FETCH_DEBOUNCE_MS,
+    VisibleEpgKeys,
+} from './visible-epg-keys';
 
 function createChannel(id: string, url: string): Channel {
     return {
@@ -86,7 +91,15 @@ describe('ChannelListContainerComponent', () => {
     let runtimeCapabilities: { supportsEpg: boolean };
     let globalEpgUrls: WritableSignal<string[]>;
 
+    // The template is blank here, so no row registers as rendered. These
+    // tests cover the whole-list lookup the kill switch keeps; the
+    // "rendered rows" block below turns the default path back on.
+    afterEach(() =>
+        localStorage.removeItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY)
+    );
+
     beforeEach(async () => {
+        localStorage.setItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY, 'off');
         const routerEvents$ = new Subject<NavigationEnd>();
         dispatch = jest.fn();
         favoriteChannelIds$ = new BehaviorSubject<string[]>([]);
@@ -1056,5 +1069,122 @@ describe('ChannelListContainerComponent', () => {
         fixture.componentRef.setInput('activeView', 'groups');
         expect(fixture.componentInstance.allViewChannels()).toEqual([]);
         expect(fixture.componentInstance.showChannelViews()).toBe(true);
+    });
+
+    describe('rendered rows', () => {
+        const program = (channel: string, stop: string): EpgProgram => ({
+            start: '2026-04-11T10:00:00.000Z',
+            stop,
+            channel,
+            title: `On ${channel}`,
+            desc: null,
+            category: null,
+        });
+        const answer = (...keys: string[]) =>
+            of(
+                new Map(
+                    keys.map((key) => [
+                        key,
+                        program(key, '2026-04-11T11:00:00.000Z'),
+                    ])
+                )
+            );
+        let rows: VisibleEpgKeys;
+
+        beforeEach(() => {
+            localStorage.removeItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY);
+            jest.useFakeTimers();
+            jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+            runtimeCapabilities.supportsEpg = true;
+            globalEpgUrls.set(['https://example.test/epg.xml']);
+            rows = fixture.debugElement.injector.get(VisibleEpgKeys);
+            fixture.detectChanges();
+            fixture.componentInstance.channelList = Array.from(
+                { length: 500 },
+                (_, index) =>
+                    createChannel(
+                        `guide-${index}`,
+                        `https://example.com/${index}.m3u8`
+                    )
+            );
+            epgService.getCurrentProgramsForChannels.mockClear();
+        });
+
+        afterEach(() => {
+            fixture.destroy();
+            jest.useRealTimers();
+        });
+
+        it('asks only for rendered rows, once they settle', () => {
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                answer('guide-0')
+            );
+            rows.add('guide-0');
+            rows.add('guide-1');
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledWith(['guide-0', 'guide-1'], undefined);
+            const map = fixture.componentInstance.channelEpgMap();
+            expect(map.get('guide-0')?.title).toBe('On guide-0');
+            // Left out of the answer: recorded, so it is not asked again.
+            expect(map.get('guide-1')).toBeNull();
+        });
+
+        it('adds rows that scroll in without asking again for known ones', () => {
+            epgService.getCurrentProgramsForChannels.mockReturnValueOnce(
+                answer('guide-0')
+            );
+            rows.add('guide-0');
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            epgService.getCurrentProgramsForChannels.mockReturnValueOnce(
+                answer('guide-40')
+            );
+
+            rows.remove('guide-0');
+            rows.add('guide-40');
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenLastCalledWith(['guide-40'], undefined);
+            const map = fixture.componentInstance.channelEpgMap();
+            expect([...map.keys()]).toEqual(['guide-0', 'guide-40']);
+
+            rows.add('guide-0');
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledTimes(2);
+        });
+
+        it('refreshes only the rendered rows at a programme boundary', () => {
+            epgService.getCurrentProgramsForChannels.mockReturnValue(
+                answer('guide-0', 'guide-1')
+            );
+            rows.add('guide-0');
+            rows.add('guide-1');
+            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            rows.remove('guide-0');
+            epgService.getCurrentProgramsForChannels.mockClear();
+
+            // The programmes end at 11:00; the list refetches just after.
+            jest.advanceTimersByTime(31 * 60_000);
+
+            expect(
+                epgService.getCurrentProgramsForChannels
+            ).toHaveBeenCalledWith(['guide-1'], undefined);
+            expect([
+                ...fixture.componentInstance.channelEpgMap().keys(),
+            ]).toEqual(['guide-1']);
+        });
     });
 });

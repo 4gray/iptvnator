@@ -125,6 +125,7 @@ export class RecentViewComponent {
             return {
                 channel,
                 viewedAt,
+                epgKey: resolveChannelEpgLookupKey(channel) ?? '',
                 epgProgram,
                 logo: resolveChannelLogo(channel, iconMap),
                 progressPercentage: calculateEpgProgress(

@@ -38,6 +38,7 @@
                 [logo]="getLogoForChannel(channel)"
                 [showEpg]="shouldShowEpg()"
                 [isRadio]="channel?.radio === 'true'"
+                [epgLookupKey]="getChannelEpgKey(channel)"
                 [epgProgram]="
                     $safeNavigationMigration(
                         epgMetadataMap().get(getChannelEpgKey(channel))
@@ -90,6 +91,7 @@
                     [logo]="getLogoForChannel(channel)"
                     [showEpg]="shouldShowEpg()"
                     [isRadio]="channel?.radio === 'true'"
+                    [epgLookupKey]="getChannelEpgKey(channel)"
                     [epgProgram]="
                         $safeNavigationMigration(
                             epgMetadataMap().get(getChannelEpgKey(channel))

@@ -13,7 +13,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+    takeUntilDestroyed,
+    toObservable,
+    toSignal,
+} from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -68,6 +72,13 @@ import {
     EpgRefreshTimer,
     nextEpgRefreshDelayMs,
 } from './epg-refresh-schedule';
+import {
+    isVisibleRowsEpgEnabled,
+    mergeVisibleEpg,
+    missingEpgKeys,
+    VISIBLE_EPG_FETCH_DEBOUNCE_MS,
+    VisibleEpgKeys,
+} from './visible-epg-keys';
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
 import { GroupsViewComponent } from './groups-view/groups-view.component';
 import type { GroupManagementDialogGroup } from './groups-view/group-management-dialog/group-management-dialog.component';
@@ -115,6 +126,7 @@ const EPG_METADATA_RETRIES = 3;
     templateUrl: './channel-list-container.component.html',
     styleUrls: ['./channel-list-container.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [VisibleEpgKeys],
     imports: [
         StateViewComponent,
         AllChannelsViewComponent,
@@ -156,6 +168,15 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     private epgMetadataEmptyReads = 0;
     /** In-flight EPG fetches; cancelled on supersede so stale maps never land. */
     private epgProgramFetchSubscription?: Subscription;
+    /** Keys of the rendered rows; see visible-epg-keys.ts. */
+    private readonly visibleEpgKeys = inject(VisibleEpgKeys);
+    private epgVisibleFetchSubscription?: Subscription;
+    private readonly visibleEpgKeyChanges = this.visibleEpgKeys.changes
+        .pipe(
+            debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS),
+            takeUntilDestroyed()
+        )
+        .subscribe(() => this.fetchMissingVisiblePrograms());
     private epgMetadataFetchSubscription?: Subscription;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
@@ -586,6 +607,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         this.epgAvailabilitySubscription?.unsubscribe();
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.channelList$.complete();
     }
@@ -599,6 +621,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.epgRefreshTimer.cancel();
         this.epgGaps.restartDiscovery();
@@ -683,19 +706,71 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         epgLookupOptions: { sourceUrls: string[] } | undefined
     ): void {
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
         this.epgGaps.scopeTo(this.epgSourceRefreshKey());
-        const programChannelIds = Array.from(
-            new Set(
-                channels
-                    .map((channel) => resolveChannelEpgLookupKey(channel))
-                    .filter((id) => !!id)
-            )
-        );
+        // Only the rendered rows show a programme, so only they are asked
+        // for; rows that scroll in later are added by
+        // fetchMissingVisiblePrograms.
+        const visibleOnly = isVisibleRowsEpgEnabled();
+        const programChannelIds = visibleOnly
+            ? this.visibleEpgKeys.keys()
+            : Array.from(
+                  new Set(
+                      channels
+                          .map((channel) => resolveChannelEpgLookupKey(channel))
+                          .filter((id) => !!id)
+                  )
+              );
         this.epgProgramFetchSubscription = this.epgService
             .getCurrentProgramsForChannels(programChannelIds, epgLookupOptions)
-            .subscribe((epgMap) => {
+            .subscribe((answer) => {
+                const epgMap = visibleOnly
+                    ? mergeVisibleEpg(
+                          new Map(),
+                          programChannelIds,
+                          answer,
+                          programChannelIds
+                      )
+                    : answer;
                 this.channelEpgMap.set(epgMap);
                 this.scheduleProgramRefresh(epgMap);
+                // Rows rendered while this lookup was in flight.
+                this.fetchMissingVisiblePrograms();
+            });
+    }
+
+    /** Adds the programmes of rows that were rendered since the last fetch. */
+    private fetchMissingVisiblePrograms(): void {
+        if (
+            !isVisibleRowsEpgEnabled() ||
+            !this.shouldShowEpg() ||
+            !this.epgPreferences.enabled() ||
+            this._channelList.length === 0
+        ) {
+            return;
+        }
+        const missing = missingEpgKeys(
+            this.visibleEpgKeys.keys(),
+            this.channelEpgMap()
+        );
+        if (missing.length === 0) {
+            return;
+        }
+        this.epgVisibleFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription = this.epgService
+            .getCurrentProgramsForChannels(
+                missing,
+                this.getPlaylistEpgLookupOptions()
+            )
+            .subscribe((answer) => {
+                const merged = mergeVisibleEpg(
+                    this.channelEpgMap(),
+                    missing,
+                    answer,
+                    this.visibleEpgKeys.keys()
+                );
+                this.channelEpgMap.set(merged);
+                this.scheduleProgramRefresh(merged);
             });
     }
 
