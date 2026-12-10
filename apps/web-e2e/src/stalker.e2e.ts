@@ -303,6 +303,8 @@ test('@stalker minimal scenario — correct item counts', async ({ page }) => {
 test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     page,
 }) => {
+    // Keep the row's current programme on air while opening the player.
+    await page.clock.setFixedTime(new Date());
     await addStalkerPortal(page);
 
     const epgInfoRequests: string[] = [];
