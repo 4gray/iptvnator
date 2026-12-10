@@ -1,8 +1,8 @@
 {
     "PLAYER_VIDEO_FIT": {
-        "TITLE": "Videó illesztése",
-        "ORIGINAL": "Eredeti",
-        "CROP": "Kivágás",
+        "TITLE": "Képméretezés",
+        "ORIGINAL": "Illesztés",
+        "CROP": "Kitöltés (képkivágással)",
         "STRETCH": "Nyújtás"
     },
     "TWO_STREAMS": {
@@ -59,7 +59,7 @@
         "SMALL_VIEW": "Kis nézet",
         "MOVE": "A kis nézetet húzással vagy a nyílbillentyűkkel mozgathatja.",
         "RESIZE_LEFT": "A kis nézet méretét a bal alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja.",
-        "RESIZE_SPLIT": "A két ablak szélességét az elválasztó húzásával vagy a nyílbillentyűkkel állíthatja.",
+        "RESIZE_SPLIT": "A két ablak méretét az elválasztó húzásával vagy a nyílbillentyűkkel módosíthatja.",
         "RESIZE_RIGHT": "A kis nézet méretét a jobb alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja."
     },
     "TMDB_MATCH": {
@@ -188,7 +188,7 @@
             },
             "REMOVE_DIALOG": {
                 "MESSAGE": "Biztosan véglegesen törli ezt a forrást?",
-                "SUCCESS": "A forrás sikeresen eltávolítva.",
+                "SUCCESS": "A forrás eltávolítása sikerült.",
                 "IN_PROGRESS": "Forrás eltávolítása…",
                 "DELETING_FAVORITES": "Kedvencek eltávolítása…",
                 "DELETING_RECENT": "Megtekintési előzmények törlése…",
@@ -196,7 +196,7 @@
                 "DELETING_DOWNLOADS": "Letöltések eltávolítása…",
                 "DELETING_CONTENT": "Gyorsítótárazott tartalom eltávolítása…",
                 "DELETING_CATEGORIES": "Kategóriák eltávolítása…",
-                "DELETING_PLAYLIST": "Forrás bejegyzésének eltávolítása…"
+                "DELETING_PLAYLIST": "A forrásbejegyzés eltávolítása…"
             },
             "UPDATED": "Frissítve",
             "REFRESH": "Forrás frissítése",
@@ -374,7 +374,7 @@
         }
     },
     "SETTINGS": {
-        "PORTAL_CONNECTIONS": "Forráskapcsolatok",
+        "PORTAL_CONNECTIONS": "Kapcsolódás a forrásokhoz",
         "PORTAL_CONNECTIVITY_GUARD": "Kérések átmeneti szüneteltetése elérhetetlen források esetén",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Ismétlődő kapcsolódási hibák esetén az alkalmazás 30 másodpercre szünetelteti az új Xtream- és Stalker-kéréseket. Ha egy forrás csak időnként válik elérhetetlenné, próbálja kikapcsolni ezt a beállítást. A módosítás mentés után, újraindítás nélkül lép érvénybe.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Minden kérés önállóan fut le. Elérhetetlen kiszolgálóknál hosszabb ideig tarthat a hiba felismerése.",
@@ -415,7 +415,7 @@
         "EPG_EMPTY_TITLE": "Még nincs EPG-forrás",
         "EPG_EMPTY_HINT": "Adjon hozzá egy URL-címet vagy egy helyi XMLTV-fájlt a csatornák műsoradatainak lekéréséhez.",
         "PREFER_UPLOADED_EPG_TITLE": "Saját EPG-források előnyben részesítése Xtream-fiókoknál",
-        "PREFER_UPLOADED_EPG_HINT": "Alapértelmezés szerint az Xtream-fiókok a szolgáltató műsorújságát használják, a feltöltött EPG pedig csak a hiányzó csatornák adatait egészíti ki. Kapcsolja be ezt a beállítást, ha elsődlegesen a feltöltött EPG-t szeretné használni.",
+        "PREFER_UPLOADED_EPG_HINT": "Alapértelmezés szerint az Xtream-fiókok a szolgáltató műsorújságát használják. A feltöltött EPG csak a szolgáltatói műsorújságból hiányzó csatornák műsoradatait pótolja. Kapcsolja be ezt a beállítást, ha elsődlegesen a feltöltött EPG-t szeretné használni.",
         "DATA": "Adatok",
         "BACKUP": "Biztonsági mentés",
         "BACKUP_DESCRIPTION": "Készítsen biztonsági mentést a médiatárról, vagy állítsa vissza a korábban mentett adatokat.",
@@ -645,9 +645,9 @@
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Az asztali alkalmazásban maradjon látható a munkaterület alján a külső lejátszó állapotsávja.",
         "STRIP_COUNTRY_PREFIX": "Ország- és csoportelőtagok eltávolítása a csatornanevekből",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Eltávolítja az élő csatornák nevéből az olyan ország- vagy csoportelőtagokat, mint az „US | ” vagy az „UK - ”.",
-        "COLLECTION_SCOPE": "Források a kedvencekben és az előzményekben",
-        "COLLECTION_SCOPE_DESCRIPTION": "A Kedvencek, a Nemrég megtekintett és a Megtekintett mindig minden forrást mutathat, vagy amíg egy forrás nyitva van, „Ez a forrás / Minden forrás” kapcsolót kínálhat a fejlécben.",
-        "COLLECTION_SCOPE_ALL": "Mindig minden forrás",
+        "COLLECTION_SCOPE": "Források megjelenítése a kedvencekben és az előzményekben",
+        "COLLECTION_SCOPE_DESCRIPTION": "Beállíthatja, hogy a „Kedvencek”, a „Legutóbb megtekintett tartalmak” és a „Megtekintett tartalmak” nézetekben mindig az összes forrás tartalma jelenjen meg. Másik lehetőségként megnyitott forrás esetén a fejlécben az „Ez a forrás / Összes forrás” kapcsolóval válthat a két nézet között.",
+        "COLLECTION_SCOPE_ALL": "Mindig az összes forrás",
         "COLLECTION_SCOPE_SWITCH": "Kapcsoló a fejlécben",
         "VERSION_DESCRIPTION": "Az alkalmazás jelenlegi verziója",
         "ABOUT_SUBTITLE": "Verzióadatok, a projekt hivatkozásai és az IPTVnator támogatási lehetőségei.",
@@ -666,7 +666,7 @@
         "EPG_NOTE": "Az EPG jelenleg csak az IPTVnator Electron-alapú változatában érhető el.",
         "EPG_NOTE_URL_TEXT": "További információ",
         "IMPORT_EXPORT_DATA": "Források biztonsági mentéseinek importálása és exportálása",
-        "IMPORT_EXPORT_DATA_DESCRIPTION": "Források biztonsági mentéseinek exportálása vagy visszaállítása, beleértve az M3U-pillanatképeket, az Xtream/Stalker-kapcsolati metaadatokat, a felhasználói állapotot és az EPG-források URL-címeit.",
+        "IMPORT_EXPORT_DATA_DESCRIPTION": "Források biztonsági mentéseinek exportálása vagy visszaállítása, beleértve az M3U-pillanatképeket, az Xtream- és Stalker-kapcsolatok metaadatait, a felhasználói állapotadatokat és az EPG-források URL-címeit.",
         "IMPORT_DATA": "Importálás",
         "EXPORT_DATA": "Exportálás",
         "IMPORTING_DATA": "Importálás…",
@@ -680,7 +680,7 @@
         "REMOVE_ALL_DESCRIPTION": "Az alkalmazásban tárolt összes M3U-lejátszási lista, Xtream-fiók és Stalker-portál törlése.",
         "REMOVE_DIALOG": {
             "TITLE": "Törli az összes forrást?",
-            "MESSAGE": "Ezzel {{count}} forrás törlődik az alkalmazásból, az eszközön tárolt kapcsolódó adatokkal együtt.",
+            "MESSAGE": "Ezzel az alkalmazásban tárolt összes forrás ({{count}}) törlődik, az eszközön tárolt kapcsolódó adatokkal együtt.",
             "SUMMARY_TITLE": "Források",
             "CONSEQUENCES_TITLE": "Ezek is törlődnek",
             "CONSEQUENCE_FAVORITES": "A forrásokhoz mentett kedvencek",
@@ -692,7 +692,7 @@
         },
         "IMPORT_ERROR": "Importálási hiba. Próbálkozzon másik fájllal.",
         "BACKUP_IMPORT_SUMMARY": "A biztonsági mentés importálása befejeződött: {{imported}} importálva, {{merged}} egyesítve, {{skipped}} kihagyva, {{failed}} sikertelen.",
-        "PLAYLISTS_REMOVED": "Az összes forrást és a hozzájuk tartozó adatokat eltávolítottuk.",
+        "PLAYLISTS_REMOVED": "Sikerült törölni az összes forrást és a hozzájuk tartozó adatokat.",
         "MPV_PLAYER_PATH_LABEL": "Az MPV elérési útja",
         "MPV_PLAYER_PATH_DESCRIPTION": "Adja meg az MPV elérési útját. macOS rendszeren használható az MPV alkalmazáscsomag, például /Applications/mpv.app, vagy a futtatható fájl elérési útja.",
         "MPV_COMPATIBLE_PLAYER_TIP": "macOS rendszeren az IINA MPV-kompatibilis lejátszóként indítható, de a futtatható fájl elérési útját adja meg, például /Applications/IINA.app/Contents/MacOS/iina-cli vagy /Applications/IINA.app/Contents/MacOS/IINA. Az IPTVnator vezérlőfunkciói, a lejátszási pozíció lekérdezése és a példány újrafelhasználása csak MPV IPC használatakor garantált.",
@@ -784,7 +784,7 @@
         "APP_UPDATE_SAVE_AND_CHECK": "Mentés és frissítések keresése ezen a csatornán: {{channel}}",
         "APP_UPDATE_CHANNEL_PENDING_HINT": "Ez az eredmény a következő frissítési csatornára vonatkozik: {{current}}. A „{{next}}” csatornára váltáshoz mentse a beállítást, majd ellenőrizze újra a frissítéseket.",
         "APP_UPDATE_CHANNEL_RETAINED_HINT": "Ezt a frissítést a következő csatornán találtuk: {{current}}. A „{{next}}” csatornán még nem történt frissítéskeresés.",
-        "APP_UPDATE_CHANNEL_NIGHTLY_WARNING": "A Fejlesztői (Nightly) kiadások a master ág nem tesztelt pillanatképei. Hibákat tartalmazhatnak, az általuk végzett adatbázis-módosítások pedig véglegesek. Ha visszavált a Stabil csatornára, a jelenlegi fejlesztői kiadás addig marad telepítve, amíg meg nem jelenik egy nála újabb végleges változat. Váltás előtt készítsen biztonsági mentést a forrásairól.",
+        "APP_UPDATE_CHANNEL_NIGHTLY_WARNING": "A „Fejlesztői (Nightly)” kiadások a master ág nem tesztelt pillanatképei. Előfordulhat, hogy nem működnek megfelelően, az általuk végzett adatbázis-módosítások pedig visszafordíthatatlanok. Ha visszavált a „Stabil” csatornára, a jelenlegi fejlesztői kiadás addig marad telepítve, amíg meg nem jelenik egy nála újabb stabil kiadás. Váltás előtt készítsen biztonsági mentést a forrásairól.",
         "APP_UPDATE_NIGHTLY_ON_STABLE_HINT": "Jelenleg a Fejlesztői (Nightly) kiadást használja. A Stabil csatorna akkor kínálja fel a következő végleges változatot, ha az újabb a telepítettnél.",
         "EMBEDDED_MPV_FRAME_COPY": "Beágyazott MPV: képkocka-másolásos megjelenítés (kísérleti)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "A videó az alkalmazás rajzfelületén jelenik meg, így a menük és a párbeszédpanelek a kép fölé kerülhetnek.",
@@ -797,7 +797,7 @@
         "EMBEDDED_MPV_AUTO_RECONNECT": "Megszakadt adatfolyamok automatikus újracsatlakoztatása",
         "EMBEDDED_MPV_AUTO_RECONNECT_DESCRIPTION": "Ha lejátszás közben megszakad az adatfolyam, a beágyazott lejátszó legfeljebb hat alkalommal, egyre hosszabb várakozás után próbálja újra betölteni. Ha a lejátszás el sem indult, az Újrapróbálkozás műveletet kézzel kell elindítani.",
         "VOD_AUTO_FAILOVER": "Automatikus forrásváltás lejátszási hiba esetén",
-        "VOD_AUTO_FAILOVER_DESCRIPTION": "Ha egy film nem játszható le, de egy másik forrásban is megtalálható, az alkalmazás automatikusan átválthat a másik forrásra, és megőrzi a lejátszási pozíciót. A funkció alapértelmezés szerint ki van kapcsolva. A váltásról mindig értesítés jelenik meg, mert az eltérő források más szinkronváltozatot tartalmazhatnak.",
+        "VOD_AUTO_FAILOVER_DESCRIPTION": "Ha egy film nem játszható le, de egy másik forrásban is megtalálható, az alkalmazás automatikusan átvált a másik forrásra, és megőrzi a lejátszási pozíciót. A funkció alapértelmezés szerint ki van kapcsolva. A váltást az alkalmazás mindig jelzi, mert a másik forrásban eltérő szinkronváltozat is lehet.",
         "NAV_PARENTAL": "Szülői felügyelet",
         "PARENTAL_LOCK": {
             "TITLE": "Szülői felügyelet",
@@ -822,7 +822,7 @@
             "DISABLED_TOAST": "Szülői felügyelet kikapcsolva",
             "PIN_CHANGED_TOAST": "PIN-kód módosítva",
             "LOCKED_TOAST": "Zárolva",
-            "FORCED_NOTE": "A zár be van kapcsolva, mert gyermekprofil az aktív. A módosításhoz lépjen ki a gyermekprofilból."
+            "FORCED_NOTE": "A szülői felügyelet be van kapcsolva, mert gyermekprofil van használatban. A beállítás módosításához lépjen ki a gyermekprofilból."
         },
         "AGE_RATING_COUNTRY_LABEL": "Korhatár-besorolás országa",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Válassza ki, melyik ország korhatár-besorolását szeretné látni. Ha ehhez az országhoz nincs adat, az amerikai vagy a szolgáltató által megadott besorolás jelenhet meg.",
@@ -846,9 +846,9 @@
             "TITLE": "Profilok",
             "SUBTITLE": "Hozzon létre ezen a kiszolgálón külön profilt a háztartás minden tagjának. A profil PIN-kódja egyszerű hozzáférési korlát a gyermekek és a lakótársak számára, nem biztonsági megoldás. Bárki, aki hozzáfér a kiszolgálóhoz, továbbra is elérheti annak összes adatát.",
             "SHARED_NOTE_FAVORITES": "A kedvencek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "SHARED_NOTE_HISTORY": "A legutóbb megnézett elemek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
+            "SHARED_NOTE_HISTORY": "A legutóbb megtekintett tartalmak minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
             "SHARED_NOTE_ACTIVITY": "A lejátszási pozíciók minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "UNSUPPORTED": "Egyetlen csatlakoztatott kiszolgáló sem támogatja a profilokat, ezért a Beállításokban nincs Profilok szakasz. Csatlakoztasson vagy frissítsen egy kiszolgálót, hogy használhassa őket.",
+            "UNSUPPORTED": "A csatlakoztatott kiszolgálók egyike sem támogatja a profilokat, ezért a beállítások között nem jelenik meg a Profilok szakasz. A profilok használatához csatlakozzon egy megfelelő kiszolgálóhoz, vagy frissítse a meglévőt.",
             "LOADING": "Profilok betöltése…",
             "LOAD_ERROR_TITLE": "A profilokat nem sikerült betölteni",
             "LOAD_ERROR_DESCRIPTION": "Frissítse az oldalt, és próbálja újra.",
@@ -893,24 +893,24 @@
             "PIN_CHANGE_DESCRIPTION": "{{name}} PIN-kódjának módosításához vagy eltávolításához adja meg a jelenlegi kódot.",
             "PARENTAL_TITLE": "Szülői PIN-kód szükséges",
             "PARENTAL_DESCRIPTION": "Ezt a gyermekprofilt a szülői felügyelet védi.",
-            "SEPARATION_TITLE": "Profilonként külön",
-            "CONSENT_TITLE": "Külön tartja az egyes profilok adatait?",
-            "CONSENT_BODY": "A kedvencek, a nemrég megnézettek és a lejátszási haladás csak akkor profilonkénti, ha a szinkronizálásuk be van kapcsolva ezen az eszközön. Bekapcsolja most mind a hármat?",
+            "SEPARATION_TITLE": "Adatok elkülönítése profilonként",
+            "CONSENT_TITLE": "Szeretné elkülöníteni az egyes profilok adatait?",
+            "CONSENT_BODY": "A kedvencek, a megtekintési előzmények és a lejátszási pozíciók profilonként csak akkor tárolódnak külön, ha ezen az eszközön be van kapcsolva a szinkronizálásuk. Bekapcsolja most mindhármat?",
             "CONSENT_ACCEPT": "Mindhárom bekapcsolása",
             "CONSENT_SKIP": "Most nem",
-            "CONSENT_FAILED": "Egy szinkronizálást nem sikerült bekapcsolni. Ellenőrizze a kiszolgálókapcsolatot, és próbálja újra.",
+            "CONSENT_FAILED": "Nem sikerült bekapcsolni az egyik szinkronizálási funkciót. Ellenőrizze a kapcsolatot a kiszolgálóval, és próbálja újra.",
             "PART_FAVORITES": "Kedvencek",
-            "PART_HISTORY": "Nemrég megnézett",
-            "PART_ACTIVITY": "Lejátszási haladás",
+            "PART_HISTORY": "Legutóbb megtekintett tartalmak",
+            "PART_ACTIVITY": "Lejátszási pozíciók",
             "PART_SEPARATE": "Külön",
             "PART_SHARED": "Közös (a szinkronizálás ki van kapcsolva)",
-            "HOUSEHOLD_NOTE": "A lejátszási listák, a források és a beállítások mindenkinek közösek.",
-            "KIDS_PARENTAL_NOTE": "A szülői felügyelet PIN-kódja az első gyermekprofil mentésekor kerül beállításra, ha az eszközön még nincs."
+            "HOUSEHOLD_NOTE": "A lejátszási listák, a források és a beállítások minden profilban közösek.",
+            "KIDS_PARENTAL_NOTE": "Az első gyermekprofil mentésekor szülői PIN-kódot kell beállítania, ha ezen az eszközön még nincs ilyen kód."
         }
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Nem sikerült menteni a kiszolgálóra. Ellenőrizze a kapcsolatot, majd próbálja újra.",
-        "TOO_LARGE": "A forrás meghaladja a kiszolgáló által elfogadott méretet.",
+        "TOO_LARGE": "A forrás mérete meghaladja a kiszolgáló által megengedett értéket.",
         "MIGRATION_TITLE": "{{count}} forrás található ebben a böngészőben",
         "MIGRATION_DESCRIPTION": "Ezek a lejátszási listák jelenleg csak ebben a böngészőben találhatók meg. Helyezze át őket a kiszolgálóra, hogy az erre a címre csatlakozó valamennyi eszközön elérhetők legyenek. Az áthelyezés nem törli a böngészőben tárolt adatokat.",
         "MIGRATION_LATER_HINT": "Az áthelyezést később is elvégezheti a Beállítások → Kiszolgáló menüpontban.",
@@ -957,7 +957,7 @@
         "ACCENT_RED": "Piros",
         "ACCENT_CYAN": "Ciánkék",
         "ACCENT_LIME": "Limezöld",
-        "ACCENT_SLATE": "Pala",
+        "ACCENT_SLATE": "Palaszürke",
         "ACCENT_BROWN": "Barna"
     },
     "AUDIO_PLAYER": {
@@ -1029,7 +1029,7 @@
             "EXIT_FULLSCREEN": "Kilépés a teljes képernyős módból",
             "CHANNEL_LIST": "Csatornalista",
             "HIDE_CHANNEL_LIST": "Csatornalista elrejtése",
-            "SHOW_TIMELINE": "Műsor-idővonal megjelenítése",
+            "SHOW_TIMELINE": "Műsoridővonal megjelenítése",
             "SHOW_LIST": "Csatornalista megjelenítése",
             "EPISODE_LIST": "Epizódlista",
             "HIDE_EPISODE_LIST": "Epizódlista elrejtése",
@@ -1074,7 +1074,7 @@
         "ACTION_ENABLE_BUILT_IN_PLAYER": "Beépített lejátszó — engedélyezés a beállításokban…",
         "ACTION_OPEN_ANDROID_APP": "Másik alkalmazás…",
         "ANDROID_PLAYER_UNAVAILABLE": "Ehhez a videóhoz nem érhető el",
-        "ANDROID_NO_PLAYER": "Nincs elérhető kompatibilis alkalmazás",
+        "ANDROID_NO_PLAYER": "Nem érhető el kompatibilis alkalmazás",
         "ACTION_OPEN_BUILT_IN_PLAYER": "Megnyitás a beépített lejátszóban",
         "ACTION_RECONNECT": "Újracsatlakozás",
         "ACTION_RETURN_TO_WEB_PLAYER": "Vissza a webes lejátszóhoz",
@@ -1171,9 +1171,9 @@
         "COPY_FAILED": "Sikertelen másolás. Próbálja újra.",
         "REPORT_PRIVACY": "A vágólapra csak a műszaki információk kerülnek; az adatfolyamok URL-címe, a hitelesítési adatok és az eredeti hibaüzenetek nem.",
         "AUDIO_NOT_DECODED": {
-            "TRY_EMBEDDED_MPV": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV le tudja játszani.",
-            "TRY_EXTERNAL": "Nem dekódolódik hang. Ha a videónak elvileg van hangja, a böngészős lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
-            "SWITCH_TO_EMBEDDED_MPV": "Váltás beágyazott MPV-re"
+            "TRY_EMBEDDED_MPV": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). A beágyazott MPV viszont támogatja ezt a hangformátumot.",
+            "TRY_EXTERNAL": "A lejátszó nem dekódol hangot. Ha a videóhoz hang is tartozik, a böngészőalapú lejátszó valószínűleg nem támogatja a hangformátumát (például Dolby vagy DTS). Próbálja ki az MPV-t vagy a VLC-t.",
+            "SWITCH_TO_EMBEDDED_MPV": "Váltás a beágyazott MPV-re"
         }
     },
     "LAYOUT": {
@@ -1204,7 +1204,7 @@
         "FAVORITES": "Kedvencek",
         "FAVORITE": "Kedvenc",
         "NO_FAVORITES": "Még nincs kedvenc csatorna",
-        "USE_STAR_TO_FAVORITE": "A csatornákat a szív ikonnal adhatja a kedvencekhez.",
+        "USE_STAR_TO_FAVORITE": "A csatornákat a szív alakú ikonnal adhatja a kedvencekhez.",
         "REMOVE_FAVORITE": "Eltávolítás a kedvencek közül",
         "ADD_FAVORITE": "Hozzáadás a kedvencekhez",
         "SHOW_DETAILS": "Csatorna részleteinek megjelenítése",
@@ -1409,7 +1409,7 @@
         }
     },
     "EPG_MAPPING_DIALOG": {
-        "TITLE": "Műsorújság-csatorna hozzárendelése",
+        "TITLE": "EPG-csatorna hozzárendelése",
         "SUBTITLE": "Válassza ki a „{{channelName}}” csatornához tartozó EPG-csatornát.",
         "SEARCH_PLACEHOLDER": "Keresés az EPG-csatornák között…",
         "CURRENT_MAPPING": "Jelenlegi műsorújság-hozzárendelés",
@@ -1580,8 +1580,8 @@
             "SELECTED": "Összesen kijelölve",
             "SELECT_ALL": "Összes kijelölése",
             "DESELECT_ALL": "Kijelölések megszüntetése",
-            "SELECT_FILTERED": "Találatok kijelölése",
-            "DESELECT_FILTERED": "A szűrt találatok kijelölésének megszüntetése",
+            "SELECT_FILTERED": "Szűrt találatok kijelölése",
+            "DESELECT_FILTERED": "Szűrt találatok kijelölésének megszüntetése",
             "SEARCH_PLACEHOLDER": "Keresés a kategóriák között…",
             "NO_RESULTS": "Nem található a keresésnek megfelelő kategória",
             "NO_CATEGORIES": "Nincs elérhető kategória",
@@ -1645,7 +1645,7 @@
         "ERROR_VIEW": {
             "IMPORT_CANCELLED": {
                 "TITLE": "Importálás megszakítva",
-                "DESCRIPTION": "Az importálást megszakították. A forrás betöltésének újrakezdéséhez válassza az Újrapróbálkozás lehetőséget."
+                "DESCRIPTION": "Az importálást megszakították. A forrás betöltésének folytatásához válassza az Újrapróbálkozás lehetőséget."
             },
             "ACCOUNT_EXPIRED": {
                 "TITLE": "A fiók lejárt",
@@ -1864,7 +1864,7 @@
         "DESKTOP_ONLY": "Ez a funkció csak az asztali alkalmazásban érhető el",
         "NO_FOLDER": "Nincs kiválasztva letöltési mappa",
         "CHANGE_FOLDER": "Mappa módosítása",
-        "CLEAR_COMPLETED": "Befejezett bejegyzések eltávolítása",
+        "CLEAR_COMPLETED": "Lezárult letöltések eltávolítása a listából",
         "CLEAR_COMPLETED_DIALOG": {
             "TITLE": "Befejezett letöltési bejegyzések eltávolítása",
             "MESSAGE": "A művelet eltávolítja a jelenlegi Letöltések nézetből a befejezett, sikertelen és megszakított bejegyzéseket. A lemezre már letöltött fájlokat nem törli."
@@ -1899,11 +1899,11 @@
             "INTERRUPTED": "Megszakadt"
         },
         "ERROR_REASON": {
-            "NETWORK": "A kapcsolat megszakadt. Próbáld újra a folytatáshoz.",
-            "RESTART": "Leállt az IPTVnator bezárásakor. Próbáld újra a folytatáshoz.",
-            "STORAGE": "Nem sikerült írni a letöltési mappába. Ellenőrizd a szabad helyet és a jogosultságokat.",
-            "SOURCE": "A forrás elutasította ezt a fájlt.",
-            "GENERIC": "A letöltés nem fejeződött be. Próbáld újra, vagy távolítsd el."
+            "NETWORK": "A kapcsolat megszakadt. A letöltés folytatásához próbálja újra.",
+            "RESTART": "A letöltés az IPTVnator bezárásakor leállt. A folytatáshoz próbálja újra.",
+            "STORAGE": "Nem sikerült a letöltési mappába írni. Ellenőrizze a szabad tárhelyet és az írási jogosultságokat.",
+            "SOURCE": "A forrás megtagadta a fájl letöltését.",
+            "GENERIC": "Nem sikerült befejezni a letöltést. Próbálja újra, vagy távolítsa el a letöltést."
         },
         "ACTIVE_COUNT": "{{count}} aktív letöltés",
         "TRACKED_DOWNLOADS": "Nyilvántartott letöltések",
@@ -2072,20 +2072,20 @@
             "NEW_LIST_SUBTITLE": "Az új lista üres lesz",
             "ALL_MOVIES": "Összes film",
             "ALL_SERIES": "Összes sorozat",
-            "WITHOUT_LIST": "Egy listában sem",
+            "WITHOUT_LIST": "Egyik listában sem",
             "LIST_ACTIONS": "Listaműveletek",
-            "ITEM_LISTS": "„{{name}}” listái",
+            "ITEM_LISTS": "Listák ehhez a tartalomhoz: {{name}}",
             "RENAME_TITLE": "Lista átnevezése",
             "DELETE_TITLE": "Lista törlése",
-            "DELETE_CONFIRMATION": "Címek ebben a listában: {{count}}. A kedvencekben és a többi listában megmaradnak.",
+            "DELETE_CONFIRMATION": "A listában szereplő tartalmak száma: {{count}}. A tartalmak megmaradnak a kedvencek között és a többi listában is.",
             "DELETE_EMPTY_CONFIRMATION": "Ez a lista üres.",
             "LIST_NAME": "Lista neve",
-            "NAME_REQUIRED": "Add meg a lista nevét.",
-            "NAME_DUPLICATE": "Már van ilyen nevű lista.",
-            "NAME_TOO_LONG": "A lista neve legfeljebb 100 karakter lehet.",
-            "SAVE_FAILED": "Nem sikerült menteni a lista módosításait. Próbáld újra.",
+            "NAME_REQUIRED": "Adja meg a lista nevét.",
+            "NAME_DUPLICATE": "Már létezik ilyen nevű lista.",
+            "NAME_TOO_LONG": "A lista neve legfeljebb 100 karakterből állhat.",
+            "SAVE_FAILED": "Nem sikerült menteni a lista módosításait. Próbálja újra.",
             "EMPTY_LIST": "Ez a lista még üres",
-            "EMPTY_LIST_HINT": "Címeket a poszter ⋮ menüjének „Hozzáadás listához” pontjával adhatsz hozzá."
+            "EMPTY_LIST_HINT": "A filmek és sorozatok borítójához tartozó hárompontos („További műveletek”) menüben válassza a „Hozzáadás listához” lehetőséget."
         },
         "FAVORITES_ONLY": "Csak kedvencek",
         "SORT_CUSTOM": "Egyéni sorrend",
@@ -2232,12 +2232,12 @@
             "ACCOUNT_INFO": "Fiókadatok",
             "CLEAR_RECENTLY_VIEWED_TYPE": "Megtekintési előzmények törlése – {{type}}",
             "CLEAR_RECENTLY_VIEWED_DIALOG_TITLE": "Megtekintési előzmények törlése – {{type}}",
-            "CLEAR_RECENTLY_VIEWED_DIALOG_MESSAGE_PLAYLIST": "E forrás minden, „{{type}}” típusú tartalma törlődik a megtekintési előzményekből. A művelet nem vonható vissza.",
-            "CLEAR_RECENTLY_VIEWED_DIALOG_MESSAGE_ALL": "Az összes forrás minden, „{{type}}” típusú tartalma törlődik a megtekintési előzményekből. A művelet nem vonható vissza.",
+            "CLEAR_RECENTLY_VIEWED_DIALOG_MESSAGE_PLAYLIST": "A forrás összes „{{type}}” típusú bejegyzése törlődik a megtekintési előzményekből. A művelet nem vonható vissza.",
+            "CLEAR_RECENTLY_VIEWED_DIALOG_MESSAGE_ALL": "Az összes forrás minden „{{type}}” típusú bejegyzése törlődik a megtekintési előzményekből. A művelet nem vonható vissza.",
             "CLEAR_FAVORITES_TYPE": "Kedvencek törlése – {{type}}",
             "CLEAR_FAVORITES_DIALOG_TITLE": "Az összes kedvenc eltávolítása – {{type}}",
-            "CLEAR_FAVORITES_DIALOG_MESSAGE_PLAYLIST": "A forrás összes, „{{type}}” típusú kedvence törlődik. A művelet nem vonható vissza.",
-            "CLEAR_FAVORITES_DIALOG_MESSAGE_ALL": "Minden forrásból törlődnek a „{{type}}” típusú kedvencek. A művelet nem vonható vissza.",
+            "CLEAR_FAVORITES_DIALOG_MESSAGE_PLAYLIST": "A forrás összes „{{type}}” típusú tartalma kikerül a kedvencek közül. A művelet nem vonható vissza.",
+            "CLEAR_FAVORITES_DIALOG_MESSAGE_ALL": "Az összes forrás minden „{{type}}” típusú tartalma kikerül a kedvencek közül. A művelet nem vonható vissza.",
             "XTREAM_CODE": "Xtream Codes",
             "STALKER_PORTAL": "Stalker-portál",
             "WINDOW_MINIMIZE": "Ablak kis méretre állítása",
@@ -2296,14 +2296,14 @@
                 "ADD_PLAYLIST_XTREAM_LABEL": "Xtream-fiók hozzáadása",
                 "ADD_PLAYLIST_XTREAM_DESCRIPTION": "A hozzáadási párbeszédpanel megnyitása az Xtream Codes lapon",
                 "ADD_PLAYLIST_STALKER_LABEL": "Stalker-portál hozzáadása",
-                "ADD_PLAYLIST_STALKER_DESCRIPTION": "A hozzáadási párbeszédpanel megnyitása a Stalker-portál lapon",
+                "ADD_PLAYLIST_STALKER_DESCRIPTION": "A forrás hozzáadására szolgáló párbeszédpanel megnyitása a „Stalker-portál” lapon",
                 "REFRESH_PLAYLIST_DESCRIPTION": "A távoli forrás adatainak újbóli szinkronizálása",
                 "PLAYLIST_INFO_DESCRIPTION": "A jelenlegi forrás adatainak megjelenítése",
                 "ACCOUNT_INFO_LABEL": "Fiókadatok",
                 "ACCOUNT_INFO_DESCRIPTION": "Az Xtream-kiszolgálóhoz tartozó fiókadatok megjelenítése",
                 "OPEN_VIEW_DESCRIPTION": "Nézet megnyitása: {{view}}",
                 "CLEAR_CURRENT_VIEW_DESCRIPTION": "A nézetben látható elemek törlése – {{type}}",
-                "OPEN_EPG_GUIDE_DESCRIPTION": "Műsorújság megnyitása ehhez a forráshoz",
+                "OPEN_EPG_GUIDE_DESCRIPTION": "A forrás műsorújságának megnyitása",
                 "GO_TO_VOD_LABEL": "Filmek",
                 "GO_TO_VOD_DESCRIPTION": "Ugrás a filmekhez",
                 "GO_TO_LIVE_LABEL": "Élő tévéadás",
@@ -2426,7 +2426,7 @@
                 "COMMAND_PALETTE_RUN": "A parancspalettán kijelölt művelet végrehajtása",
                 "CLOSE_DIALOGS": "Párbeszédpanel bezárása vagy az előugró felület eltüntetése",
                 "DOWNLOADS_OPEN_ITEM": "A fókuszban lévő letöltés megnyitása a médiatárban",
-                "OPEN_PLAYLIST_SWITCHER": "Forrás váltása"
+                "OPEN_PLAYLIST_SWITCHER": "Forrásváltás"
             }
         },
         "GLOBAL_FAVORITES": {
@@ -2436,28 +2436,28 @@
             "NO_RESULTS": "Nincs találat",
             "NO_RESULTS_HINT": "Próbálkozzon másik keresési kifejezéssel",
             "EMPTY_TITLE": "Még nincs kedvenc élő csatorna",
-            "EMPTY_HINT": "Koppintson a szívre az M3U-, Xtream- vagy Stalker-lejátszási listák élő csatornáinál, hogy itt jelenjenek meg.",
+            "EMPTY_HINT": "Az M3U-lejátszási listák, az Xtream-fiókok vagy a Stalker-portálok élő csatornáit a szív alakú ikonnal veheti fel a kedvencek közé, hogy itt jelenjenek meg.",
             "EMPTY_PLAYER": "A megtekintés megkezdéséhez válasszon egy csatornát",
             "NO_PLAYLISTS_TITLE": "Nincs megjeleníthető kedvenc",
-            "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást, hogy elkezdhessen kedvenceket gyűjteni élő csatornákból, filmekből és sorozatokból.",
+            "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást, hogy élő csatornákat, filmeket és sorozatokat vehessen fel a kedvencek közé.",
             "NO_ITEMS_TITLE": "Még nincsenek kedvencek",
-            "NO_ITEMS_BODY": "Bármely csatorna, film vagy sorozat szív ikonjával felveheti a tartalmat a kedvencei közé.",
-            "PLAYLIST_EMPTY_TITLE": "Ebben a lejátszási listában nincs kedvenc",
-            "PLAYLIST_EMPTY_BODY": "Lehet, hogy a többi listában van. Váltson az Összes lejátszási lista nézetre a megtekintésükhöz.",
+            "NO_ITEMS_BODY": "A csatornákat, filmeket és sorozatokat a hozzájuk tartozó szív alakú ikonnal veheti fel a kedvencek közé.",
+            "PLAYLIST_EMPTY_TITLE": "Ebben a forrásban nincsenek kedvencek",
+            "PLAYLIST_EMPTY_BODY": "A többi forrásban lehetnek kedvencek. Megtekintésükhöz váltson az „Összes forrás” nézetre.",
             "UNKNOWN_CHANNEL": "Ismeretlen",
             "ITEM_ACTIONS": "További műveletek: {{name}}"
         },
         "GLOBAL_RECENT": {
-            "WATCHED": "Megnézve",
+            "WATCHED": "Megtekintett tartalmak",
             "SEE_ALL": "Összes megjelenítése",
-            "SEE_ALL_WATCHED": "Az összes megnézett cím megjelenítése",
-            "NO_WATCHED_ITEMS": "Nincsenek megnézett címek",
+            "SEE_ALL_WATCHED": "Az összes megtekintett tartalom megjelenítése",
+            "NO_WATCHED_ITEMS": "Nincsenek megtekintett tartalmak",
             "NO_PLAYLISTS_TITLE": "Még nincs megtekintett tartalom",
-            "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást, és megtekintési előzményei itt fognak megjelenni.",
+            "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást; a megtekintési előzményei itt jelennek majd meg.",
             "NO_ITEMS_TITLE": "Még nincs megtekintett tartalom",
             "NO_ITEMS_BODY": "Ha elindít egy tartalmat a médiatárából, az itt is megjelenik.",
-            "PLAYLIST_EMPTY_TITLE": "Ebben a lejátszási listában még nem nézett semmit",
-            "PLAYLIST_EMPTY_BODY": "Lehet, hogy a többi listának van előzménye. Váltson az Összes lejátszási lista nézetre a megtekintéséhez."
+            "PLAYLIST_EMPTY_TITLE": "Ebben a forrásban még nincs megtekintett tartalom",
+            "PLAYLIST_EMPTY_BODY": "A többi forrásban lehetnek megtekintési előzmények. Megtekintésükhöz váltson az „Összes forrás” nézetre."
         },
         "SWITCHER": {
             "SEARCH": "Forrás keresése…",
@@ -2747,7 +2747,7 @@
     },
     "SOURCE_SYNC": {
         "ABOUT_TITLE": "A kiszolgálón keresztüli szinkronizálásról",
-        "ABOUT_PURPOSE": "Ha eszközeit ugyanahhoz az IPTVnator-kiszolgálóhoz csatlakoztatja, megoszthatja köztük a forrásokat. Külön engedélyezheti a kedvencek, a lejátszási állások és a megtekintési előzmények szinkronizálását is.",
+        "ABOUT_PURPOSE": "Ha eszközeit ugyanahhoz az IPTVnator-kiszolgálóhoz csatlakoztatja, megoszthatja köztük a forrásokat. Külön engedélyezheti a kedvencek, a lejátszási pozíciók és a megtekintési előzmények szinkronizálását is.",
         "ABOUT_PRIVACY": "A szinkronizálás felhőszolgáltatás nélkül működik. A megosztott adatok a kiválasztott kiszolgálón tárolódnak.",
         "ABOUT_DESKTOP": "Indítsa el a kiszolgálót az asztali alkalmazásban. Ha engedélyezi a hozzáférést, az otthoni hálózat többi eszköze is csatlakozhat. A kiszolgáló az IPTVnator bezárásáig fut, akkor is, ha az alkalmazás ablakát minimalizálja.",
         "ABOUT_SEPARATE_TITLE": "Különálló kiszolgáló",
@@ -2940,8 +2940,8 @@
             "UNAVAILABLE": "Ez a kiszolgáló nem támogatja a profilokat.",
             "OFFLINE": "A kiszolgáló nem válaszol. Próbálja újra.",
             "GENERIC": "Hiba történt. Próbálja újra.",
-            "KIDS_NEEDS_PARENTAL_PIN": "Először egy szülőnek be kell állítania a szülői felügyelet PIN-kódját ezen az eszközön. Nyissa meg: Beállítások > Szülői felügyelet.",
-            "PARENTAL_PIN_UNREADABLE": "Az eszköz szülői felügyeleti PIN-kódját nem sikerült beolvasni. Nem lesz lecserélve. Próbálja újra, vagy nyissa meg: Beállítások > Szülői felügyelet."
+            "KIDS_NEEDS_PARENTAL_PIN": "Ezen az eszközön először egy szülőnek kell beállítania a szülői felügyelet PIN-kódját. Nyissa meg a Beállítások → Szülői felügyelet menüpontot.",
+            "PARENTAL_PIN_UNREADABLE": "Az eszközön tárolt szülői felügyeleti PIN-kódot nem sikerült beolvasni. Az alkalmazás nem írja felül a meglévő PIN-kódot. Próbálja újra, vagy nyissa meg a Beállítások → Szülői felügyelet menüpontot."
         },
         "PICKER": {
             "TITLE": "Ki használja az alkalmazást?",
@@ -2955,10 +2955,10 @@
             "LEAVE_KIDS_DESCRIPTION": "A profilváltáshoz adja meg a szülői PIN-kódot."
         },
         "SYNC_PROMPT": {
-            "MESSAGE": "A profil kedvencei, előzményei és haladása csak bekapcsolt szinkronizálással maradhatnak külön.",
+            "MESSAGE": "A profil kedvencei, megtekintési előzményei és lejátszási pozíciói csak akkor különíthetők el a többi profil adataitól, ha be van kapcsolva a szinkronizálás.",
             "ACTION": "Szinkronizálás bekapcsolása",
-            "DONE": "A szinkronizálás be van kapcsolva. Ennek a profilnak mostantól saját adatai vannak.",
-            "FAILED": "A szinkronizálást nem sikerült bekapcsolni. Ellenőrizze a beállításokat."
+            "DONE": "A szinkronizálás be van kapcsolva. Az alkalmazás mostantól külön tárolja ennek a profilnak a szinkronizált adatait.",
+            "FAILED": "Nem sikerült bekapcsolni a szinkronizálást. Ellenőrizze a beállításokat."
         },
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profilváltás",
