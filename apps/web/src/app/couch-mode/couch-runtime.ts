@@ -44,8 +44,9 @@ export function startCouchRuntime(
         doc,
         () => !doc.querySelector(OPEN_OVERLAY)
     );
-    controller.attach();
+    // First: the controller stops the keys it takes from going any further.
     detail.attach();
+    controller.attach();
     const resume = new CouchResume(doc);
     const startFocus = new CouchStartFocus(doc);
     let stopped = false;
@@ -63,6 +64,7 @@ export function startCouchRuntime(
     const stopHome = electron?.onCouchHomePressed?.(() => {
         resume.cancel();
         startFocus.cancel();
+        detail.release();
         controller.pressHome();
     });
     const voice = new CouchVoiceSearch(

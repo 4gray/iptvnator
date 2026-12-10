@@ -7,15 +7,18 @@ const PICTURE_ATTRIBUTE = 'data-couch-picture';
 /** `tv.js` leaves the arrows to the application inside such an element. */
 const PASSTHROUGH_ATTRIBUTE = 'data-tv-passthrough';
 const LIST_ITEMS =
-    '#live-channels, button.category-item, mat-card, [class*="episode"]';
+    '#live-channels, app-channel-list-container .channel-list-item, ' +
+    'button.category-item, mat-card, [class*="episode"]';
 const PLAYER_PARTS =
     'app-embedded-mpv-player, app-web-player-view, app-player-controls';
 /** Where Back or Home goes when nothing was left earlier, best first. */
 const LIST_FALLBACKS = [
     '#live-channels .channel-list-item.active button.channel-content',
+    'app-channel-list-container .channel-list-item.active button.channel-content',
     'button.category-item[aria-current="true"]',
     '#live-channels button.channel-content',
     'button.category-item',
+    'app-channel-list-container button.channel-content',
     '#live-channels',
 ];
 /**

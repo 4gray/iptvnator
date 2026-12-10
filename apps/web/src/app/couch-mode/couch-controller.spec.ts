@@ -270,6 +270,23 @@ describe('CouchController', () => {
             document.removeEventListener('keydown', listener);
         });
 
+        it("uses the player's shortcut when it has no fullscreen button", () => {
+            element('#toggle').remove();
+            const shortcut = jest.fn((event: Event) => {
+                if ((event as KeyboardEvent).key === 'f') {
+                    event.preventDefault();
+                }
+            });
+            document.addEventListener('keydown', shortcut);
+
+            expect(press('ContextMenu').defaultPrevented).toBe(true);
+
+            expect(shortcut).toHaveBeenCalledWith(
+                expect.objectContaining({ key: 'f' })
+            );
+            document.removeEventListener('keydown', shortcut);
+        });
+
         it('toggles fullscreen with Menu and drops the context menu', () => {
             channel().focus();
 

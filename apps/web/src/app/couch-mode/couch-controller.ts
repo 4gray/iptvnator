@@ -265,8 +265,9 @@ export class CouchController {
         setTimeout(() => this.selection.selectSectionIcon());
     }
 
-    private pressShortcut(key: string): void {
-        this.doc.body.dispatchEvent(
+    /** True when a player took the shortcut. */
+    private pressShortcut(key: string): boolean {
+        return !this.doc.body.dispatchEvent(
             new KeyboardEvent('keydown', {
                 key,
                 bubbles: true,
@@ -339,12 +340,16 @@ export class CouchController {
             void this.doc.exitFullscreen().catch(() => undefined);
             return true;
         }
-        // Pressing the player's own button works for every player.
+        // Pressing the player's own button works for every player that has one.
         const button = this.doc.querySelector<HTMLButtonElement>(
             `${FULLSCREEN_BUTTON}:not([disabled])`
         );
-        button?.click();
-        return button !== null;
+        if (button) {
+            button.click();
+            return true;
+        }
+        // With the shared controls off, web players only have their shortcut.
+        return !!this.doc.querySelector(PLAYER) && this.pressShortcut('f');
     }
 
     /** Each press goes to the next area of the page, in a loop. */

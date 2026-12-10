@@ -32,6 +32,25 @@ describe('CouchSelection', () => {
         expect(document.activeElement).toBe(element('#category'));
     });
 
+    it('returns to the channel left in a playlist list, or the playing one', () => {
+        document.body.innerHTML = `<app-channel-list-container>
+            <div class="channel-list-item active">
+                <button class="channel-content" id="on">One</button>
+            </div>
+            <div class="channel-list-item">
+                <button class="channel-content" id="left">Two</button>
+            </div>
+        </app-channel-list-container>`;
+
+        selection.returnToList();
+        expect(document.activeElement).toBe(element('#on'));
+
+        selection.remember(element('#left'));
+        element('#on').focus();
+        selection.returnToList();
+        expect(document.activeElement).toBe(element('#left'));
+    });
+
     it('finds a recycled row again by its text', () => {
         selection.remember(element('#other'));
         element('#other').remove();

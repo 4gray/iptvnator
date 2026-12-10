@@ -21,7 +21,7 @@ export class CouchDetailFocus {
     >();
     private observer: MutationObserver | undefined;
     private timer: ReturnType<typeof setTimeout> | undefined;
-    private readonly takeOver = () => this.leaveAlone();
+    private readonly takeOver = () => this.release();
     private readonly lookAgain = () => this.schedule();
 
     constructor(
@@ -92,7 +92,8 @@ export class CouchDetailFocus {
             : shell;
     }
 
-    private leaveAlone(): void {
+    /** Leaves the selection to the user, e.g. for a key the page does not see. */
+    release(): void {
         const shell = this.shells[this.shells.length - 1];
         if (shell) {
             this.pages.set(shell, {

@@ -112,6 +112,47 @@ describe('startCouchRuntime', () => {
         jest.useRealTimers();
     });
 
+    it.each(['the page', 'the application'])(
+        'lets Home from %s leave Play on a film page',
+        async (source) => {
+            jest.useFakeTimers();
+            let home: (() => void) | undefined;
+            Reflect.set(window, 'electron', {
+                onCouchHomePressed: (callback: () => void) => {
+                    home = callback;
+                    return () => undefined;
+                },
+            });
+            document.body.innerHTML = `
+                <nav class="app-rail"><a class="portal-rail-link" href="#films">Films</a></nav>
+                <app-portal-detail-shell><app-detail-action-button>
+                    <button class="play-btn">Play</button>
+                </app-detail-action-button></app-portal-detail-shell>`;
+            const stop = startCouchRuntime(document, options());
+            await jest.advanceTimersByTimeAsync(100);
+            expect(document.activeElement?.className).toBe('play-btn');
+
+            if (source === 'the application') home?.();
+            else {
+                document.activeElement?.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'BrowserHome',
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                );
+            }
+            const chosen = document.activeElement;
+            await jest.advanceTimersByTimeAsync(500);
+
+            expect(chosen?.className).not.toBe('play-btn');
+            expect(document.activeElement).toBe(chosen);
+            stop();
+            Reflect.deleteProperty(window, 'electron');
+            jest.useRealTimers();
+        }
+    );
+
     it('leaves the selection in a menu open above a film page', async () => {
         jest.useFakeTimers();
         const stop = startCouchRuntime(document, options());
