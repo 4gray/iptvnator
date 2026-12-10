@@ -6,6 +6,7 @@ import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
 import { assertEpgAliasUpgradePreservesRows } from './epg-alias-upgrade-assertions';
+import { assertEpgProgrammeFtsRemoved } from './epg-programme-fts-removal-assertions';
 import { verifyCurrentSchema } from './current-schema-verification';
 
 const tables = [
@@ -255,6 +256,7 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
+                assertEpgProgrammeFtsRemoved(sqlite);
                 if (existingEpgRows) {
                     assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
                 }

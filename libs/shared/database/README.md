@@ -212,6 +212,20 @@ schema through the ALTER list, so it reproduces an upgraded profile's order). Sn
 `src/lib/testing/fixtures/` and are independent of the current schema, so moving
 the index ahead of its column migration makes the 0.19 case fail again.
 
+Releases up to 0.25 created `epg_programs_fts`, an FTS5 index of programme
+titles, descriptions and categories, with three triggers on `epg_programs`.
+Nothing read it, and the triggers were more than half of an EPG publication's
+write-lock time (11.9 s against 6.0 s for 500,000 new programmes).
+`dropEpgProgrammeFts()` removes the triggers and the table in one transaction
+at the start of `runMigrations()`; it probes `sqlite_master` first, so a
+migrated or fresh database pays one read. Dropping the index of 1.5 million
+programmes took 30 ms; its pages go to the freelist and the file does not
+shrink until they are reused. A lock held by another writer leaves the drop
+for the next start. An older release opened on the same profile recreates an
+empty index and its triggers, which the next upgrade drops again. The upgrade
+cases assert that no `epg_programs_fts` object or `epg_programs` trigger
+remains and that programme inserts, updates and deletes still succeed.
+
 Run this coverage with `pnpm nx test database --runInBand`. The Electron UI and
 worker upgrade flow is also covered by
 `pnpm nx run electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`.
