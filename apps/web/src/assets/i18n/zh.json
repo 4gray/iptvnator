@@ -1164,7 +1164,12 @@
         "ACTION_COPY_DIAGNOSTIC": "复制诊断信息",
         "REPORT_COPIED": "诊断信息已复制",
         "COPY_FAILED": "复制失败。请重试。",
-        "REPORT_PRIVACY": "复制技术信息，不包含流地址、凭据或原始错误消息。"
+        "REPORT_PRIVACY": "复制技术信息，不包含流地址、凭据或原始错误消息。",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。嵌入式 MPV 可以播放。",
+            "TRY_EXTERNAL": "未解码任何音频。如果此视频应有声音，浏览器播放器可能不支持其音频格式（如 Dolby 或 DTS）。请尝试 MPV 或 VLC。",
+            "SWITCH_TO_EMBEDDED_MPV": "切换到嵌入式 MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "隐藏频道列表",

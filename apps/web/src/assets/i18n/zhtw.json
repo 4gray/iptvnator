@@ -1164,7 +1164,12 @@
         "ACTION_COPY_DIAGNOSTIC": "複製診斷資訊",
         "REPORT_COPIED": "已複製診斷資訊",
         "COPY_FAILED": "複製失敗。請重試。",
-        "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。"
+        "REPORT_PRIVACY": "複製技術資訊，不包含串流網址、認證資料或原始錯誤訊息。",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。內嵌 MPV 可以播放。",
+            "TRY_EXTERNAL": "未解碼任何音訊。如果此影片應有聲音，瀏覽器播放器可能不支援其音訊格式（如 Dolby 或 DTS）。請嘗試 MPV 或 VLC。",
+            "SWITCH_TO_EMBEDDED_MPV": "切換到內嵌 MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "隱藏頻道列表",

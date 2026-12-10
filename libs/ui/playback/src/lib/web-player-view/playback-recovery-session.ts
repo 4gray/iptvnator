@@ -123,6 +123,15 @@ export class PlaybackRecoverySession {
         return true;
     }
 
+    /**
+     * Drops a recovery switch's temporary player, so a player the user picks
+     * from inside playback (Embedded MPV from the silent-audio notice)
+     * takes over instead of staying behind the override.
+     */
+    clearTemporaryPlayerOverride(): void {
+        this.temporaryPlayerOverrideState.set(null);
+    }
+
     beginPlayerSwitch(target: InlinePlaybackPlayer, isLive: boolean): boolean {
         if (this.switchPendingState()) {
             return false;

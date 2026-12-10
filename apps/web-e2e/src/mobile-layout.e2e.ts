@@ -270,6 +270,64 @@ test.describe('touch-only phone', () => {
             await expect(card).toHaveAccessibleName(/\S/);
         }
     });
+
+    // MatTooltip pins `touch-action: none` inline on every link on a touch
+    // platform, so a swipe that started on an icon never moved the bar and
+    // only the gaps between icons scrolled it.
+    test('@mobile @pwa @xtream top bar scrolls from a swipe that starts on an icon', async ({
+        browserName,
+        page,
+        pwaMocks,
+    }) => {
+        test.skip(
+            browserName !== 'chromium',
+            'The swipe is sent as CDP touch events, which only Chromium has.'
+        );
+        await interceptPwaProviderRequests(page);
+        await page.goto('/');
+        await addXtreamPortal(page, 'Touch Rail Portal', pwaMocks);
+        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
+
+        const rail = page.locator('.app-rail');
+        const link = rail.locator('a').nth(1);
+        await expect(link).toBeVisible();
+        await expect
+            .poll(() => rail.evaluate((el) => el.scrollWidth - el.clientWidth))
+            .toBeGreaterThan(0);
+
+        const box = await boxOf(link);
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y }],
+        });
+        for (let step = 1; step <= 8; step++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x: x - step * 15, y }],
+            });
+        }
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+
+        await expect
+            .poll(() => rail.evaluate((el) => el.scrollLeft))
+            .toBeGreaterThan(0);
+        // Every rail control, footer buttons included, lets the bar pan.
+        expect(
+            await rail.evaluate(
+                (el) =>
+                    [...el.querySelectorAll('a, button')].filter(
+                        (control) =>
+                            getComputedStyle(control).touchAction === 'none'
+                    ).length
+            )
+        ).toBe(0);
+    });
 });
 
 // ---------------------------------------------------------------------------

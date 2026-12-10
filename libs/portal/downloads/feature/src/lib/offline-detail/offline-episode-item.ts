@@ -23,14 +23,16 @@ export interface OfflineEpisodeItem {
 /**
  * The snapshot keeps the episode's title, plot and still at download time;
  * those are what the portal row shows too. Nothing here is fetched: the
- * still is the stored remote URL and falls back to the dimmed thumbnail.
+ * still is the row's display URL (the cached copy once the artwork is on
+ * disk, the stored remote URL until then) and falls back to the dimmed
+ * thumbnail.
  */
 export function toOfflineEpisodeItem(
     row: DownloadOfflineEpisode
 ): OfflineEpisodeItem {
     const metadata = row.episodeMetadata;
     const title = offlineEpisodeTitle(row.item, metadata?.title);
-    const stillUrl = metadata?.stillUrl?.trim() || undefined;
+    const stillUrl = row.stillUrl?.trim() || undefined;
     const plot = metadata?.plot?.trim() || undefined;
     return {
         row,

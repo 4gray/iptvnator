@@ -1164,7 +1164,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopieren",
         "REPORT_COPIED": "Diagnose kopiert",
         "COPY_FAILED": "Kopieren fehlgeschlagen. Erneut versuchen.",
-        "REPORT_PRIVACY": "Kopiert technische Daten ohne Stream-URLs, Zugangsdaten oder rohe Fehlermeldungen."
+        "REPORT_PRIVACY": "Kopiert technische Daten ohne Stream-URLs, Zugangsdaten oder rohe Fehlermeldungen.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Eingebettetes MPV kann es.",
+            "TRY_EXTERNAL": "Es wird kein Ton dekodiert. Falls dieses Video Ton haben sollte, kann der Browser-Player sein Audioformat (z. B. Dolby oder DTS) wahrscheinlich nicht abspielen. Versuche MPV oder VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Zu eingebettetem MPV wechseln"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Senderliste ausblenden",

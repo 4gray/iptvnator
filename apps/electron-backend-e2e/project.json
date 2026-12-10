@@ -90,6 +90,17 @@
                 "command": "playwright test --config=playwright.journeys.config.ts"
             }
         },
+        "journeys-m3u-favorites": {
+            "dependsOn": ["electron-backend:build-performance"],
+            "executor": "nx:run-commands",
+            "cache": false,
+            "parallelism": false,
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "env": { "IPTVNATOR_JOURNEY_M3U_FAVORITES": "1" },
+                "command": "playwright test --config=playwright.journeys.config.ts src/journeys/m3u-favorite-mutation.journey.ts"
+            }
+        },
         "journeys-large-library": {
             "dependsOn": ["electron-backend:build-performance"],
             "executor": "nx:run-commands",

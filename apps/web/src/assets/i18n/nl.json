@@ -1164,7 +1164,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopiëren",
         "REPORT_COPIED": "Diagnose gekopieerd",
         "COPY_FAILED": "Kopiëren mislukt. Probeer opnieuw.",
-        "REPORT_PRIVACY": "Kopieert technische gegevens zonder stream-URL’s, inloggegevens of onbewerkte foutmeldingen."
+        "REPORT_PRIVACY": "Kopieert technische gegevens zonder stream-URL’s, inloggegevens of onbewerkte foutmeldingen.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Ingebedde MPV kan dat wel.",
+            "TRY_EXTERNAL": "Er wordt geen audio gedecodeerd. Als deze video geluid hoort te hebben, kan de browserspeler het audioformaat (zoals Dolby of DTS) waarschijnlijk niet afspelen. Probeer MPV of VLC.",
+            "SWITCH_TO_EMBEDDED_MPV": "Overschakelen naar ingebedde MPV"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Zenderlijst verbergen",

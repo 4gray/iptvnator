@@ -3,6 +3,7 @@ import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
 import type { FreshLivePlaybackResolver } from './android-native-playback-request';
+import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
 import { SecondStreamComponent } from '../second-stream/second-stream.component';
 import { WebPlayerActivity } from './web-player-activity';
@@ -31,7 +32,6 @@ import {
 } from '@iptvnator/playback/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { ANDROID_PLAYBACK_ACTIONS } from '../player-controls/android-playback-actions';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -72,7 +72,8 @@ import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { WebPlayerSavedEngine } from './web-player-saved-engine';
-import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
+import { provideWebPlayerView } from './web-player-view.providers';
+import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
 
 @Component({
     selector: 'app-web-player-view',
@@ -83,6 +84,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         '[attr.data-tv-inline-recovery]': 'androidPlayback.isShell || null',
     },
     imports: [
+        AudioDecodeNoticeDirective,
         SecondStreamComponent,
         SecondStreamFloatingDirective,
         TranslatePipe,
@@ -95,16 +97,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
-    providers: [
-        {
-            provide: ANDROID_PLAYBACK_ACTIONS,
-            useFactory: () => inject(WebPlayerViewComponent).androidMenu,
-        },
-        {
-            provide: WEB_PLAYER_SHARED_CONTROLS,
-            useFactory: resolveWebPlayerSharedControls,
-        },
-    ],
+    providers: provideWebPlayerView(() => inject(WebPlayerViewComponent)),
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -217,7 +210,9 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly vjsOptions = signal<VideoPlayerOptions | undefined>(undefined);
 
     private readonly savedEngine = new WebPlayerSavedEngine({
-        preference: () =>
+        preference: (): VideoPlayer =>
+            // Read lazily: the move is created after the engine it steers.
+            this.embeddedMpvMove.selected() ??
             this.playerOverride() ??
             this.settingsStore.player?.() ??
             VideoPlayer.VideoJs,
@@ -270,6 +265,16 @@ export class WebPlayerViewComponent implements OnDestroy {
     });
     readonly resolvedPlayback = this.applicationState.playback;
     readonly resolvedIsLive = this.applicationState.isLive;
+    readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove =
+        new WebPlayerEmbeddedMpvMove({
+            playback: this.resolvedPlayback,
+            isLive: this.resolvedIsLive,
+            player: this.selectedPlayer,
+            playerOverride: this.playerOverride,
+            sessionKey: this.playbackSessionKey,
+            recovery: this.recoverySession,
+            settings: this.settingsStore,
+        });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,

@@ -123,6 +123,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbMutateM3uFavorites',
+        args: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        channel: 'DB_MUTATE_M3U_FAVORITES',
+        forwardedArgs: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+    },
+    {
         method: 'dbUpsertAppPlaylist',
         args: [playlist],
         channel: 'DB_UPSERT_APP_PLAYLIST',

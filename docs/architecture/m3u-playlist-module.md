@@ -412,6 +412,27 @@ status that the channels are still from the previous source, rebased on the
 saved row so the next Save retries the load. A skipped load closes the dialog
 with a "source saved, refresh to load" message.
 
+## Compact native M3U favorites
+
+`PlaylistsService.mutateM3uFavorites` accepts explicit membership/order intent
+and returns only `_id` and `favorites`. The effect hydrates membership without
+reloading the full Playlist. It joins the same per-playlist mutation queue as
+refresh and deletion, checks the initiating personal scope before/after waits,
+and waits for the existing SQLite import migrations before using the worker.
+
+The fast path requires `RuntimeCapabilitiesService.supportsM3uFavoriteMutations`,
+standalone Electron storage, the Default (`shared`) personal scope, and an
+inactive favorites projection/outbox bridge. PWA/IndexedDB, NAS authority,
+personal profiles, previously-used sync projections and old/partial preloads
+keep the existing full read/transform/persist or sync path. A compact write
+error is surfaced; it never retries through another authority.
+
+`IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES=1` at Electron launch disables the
+capability and restores the legacy route, including the same queue and error
+handling. This temporary switch must be removed within two releases after
+shipping; review/removal deadline: 2027-02-09, or the second release, whichever
+comes first. No table/migration changes are part of this optimization.
+
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
 Catalog reads through `PlaylistsService.getPlaylist()` join the per-playlist

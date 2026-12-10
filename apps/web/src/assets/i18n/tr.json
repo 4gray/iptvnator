@@ -1164,7 +1164,12 @@
         "ACTION_COPY_DIAGNOSTIC": "Tanılamayı kopyala",
         "REPORT_COPIED": "Tanılama kopyalandı",
         "COPY_FAILED": "Kopyalanamadı. Tekrar deneyin.",
-        "REPORT_PRIVACY": "Akış adresleri, kimlik bilgileri ve ham hata mesajları olmadan teknik bilgileri kopyalar."
+        "REPORT_PRIVACY": "Akış adresleri, kimlik bilgileri ve ham hata mesajları olmadan teknik bilgileri kopyalar.",
+        "AUDIO_NOT_DECODED": {
+            "TRY_EMBEDDED_MPV": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. Gömülü MPV bunu oynatabilir.",
+            "TRY_EXTERNAL": "Ses çözülmüyor. Bu videonun sesi olması gerekiyorsa tarayıcı oynatıcısı büyük olasılıkla ses biçimini (ör. Dolby veya DTS) desteklemiyor. MPV veya VLC’yi deneyin.",
+            "SWITCH_TO_EMBEDDED_MPV": "Gömülü MPV’ye geç"
+        }
     },
     "LAYOUT": {
         "HIDE_CHANNELS_LIST": "Kanal listesini gizle",

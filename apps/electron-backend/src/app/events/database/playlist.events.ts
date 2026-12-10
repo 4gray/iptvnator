@@ -33,6 +33,10 @@ handleWorkerRequest(
     'DB_UPSERT_APP_PLAYLISTS',
     (playlists: Record<string, unknown>[]) => playlists
 );
+handleWorkerRequest(
+    'DB_MUTATE_M3U_FAVORITES',
+    (playlistId: string, mutation: unknown) => ({ playlistId, mutation })
+);
 handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
 handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
