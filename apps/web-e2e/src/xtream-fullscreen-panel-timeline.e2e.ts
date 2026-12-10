@@ -105,11 +105,10 @@ test('@xtream @epg the fullscreen channel panel shows a programme timeline', asy
         1
     );
 
-    if (process.env['PANEL_TIMELINE_SCREENSHOT']) {
-        await page.screenshot({
-            path: process.env['PANEL_TIMELINE_SCREENSHOT'],
-        });
-    }
+    // Kept with the test output for design review.
+    await page.screenshot({
+        path: test.info().outputPath('fullscreen-panel-timeline.png'),
+    });
 
     // Back to the list; the choice sticks for the next panel.
     await toggle.click();

@@ -63,9 +63,10 @@ describe('EpgPanelTimelineLoader', () => {
     });
 
     it('waits for the scroll to settle before asking', async () => {
-        const load = jest.fn(
-            async (_window: EpgGuideWindow) => new Map<string, EpgProgram[]>()
-        );
+        const load = jest.fn<
+            Promise<Map<string, EpgProgram[]>>,
+            [EpgGuideWindow]
+        >(async () => new Map());
         const loader = new EpgPanelTimelineLoader();
         loader.ensure([row('a')], range, load, 'w1');
         jest.advanceTimersByTime(100);
