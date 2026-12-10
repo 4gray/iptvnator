@@ -20,6 +20,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     'DB_SEARCH_CONTENT',
     'DB_SEARCH_EPG_PROGRAMS',
+    'DB_GET_CURRENT_EPG_PROGRAMS',
     'DB_GLOBAL_SEARCH',
     'DB_CREATE_PLAYLIST',
     'DB_UPSERT_APP_PLAYLIST',
@@ -211,3 +212,10 @@ export type DbWorkerMessage =
     | DbWorkerPerformanceCancelReceivedMessage
     | DbWorkerSqlStatementsMessage
     | DbWorkerResponseMessage;
+
+/**
+ * Operations the read-only EPG workers accept, and the only ones they do:
+ * their connection cannot write, and the writable worker never serves them.
+ */
+export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
+    new Set(['DB_SEARCH_EPG_PROGRAMS', 'DB_GET_CURRENT_EPG_PROGRAMS']);

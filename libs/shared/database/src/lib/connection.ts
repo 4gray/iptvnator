@@ -41,7 +41,10 @@ import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
-import { registerEpgTimestampFunction } from './epg-time';
+import {
+    registerEpgChannelKeyFoldFunction,
+    registerEpgTimestampFunction,
+} from './epg-time';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
     $client: Database.Database;
@@ -1066,9 +1069,7 @@ export async function initDatabase(
         });
         notifyDatabaseConnectionOpened(sqlite);
         registerEpgTimestampFunction(sqlite);
-        sqlite.function('epg_fold_channel_key', { deterministic: true }, (value) =>
-            typeof value === 'string' ? value.toLowerCase() : null
-        );
+        registerEpgChannelKeyFoldFunction(sqlite);
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {

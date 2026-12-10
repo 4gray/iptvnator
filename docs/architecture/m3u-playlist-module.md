@@ -966,7 +966,8 @@ comparison; applying both doubles the shift.
   `SettingsStore.resolvedEpgOffsetMinutes` themselves.
 - **Clock form** — every "currently airing" decision, so the row picked as
   "now" is the one the UI renders as "now": the batched
-  `GET_CURRENT_PROGRAMS_BATCH` lookup takes an explicit `nowMs`
+  `GET_CURRENT_PROGRAMS_BATCH` lookup (read on a read-only SQLite worker,
+  see [DB worker](sqlite-db-worker.md)) takes an explicit `nowMs`
   (`EpgService` passes its provider clock and tags its 60 s cache with the
   offset; `ChannelListContainerComponent` refetches when the setting changes),
   the channel-list progress bars, `XtreamStore.currentEpgItem`, the Xtream and

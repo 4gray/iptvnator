@@ -39,6 +39,7 @@ import type {
 import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
+    EPG_READ_WORKER_OPERATIONS,
 } from './database-worker.types';
 import {
     getAllCategories,
@@ -73,6 +74,10 @@ import {
     searchEpgPrograms,
     type EpgSearchRequest,
 } from '../database/operations/epg-search.operations';
+import {
+    getCurrentEpgPrograms,
+    type EpgCurrentProgramsRequest,
+} from '../database/operations/epg-current-programs.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -448,8 +453,8 @@ async function executeRequest(
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
-    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
-    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+    const isEpgRead = EPG_READ_WORKER_OPERATIONS.has(message.operation);
+    if (isEpgRead !== (isEpgSearchWorker === true)) {
         throw new Error('Operation sent to the wrong SQLite worker');
     }
 
@@ -698,6 +703,12 @@ async function executeRequest(
             return searchEpgPrograms(
                 getWorkerSqlite(),
                 message.payload as EpgSearchRequest
+            );
+
+        case 'DB_GET_CURRENT_EPG_PROGRAMS':
+            return getCurrentEpgPrograms(
+                db,
+                message.payload as EpgCurrentProgramsRequest
             );
 
         case 'DB_SEARCH_CONTENT': {

@@ -27,7 +27,11 @@ const SLOT_MS = 30 * 60_000;
 const FIRST_SLOT_MS = Date.parse('2026-06-21T12:00:00.000Z');
 
 describe('EpgQueryService single-channel schedule window', () => {
-    const service = new EpgQueryService('[Test EPG]', () => NOW_MS);
+    const service = new EpgQueryService(
+        '[Test EPG]',
+        () => NOW_MS,
+        () => shared.getDatabase()
+    );
     let dataDirectory: string;
 
     function refreshChannel(

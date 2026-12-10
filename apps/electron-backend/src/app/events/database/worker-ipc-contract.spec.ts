@@ -90,6 +90,16 @@ function getLastWorkerRequestCall(): unknown[] {
     ];
 }
 
+/**
+ * Worker operations with no renderer channel of their own: main dispatches
+ * them from another handler. `GET_CURRENT_PROGRAMS_BATCH` resolves manual
+ * channel mappings first; epg-current-programs-read.spec.ts owns its payload.
+ */
+const MAIN_DISPATCHED_OPERATIONS = ['DB_GET_CURRENT_EPG_PROGRAMS'];
+const rendererOperations = DB_WORKER_OPERATIONS.filter(
+    (operation) => !MAIN_DISPATCHED_OPERATIONS.includes(operation)
+);
+
 describe('database worker IPC contract', () => {
     it('flushes parked DOM recovery before native catalog deletion', async () => {
         const event = createIpcEvent();
@@ -210,7 +220,7 @@ describe('database worker IPC contract', () => {
             )
             .sort();
 
-        expect(registeredDbChannels).toEqual([...DB_WORKER_OPERATIONS].sort());
+        expect(registeredDbChannels).toEqual([...rendererOperations].sort());
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
@@ -284,7 +294,7 @@ describe('database worker IPC contract', () => {
     it('covers every worker operation in the payload contract cases', () => {
         expect(
             new Set(workerIpcContractCases.map(({ operation }) => operation))
-        ).toEqual(new Set(DB_WORKER_OPERATIONS));
+        ).toEqual(new Set(rendererOperations));
     });
 
     it('forwards request-scoped worker events only while the renderer exists', async () => {

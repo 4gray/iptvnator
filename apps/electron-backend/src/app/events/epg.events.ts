@@ -13,7 +13,8 @@ import {
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { epgQueryService } from './epg-query.service';
+import { readCurrentProgramsBatch } from './epg-current-programs-read';
+import { epgQueryService } from './epg-query.main';
 import { epgGuideQueryService } from './epg-guide-query.service';
 import { epgWorkerService } from './epg-worker.service';
 import { checkEpgFreshness, handleFetchEpg } from './epg-fetch.service';
@@ -305,7 +306,7 @@ export default class EpgEvents {
         options?: ElectronBridgeCurrentProgramsOptions
     ): Promise<Record<string, EpgProgram | null>> {
         return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            epgQueryService.getCurrentProgramsBatch(resolvedIds, options)
+            readCurrentProgramsBatch(resolvedIds, options)
         );
     }
 
