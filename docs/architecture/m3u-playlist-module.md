@@ -433,6 +433,43 @@ handling. This temporary switch must be removed within two releases after
 shipping; review/removal deadline: 2027-02-09, or the second release, whichever
 comes first. No table/migration changes are part of this optimization.
 
+## M3U document storage (Electron)
+
+On the desktop app an M3U playlist's document (its channels) is stored in
+`playlist_payloads`, one row per playlist, not in `playlists.payload`. SQLite
+rewrites a whole row, overflow pages included, when any column of it changes,
+so with the document in the row every favorite, history or metadata write
+cost as much as rewriting the playlist. Xtream and Stalker documents are
+small and stay in the column, where `json_*` SQL reads and changes them; the
+self-hosted server keeps every document in the column.
+
+- Writers: `writePlaylistRow` / `upsertPlaylistDocument`
+  (`playlist-payload.operations.ts`) write the row and the document in one
+  transaction. Whole-document upserts and the legacy IndexedDB import go
+  through them.
+- Readers: `selectPlaylistRows` and `storedPlaylistPayload` resolve the
+  document from the table first, then the column, so a profile that has not
+  been migrated yet reads the same. Full playlist reads, favorite channel
+  resolution and the M3U global search use them. A new reader of an M3U
+  document must do the same; `playlists.payload` alone is NULL for M3U rows.
+- Startup: `reconcilePlaylistPayloadTable` runs after `initDatabase()` in the
+  main process and moves any document found in an M3U row into the table.
+  Contract and downgrade behavior:
+  [database README](../../libs/shared/database/README.md#upgrade-compatibility-and-migrations).
+
+Measured on synthetic playlists (Apple Silicon, Electron as Node, median),
+with the document in the row and in the table:
+
+| Channels | Document | Favorite write (`DB_MUTATE_M3U_FAVORITES`) | Whole upsert | Whole read |
+| --- | --- | --- | --- | --- |
+| 5,000 | 2.8 MB | 6.8 ms -> 0.08 ms | 5 -> 6 ms | 4 -> 4 ms |
+| 20,000 | 11.4 MB | 25 ms -> 0.10 ms | 27 -> 22 ms | 14 -> 19 ms |
+| 100,000 | 57.3 MB | 194 ms -> 0.07 ms | 106 -> 107 ms | 99 -> 87 ms |
+
+`IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
+documents in the row and skips the move; documents already moved stay
+readable. Remove within two releases.
+
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
 Catalog reads through `PlaylistsService.getPlaylist()` join the per-playlist

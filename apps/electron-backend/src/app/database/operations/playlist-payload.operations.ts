@@ -1,0 +1,84 @@
+import { eq, getTableColumns, sql } from 'drizzle-orm';
+import {
+    playlistConflictUpdate,
+    playlistPayloads,
+    storesPayloadExternally,
+    type PlaylistConflictUpdate,
+} from '@iptvnator/shared/database';
+import * as schema from '@iptvnator/shared/database/schema';
+import type { AppDatabase } from '../database.types';
+
+const { playlists } = schema;
+
+type PlaylistTransaction = Parameters<
+    Parameters<AppDatabase['transaction']>[0]
+>[0];
+
+/**
+ * A playlist's document wherever it is stored: M3U documents live in
+ * `playlist_payloads` (see playlist-payloads-table.ts in the shared
+ * database library), every other document and any M3U one not moved yet
+ * in the `playlists.payload` column. Only valid in a query that joins
+ * `playlist_payloads`, as `selectPlaylistRows` does.
+ */
+export const storedPlaylistPayload = sql<
+    string | null
+>`COALESCE(${playlistPayloads.payload}, ${playlists.payload})`;
+
+/** Whole playlist rows with `payload` resolved from either store. */
+export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {
+    return db
+        .select({
+            ...getTableColumns(playlists),
+            payload: storedPlaylistPayload,
+        })
+        .from(playlists)
+        .leftJoin(
+            playlistPayloads,
+            eq(playlistPayloads.playlistId, playlists.id)
+        );
+}
+
+/**
+ * Inserts or updates one playlist row inside the caller's transaction and
+ * puts its document in the store its type uses. A row that carries no
+ * document leaves the stored one alone.
+ */
+export function writePlaylistRow(
+    tx: PlaylistTransaction,
+    row: schema.NewPlaylist,
+    set: PlaylistConflictUpdate
+): void {
+    const document = typeof row.payload === 'string' ? row.payload : null;
+    const external = document !== null && storesPayloadExternally(row.type);
+    tx.insert(playlists)
+        .values(external ? { ...row, payload: null } : row)
+        .onConflictDoUpdate({
+            target: playlists.id,
+            set: external ? { ...set, payload: null } : set,
+        })
+        .run();
+    if (external) {
+        tx.insert(playlistPayloads)
+            .values({ playlistId: row.id, payload: document })
+            .onConflictDoUpdate({
+                target: playlistPayloads.playlistId,
+                set: { payload: document },
+            })
+            .run();
+    } else if (document !== null) {
+        // The row now holds the document; an older copy must not shadow it.
+        tx.delete(playlistPayloads)
+            .where(eq(playlistPayloads.playlistId, row.id))
+            .run();
+    }
+}
+
+/** A whole-document upsert (see `playlistConflictUpdate`). */
+export function upsertPlaylistDocument(
+    tx: PlaylistTransaction,
+    row: schema.NewPlaylist,
+    playlist: Record<string, unknown>
+): void {
+    writePlaylistRow(tx, row, playlistConflictUpdate(row, playlist));
+}

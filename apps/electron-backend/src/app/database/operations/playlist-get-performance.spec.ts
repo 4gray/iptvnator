@@ -25,7 +25,8 @@ type TestGetPhaseCapture = {
 function createDatabaseMock(rows: unknown[]) {
     const limit = jest.fn().mockResolvedValue(rows);
     const where = jest.fn(() => ({ limit }));
-    const from = jest.fn(() => ({ where }));
+    const leftJoin = jest.fn(() => ({ where }));
+    const from = jest.fn(() => ({ leftJoin }));
     const select = jest.fn(() => ({ from }));
 
     return {

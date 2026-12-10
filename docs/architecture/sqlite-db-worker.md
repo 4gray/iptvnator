@@ -761,6 +761,13 @@ DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
 
+M3U documents are stored in `playlist_payloads`, not in the `playlists` row
+(see "M3U document storage (Electron)" in the M3U contract). Operations that
+need a document select it through `selectPlaylistRows` /
+`storedPlaylistPayload`; operations that change one go through
+`writePlaylistRow`. A write to another `playlists` column of an M3U row no
+longer rewrites the document.
+
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
 requested order, is applied to the latest `playlists.favorites` in one
