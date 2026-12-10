@@ -469,6 +469,21 @@ with the document in the row and in the table:
 | 20,000 | 11.4 MB | 25 ms -> 0.10 ms | 27 -> 22 ms | 14 -> 19 ms |
 | 100,000 | 57.3 MB | 194 ms -> 0.07 ms | 106 -> 107 ms | 99 -> 87 ms |
 
+In the app (`journeys-m3u-favorites`, same machine, p50 of five iterations,
+adding one favorite; "row" is the same build with the kill switch):
+
+| Channels | Write handler | Click to last database call | WAL per mutation |
+| --- | --- | --- | --- |
+| 1,000 | 2.9 -> 2.2 ms | 14.9 -> 13.2 ms | 0.5 MB -> 4 KB |
+| 10,000 | 18.5 -> 8.0 ms | 40.0 -> 29.2 ms | 5.0 MB -> 4 KB |
+| 50,000 | 89.1 -> 33.0 ms | 168.6 -> 104.4 ms | 25.0 MB -> 4 KB |
+| 100,000 | 188.5 -> 70.0 ms | 377.1 -> 224.7 ms | 50.0 MB -> 4 KB |
+
+What remains scales with the playlist because every mutation is followed by
+`DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`, which parses the whole document in
+the worker; the write waits behind such a read. That read is the next
+bottleneck, not the write.
+
 `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
 documents in the row and skips the move; documents already moved stay
 readable. Remove within two releases.

@@ -62,6 +62,9 @@ const launch = (directory: string, variant = variants[0]) =>
             IPTVNATOR_TRACE_IPC: '1',
             IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES:
                 process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] ?? '0',
+            // For an A/B run with M3U documents kept in the playlists row.
+            IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE:
+                process.env['IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE'] ?? '0',
             IPTVNATOR_TRACE_RENDERER_CONSOLE: '0',
         },
     });
