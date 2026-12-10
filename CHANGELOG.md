@@ -21,11 +21,11 @@ IPTVnator 0.26 brings multiview to the desktop player, profiles for everyone in 
 - **Live TV.** In fullscreen, the channel list can switch to a programme timeline that shows what is on now and next for each channel, for M3U playlists with an EPG and for Xtream.
 - **Themes.** A High Contrast theme, seven accent colors on top of any theme, and a System theme that pairs any light theme with any dark one. Inter is now the single typeface for Latin, Cyrillic and Greek.
 - **Playback.** Autoplay continues into the next season, Shuffle plays a random episode, Fit, Fill and Stretch image modes, jump-to-live in Embedded MPV, and a notice when a web player cannot play a video's audio.
-- **Faster and lighter.** Large M3U playlists save watch history without pausing the window, Xtream catalog imports use less memory, guide imports save programmes about twice as fast, and activity sync to a server drains less battery while you watch.
+- **Faster and lighter.** Favorites in very large M3U playlists change instantly and watch history saves without pausing the window, Xtream catalog imports use less memory, guide imports save programmes about twice as fast, and activity sync to a server drains less battery while you watch.
 - **TV apps.** The LG and Samsung TV apps no longer need a home server, keep lists on the TV, show an Up next card and are easier to read from the sofa. Android TV and Fire TV can try an experimental native player.
 - **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel.
 
-The changelog records **62 feature entries, 163 fixes and 18 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
+The changelog records **62 feature entries, 163 fixes and 19 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
 
 [Release blog and screenshots](https://4gray.github.io/iptvnator/blog/v0-26-release-notes/) · [Full changelog](https://github.com/4gray/iptvnator/blob/v0.26.0/CHANGELOG.md#0260-2026-12-10)
 
@@ -278,6 +278,7 @@ The changelog records **62 feature entries, 163 fixes and 18 performance improve
 - **m3u** — Recently viewed channels in M3U playlists now render only the rows on screen, so long histories scroll smoothly. The channel list refreshes "now playing" when the earliest listed programme ends, instead of requesting the whole guide again every minute. Channel logos are no longer reloaded on each refresh. A programme that just ended no longer lingers for up to a minute after its end. ([e119167](https://github.com/4gray/iptvnator/commit/e1191673656986e22a71096a504f59bebbc8d405))
 - **m3u** — Adding, removing and reordering favorites in large local M3U playlists on desktop with the Default profile and synchronization disabled uses less processing and avoids transferring the whole channel catalog between the interface and database. ([765417f](https://github.com/4gray/iptvnator/commit/765417f584dcf9d716b8420eb45717ab9ddfdc27))
 - **m3u** — Switching channels in a large M3U playlist no longer pauses the window while the watch history is saved: the desktop app now stores just the history entry instead of rewriting the whole playlist. ([3a5316f](https://github.com/4gray/iptvnator/commit/3a5316fb9f86099ae11545db01f2a4d4eb401339))
+- **m3u** — Adding or removing a favorite in a very large M3U playlist is now instant on the desktop app. Playlists are converted once at the first start after the update. ([70d51ae](https://github.com/4gray/iptvnator/commit/70d51aedbbb4fdcf0d88b81d3302d3c5ab8a3aeb))
 - **playback** — Built-in playback downloads less code. Only the configured web player is prepared in the background once the workspace has a source. ([7b8a13a](https://github.com/4gray/iptvnator/commit/7b8a13afbb58df872ccf058950e7390fe26f0dde))
 - **dashboard** — Rail scroll arrows on the dashboard and content pages use a solid dark fill instead of blurring the posters behind them, so scrolling a page of rails composites less. Setting `localStorage["ui:rail-chevron-blur"] = "legacy"` brings the blur back for now. ([b6affa4](https://github.com/4gray/iptvnator/commit/b6affa46cc6da4758b00ee6bc265c85b751b1e66))
 - **search** — Global search responds faster on large M3U libraries and finds channels even when thousands of unrelated playlist URLs contain the search term. ([#2353](https://github.com/4gray/iptvnator/pull/2353))
@@ -296,7 +297,7 @@ The changelog records **62 feature entries, 163 fixes and 18 performance improve
 
 </details>
 
-<!-- release-notes-digest: 7139f9b93e730e66d8e750f9fa4e09874b0595f04f5e0baf6d4de1af82b0b475 -->
+<!-- release-notes-digest: 98647a0f2c95bde1fa8076946969339e3cd3862d730c6d9f588d3a3e53842a9d -->
 
 # [0.25.0](https://github.com/4gray/iptvnator/compare/v0.24.0...v0.25.0) (2026-11-08)
 

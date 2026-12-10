@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "7139f9b93e730e66d8e750f9fa4e09874b0595f04f5e0baf6d4de1af82b0b475",
+    "digest": "98647a0f2c95bde1fa8076946969339e3cd3862d730c6d9f588d3a3e53842a9d",
     "changelogPrepared": true
   },
   "entries": [
@@ -1310,6 +1310,23 @@
       "highlight": null,
       "screenshot": null,
       "notePath": ".changes/m3u-dashboard-favorite-refresh.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-faster-favorites-large-playlists.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Adding or removing a favorite in a very large M3U playlist is now instant on\nthe desktop app. Playlists are converted once at the first start after the\nupdate.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "70d51aedbbb4fdcf0d88b81d3302d3c5ab8a3aeb"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-faster-favorites-large-playlists.md",
       "unavailableFields": [
         "pullRequest"
       ]

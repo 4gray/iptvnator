@@ -23,7 +23,7 @@ import StatusPill from '../../components/blog/StatusPill.astro';
 
 IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, everyone in the household can have their own profile, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing.
 
-The changelog records **62 feature entries, 163 fixes and 18 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
+The changelog records **62 feature entries, 163 fixes and 19 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
 
 <ReleaseMeta
     version="v0.26.0"
@@ -192,6 +192,7 @@ The TV apps also keep lists on the TV so they open without downloading again, sh
 
 <StatusPill type="improved" />
 
+- Adding or removing a favorite in a very large M3U playlist is now instant on the desktop app. Playlists are converted once at the first start after the update. ([#2477](https://github.com/4gray/iptvnator/pull/2477))
 - Watching on a server now drains less battery: activity sync no longer piles up one queued update per five seconds of playback while the server is unreachable, and stops rewriting every saved position when nothing changed. Existing backlogs are compacted on the next start. ([#2474](https://github.com/4gray/iptvnator/pull/2474))
 - Switching channels in a large M3U playlist no longer pauses the window while the watch history is saved: the desktop app now stores just the history entry instead of rewriting the whole playlist. ([#2476](https://github.com/4gray/iptvnator/pull/2476))
 - Importing a large Xtream catalog uses less memory and hands the list to the database faster: the desktop app now passes only the details it stores. ([#2473](https://github.com/4gray/iptvnator/pull/2473))
@@ -410,7 +411,7 @@ That is the part worth reading in one sitting. The remaining 163 fixes are below
 </Spoiler>
 
 <Alert type="warning" title="Before updating">
-Please back up your playlists, credentials, URLs, and other important data before installing a new release. This release has no breaking changes. On first launch it adds an EPG channel-name table and new indexes to the local database.
+Please back up your playlists, credentials, URLs, and other important data before installing a new release. This release has no breaking changes. On first launch it adds an EPG channel-name table and new indexes to the local database, and moves each M3U playlist's channels into a separate table, which takes a moment for very large playlists. If you go back to 0.25 afterwards, those M3U playlists show no channels until you refresh them.
 </Alert>
 
 ## Thanks
