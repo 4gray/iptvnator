@@ -761,6 +761,17 @@ DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
 
+`DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
+M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
+requested order, is applied to the latest `playlists.favorites` in one
+synchronous worker transaction using `.run()`. Missing/non-M3U sources and
+invalid requests reject; a failed write rolls back and never reports success.
+The response contains only `_id` and `favorites`. No catalog is selected,
+parsed, serialized or returned by this operation. Existing readers prefer the
+favorites column over stale copies in the payload. Physical storage remains
+unchanged: a growing/shrinking favorites value can still rewrite the large
+SQLite record and generate substantial WAL.
+
 ### Xtream refresh helpers
 
 1. `DB_DELETE_XTREAM_CONTENT`

@@ -45,6 +45,7 @@ export type PlaylistDocumentStore = Pick<
 } & Partial<
         Pick<
             ElectronBridgeApi,
+            | 'dbMutateM3uFavorites'
             | 'dbGetAppPlaylistFavoriteChannels'
             | 'dbGetAppPlaylistMetas'
             | 'dbMigrateAppPlaylists'
@@ -116,6 +117,13 @@ export class PlaylistStorageBackend {
             return this.deferredStore;
         if (this.serverStore) return this.serverStore;
         return this.localDocumentStore();
+    }
+
+    compactM3uFavoritesStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uFavoriteMutations
+            ? this.localDocumentStore()
+            : null;
     }
 
     /** The native local projection, independent of the selected authority. */

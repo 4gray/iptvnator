@@ -97,6 +97,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: playlist,
     },
     {
+        operation: 'DB_MUTATE_M3U_FAVORITES',
+        args: [playlistId, { kind: 'add', url: 'https://streams.example.test/a', channelId: 'legacy' }],
+        payload: { playlistId, mutation: { kind: 'add', url: 'https://streams.example.test/a', channelId: 'legacy' } },
+    },
+    {
         operation: 'DB_UPSERT_APP_PLAYLIST',
         args: [playlist],
         payload: playlist,

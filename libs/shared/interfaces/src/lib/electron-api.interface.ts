@@ -1,3 +1,4 @@
+import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
 import type {
     HostedServerCommand,
     HostedServerStatus,
@@ -1125,6 +1126,12 @@ export interface ElectronBridgeApi {
         connection: { serverUrl: string; username: string; password: string },
         serverTimezone: string
     ) => Promise<{ updated: boolean }>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uFavoritesEnabled?: boolean;
+    dbMutateM3uFavorites?: (
+        playlistId: string,
+        mutation: M3uFavoriteMutation
+    ) => Promise<M3uFavoriteState>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
