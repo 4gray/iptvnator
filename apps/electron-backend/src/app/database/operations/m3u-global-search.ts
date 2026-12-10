@@ -1,6 +1,8 @@
-import { and, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { playlistPayloads } from '@iptvnator/shared/database';
 import { playlists } from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
+import { storedPlaylistPayload } from './playlist-payload.operations';
 import {
     buildCompoundLikePatterns,
     buildLikePatterns,
@@ -43,7 +45,7 @@ function buildM3uPayloadSearchConditions(searchTerm: string, broad: boolean) {
                     return or(
                         ...patterns.map(
                             (pattern) =>
-                                sql`${playlists.payload} LIKE ${pattern} ESCAPE '\\'`
+                                sql`${storedPlaylistPayload} LIKE ${pattern} ESCAPE '\\'`
                         )
                     );
                 })
@@ -57,7 +59,7 @@ function buildM3uPayloadSearchConditions(searchTerm: string, broad: boolean) {
                 : buildM3uPayloadCompoundPatterns(plan.compound);
             const compoundConditions = compoundPatterns.map(
                 (pattern) =>
-                    sql`${playlists.payload} LIKE ${pattern} ESCAPE '\\'`
+                    sql`${storedPlaylistPayload} LIKE ${pattern} ESCAPE '\\'`
             );
             return or(tokenArm, ...compoundConditions);
         })
@@ -76,7 +78,7 @@ export async function* scanM3uSearchCandidates(
     const broad = process.env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'] !== '1';
     const conditions = [
         inArray(playlists.type, [...M3U_PLAYLIST_TYPES]),
-        sql`${playlists.payload} IS NOT NULL`,
+        sql`${storedPlaylistPayload} IS NOT NULL`,
         ...buildM3uPayloadSearchConditions(searchTerm, broad),
     ];
     let after: M3uPlaylistSearchRow | undefined;
@@ -85,9 +87,13 @@ export async function* scanM3uSearchCandidates(
             .select({
                 id: playlists.id,
                 name: playlists.name,
-                payload: playlists.payload,
+                payload: storedPlaylistPayload,
             })
             .from(playlists)
+            .leftJoin(
+                playlistPayloads,
+                eq(playlistPayloads.playlistId, playlists.id)
+            )
             .where(
                 and(
                     ...conditions,

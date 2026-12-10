@@ -13,7 +13,8 @@ import type { AppDatabase } from '../database.types';
 function createPlaylistFavoriteChannelsDbMock(row: unknown | null) {
     const limit = jest.fn().mockResolvedValue(row ? [row] : []);
     const where = jest.fn().mockReturnValue({ limit });
-    const from = jest.fn().mockReturnValue({ where });
+    const leftJoin = jest.fn().mockReturnValue({ where });
+    const from = jest.fn().mockReturnValue({ leftJoin, where });
     const select = jest.fn().mockReturnValue({ from });
 
     return {
@@ -53,7 +54,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
         const statements = [
             ...__databaseConnectionTestHooks.createTableStatements,
             ...__databaseConnectionTestHooks.columnMigrationStatements,
-        ].filter((statement) => /TABLE IF NOT EXISTS playlists\\b|ALTER TABLE playlists\\b/.test(statement));
+        ].filter((statement) => /TABLE IF NOT EXISTS playlist(s|_payloads)\\b|ALTER TABLE playlists\\b/.test(statement));
         for (const statement of statements) {
             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
         }

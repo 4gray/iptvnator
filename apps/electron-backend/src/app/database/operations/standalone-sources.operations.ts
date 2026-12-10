@@ -18,28 +18,38 @@ export function readStandaloneSources(Database: typeof BetterSqlite3) {
         fileMustExist: true,
     });
     try {
-        const table = sqlite
-            .prepare(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='playlists'"
-            )
-            .get();
-        if (!table) return [];
-        return (
-            sqlite.prepare('SELECT * FROM playlists').all() as Record<
-                string,
-                unknown
-            >[]
-        ).map((row) =>
-            parseAppPlaylist(
-                Object.fromEntries(
-                    Object.entries(row).map(([key, value]) => [
-                        key.replace(/_([a-z])/g, (_match, letter: string) =>
-                            letter.toUpperCase()
-                        ),
-                        value,
-                    ])
-                ) as PlaylistRow
-            )
+        const tables = new Set(
+            (
+                sqlite
+                    .prepare(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('playlists', 'playlist_payloads')"
+                    )
+                    .all() as { name: string }[]
+            ).map(({ name }) => name)
+        );
+        if (!tables.has('playlists')) return [];
+        // An M3U document is in `playlist_payloads` once the desktop app has
+        // moved it; profiles of older releases have no such table.
+        const query = tables.has('playlist_payloads')
+            ? `SELECT playlists.*, moved.payload AS moved_payload
+               FROM playlists LEFT JOIN playlist_payloads AS moved
+                 ON moved.playlist_id = playlists.id`
+            : 'SELECT * FROM playlists';
+        return (sqlite.prepare(query).all() as Record<string, unknown>[]).map(
+            ({ moved_payload: moved, ...row }) =>
+                parseAppPlaylist(
+                    Object.fromEntries(
+                        Object.entries({
+                            ...row,
+                            payload: row['payload'] ?? moved,
+                        }).map(([key, value]) => [
+                            key.replace(/_([a-z])/g, (_match, letter: string) =>
+                                letter.toUpperCase()
+                            ),
+                            value,
+                        ])
+                    ) as PlaylistRow
+                )
         );
     } finally {
         sqlite.close();

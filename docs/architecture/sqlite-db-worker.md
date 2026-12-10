@@ -798,9 +798,13 @@ is unavailable or the SQLite playlist migration has not completed.
 `DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
 watch history: it moves the watched channel to the front of
 `playlists.recently_viewed` in one synchronous worker transaction and answers
-with `_id` and `recentlyViewed`. Neither operation selects the payload, but
-SQLite still rewrites the whole row on the update, so their cost grows with
-the playlist (see "Compact native M3U history" in the M3U contract).
+with `_id` and `recentlyViewed`. Neither operation selects the document.
+M3U documents are stored in `playlist_payloads`, not in the `playlists` row
+(see "M3U document storage (Electron)" in the M3U contract). Operations that
+need a document select it through `selectPlaylistRows` /
+`storedPlaylistPayload`; operations that change one go through
+`writePlaylistRow`. A write to another `playlists` column of an M3U row no
+longer rewrites the document.
 
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
