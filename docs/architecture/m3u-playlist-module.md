@@ -2187,7 +2187,12 @@ connection close. A feed with no channels remains an error.
 Temporary storage grows with the serialized feed (in addition to live database
 and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
 The final publication holds the writer transaction for the complete replacement,
-so other writers can wait up to their busy timeout or fail and retry. WAL readers
+so other writers can wait up to their busy timeout or fail and retry. The
+database worker waits 60 s, the main process 5 s (see the SQLite concurrency
+rules in `sqlite-db-worker.md`). `epg_programs` has no full-text index:
+programme search matches substrings with LIKE, and the `epg_programs_fts`
+table earlier releases maintained through triggers was never read, so
+startup drops it. WAL readers
 continue seeing the preceding committed guide. A terminated worker inside the
 transaction rolls it back; once SQLite commits, the new guide is valid. Source
 removal and Clear All still retire generations and await confirmed worker exit
@@ -2196,7 +2201,7 @@ remain serialized by `EpgWorkerService`; do not bypass its shutdown barriers.
 
 `epg-import-atomicity.spec.ts` exercises the real parser worker and native SQLite,
 including a termination barrier after a full publication batch, retry, source
-freshness, archive retention and FTS integrity. `epg-import-atomicity.e2e.ts`
+freshness, and archive retention. `epg-import-atomicity.e2e.ts`
 covers renderer IPC errors, retry and removal during staging. `epg.e2e.ts`
 asserts that Refresh All and Clear All observe staging progress while live rows
 remain unchanged; batch progress must never be used as a live-row-count barrier.

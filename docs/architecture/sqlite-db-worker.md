@@ -858,7 +858,17 @@ Applied now in both the shared connection path and worker-owned connections:
 
 1. `foreign_keys = ON`
 2. `journal_mode = WAL`
-3. `busy_timeout = 5000`
+3. `busy_timeout = 5000`, except the writable database worker, which waits
+   60 s (`database-worker-busy-timeout.ts`). An EPG import publishes a whole
+   guide in one IMMEDIATE transaction, measured at about 6 s of write lock
+   per 500,000 new programmes on an SSD. With 5 s, a favorite, playback
+   position or catalog batch written meanwhile failed with `SQLITE_BUSY`; the
+   worker now waits on its own thread and then writes. While it waits it
+   serves no other request. The main-process connection keeps 5 s because
+   its wait would freeze the window, so main-process writes (download and
+   recording progress) can still fail during a long publication.
+   `IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT=1` restores 5 s; remove the
+   switch after 0.27.
 
 Current sources:
 
