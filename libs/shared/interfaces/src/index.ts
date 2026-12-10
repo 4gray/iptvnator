@@ -143,3 +143,4 @@ export type {
 } from './lib/content-certification';
 
 export * from './lib/m3u-favorite-mutation';
+export * from './lib/m3u-history-mutation';

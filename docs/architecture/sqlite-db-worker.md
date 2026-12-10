@@ -761,6 +761,13 @@ DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
 
+`DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
+watch history: it moves the watched channel to the front of
+`playlists.recently_viewed` in one synchronous worker transaction and answers
+with `_id` and `recentlyViewed`. Neither operation selects the payload, but
+SQLite still rewrites the whole row on the update, so their cost grows with
+the playlist (see "Compact native M3U history" in the M3U contract).
+
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
 requested order, is applied to the latest `playlists.favorites` in one

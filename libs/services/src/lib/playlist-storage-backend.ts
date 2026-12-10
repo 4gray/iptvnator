@@ -46,6 +46,7 @@ export type PlaylistDocumentStore = Pick<
         Pick<
             ElectronBridgeApi,
             | 'dbMutateM3uFavorites'
+            | 'dbTouchM3uHistory'
             | 'dbGetAppPlaylistFavoriteChannels'
             | 'dbGetAppPlaylistMetas'
             | 'dbMigrateAppPlaylists'
@@ -122,6 +123,13 @@ export class PlaylistStorageBackend {
     compactM3uFavoritesStore(): PlaylistDocumentStore | null {
         return this.kind() === 'electron' &&
             this.runtime.supportsM3uFavoriteMutations
+            ? this.localDocumentStore()
+            : null;
+    }
+
+    compactM3uHistoryStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uHistoryMutations
             ? this.localDocumentStore()
             : null;
     }
