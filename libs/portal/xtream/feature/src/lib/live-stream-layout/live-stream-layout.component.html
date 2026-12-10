@@ -369,6 +369,25 @@
     />
 </ng-template>
 
+<ng-template
+    #fullscreenTimeline
+    let-searchTerm="searchTerm"
+    let-open="open"
+    let-close="close"
+>
+    <app-epg-panel-timeline
+        [channels]="panelTimeline.rows()"
+        [searchTerm]="searchTerm()"
+        [activeChannelId]="panelTimeline.activeRowId()"
+        [offsetMinutes]="epgOffsetMinutes()"
+        [loadPrograms]="panelTimeline.loadPrograms"
+        [catchUp]="panelTimeline.catchUp"
+        [open]="open()"
+        (channelActivated)="panelTimeline.activate($event)"
+        (channelCommitted)="panelTimeline.activate($event); close()"
+    />
+</ng-template>
+
 <ng-template #guideNowPlaying>
     <app-epg-guide-now-playing
         [channelName]="guideNowPlayingChannel()"

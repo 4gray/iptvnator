@@ -1,0 +1,80 @@
+@use '../epg-theme' as *;
+
+$ruler-height: 30px;
+
+:host {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    color: $text-primary;
+}
+
+.epg-panel-timeline__ruler {
+    display: flex;
+    flex: 0 0 $ruler-height;
+    border-bottom: 1px solid $line;
+}
+
+.epg-panel-timeline__ruler-spacer {
+    flex: 0 0 var(--epg-guide-channel-col);
+}
+
+.epg-panel-timeline__ticks {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+}
+
+.epg-panel-timeline__tick {
+    position: absolute;
+    top: 8px;
+    padding-left: 6px;
+    border-left: 1px solid $line-strong;
+    font: var(--app-text-2xs) $font-mono;
+    color: $text-tertiary;
+    font-variant-numeric: tabular-nums;
+}
+
+.epg-panel-timeline__viewport {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+}
+
+// Rows sit on the panel's glass, not on the page's opaque content colour;
+// the row's own hover and playing states still paint over this.
+app-epg-guide-row {
+    background: transparent;
+}
+
+.epg-panel-timeline__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--app-space-2);
+    padding: var(--app-space-6) var(--app-space-4);
+    color: $text-secondary;
+    text-align: center;
+}
+
+.epg-panel-timeline__now-clip {
+    position: absolute;
+    left: var(--epg-guide-channel-col);
+    right: 0;
+    top: $ruler-height;
+    bottom: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.epg-panel-timeline__now {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: $accent-live;
+    box-shadow: 0 0 10px color-mix(in srgb, $accent-live 60%, transparent);
+}

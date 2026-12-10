@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Вийти з повноекранного режиму",
             "CHANNEL_LIST": "Список каналів",
             "HIDE_CHANNEL_LIST": "Приховати список каналів",
+            "SHOW_TIMELINE": "Показати таймлайн передач",
+            "SHOW_LIST": "Показати список каналів",
             "EPISODE_LIST": "Список серій",
             "HIDE_EPISODE_LIST": "Приховати список серій",
             "SEARCH_CHANNELS": "Пошук каналів",

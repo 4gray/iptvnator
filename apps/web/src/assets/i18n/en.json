@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Exit fullscreen",
             "CHANNEL_LIST": "Channel list",
             "HIDE_CHANNEL_LIST": "Hide channel list",
+            "SHOW_TIMELINE": "Show programme timeline",
+            "SHOW_LIST": "Show channel list",
             "EPISODE_LIST": "Episode list",
             "HIDE_EPISODE_LIST": "Hide episode list",
             "SEARCH_CHANNELS": "Search channels",

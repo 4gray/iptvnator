@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "全画面表示を終了",
             "CHANNEL_LIST": "チャンネルリスト",
             "HIDE_CHANNEL_LIST": "チャンネルリストを隠す",
+            "SHOW_TIMELINE": "番組タイムラインを表示",
+            "SHOW_LIST": "チャンネル一覧を表示",
             "EPISODE_LIST": "エピソードリスト",
             "HIDE_EPISODE_LIST": "エピソードリストを隠す",
             "SEARCH_CHANNELS": "チャンネルを検索",

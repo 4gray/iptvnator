@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Tam ekrandan çık",
             "CHANNEL_LIST": "Kanal listesi",
             "HIDE_CHANNEL_LIST": "Kanal listesini gizle",
+            "SHOW_TIMELINE": "Program zaman çizelgesini göster",
+            "SHOW_LIST": "Kanal listesini göster",
             "EPISODE_LIST": "Bölüm listesi",
             "HIDE_EPISODE_LIST": "Bölüm listesini gizle",
             "SEARCH_CHANNELS": "Kanal ara",

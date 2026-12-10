@@ -1,0 +1,158 @@
+import { signal } from '@angular/core';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgGuideRowStatus } from '../epg-guide/epg-guide-programs.service';
+import { EpgGuideChannel, EpgGuideWindow } from '../epg-guide/epg-guide-source';
+
+export type PanelTimelineLoad = (
+    window: EpgGuideWindow
+) => Promise<Map<string, EpgProgram[]>>;
+
+/** Rows per request; the M3U programme IPC caps a read at 100 keys. */
+export const PANEL_TIMELINE_LOAD_CHUNK = 100;
+/** Quiet time after a scroll before the visible rows are requested. */
+export const PANEL_TIMELINE_LOAD_DEBOUNCE_MS = 150;
+
+const EMPTY: readonly EpgProgram[] = [];
+
+function hasEpgKey(channel: EpgGuideChannel): boolean {
+    return typeof channel.epgKey === 'string' && channel.epgKey.trim() !== '';
+}
+
+/**
+ * Programme cache of the panel timeline. Only the rows the viewport renders
+ * are ever requested, after a short quiet period, and each row once per
+ * window: scrolling back over loaded rows asks nothing, and rows already
+ * in flight are not asked twice. A new window or source aborts every
+ * request and drops the cache.
+ */
+export class EpgPanelTimelineLoader {
+    private readonly programs = signal<
+        ReadonlyMap<string, readonly EpgProgram[]>
+    >(new Map());
+    private readonly statuses = signal<ReadonlyMap<string, EpgGuideRowStatus>>(
+        new Map()
+    );
+    private scopeKey: unknown = undefined;
+    private readonly requests = new Set<AbortController>();
+    private timer: ReturnType<typeof setTimeout> | null = null;
+
+    constructor(
+        private readonly debounceMs = PANEL_TIMELINE_LOAD_DEBOUNCE_MS
+    ) {}
+
+    programsFor(id: string): readonly EpgProgram[] {
+        return this.programs().get(id) ?? EMPTY;
+    }
+
+    statusFor(id: string): EpgGuideRowStatus {
+        return this.statuses().get(id) ?? 'idle';
+    }
+
+    /**
+     * Ask for the visible `rows` in `range` through `load`. A different
+     * `scopeKey` (window, source or offset) starts from an empty cache.
+     */
+    ensure(
+        rows: readonly EpgGuideChannel[],
+        range: { fromMs: number; toMs: number },
+        load: PanelTimelineLoad,
+        scopeKey: unknown
+    ): void {
+        if (scopeKey !== this.scopeKey) {
+            this.reset();
+            this.scopeKey = scopeKey;
+        }
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = setTimeout(() => {
+            this.timer = null;
+            if (scopeKey !== this.scopeKey) return;
+            void this.run(rows, range, load, scopeKey);
+        }, this.debounceMs);
+    }
+
+    dispose(): void {
+        this.reset();
+        this.scopeKey = undefined;
+    }
+
+    private async run(
+        rows: readonly EpgGuideChannel[],
+        range: { fromMs: number; toMs: number },
+        load: PanelTimelineLoad,
+        scopeKey: unknown
+    ): Promise<void> {
+        const statuses = this.statuses();
+        const unbound = rows.filter(
+            (row) => !hasEpgKey(row) && !statuses.has(row.id)
+        );
+        if (unbound.length) {
+            this.patch(unbound.map((row) => [row.id, 'none'] as const));
+        }
+        const wanted = rows.filter(
+            (row) =>
+                hasEpgKey(row) &&
+                (!statuses.has(row.id) || statuses.get(row.id) === 'idle')
+        );
+        if (!wanted.length) return;
+        const controller = new AbortController();
+        this.requests.add(controller);
+        this.patch(wanted.map((row) => [row.id, 'loading'] as const));
+        for (let i = 0; i < wanted.length; i += PANEL_TIMELINE_LOAD_CHUNK) {
+            const chunk = wanted.slice(i, i + PANEL_TIMELINE_LOAD_CHUNK);
+            let result: Map<string, EpgProgram[]> | null = null;
+            try {
+                result = await load({
+                    channels: chunk,
+                    fromMs: range.fromMs,
+                    toMs: range.toMs,
+                    signal: controller.signal,
+                });
+            } catch {
+                result = null;
+            }
+            if (controller.signal.aborted || scopeKey !== this.scopeKey) {
+                return;
+            }
+            this.store(chunk, result);
+        }
+        this.requests.delete(controller);
+    }
+
+    private store(
+        chunk: readonly EpgGuideChannel[],
+        result: Map<string, EpgProgram[]> | null
+    ): void {
+        const programs = new Map(this.programs());
+        const entries: Array<readonly [string, EpgGuideRowStatus]> = [];
+        for (const row of chunk) {
+            const rowPrograms = result?.get(row.id);
+            if (!result) {
+                entries.push([row.id, 'error']);
+            } else if (rowPrograms === undefined) {
+                entries.push([row.id, 'none']);
+            } else {
+                programs.set(row.id, rowPrograms);
+                entries.push([row.id, 'loaded']);
+            }
+        }
+        this.programs.set(programs);
+        this.patch(entries);
+    }
+
+    private reset(): void {
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
+        for (const request of this.requests) request.abort();
+        this.requests.clear();
+        this.programs.set(new Map());
+        this.statuses.set(new Map());
+    }
+
+    private patch(
+        entries: ReadonlyArray<readonly [string, EpgGuideRowStatus]>
+    ) {
+        const next = new Map(this.statuses());
+        for (const [id, status] of entries) next.set(id, status);
+        this.statuses.set(next);
+    }
+}

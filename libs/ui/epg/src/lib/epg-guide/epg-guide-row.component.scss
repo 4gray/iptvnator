@@ -30,6 +30,9 @@
     left: 0;
     z-index: 2;
     flex: 0 0 var(--epg-guide-channel-col, 232px);
+    // Without this a long channel description widens the cell past the
+    // column and shifts that row's programmes off the time ruler.
+    min-width: 0;
     display: flex;
     box-sizing: border-box;
     background: inherit;

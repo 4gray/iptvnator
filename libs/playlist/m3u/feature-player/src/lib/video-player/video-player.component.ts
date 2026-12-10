@@ -46,6 +46,7 @@ import {
     EpgGuideNowPlayingComponent,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    EpgPanelTimelineComponent,
     EpgTimelineComponent,
     EpgTimelineEmptyReason,
     getTodayEpgDateKey,
@@ -153,6 +154,7 @@ import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.serv
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+import { createM3uPanelTimeline } from './m3u-panel-timeline';
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -211,6 +213,7 @@ function isInsideScrollableRegion(
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
+        EpgPanelTimelineComponent,
         EpgTimelineComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
@@ -336,6 +339,25 @@ export class VideoPlayerComponent
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly guideSource = inject(M3uEpgGuideSourceService);
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    readonly panelTimeline = createM3uPanelTimeline({
+        channels: this.fullscreenPanelChannels,
+        activeChannel: computed(() => this.activeChannel()),
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        guideSource: this.guideSource,
+        store: this.store,
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the panel's channels as a programme timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
@@ -343,11 +365,14 @@ export class VideoPlayerComponent
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
     private readonly visibilityRevision$ = toObservable(
-        computed(() => [
-            this.parentalLock.version?.() ?? 0,
-            this.parentalLock.withholdsEverything?.() ?? false,
-            this.hiddenGroupTitleSet(),
-        ] as const)
+        computed(
+            () =>
+                [
+                    this.parentalLock.version?.() ?? 0,
+                    this.parentalLock.withholdsEverything?.() ?? false,
+                    this.hiddenGroupTitleSet(),
+                ] as const
+        )
     );
 
     /** Rows the guide may show: live channels outside locked or hidden groups. */

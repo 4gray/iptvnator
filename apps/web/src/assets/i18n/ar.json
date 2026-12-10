@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "الخروج من ملء الشاشة",
             "CHANNEL_LIST": "قائمة القنوات",
             "HIDE_CHANNEL_LIST": "إخفاء قائمة القنوات",
+            "SHOW_TIMELINE": "عرض الخط الزمني للبرامج",
+            "SHOW_LIST": "عرض قائمة القنوات",
             "EPISODE_LIST": "قائمة الحلقات",
             "HIDE_EPISODE_LIST": "إخفاء قائمة الحلقات",
             "SEARCH_CHANNELS": "البحث عن القنوات",

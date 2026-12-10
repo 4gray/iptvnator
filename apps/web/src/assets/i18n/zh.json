@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "退出全屏",
             "CHANNEL_LIST": "频道列表",
             "HIDE_CHANNEL_LIST": "隐藏频道列表",
+            "SHOW_TIMELINE": "显示节目时间线",
+            "SHOW_LIST": "显示频道列表",
             "EPISODE_LIST": "剧集列表",
             "HIDE_EPISODE_LIST": "隐藏剧集列表",
             "SEARCH_CHANNELS": "搜索频道",
