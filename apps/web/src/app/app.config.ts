@@ -30,7 +30,6 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { PlaylistEffects, playlistReducer } from '@iptvnator/m3u-state';
 import { NgxIndexedDBModule } from 'ngx-indexed-db';
-import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYER,
@@ -131,10 +130,6 @@ export const appConfig: ApplicationConfig = {
         }),
         importProvidersFrom(
             NgxIndexedDBModule.forRoot(dbConfig),
-            NgxSkeletonLoaderModule.forRoot({
-                animation: 'pulse',
-                loadingText: 'This item is actually loading...',
-            }),
             TranslateModule.forRoot({
                 defaultLanguage: getInitialLanguage(),
                 loader: {
