@@ -138,6 +138,11 @@ import {
     setTmdbMetadata,
 } from '../database/operations/tmdb.operations';
 import {
+    compactDatabase,
+    getDatabaseStorageUsage,
+} from '../database/operations/storage-usage.operations';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
+import {
     clearVodSourcePin,
     getVodSourcePin,
     clearVodSourcePinsForPlaylist,
@@ -995,6 +1000,18 @@ async function executeRequest(
 
         case 'DB_GET_TMDB_CACHE_STATS':
             return getTmdbCacheStats(db);
+
+        case 'DB_GET_STORAGE_USAGE':
+            return getDatabaseStorageUsage(
+                getWorkerSqlite(),
+                getIptvnatorDatabasePath()
+            );
+
+        case 'DB_COMPACT_DATABASE':
+            return compactDatabase(
+                getWorkerSqlite(),
+                getIptvnatorDatabasePath()
+            );
 
         case 'DB_CLEAR_TMDB_METADATA':
             return clearTmdbMetadata(db);
