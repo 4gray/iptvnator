@@ -227,6 +227,14 @@ export class RuntimeCapabilitiesService {
         );
     }
 
+    get supportsM3uHistoryMutations(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uHistoryEnabled'] === true &&
+            this.hasElectronMethod('dbTouchM3uHistory')
+        );
+    }
+
     get supportsSqlite(): boolean {
         return [
             'dbDeleteAllPlaylists',

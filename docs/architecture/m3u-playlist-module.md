@@ -433,6 +433,36 @@ handling. This temporary switch must be removed within two releases after
 shipping; review/removal deadline: 2027-02-09, or the second release, whichever
 comes first. No table/migration changes are part of this optimization.
 
+## Compact native M3U history
+
+`PlaylistsService.addM3uRecentlyViewed` (a channel was opened) follows the
+same rules as compact favorites: it sends the history item alone, the worker
+operation `DB_TOUCH_M3U_HISTORY` reads and writes the `recently_viewed` column
+in one transaction, and the answer is `_id` and `recentlyViewed` only. It joins
+the per-playlist mutation queue and checks the initiating personal scope
+before and after waits. The worker applies `touchM3uRecentlyViewed` from
+`@iptvnator/shared/interfaces`, which matches the `touch` action of
+`mutatePlaylistHistory` for an M3U item; `m3u-history-mutation.spec.ts` in
+`libs/services` compares the two.
+
+The fast path requires `RuntimeCapabilitiesService.supportsM3uHistoryMutations`,
+standalone Electron storage, the Default (`shared`) scope and an inactive
+history sync bridge. Everything else, and the remove/clear actions, keep the
+full read/transform/persist or sync path. A compact write error is surfaced;
+it never retries through another authority.
+
+Measured on synthetic playlists (Apple Silicon): recording one watched channel
+took about 55 / 219 / 1410 ms for 5,000 / 20,000 / 100,000 channels on the
+full path, most of it four structured clones of the playlist across the
+renderer, main and worker. The compact write takes 14 / 52 / 272 ms, all of it
+in the worker. It is not constant: SQLite rewrites the whole row, including
+the `payload` column, when any column of it changes (the same holds for
+compact favorites). Removing that cost means storing the payload outside the
+`playlists` row, which is a schema migration and a separate decision.
+
+`IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY=1` at Electron launch disables the
+capability and restores the full path. Remove within two releases.
+
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
 Catalog reads through `PlaylistsService.getPlaylist()` join the per-playlist
