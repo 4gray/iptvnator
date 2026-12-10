@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Vollbild beenden",
             "CHANNEL_LIST": "Senderliste",
             "HIDE_CHANNEL_LIST": "Senderliste ausblenden",
+            "SHOW_TIMELINE": "Programm-Zeitleiste anzeigen",
+            "SHOW_LIST": "Senderliste anzeigen",
             "EPISODE_LIST": "Episodenliste",
             "HIDE_EPISODE_LIST": "Episodenliste ausblenden",
             "SEARCH_CHANNELS": "Sender suchen",

@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "離開全螢幕",
             "CHANNEL_LIST": "頻道清單",
             "HIDE_CHANNEL_LIST": "隱藏頻道清單",
+            "SHOW_TIMELINE": "顯示節目時間軸",
+            "SHOW_LIST": "顯示頻道列表",
             "EPISODE_LIST": "集數清單",
             "HIDE_EPISODE_LIST": "隱藏集數清單",
             "SEARCH_CHANNELS": "搜尋頻道",

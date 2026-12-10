@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Esci dallo schermo intero",
             "CHANNEL_LIST": "Elenco canali",
             "HIDE_CHANNEL_LIST": "Nascondi l'elenco dei canali",
+            "SHOW_TIMELINE": "Mostra la timeline dei programmi",
+            "SHOW_LIST": "Mostra l’elenco dei canali",
             "EPISODE_LIST": "Elenco episodi",
             "HIDE_EPISODE_LIST": "Nascondi l'elenco degli episodi",
             "SEARCH_CHANNELS": "Cerca canali",

@@ -1,0 +1,70 @@
+<div class="epg-panel-timeline__ruler" aria-hidden="true">
+    <span class="epg-panel-timeline__ruler-spacer"></span>
+    <div class="epg-panel-timeline__ticks">
+        @for (tick of ticks(); track tick.ms) {
+            <span
+                class="epg-panel-timeline__tick"
+                [style.left.px]="tick.leftPx"
+                >{{ tick.ms | date: 'HH:mm' }}</span
+            >
+        }
+    </div>
+</div>
+
+<cdk-virtual-scroll-viewport
+    class="epg-panel-timeline__viewport app-scrollbar"
+    role="grid"
+    data-test-id="epg-panel-timeline"
+    [attr.aria-label]="'EMBEDDED_MPV.PLAYER.CHANNEL_LIST' | translate"
+    [attr.aria-rowcount]="rows().length"
+    [itemSize]="rowHeightPx"
+    [minBufferPx]="rowHeightPx * 4"
+    [maxBufferPx]="rowHeightPx * 8"
+    (keydown)="onKeydown($event)"
+>
+    <app-epg-guide-row
+        *cdkVirtualFor="
+            let channel of rows();
+            trackBy: trackRow;
+            let index = index
+        "
+        [attr.data-panel-row]="index"
+        [attr.aria-rowindex]="index + 1"
+        [channel]="channel"
+        [programs]="loader.programsFor(channel.id)"
+        [status]="loader.statusFor(channel.id)"
+        [axis]="axis()"
+        [hourWidthPx]="hourWidthPx()"
+        [nowMs]="nowMs()"
+        [offsetMinutes]="offsetMinutes()"
+        [catchUp]="catchUp()"
+        [active]="channel.id === activeChannelId()"
+        [rowFocused]="focus()?.row === index"
+        [focusedBlock]="focusedBlockFor(index)"
+        [tabbable]="tabbableRow() === index"
+        [style.height.px]="rowHeightPx"
+        (focusRequested)="focus.set({ row: index, block: $event })"
+        (channelActivated)="activate(channel)"
+        (channelCommitted)="closeRequested.emit()"
+        (detailsRequested)="openDetails(channel, $event)"
+        (watchRequested)="watch(channel, $event)"
+    />
+    @if (rows().length === 0) {
+        <div class="epg-panel-timeline__empty">
+            <mat-icon aria-hidden="true">search_off</mat-icon>
+            <p>
+                {{
+                    'EPG.GUIDE.NO_CHANNELS' | translate: { query: searchTerm() }
+                }}
+            </p>
+        </div>
+    }
+</cdk-virtual-scroll-viewport>
+
+<!-- Clipped to the lanes so it never paints over the channel column. -->
+<div class="epg-panel-timeline__now-clip" aria-hidden="true">
+    <span
+        class="epg-panel-timeline__now"
+        [style.left.px]="nowLeftPx() - channelColumnPx"
+    ></span>
+</div>

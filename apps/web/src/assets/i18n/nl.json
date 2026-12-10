@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Volledig scherm sluiten",
             "CHANNEL_LIST": "Zenderlijst",
             "HIDE_CHANNEL_LIST": "Zenderlijst verbergen",
+            "SHOW_TIMELINE": "Programmatijdlijn tonen",
+            "SHOW_LIST": "Zenderlijst tonen",
             "EPISODE_LIST": "Afleveringenlijst",
             "HIDE_EPISODE_LIST": "Afleveringenlijst verbergen",
             "SEARCH_CHANNELS": "Zenders zoeken",

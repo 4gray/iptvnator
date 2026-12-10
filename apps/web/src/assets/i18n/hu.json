@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "Kilépés a teljes képernyős módból",
             "CHANNEL_LIST": "Csatornalista",
             "HIDE_CHANNEL_LIST": "Csatornalista elrejtése",
+            "SHOW_TIMELINE": "Műsor-idővonal megjelenítése",
+            "SHOW_LIST": "Csatornalista megjelenítése",
             "EPISODE_LIST": "Epizódlista",
             "HIDE_EPISODE_LIST": "Epizódlista elrejtése",
             "SEARCH_CHANNELS": "Csatornák keresése",

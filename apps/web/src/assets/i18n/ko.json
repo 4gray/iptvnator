@@ -1024,6 +1024,8 @@
             "EXIT_FULLSCREEN": "전체 화면 종료",
             "CHANNEL_LIST": "채널 목록",
             "HIDE_CHANNEL_LIST": "채널 목록 숨기기",
+            "SHOW_TIMELINE": "프로그램 타임라인 보기",
+            "SHOW_LIST": "채널 목록 보기",
             "EPISODE_LIST": "에피소드 목록",
             "HIDE_EPISODE_LIST": "에피소드 목록 숨기기",
             "SEARCH_CHANNELS": "채널 검색",
