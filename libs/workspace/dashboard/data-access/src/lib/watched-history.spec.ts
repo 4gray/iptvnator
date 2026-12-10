@@ -318,7 +318,7 @@ describe('watched history', () => {
     it.each([false, true])(
         'resolves episode-keyed Xtream history while preferring its own parent (%s)',
         async (hasOwnParent) => {
-            rows.set([item(42, 'series')]);
+            rows.set([{ ...item(42, 'series'), contentId: 7 }]);
             const foreign = position(42, 100, {
                 contentType: 'episode',
                 seriesXtreamId: 99,
@@ -350,10 +350,13 @@ describe('watched history', () => {
             expect(history.items()).toEqual([
                 expect.objectContaining({ xtreamId: hasOwnParent ? 42 : 99 }),
             ]);
-            if (!hasOwnParent)
+            if (!hasOwnParent) {
                 expect(history.items()[0].uid).toBe(
                     'xtream::demo-a::series:99'
                 );
+                // Favorites resolve the parent, not the episode's content row.
+                expect(history.items()[0].contentId).toBeUndefined();
+            } else expect(history.items()[0].contentId).toBe(7);
             // Remove still names the row that history holds.
             expect(watchedHistoryRow(history.items()[0])).toBe(rows()[0]);
             expect(request.mock.lastCall?.[0][0].seriesId).toBe(

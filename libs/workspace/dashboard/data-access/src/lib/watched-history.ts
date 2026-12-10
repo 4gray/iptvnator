@@ -84,8 +84,13 @@ function seriesShownAs(
     item: UnifiedCollectionItem,
     parentId: number
 ): UnifiedCollectionItem {
-    const shown = {
+    // The row's content ID and identity name the episode; drop them so a
+    // favorite or list resolves the parent series by its provider ID.
+    const shown: UnifiedCollectionItem = {
         ...item,
+        contentId: undefined,
+        favoriteId: undefined,
+        xtreamIdentity: undefined,
         xtreamId: parentId,
         uid: buildXtreamCollectionUid(item.playlistId, 'series', parentId),
     };
