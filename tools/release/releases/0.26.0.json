@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "f1eb4eb7190f4768b106498cbfa7a1f7e036fad67ebce7bab69baa57873e3bb3",
+    "digest": "f76c660ba5c89ceebcf79321bfeb86d6b0543ea3589ef13e5780a3d993a321b7",
     "changelogPrepared": true
   },
   "entries": [
@@ -1992,7 +1992,7 @@
       "commits": [
         "748ff96a008cf55eaaa76fda194cf0a868db869b"
       ],
-      "highlight": null,
+      "highlight": "Household profiles",
       "screenshot": null,
       "notePath": ".changes/profiles-household-profiles.md",
       "unavailableFields": []

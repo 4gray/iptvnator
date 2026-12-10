@@ -1,6 +1,6 @@
 ---
 title: v0.26 - Release Notes
-description: Watch up to four streams at once with multiview, sort favorites into folders and lists, see a programme timeline in fullscreen, and run the LG and Samsung TV apps without a home server.
+description: Watch up to four streams at once with multiview, give everyone in the household their own profile, sort favorites into folders and lists, see a programme timeline in fullscreen, and run the LG and Samsung TV apps without a home server.
 featured: true
 pubDate: 2026-12-10
 author: 4gray
@@ -21,7 +21,7 @@ import Spoiler from '../../components/blog/Spoiler.astro';
 import StatusPill from '../../components/blog/StatusPill.astro';
 
 
-IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing and household profiles.
+IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, everyone in the household can have their own profile, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between. Themes gain a High Contrast option and accent colors, and the self-hosted server learns QR pairing.
 
 The changelog records **62 feature entries, 162 fixes and 15 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
 
@@ -36,6 +36,7 @@ The changelog records **62 feature entries, 162 fixes and 15 performance improve
 <ChangeTable
     rows={[
         { area: 'Multiview', change: 'Two streams side by side or in a floating window, or up to four in Grid and Focus layouts with Embedded MPV.', impact: 'Follow several channels or a match and a film at once' },
+        { area: 'Profiles', change: 'Household profiles on an IPTVnator server, each with its own favorites, recently watched and progress, plus a kids profile.', impact: 'Share one library without mixing up what everyone watches' },
         { area: 'Favorites', change: 'Folders for favorite channels from several sources, and your own lists for movies and series.', impact: 'Keep large favorites collections in order' },
         { area: 'Live TV', change: 'A programme timeline in the fullscreen channel list, for M3U playlists with an EPG and for Xtream.', impact: 'See what is on next without leaving the picture' },
         { area: 'Themes', change: 'A High Contrast theme, seven accent colors and any light/dark pair for System.', impact: 'Make the app easier to read, or simply yours' },
@@ -56,6 +57,12 @@ With **Embedded MPV** as the player on desktop, add a second stream from the pla
 There is always one active window. Click a tile, or its area in the bar under the video, and both sound and controls move there with a brief flash. The stream picker lets you choose from playlists, favorites and recently viewed items, with channel EPG, movie covers and episode progress, and it won't add the same stream twice.
 
 {/* TODO: add the multiview screenshot once captured: ![Multiview grid with four synthetic channels](/iptvnator/blog/v0-26/screenshots/multiview-grid-dark.png) */}
+
+## Household profiles
+
+<StatusPill type="new" />
+
+When you use an IPTVnator server, turn on **Settings → Profiles** to give each person in the household their own profile. Every profile keeps its own favorites, recently watched items and playback progress, so Continue Watching shows what *you* were watching. Choose who is watching at start-up or switch from the rail, give a profile a colour, an emoji or a light PIN, and mark a **kids profile**, which keeps the parental lock on. Each device decides whether to ask at start-up or open the last profile. Thanks to [iacsha](https://github.com/iacsha) for designing and building this feature. ([#2369](https://github.com/4gray/iptvnator/pull/2369), closes [#2224](https://github.com/4gray/iptvnator/issues/2224))
 
 ## Folders and lists for favorites
 
@@ -160,7 +167,6 @@ The TV apps also keep lists on the TV so they open without downloading again, sh
 <StatusPill type="improved" />
 
 - Choose a saved screenshot or photo in the Android QR scanner to pair a device, connect to a library, or approve a TV. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
-- A self-hosted household can now give each person their own profile. Choose one at start-up or from the rail, and each keeps its own favorites, recently watched and progress. A kids profile keeps the parental lock on. ([#2224](https://github.com/4gray/iptvnator/pull/2224), closes [#2224](https://github.com/4gray/iptvnator/issues/2224))
 - Choose Home network, HTTPS, or Cloudflare Tunnel in the desktop server settings. Pair Android devices or browsers using a QR invitation. Cloudflare Tunnel supports a local HTTP origin without a certificate. If the bundled connector or secure storage becomes unavailable, switch to an external connector. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
 - Connect each Cloudflare client from a one-time IPTVnator invitation. Registered devices appear on the host, where you can revoke them individually. A fresh invitation lets a browser reconnect to the library after a voluntary disconnect. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
 - Choose local or HTTPS access before starting the desktop server. HTTPS works with an existing proxy or Cloudflare Tunnel, and supported builds can run a bundled connector. Stop HTTPS separately while home-network access stays available. Share an address with a URL-only QR code. ([#2278](https://github.com/4gray/iptvnator/pull/2278))

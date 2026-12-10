@@ -13,15 +13,16 @@ this marker — see `.changes/README.md`.
 
 # 0.26.0 (2026-12-10)
 
-IPTVnator 0.26 brings multiview to the desktop player, folders and lists for your favorites, a programme timeline in fullscreen, and TV apps that work without a home server.
+IPTVnator 0.26 brings multiview to the desktop player, profiles for everyone in the household, folders and lists for your favorites, a programme timeline in fullscreen, and TV apps that work without a home server.
 
 - **Multiview.** With Embedded MPV, watch two streams side by side or in a floating window, or up to four in Grid and Focus layouts. Click a window to move sound and controls there. Pick streams from playlists, favorites or history, including movies and episodes.
+- **Household profiles.** With an IPTVnator server, give each person their own profile with its own favorites, recently watched and playback progress. Choose who is watching at start-up or switch from the rail; a kids profile keeps the parental lock on. Contributed by [iacsha](https://github.com/iacsha).
 - **Favorites, organized.** Sort favorite channels from several sources into folders, and favorite movies and series into your own lists such as "Watch later". Favorites, Recently Viewed and a new Watched tab now share one header and one menu per poster.
 - **Live TV.** In fullscreen, the channel list can switch to a programme timeline that shows what is on now and next for each channel, for M3U playlists with an EPG and for Xtream. Guide imports save programmes about twice as fast.
 - **Themes.** A High Contrast theme, seven accent colors on top of any theme, and a System theme that pairs any light theme with any dark one. Inter is now the single typeface for Latin, Cyrillic and Greek.
 - **Playback.** Autoplay continues into the next season, Shuffle plays a random episode, Fit, Fill and Stretch image modes, jump-to-live in Embedded MPV, and a notice when a web player cannot play a video's audio.
 - **TV apps.** The LG and Samsung TV apps no longer need a home server, keep lists on the TV, show an Up next card and are easier to read from the sofa. Android TV and Fire TV can try an experimental native player.
-- **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel, and give each person in the household their own profile.
+- **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel.
 
 The changelog records **62 feature entries, 162 fixes and 15 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
 
@@ -290,7 +291,7 @@ The changelog records **62 feature entries, 162 fixes and 15 performance improve
 
 </details>
 
-<!-- release-notes-digest: f1eb4eb7190f4768b106498cbfa7a1f7e036fad67ebce7bab69baa57873e3bb3 -->
+<!-- release-notes-digest: f76c660ba5c89ceebcf79321bfeb86d6b0543ea3589ef13e5780a3d993a321b7 -->
 
 # [0.25.0](https://github.com/4gray/iptvnator/compare/v0.24.0...v0.25.0) (2026-11-08)
 
