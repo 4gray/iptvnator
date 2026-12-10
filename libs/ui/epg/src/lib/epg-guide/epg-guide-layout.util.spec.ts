@@ -126,6 +126,9 @@ describe('epg-guide-layout.util', () => {
         expect(clamped.widthPx).toBe(kept.widthPx - 240);
         expect(clamped.tier).toBe('narrow');
         expect(clamped.block.startMs).toBe(kept.block.startMs);
+        // 10 of the 15 visible minutes have aired, not 70 of 75.
+        expect(kept.nowFillPercent).toBeCloseTo((70 / 75) * 100, 3);
+        expect(clamped.nowFillPercent).toBeCloseTo((10 / 15) * 100, 3);
     });
 
     it('reports "narrow" just above the micro cutoff', () => {

@@ -137,6 +137,25 @@ export function buildGuideRowBlocks(
                 EPG_GUIDE_MIN_BLOCK_WIDTH_PX,
                 item.widthPx + item.leftPx
             );
-            return { ...item, leftPx: 0, widthPx, tier: tierFor(widthPx) };
+            // The on-now fill is measured over the visible part, so its edge
+            // stays on the now line.
+            const visibleMs = item.block.stopMs - axis.startMs;
+            const nowFillPercent =
+                item.block.when === 'now' && visibleMs > 0
+                    ? Math.min(
+                          100,
+                          Math.max(
+                              0,
+                              ((nowMs - axis.startMs) / visibleMs) * 100
+                          )
+                      )
+                    : item.nowFillPercent;
+            return {
+                ...item,
+                leftPx: 0,
+                widthPx,
+                tier: tierFor(widthPx),
+                nowFillPercent,
+            };
         });
 }
