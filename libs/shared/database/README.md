@@ -102,6 +102,10 @@ its worker. Disconnecting returns to the retained standalone database.
 
 ## Upgrade Compatibility And Migrations
 
+The desktop Recently Added query uses the `idx_content_type_added_epoch`
+expression index to compare and sort epoch seconds numerically. Startup creates
+the index for new and existing databases without rewriting catalog rows.
+
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
 The additive migration leaves existing rows with NULL and reads them in
