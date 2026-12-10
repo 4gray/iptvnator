@@ -439,6 +439,26 @@ sometimes only respond to that misspelled action.
 | `inactive:inactive`       | 5005  | 4 each                     | 10        | Disabled       |
 | `<any other>`             | hash  | 6 each                     | 30        | active         |
 
+### Synthetic EPG schedules
+
+Generic live EPG, marketing EPG and `/demo/guide.xml` use
+`generateSyntheticEpg` from `@iptvnator/shared/marketing-fixtures`.
+A channel key and UTC day seed choose fictional shows and varied durations:
+short news bulletins, documentaries, films and football, American football and
+ice-hockey broadcasts with invented teams. Marketing channels use their own
+programme profiles. Channel-specific five-minute phases stagger their starts;
+whole programmes cross UTC midnight and join without gaps or overlaps.
+Overlapping requests retain the same programme IDs and times, independently of
+request order and Faker state. A day seam can shorten its final programme.
+
+Generic Xtream schedules cover two days back and three days forward. Marketing
+Xtream, Stalker and XMLTV share the same schedule for two days back and seven
+days forward. Times are UTC seconds internally; adapters keep each protocol's
+encoding and date-string format. Restart/reset regenerates the current window.
+Dedicated timezone/catch-up regression fixtures, isolated tests with prescribed
+boundaries and locked performance/charset datasets keep their explicit times;
+they exercise specific edge cases or comparable benchmark workloads.
+
 ### `epg:epg` fixture details
 
 This scenario is reserved for Xtream EPG tests:

@@ -12,7 +12,7 @@ describe('marketing live fixtures', () => {
 
         for (const channel of MARKETING_LIVE_CHANNELS) {
             expect(keys.has(channel.categoryKey)).toBe(true);
-            expect(channel.epgTitles.length).toBeGreaterThan(0);
+            expect(channel.epgProgrammes.length).toBeGreaterThan(0);
         }
         expect(new Set(MARKETING_LIVE_CHANNELS.map((c) => c.name)).size).toBe(
             MARKETING_LIVE_CHANNELS.length
