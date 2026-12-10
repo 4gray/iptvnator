@@ -215,7 +215,7 @@ export class CouchResume {
             link: sectionLink(this.doc)?.getAttribute('href') ?? null,
             category,
             channel,
-            id: item && idOf(item),
+            id: item ? idOf(item) : undefined,
         };
     }
 
