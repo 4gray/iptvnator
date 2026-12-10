@@ -12,9 +12,9 @@
       "date": "2026-12-10",
       "tag": "v0.26.0",
       "file": "releases/0.26.0.json",
-      "entryCount": 244,
+      "entryCount": 248,
       "sourceKind": "notes",
-      "sha256": "86a5d4802663aa4e3e233f57b6f0d29ba0439e30dcbfd2e84bb159cbbaaf6280"
+      "sha256": "a73905cc148e95803d957d80b7dc888cc881bf1223b1d9bd2ffdc2cd7f689014"
     },
     {
       "version": "0.25.0",

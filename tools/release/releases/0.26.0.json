@@ -6,7 +6,7 @@
   "tag": "v0.26.0",
   "source": {
     "kind": "notes",
-    "digest": "f76c660ba5c89ceebcf79321bfeb86d6b0543ea3589ef13e5780a3d993a321b7",
+    "digest": "7139f9b93e730e66d8e750f9fa4e09874b0595f04f5e0baf6d4de1af82b0b475",
     "changelogPrepared": true
   },
   "entries": [
@@ -1041,6 +1041,23 @@
       "unavailableFields": []
     },
     {
+      "id": "note:i18n-hu-localization-review-20261210.md",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Hungarian playback, profile, favorites, downloads and source-management labels use clearer, consistent formal wording.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d3e3cf1b8256849e9a725cc99c82ec3e322b93d4"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/i18n-hu-localization-review-20261210.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
       "id": "note:i18n-hungarian-android-server-134-review-20261123.md",
       "type": "fix",
       "area": "i18n",
@@ -1257,6 +1274,23 @@
       "highlight": null,
       "screenshot": null,
       "notePath": ".changes/m3u-compact-favorites.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:m3u-compact-history.md",
+      "type": "perf",
+      "area": "m3u",
+      "body": "Switching channels in a large M3U playlist no longer pauses the window while\nthe watch history is saved: the desktop app now stores just the history entry\ninstead of rewriting the whole playlist.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "3a5316fb9f86099ae11545db01f2a4d4eb401339"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/m3u-compact-history.md",
       "unavailableFields": [
         "pullRequest"
       ]
@@ -2148,6 +2182,23 @@
       "highlight": null,
       "screenshot": null,
       "notePath": ".changes/series-random-episode.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "note:server-activity-sync-battery.md",
+      "type": "perf",
+      "area": "server",
+      "body": "Viewing activity synchronization no longer piles up one queued update per five seconds of playback while the server is unreachable, and stops rewriting and reloading every saved position when nothing changed. Existing backlogs are compacted on the next start. Background CPU use and battery drain drop noticeably while watching.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c0582836f3cc3fe06ed669577d6446e83cdf0968"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/server-activity-sync-battery.md",
       "unavailableFields": [
         "pullRequest"
       ]
@@ -4086,6 +4137,23 @@
       "screenshot": null,
       "notePath": ".changes/xtream-epg-previews-and-details.md",
       "unavailableFields": []
+    },
+    {
+      "id": "note:xtream-lighter-catalog-import.md",
+      "type": "perf",
+      "area": "xtream",
+      "body": "Importing a large Xtream catalog uses less memory and hands the list to the\ndatabase faster: the desktop app now passes only the details it stores instead\nof every field the provider sends.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e19b3b5359e38241e47c1267244071334fd0bf7a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "notePath": ".changes/xtream-lighter-catalog-import.md",
+      "unavailableFields": [
+        "pullRequest"
+      ]
     },
     {
       "id": "note:xtream-live-startup-refresh.md",

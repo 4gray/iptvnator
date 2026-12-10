@@ -18,13 +18,14 @@ IPTVnator 0.26 brings multiview to the desktop player, profiles for everyone in 
 - **Multiview.** With Embedded MPV, watch two streams side by side or in a floating window, or up to four in Grid and Focus layouts. Click a window to move sound and controls there. Pick streams from playlists, favorites or history, including movies and episodes.
 - **Household profiles.** With an IPTVnator server, give each person their own profile with its own favorites, recently watched and playback progress. Choose who is watching at start-up or switch from the rail; a kids profile keeps the parental lock on. Contributed by [iacsha](https://github.com/iacsha).
 - **Favorites, organized.** Sort favorite channels from several sources into folders, and favorite movies and series into your own lists such as "Watch later". Favorites, Recently Viewed and a new Watched tab now share one header and one menu per poster.
-- **Live TV.** In fullscreen, the channel list can switch to a programme timeline that shows what is on now and next for each channel, for M3U playlists with an EPG and for Xtream. Guide imports save programmes about twice as fast.
+- **Live TV.** In fullscreen, the channel list can switch to a programme timeline that shows what is on now and next for each channel, for M3U playlists with an EPG and for Xtream.
 - **Themes.** A High Contrast theme, seven accent colors on top of any theme, and a System theme that pairs any light theme with any dark one. Inter is now the single typeface for Latin, Cyrillic and Greek.
 - **Playback.** Autoplay continues into the next season, Shuffle plays a random episode, Fit, Fill and Stretch image modes, jump-to-live in Embedded MPV, and a notice when a web player cannot play a video's audio.
+- **Faster and lighter.** Large M3U playlists save watch history without pausing the window, Xtream catalog imports use less memory, guide imports save programmes about twice as fast, and activity sync to a server drains less battery while you watch.
 - **TV apps.** The LG and Samsung TV apps no longer need a home server, keep lists on the TV, show an Up next card and are easier to read from the sofa. Android TV and Fire TV can try an experimental native player.
 - **Self-hosted server.** Pair phones, browsers and TVs with a QR code, reach the server over HTTPS or Cloudflare Tunnel.
 
-The changelog records **62 feature entries, 162 fixes and 15 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
+The changelog records **62 feature entries, 163 fixes and 18 performance improvements**. During the development period, **26 GitHub issues were closed as completed**.
 
 [Release blog and screenshots](https://4gray.github.io/iptvnator/blog/v0-26-release-notes/) · [Full changelog](https://github.com/4gray/iptvnator/blob/v0.26.0/CHANGELOG.md#0260-2026-12-10)
 
@@ -144,6 +145,7 @@ The changelog records **62 feature entries, 162 fixes and 15 performance improve
 - **hosted** — Windows device pairing now shows confirmation codes more clearly beside each requesting device and its approval action. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
 - **i18n** — Polishes two Hungarian search messages for Stalker playlists: a playlist-specific search failure and the initial film/series search guidance. Preserves the remaining reviewed translations and all interpolation placeholders. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
 - **i18n** — Hungarian playback, startup refresh, and favorite channel folder labels use clearer, consistent formal wording. ([#2389](https://github.com/4gray/iptvnator/pull/2389))
+- **i18n** — Hungarian playback, profile, favorites, downloads and source-management labels use clearer, consistent formal wording. ([d3e3cf1](https://github.com/4gray/iptvnator/commit/d3e3cf1b8256849e9a725cc99c82ec3e322b93d4))
 - **i18n** — Hungarian settings and connection messages for Android, device pairing, hosted servers, Cloudflare and HTTPS now use clearer, consistent formal wording. Updated labels and warnings reflect current source text while preserving existing translations and placeholders. ([#2333](https://github.com/4gray/iptvnator/pull/2333))
 - **i18n** — Refine 21 of the 32 newly added Hungarian translations for playlist source updates, PWA checks, dialog subtitles and downloads, and correct the previously reviewed keyboard shortcut hint (22 focused changes total). Keep formal Hungarian address, precise domain terminology and unchanged interpolation placeholders. All other Hungarian strings remain untouched; this is a translation-only change. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
 - **i18n** — Hungarian household profile settings, profile selection and PIN prompts use clearer, consistent wording, including accessible action labels and error messages. ([#2357](https://github.com/4gray/iptvnator/pull/2357))
@@ -275,10 +277,13 @@ The changelog records **62 feature entries, 162 fixes and 15 performance improve
 - **m3u** — M3U channel lists now skip background EPG polling, icon-map allocations, and full-list index rebuilds when EPG, recents, or favorites are unused. ([#2377](https://github.com/4gray/iptvnator/pull/2377))
 - **m3u** — Recently viewed channels in M3U playlists now render only the rows on screen, so long histories scroll smoothly. The channel list refreshes "now playing" when the earliest listed programme ends, instead of requesting the whole guide again every minute. Channel logos are no longer reloaded on each refresh. A programme that just ended no longer lingers for up to a minute after its end. ([e119167](https://github.com/4gray/iptvnator/commit/e1191673656986e22a71096a504f59bebbc8d405))
 - **m3u** — Adding, removing and reordering favorites in large local M3U playlists on desktop with the Default profile and synchronization disabled uses less processing and avoids transferring the whole channel catalog between the interface and database. ([765417f](https://github.com/4gray/iptvnator/commit/765417f584dcf9d716b8420eb45717ab9ddfdc27))
+- **m3u** — Switching channels in a large M3U playlist no longer pauses the window while the watch history is saved: the desktop app now stores just the history entry instead of rewriting the whole playlist. ([3a5316f](https://github.com/4gray/iptvnator/commit/3a5316fb9f86099ae11545db01f2a4d4eb401339))
 - **playback** — Built-in playback downloads less code. Only the configured web player is prepared in the background once the workspace has a source. ([7b8a13a](https://github.com/4gray/iptvnator/commit/7b8a13afbb58df872ccf058950e7390fe26f0dde))
 - **dashboard** — Rail scroll arrows on the dashboard and content pages use a solid dark fill instead of blurring the posters behind them, so scrolling a page of rails composites less. Setting `localStorage["ui:rail-chevron-blur"] = "legacy"` brings the blur back for now. ([b6affa4](https://github.com/4gray/iptvnator/commit/b6affa46cc6da4758b00ee6bc265c85b751b1e66))
 - **search** — Global search responds faster on large M3U libraries and finds channels even when thousands of unrelated playlist URLs contain the search term. ([#2353](https://github.com/4gray/iptvnator/pull/2353))
+- **server** — Viewing activity synchronization no longer piles up one queued update per five seconds of playback while the server is unreachable, and stops rewriting and reloading every saved position when nothing changed. Existing backlogs are compacted on the next start. Background CPU use and battery drain drop noticeably while watching. ([c058283](https://github.com/4gray/iptvnator/commit/c0582836f3cc3fe06ed669577d6446e83cdf0968))
 - **tv** — Scrolling through large Xtream movie and series catalogs on TV is smoother because later pages reuse the catalog order. ([#2356](https://github.com/4gray/iptvnator/pull/2356))
+- **xtream** — Importing a large Xtream catalog uses less memory and hands the list to the database faster: the desktop app now passes only the details it stores instead of every field the provider sends. ([e19b3b5](https://github.com/4gray/iptvnator/commit/e19b3b5359e38241e47c1267244071334fd0bf7a))
 
 <details>
 <summary>Internal changes</summary>
@@ -291,7 +296,7 @@ The changelog records **62 feature entries, 162 fixes and 15 performance improve
 
 </details>
 
-<!-- release-notes-digest: f76c660ba5c89ceebcf79321bfeb86d6b0543ea3589ef13e5780a3d993a321b7 -->
+<!-- release-notes-digest: 7139f9b93e730e66d8e750f9fa4e09874b0595f04f5e0baf6d4de1af82b0b475 -->
 
 # [0.25.0](https://github.com/4gray/iptvnator/compare/v0.24.0...v0.25.0) (2026-11-08)
 
