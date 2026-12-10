@@ -281,6 +281,97 @@ describe('SettingsStorageFacade', () => {
         expect(notifications.success).not.toHaveBeenCalled();
     });
 
+    it('asks to retry when the database is busy and reports a broken compaction', async () => {
+        bridge.storageGetUsage.mockResolvedValue(
+            usageOf({ 'db-free': 500 * MB })
+        );
+        bridge.storageCompactDatabase.mockResolvedValueOnce({
+            status: 'busy',
+            beforeBytes: 1,
+            afterBytes: 1,
+        });
+        await facade.load();
+
+        facade.runAction(row('db-free'));
+        await settle();
+        expect(notifications.error).toHaveBeenLastCalledWith(
+            'SETTINGS.STORAGE.COMPACT_BUSY'
+        );
+
+        jest.spyOn(console, 'error').mockImplementation();
+        bridge.storageCompactDatabase.mockRejectedValueOnce(new Error('disk'));
+        facade.runAction(row('db-free'));
+        await settle();
+        expect(notifications.error).toHaveBeenLastCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(facade.busy()).toBeNull();
+    });
+
+    it('reports an image cache that could not be cleared', async () => {
+        bridge.storageGetUsage.mockResolvedValue(
+            usageOf({ 'image-cache': 30 * MB })
+        );
+        bridge.storageClearImageCache.mockResolvedValue({ success: false });
+        await facade.load();
+
+        facade.runAction(row('image-cache'));
+        await settle();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+        expect(facade.busy()).toBeNull();
+    });
+
+    it('reports a clean-up that throws', async () => {
+        bridge.storageGetUsage.mockResolvedValue(usageOf({ epg: 9 * MB }));
+        epg.clearEpgData.mockRejectedValue(new Error('worker'));
+        jest.spyOn(console, 'error').mockImplementation();
+        await facade.load();
+
+        facade.runAction(row('epg'));
+        await settle();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+        expect(facade.busy()).toBeNull();
+    });
+
+    it('opens the data folder and leaves unknown or item-less parts alone', async () => {
+        bridge.storageGetUsage.mockResolvedValue(
+            usageOf({ xtream: 80 * MB, tmdb: 5 * MB, personal: MB })
+        );
+        await facade.load();
+
+        await facade.revealDataDirectory();
+        expect(bridge.storageRevealDataDirectory).toHaveBeenCalledTimes(1);
+        expect(facade.dataDirectory()).toBe('/synthetic/data');
+        expect(facade.freeDiskBytes()).toBe(10 * MB);
+
+        expect(facade.canClearItem(row('tmdb'))).toBe(false);
+        // A catalog whose playlist is gone has nothing to refresh through.
+        facade.clearItem(row('xtream'), {
+            id: 'synthetic-missing',
+            label: 'Synthetic Missing',
+            bytes: 1,
+        });
+        facade.clearItem(row('tmdb'), { id: 'x', label: 'x', bytes: 1 });
+        facade.runAction(row('personal'));
+        await settle();
+
+        expect(dialog.openConfirmDialog).not.toHaveBeenCalled();
+        expect(
+            facade.isItemLocked(row('tmdb'), {
+                id: 'busy-source',
+                label: 'x',
+                bytes: 1,
+            })
+        ).toBe(false);
+    });
+
     it('reports a failed clean-up and never claims freed space', async () => {
         bridge.storageGetUsage.mockResolvedValue(usageOf({ tmdb: 50 * MB }));
         tmdb.clear.mockResolvedValue(null);
