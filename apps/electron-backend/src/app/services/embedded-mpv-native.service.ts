@@ -297,6 +297,10 @@ export class EmbeddedMpvNativeService {
         return this.frameCopyAdapter?.getFrameSource(sessionId) ?? null;
     }
 
+    setFrameVisible(sessionId: string, visible: boolean): void {
+        this.frameCopyAdapter?.setFrameVisible(sessionId, visible);
+    }
+
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {
         if (!this.frameCopyAdapter) {
             this.frameCopyAdapter = new EmbeddedMpvFrameCopyAdapter({
