@@ -85,8 +85,18 @@ describe('storage usage operations', () => {
             INSERT INTO categories (id, playlist_id) VALUES
                 (1, 'synthetic-xtream-a'), (2, 'synthetic-xtream-b');
         `);
-        fill('content', 'category_id, title', "1, 'Synthetic title ' || i", 3000);
-        fill('content', 'category_id, title', "2, 'Synthetic title ' || i", 1000);
+        fill(
+            'content',
+            'category_id, title',
+            "1, 'Synthetic title ' || i",
+            3000
+        );
+        fill(
+            'content',
+            'category_id, title',
+            "2, 'Synthetic title ' || i",
+            1000
+        );
         fill(
             'epg_programs',
             'source_url, title',
@@ -139,6 +149,35 @@ describe('storage usage operations', () => {
         expect(stalker.bytes).toBeLessThan(m3u.bytes / 20);
     });
 
+    it('counts documents moved to playlist_payloads as M3U, not personal data', () => {
+        const before = getDatabaseStorageUsage(sqlite, filePath).parts;
+        const sizeOf = (parts: typeof before, kind: string) =>
+            parts.find((part) => part.kind === kind)?.bytes ?? 0;
+        sqlite.exec(`
+            CREATE TABLE playlist_payloads (
+                playlist_id TEXT PRIMARY KEY REFERENCES playlists (id),
+                payload TEXT NOT NULL
+            );
+            INSERT INTO playlists (id, name, type, payload) VALUES
+                ('synthetic-m3u-moved', 'Synthetic Moved Playlist', 'm3u-file', NULL);
+            INSERT INTO playlist_payloads (playlist_id, payload) VALUES
+                ('synthetic-m3u-moved', '${'y'.repeat(400_000)}');
+        `);
+
+        const after = getDatabaseStorageUsage(sqlite, filePath).parts;
+        const m3u = after.find((part) => part.kind === 'm3u');
+
+        expect(sizeOf(after, 'm3u') - sizeOf(before, 'm3u')).toBeGreaterThan(
+            350_000
+        );
+        expect(
+            sizeOf(after, 'personal') - sizeOf(before, 'personal')
+        ).toBeLessThan(50_000);
+        expect(m3u?.items[0]).toEqual(
+            expect.objectContaining({ id: 'synthetic-m3u-moved' })
+        );
+    });
+
     it('lists guide data per source', () => {
         const epg = partOf('epg');
 
@@ -156,7 +195,10 @@ describe('storage usage operations', () => {
     it('accounts for every byte of the file', () => {
         sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)');
         const result = usage();
-        const measured = result.parts.reduce((sum, item) => sum + item.bytes, 0);
+        const measured = result.parts.reduce(
+            (sum, item) => sum + item.bytes,
+            0
+        );
 
         expect(result.fileBytes).toBe(statSync(filePath).size);
         // Only the split's rounding is left out.

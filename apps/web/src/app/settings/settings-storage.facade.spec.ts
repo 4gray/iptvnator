@@ -225,6 +225,26 @@ describe('SettingsStorageFacade', () => {
         expect(facade.busy()).toBeNull();
     });
 
+    it('reports a failure when the automatic compaction itself breaks', async () => {
+        bridge.storageGetUsage
+            .mockResolvedValueOnce(usageOf({ epg: 100 * MB }))
+            .mockResolvedValue(
+                usageOf({ 'db-free': STORAGE_AUTO_COMPACT_MIN_BYTES })
+            );
+        bridge.storageCompactDatabase.mockRejectedValue(new Error('disk'));
+        jest.spyOn(console, 'error').mockImplementation();
+        await facade.load();
+
+        facade.runAction(row('epg'));
+        await settle();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(facade.busy()).toBeNull();
+    });
+
     it('skips the rewrite when a clean-up freed only a little', async () => {
         bridge.storageGetUsage
             .mockResolvedValueOnce(usageOf({ tmdb: 2 * MB }))

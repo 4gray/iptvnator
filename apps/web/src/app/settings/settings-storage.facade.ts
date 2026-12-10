@@ -203,7 +203,12 @@ export class SettingsStorageFacade {
             if (free >= STORAGE_AUTO_COMPACT_MIN_BYTES) {
                 this.busy.set('compact');
                 const result = await this.compact();
-                if (result && result.status !== 'compacted') {
+                if (!result) {
+                    return this.notifications.error(
+                        'SETTINGS.STORAGE.CLEAR_FAILED'
+                    );
+                }
+                if (result.status !== 'compacted') {
                     return this.reportCompaction(result);
                 }
             }

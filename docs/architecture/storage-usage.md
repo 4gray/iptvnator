@@ -10,7 +10,7 @@ only: the section is hidden unless the preload bridge exposes all four
 | Part          | Source of the number                                   | Action in the section                    |
 | ------------- | ------------------------------------------------------ | ---------------------------------------- |
 | `xtream`      | catalog tables, split per account by row count         | "Clear catalog" per account              |
-| `m3u`         | playlist rows whose payload holds the parsed playlist  | none (delete the playlist instead)       |
+| `m3u`         | playlist rows plus documents in `playlist_payloads`    | none (delete the playlist instead)       |
 | `stalker`     | portal rows; catalogs are not stored                   | none                                     |
 | `epg`         | EPG tables, split per source URL by programme count    | clear all, or one source                 |
 | `tmdb`        | `tmdb_metadata`                                        | clear                                    |

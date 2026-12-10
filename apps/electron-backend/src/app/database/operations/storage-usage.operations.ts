@@ -48,7 +48,9 @@ function pragmaNumber(sqlite: Database.Database, name: string): number {
 export function storagePartOfTable(
     table: string
 ): DatabasePartKind | 'playlists' {
-    if (table === 'playlists') return 'playlists';
+    // Desktop keeps large M3U documents in `playlist_payloads`.
+    if (table === 'playlists' || table === 'playlist_payloads')
+        return 'playlists';
     if (
         table === 'categories' ||
         table === 'content' ||
@@ -137,10 +139,23 @@ export function getDatabaseStorageUsage(
         fileSize(`${filePath}-wal`);
     const tables = measureTables(sqlite);
 
+    const hasExternalPayloads =
+        sqlite
+            .prepare(
+                `SELECT 1 FROM sqlite_schema
+                 WHERE type = 'table' AND name = 'playlist_payloads'`
+            )
+            .all().length > 0;
+    const external = hasExternalPayloads
+        ? `(SELECT LENGTH(CAST(stored.payload AS BLOB))
+            FROM playlist_payloads AS stored
+            WHERE stored.playlist_id = playlists.id)`
+        : 'NULL';
     const playlists = sqlite
         .prepare(
             `SELECT id, name, type,
-                LENGTH(CAST(COALESCE(payload, '') AS BLOB)) AS bytes
+                LENGTH(CAST(COALESCE(payload, '') AS BLOB))
+                    + COALESCE(${external}, 0) AS bytes
              FROM playlists`
         )
         .all() as PlaylistRow[];
@@ -298,7 +313,18 @@ export function compactDatabase(
     sqlite.pragma('temp_store = FILE');
     try {
         sqlite.exec('VACUUM');
-        sqlite.pragma('wal_checkpoint(TRUNCATE)');
+        // A reader holding the WAL makes the checkpoint report busy instead
+        // of throwing; the file is rewritten but the WAL keeps its size.
+        const [checkpoint] = sqlite.pragma('wal_checkpoint(TRUNCATE)') as {
+            busy?: number;
+        }[];
+        if (checkpoint?.busy) {
+            return {
+                status: 'busy',
+                beforeBytes,
+                afterBytes: databaseFileBytes(filePath),
+            };
+        }
     } catch (error) {
         if (!isBusyError(error)) throw error;
         return { status: 'busy', beforeBytes, afterBytes: beforeBytes };
