@@ -1,5 +1,8 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { playlistPayloads } from '@iptvnator/shared/database';
+import {
+    playlistDocumentMeta,
+    playlistPayloads,
+} from '@iptvnator/shared/database';
 import { playlists } from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import { storedPlaylistPayload } from './playlist-payload.operations';
@@ -18,6 +21,11 @@ export interface M3uPlaylistSearchRow {
     id: string;
     name: string;
     payload: string | null;
+    /**
+     * The playlist's `playlist_document_meta`: fields saved without the
+     * channels, which supersede the document's (hidden groups, here).
+     */
+    documentMeta?: string | null;
 }
 
 /**
@@ -88,11 +96,18 @@ export async function* scanM3uSearchCandidates(
                 id: playlists.id,
                 name: playlists.name,
                 payload: storedPlaylistPayload,
+                documentMeta: sql<
+                    string | null
+                >`CASE WHEN ${playlists.payload} IS NULL THEN ${playlistDocumentMeta.meta} END`,
             })
             .from(playlists)
             .leftJoin(
                 playlistPayloads,
                 eq(playlistPayloads.playlistId, playlists.id)
+            )
+            .leftJoin(
+                playlistDocumentMeta,
+                eq(playlistDocumentMeta.playlistId, playlists.id)
             )
             .where(
                 and(

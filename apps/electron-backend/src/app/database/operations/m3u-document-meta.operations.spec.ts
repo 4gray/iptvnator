@@ -6,6 +6,7 @@ import * as schema from '@iptvnator/shared/database/schema';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { AppDatabase } from '../database.types';
+import { globalSearch } from './content.operations';
 import {
     getM3uDocumentMeta,
     saveM3uDocumentMeta,
@@ -172,6 +173,27 @@ describe('M3U document fields without the channels', () => {
         expect(await getAppPlaylistFavoriteChannels(db, 'list')).toEqual([
             expect.objectContaining({ favoriteId: url, channel }),
         ]);
+    });
+
+    it('hides groups saved this way from global search', async () => {
+        await upsertAppPlaylist(db, m3u({ hiddenGroupTitles: [] }));
+        const search = () =>
+            globalSearch(db, 'aurora', ['live'], true, ['m3u']).then((found) =>
+                found.map((result) => result.title)
+            );
+        expect(await search()).toEqual(['Aurora']);
+
+        saveM3uDocumentMeta(db, {
+            ...getM3uDocumentMeta(db, 'list'),
+            hiddenGroupTitles: ['Synthetic'],
+        });
+        expect(await search()).toEqual([]);
+
+        saveM3uDocumentMeta(db, {
+            ...getM3uDocumentMeta(db, 'list'),
+            hiddenGroupTitles: [],
+        });
+        expect(await search()).toEqual(['Aurora']);
     });
 
     it('strips channels a caller passes and never stores them', async () => {
