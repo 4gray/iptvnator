@@ -15,6 +15,7 @@ import {
 import {
     buildTimelineRenderItems,
     TimelineRenderBlock,
+    tierFor,
 } from '../epg-timeline/epg-timeline-render.util';
 
 /** Pixels per hour. */
@@ -66,6 +67,11 @@ export interface EpgGuideRowLayoutOptions {
     readonly nowMs: number;
     readonly offsetMinutes: number;
     readonly canWatch?: (program: EpgProgram) => boolean;
+    /**
+     * Pull a card that began before the axis start in to the lane's left
+     * edge, so its title is readable in a lane that does not scroll back.
+     */
+    readonly clampToStart?: boolean;
 }
 
 /**
@@ -124,5 +130,13 @@ export function buildGuideRowBlocks(
             item.canCatchUp && !canWatch?.(item.block.program)
                 ? { ...item, canCatchUp: false }
                 : item
-        );
+        )
+        .map((item) => {
+            if (!options.clampToStart || item.leftPx >= 0) return item;
+            const widthPx = Math.max(
+                EPG_GUIDE_MIN_BLOCK_WIDTH_PX,
+                item.widthPx + item.leftPx
+            );
+            return { ...item, leftPx: 0, widthPx, tier: tierFor(widthPx) };
+        });
 }

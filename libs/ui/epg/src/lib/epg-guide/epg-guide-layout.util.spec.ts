@@ -105,6 +105,29 @@ describe('epg-guide-layout.util', () => {
         expect(blocks[2].widthPx).toBe(17);
     });
 
+    it('pulls a card that began before the axis to the lane edge on request', () => {
+        const options = {
+            axis,
+            hourWidthPx: EPG_GUIDE_ZOOM_DEFAULT,
+            nowMs: axis.startMs + 10 * 60_000,
+            offsetMinutes: 0,
+        };
+        const crosser = [
+            program(axis.startMs - HOUR, axis.startMs + 15 * 60_000, 'Crosser'),
+        ];
+        const [kept] = buildGuideRowBlocks(crosser, options);
+        const [clamped] = buildGuideRowBlocks(crosser, {
+            ...options,
+            clampToStart: true,
+        });
+
+        expect(kept.leftPx).toBe(-240);
+        expect(clamped.leftPx).toBe(0);
+        expect(clamped.widthPx).toBe(kept.widthPx - 240);
+        expect(clamped.tier).toBe('narrow');
+        expect(clamped.block.startMs).toBe(kept.block.startMs);
+    });
+
     it('reports "narrow" just above the micro cutoff', () => {
         // 15 min at 240px/h = 60px raw, in the [30, 70) "narrow" band.
         const blocks = buildGuideRowBlocks(
