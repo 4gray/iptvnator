@@ -13,7 +13,8 @@ export type PortalCatalogSortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 export interface PortalCatalogPlaylistMeta {
     id: string;
@@ -101,6 +102,7 @@ export interface PortalCatalogFacade<
      * sort options + minimum-rating filter hide themselves in the UI.
      */
     readonly supportsRatingSort?: boolean;
+    readonly supportsProviderOrder?: boolean;
     readonly minRating?: Signal<number | null>;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;

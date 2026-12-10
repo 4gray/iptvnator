@@ -20,7 +20,8 @@ const isValidSortMode = (mode: string | null): mode is PortalCatalogSortMode =>
     mode === 'name-asc' ||
     mode === 'name-desc' ||
     mode === 'rating-desc' ||
-    mode === 'rating-asc';
+    mode === 'rating-asc' ||
+    mode === 'provider';
 
 const isRatingSortMode = (mode: PortalCatalogSortMode): boolean =>
     mode === 'rating-desc' || mode === 'rating-asc';
@@ -63,11 +64,13 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();
 
-        return !this.supportsRatingSort && isRatingSortMode(mode)
-            ? 'date-desc'
-            : mode;
+        return this.supportsSortMode(mode) ? mode : 'date-desc';
     });
     get supportsRatingSort(): boolean {
+        const type = this.contentType();
+        return type === 'vod' || type === 'series';
+    }
+    get supportsProviderOrder(): boolean {
         const type = this.contentType();
         return type === 'vod' || type === 'series';
     }
@@ -148,8 +151,13 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return this.xtreamStore.consumeCatalogScrollState();
     }
 
+    private supportsSortMode(mode: PortalCatalogSortMode): boolean {
+        if (mode === 'provider') return this.supportsProviderOrder;
+        return !isRatingSortMode(mode) || this.supportsRatingSort;
+    }
+
     setContentSortMode(mode: PortalCatalogSortMode): void {
-        if (!this.supportsRatingSort && isRatingSortMode(mode)) {
+        if (!this.supportsSortMode(mode)) {
             return;
         }
 

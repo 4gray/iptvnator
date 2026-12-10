@@ -2091,11 +2091,13 @@
         "SORT_CUSTOM": "ترتيب مخصص",
         "SORT_DATE_DESC": "تاريخ الإضافة (الأحدث أولاً)",
         "SORT_DATE_ASC": "تاريخ الإضافة (الأقدم أولاً)",
+        "SORT_PROVIDER_ORDER": "ترتيب المزود",
         "SORT_NAME_ASC": "الاسم أ-ي",
         "SORT_NAME_DESC": "الاسم ي-أ",
         "SORT_TOP_RATED": "الأعلى تقييماً",
         "SORT_LOWEST_RATED": "الأقل تقييماً أولاً",
         "SORT_CHIP": {
+            "PROVIDER": "المزود",
             "NEWEST": "الأحدث",
             "OLDEST": "الأقدم",
             "TOP_RATED": "الأعلى تقييماً",

@@ -2091,11 +2091,13 @@
         "SORT_CUSTOM": "Egyéni sorrend",
         "SORT_DATE_DESC": "Hozzáadás dátuma (legújabb elöl)",
         "SORT_DATE_ASC": "Hozzáadás dátuma (legrégebbi elöl)",
+        "SORT_PROVIDER_ORDER": "Szolgáltatói sorrend",
         "SORT_NAME_ASC": "Név szerint (A–Z)",
         "SORT_NAME_DESC": "Név szerint (Z–A)",
         "SORT_TOP_RATED": "Legmagasabb értékelés elöl",
         "SORT_LOWEST_RATED": "Legalacsonyabb értékelés elöl",
         "SORT_CHIP": {
+            "PROVIDER": "Szolgáltató",
             "NEWEST": "Legújabb",
             "OLDEST": "Legrégebbi",
             "TOP_RATED": "Legjobbra értékelt",

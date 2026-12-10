@@ -1,5 +1,4 @@
 import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { ContentType } from '../../xtream-state';
 import {
     XtreamCategorySortMode,
     XtreamSelectionItem,
@@ -61,30 +60,34 @@ export const filterByMinRating = (
     });
 };
 
-const getItemDate = (
-    item: XtreamSelectionItem,
-    categoryType: ContentType
-): number => {
-    const value =
-        categoryType === 'series'
-            ? (item.last_modified ?? item.added)
-            : item.added;
-    return parseInt(value ?? '', 10) || 0;
-};
+const getItemDate = (item: XtreamSelectionItem): number =>
+    Number.parseInt(item.added ?? '', 10) || 0;
+
+const compareImportOrder = (
+    a: XtreamSelectionItem,
+    b: XtreamSelectionItem
+): number => Number(a.id) - Number(b.id);
 
 export const sortByMode = (
     items: XtreamSelectionItem[],
     sortMode: XtreamCategorySortMode,
-    categoryType: ContentType
+    sqliteCatalog = false
 ): XtreamSelectionItem[] => {
-    return [...items].sort((a, b) => {
-        if (sortMode === 'date-desc') {
-            return getItemDate(b, categoryType) - getItemDate(a, categoryType);
-        }
-        if (sortMode === 'date-asc') {
-            return getItemDate(a, categoryType) - getItemDate(b, categoryType);
-        }
+    if (sortMode === 'provider') {
+        // SQLite imports assign local IDs in response order. The usual cache
+        // query orders by date, while API-backed catalogs retain array order.
+        return sqliteCatalog ? [...items].sort(compareImportOrder) : items;
+    }
 
+    if (sortMode === 'date-desc' || sortMode === 'date-asc') {
+        const direction = sortMode === 'date-desc' ? -1 : 1;
+        return [...items].sort((a, b) => {
+            const byDate = direction * (getItemDate(a) - getItemDate(b));
+            return byDate || (sqliteCatalog ? compareImportOrder(a, b) : 0);
+        });
+    }
+
+    return [...items].sort((a, b) => {
         if (sortMode === 'rating-desc' || sortMode === 'rating-asc') {
             const ratingA = getNumericRating(a);
             const ratingB = getNumericRating(b);

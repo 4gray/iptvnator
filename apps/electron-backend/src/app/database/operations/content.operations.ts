@@ -18,6 +18,7 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
+    xtreamCatalogEpochSeconds,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -809,11 +810,12 @@ function toXtreamContentValue(
         categoryId,
         title,
         rating: String(source.rating || source.rating_imdb || ''),
-        added: toXtreamRecentlyAddedEpochSeconds(
-            type === 'series'
-                ? source.last_modified || source.added
-                : source.added || source.last_modified
-        ),
+        added:
+            type === 'live'
+                ? toXtreamRecentlyAddedEpochSeconds(
+                      source.added || source.last_modified
+                  )
+                : xtreamCatalogEpochSeconds(source, type === 'series'),
         posterUrl: String(
             source.stream_icon || source.poster || source.cover || ''
         ),

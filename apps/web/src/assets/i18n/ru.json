@@ -2091,11 +2091,13 @@
         "SORT_CUSTOM": "Пользовательский порядок",
         "SORT_DATE_DESC": "Дата добавления (сначала новые)",
         "SORT_DATE_ASC": "Дата добавления (сначала старые)",
+        "SORT_PROVIDER_ORDER": "Порядок провайдера",
         "SORT_NAME_ASC": "Имя (А-Я)",
         "SORT_NAME_DESC": "Имя (Я-А)",
         "SORT_TOP_RATED": "С высоким рейтингом",
         "SORT_LOWEST_RATED": "Сначала с низким рейтингом",
         "SORT_CHIP": {
+            "PROVIDER": "Провайдер",
             "NEWEST": "Новые",
             "OLDEST": "Старые",
             "TOP_RATED": "Высокий рейтинг",

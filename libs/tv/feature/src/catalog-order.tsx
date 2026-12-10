@@ -44,7 +44,7 @@ export function CatalogOrder({
                     }
                 }}
                 options={[
-                    { value: 'recent', label: 'Recently added' },
+                    { value: 'recent', label: 'Date added (latest first)' },
                     { value: 'title', label: 'Title · A–Z' },
                     { value: 'provider', label: 'Provider order' },
                 ]}

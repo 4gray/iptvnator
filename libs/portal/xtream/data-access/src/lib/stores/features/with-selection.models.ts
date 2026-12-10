@@ -7,7 +7,8 @@ export type XtreamCategorySortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 /**
  * First render window of the infinite-scroll catalog grid. Growing the window

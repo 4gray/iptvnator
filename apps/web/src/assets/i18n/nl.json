@@ -2091,11 +2091,13 @@
         "SORT_CUSTOM": "Aangepaste volgorde",
         "SORT_DATE_DESC": "Datum toegevoegd (nieuwste eerst)",
         "SORT_DATE_ASC": "Datum toegevoegd (oudste eerst)",
+        "SORT_PROVIDER_ORDER": "Volgorde van aanbieder",
         "SORT_NAME_ASC": "Naam A-Z",
         "SORT_NAME_DESC": "Naam Z-A",
         "SORT_TOP_RATED": "Hoogst beoordeeld",
         "SORT_LOWEST_RATED": "Laagste beoordeling eerst",
         "SORT_CHIP": {
+            "PROVIDER": "Aanbieder",
             "NEWEST": "Nieuwste",
             "OLDEST": "Oudste",
             "TOP_RATED": "Hoogst beoordeeld",
