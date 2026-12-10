@@ -17,7 +17,7 @@ import {
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { getDatabase } from '../database/connection';
+import type { AppDatabase } from '../database/database.types';
 import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
@@ -51,7 +51,7 @@ interface EpgProgramSelectRow {
     episodeNum: string | null;
 }
 
-type EpgDatabase = Awaited<ReturnType<typeof getDatabase>>;
+type EpgDatabase = AppDatabase;
 type EpgChannelRow = typeof schema.epgChannels.$inferSelect;
 
 /**
@@ -80,7 +80,15 @@ export class EpgQueryService {
     constructor(
         private readonly loggerLabel = '[EPG Events]',
         /** The schedule window's clock; injectable for tests. */
-        private readonly nowMs: () => number = () => Date.now()
+        private readonly nowMs: () => number = () => Date.now(),
+        /**
+         * The connection to read from. Injected, never imported: this class
+         * also runs in the read-only SQLite worker, whose bundle must not
+         * load the main-process connection module (it imports native SQLite
+         * eagerly; see sqlite-db-worker.md, Worker runtime).
+         */
+        private readonly getDb: () => Promise<EpgDatabase> = () =>
+            Promise.reject(new Error('EPG query service has no database'))
     ) {}
 
     async getChannelPrograms(
@@ -88,7 +96,7 @@ export class EpgQueryService {
         options: ElectronBridgeEpgLookupOptions = {}
     ): Promise<EpgProgram[]> {
         try {
-            const db = await getDatabase();
+            const db = await this.getDb();
             let trimmedChannelId = channelId.trim();
             const sourceUrls = this.normalizeSourceUrls(options.sourceUrls);
 
@@ -186,7 +194,13 @@ export class EpgQueryService {
 
     async getCurrentProgramsBatch(
         channelIds: string[],
-        options: { sourceUrls?: string[]; nowMs?: number } = {}
+        options: { sourceUrls?: string[]; nowMs?: number } = {},
+        /**
+         * `throw` hands a failed read to the caller instead of answering
+         * with what was found so far: the read-only worker uses it so main
+         * can repeat the read on its own connection.
+         */
+        onFailure: 'partial' | 'throw' = 'partial'
     ): Promise<Record<string, EpgProgram | null>> {
         const result: Record<string, EpgProgram | null> = {};
         if (!Array.isArray(channelIds) || channelIds.length === 0) {
@@ -205,7 +219,7 @@ export class EpgQueryService {
         }
 
         try {
-            const db = await getDatabase();
+            const db = await this.getDb();
             if (
                 isEpgBatchFastPathEnabled() &&
                 validIds.length > CHANNEL_LOOKUP_CHUNK_SIZE &&
@@ -340,6 +354,7 @@ export class EpgQueryService {
             }
             return result;
         } catch (error) {
+            if (onFailure === 'throw') throw error;
             epgLogger.error(
                 this.loggerLabel,
                 'Error getting batch current programs:',
@@ -354,7 +369,7 @@ export class EpgQueryService {
         programs: never[];
     }> {
         try {
-            const db = await getDatabase();
+            const db = await this.getDb();
             const channels = await db
                 .select({
                     id: schema.epgChannels.id,
@@ -411,7 +426,7 @@ export class EpgQueryService {
             return {};
         }
 
-        const db = await getDatabase();
+        const db = await this.getDb();
         const sourceUrls = this.normalizeSourceUrls(options.sourceUrls);
         const candidates = await this.selectChannelMetadataCandidates(
             db,
@@ -1174,5 +1189,3 @@ export class EpgQueryService {
         }
     }
 }
-
-export const epgQueryService = new EpgQueryService();
