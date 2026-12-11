@@ -658,6 +658,10 @@ std::vector<std::string> buildLinuxMpvArguments(
     arguments.push_back("--input-ipc-server=" + ipcSocketPath);
     arguments.push_back("--vo=gpu,x11");
     arguments.push_back("--gpu-context=x11egl");
+    // mpv decodes in software by default and --no-config skips mpv.conf, so
+    // request the whitelisted GPU decoders explicitly, as Windows and macOS
+    // already do. A `hwdec` line in the session options below still wins.
+    arguments.push_back("--hwdec=auto-safe");
 
     {
         std::lock_guard<std::mutex> lock(session->mutex);
