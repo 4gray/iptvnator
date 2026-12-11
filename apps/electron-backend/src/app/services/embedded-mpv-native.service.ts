@@ -40,6 +40,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
+import { embeddedMpvHlsRedirectMemory } from './embedded-mpv-hls-redirect';
 import { embeddedMpvRecordingTracker } from './embedded-mpv-recording-tracker';
 import {
     createEmbeddedMpvReconnectState,
@@ -219,7 +220,10 @@ export class EmbeddedMpvNativeService {
                 // user's file once the reload plays.
                 session.restoreSubtitleAfterReconnect = true;
             }
-            addon.loadPlayback(sessionId, playback);
+            addon.loadPlayback(
+                sessionId,
+                embeddedMpvHlsRedirectMemory.forReload(sessionId, playback)
+            );
             // Sessions run with keep-open=yes, so EOF on a live stream leaves
             // mpv paused at the end of the old file and a plain loadfile
             // inherits that pause: the reload then buffers, reports
@@ -706,14 +710,27 @@ export class EmbeddedMpvNativeService {
         );
     }
 
-    loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void {
+    /**
+     * `sourcePlayback` is what the user picked when `playback` carries a
+     * resolved HLS redirect target (#1688); reconnects reload the source.
+     */
+    loadPlayback(
+        sessionId: string,
+        playback: ResolvedPortalPlayback,
+        sourcePlayback: ResolvedPortalPlayback = playback
+    ): void {
         this.assertEmbeddedMpvEnabled();
         const addon = this.getAddon();
         const session = this.getRuntimeSession(sessionId);
         session.title = playback.title ?? session.title;
         session.streamUrl = playback.streamUrl ?? session.streamUrl;
         session.updatedAt = new Date().toISOString();
-        this.reconnect.onUserLoad(session.reconnect, playback);
+        this.reconnect.onUserLoad(session.reconnect, sourcePlayback);
+        embeddedMpvHlsRedirectMemory.remember(
+            sessionId,
+            sourcePlayback.streamUrl,
+            playback.streamUrl
+        );
         // A user-driven replacement stops an active recording by design
         // (see "Live Stream Recording"); only an automatic reload restarts it.
         session.lastRecordingStart = null;
@@ -1092,6 +1109,7 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reconnect.cancel(session.reconnect);
+        embeddedMpvHlsRedirectMemory.forget(sessionId);
         session.lastRecordingStart = null;
         session.recordingRunningAtLoss = false;
         session.restartRecordingAfterReconnect = false;

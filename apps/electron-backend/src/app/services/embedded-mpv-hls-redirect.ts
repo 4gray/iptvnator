@@ -87,6 +87,11 @@ function servesHlsPlaylist(response: ValidatedAxiosResponse<unknown>): boolean {
     }
 }
 
+/** Only the headers matter; release the body without reading it. */
+function releaseBody(response: ValidatedAxiosResponse<unknown> | null): void {
+    (response?.data as { destroy?: () => void } | undefined)?.destroy?.();
+}
+
 /**
  * Returns the playback with `streamUrl` replaced by the redirect target when
  * the URL redirects to an HLS playlist, or the same playback object otherwise.
@@ -101,31 +106,43 @@ export async function resolveHlsRedirectForEmbeddedMpv(
         return playback;
     }
 
-    let response: ValidatedAxiosResponse<unknown>;
-    try {
-        response = await request(
-            streamUrl,
-            {
-                method: 'GET',
-                headers: buildHeaders(playback),
-                timeout: HLS_REDIRECT_TIMEOUT_MS,
-                responseType: 'stream',
-                validateStatus: () => true,
-            },
-            {
-                // Same policy as the stream probe: a LAN source is fine, a
-                // public URL redirecting into the LAN is not.
-                allowPrivateNetworks: true,
-                allowPrivateNetworkRedirects: false,
-                pinAllowedPrivateNetworkHosts: true,
-            }
-        );
-    } catch {
+    // One budget for the whole lookup: every redirect hop is its own axios
+    // request, so a per-request timeout alone would restart at each hop.
+    const controller = new AbortController();
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<null>((resolve) => {
+        deadline = setTimeout(() => {
+            controller.abort();
+            resolve(null);
+        }, HLS_REDIRECT_TIMEOUT_MS);
+    });
+    const lookup = request(
+        streamUrl,
+        {
+            method: 'GET',
+            headers: buildHeaders(playback),
+            timeout: HLS_REDIRECT_TIMEOUT_MS,
+            signal: controller.signal,
+            responseType: 'stream',
+            validateStatus: () => true,
+        },
+        {
+            // Same policy as the stream probe: a LAN source is fine, a
+            // public URL redirecting into the LAN is not.
+            allowPrivateNetworks: true,
+            allowPrivateNetworkRedirects: false,
+            pinAllowedPrivateNetworkHosts: true,
+        }
+    ).catch(() => null);
+    const response = await Promise.race([lookup, expired]);
+    clearTimeout(deadline);
+    if (!response) {
+        // A hop that answers after the deadline still releases its body.
+        void lookup.then((late) => releaseBody(late));
         return playback;
     }
 
-    // Only the headers matter; release the body without reading it.
-    (response.data as { destroy?: () => void } | undefined)?.destroy?.();
+    releaseBody(response);
 
     const finalUrl = response.finalUrl;
     if (
@@ -139,3 +156,54 @@ export async function resolveHlsRedirectForEmbeddedMpv(
     }
     return { ...playback, streamUrl: finalUrl };
 }
+
+/**
+ * Automatic reconnects must go back to the URL the user picked: a redirect
+ * target is often a short-lived signed playlist or one CDN edge. The
+ * reconnect coordinator reloads synchronously, so a reload uses the last
+ * resolved target at once and refreshes it in the background from the
+ * original URL; a later attempt then gets a fresh target.
+ */
+export class EmbeddedMpvHlsRedirectMemory {
+    private readonly targets = new Map<
+        string,
+        { sourceUrl: string; targetUrl: string }
+    >();
+
+    constructor(
+        private readonly resolve: (
+            playback: ResolvedPortalPlayback
+        ) => Promise<ResolvedPortalPlayback> = resolveHlsRedirectForEmbeddedMpv
+    ) {}
+
+    remember(sessionId: string, sourceUrl: string, targetUrl: string): void {
+        if (sourceUrl && targetUrl && sourceUrl !== targetUrl) {
+            this.targets.set(sessionId, { sourceUrl, targetUrl });
+        } else {
+            this.targets.delete(sessionId);
+        }
+    }
+
+    forget(sessionId: string): void {
+        this.targets.delete(sessionId);
+    }
+
+    /** `playback` is the user's original playback the reconnect reloads. */
+    forReload(
+        sessionId: string,
+        playback: ResolvedPortalPlayback
+    ): ResolvedPortalPlayback {
+        const entry = this.targets.get(sessionId);
+        if (!entry || entry.sourceUrl !== playback.streamUrl) {
+            return playback;
+        }
+        void this.resolve(playback).then((fresh) => {
+            if (this.targets.get(sessionId) === entry) {
+                entry.targetUrl = fresh.streamUrl;
+            }
+        });
+        return { ...playback, streamUrl: entry.targetUrl };
+    }
+}
+
+export const embeddedMpvHlsRedirectMemory = new EmbeddedMpvHlsRedirectMemory();

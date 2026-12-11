@@ -142,7 +142,7 @@ handleEmbeddedMpv(
             return;
         }
         latestLoadBySession.delete(sessionId);
-        getService().loadPlayback(sessionId, resolved);
+        getService().loadPlayback(sessionId, resolved, playback);
     }
 );
 

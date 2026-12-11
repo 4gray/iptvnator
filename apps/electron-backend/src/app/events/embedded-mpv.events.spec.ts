@@ -98,6 +98,10 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
             {
                 streamUrl: 'https://cdn.example.net/master.m3u8',
                 title: 'Channel',
+            },
+            {
+                streamUrl: 'https://redirect.example.com/channel',
+                title: 'Channel',
             }
         );
     });
@@ -127,6 +131,7 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
         expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledTimes(1);
         expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledWith(
             'zap-session',
+            { streamUrl: 'https://example.com/b', title: 'B' },
             { streamUrl: 'https://example.com/b', title: 'B' }
         );
     });

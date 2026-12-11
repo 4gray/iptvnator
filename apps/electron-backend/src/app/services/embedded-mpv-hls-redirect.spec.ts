@@ -1,5 +1,7 @@
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
+    EmbeddedMpvHlsRedirectMemory,
+    HLS_REDIRECT_TIMEOUT_MS,
     HlsRedirectRequest,
     mayBeHlsPlaylistUrl,
     resolveHlsRedirectForEmbeddedMpv,
@@ -159,5 +161,78 @@ describe('resolveHlsRedirectForEmbeddedMpv', () => {
         );
 
         expect(request).not.toHaveBeenCalled();
+    });
+
+    it('bounds the whole redirect chain by one deadline', async () => {
+        jest.useFakeTimers();
+        try {
+            let signal: AbortSignal | undefined;
+            const destroy = jest.fn();
+            let answerLate: () => void = () => undefined;
+            const hanging: HlsRedirectRequest = (_url, config) =>
+                new Promise((resolve) => {
+                    signal = config.signal as AbortSignal;
+                    answerLate = () =>
+                        resolve({
+                            status: 200,
+                            statusText: 'OK',
+                            headers: {},
+                            config: {} as never,
+                            data: { destroy },
+                            finalUrl: FINAL,
+                        });
+                });
+            const input = playback();
+
+            const pending = resolveHlsRedirectForEmbeddedMpv(input, hanging);
+            await jest.advanceTimersByTimeAsync(HLS_REDIRECT_TIMEOUT_MS);
+
+            expect(await pending).toBe(input);
+            expect(signal?.aborted).toBe(true);
+
+            answerLate();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(destroy).toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});
+
+describe('EmbeddedMpvHlsRedirectMemory', () => {
+    it('reloads the last target and refreshes it from the original URL', async () => {
+        const fresh = 'https://cdn.example.net/live/42/master.m3u8?token=new';
+        const resolve = jest.fn(async (input: ResolvedPortalPlayback) => ({
+            ...input,
+            streamUrl: fresh,
+        }));
+        const memory = new EmbeddedMpvHlsRedirectMemory(resolve);
+        memory.remember('s1', ORIGINAL, FINAL);
+
+        const first = memory.forReload('s1', playback({ startTime: 30 }));
+        expect(first).toEqual(
+            expect.objectContaining({ streamUrl: FINAL, startTime: 30 })
+        );
+        expect(resolve).toHaveBeenCalledWith(
+            expect.objectContaining({ streamUrl: ORIGINAL })
+        );
+
+        await Promise.resolve();
+        expect(memory.forReload('s1', playback()).streamUrl).toBe(fresh);
+    });
+
+    it('leaves playback without a remembered redirect untouched', () => {
+        const resolve = jest.fn();
+        const memory = new EmbeddedMpvHlsRedirectMemory(resolve);
+        const input = playback();
+
+        expect(memory.forReload('s1', input)).toBe(input);
+        memory.remember('s1', ORIGINAL, ORIGINAL);
+        expect(memory.forReload('s1', input)).toBe(input);
+        memory.remember('s1', ORIGINAL, FINAL);
+        memory.forget('s1');
+        expect(memory.forReload('s1', input)).toBe(input);
+        expect(resolve).not.toHaveBeenCalled();
     });
 });
