@@ -253,9 +253,11 @@ blocked live playback that VLC and MPV handle (#622).
 `playback-cors-scope.service.ts` adds only that header, only to responses that
 belong to the selected stream, with `webSecurity` left on:
 
-- the scope is set by every `set-user-agent` call that carries a stream URL
-  (each built-in playback and its release), owned by the calling
-  `webContents`, and replaced, with all grants, by the next one
+- the scope is set by every `set-user-agent` call that carries a stream URL,
+  owned by the calling `webContents`, and replaced, with all grants, by the
+  next one; `ElectronStreamHeadersService.clear()` passes an explicit
+  `release` flag (a release has no headers, just like a playback without
+  custom headers), which drops the grant when it still belongs to that URL
 - a request is admitted only when it is a `GET` with an `Origin` header and
   resource type `xhr`, `media` or `other`, and its URL equals the stream URL
   or sits in the directory of an HLS playlist an admitted request loaded

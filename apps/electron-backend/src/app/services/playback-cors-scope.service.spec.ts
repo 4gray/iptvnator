@@ -189,6 +189,17 @@ describe('playback CORS scope', () => {
         expect(receive(2, STREAM)).toBeUndefined();
     });
 
+    it('drops the grant when its own playback is released', () => {
+        scopeModule.setPlaybackCorsScope(STREAM, 7);
+        scopeModule.releasePlaybackCorsScope(PLAYLIST);
+        send(1, STREAM);
+        expect(receive(1, STREAM)).not.toBeUndefined();
+
+        scopeModule.releasePlaybackCorsScope(STREAM);
+        send(2, STREAM);
+        expect(receive(2, STREAM)).toBeUndefined();
+    });
+
     it('stops treating a completed request id as admitted', () => {
         scopeModule.setPlaybackCorsScope(STREAM, 7);
         send(1, STREAM);

@@ -85,8 +85,12 @@ export function setPlaybackCorsScope(
         : null;
 }
 
-export function clearPlaybackCorsScope(): void {
-    setPlaybackCorsScope(null);
+/** Drops the grant when the playback that owned `streamUrl` ends. */
+export function releasePlaybackCorsScope(streamUrl: string): void {
+    const url = parseHttpUrl(streamUrl);
+    if (scope && url && scope.streamUrl === url.href) {
+        setPlaybackCorsScope(null);
+    }
 }
 
 /**

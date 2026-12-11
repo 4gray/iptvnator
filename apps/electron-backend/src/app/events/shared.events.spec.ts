@@ -86,4 +86,17 @@ describe('set-user-agent IPC', () => {
             Authorization: 'Bearer synthetic',
         });
     });
+
+    it('points the CORS grant at a played stream and drops it on release', async () => {
+        const cors = await import('../services/playback-cors-scope.service');
+        const setScope = jest.spyOn(cors, 'setPlaybackCorsScope');
+        const releaseScope = jest.spyOn(cors, 'releasePlaybackCorsScope');
+
+        invoke({ sender: { id: 3 } }, undefined, undefined, stream);
+        expect(setScope).toHaveBeenCalledWith(stream, 3);
+
+        invoke({}, undefined, undefined, stream, undefined, undefined, true);
+        expect(releaseScope).toHaveBeenCalledWith(stream);
+        expect(setScope).toHaveBeenCalledTimes(1);
+    });
 });

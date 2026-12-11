@@ -3,7 +3,10 @@ import {
     configureRequestHeaderOverride,
     type StreamCredentialHeaders,
 } from '../services/request-header-overrides.service';
-import { setPlaybackCorsScope } from '../services/playback-cors-scope.service';
+import {
+    releasePlaybackCorsScope,
+    setPlaybackCorsScope,
+} from '../services/playback-cors-scope.service';
 
 export default class SharedEvents {
     static bootstrapSharedEvents(): Electron.IpcMain {
@@ -26,11 +29,13 @@ function sanitizeCredentials(value: unknown): StreamCredentialHeaders | null {
 
 ipcMain.handle(
     'set-user-agent',
-    (event, userAgent, referer, scopeUrl, credentials, origin) => {
-        // Every built-in playback (and its release) configures a scoped
-        // override for its stream URL; the CORS grant follows that URL.
+    (event, userAgent, referer, scopeUrl, credentials, origin, release) => {
+        // Every built-in playback configures a scoped override for its
+        // stream URL, and the CORS grant follows that URL. A release cannot
+        // be told apart by its missing headers, so it is flagged explicitly.
         if (typeof scopeUrl === 'string') {
-            setPlaybackCorsScope(scopeUrl, event.sender?.id);
+            if (release === true) releasePlaybackCorsScope(scopeUrl);
+            else setPlaybackCorsScope(scopeUrl, event.sender?.id);
         }
         setUserAgent(
             userAgent,
