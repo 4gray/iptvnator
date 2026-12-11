@@ -30,6 +30,17 @@ export interface FrameCopyHelperSpawnPlan {
     width: number;
 }
 
+/**
+ * `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE=1` switches the helper from
+ * viewport-size rendering to video-size rendering. Experimental energy
+ * prototype; see "Frame-Copy Engine" in docs/architecture/embedded-mpv-native.md.
+ */
+export function isFrameCopyVideoSizeRenderingEnabled(
+    environment: NodeJS.ProcessEnv
+): boolean {
+    return environment.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE === '1';
+}
+
 export function resolveFrameCopyHelperSpawn(
     request: FrameCopyHelperSpawnRequest
 ): FrameCopyHelperSpawnPlan {
@@ -64,6 +75,11 @@ export function resolveFrameCopyHelperSpawn(
         // Session options follow as the first stdin line (see
         // buildMpvOptionsPreamble), never as arguments `ps` could read.
         '--mpv-options-stdin',
+        // Experimental, off by default: render at the video's own size
+        // (capped at the viewport) and let the canvas scale it up.
+        ...(isFrameCopyVideoSizeRenderingEnabled(process.env)
+            ? ['--render-at-video-size']
+            : []),
     ];
 
     if (process.platform !== 'linux') {

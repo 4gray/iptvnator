@@ -76,6 +76,22 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written[0]).toBe('mpv-options\n');
     });
 
+    it('asks the helper for video-size rendering only when the switch is on', () => {
+        process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE = '1';
+        try {
+            createSession();
+        } finally {
+            delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+        }
+        expect(spawnMock.mock.calls[0][1].at(-1)).toBe(
+            '--render-at-video-size'
+        );
+        createSession();
+        expect(spawnMock.mock.calls[1][1]).not.toContain(
+            '--render-at-video-size'
+        );
+    });
+
     it('waits for native completion before confirming a volume change', async () => {
         const id = createSession();
         const finished = jest.fn();

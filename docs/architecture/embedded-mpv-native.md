@@ -442,6 +442,25 @@ generation when it changes — letterbox bars are never baked into frames,
 frames stay as small as possible, and the canvas letterboxes with a
 transparent canvas over a black video viewport in both windowed and
 fullscreen mode. Snapshots carry `videoWidth`/`videoHeight`.
+
+Video-size rendering (experimental, off by default, pending a maintainer
+decision): `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE=1` makes the adapter
+spawn the helper with `--render-at-video-size`. The aspect-fit is then capped
+at the video's own `dwidth`/`dheight`, so a 1080p stream in a 3024x1700
+viewport travels through the ring, the frame reader and the texture upload
+as 1920x1080 instead of 3022x1700, and the canvas (`object-fit: contain`,
+sized to the frame by the pump) is scaled up by the Chromium compositor with
+bilinear filtering instead of mpv's scaler. Crop/Stretch keep the viewport
+shape and shrink it by `min(1, max(dwidth/viewportWidth,
+dheight/viewportHeight))`, so neither axis drops below the video's pixel
+count. Viewports already smaller than the video (multiview tiles, small
+windows) and videos larger than the viewport render exactly as before.
+Behaviour that changes with the switch: subtitles and the OSD are rasterised
+by mpv at the frame size and are upscaled with the picture, so they are
+softer on large viewports; mpv's upscaler (`scale`, sigmoid upscaling) no
+longer applies; bars and other fit geometry are unchanged. The sizing rule
+is tested against the real `computeRenderSizeLocked` source in
+`embedded-mpv-video-fit-native.spec.ts`.
 `IPTVNATOR_EMBEDDED_MPV_AUDIO_DELAY=<seconds>` passes through to mpv's
 `audio-delay` for lip-sync tuning until a calibration flow exists.
 
