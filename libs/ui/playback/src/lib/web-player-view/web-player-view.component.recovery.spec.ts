@@ -1,4 +1,5 @@
 import { STREAM_HEAD_READER } from './stream-head-reader';
+import type { StreamHead, StreamHeadReader } from './stream-head';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
     ComponentFixture,
@@ -50,6 +51,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
     const storedSettings = { player: VideoPlayer.VideoJs };
+    let sniffReader: StreamHeadReader = async () => null;
     const storage = {
         get: jest.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
@@ -101,9 +103,18 @@ describe('WebPlayerViewComponent recovery integration', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
-                // These specs pin the first failure's diagnostic; engine
-                // sniffing has its own spec.
-                { provide: STREAM_HEAD_READER, useValue: null },
+                // These specs pin the first failure's diagnostic; only the
+                // "[engine sniff]" cases below read the stream.
+                {
+                    provide: STREAM_HEAD_READER,
+                    useFactory: (): StreamHeadReader | null =>
+                        expect
+                            .getState()
+                            .currentTestName?.includes('[engine sniff]')
+                            ? (playback, signal) =>
+                                  sniffReader(playback, signal)
+                            : null,
+                },
                 { provide: StorageMap, useValue: storage },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {
@@ -160,6 +171,69 @@ describe('WebPlayerViewComponent recovery integration', () => {
     });
 
     afterEach(() => fixture.destroy());
+
+    describe('[engine sniff]', () => {
+        const extensionless = 'https://example.com/live/user/pass/1';
+        let answer: (head: StreamHead | null) => void;
+
+        beforeEach(() => {
+            sniffReader = jest.fn(
+                () => new Promise<StreamHead | null>((done) => (answer = done))
+            );
+        });
+
+        function unsupportedContainer(): PlaybackDiagnostic {
+            return {
+                ...mediaIssue('videojs'),
+                code: PlaybackDiagnosticCode.UnsupportedContainer,
+                source: PlaybackDiagnosticSource.MpegTs,
+                sourceUrl: extensionless,
+                container: 'mp2t',
+                mimeType: 'video/mp2t',
+            };
+        }
+
+        it('restarts Video.js with the engine the stream bytes name', async () => {
+            setPlayback({ streamUrl: extensionless, isLive: true });
+            await render();
+            expect(vjs().options().sources?.[0]?.type).toBe('video/mp2t');
+
+            vjs().playbackIssue.emit(unsupportedContainer());
+            fixture.detectChanges();
+            expect(sniffReader).toHaveBeenCalledTimes(1);
+            expect(query('playback-diagnostic-banner')).toBeNull();
+
+            answer({ head: new TextEncoder().encode('#EXTM3U\n') });
+            await render();
+            await render();
+
+            expect(vjs().options().sources?.[0]).toEqual({
+                src: extensionless,
+                type: 'application/x-mpegURL',
+            });
+            expect(query('playback-diagnostic-banner')).toBeNull();
+        });
+
+        it('shows the original diagnostic when the bytes confirm the engine', async () => {
+            setPlayback({ streamUrl: extensionless, isLive: true });
+            await render();
+            const player = vjs();
+
+            player.playbackIssue.emit(unsupportedContainer());
+            fixture.detectChanges();
+            expect(query('playback-diagnostic-banner')).toBeNull();
+
+            const ts = new Uint8Array(188 * 3);
+            ts[0] = ts[188] = ts[376] = 0x47;
+            answer({ head: ts });
+            await render();
+            await render();
+
+            expect(vjs()).toBe(player);
+            expect(query('playback-diagnostic-banner')).not.toBeNull();
+            expect(sniffReader).toHaveBeenCalledTimes(1);
+        });
+    });
 
     it('ranks HTML5, MPV, then VLC for a fatal Video.js HLS media failure', async () => {
         await render();
