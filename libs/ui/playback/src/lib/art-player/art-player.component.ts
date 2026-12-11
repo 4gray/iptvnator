@@ -39,6 +39,7 @@ import {
 import { ArtPlayerSourceSession } from './art-player-source-session';
 import { ArtPlayerVideoSession } from './art-player-video-session';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugArtPlayer = createDevLogger('ArtPlayer');
 
@@ -81,7 +82,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     readonly nextEpisodeRequested = output<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     readonly playerRoot = viewChild<ElementRef<HTMLElement>>('playerRoot');
     private readonly artplayerContainer =
         viewChild.required<ElementRef<HTMLDivElement>>('artplayer');

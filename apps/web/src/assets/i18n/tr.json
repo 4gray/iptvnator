@@ -5,6 +5,25 @@
         "CROP": "Kırp",
         "STRETCH": "Uzat"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Renk ve parlaklık",
+        "ORIGINAL": "Orijinal",
+        "BRIGHTNESS": "Parlaklık",
+        "CONTRAST": "Kontrast",
+        "SATURATION": "Doygunluk",
+        "GAMMA": "Gama",
+        "HUE": "Renk tonu",
+        "MORE": "Daha fazla",
+        "LESS": "Daha az",
+        "COMPARE": "Karşılaştır",
+        "COMPARE_HINT": "Orijinal görüntüyü görmek için basılı tutun",
+        "RESET_ALL": "Tümünü sıfırla",
+        "RESET_ONE": "{{name}} sıfırla",
+        "SCOPE_NOTE": "Tüm kanallara ve oynatıcılara uygulanır, yeniden başlatmadan sonra korunur.",
+        "BACK": "Ayarlara dön",
+        "SETTINGS_DESCRIPTION": "Parlaklık, kontrast, doygunluk, gama ve renk tonu. Oynatıcıda değiştirin: Ayarlar, Renk ve parlaklık.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma ve hue oynatıcıdaki Renk ve parlaklık bölümünden ayarlanır ve bu satırların önüne geçer."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Çoklu görünüm",
         "ADD_STREAM": "Yayın ekle",

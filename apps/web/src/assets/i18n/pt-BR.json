@@ -5,6 +5,25 @@
         "CROP": "Cortar",
         "STRETCH": "Esticar"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Cor e brilho",
+        "ORIGINAL": "Original",
+        "BRIGHTNESS": "Brilho",
+        "CONTRAST": "Contraste",
+        "SATURATION": "Saturação",
+        "GAMMA": "Gama",
+        "HUE": "Matiz",
+        "MORE": "Mais",
+        "LESS": "Menos",
+        "COMPARE": "Comparar",
+        "COMPARE_HINT": "Segure para ver a imagem original",
+        "RESET_ALL": "Redefinir tudo",
+        "RESET_ONE": "Redefinir {{name}}",
+        "SCOPE_NOTE": "Vale para todos os canais e players e é mantido após reiniciar.",
+        "BACK": "Voltar às configurações",
+        "SETTINGS_DESCRIPTION": "Brilho, contraste, saturação, gama e matiz. Altere no player: Configurações, Cor e brilho.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma e hue são definidos no player em Cor e brilho, que tem prioridade sobre estas linhas."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Visualização múltipla",
         "ADD_STREAM": "Adicionar transmissão",

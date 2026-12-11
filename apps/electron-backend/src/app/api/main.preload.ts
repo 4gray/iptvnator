@@ -64,6 +64,7 @@ import type {
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
+    PlayerPictureAdjustments,
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
     ElectronBridgeApi,
@@ -663,14 +664,16 @@ const electronApi: ElectronBridgeApi = {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        picture?: PlayerPictureAdjustments
     ): Promise<EmbeddedMpvSession> =>
         ipcRenderer.invoke(
             'EMBEDDED_MPV_CREATE_SESSION',
             bounds,
             title,
             initialVolume,
-            subtitlesOff
+            subtitlesOff,
+            picture
         ),
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -742,6 +745,15 @@ const electronApi: ElectronBridgeApi = {
         speed: number
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SPEED', sessionId, speed),
+    setEmbeddedMpvPictureAdjustments: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS',
+            sessionId,
+            values
+        ),
     setEmbeddedMpvVideoFit: (
         sessionId: string,
         mode: 'original' | 'crop' | 'stretch'

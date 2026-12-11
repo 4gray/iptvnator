@@ -5,6 +5,25 @@
         "CROP": "裁剪",
         "STRETCH": "拉伸"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "颜色和亮度",
+        "ORIGINAL": "原始",
+        "BRIGHTNESS": "亮度",
+        "CONTRAST": "对比度",
+        "SATURATION": "饱和度",
+        "GAMMA": "伽马",
+        "HUE": "色调",
+        "MORE": "更多",
+        "LESS": "收起",
+        "COMPARE": "对比",
+        "COMPARE_HINT": "按住可查看原始画面",
+        "RESET_ALL": "全部重置",
+        "RESET_ONE": "重置{{name}}",
+        "SCOPE_NOTE": "适用于所有频道和播放器，重启后保留。",
+        "BACK": "返回设置",
+        "SETTINGS_DESCRIPTION": "亮度、对比度、饱和度、伽马和色调。在播放器的“设置 > 颜色和亮度”中更改。",
+        "EXTRA_OPTIONS_HINT": "brightness、contrast、saturation、gamma 和 hue 由播放器中的“颜色和亮度”设置，并优先于这些行。"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "多画面",
         "ADD_STREAM": "添加流",

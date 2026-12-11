@@ -5,6 +5,25 @@
         "CROP": "切り抜き",
         "STRETCH": "引き伸ばし"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "色と明るさ",
+        "ORIGINAL": "元の設定",
+        "BRIGHTNESS": "明るさ",
+        "CONTRAST": "コントラスト",
+        "SATURATION": "彩度",
+        "GAMMA": "ガンマ",
+        "HUE": "色相",
+        "MORE": "その他",
+        "LESS": "閉じる",
+        "COMPARE": "比較",
+        "COMPARE_HINT": "押している間は元の映像を表示",
+        "RESET_ALL": "すべてリセット",
+        "RESET_ONE": "{{name}}をリセット",
+        "SCOPE_NOTE": "すべてのチャンネルとプレーヤーに適用され、再起動後も保持されます。",
+        "BACK": "設定に戻る",
+        "SETTINGS_DESCRIPTION": "明るさ、コントラスト、彩度、ガンマ、色相。プレーヤーの「設定」→「色と明るさ」で変更します。",
+        "EXTRA_OPTIONS_HINT": "brightness、contrast、saturation、gamma、hue はプレーヤーの「色と明るさ」で設定され、これらの行より優先されます。"
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "マルチビュー",
         "ADD_STREAM": "ストリームを追加",

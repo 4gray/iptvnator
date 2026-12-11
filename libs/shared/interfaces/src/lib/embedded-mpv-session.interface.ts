@@ -25,6 +25,11 @@ export interface EmbeddedMpvCapabilities {
     subtitleDelay?: boolean;
     /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy engine). */
     subtitleStyle?: boolean;
+    /**
+     * Live `brightness`/`contrast`/`saturation`/`gamma`/`hue` (video
+     * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
+     */
+    pictureAdjust?: boolean;
 }
 
 /**

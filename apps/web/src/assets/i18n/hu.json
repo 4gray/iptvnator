@@ -5,6 +5,25 @@
         "CROP": "Kitöltés (képkivágással)",
         "STRETCH": "Nyújtás"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Szín és fényerő",
+        "ORIGINAL": "Eredeti",
+        "BRIGHTNESS": "Fényerő",
+        "CONTRAST": "Kontraszt",
+        "SATURATION": "Telítettség",
+        "GAMMA": "Gamma",
+        "HUE": "Színárnyalat",
+        "MORE": "Továbbiak",
+        "LESS": "Kevesebb",
+        "COMPARE": "Összehasonlítás",
+        "COMPARE_HINT": "Tartsa lenyomva az eredeti kép megtekintéséhez",
+        "RESET_ALL": "Összes visszaállítása",
+        "RESET_ONE": "{{name}} visszaállítása",
+        "SCOPE_NOTE": "Minden csatornára és lejátszóra vonatkozik, és újraindítás után is megmarad.",
+        "BACK": "Vissza a beállításokhoz",
+        "SETTINGS_DESCRIPTION": "Fényerő, kontraszt, telítettség, gamma és színárnyalat. A lejátszóban módosítható: Beállítások, Szín és fényerő.",
+        "EXTRA_OPTIONS_HINT": "A brightness, contrast, saturation, gamma és hue értékét a lejátszó Szín és fényerő része állítja, és ez felülírja ezeket a sorokat."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Többablakos nézet",
         "ADD_STREAM": "Videó hozzáadása",
