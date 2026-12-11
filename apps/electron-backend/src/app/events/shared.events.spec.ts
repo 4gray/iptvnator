@@ -13,7 +13,12 @@ jest.mock('electron', () => ({
     ipcMain: { handle: mockHandle },
     session: {
         defaultSession: {
-            webRequest: { onBeforeSendHeaders: mockOnBeforeSendHeaders },
+            webRequest: {
+                onBeforeSendHeaders: mockOnBeforeSendHeaders,
+                onHeadersReceived: jest.fn(),
+                onCompleted: jest.fn(),
+                onErrorOccurred: jest.fn(),
+            },
         },
     },
 }));

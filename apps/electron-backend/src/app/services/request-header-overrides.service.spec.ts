@@ -10,6 +10,9 @@ jest.mock('electron', () => ({
         defaultSession: {
             webRequest: {
                 onBeforeSendHeaders: mockOnBeforeSendHeaders,
+                onHeadersReceived: jest.fn(),
+                onCompleted: jest.fn(),
+                onErrorOccurred: jest.fn(),
             },
         },
     },

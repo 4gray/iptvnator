@@ -3,6 +3,7 @@ import {
     configureRequestHeaderOverride,
     type StreamCredentialHeaders,
 } from '../services/request-header-overrides.service';
+import { setPlaybackCorsScope } from '../services/playback-cors-scope.service';
 
 export default class SharedEvents {
     static bootstrapSharedEvents(): Electron.IpcMain {
@@ -25,7 +26,12 @@ function sanitizeCredentials(value: unknown): StreamCredentialHeaders | null {
 
 ipcMain.handle(
     'set-user-agent',
-    (_event, userAgent, referer, scopeUrl, credentials, origin) => {
+    (event, userAgent, referer, scopeUrl, credentials, origin) => {
+        // Every built-in playback (and its release) configures a scoped
+        // override for its stream URL; the CORS grant follows that URL.
+        if (typeof scopeUrl === 'string') {
+            setPlaybackCorsScope(scopeUrl, event.sender?.id);
+        }
         setUserAgent(
             userAgent,
             referer,

@@ -245,6 +245,35 @@ the previous override. The Electron e2e
 end-to-end contract against a mock stream that answers 403 without the portal
 credentials.
 
+### Playback CORS compatibility
+
+hls.js and mpegts.js load streams with CORS, and many IPTV panels answer with
+a `302` or a final response without `Access-Control-Allow-Origin`, so Chromium
+blocked live playback that VLC and MPV handle (#622).
+`playback-cors-scope.service.ts` adds only that header, only to responses that
+belong to the selected stream, with `webSecurity` left on:
+
+- the scope is set by every `set-user-agent` call that carries a stream URL
+  (each built-in playback and its release), owned by the calling
+  `webContents`, and replaced, with all grants, by the next one
+- a request is admitted only when it is a `GET` with an `Origin` header and
+  resource type `xhr`, `media` or `other`, and its URL equals the stream URL
+  or sits in the directory of an HLS playlist an admitted request loaded
+  (playlist, segment, key and subtitle extensions only, same origin)
+- an admitted request keeps its grant across redirect hops (Electron keeps
+  the request id); the browser's own `Origin` is read before any header
+  override rewrites it, including the opaque `null` after a cross-origin
+  redirect, and it is the value echoed back
+- an existing `Access-Control-Allow-Origin` is never replaced, and
+  `Access-Control-Allow-Credentials` is never added; Cookie/Authorization
+  forwarding keeps its own exact-origin rule above
+- `onHeadersReceived`, `onCompleted` and `onErrorOccurred` are registered once
+  next to the single `onBeforeSendHeaders` listener, because Electron keeps one
+  listener per event
+
+The PWA has no main process: browser CORS rules and mixed-content blocking
+apply there unchanged.
+
 ## Main-Process Remote Requests
 
 Source synchronization uses a narrow typed preload surface and a persisted

@@ -246,7 +246,6 @@ async function launchMpvPlayer(
         if (tracksProcess) media?.watchStop(reusableMpvProcess.watchStop());
         const args = buildFreshMpvArgs(socketPath, {
             ...startupOptions,
-            keepAlive: tracksProcess,
             title,
             startTime,
             customArguments: customMpvArguments,
