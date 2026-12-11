@@ -1,11 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
+import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PICTURE_ADJUSTMENTS,
-    type PlayerPictureAdjustments,
     isDefaultPictureAdjustments,
     normalizePictureAdjustments,
     readPictureAdjustmentsFromExtraOptions,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/picture-adjustments';
+import { SettingsStore } from './settings-store.service';
 
 export const PLAYER_PICTURE_STORAGE_KEY = 'playerPicture';
 export const PLAYER_PICTURE_MIGRATED_KEY = 'playerPictureExtraOptionsMoved';
@@ -23,9 +24,18 @@ export const PLAYER_PICTURE_MIGRATED_KEY = 'playerPictureExtraOptionsMoved';
 @Injectable({ providedIn: 'root' })
 export class PlayerPictureStore {
     private readonly current = signal<PlayerPictureAdjustments>(readStored());
+    private readonly injector = inject(Injector);
 
     /** Live values, including an uncommitted drag. */
     readonly values = this.current.asReadonly();
+
+    constructor() {
+        // The migration runs here, when a player or the playback settings
+        // first need the store, so it stays out of the startup bundle.
+        if (!readFlag()) {
+            void this.adoptFromSettings();
+        }
+    }
 
     set(partial: Partial<PlayerPictureAdjustments>): void {
         this.current.set(
@@ -63,6 +73,19 @@ export class PlayerPictureStore {
         ) {
             this.commit(found);
         }
+    }
+
+    private async adoptFromSettings(): Promise<void> {
+        const settings = this.injector.get(SettingsStore, null);
+        if (!settings) {
+            return;
+        }
+        try {
+            await settings.loadSettings();
+        } catch {
+            return; // Not marked as done: the next app start tries again.
+        }
+        this.adoptExtraOptions(settings.getSettings().embeddedMpvExtraOptions);
     }
 }
 

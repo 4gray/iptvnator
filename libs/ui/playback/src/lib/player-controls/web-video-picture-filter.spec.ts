@@ -1,4 +1,4 @@
-import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import {
     PICTURE_FILTER_ID,
     WebVideoPictureController,

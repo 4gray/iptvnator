@@ -10,14 +10,16 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    type PlayerPictureAdjustmentKey,
+    type PlayerPictureAdjustments,
+} from '@iptvnator/shared/interfaces';
+import {
     DEFAULT_PICTURE_ADJUSTMENTS,
     PICTURE_ADJUSTMENT_MAX,
     PICTURE_ADJUSTMENT_MIN,
-    type PlayerPictureAdjustmentKey,
-    type PlayerPictureAdjustments,
     clampPictureAdjustment,
     isDefaultPictureAdjustments,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/picture-adjustments';
 import { formatPictureValue } from './picture-adjustments-format';
 
 export interface PictureAdjustmentChange {

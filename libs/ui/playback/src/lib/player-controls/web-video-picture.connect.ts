@@ -1,5 +1,5 @@
 import { effect, inject } from '@angular/core';
-import { PlayerPictureStore } from '@iptvnator/services';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import { WEB_PLAYER_SHARED_CONTROLS } from './web-player-controls.flag';
 

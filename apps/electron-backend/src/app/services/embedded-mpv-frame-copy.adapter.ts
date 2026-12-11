@@ -5,10 +5,10 @@ import path from 'path';
 import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
-    PICTURE_ADJUSTMENT_KEYS,
     type PlayerPictureAdjustments,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform.util';
 import {
     applyHelperEvent,

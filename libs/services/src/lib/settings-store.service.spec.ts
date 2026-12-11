@@ -14,7 +14,6 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
-import { PlayerPictureStore } from './player-picture.store';
 import { TMDB_KEY_CHANGE } from './settings-store.defaults';
 
 const expectedDashboardRails = (
@@ -50,7 +49,6 @@ describe('SettingsStore dashboard rail settings', () => {
         injector = Injector.create({
             providers: [
                 EpgPreferencesService,
-                PlayerPictureStore,
                 SettingsStore,
                 EpgSourceSettingsService,
                 {
@@ -62,16 +60,6 @@ describe('SettingsStore dashboard rail settings', () => {
     });
 
     afterEach(() => injector.destroy());
-
-    it('moves picture lines from extra MPV options into the picture store once', async () => {
-        localStorage.clear();
-        storedSettings = {
-            embeddedMpvExtraOptions: 'network-timeout=15\ncontrast=10',
-        };
-        await injector.get(SettingsStore).loadSettings();
-        expect(injector.get(PlayerPictureStore).values().contrast).toBe(10);
-        localStorage.clear();
-    });
 
     it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {

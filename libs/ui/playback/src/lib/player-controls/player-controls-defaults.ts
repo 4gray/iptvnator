@@ -3,7 +3,7 @@ import type {
     PlayerControlsState,
     PlayerPreset,
 } from './player-controls.model';
-import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 
 export const DEFAULT_PLAYER_CAPABILITIES: PlayerControlsCapabilities = {

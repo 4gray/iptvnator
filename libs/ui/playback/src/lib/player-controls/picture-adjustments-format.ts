@@ -1,5 +1,5 @@
 import type { PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
-import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces';
+import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces/picture-adjustments';
 
 /** "+12", "−8" (typographic minus) or "0". */
 export function formatPictureValue(value: number): string {

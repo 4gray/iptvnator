@@ -4,14 +4,33 @@ import {
     PLAYER_PICTURE_STORAGE_KEY,
     PlayerPictureStore,
 } from './player-picture.store';
+import { SettingsStore } from './settings-store.service';
 
 describe('PlayerPictureStore', () => {
+    let extraOptions: string | undefined;
+
     function create(): PlayerPictureStore {
         TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SettingsStore,
+                    useValue: {
+                        loadSettings: () => Promise.resolve(),
+                        getSettings: () => ({
+                            embeddedMpvExtraOptions: extraOptions,
+                        }),
+                    },
+                },
+            ],
+        });
         return TestBed.inject(PlayerPictureStore);
     }
 
-    beforeEach(() => localStorage.clear());
+    beforeEach(() => {
+        localStorage.clear();
+        extraOptions = undefined;
+    });
     afterEach(() => localStorage.clear());
 
     it('starts from the stored value and ignores invalid storage', () => {
@@ -51,6 +70,15 @@ describe('PlayerPictureStore', () => {
         store.reset();
         expect(store.values().contrast).toBe(0);
         expect(localStorage.getItem(PLAYER_PICTURE_STORAGE_KEY)).toBeNull();
+    });
+
+    it('moves picture lines from the saved extra MPV options when first created', async () => {
+        extraOptions = 'network-timeout=15\ncontrast=10';
+        const store = create();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(store.values().contrast).toBe(10);
+        expect(localStorage.getItem(PLAYER_PICTURE_MIGRATED_KEY)).toBe('1');
     });
 
     it('adopts extra-options picture lines once', () => {

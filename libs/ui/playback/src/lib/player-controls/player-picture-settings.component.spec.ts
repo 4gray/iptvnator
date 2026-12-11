@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import {
     type PictureAdjustmentChange,
     PlayerPictureSettingsComponent,

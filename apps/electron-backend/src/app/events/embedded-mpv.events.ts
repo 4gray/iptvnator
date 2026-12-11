@@ -30,9 +30,11 @@ import {
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import {
     normalizePictureAdjustments,
     pictureAdjustmentsToMpvOptions,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/picture-adjustments';
 import {
     EmbeddedMpvNativeService,
     embeddedMpvNativeService,

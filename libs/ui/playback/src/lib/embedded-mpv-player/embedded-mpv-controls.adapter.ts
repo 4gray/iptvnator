@@ -14,7 +14,8 @@ import {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { PlayerPictureStore, injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
     DEFAULT_ASPECT_PRESETS,
     DEFAULT_PLAYER_CAPABILITIES,

@@ -18,7 +18,7 @@ import {
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { PlayerPictureStore } from '@iptvnator/services';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { EmbeddedMpvCommandRunner } from './embedded-mpv-command-runner';
 import { measureBounds } from './embedded-mpv-format.utils';
 import {

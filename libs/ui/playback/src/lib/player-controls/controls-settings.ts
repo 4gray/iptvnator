@@ -1,4 +1,4 @@
-import { isDefaultPictureAdjustments } from '@iptvnator/shared/interfaces';
+import { isDefaultPictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { Signal, computed } from '@angular/core';
 import type { ControlsMenuState } from './controls-menu-state';
 import {

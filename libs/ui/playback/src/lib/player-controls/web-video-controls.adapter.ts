@@ -15,10 +15,8 @@ import type {
 } from './player-controls.model';
 import { WebVideoFitController } from './web-video-fit-controller';
 import { WebVideoPictureController } from './web-video-picture-filter';
-import {
-    DEFAULT_PICTURE_ADJUSTMENTS,
-    type PlayerPictureAdjustments,
-} from '@iptvnator/shared/interfaces';
+import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {

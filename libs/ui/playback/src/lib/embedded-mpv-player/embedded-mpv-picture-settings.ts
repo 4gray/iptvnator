@@ -1,5 +1,5 @@
 import type { PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
-import type { PlayerPictureStore } from '@iptvnator/services';
+import type { PlayerPictureStore } from '@iptvnator/services/player-picture';
 
 export interface EmbeddedMpvPictureTarget {
     setPictureAdjustments(values: PlayerPictureAdjustments): Promise<void>;

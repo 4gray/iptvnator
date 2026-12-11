@@ -1,7 +1,5 @@
-import {
-    type PlayerPictureAdjustments,
-    isDefaultPictureAdjustments,
-} from '@iptvnator/shared/interfaces';
+import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
+import { isDefaultPictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const PICTURE_FILTER_ID = 'iptvnator-picture-adjustments';
@@ -36,7 +34,7 @@ export function syncPictureFilter(
     values: PlayerPictureAdjustments
 ): void {
     let filter: Element | null = doc.getElementById(PICTURE_FILTER_ID);
-    if (!filter) {
+    if (filter === null) {
         const svg = doc.createElementNS(SVG_NS, 'svg');
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('width', '0');

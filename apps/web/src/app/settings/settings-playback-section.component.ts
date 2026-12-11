@@ -19,18 +19,18 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
+import { getAndroidSettingsControls } from '@iptvnator/services';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
-    PlayerPictureStore,
-    getAndroidSettingsControls,
-} from '@iptvnator/services';
-import {
-    PICTURE_ADJUSTMENT_KEYS,
     StreamFormat,
     VideoPlayer,
-    isDefaultPictureAdjustments,
-    readPictureAdjustmentsFromExtraOptions,
     reportsPlaybackFailures,
 } from '@iptvnator/shared/interfaces';
+import {
+    PICTURE_ADJUSTMENT_KEYS,
+    isDefaultPictureAdjustments,
+    readPictureAdjustmentsFromExtraOptions,
+} from '@iptvnator/shared/interfaces/picture-adjustments';
 import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';

@@ -31,9 +31,9 @@ import {
     ResolvedPortalPlayback,
     clampSubtitleDelay,
     normalizeSubtitleStyle,
-    normalizePictureAdjustments,
     type PlayerPictureAdjustments,
 } from '@iptvnator/shared/interfaces';
+import { normalizePictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
 import { embeddedMpvRecordingTracker } from './embedded-mpv-recording-tracker';

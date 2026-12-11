@@ -5,7 +5,6 @@ import {
 } from './epg-source-settings.service';
 import { resolveDefaultOnSettings } from './settings-opt-out.util';
 import { computed, DestroyRef, inject } from '@angular/core';
-import { PlayerPictureStore } from './player-picture.store';
 import { EpgPreferencesService } from './epg-preferences.service';
 import {
     getState,
@@ -75,8 +74,6 @@ export const SettingsStore = signalStore(
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);
         const epgPreferences = inject(EpgPreferencesService);
-        // Optional only for injectors without a root scope (unit tests).
-        const playerPicture = inject(PlayerPictureStore, { optional: true });
         let settingsLoadPromise: Promise<void> | undefined;
         let tmdbKeyRevision = 0;
         let epgSaveRevision = 0;
@@ -123,9 +120,6 @@ export const SettingsStore = signalStore(
                                 ),
                         });
                         committedEpg = pickEpg(this.getSettings());
-                        playerPicture?.adoptExtraOptions(
-                            storedSettings.embeddedMpvExtraOptions
-                        );
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {
                                 console.warn(

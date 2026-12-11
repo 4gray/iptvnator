@@ -1,8 +1,6 @@
 import { signal } from '@angular/core';
-import {
-    DEFAULT_PICTURE_ADJUSTMENTS,
-    type PlayerPictureAdjustments,
-} from '@iptvnator/shared/interfaces';
+import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { EmbeddedMpvPictureSettings } from './embedded-mpv-picture-settings';
 
 function picture(

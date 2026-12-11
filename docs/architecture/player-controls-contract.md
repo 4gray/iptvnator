@@ -1832,16 +1832,21 @@ not per channel or per playlist: it applies to every player, every multiview
 tile and survives a restart.
 
 - **Model.** `PlayerPictureAdjustments` and the clamp/normalize rules live in
-  `@iptvnator/shared/interfaces` (`picture-adjustments.util.ts`), shared by
+  `@iptvnator/shared/interfaces/picture-adjustments` (a separate entry
+  point, so the startup bundle does not carry them; the barrel re-exports
+  the types only), shared by
   the renderer and the Electron main process like the subtitle style. Range
   -100..100 per key, 0 = original, mpv's own scale.
-- **Store.** `PlayerPictureStore` (`@iptvnator/services`) is the single source
+- **Store.** `PlayerPictureStore` (`@iptvnator/services/player-picture`, not
+  in the barrel for the same reason) is the single source
   of truth: `set()` changes the live value only, `commit()` also writes the
   `playerPicture` localStorage key (removed when every value is 0),
   `reset()` clears it. Adapters read and write the store; the shared controls
   only see `state.picture` and the command.
-- **Migration.** `SettingsStore` calls `adoptExtraOptions()` once
-  (`playerPictureExtraOptionsMoved` flag): `brightness=` … `hue=` lines in
+- **Migration.** When the store is first created (a player or the playback
+  settings), it waits for `SettingsStore.loadSettings()` and calls
+  `adoptExtraOptions()` once (`playerPictureExtraOptionsMoved` flag):
+  `brightness=` … `hue=` lines in
   the Embedded MPV extra options become the starting slider values, as long
   as the store is still at its default. The lines stay in the text box, which
   then shows a hint that the sliders override them.
