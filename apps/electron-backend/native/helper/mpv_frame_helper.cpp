@@ -883,6 +883,8 @@ void handleCommand(const Command& command) {
             g_state.viewportHeight = height;
             applyRenderSizeLocked();
         }
+    } else if (command.name == "render") {
+        g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);
     } else if (command.name == "quit") {
         g_state.running.store(false);
         mpv_wakeup(g_state.mpv);

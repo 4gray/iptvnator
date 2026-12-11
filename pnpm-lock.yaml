@@ -179,9 +179,6 @@ importers:
       ngx-indexed-db:
         specifier: 22.0.0
         version: 22.0.0(@angular/common@22.2.2(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))
-      ngx-skeleton-loader:
-        specifier: 14.0.0
-        version: 14.0.0(@angular/common@22.2.2(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))
       preact:
         specifier: 10.29.8
         version: 10.29.8
@@ -8152,12 +8149,6 @@ packages:
       '@angular/common': '>=10.0.6 < 22.0.0'
       '@angular/core': '>=10.0.6 < 22.0.0'
 
-  ngx-skeleton-loader@14.0.0:
-    resolution: {integrity: sha512-ZCKBe4dQoOKmE0CQIHlQx9+flCJpn4yuBXwSQwqxSz1gyfeSMf2gqz3xydWOYf/5uUW1cMaF3YHeZVzJr8CoRQ==}
-    peerDependencies:
-      '@angular/common': '>=19.0.0'
-      '@angular/core': '>=19.0.0'
-
   nlcst-to-string@4.0.0:
     resolution: {integrity: sha512-YKLBCcUYKAg0FNlOBT6aI91qFmSiFKiluk655WzPF+DDMA02qIyy8uiRqI8QXtcFpEvll12LpL5MXqEmAZ+dcA==}
 
@@ -9259,7 +9250,6 @@ packages:
 
   shaka-player@5.2.19:
     resolution: {integrity: sha512-Mdt7gDeeZ5yc10Dc5ZfjIHqdhKI+WNiXJ7XO2PN5zd2QUDKUm7A9DMdrtWLgZZIeXIehpEo7DXh3QEy/QhokAQ==}
-    engines: {node: '>=18'}
 
   shallow-clone@3.0.1:
     resolution: {integrity: sha512-/6KqX+GVUdqPuPPd2LxDDxzX6CAbjJehAAOKlNpqqUpAqPM6HeL8f+o3a+JsyGjn2lv0WY8UsTgUJjU9Ok55NA==}
@@ -19061,12 +19051,6 @@ snapshots:
       '@angular/common': 22.2.2(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2)
       '@angular/core': 22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3)
       tslib: 2.8.1
-
-  ngx-skeleton-loader@14.0.0(@angular/common@22.2.2(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3)):
-    dependencies:
-      '@angular/common': 22.2.2(@angular/core@22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2)
-      '@angular/core': 22.2.2(@angular/compiler@22.2.2)(rxjs@7.8.2)(zone.js@0.16.3)
-      tslib: 2.9.1
 
   nlcst-to-string@4.0.0:
     dependencies:

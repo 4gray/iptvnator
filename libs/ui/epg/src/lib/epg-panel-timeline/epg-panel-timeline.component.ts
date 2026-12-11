@@ -267,6 +267,7 @@ export class EpgPanelTimelineComponent {
             offsetMinutes: this.offsetMinutes(),
             canWatch:
                 catchUp && ((program) => catchUp.canWatch(channel, program)),
+            clampToStart: true,
         });
     }
 
