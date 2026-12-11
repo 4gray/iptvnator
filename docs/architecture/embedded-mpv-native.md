@@ -446,10 +446,13 @@ fullscreen mode. Snapshots carry `videoWidth`/`videoHeight`.
 `audio-delay` for lip-sync tuning until a calibration flow exists.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
-`render-process-gone` and `did-navigate` (full reloads) and disposes every
-session — Angular teardown never runs on a renderer crash/hard reload, and
-without the watch helper processes (or native mpv handles) would leak until
-app shutdown. Unexpected helper exits surface as a session `error`. macOS
+`render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window
+closed) and disposes every session — Angular teardown never runs on a
+renderer crash/hard reload or a closed window, and on macOS closing the last
+window does not quit the app, so `will-quit` cleanup never runs either.
+Without the watch, helper processes (or native mpv handles) would keep
+playing or leak until app shutdown. The watch follows the current
+`WebContents`, so a window recreated from the Dock gets its own listeners. Unexpected helper exits surface as a session `error`. macOS
 and Windows package validation requires the helper
 (`iptvnator_mpv_helper` / `iptvnator_mpv_helper.exe`) and
 `embedded_mpv_frame_reader.node` next to the addon whenever the addon

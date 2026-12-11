@@ -1,4 +1,10 @@
-import { app, dialog, powerSaveBlocker, screen } from 'electron';
+import {
+    app,
+    dialog,
+    powerSaveBlocker,
+    screen,
+    type WebContents,
+} from 'electron';
 import { spawnSync } from 'child_process';
 import {
     closeSync,
@@ -1178,20 +1184,26 @@ export class EmbeddedMpvNativeService {
     /**
      * Sessions are torn down by the renderer's Angular lifecycle, which
      * never runs when the renderer crashes or hard-reloads (dev-server HMR,
-     * Cmd+R). Without this watch, native mpv handles or frame-copy helper
-     * processes leak until app shutdown.
+     * Cmd+R) or when the window is closed. On macOS closing the last window
+     * keeps the app alive, so `will-quit` cleanup never runs either. Without
+     * this watch, native mpv handles or frame-copy helper processes keep
+     * playing (or leak) until app shutdown.
+     *
+     * The watch follows the current main-window WebContents: the Dock
+     * `activate` path recreates the window, and the new WebContents needs its
+     * own listeners.
      */
-    private rendererWatchInstalled = false;
+    private watchedWebContents: WebContents | null = null;
 
     private ensureRendererLifecycleWatch(): void {
-        if (
-            this.rendererWatchInstalled ||
-            !App.mainWindow ||
-            App.mainWindow.isDestroyed()
-        ) {
+        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
             return;
         }
-        this.rendererWatchInstalled = true;
+        const webContents = App.mainWindow.webContents;
+        if (this.watchedWebContents === webContents) {
+            return;
+        }
+        this.watchedWebContents = webContents;
 
         const disposeAll = (reason: string) => {
             if (this.sessions.size === 0) {
@@ -1209,15 +1221,18 @@ export class EmbeddedMpvNativeService {
             });
         };
 
-        App.mainWindow.webContents.on(
-            'render-process-gone',
-            (_event, details) => disposeAll(`process gone (${details.reason})`)
+        webContents.on('render-process-gone', (_event, details) =>
+            disposeAll(`process gone (${details.reason})`)
         );
         // Full navigations/reloads only — in-app Angular routing emits
         // did-navigate-in-page and must not kill the active session.
-        App.mainWindow.webContents.on('did-navigate', () =>
-            disposeAll('reloaded')
-        );
+        webContents.on('did-navigate', () => disposeAll('reloaded'));
+        webContents.on('destroyed', () => {
+            disposeAll('closed');
+            if (this.watchedWebContents === webContents) {
+                this.watchedWebContents = null;
+            }
+        });
     }
 
     private stopPollingIfIdle(): void {

@@ -815,6 +815,53 @@ describe('EmbeddedMpvNativeService power blocker', () => {
         consoleWarnSpy.mockRestore();
     });
 
+    it('disposes sessions when the window closes and rewatches a recreated window', () => {
+        // On macOS closing the last window keeps the app alive, so neither
+        // Angular teardown nor will-quit stops playback (#2071).
+        const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+        const handlersOf = (on: jest.Mock) =>
+            new Map<string, (...args: unknown[]) => void>(
+                on.mock.calls.map(
+                    ([event, handler]: [
+                        string,
+                        (...args: unknown[]) => void,
+                    ]) => [event, handler]
+                )
+            );
+        const originalWebContents = mainWindowMock.webContents;
+        try {
+            startSession('s1', snapshot('playing'));
+            addon.getSessionSnapshot.mockReturnValue(snapshot('playing'));
+
+            handlersOf(mainWindowWebContentsOnMock).get('destroyed')?.();
+            expect(addon.disposeSession).toHaveBeenCalledWith('s1');
+
+            // The Dock `activate` path creates a new window and WebContents.
+            const recreatedOn = jest.fn();
+            mainWindowMock.webContents = {
+                ...originalWebContents,
+                on: recreatedOn,
+            };
+            addon.disposeSession.mockClear();
+            startSession('s2', snapshot('playing'));
+            addon.getSessionSnapshot.mockReturnValue(snapshot('playing'));
+
+            const recreated = handlersOf(recreatedOn);
+            expect([...recreated.keys()]).toEqual(
+                expect.arrayContaining([
+                    'render-process-gone',
+                    'did-navigate',
+                    'destroyed',
+                ])
+            );
+            recreated.get('destroyed')?.();
+            expect(addon.disposeSession).toHaveBeenCalledWith('s2');
+        } finally {
+            mainWindowMock.webContents = originalWebContents;
+            consoleWarnSpy.mockRestore();
+        }
+    });
+
     it('keeps the polling timer alive when refreshing a session throws', () => {
         jest.useFakeTimers();
         const consoleErrorSpy = jest
