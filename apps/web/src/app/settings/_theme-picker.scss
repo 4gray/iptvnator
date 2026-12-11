@@ -101,28 +101,6 @@ html {
     }
 }
 
-.theme-system,
-.theme-palette {
-    &:hover {
-        background: var(--app-hover-overlay);
-    }
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: 2px);
-    }
-}
-
-.theme-system--selected,
-.theme-palette--selected {
-    &,
-    &:hover {
-        border-color: var(--app-selection-text-color);
-        background: var(--app-selection-surface);
-    }
-}
-.theme-system--selected .theme-system__check {
-    color: var(--app-selection-text-color);
-}
-
 .theme-palette {
     display: grid;
     align-content: start;
@@ -219,6 +197,29 @@ html {
             background: var(--app-selection-color);
         }
     }
+}
+
+// After the base tile rules: same specificity, so order keeps the selection.
+.theme-system,
+.theme-palette {
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}
+
+.theme-system--selected,
+.theme-palette--selected {
+    &,
+    &:hover {
+        border-color: var(--app-selection-text-color);
+        background: var(--app-selection-surface);
+    }
+}
+.theme-system--selected .theme-system__check {
+    color: var(--app-selection-text-color);
 }
 
 .accent-picker {

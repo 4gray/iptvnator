@@ -222,6 +222,23 @@ test.describe('PWA theme presets', () => {
         }
     });
 
+    test('@theme @settings @pwa @web keeps the selected tile highlighted after the pointer leaves', async ({
+        page,
+    }) => {
+        const tile = themeOption(page, 'dracula');
+        await tile.click();
+        await page.mouse.move(0, 0);
+        const { border, ring } = await tile.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--app-selection-text-color)';
+            element.append(probe);
+            const ring = getComputedStyle(probe).color;
+            probe.remove();
+            return { border: getComputedStyle(element).borderTopColor, ring };
+        });
+        expect(border).toBe(ring);
+    });
+
     for (const preset of [
         'cream',
         'mocha',
