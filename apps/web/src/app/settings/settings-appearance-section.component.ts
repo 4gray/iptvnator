@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import {
     CoverSize,
     resolveThemeAccentHex,
@@ -46,6 +47,7 @@ const presetMode = (id: string | undefined) =>
 
 @Component({
     selector: 'app-settings-appearance-section',
+    providers: [provideFormFieldDefaults()],
     imports: [
         ReactiveFormsModule,
         MatFormFieldModule,

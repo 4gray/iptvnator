@@ -419,7 +419,7 @@ $tones:
                 $high: $anchor;
             }
         }
-        $weight: pick(
+        $share: pick(
             $high == $low,
             0%,
             math.percentage(math.div($tone - $low, $high - $low))
@@ -431,7 +431,7 @@ $tones:
                 color.mix(
                     map.get($anchors, $high),
                     map.get($anchors, $low),
-                    $weight
+                    $share
                 )
             )
         );
