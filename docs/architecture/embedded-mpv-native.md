@@ -635,6 +635,12 @@ frame-copy engine gate. Synthetic Electron coverage is in
 `two-stream-mpv.e2e.ts`, `two-stream-mpv-vod.e2e.ts`, and
 `multiview-grid-mpv.e2e.ts`.
 
+## HLS Redirects
+
+The bundled libmpv/FFmpeg resolves relative URIs in an HLS playlist against the URL it was asked to open, not the URL an HTTP redirect landed on (#1688). A redirect service or panel URL that answers `302` with a master playlist containing relative variants therefore makes MPV request the variants from the wrong host and fail with 404.
+
+Before `EMBEDDED_MPV_LOAD_PLAYBACK` reaches the service, the main process (`embedded-mpv-hls-redirect.ts`) follows the redirects of a playlist-like URL once, with the playback's User-Agent, Referer, Origin and headers and the stream-probe network policy, then releases the response body unread. When the final hop answers 2xx with an HLS playlist (`mpegurl` content type or `.m3u8` path), MPV receives that final URL. Only `.m3u8`/`.m3u` and extensionless paths are probed; `.ts`, `.mp4` and other media URLs, DRM sources, errors and timeouts (4 s) keep the original URL. A newer load for the same session drops the result of a slower lookup, so zapping never plays a stale channel. Auto-reconnect reloads reuse the resolved URL.
+
 ## Resume And Track Handling
 
 `ResolvedPortalPlayback.startTime` is treated as a media offset in seconds for VOD and episodes. The native addon passes it as the `start` option in one MPV `loadfile` options map together with title, user agent, referrer, and HTTP headers.
