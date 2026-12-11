@@ -251,32 +251,18 @@ function freeDiskBytes(directory: string): number | null {
     }
 }
 
-/** Points SQLite's temporary files at `directory`; '' restores the default. */
-function setTempDirectory(
-    sqlite: Database.Database,
-    directory: string
-): boolean {
-    try {
-        sqlite.pragma(
-            `temp_store_directory = '${directory.replace(/'/g, "''")}'`
-        );
-        const rows = sqlite.pragma('temp_store_directory') as {
-            temp_store_directory?: string;
-        }[];
-        return (rows[0]?.temp_store_directory ?? '') === directory;
-    } catch {
-        return false;
-    }
-}
-
 /**
  * Rewrites the database without its free pages and truncates the WAL.
  *
  * `VACUUM` writes one copy of the live data to a temporary file and a
  * second one through the WAL, so it needs about twice the live size free.
- * The temporary copy must be a file next to the database: the worker's
- * `temp_store = MEMORY` would hold a multi-gigabyte catalog in RAM, and the
- * system temp directory may sit on a small RAM disk.
+ * The temporary copy goes to a file in the system temp directory, not to
+ * memory: the worker's `temp_store = MEMORY` would hold a multi-gigabyte
+ * catalog in RAM. Neither `SQLITE_TMPDIR` (a worker thread's `process.env`
+ * is a copy native `getenv()` never sees) nor `PRAGMA temp_store_directory`
+ * (a process-wide pointer that is unsafe to change while the EPG and search
+ * workers use SQLite) can move it next to the database, so the temp volume
+ * is checked for room instead.
  */
 export function compactDatabase(
     sqlite: Database.Database,
@@ -296,19 +282,12 @@ export function compactDatabase(
         return { status: 'no-space', beforeBytes, afterBytes: beforeBytes };
     }
 
-    // `SQLITE_TMPDIR` cannot do this: a worker thread's `process.env` is a
-    // copy that the native `getenv()` never sees. The pragma is deprecated
-    // but process-wide and still compiled in; without it the copy lands in
-    // the system temp directory, so that volume needs the room instead.
-    const pinned = setTempDirectory(sqlite, dirname(filePath));
-    if (!pinned) {
-        const tempAvailable = freeDiskBytes(tmpdir());
-        if (
-            tempAvailable !== null &&
-            tempAvailable < liveBytes + COMPACT_HEADROOM_BYTES
-        ) {
-            return { status: 'no-space', beforeBytes, afterBytes: beforeBytes };
-        }
+    const tempAvailable = freeDiskBytes(tmpdir());
+    if (
+        tempAvailable !== null &&
+        tempAvailable < liveBytes + COMPACT_HEADROOM_BYTES
+    ) {
+        return { status: 'no-space', beforeBytes, afterBytes: beforeBytes };
     }
     sqlite.pragma('temp_store = FILE');
     try {
@@ -330,7 +309,6 @@ export function compactDatabase(
         return { status: 'busy', beforeBytes, afterBytes: beforeBytes };
     } finally {
         sqlite.pragma('temp_store = MEMORY');
-        if (pinned) setTempDirectory(sqlite, '');
     }
 
     return {

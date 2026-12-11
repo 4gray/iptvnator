@@ -63,12 +63,13 @@ reclaimable row runs the same call on demand.
 
 1. Refuses with `no-space` when the volume has less free space than the live
    database size (VACUUM writes a full copy first).
-2. Points SQLite's temporary files at the database directory with
-   `PRAGMA temp_store_directory` and switches `temp_store` to `FILE`, so the
-   copy does not land in memory or on a small system temp volume. A worker
-   thread cannot use `SQLITE_TMPDIR` for this: its `process.env` is a copy the
-   native `getenv()` never reads. If the pragma is unavailable, the system
-   temp volume must have room for the live data instead.
+2. Refuses with `no-space` when the system temp volume has less free space
+   than the live database size, then switches `temp_store` to `FILE` so the
+   temporary copy goes to a file there and not to memory. The copy cannot be
+   moved next to the database: a worker thread's `process.env` is a copy that
+   native `getenv("SQLITE_TMPDIR")` never reads, and `PRAGMA
+   temp_store_directory` changes a process-wide pointer that is unsafe while
+   the EPG and search workers use SQLite.
 3. Runs `VACUUM`, then `wal_checkpoint(TRUNCATE)`, then restores `temp_store`.
 4. Maps `SQLITE_BUSY` to status `busy`; the UI asks the user to retry later.
 
