@@ -64,6 +64,7 @@ describe('WebPlayerSourceSniff', () => {
         started: jest.fn(),
         tryFallback: jest.fn((_issue: PlaybackDiagnostic) => false),
     };
+    const report = jest.fn();
     let controller: WebPlayerSourceSniff;
     let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
 
@@ -86,6 +87,7 @@ describe('WebPlayerSourceSniff', () => {
         intent.set(0);
         upstreamPending.set(false);
         upstream.started.mockClear();
+        report.mockClear();
         upstream.tryFallback.mockReset().mockReturnValue(false);
         answer = HLS;
         readHead = jest.fn(
@@ -116,13 +118,14 @@ describe('WebPlayerSourceSniff', () => {
         expect(controller.pending()).toBe(false);
     });
 
-    it('is busy while either stage is pending and forwards started', () => {
+    it('keeps the failed player mounted while reading and forwards started', () => {
         expect(controller.busy()).toBe(false);
         upstreamPending.set(true);
         expect(controller.busy()).toBe(true);
         upstreamPending.set(false);
         controller.tryRecover(failure);
-        expect(controller.busy()).toBe(true);
+        expect(controller.pending()).toBe(true);
+        expect(controller.busy()).toBe(false);
         controller.started();
         expect(upstream.started).toHaveBeenCalled();
     });
@@ -148,11 +151,13 @@ describe('WebPlayerSourceSniff', () => {
     });
 
     it('restarts an extensionless HLS stream with the HLS engine (#1959)', async () => {
-        expect(controller.tryRecover(failure)).toBe(true);
+        expect(controller.tryRecover(failure)).toBe('deferred');
         expect(controller.pending()).toBe(true);
-        // The failed engine is torn down before the stream is read.
-        expect(readHead).not.toHaveBeenCalled();
+        expect(readHead).toHaveBeenCalledTimes(1);
+        // The engine repeats its error while the stream is read.
+        expect(controller.tryRecover(failure, report)).toBe('deferred');
         await render();
+        expect(report).not.toHaveBeenCalled();
         expect(readHead).toHaveBeenCalledTimes(1);
         expect(readHead.mock.calls[0][0]).toBe(playback());
         expect(controller.pending()).toBe(false);
@@ -165,7 +170,7 @@ describe('WebPlayerSourceSniff', () => {
             streamUrl: 'https://fixture.test/live/u/p/1?output_format=mp4',
         });
         answer = MP4;
-        expect(controller.tryRecover(failure)).toBe(true);
+        expect(controller.tryRecover(failure)).toBe('deferred');
         await render();
         expect(controller.sourceKind()).toBe('native');
     });
@@ -182,15 +187,18 @@ describe('WebPlayerSourceSniff', () => {
                 code: PlaybackDiagnosticCode.UnknownPlaybackError,
                 nativeErrorCode: 4,
             })
-        ).toBe(true);
+        ).toBe('deferred');
         await render();
         expect(controller.sourceKind()).toBe('hls');
     });
 
     it('does not override when the bytes confirm the first engine', async () => {
         answer = TS;
-        expect(controller.tryRecover(failure)).toBe(true);
+        expect(controller.tryRecover(failure, report)).toBe('deferred');
+        expect(report).not.toHaveBeenCalled();
         await render();
+        // The original failure is reported without a second attempt.
+        expect(report).toHaveBeenCalledTimes(1);
         expect(controller.pending()).toBe(false);
         expect(controller.sourceKind()).toBeNull();
         expect(controller.playback()).toBe(playback());
@@ -202,8 +210,9 @@ describe('WebPlayerSourceSniff', () => {
         'gives up quietly when the response is inconclusive: %p',
         async (value) => {
             answer = value as StreamHead | null;
-            expect(controller.tryRecover(failure)).toBe(true);
+            expect(controller.tryRecover(failure, report)).toBe('deferred');
             await render();
+            expect(report).toHaveBeenCalledTimes(1);
             expect(controller.sourceKind()).toBeNull();
             expect(controller.tryRecover(failure)).toBe(false);
         }
@@ -211,15 +220,14 @@ describe('WebPlayerSourceSniff', () => {
 
     it('treats a failing read as inconclusive', async () => {
         readHead.mockRejectedValueOnce(new Error('CORS'));
-        expect(controller.tryRecover(failure)).toBe(true);
+        expect(controller.tryRecover(failure)).toBe('deferred');
         await render();
         expect(controller.pending()).toBe(false);
         expect(controller.sourceKind()).toBeNull();
     });
 
     it('tries only once per session, even after the learned engine fails', async () => {
-        expect(controller.tryRecover(failure)).toBe(true);
-        expect(controller.tryRecover(failure)).toBe(false);
+        expect(controller.tryRecover(failure)).toBe('deferred');
         await render();
         expect(controller.sourceKind()).toBe('hls');
         expect(controller.tryRecover(failure)).toBe(false);
@@ -239,7 +247,7 @@ describe('WebPlayerSourceSniff', () => {
         sessionKey.set('playlist-a/channel-2');
         playback.set({ ...source, streamUrl: 'https://fixture.test/live/2' });
         expect(controller.sourceKind()).toBeNull();
-        expect(controller.tryRecover(failure)).toBe(true);
+        expect(controller.tryRecover(failure)).toBe('deferred');
     });
 
     it('never touches a stream that already played', () => {

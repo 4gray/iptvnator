@@ -1,11 +1,9 @@
 import {
-    afterNextRender,
     computed,
     DestroyRef,
     inject,
     Injector,
     linkedSignal,
-    type AfterRenderRef,
     type Signal,
 } from '@angular/core';
 import {
@@ -66,7 +64,8 @@ interface SniffState {
  * first attempt stays exactly what the URL rule picks, so nothing that plays
  * today changes. Only when it fails before the first frame with a container-
  * shaped error are the stream's first bytes read once; if they name another
- * engine, playback restarts once with that engine. A URL hint such as
+ * engine, playback restarts once with that engine; otherwise the original
+ * failure is reported unchanged. A URL hint such as
  * `output_format` is never trusted on its own: a Redirect channel declares
  * `mp4` and serves MPEG-TS.
  *
@@ -74,7 +73,6 @@ interface SniffState {
  * failure, so the web player view sees a single format pipeline.
  */
 export class WebPlayerSourceSniff {
-    private callback?: AfterRenderRef;
     private abort?: AbortController;
     private destroyed = false;
     private readonly readHead: StreamHeadReader | null;
@@ -119,10 +117,8 @@ export class WebPlayerSourceSniff {
         },
     });
     readonly pending = computed(() => this.state().pending);
-    /** True while either stage keeps the player empty. */
-    readonly busy = computed(
-        () => this.deps.upstream.pending() || this.state().pending
-    );
+    /** True while the live Auto stage keeps the player empty. */
+    readonly busy = computed(() => this.deps.upstream.pending());
     readonly sourceKind = computed(() => this.state().sourceKind);
     readonly playback = computed(() => {
         const playback = this.deps.upstream.playback();
@@ -149,22 +145,37 @@ export class WebPlayerSourceSniff {
         this.injector.get(DestroyRef).onDestroy(() => this.destroy());
     }
 
+    /** `tryRecover` bound for the recovery controller. */
+    readonly recover = (
+        issue: PlaybackDiagnostic,
+        reportOriginal: () => void
+    ) => this.tryRecover(issue, reportOriginal);
+
     started(): void {
         this.deps.upstream.started();
         this.state.update((state) => ({ ...state, started: true }));
     }
 
-    tryRecover(issue: PlaybackDiagnostic): boolean {
+    /**
+     * `true`: the live Auto stage took over. `'deferred'`: the stream is being
+     * read; either playback restarts with another engine or
+     * `reportOriginal` is called to show this failure after all.
+     */
+    tryRecover(
+        issue: PlaybackDiagnostic,
+        reportOriginal: () => void = () => undefined
+    ): boolean | 'deferred' {
         if (this.deps.upstream.tryFallback(issue)) return true;
         const source = this.deps.upstream.playback();
         const state = this.state();
+        // Engines repeat their error; the first one is already being handled.
+        if (state.pending && !this.destroyed) return 'deferred';
         const readHead = this.readHead;
         if (
             !readHead ||
             this.destroyed ||
             state.attempted ||
             state.started ||
-            state.pending ||
             !this.deps.sessionKey() ||
             !source?.streamUrl ||
             source.drm ||
@@ -191,43 +202,33 @@ export class WebPlayerSourceSniff {
             !abort.signal.aborted &&
             origin === this.origin() &&
             key === this.deps.sessionKey();
-        // Render an empty application first: every web engine tears its
-        // loader down in ngOnDestroy, so the sniff never competes with the
-        // failed attempt for a per-account connection slot.
-        this.callback?.destroy();
-        this.callback = afterNextRender(
-            () => {
-                this.callback = undefined;
+        // The failed engine stays mounted (it has already given up on the
+        // stream), so if the bytes name no other engine its own diagnostic is
+        // reported as it was, without a second attempt.
+        void readHead(source, abort.signal)
+            .catch(() => null)
+            .then((response) => {
                 if (!current()) return;
-                void readHead(source, abort.signal)
-                    .catch(() => null)
-                    .then((response) => {
-                        if (!current()) return;
-                        const learned = sniffPlaybackSourceKind(
-                            response?.head?.subarray(0, PLAYBACK_SNIFF_BYTES),
-                            response?.contentType
-                        );
-                        this.state.update((value) => ({
-                            ...value,
-                            pending: false,
-                            sourceKind:
-                                learned &&
-                                learned !== firstKind &&
-                                intent === this.intent()
-                                    ? learned
-                                    : value.sourceKind,
-                        }));
-                    });
-            },
-            { injector: this.injector }
-        );
-        return true;
+                const learned = sniffPlaybackSourceKind(
+                    response?.head?.subarray(0, PLAYBACK_SNIFF_BYTES),
+                    response?.contentType
+                );
+                const restart =
+                    !!learned &&
+                    learned !== firstKind &&
+                    intent === this.intent();
+                this.state.update((value) => ({
+                    ...value,
+                    pending: false,
+                    sourceKind: restart ? learned : value.sourceKind,
+                }));
+                if (!restart) reportOriginal();
+            });
+        return 'deferred';
     }
 
     destroy(): void {
         this.destroyed = true;
         this.abort?.abort();
-        this.callback?.destroy();
-        this.callback = undefined;
     }
 }
