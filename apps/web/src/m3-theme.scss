@@ -5,6 +5,7 @@
 @use 'theme-palettes' as palettes;
 @use 'warm-theme' as warm;
 @use 'dark-variant-themes' as dark-variants;
+@use 'editor-themes' as editor;
 
 // No `mat.elevation-classes()`: nothing in the app uses the `.mat-elevation-z*`
 // utilities, and the 25 rules cost 4.4 KB of the initial stylesheet.
@@ -172,6 +173,7 @@ html {
         @include dark-variants.high-contrast;
         @include palettes.high-contrast;
     }
+    @include editor.themes;
 }
 
 // ─── Global refined outlined inputs ──────────────────────────────────────────

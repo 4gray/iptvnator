@@ -2170,23 +2170,31 @@ The built-in catalog and theme-value normalization live in
 identifiers stable. Unknown saved values normalize to System; partial settings
 updates that omit the theme preserve the saved choice.
 
-The palette picker uses the existing keyboard-accessible radio directives. Seven
-named miniature samples use the same app tokens as the real theme, arranged in
-three columns on wide settings containers and two on narrow ones. System is a
-separate row in the same group. While System is selected, a pair of rows below
-it chooses the preset for a light device (Light or Cream) and for a dark one
-(Dark, Mocha, Night Owl, Black OLED or High Contrast). These choices are stored
-as `systemLightTheme` and `systemDarkTheme`. `normalizeSystemTheme()` falls
-back to Light or Dark for a missing value or one of the other mode. Selection
-previews immediately, Save persists it, and Discard restores the saved choice
-and its System listener when needed. The pair is applied before the theme,
-since System resolves through it.
+The palette picker uses the existing keyboard-accessible radio directives in
+one group. System leads as a full-width row. Below it the named miniature
+samples, which use the same app tokens as the real theme, sit in a five-column
+grid (three on narrow settings containers) under Light, Dark and Special
+headings; Special holds Black OLED and High Contrast. While System is selected,
+two menus below the group choose the preset for a light device and for a dark
+one, each listing only presets of that mode in the picker's order. These
+choices are stored as `systemLightTheme` and `systemDarkTheme`.
+`normalizeSystemTheme()` falls back to Light or Dark for a missing value or one
+of the other mode. Selection previews immediately, Save persists it, and
+Discard restores the saved choice and its System listener when needed. The pair
+is applied before the theme, since System resolves through it.
 
 App palette declarations live in `apps/web/src/_theme-palettes.scss`.
 `m3-theme.scss` includes them for body contexts, and the lazy settings theme
 picker includes them for decorative preview contexts.
 `_warm-theme.scss` supplies the Material color ramps for Cream/Mocha;
 `_dark-variant-themes.scss` supplies Night Owl, Black OLED and High Contrast.
+`_editor-themes.scss` holds the presets taken from editor colour schemes
+(Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, Rosé Pine, Monokai) as one
+map of surface, text and accent colours; one mixin emits each preset's app
+roles and sample, another its Material roles over a neutral ramp interpolated
+from those surfaces. Surfaces come from each scheme's own UI palette, not the
+terminal file's single background; text, accent-text and focus-ring shades
+are fitted to the contrast checks in `m3-theme.spec.ts`.
 Night Owl uses navy surfaces and cool accents. Black OLED uses a black
 background and raised graphite surfaces for cards, inputs and overlays. High
 Contrast uses black surfaces, white text, a yellow selection, visible widget

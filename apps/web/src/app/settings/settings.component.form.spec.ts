@@ -172,24 +172,48 @@ describe('SettingsComponent form', () => {
         const root = fixture.nativeElement as HTMLElement;
         expect(component.settingsForm.value.theme).toBe(Theme.SystemTheme);
 
-        const dark = root.querySelector('[data-test-id="system-dark-theme"]');
-        const options = [...(dark?.querySelectorAll('button') ?? [])].map(
-            (button) => button.getAttribute('data-test-id')
-        );
+        const openPair = (mode: 'light' | 'dark') => {
+            (
+                root.querySelector(
+                    `[data-test-id="system-${mode}-theme"] .mat-mdc-select-trigger`
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            return [
+                ...document.querySelectorAll<HTMLElement>(
+                    `mat-option[data-test-id^="system-${mode}-"]`
+                ),
+            ];
+        };
         // Only dark presets can be the dark choice.
-        expect(options).toEqual([
+        expect(
+            openPair('dark').map((option) => option.dataset['testId'])
+        ).toEqual([
             'system-dark-dark',
             'system-dark-mocha',
             'system-dark-night-owl',
+            'system-dark-catppuccin-mocha',
+            'system-dark-catppuccin-macchiato',
+            'system-dark-catppuccin-frappe',
+            'system-dark-tokyo-night',
+            'system-dark-tokyo-night-storm',
+            'system-dark-dracula',
+            'system-dark-nord',
+            'system-dark-gruvbox-dark',
+            'system-dark-rose-pine',
+            'system-dark-rose-pine-moon',
+            'system-dark-monokai',
+            'system-dark-everforest',
+            'system-dark-kanagawa',
             'system-dark-black-oled',
             'system-dark-high-contrast',
         ]);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
 
-        (
-            root.querySelector(
-                '[data-test-id="system-light-cream"]'
-            ) as HTMLButtonElement
-        ).click();
+        openPair('light')
+            .find((option) => option.dataset['testId'] === 'system-light-cream')
+            ?.click();
         fixture.detectChanges();
         expect(component.settingsForm.value.systemLightTheme).toBe(
             Theme.CreamTheme
@@ -211,29 +235,17 @@ describe('SettingsComponent form', () => {
         );
     });
 
-    it('keeps arrow keys in the System pair apart from the theme group', () => {
+    it('moves from System, the first theme option, to the first light preset', () => {
         setSettingsSection('appearance');
         fixture.detectChanges();
         const root = fixture.nativeElement as HTMLElement;
-        const press = (testId: string) =>
-            root.querySelector(`[data-test-id="${testId}"]`)?.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key: 'ArrowRight',
-                    bubbles: true,
-                })
-            );
-
-        // The last dark preset wraps to the first one, inside the pair only.
-        press('system-dark-high-contrast');
-        fixture.detectChanges();
-        expect(component.settingsForm.value.systemDarkTheme).toBe(
-            Theme.DarkTheme
+        root.querySelector(
+            `[data-test-id="${Theme.SystemTheme}"]`
+        )?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
         );
-        expect(component.settingsForm.value.theme).toBe(Theme.SystemTheme);
-
-        // System, the theme group's last option, wraps to its first preset.
-        press(Theme.SystemTheme);
         fixture.detectChanges();
+
         expect(component.settingsForm.value.theme).toBe(Theme.LightTheme);
         expect(component.settingsForm.value.systemLightTheme).toBe(
             Theme.LightTheme
