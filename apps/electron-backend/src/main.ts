@@ -16,6 +16,7 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import { disableDnsHttpsUpgrade } from './app/util/dns-https-upgrade';
 import {
     handleDownloadArtworkProtocol,
     registerDownloadArtworkScheme,
@@ -73,6 +74,10 @@ applyElectronNetworkDefaults((line) => {
         console.log(`[IPTVnator Trace][startup] ${line}`);
     }
 });
+
+// Keep http:// streams on http:// even when the host publishes a DNS HTTPS
+// record (Cloudflare-fronted panels without HTTPS answer 521, #1959).
+disableDnsHttpsUpgrade(app.commandLine);
 
 // Packaged Linux launchers force X11 via the .desktop entry
 // (electron-builder `executableArgs`), but direct binary/AppImage launches
