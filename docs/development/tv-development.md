@@ -88,7 +88,7 @@ BX's Chromium 68 engine, native HLS, transport stream decoding or MAG headers.
 `tv-playlist.m3u` and `tv-test-media.webm` are local mock-server fixtures only.
 
 The package target produces
-`dist/tv-package/com.iptvnator.tv.prototype_<version>_all.ipk` (the release version) with the pinned webOS
+`dist/tv-package/com.iptvnator.tv.prototype_<version>_all.ipk` (release major.minor plus the build number) with the pinned webOS
 CLI. It contains the app and its provider service
 (`com.iptvnator.tv.prototype.service`). Inspect it with:
 

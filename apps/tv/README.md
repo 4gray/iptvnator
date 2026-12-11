@@ -58,10 +58,13 @@ directly on the TV.
 
 For Samsung, follow the [Tizen guide](tizen/README.md) to build, sign and install
 a `.wgt` package in Developer Mode. The steps below cover LG webOS and its
-locally built `.ipk` package. The TV package version in
-[`public/appinfo.json`](public/appinfo.json) follows the IPTVnator release
-version in the root `package.json`; a release cut updates both
-(`node tools/release/tv-version.mjs --apply`) and CI checks that they match.
+locally built `.ipk` package. The TV package version follows the IPTVnator release:
+[`public/appinfo.json`](public/appinfo.json) holds the root `package.json`
+version (a release cut updates both with `node tools/release/tv-version.mjs --apply`,
+and CI checks that they match), and every build replaces the patch with the build
+number, the commit count of the checkout (or `TV_BUILD_NUMBER`), for example
+`0.26.4190`. Each build therefore installs over the previous one. A shallow clone
+without `TV_BUILD_NUMBER` keeps the plain `appinfo.json` version.
 
 ### 1. Optional: prepare the backend
 
@@ -119,7 +122,7 @@ pnpm nx run tv:package
 The command builds and verifies the TV app and its webOS provider service, then
 writes one package containing both to `dist/tv-package/`. With the current app
 manifest, the filename is `com.iptvnator.tv.prototype_<version>_all.ipk`, where
-`<version>` is the IPTVnator release version (for example `0.26.0`). Use the
+`<version>` is the build's version (for example `0.26.4190`). Use the
 filename printed by your build.
 
 ### 3. Enable Developer Mode and connect your TV

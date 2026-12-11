@@ -31,7 +31,11 @@ test('About shows packaged build metadata without a source and fits both TV view
     await expect(
         panel.getByRole('heading', { name: `About ${manifest.title}` })
     ).toBeVisible();
-    await expect(value(page, 'TV app version')).toHaveText(manifest.version);
+    // major.minor of the release, then the build number (see build-info.ts).
+    const [major, minor] = manifest.version.split('.');
+    await expect(value(page, 'TV app version')).toHaveText(
+        new RegExp(`^${major}\\.${minor}\\.\\d+$`)
+    );
     await expect(value(page, 'Application ID')).toHaveText(manifest.id);
     await expect(value(page, 'IPTVnator release')).toHaveText(pkg.version);
     await expect(value(page, 'Revision')).toHaveText(

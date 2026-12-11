@@ -2,8 +2,9 @@
  * TV package version (LG webOS `.ipk` and Samsung Tizen `.wgt`).
  *
  * The TV packages follow the IPTVnator release version: `apps/tv/public/appinfo.json`
- * carries the same `X.Y.Z` as the root `package.json`, and the Tizen packager copies
- * it into `config.xml`. A release cut sets `package.json.version` and then runs
+ * carries the same `X.Y.Z` as the root `package.json`. Each build then replaces the
+ * patch with its build number (`tvPackageVersion` in apps/tv/build-info.ts), and the
+ * Tizen packager copies the result into `config.xml`. A release cut sets `package.json.version` and then runs
  * `--apply`; CI runs `--check` so the two cannot drift apart again.
  *
  * Both stores accept only plain numbers here, so the version is checked against the
