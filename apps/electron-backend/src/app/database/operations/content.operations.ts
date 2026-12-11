@@ -721,25 +721,23 @@ function getGlobalRecentlyAddedByType(
     limit: number,
     playlistType?: RecentlyAddedPlaylistType
 ) {
+    // The TEXT column contains epoch strings with different widths. Match the
+    // bounds and order to the numeric expression index before applying LIMIT.
+    const addedEpoch = sql<number>`CAST(${schema.content.added} AS INTEGER)`;
     const whereConditions = [
         enabledXtreamCatalogCondition(),
         eq(schema.content.type, type),
         eq(schema.categories.hidden, false),
         unlockedCategoryCondition(),
-        sql`${schema.content.added} <> ''`,
-        sql`${schema.content.added} <= ${getXtreamRecentlyAddedMaxEpochSeconds()}`,
+        sql`${schema.content.added} NOT GLOB '*[^0-9]*'`,
+        sql`${addedEpoch} > 0`,
+        sql`${addedEpoch} <= ${Number(getXtreamRecentlyAddedMaxEpochSeconds())}`,
     ];
 
     if (playlistType) {
         whereConditions.push(eq(schema.playlists.type, playlistType));
     }
 
-    // Sort by `added` directly. Xtream import and DB startup migrations
-    // normalize recently-added epochs to 10-digit seconds strings, so
-    // lexicographic sort is equivalent to numeric sort. Wrapping the column in
-    // CAST(... AS INTEGER) blocks SQLite from using idx_content_type_added and
-    // forces a full table scan + sort on the entire content table (often 100k+
-    // rows) on every dashboard load.
     return db
         .select({
             ...selectContentFields(),
@@ -757,7 +755,7 @@ function getGlobalRecentlyAddedByType(
             eq(schema.categories.playlistId, schema.playlists.id)
         )
         .where(and(...whereConditions))
-        .orderBy(desc(schema.content.added))
+        .orderBy(desc(addedEpoch))
         .limit(limit);
 }
 

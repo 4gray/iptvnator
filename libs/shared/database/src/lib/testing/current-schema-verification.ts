@@ -29,4 +29,14 @@ export function verifyCurrentSchema(sqlite: Database.Database): void {
             assert.equal(actual.unique, Number(config.unique), config.name);
         }
     }
+    const dashboardIndex = sqlite
+        .prepare(
+            "SELECT sql FROM sqlite_schema WHERE name = 'idx_content_type_added_epoch'"
+        )
+        .get() as { sql: string } | undefined;
+    assert(dashboardIndex, 'Missing current Recently Added index');
+    assert.match(
+        dashboardIndex.sql,
+        /ON content\(type, CAST\(added AS INTEGER\)\)/
+    );
 }

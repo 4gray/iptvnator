@@ -386,6 +386,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [
+    // Build after legacy millisecond timestamps have been normalized.
+    `CREATE INDEX IF NOT EXISTS idx_content_type_added_epoch ON content(type, CAST(added AS INTEGER))`,
     // Existing v0.19 content tables gain this column above, after CREATE TABLE.
     `CREATE INDEX IF NOT EXISTS idx_content_epg_channel ON content(epg_channel_id)`,
     // Partial covering index for visible categories — supports the dashboard's
