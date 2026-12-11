@@ -37,10 +37,12 @@ describe('EmbeddedMpvPictureSettings', () => {
         await Promise.resolve();
     }
 
-    it('sends nothing for a new session at the defaults', () => {
+    it('sends the current defaults to a new session, which may have started with older values', () => {
         const settings = new EmbeddedMpvPictureSettings(target, { values });
         settings.sync('s1', DEFAULT_PICTURE_ADJUSTMENTS, true);
-        expect(target.setPictureAdjustments).not.toHaveBeenCalled();
+        expect(target.setPictureAdjustments).toHaveBeenCalledWith(
+            DEFAULT_PICTURE_ADJUSTMENTS
+        );
     });
 
     it('re-sends a non-default picture to a new session', () => {

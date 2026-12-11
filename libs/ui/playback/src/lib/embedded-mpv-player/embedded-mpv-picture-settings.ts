@@ -1,7 +1,4 @@
-import {
-    type PlayerPictureAdjustments,
-    isDefaultPictureAdjustments,
-} from '@iptvnator/shared/interfaces';
+import type { PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
 import type { PlayerPictureStore } from '@iptvnator/services';
 
 export interface EmbeddedMpvPictureTarget {
@@ -12,8 +9,8 @@ export interface EmbeddedMpvPictureTarget {
  * Applies the app-wide picture adjustments to the active Embedded MPV
  * session. The values themselves live in {@link PlayerPictureStore}; a new
  * session already receives them as session options (no unadjusted first
- * frame), and this class keeps the running session in step with live slider
- * changes.
+ * frame), gets the current values once more when it appears, and this class
+ * keeps the running session in step with live slider changes.
  *
  * Slider drags produce many values per second. Only one IPC call is in
  * flight at a time; values arriving meanwhile collapse into the latest one,
@@ -42,9 +39,10 @@ export class EmbeddedMpvPictureSettings {
         if (sessionId !== this.sessionId) {
             this.sessionId = sessionId;
             this.pending = null;
-            // Session options carried defaults already; only re-send a
-            // non-default picture, as the subtitle style does.
-            this.applied = isDefaultPictureAdjustments(values) ? values : null;
+            // Always send once: the values passed at creation were read
+            // before the session existed and may be stale by now (a reset
+            // from another multiview tile while this one was starting).
+            this.applied = null;
         }
         if (!sessionId || !supported || sameValues(this.applied, values)) {
             return;
