@@ -303,6 +303,8 @@ test('@stalker minimal scenario — correct item counts', async ({ page }) => {
 test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     page,
 }) => {
+    // Keep the row's current programme on air while opening the player.
+    await page.clock.setFixedTime(new Date());
     await addStalkerPortal(page);
 
     const epgInfoRequests: string[] = [];
@@ -320,17 +322,12 @@ test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     await expect(categories.nth(1)).toBeVisible({ timeout: 10_000 });
     await categories.nth(1).click();
 
-    // The bulk guide comes through the backend proxy and fills the row line;
-    // the mock titles every programme "<channel name>: …".
+    // The bulk guide fills the row line with the current fictional show.
     const channels = page.locator('[data-test-id="channel-item"]');
     await expect(channels.first()).toBeVisible({ timeout: 20_000 });
-    const channelName = (
-        await channels.first().locator('.channel-name').innerText()
-    ).trim();
-    await expect(channels.first().locator('.epg-title')).toContainText(
-        `${channelName}:`,
-        { timeout: 20_000 }
-    );
+    const currentTitle = channels.first().locator('.epg-title');
+    await expect(currentTitle).toHaveText(/\S+/, { timeout: 20_000 });
+    const programmeTitle = (await currentTitle.innerText()).trim();
     expect(epgInfoRequests.length).toBeGreaterThan(0);
 
     await channels.first().click();
@@ -340,7 +337,7 @@ test('@stalker @epg PWA shows provider EPG for ITV channels', async ({
     });
     await expect(
         page.locator('app-epg-timeline .epg-timeline__block.is-now')
-    ).toContainText(`${channelName}:`, { timeout: 20_000 });
+    ).toContainText(programmeTitle, { timeout: 20_000 });
 });
 
 test('@stalker ITV favorite opens inside its portal from global favorites', async ({
