@@ -1,4 +1,7 @@
+@use 'sass:list';
+@use 'sass:map';
 @use '@angular/material' as mat;
+@use 'editor-themes' as editor;
 
 $settings-select-density: mat.define-theme(
     (
@@ -64,7 +67,11 @@ $settings-select-density: mat.define-theme(
         transparent
     );
     --settings-callout-warn-bg: color-mix(in srgb, #d97706 9%, transparent);
-    --settings-callout-warn-border: color-mix(in srgb, #d97706 32%, transparent);
+    --settings-callout-warn-border: color-mix(
+        in srgb,
+        #d97706 32%,
+        transparent
+    );
     --settings-callout-warn-icon: var(--app-status-warning);
     --settings-item-danger-border: color-mix(
         in srgb,
@@ -93,13 +100,21 @@ $settings-select-density: mat.define-theme(
     --settings-card-bg: var(--app-widget-bg, #1e2330);
     --settings-card-border: rgba(255, 255, 255, 0.07);
     --settings-item-border: rgba(255, 255, 255, 0.06);
-    --settings-control-bg: color-mix(in srgb, var(--app-widget-bg) 90%, white 6%);
+    --settings-control-bg: color-mix(
+        in srgb,
+        var(--app-widget-bg) 90%,
+        white 6%
+    );
     --settings-control-border: rgba(255, 255, 255, 0.12);
     --settings-control-hover-border: rgba(255, 255, 255, 0.22);
     --settings-chip-bg: rgba(255, 255, 255, 0.1);
     --settings-chip-fg: var(--app-heading-color);
     --settings-callout-warn-bg: color-mix(in srgb, #fbbf24 10%, transparent);
-    --settings-callout-warn-border: color-mix(in srgb, #fbbf24 30%, transparent);
+    --settings-callout-warn-border: color-mix(
+        in srgb,
+        #fbbf24 30%,
+        transparent
+    );
     --settings-callout-warn-icon: var(--app-status-warning);
     --settings-item-danger-border: color-mix(
         in srgb,
@@ -119,4 +134,19 @@ $settings-select-density: mat.define-theme(
         var(--mat-sys-on-surface) 68%,
         transparent
     );
+}
+
+// Editor presets keep their scheme's own text colour, which a 64-68% mix
+// pushes below 4.5:1 on several cards. Their muted colour is fitted to the
+// card surfaces instead (see `m3-theme.spec.ts`).
+$_editor-settings: ();
+@each $id in map.keys(editor.$presets) {
+    $_editor-settings: list.append(
+        $_editor-settings,
+        '[data-app-theme=#{$id}] .settings-container',
+        comma
+    );
+}
+#{$_editor-settings} {
+    --settings-muted: var(--app-muted-color);
 }
