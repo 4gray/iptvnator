@@ -173,12 +173,7 @@ html {
         @include dark-variants.high-contrast;
         @include palettes.high-contrast;
     }
-    @each $id, $preset in editor.$presets {
-        [data-app-theme='#{$id}'] {
-            @include editor.material($preset);
-            @include editor.palette($preset);
-        }
-    }
+    @include editor.themes;
 }
 
 // ─── Global refined outlined inputs ──────────────────────────────────────────

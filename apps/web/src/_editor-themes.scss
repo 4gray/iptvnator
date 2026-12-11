@@ -3,6 +3,7 @@
 // and accent shades were fitted once to the contrast checks in
 // `m3-theme.spec.ts`, so change them together with that spec.
 @use 'sass:color';
+@use 'sass:list';
 @use 'sass:map';
 @use 'sass:math';
 @use '@angular/material' as mat;
@@ -282,65 +283,95 @@ $presets: (
     @return color.change($color, $alpha: $amount);
 }
 
-@mixin palette($p, $preview: false) {
+// Whole channels, so mixed colours print as short hex.
+@function _round($c) {
+    @return rgb(
+        math.round(color.channel($c, 'red', $space: rgb)),
+        math.round(color.channel($c, 'green', $space: rgb)),
+        math.round(color.channel($c, 'blue', $space: rgb))
+    );
+}
+
+$_preview-keys: (
+    shell-bg,
+    rail-bg,
+    content-bg,
+    widget-bg,
+    heading-color,
+    muted-color,
+    selection-color
+);
+
+// `--app-*` aliases of one preset, keyed without the prefix. Aliases of
+// another token use var(), so every preset shares one declaration.
+@function _app-tokens($p) {
     $dark: map.get($p, mode) == dark;
     $heading: map.get($p, heading);
     $accent: map.get($p, accent);
+    $widget: map.get($p, widget);
+    $tokens: (
+        shell-bg: map.get($p, shell),
+        rail-bg: map.get($p, rail),
+        content-bg: map.get($p, content),
+        widget-bg: $widget,
+        heading-color: $heading,
+        muted-color: map.get($p, muted),
+        selection-color: $accent,
+        header-bg: var(--app-rail-bg),
+        widget-header-bg: var(--app-widget-bg),
+        card-hover-bg: map.get($p, hover),
+        on-surface: var(--app-heading-color),
+        body-color: map.get($p, body),
+        eyebrow-color: var(--app-muted-color),
+        hover-overlay: alpha($heading, pick($dark, 0.08, 0.06)),
+        search-bg: pick($dark, alpha($heading, 0.05), alpha($widget, 0.8)),
+        search-border: alpha($heading, pick($dark, 0.12, 0.16)),
+        selection-text-color: map.get($p, accent-text),
+        selection-on-color: map.get($p, on-accent),
+        focus-ring: map.get($p, ring),
+        widget-header-border: alpha($heading, pick($dark, 0.07, 0.08)),
+        separator: alpha($heading, 0.16),
+        line-strong: alpha($heading, pick($dark, 0.12, 0.16)),
+        accent-gradient: linear-gradient(
+                135deg,
+                alpha($accent, pick($dark, 0.12, 0.08)),
+                alpha($accent, pick($dark, 0.06, 0.04))
+            ),
+        cta-bg: var(--app-heading-color),
+        cta-meta-fg: map.get($p, cta-meta),
+    );
 
-    --app-shell-bg: #{map.get($p, shell)};
-    --app-rail-bg: #{map.get($p, rail)};
-    --app-content-bg: #{map.get($p, content)};
-    --app-widget-bg: #{map.get($p, widget)};
-    --app-heading-color: #{$heading};
-    --app-muted-color: #{map.get($p, muted)};
-    --app-selection-color: #{$accent};
-
-    @if not $preview {
-        --app-header-bg: #{map.get($p, rail)};
-        --app-widget-header-bg: #{map.get($p, widget)};
-        --app-card-hover-bg: #{map.get($p, hover)};
-        --app-on-surface: #{$heading};
-        --app-body-color: #{map.get($p, body)};
-        --app-eyebrow-color: #{map.get($p, muted)};
-        --app-hover-overlay: #{alpha($heading, pick($dark, 0.08, 0.06))};
-        --app-search-bg: #{pick(
-                $dark,
-                alpha($heading, 0.05),
-                alpha(map.get($p, widget), 0.8)
-            )};
-        --app-search-border: #{alpha($heading, pick($dark, 0.12, 0.16))};
-        --app-selection-text-color: #{map.get($p, accent-text)};
-        --app-selection-on-color: #{map.get($p, on-accent)};
-        --app-focus-ring: #{map.get($p, ring)};
-        --app-widget-header-border: #{alpha($heading, pick($dark, 0.07, 0.08))};
-        --app-separator: #{alpha($heading, 0.16)};
-        --app-line-strong: #{alpha($heading, pick($dark, 0.12, 0.16))};
-        --app-accent-gradient: linear-gradient(
-            135deg,
-            #{alpha($accent, pick($dark, 0.12, 0.08))},
-            #{alpha($accent, pick($dark, 0.06, 0.04))}
+    @if $dark {
+        @return map.merge(
+            $tokens,
+            (
+                hero-surface: alpha($widget, 0.9),
+                cta-fg: var(--app-content-bg),
+                cta-hover-bg: _round(color.mix(#ffffff, $heading, 50%)),
+                list-selected-fg: var(--app-selection-text-color),
+                popover-backdrop: alpha(map.get($p, shell), 0.5),
+            )
         );
-        --app-cta-bg: #{$heading};
-        --app-cta-meta-fg: #{map.get($p, cta-meta)};
+    }
+    @return map.merge(
+        $tokens,
+        (
+            hero-surface: alpha($accent, 0.04),
+            cta-fg: var(--app-widget-bg),
+            cta-hover-bg: _round(color.mix($heading, $widget, 85%)),
+            content-shadow: -2px 4px 12px alpha($heading, 0.06),
+            widget-shadow: 0 2px 8px alpha($heading, 0.05),
+            popover-shadow: 0 24px 70px alpha($heading, 0.18),
+            popover-backdrop: alpha($heading, 0.28),
+        )
+    );
+}
 
-        @if $dark {
-            --app-hero-surface: #{alpha(map.get($p, widget), 0.9)};
-            --app-cta-fg: #{map.get($p, content)};
-            --app-cta-hover-bg: #{color.mix(#ffffff, $heading, 50%)};
-            --app-list-selected-fg: #{map.get($p, accent-text)};
-            --app-popover-backdrop: #{alpha(map.get($p, shell), 0.5)};
-        } @else {
-            --app-hero-surface: #{alpha($accent, 0.04)};
-            --app-cta-fg: #{map.get($p, widget)};
-            --app-cta-hover-bg: #{color.mix(
-                    $heading,
-                    map.get($p, widget),
-                    85%
-                )};
-            --app-content-shadow: -2px 4px 12px #{alpha($heading, 0.06)};
-            --app-widget-shadow: 0 2px 8px #{alpha($heading, 0.05)};
-            --app-popover-shadow: 0 24px 70px #{alpha($heading, 0.18)};
-            --app-popover-backdrop: #{alpha($heading, 0.28)};
+// The seven tokens a picker tile draws, or every alias of the preset.
+@mixin palette($p, $preview: false) {
+    @each $name, $value in _app-tokens($p) {
+        @if not $preview or list.index($_preview-keys, $name) {
+            --app-#{$name}: #{$value};
         }
     }
 }
@@ -396,33 +427,137 @@ $tones:
         $ramp: map.set(
             $ramp,
             $tone,
-            color.mix(
-                map.get($anchors, $high),
-                map.get($anchors, $low),
-                $weight
+            _round(
+                color.mix(
+                    map.get($anchors, $high),
+                    map.get($anchors, $low),
+                    $weight
+                )
             )
         );
     }
     @return $ramp;
 }
 
-@mixin material($p) {
-    $dark: map.get($p, mode) == dark;
-    $theme: mat.define-theme(
+// Material system colours as raw values, the way `mat.system-level-colors`
+// names them.
+@function _system-colors($theme) {
+    $internals: map.get($theme, _mat-theming-internals-do-not-access);
+    $palettes: map.get($internals, palettes);
+    @return map.merge(
+        map.get($internals, color-tokens, (mat, theme)),
         (
-            color: (
-                theme-type: map.get($p, mode),
-                use-system-variables: true,
-                primary: dark-variants.palette(neutral($p), mat.$cyan-palette),
-                tertiary: mat.$cyan-palette,
-            ),
+            neutral-variant20: map.get($palettes, neutral-variant, 20),
+            neutral10: map.get($palettes, neutral, 10),
         )
     );
-    @include mat.system-level-colors(
-        $theme,
+}
+
+// The roles every mode class already sets (see `m3-theme.scss`).
+$_mode-colors: (
+    light: _system-colors(
+            mat.define-theme(
+                (
+                    color: (
+                        theme-type: light,
+                        primary: mat.$azure-palette,
+                        tertiary: mat.$cyan-palette,
+                    ),
+                )
+            )
+        ),
+    dark: _system-colors(
+            mat.define-theme(
+                (
+                    color: (
+                        theme-type: dark,
+                        primary: mat.$azure-palette,
+                        tertiary: mat.$cyan-palette,
+                    ),
+                )
+            )
+        ),
+);
+
+// Every custom property of one preset. Material roles that match its mode
+// class are left out: the preset always sits on that class.
+@function tokens($p) {
+    $mode: map.get($p, mode);
+    $colors: _system-colors(
+        mat.define-theme(
+            (
+                color: (
+                    theme-type: $mode,
+                    primary: dark-variants.palette(
+                            neutral($p),
+                            mat.$cyan-palette
+                        ),
+                    tertiary: mat.$cyan-palette,
+                ),
+            )
+        )
+    );
+    $colors: map.merge(
+        $colors,
         (
-            primary: map.get($p, pick($dark, accent, accent-text)),
+            primary: map.get($p, pick($mode == dark, accent, accent-text)),
             on-primary: map.get($p, on-accent),
         )
     );
+    $tokens: ();
+    @each $name, $value in $colors {
+        @if $value != map.get($_mode-colors, $mode, $name) {
+            $tokens: map.set($tokens, --mat-sys-#{$name}, $value);
+        }
+    }
+    @each $name, $value in _app-tokens($p) {
+        $tokens: map.set($tokens, --app-#{$name}, $value);
+    }
+    @return $tokens;
+}
+
+// All presets. Declarations shared by every preset of a mode are written once
+// for the group, so each preset carries only its own colours.
+@mixin themes() {
+    @each $mode in (light, dark) {
+        $ids: ();
+        $shared: null;
+        @each $id, $p in $presets {
+            @if map.get($p, mode) == $mode {
+                $ids: list.append($ids, $id);
+                $tokens: tokens($p);
+                @if $shared == null {
+                    $shared: $tokens;
+                } @else {
+                    @each $name, $value in $shared {
+                        @if map.get($tokens, $name) != $value {
+                            $shared: map.remove($shared, $name);
+                        }
+                    }
+                }
+            }
+        }
+        $selectors: ();
+        @each $id in $ids {
+            $selectors: list.append(
+                $selectors,
+                "[data-app-theme='#{$id}']",
+                comma
+            );
+        }
+        #{$selectors} {
+            @each $name, $value in $shared {
+                #{$name}: #{$value};
+            }
+        }
+        @each $id in $ids {
+            [data-app-theme='#{$id}'] {
+                @each $name, $value in tokens(map.get($presets, $id)) {
+                    @if not map.has-key($shared, $name) {
+                        #{$name}: #{$value};
+                    }
+                }
+            }
+        }
+    }
 }
