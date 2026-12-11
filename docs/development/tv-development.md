@@ -88,12 +88,12 @@ BX's Chromium 68 engine, native HLS, transport stream decoding or MAG headers.
 `tv-playlist.m3u` and `tv-test-media.webm` are local mock-server fixtures only.
 
 The package target produces
-`dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk` with the pinned webOS
+`dist/tv-package/com.iptvnator.tv.prototype_<version>_all.ipk` (the release version) with the pinned webOS
 CLI. It contains the app and its provider service
 (`com.iptvnator.tv.prototype.service`). Inspect it with:
 
 ```sh
-pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_*_all.ipk
 pnpm exec ares-setup-device --list
 ```
 
@@ -139,7 +139,7 @@ checks the app–service handshake, not Node 8 or access control.
 Only after the user supplies an enabled Developer Mode target and pairing:
 
 ```sh
-pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_*_all.ipk
 pnpm exec ares-launch --device <configured-device> com.iptvnator.tv.prototype
 ```
 
