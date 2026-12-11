@@ -88,7 +88,10 @@ describe('WebPlayerSourceSniff', () => {
         upstream.started.mockClear();
         upstream.tryFallback.mockReset().mockReturnValue(false);
         answer = HLS;
-        readHead = jest.fn(async () => answer);
+        readHead = jest.fn(
+            async (_playback: ResolvedPortalPlayback, _signal: AbortSignal) =>
+                answer
+        );
         fixture = TestBed.createComponent(Host);
         create();
         fixture.detectChanges();
