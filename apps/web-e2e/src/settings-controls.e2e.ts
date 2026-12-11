@@ -20,16 +20,22 @@ test('@settings @web radio choices follow arrows, Home/End and Discard', async (
 }) => {
     await openSection(page);
     const group = page.locator('[data-test-id="select-theme"]');
-    const light = group.getByRole('radio', { name: 'Light', exact: true });
-    const dark = group.getByRole('radio', { name: 'Dark', exact: true });
+    const radio = (name: string) =>
+        group.getByRole('radio', { name, exact: true });
+    const light = radio('Light');
+    const cream = radio('Cream');
+    const system = radio('System');
+    const highContrast = radio('High contrast');
+    // One radiogroup in picker order: System, the light group, then dark and special.
     await light.click();
     await light.press('ArrowRight');
-    await expectRovingGroup(group, dark);
-    await expect(dark).toBeFocused();
-    await dark.press('Home');
-    await expectRovingGroup(group, light);
-    await light.press('End');
-    const system = group.getByRole('radio', { name: 'System', exact: true });
+    await expectRovingGroup(group, cream);
+    await expect(cream).toBeFocused();
+    await cream.press('Home');
+    await expectRovingGroup(group, system);
+    await system.press('End');
+    await expectRovingGroup(group, highContrast);
+    await highContrast.press('ArrowRight');
     await expectRovingGroup(group, system);
     await system.press('ArrowRight');
     await expectRovingGroup(group, light);

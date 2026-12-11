@@ -199,16 +199,18 @@ describe('theme preset text palettes', () => {
         }
     });
 
-    it('keeps new dark preset text readable over the strongest composited selection tint', () => {
+    it('keeps newer preset text readable over the strongest composited selection tint', () => {
+        const original = ['light', 'dark', 'cream', 'mocha'];
         for (const [name, context] of Object.entries(themeContexts()).filter(
-            ([name]) =>
-                name === 'night-owl' ||
-                name === 'black-oled' ||
-                name === 'high-contrast'
+            ([name]) => !original.includes(name)
         )) {
             const selection = hexToken(context, '--app-selection-color');
             const text = hexToken(context, '--app-selection-text-color');
-            const tint = 28;
+            const tint =
+                THEME_PRESETS.find((preset) => preset.id === name)?.mode ===
+                'light'
+                    ? 22
+                    : 28;
             for (const surface of [
                 '--app-content-bg',
                 '--app-widget-bg',
