@@ -57,6 +57,7 @@ function createFakeController(): FakeController {
         toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
         jumpToLiveEdge: jest.fn(),
+        setPictureAdjustments: jest.fn(),
     };
     return {
         controller: { capabilities, state, commands },
